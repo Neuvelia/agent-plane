@@ -137,8 +137,8 @@ export function Settings({ onPaneChange, visit = 0, lost = false }: { onPaneChan
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
           </div>
         )}
-        {pane === 'agents' && <AgentsPane view={engine.view} onCheck={engine.check} onRetry={engine.reload} />}
-        {pane === 'about' && <AboutPane view={engine.view} />}
+        {pane === 'agents' && <AgentsPane view={engine.view} lost={lost} onCheck={engine.check} onRetry={engine.reload} />}
+        {pane === 'about' && <AboutPane view={engine.view} lost={lost} />}
       </div>
     </div>
   )
