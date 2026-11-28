@@ -1086,7 +1086,6 @@ async function startDemo(app, page) {
     await page.click('[data-testid="settings-nav-engine"]')
     await page.waitForFunction(() => document.activeElement?.id === 'st-engine-h')
     assert.equal(await page.getAttribute('[data-testid="settings-nav-engine"]', 'aria-current'), 'true')
-    await page.fill('[data-testid="values-redact-env"]', '')
     await app.close()
 
     // roadmap: F2.9-AC1, F2.5-AC2

@@ -543,7 +543,7 @@ export const en = {
   'settings.engine.connected': 'Connected',
   'settings.engine.lost': 'Not connected',
   'settings.engine.store': 'Run store',
-  'settings.engine.storeHint': 'On this computer, in the app data folder',
+  'settings.engine.storeHint': 'On this computer',
   'settings.engine.showFolder': 'Show in folder',
   'settings.agents.lede': 'An agent is a command-line program on this computer. Agent nodes in your graphs start it. Tarmind does not install agents and does not sign you in: set up each one the way its own documentation says, then check it here.',
   'settings.agents.lastChecked': 'Last checked',

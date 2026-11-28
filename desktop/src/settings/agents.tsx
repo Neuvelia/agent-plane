@@ -21,7 +21,7 @@ export function agentRows(report: CapabilityReport): CapabilityTool[] {
 
 export function AgentsPane({ view, onCheck, onRetry }: { view: CapabilityView; onCheck: () => void; onRetry: () => void }) {
   const { t } = useI18n()
-  const busy = view.state === 'loading' || (view.state === 'loaded' && view.refreshing)
+  const busy = view.state === 'loaded' && view.refreshing
   const rows = view.state === 'loaded' ? agentRows(view.report) : []
   return (
     <div className="st-body" data-testid="settings-agents">
