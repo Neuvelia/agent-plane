@@ -1743,6 +1743,11 @@ features:
           - "internal/agent/claudecode/gitguard_test.go::TestIgnoredHooksPathIsGuarded"
           - "internal/agent/claudecode/gitguard_test.go::TestIgnoredExcludesFileIsGuarded"
           - "internal/gitstate/control_test.go::TestGitControlPathsReadsLocalConfigReferences"
+          - "internal/agent/claudecode/gitguard_test.go::TestCommondirRedirectIsRejected"
+          - "internal/agent/claudecode/gitguard_test.go::TestLinkedWorktreeGitFileRedirectIsRejected"
+          - "internal/agent/claudecode/gitguard_test.go::TestUnknownNewGitFileIsRejected"
+          - "internal/agent/claudecode/gitguard_test.go::TestSymlinkedGitFileTargetEditIsRejected"
+          - "internal/agent/claudecode/gitguard_test.go::TestOtherWorktreeRedirectIsRejected"
       - id: F1.2b-AC4
         text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."
         status: met

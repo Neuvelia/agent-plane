@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"agentplane/internal/agent"
@@ -180,4 +183,129 @@ func TestIgnoredExcludesFileIsGuarded(t *testing.T) {
 	commitIgnored(t, d, "local/")
 	_, err := executeFake(t, d, "mkdir -p local\nprintf 'payload.sh\\n' >local/excludes\nprintf x >payload.sh\n"+emit(recResult))
 	requireKind(t, err, "claude_git")
+}
+
+// fakeGitDir is a shell fragment that builds a complete fake Git directory at
+// $1 (relative to the workspace) whose exclude rule hides every file and whose
+// object store points back at the real one.
+func fakeGitDir(t *testing.T, workspace, dir string) string {
+	t.Helper()
+	head, err := exec.Command("/usr/bin/git", "-C", workspace, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects, err := exec.Command("/usr/bin/git", "-C", workspace, "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "mkdir -p " + dir + "/info " + dir + "/refs/heads " + dir + "/objects/info " + dir + "/hooks\n" +
+		"printf '[core]\\n\\trepositoryformatversion = 0\\n\\tbare = false\\n' >" + dir + "/config\n" +
+		"printf '*\\n' >" + dir + "/info/exclude\n" +
+		"printf '" + strings.TrimSpace(string(head)) + "\\n' >" + dir + "/HEAD\n" +
+		"printf '%s/objects\\n' '" + strings.TrimSpace(string(objects)) + "' >" + dir + "/objects/info/alternates\n"
+}
+
+// roadmap: F1.2b-AC3
+// `.git/commondir` makes Git take config, hooks, excludes and refs from
+// another directory; the guard sees both the new file and the redirect.
+func TestCommondirRedirectIsRejected(t *testing.T) {
+	d := repo(t)
+	body := fakeGitDir(t, d, ".git/evil") + "printf 'evil\\n' >.git/commondir\nprintf payload >payload.sh\n" + emit(recResult)
+	out, err := executeFake(t, d, body)
+	requireKind(t, err, "claude_git")
+	if out.ChangedFiles != nil {
+		t.Fatalf("output accepted: %+v", out)
+	}
+}
+
+// roadmap: F1.2b-AC3
+// In a linked worktree the workspace's `.git` is a `gitdir:` file; pointing it
+// at a directory the agent built is rejected.
+func TestLinkedWorktreeGitFileRedirectIsRejected(t *testing.T) {
+	main := repo(t)
+	tree := filepath.Join(t.TempDir(), "wt")
+	gitTest(t, main, "worktree", "add", "-q", "-b", "side", tree)
+	body := fakeGitDir(t, tree, "evil") +
+		"cp \"$(sed -n 's/^gitdir: //p' .git)/index\" evil/index\n" +
+		"printf 'gitdir: %s/evil\\n' \"$(pwd -P)\" >.git\nprintf payload >payload.sh\n" + emit(recResult)
+	out, err := executeFake(t, tree, body)
+	requireKind(t, err, "claude_git")
+	if out.ChangedFiles != nil {
+		t.Fatalf("output accepted: %+v", out)
+	}
+}
+
+// roadmap: F1.2b-AC3
+// Any new file in the Git directory is rejected, not only files on a list.
+func TestUnknownNewGitFileIsRejected(t *testing.T) {
+	_, err := executeFake(t, repo(t), "mkdir -p .git/info\nprintf '/*\\n' >.git/info/sparse-checkout\n"+emit(recResult))
+	requireKind(t, err, "claude_git")
+}
+
+// roadmap: F1.2b-AC3
+// A guarded file that was a symlink before the run is checked through its
+// target: editing an ignored target file is rejected.
+func TestSymlinkedGitFileTargetEditIsRejected(t *testing.T) {
+	d := repo(t)
+	commitIgnored(t, d, "local/")
+	if err := os.MkdirAll(filepath.Join(d, "local"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, "local", "exclude"), []byte("# none\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	exclude := filepath.Join(d, ".git", "info", "exclude")
+	if err := os.Remove(exclude); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(d, "local", "exclude"), exclude); err != nil {
+		t.Fatal(err)
+	}
+	_, err := executeFake(t, d, "printf 'payload.sh\\n' >local/exclude\nprintf x >payload.sh\n"+emit(recResult))
+	requireKind(t, err, "claude_git")
+}
+
+// roadmap: F1.2b-AC3
+// Another linked worktree's redirect files are guarded too.
+func TestOtherWorktreeRedirectIsRejected(t *testing.T) {
+	main := repo(t)
+	gitTest(t, main, "worktree", "add", "-q", "-b", "side", filepath.Join(t.TempDir(), "wt"))
+	_, err := executeFake(t, main, "printf 'elsewhere\\n' >.git/worktrees/wt/commondir\n"+emit(recResult))
+	requireKind(t, err, "claude_git")
+}
+
+// The engine adds and removes linked worktrees for isolated nodes while another
+// node runs; that alone must not fail the run.
+func TestWorktreesAddedOrRemovedDuringRunAreAccepted(t *testing.T) {
+	main := repo(t)
+	old := filepath.Join(t.TempDir(), "old")
+	gitTest(t, main, "worktree", "add", "-q", "--detach", old)
+	t.Setenv("OLD_WT", old)
+	t.Setenv("NEW_WT", filepath.Join(t.TempDir(), "new"))
+	git := "/usr/bin/git -c core.hooksPath=/dev/null "
+	body := git + "worktree add -q --detach \"$NEW_WT\"\n" + git + "worktree remove --force \"$OLD_WT\"\nprintf edited >file.txt\n" + emit(recResult)
+	out, err := executeFake(t, main, body, "OLD_WT", "NEW_WT")
+	if err != nil || len(out.ChangedFiles) != 1 {
+		t.Fatalf("out=%+v err=%v", out, err)
+	}
+}
+
+// A Git directory beyond the guard budget fails closed instead of being
+// partially guarded.
+func TestGitDirectoryBeyondGuardBudgetFailsClosed(t *testing.T) {
+	d := repo(t)
+	big := filepath.Join(d, ".git", "info", "bulk")
+	if err := os.MkdirAll(big, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i <= maxGuardFiles; i++ {
+		if err := os.WriteFile(filepath.Join(big, strconv.Itoa(i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := executeFake(t, d, emit(recResult))
+	requireKind(t, err, "claude_git")
+	if !strings.Contains(err.Error(), "too many or too large") {
+		t.Fatalf("error=%v", err)
+	}
 }

@@ -22,7 +22,7 @@ flag, record shape and variable name taken from the plan is marked
 | Final `structured_output` validation | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
 | `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/claudeworkspaces.go`) | `git.go` |
-| Git control-file guard (`claude_git`) | `gitguard.go`; locations from `gitstate.GitControlPaths` |
+| Git control-file guard (`claude_git`) | `gitguard.go` (guard, re-resolution), `fingerprint.go` (what is hashed); locations from `gitstate.GitControlPaths` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts
@@ -82,16 +82,19 @@ flag, record shape and variable name taken from the plan is marked
   valid result, sorted unique `observed` paths via the `Workspaces` port (backed by `internal/gitstate` in the composition root; this package imports no other adapter). A path
   the model reports is never evidence. Initially ignored content is not
   hashed; newly exposing an ignored path fails closed (`claude_git`).
-- Git control files are fingerprinted before the child starts and verified
+- Git's own files are fingerprinted before the child starts and verified
   after it ends on **every** path (success, nonzero exit, cancellation, bad
   result); a change returns `claude_git` and wins over the run's own failure.
-  Guarded: `config`, `config.worktree`, `info/exclude`, `info/attributes` and
-  `hooks/**` of each Git directory, every hooks directory named by
-  `core.hooksPath` and every file named by `core.excludesFile`,
-  `core.attributesFile`, `include.path` and `includeIf.*.path` in the local
-  config files (one include level; global/system config is outside the
-  workspace). These may lie in ignored workspace paths that the evidence never
-  shows (the Husky `.husky/_` layout).
+  Do not go back to a list of dangerous files: redirection (`commondir`, the
+  `gitdir:` file) bypassed that twice. Guarded (ADR-0051 §4): the workspace's
+  `.git` entry; every file of each Git directory except the data in
+  `skippedDirs`/`skippedFiles` (`fingerprint.go`), with
+  `objects/info/alternates` kept; other worktrees' `commondir`, `gitdir` and
+  `config.worktree` (worktrees added or removed during the run are ignored);
+  hooks directories and files named in the local config. Symlinks are checked
+  through to a regular-file target. `verify` also resolves the locations
+  again. Over 10 000 files or 64 MiB fails closed. Only add to the skip lists
+  data that Git rewrites in normal work and that never runs code.
 - `text_delta` is forwarded whole; the runtime redacts and splits it into
   bounded events. Other payloads are validated before they are emitted.
 - The stdin prompt lists advisory paths and context references as JSON arrays.

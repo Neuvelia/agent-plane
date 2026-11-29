@@ -407,3 +407,24 @@ func TestPromptListsAreJSONEncoded(t *testing.T) {
 		t.Fatalf("prompt=%q", prompt)
 	}
 }
+
+// A failed removal of the private HOME is reported even when the run failed
+// for another reason, without replacing that reason's kind.
+func TestCleanupFailureIsReportedAlongsideRunFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can remove a read-only directory")
+	}
+	records := t.TempDir()
+	t.Setenv("RECORD_DIR", records)
+	body := "mkdir -p \"$HOME/locked\"\nprintf x >\"$HOME/locked/f\"\nchmod 500 \"$HOME/locked\"\nprintf '%s' \"$HOME\" >\"$RECORD_DIR/home\"\nexit 3\n"
+	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	home, _ := os.ReadFile(filepath.Join(records, "home"))
+	t.Cleanup(func() {
+		_ = os.Chmod(filepath.Join(string(home), "locked"), 0o700)
+		_ = os.RemoveAll(string(home))
+	})
+	requireKind(t, err, "claude_process_exit")
+	if !strings.Contains(err.Error(), "cannot remove private home directory") {
+		t.Fatalf("cleanup failure not reported: %v", err)
+	}
+}

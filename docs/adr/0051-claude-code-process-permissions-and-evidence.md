@@ -120,16 +120,38 @@ Consequences recorded as decisions:
 4. **Git control files.** In `acceptEdits`, `Edit` and `Write` can write `<workspace>/.git/config`,
    `.git/hooks/*` and `.git/info/attributes`. `internal/gitstate` snapshots exclude these, so a write there is
    invisible as evidence, yet the user's next plain `git` command can execute it. With Bash off this is a file
-   write leading to code execution outside any sandbox. Mitigation: the adapter hashes `config`,
-   `config.worktree`, `info/exclude`, `info/attributes` and `hooks/**` (following a symlinked `hooks`) of the
-   shared Git directory and, for a linked worktree, of its own Git directory, plus every hooks directory named by
-   `core.hooksPath` and every file named by `core.excludesFile`, `core.attributesFile`, `include.path` or
-   `includeIf.*.path` in the repository's local config (these can sit in an ignored workspace path such as
-   Husky's `.husky/_`, which the evidence never shows). It fingerprints them before the child starts and
-   verifies them after it ends on every outcome (success, nonzero exit, cancellation, invalid result), and
-   returns `claude_git` on any change, ahead of the run's own failure. Not covered: includes nested more than one
-   level, `objects/info/alternates` and submodule Git directories (`.git/modules/*`); these are spike items. A deny rule such as `Edit(.git/**)`/`Write(.git/**)` is
-   ASSUMED and listed as a spike item for defense in depth.
+   write leading to code execution outside any sandbox. Mitigation (amended 2026-11-29 after two review rounds
+   showed that a list of known files is bypassed by redirection): the adapter fingerprints, before the child
+   starts and after it ends on every outcome (success, nonzero exit, cancellation, invalid result):
+   - the workspace's own `.git` entry (the directory, or the `gitdir:` file of a linked worktree);
+   - **every** file of each Git directory (the shared one and, for a linked worktree, its own), except data Git
+     and the engine rewrite during normal work and that never runs code: `objects/`, `refs/`, `logs/`, `lfs/`,
+     `rr-cache/`, `index`, `packed-refs`, `*.lock`, `FETCH_HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG`, `AUTO_MERGE`,
+     `gc.pid`, `gc.log`; `objects/info/alternates` stays guarded. This includes `commondir`, `gitdir`, config,
+     hooks, `info/*` and submodule Git directories;
+   - `commondir`, `gitdir` and `config.worktree` of every other linked worktree present before and after the
+     run (worktrees the engine adds or removes meanwhile are ignored);
+   - hooks directories and files named by `core.hooksPath`, `core.excludesFile`, `core.attributesFile`,
+     `include.path` and `includeIf.*.path` in the local config (these can sit in an ignored workspace path such
+     as Husky's `.husky/_`).
+   A symlink contributes its link text and, for a regular-file target, the target's content. After the run the
+   locations are resolved again, so a redirect to another Git directory fails even if no fingerprint changed.
+   Any difference returns `claude_git`, ahead of the run's own failure. A Git directory beyond 10 000 guarded
+   files or 64 MiB fails closed with `claude_git`.
+
+   Known gaps, recorded here rather than closed:
+   - The check runs after the child ends. If the CLI itself runs `git` in the workspace during the run after a
+     file tool changed `.git` (for example `core.fsmonitor`), that command runs before detection. A permission
+     deny rule such as `Edit(.git/**)`/`Write(.git/**)` (ASSUMED syntax) is therefore a **required** spike
+     item, not only defense in depth: the AC10 smoke must confirm it, or that the CLI runs no `git` with the
+     adapter's environment (it has no `PATH`).
+   - References in global or system Git config are not followed (they are outside the workspace, but a
+     relative `core.hooksPath` there could resolve inside it). Nested includes beyond one level are not followed.
+   - A new directory whose own `.gitignore` ignores it (`x/.gitignore` = `*`) is invisible to the Git-derived
+     changed-file evidence. This is ADR-0010 snapshot behavior (ignored contents are not read) and applies to
+     the Codex adapter too; it does not run code, and the F1.8 `changed_files_scope` Gate, whose baseline
+     includes ignored files, detects it.
+
 5. Network: model traffic is remote by definition (as with Codex); WebFetch, WebSearch, MCP, plugins, telemetry
    and the autoupdater are disabled.
 

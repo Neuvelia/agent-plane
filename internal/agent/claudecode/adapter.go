@@ -9,6 +9,7 @@ package claudecode
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"agentplane/internal/agent"
@@ -102,12 +103,18 @@ func (a Adapter) execute(ctx context.Context, in agent.AgentExecutionInput, norm
 		return agent.AgentExecutionOutput{}, err
 	}
 	out, err := a.run(ctx, inv, normalized)
-	// A private HOME may hold CLI config or credential caches: a failed removal
-	// fails an otherwise successful run, but never masks an earlier error.
-	if cleanup := removePrivate(inv.private); cleanup != nil && err == nil {
+	// A private HOME may hold CLI config or credential caches, so a failed
+	// removal is always reported: it fails an otherwise successful run, and is
+	// added to an earlier error without replacing its kind.
+	cleanup := removePrivate(inv.private)
+	switch {
+	case cleanup == nil:
+		return out, err
+	case err == nil:
 		return agent.AgentExecutionOutput{}, cleanup
+	default:
+		return out, fmt.Errorf("%w; also %w", err, cleanup)
 	}
-	return out, err
 }
 
 // run starts the child and turns its evidence into the output. Git control
@@ -121,7 +128,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	defer cancel()
 	stream := newProgress(a.Workspaces, inv.workspace, normalized, cancel)
 	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
-	if err := inv.guard.verify(); err != nil {
+	if err := inv.guard.verify(ctx); err != nil {
 		return out, err
 	}
 	if err := processFailure(ctx, stream, runErr); err != nil {

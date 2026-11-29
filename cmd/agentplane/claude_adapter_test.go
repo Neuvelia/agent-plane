@@ -71,6 +71,24 @@ func TestCLIRepeatedAdapterRegistersBothAdapters(t *testing.T) {
 	args := []string{"run", path, "--adapter", "codex", "--codex-bin", absentCodex, "--adapter", "claude", "--claude-bin", binary, "--json"}
 	code := runCommand(context.Background(), args, &stdout, &stderr)
 	assertClaudeRunSucceeded(t, code, &stdout, &stderr)
+	// The same flags register Codex too: a Codex node reaches the registered
+	// adapter, whose missing binary gives the registered-adapter remedy rather
+	// than the flags that would register it.
+	graph, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codexGraph := filepath.Join(t.TempDir(), "codex.yaml")
+	if err := os.WriteFile(codexGraph, bytes.Replace(graph, []byte("adapter: claude"), []byte("adapter: codex"), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	args[1] = codexGraph
+	code = runCommand(context.Background(), args, &stdout, &stderr)
+	if code != exitRun || !strings.Contains(stdout.String(), "--codex-bin is installed and runs") || strings.Contains(stdout.String(), "not registered") {
+		t.Fatalf("codex was not registered: code=%d %s %s", code, &stdout, &stderr)
+	}
 }
 
 func TestAdapterFlagsBuildOneAdapterPerChoice(t *testing.T) {
