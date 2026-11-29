@@ -49,6 +49,11 @@ describe('graph editor v2 stories (F2.1b)', () => {
 describe('Inbox stories (F2.5b)', () => {
   // The smoke renders each required story in EN and PL, waits for its play function (which
   // asserts the state it drives: decided rows, pinning, focus) and fails on a play error or axe.
+  // roadmap: F2.5g-AC6
+  it('the story smoke requires the revised run inspector boards, failed and running, in both themes [F2.5g-AC6]', () => {
+    const smoke = readFileSync(fileURLToPath(new URL('../scripts/stories-smoke.cjs', import.meta.url)), 'utf8')
+    for (const id of ['failed', 'failed-light', 'running', 'running-light'].map((s) => `screens--inspector-revised-${s}`)) expect(smoke, id).toContain(`'${id}'`)
+  })
   it('the story smoke requires every Inbox and Sidebar state [F2.5b-AC3]', () => {
     const smoke = readFileSync(fileURLToPath(new URL('../scripts/stories-smoke.cjs', import.meta.url)), 'utf8')
     const required = [

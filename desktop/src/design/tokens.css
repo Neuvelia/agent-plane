@@ -19,6 +19,8 @@
   --quick-action: rgba(255,255,255,0.03);
   --quick-action-hover: #151515;
   --code-bg: #050505;
+  --code-del: #FF8B84;
+  --code-add: #7EE787;
   --brand: #0A84FF;
   --brand-soft: rgba(10,132,255,0.15);
   --brand-wash: rgba(10,132,255,0.08);
@@ -154,6 +156,8 @@
   --quick-action: rgba(0,0,0,0.02);
   --quick-action-hover: #F2F2F5;
   --code-bg: #F7F7F9;
+  --code-del: #B00018;
+  --code-add: #17622A;
   --brand: #0066CC;
   --brand-soft: rgba(0,102,204,0.12);
   --brand-wash: rgba(0,102,204,0.07);

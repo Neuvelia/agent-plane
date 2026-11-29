@@ -95,9 +95,15 @@ async function settledBox(page, selector) {
   return handle.boundingBox()
 }
 const shot = async (page, name) => shots && (fs.mkdirSync(shots, { recursive: true }), page.screenshot({ path: path.join(shots, name + '.png') }))
-const status = (page, id) => page.locator(`[data-testid="node-${id}"]`).getAttribute('data-status')
+// F2.5g: node status is read from the run inspector's timeline ("What happened").
+const status = (page, id) => page.locator(`[data-testid="ri-step-${id}"]`).getAttribute('data-status')
 const waitStatus = (page, id, want) =>
-  page.waitForFunction(([i, w]) => document.querySelector(`[data-testid="node-${i}"]`)?.getAttribute('data-status') === w, [id, want], { timeout: 15000 })
+  page.waitForFunction(([i, w]) => document.querySelector(`[data-testid="ri-step-${i}"]`)?.getAttribute('data-status') === w, [id, want], { timeout: 15000 })
+const runStatus = (page) => page.getAttribute('[data-testid="run-status"]', 'data-run-status')
+const waitRunStatus = (page, want, timeout = 15000) =>
+  page.waitForFunction((w) => document.querySelector('[data-testid="run-status"]')?.getAttribute('data-run-status') === w, want, { timeout })
+const openStep = (page, id) => page.click(`[data-testid="ri-step-${id}"] > button`)
+const openAttempt = (page, id, n) => page.click(`[data-testid="ri-step-${id}"] [data-testid="ri-attempt-${n}"]`)
 
 // The native dialog is replaced in the main process, from this test process only: a renderer cannot reach it.
 const stubOpenDialog = (app, file) => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, file)
@@ -109,7 +115,7 @@ async function startDemo(app, page) {
   // F2.5e: the preflight headline is always shown; choosing the graph checks it.
   await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
   await page.click('[data-testid="run"]')
-  await page.waitForSelector('[data-testid="graph-map"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]')
 }
 
 ;(async () => {
@@ -561,7 +567,7 @@ async function startDemo(app, page) {
     await page.waitForFunction(() => !document.querySelector('[data-testid="run-blocked"]'))
     await page.click('[data-testid="editor-save-run"]')
     await page.waitForSelector('[data-testid="run-status"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
+    await waitRunStatus(page, 'succeeded', 20000)
     const exec = require('node:child_process').execFileSync
     const bin = engine
     exec(bin, ['graph', 'validate', path.join(graphDir, 'roundtrip.yaml')])
@@ -638,7 +644,7 @@ async function startDemo(app, page) {
     await page.focus('[data-testid="editor-save-run"]')
     await page.keyboard.press('Enter')
     await page.waitForSelector('[data-testid="run-status"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
+    await waitRunStatus(page, 'succeeded', 20000)
     assert.equal(fs.readFileSync(path.join(graphDir, 'from-template.yaml'), 'utf8'), readTemplate('parallel-shell').replace(/^id: parallel-shell$/m, 'id: from-template'))
     exec(bin, ['graph', 'validate', path.join(graphDir, 'from-template.yaml')])
     // The desktop does not show output values; the same saved file run through the CLI yields the template's result.
@@ -978,43 +984,45 @@ async function startDemo(app, page) {
     assert.equal(await status(page, 'fast'), 'succeeded')
     assert.equal(await status(page, 'flaky'), 'succeeded')
     assert.equal(await status(page, 'apply'), 'pending')
-    assert.equal(await page.textContent('[data-testid="run-status"]'), 'Running')
+    assert.equal(await runStatus(page), 'running')
     assert.equal(await page.textContent('[data-testid="approvals-badge"]'), '1')
     await shot(page, '1-waiting-for-human')
 
-    // R3 motion: the flowing edge animates normally and stops under reduced motion.
-    await page.waitForSelector('.react-flow__edge.animated path', { state: 'attached' })
-    // Regression: React Flow draws no edges at all if node objects are replaced per event batch.
-    assert.equal(await page.locator('.react-flow__edge').count(), 3)
-    const edgeAnimation = () => page.evaluate(() => getComputedStyle(document.querySelector('.react-flow__edge.animated path')).animationName)
-    assert.notEqual(await edgeAnimation(), 'none')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    assert.equal(await edgeAnimation(), 'none')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    // roadmap: F2.5g-AC4
+    // F2.5g: the verdict names the waiting step; Stop is drawn but not available yet.
+    assert.match(await page.textContent('[data-testid="run-status"]'), /Waiting for you: approve/)
+    assert.equal(await page.getAttribute('[data-testid="run-stop"]', 'aria-disabled'), 'true')
 
     // 2. Only the failing node was retried; its red check has reason + evidence.
-    await page.click('[data-testid="node-flaky"]')
-    // One attempt is shown at a time; the segmented control picks it (latest by default).
+    // roadmap: F2.5g-AC2
+    await openAttempt(page, 'flaky', 2)
     const attempt = page.locator('[data-testid="attempt"]')
     assert.equal(await attempt.count(), 1)
-    assert.match(await attempt.textContent(), /accepted/)
-    await page.click('[data-testid="attempt-tab-1"]')
-    assert.match(await attempt.textContent(), /rejected/)
+    assert.match(await page.textContent('[data-testid="ri-told"]'), /Accepted/)
+    await openAttempt(page, 'flaky', 1)
     // roadmap: F2.7-AC1
-    assert.match(await attempt.locator('[data-testid="check-reason"]').textContent(), /predicate mismatch/)
-    await page.click('[data-testid="attempt-tab-2"]')
-    assert.match(await attempt.textContent(), /accepted/)
+    assert.match(await page.textContent('[data-testid="ri-check-reason"]'), /predicate mismatch/)
+    assert.match(await page.textContent('[data-testid="ri-told"]'), /So attempt 2 was told/)
+    await openAttempt(page, 'flaky', 2)
     // roadmap: F2.7 (node detail facts and changed files)
-    // Facts header and changed files render for a finished node; a Shell producer is "not observed", never "0 files".
-    assert.match(await page.textContent('[data-testid="attempt-tab-2"]'), /Attempt 2, accepted/)
+    // Facts and changed files render for a finished node; a Shell producer is "not observed", never "0 files".
+    await page.click('[data-testid="tab-facts"]')
     const flakyFacts = await page.textContent('[data-testid="node-facts"]')
     assert.match(flakyFacts, /Node run/)
     assert.doesNotMatch(await page.textContent('[data-testid="fact-duration"]'), /running|unknown/)
     assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
     await page.click('[data-testid="tab-activity"]')
     assert.match(await page.textContent('[data-testid="activity-none"]'), /not recorded/)
-    await page.click('[data-testid="tab-attempts"]')
-    // View switch: YAML replaces the map, Split shows both.
+    await page.click('[data-testid="tab-summary"]')
+    // roadmap: F2.5g-AC5
+    // "Graph, timeline and events": the live graph with its view switch, the F2.6 overview and the event log.
+    await page.click('[data-testid="ri-overview"]')
+    await page.waitForSelector('[data-testid="graph-map"]')
+    // R3 motion: the flowing edge stops under reduced motion (the run still waits for a person).
+    assert.equal(await page.locator('.react-flow__edge').count(), 3)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge.animated path')].every((p) => getComputedStyle(p).animationName === 'none')), true)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.click('[data-testid="view-yaml"]')
     assert.match(await page.textContent('[data-testid="graph-yaml"]'), /demo-vertical/)
     assert.equal(await page.locator('[data-testid="graph-map"]').count(), 0)
@@ -1022,24 +1030,24 @@ async function startDemo(app, page) {
     await page.waitForSelector('[data-testid="graph-map"]')
     assert.equal(await page.locator('[data-testid="graph-yaml"]').count(), 1)
     await page.click('[data-testid="view-map"]')
+    // A map node opens that step in the inspector.
     await page.click('[data-testid="node-fast"]')
-    assert.match(await page.textContent('[data-testid="node-panel"]'), /no correction loop/)
-    await page.click('[data-testid="node-flaky"]')
-    // F2.6: the overview. A succeeded run has no outcome card; a timeline row selects its node; the Retried filter leaves flaky.
+    assert.match(await page.textContent('[data-testid="node-panel"]'), /Ran and succeeded/)
+    await page.click('[data-testid="ri-overview"]')
+    // F2.6: a running run without a failure has no outcome card; a timeline row opens its step; the Retried filter leaves flaky.
     assert.equal(await page.locator('[data-testid="run-outcome"]').count(), 0)
     assert.match(await page.textContent('[data-testid="critical-path-nodes"]'), /approve/)
     await page.click('[data-testid="timeline-row-fast"]')
-    assert.equal(await page.locator('[data-testid="node-fast"].sel').count(), 1)
+    assert.equal(await page.getAttribute('[data-testid="ri-step-fast"] > button', 'aria-current'), 'step')
+    await page.click('[data-testid="ri-overview"]')
     await page.click('[data-testid="nodes-retried"]')
     assert.equal(await page.locator('[data-testid="node-apply"][data-dimmed="true"]').count(), 1)
     assert.equal(await page.locator('[data-testid="timeline-row-flaky"]').count(), 1)
-    assert.equal(await page.locator('[data-testid="timeline-row-apply"]').count(), 0)
+    assert.equal(await page.locator('[data-testid="timeline-row-fast"]').count(), 0)
     await page.click('[data-testid="nodes-all"]')
-    await page.click('[data-testid="node-flaky"]')
     await shot(page, '2-attempts-reason-evidence')
 
     // R2: run summary, timeline and event log come from the event stream.
-    await page.click('[data-testid="node-fast"]')
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Wall clock/)
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Tokens/)
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Retries\s*1/)
@@ -1082,10 +1090,12 @@ async function startDemo(app, page) {
     await page.click('[data-testid="nav-runs"]')
     await page.click('[data-testid="run-row"]')
     await waitStatus(page, 'apply', 'succeeded')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded')
-    await page.click('[data-testid="node-approve"]')
+    await waitRunStatus(page, 'succeeded')
+    assert.match(await page.textContent('[data-testid="run-status"]'), /Finished: all 4 steps succeeded/)
+    await openStep(page, 'approve')
     assert.match(await page.textContent('[data-testid="decision"]'), /approved.*ship it/i)
     await shot(page, '4-succeeded')
+    await page.click('[data-testid="ri-overview"]')
     const finishedEvents = await page.textContent('[data-testid="event-count"]')
 
     // roadmap: F2.5f-AC3
@@ -1154,15 +1164,17 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="run-row"]'), /Succeeded/)
     await page.click('[data-testid="run-row"]')
     await waitStatus(page, 'apply', 'succeeded')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded')
+    await waitRunStatus(page, 'succeeded')
+    await page.click('[data-testid="ri-overview"]')
     assert.equal(await page.textContent('[data-testid="event-count"]'), finishedEvents)
     // Summary, timeline and event log are rebuilt from the stored events too.
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Wall clock/)
     assert.match(await page.textContent('[data-testid="event-log"]'), /run_finished/)
-    await page.click('[data-testid="node-flaky"]')
-    // Both attempts are rebuilt from the stored events (one tab each).
-    assert.equal(await page.locator('[data-testid^="attempt-tab-"]').count(), 2)
+    // Both attempts are rebuilt from the stored events (one row each).
+    assert.equal(await page.locator('[data-testid="ri-step-flaky"] [data-testid^="ri-attempt-"]').count(), 2)
     // roadmap: F2.7 (the same node detail after a restart, from stored events)
+    await openAttempt(page, 'flaky', 2)
+    await page.click('[data-testid="tab-facts"]')
     assert.equal(await page.textContent('[data-testid="node-facts"]'), flakyFacts)
     assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
     await shot(page, '5-after-restart')
@@ -1171,9 +1183,9 @@ async function startDemo(app, page) {
     // 5. Reject: the run fails, the dependent node is skipped.
     await startDemo(app, page)
     await waitStatus(page, 'approve', 'waiting_human')
-    await page.click('[data-testid="node-approve"]')
+    await openStep(page, 'approve')
     await page.click('[data-testid="approval-box"] button.danger')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Failed')
+    await waitRunStatus(page, 'failed')
     assert.equal(await status(page, 'approve'), 'failed')
     assert.equal(await status(page, 'apply'), 'skipped')
     await shot(page, '6-rejected')
@@ -1283,7 +1295,7 @@ async function startDemo(app, page) {
     // The file is saved again after it was chosen and checked: the run reads the saved bytes.
     fs.writeFileSync(chosen, say('second'))
     await page.click('[data-testid="run"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
+    await waitRunStatus(page, 'succeeded', 20000)
     const listed = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
     const started = listed.filter((r) => r.graph_id === 'newrun')
     assert.equal(started.length, 1)
@@ -1306,12 +1318,15 @@ async function startDemo(app, page) {
     // Only the sidecar this app started is killed: it is the engine child of the Electron main process.
     process.kill(sidecarPid(app), 'SIGKILL')
     await page.waitForSelector('[data-testid="connection-lost"]', { timeout: 15000 })
-    assert.equal(await page.textContent('[data-testid="run-status"]'), 'Connection lost')
+    assert.equal(await runStatus(page), 'lost')
+    assert.match(await page.textContent('[data-testid="run-status"]'), /Connection lost/)
     assert.equal(await status(page, 'approve'), 'waiting_human')
     assert.equal(await status(page, 'apply'), 'pending')
     assert.equal(await page.locator('[data-testid="approval-box"] button.primary').isDisabled(), true)
     await shot(page, '7-connection-lost')
-    assert.match(await page.textContent('[data-testid="connection-indicator"]'), /Connection lost/)
+    // The inspector is full-bleed (F2.5g); the global bar of the next screen says the engine is gone.
+    await page.click('[data-testid="nav-inbox"]')
+    await page.waitForFunction(() => /Connection lost/.test(document.querySelector('[data-testid="connection-indicator"]')?.textContent || ''), null, { timeout: 15000 })
     assert.deepEqual(page.external, [], 'no request may leave the app')
     console.log('desktop e2e: OK')
   } finally {

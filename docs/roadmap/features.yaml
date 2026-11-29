@@ -2053,6 +2053,64 @@ features:
     divergences: []
     tasks: [220, 238, 239, 240, 241]
     note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference."
+  - id: F2.5g
+    name: "Run inspector, revised (design canvas)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5g-run-inspector-revised.md
+    depends_on: ["F2.5", "F2.6", "F2.7", "F2.8a"]
+    acceptance:
+      - id: F2.5g-AC1
+        text: "The verdict names the stopped node, its check and attempt count with the last reason, or the running attempt; Run again and Open graph in editor act."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC1"
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC1"
+      - id: F2.5g-AC2
+        text: "Steps are in dependency order with attempts nested, the stop marker and the selected attempt told as changed, checked, told."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC2"
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC2"
+          - "desktop/e2e/demo.cjs::F2.5g-AC2"
+      - id: F2.5g-AC3
+        text: "attempt_diff events are kept per attempt on an exact attempt match, replay-safe, and shown as the changed files with their patch."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC3"
+          - "cmd/agentplane/run_inspector_fixture_test.go"
+      - id: F2.5g-AC4
+        text: "A running run shows the live attempt, the placeholder attempt and Stop as unavailable."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC4"
+          - "desktop/e2e/demo.cjs::F2.5g-AC4"
+      - id: F2.5g-AC5
+        text: "The F2.5/F2.6 overview (live graph, summary, timeline, events) stays one entry away."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC5"
+          - "desktop/e2e/demo.cjs::F2.5g-AC5"
+      - id: F2.5g-AC6
+        text: "Every inspector story renders in EN/PL and dark/light with zero axe violations."
+        status: met
+        evidence:
+          - "desktop/test/stories.test.ts::F2.5g-AC6"
+          - "desktop/scripts/stories-smoke.cjs"
+          - "desktop/src/screens.stories.tsx"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+    out_of_scope:
+      - "Cancelling a run (Stop run is drawn disabled with Soon; no cancel route)."
+      - "Re-running with the same file and inputs in one click (the run holds no file grant)."
+      - "Parsing test names or counts from check output."
+    decisions: ["ADR-0051", "ADR-0026"]
+    divergences: []
+    tasks: []
+    note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived

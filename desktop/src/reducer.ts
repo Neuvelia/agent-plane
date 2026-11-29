@@ -1,4 +1,4 @@
-import { attemptInput, checkView, decode, num, str } from './eventPayloads'
+import { attemptDiffFile, attemptDiffSummary, attemptInput, checkView, decode, num, str } from './eventPayloads'
 import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
 import type { ApEvent } from './types'
 
@@ -72,6 +72,37 @@ export interface AttemptInputView {
   referencesOmitted: boolean
 }
 
+/** One changed file of an attempt as attempt_diff recorded it (event schema 12, ADR-0026). The patch is untrusted text. */
+export interface AttemptDiffFile {
+  path: string
+  /** added, modified, deleted or mode. */
+  change: string
+  addedLines: number
+  deletedLines: number
+  binary: boolean
+  truncated: boolean
+  redacted: boolean
+  /** Unified hunks without file headers; empty when the content was omitted. */
+  patch: string
+  /** Why the content was left out: binary, too_large, ignored, budget or unreadable. */
+  omittedReason?: string
+}
+
+/** The per-attempt summary attempt_diff (empty path): totals, omitted files and any capture diagnostic. */
+export interface AttemptDiffSummary {
+  files: number
+  omittedFiles: number
+  addedLines: number
+  deletedLines: number
+  diagnosticCode?: string
+}
+
+/** Recorded file diffs of one attempt; undefined on the attempt when the run was not recorded with --record-diffs. */
+export interface AttemptDiffs {
+  files: AttemptDiffFile[]
+  summary?: AttemptDiffSummary
+}
+
 /** Adapter that executed an Agent node, from node_evidence. */
 export interface AdapterView {
   id: string
@@ -98,6 +129,8 @@ export interface Attempt {
   previousCheckId?: string
   /** Summary of the attempt's input; undefined when no attempt_input was recorded. */
   input?: AttemptInputView
+  /** File diffs from attempt_diff; undefined when none were recorded. */
+  diffs?: AttemptDiffs
 }
 
 export interface ApprovalView {
@@ -181,6 +214,9 @@ export interface RunView {
 }
 
 export const MAX_LOG_CHARS = 64 * 1024
+
+/** The engine lists at most 256 files per attempt (ADR-0026 Q3); the view never keeps more. */
+export const MAX_DIFF_FILES = 256
 
 export function initialRun(): RunView {
   return { status: 'running', nodeCount: 0, nodes: {}, order: [], lastSequence: 0, eventCount: 0, tail: [] }
@@ -308,6 +344,17 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         if (!event.attempt_id) n.changedFiles = paths
         const a = event.attempt_id ? n.attempts.find((x) => x.id === event.attempt_id) : undefined
         if (a) a.changedFiles = paths
+      }
+      break
+    case 'attempt_diff':
+      // Only an exact attempt match, like attempt_input: a diff is never shown on another attempt.
+      if (id && event.attempt_id) {
+        const a = node(state, id).attempts.find((x) => x.id === event.attempt_id)
+        if (a) {
+          a.diffs ??= { files: [] }
+          if (str(p.path) === '') a.diffs.summary = attemptDiffSummary(p)
+          else if (a.diffs.files.length < MAX_DIFF_FILES) a.diffs.files.push(attemptDiffFile(p))
+        }
       }
       break
     case 'gate_check':

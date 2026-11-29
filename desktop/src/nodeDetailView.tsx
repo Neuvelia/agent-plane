@@ -11,14 +11,14 @@ import { HelpTip, KeyValue } from './ui/primitives'
 // tool names, assistant text, IDs) and is rendered as text only: no HTML, no
 // links built from values, nothing that opens a path.
 
-const NOT_OBSERVED: Record<NotObserved, MessageKey> = {
+export const NOT_OBSERVED: Record<NotObserved, MessageKey> = {
   shell: 'compare.notObserved.shell',
   failed: 'compare.notObserved.failed',
   running: 'compare.notObserved.running',
   not_recorded: 'compare.notObserved.not_recorded',
 }
 
-const NODE_NOT_OBSERVED: Record<NodeNotObserved, MessageKey> = {
+export const NODE_NOT_OBSERVED: Record<NodeNotObserved, MessageKey> = {
   shell: 'files.nodeNotObserved.shell',
   no_files: 'files.nodeNotObserved.no_files',
   not_started: 'files.nodeNotObserved.not_started',

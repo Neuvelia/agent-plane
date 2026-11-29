@@ -1,26 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { listApprovals, listRuns } from './api'
 import { useConnectionReport } from './connection'
 import { EngineErrorState, LoadingState } from './states'
-import { GraphMap } from './GraphMap'
-import { useRunStream, usePoll } from './hooks'
+import { usePoll } from './hooks'
 import { formatDateTime } from './i18n'
 import { useI18n } from './i18n/context'
-import { ApprovalBox, NodePanel } from './NodePanel'
-import { nodeView, displayStatus, type RunView } from './reducer'
-import { criticalPath } from './criticalPath'
-import { filterEvents, formatDuration, timeline, type EventFilter } from './insight'
+import { ApprovalBox } from './NodePanel'
+import { formatDuration } from './insight'
 import { filterRuns, groupRuns, NO_REPO, repoLabels, repoOf, runDurationMs, shortVersion, sortedUnique, sourceLabel, type RunFilter, type RunGroupBy } from './runsFilter'
-import { matchingNodes, type NodeFilter } from './nodeFilter'
-import { clockTime, NodeFilterBar, OutcomeCard, RunIdentity, RunSummaryCard } from './overview'
-import { NodeTimeline } from './timelineView'
 import { RunPill } from './status'
-import type { GraphSummary } from './types'
-import { CodeView, EventLog, type EventRow } from './ui/data'
-import { Button, Card, Field, HelpTip, ListRow, Pill, SegmentedControl, Tag } from './ui/primitives'
+import { Button, Card, Field, HelpTip, ListRow, Pill, SegmentedControl } from './ui/primitives'
 
-// R1: Run Inspector and Approvals on the design system (New run is NewRun.tsx, F2.5e). Behaviour and
-// data are unchanged from F2.5; the Dashboard is redesigned in R2.
+// Runs list and Approvals on the design system. The run inspector lives in
+// inspector/ (F2.5g), New run in NewRun.tsx (F2.5e).
 
 export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
   const { t, locale } = useI18n()
@@ -137,142 +129,6 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
           )}
         </>
       )}
-    </section>
-  )
-}
-
-export type GraphView = 'map' | 'yaml' | 'split'
-
-function TimelineCard({ run, graph, filter, onFilter, hidden, selected, critical, onSelect }: { run: RunView; graph: GraphSummary | null; filter: NodeFilter; onFilter: (f: NodeFilter) => void; hidden: ReadonlySet<string>; selected: string | null; critical: ReadonlySet<string>; onSelect: (id: string) => void }) {
-  const { t } = useI18n()
-  const tl = timeline(run)
-  const caption = tl && tl.bucketSeconds > 1 ? t('run.timelineBucket', { seconds: tl.bucketSeconds }) : undefined
-  return (
-    <Card title={t('run.timeline')} subtitle={caption} action={<HelpTip>{t('run.timelineHelp')}</HelpTip>} testId="run-timeline">
-      <NodeFilterBar run={run} graph={graph} filter={filter} onChange={onFilter} />
-      {tl && tl.rows.length > 0 ? (
-        <NodeTimeline timeline={tl} selected={selected} critical={critical} hidden={hidden} onSelect={onSelect} />
-      ) : (
-        <div className="mu empty-line">{t('run.timelineEmpty')}</div>
-      )}
-    </Card>
-  )
-}
-
-function EventsCard({ run }: { run: RunView }) {
-  const { t, locale } = useI18n()
-  const [filter, setFilter] = useState<EventFilter>('all')
-  const shown = filterEvents(run.tail, filter)
-  const rows: EventRow[] = shown.map((e) => ({
-    sequence: e.sequence,
-    time: clockTime(locale, e.timestamp),
-    type: e.type,
-    node: e.node,
-    detail: e.detail,
-    tone: e.kind === 'failed' ? 'x' : e.kind === 'human' ? 'w' : e.kind === 'retried' ? 'b' : undefined,
-  }))
-  return (
-    <Card
-      title={t('run.eventsTitle')}
-      subtitle={run.eventCount > run.tail.length ? t('events.showing', { count: run.tail.length, total: run.eventCount }) : undefined}
-      action={<HelpTip>{t('run.eventsHelp')}</HelpTip>}
-      testId="run-events"
-    >
-      <SegmentedControl
-        label={t('events.filter')}
-        value={filter}
-        onChange={setFilter}
-        segments={(['all', 'failed', 'retried', 'human'] as const).map((f) => ({ value: f, label: t(`events.${f}`), testId: `events-${f}` }))}
-      />
-      <EventLog rows={rows} emptyLabel={t('events.empty')} label={t('run.eventsTitle')} />
-    </Card>
-  )
-}
-
-export function RunInspector({ runId, onBack }: { runId: string; onBack: () => void }) {
-  const { t } = useI18n()
-  const { run, graph, yaml, following, notFound, unsupported, lost, reconnect } = useRunStream(runId)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [view, setView] = useState<GraphView>('map')
-  const [nodeFilter, setNodeFilter] = useState<NodeFilter>('all')
-  const path = useMemo(() => (graph ? criticalPath(run, graph) : undefined), [run, graph])
-  const critical = useMemo<ReadonlySet<string>>(() => new Set(path?.nodes ?? []), [path])
-  // Nodes the filter leaves out: dimmed on the map and hidden from the timeline. View state only.
-  const dimmed = useMemo<ReadonlySet<string>>(() => {
-    if (nodeFilter === 'all') return new Set<string>()
-    const keep = new Set(matchingNodes(run, graph, nodeFilter))
-    return new Set((graph ? graph.nodes.map((n) => n.id) : run.order).filter((id) => !keep.has(id)))
-  }, [run, graph, nodeFilter])
-  const isLost = lost !== null
-  useConnectionReport('run', isLost)
-  if (notFound || unsupported)
-    return (
-      <section>
-        <Button onClick={onBack}>{t('run.back')}</Button>
-        <div className="empty-state" data-testid={unsupported ? 'run-unsupported' : 'run-not-found'}>
-          {t(unsupported ? 'run.unsupported' : 'run.notFound')}
-        </div>
-      </section>
-    )
-  const waiting = run.order.filter((id) => displayStatus(nodeView(run, id)) === 'waiting_human')
-  const focus = selected ?? waiting[0] ?? run.order.find((id) => nodeView(run, id).status === 'failed') ?? null
-  // The node that is open is never dimmed, whatever the filter says.
-  const mapDimmed = focus && dimmed.has(focus) ? new Set([...dimmed].filter((id) => id !== focus)) : dimmed
-  const map = graph ? <GraphMap graph={graph} run={run} selected={focus} onSelect={setSelected} critical={critical} dimmed={mapDimmed} /> : <div className="empty-state">{t('run.loadingGraph')}</div>
-  return (
-    <section className="inspector">
-      <div className="row between">
-        <div className="row">
-          <Button onClick={onBack}>{t('run.back')}</Button>
-          <h1>{run.graphId ?? 'Run'}</h1>
-          {lost ? <Pill tone="x" testId="run-status">{t('status.connectionLost')}</Pill> : <RunPill status={run.status} />}
-          {following && run.status === 'running' && <span className="mu">{t('status.live')}</span>}
-          {run.failureKind && <Tag>{run.failureKind}</Tag>}
-        </div>
-        <span className="mono mu" data-testid="event-count">{t('run.events', { count: run.eventCount })}</span>
-      </div>
-      {lost && (
-        <div className="banner" role="alert" data-testid="connection-lost">
-          <span>{t('run.lostBanner', { message: t(lost === 'storage' ? 'run.lost.storage' : 'run.lost.connection') })}</span>
-          <Button onClick={reconnect}>{t('run.reconnect')}</Button>
-        </div>
-      )}
-      <RunIdentity run={run} />
-      <RunSummaryCard run={run} graph={graph} path={path} lost={lost !== null} />
-      <OutcomeCard run={run} onOpen={setSelected} />
-      <div className="split">
-        <div className="stack">
-        <Card
-          title={t('run.liveGraph')}
-          testId="graph-card"
-          action={
-            <span className="row">
-              <SegmentedControl
-                label={t('run.view')}
-                value={view}
-                onChange={setView}
-                segments={[
-                  { value: 'map', label: t('run.view.map'), testId: 'view-map' },
-                  { value: 'yaml', label: t('run.view.yaml'), testId: 'view-yaml' },
-                  { value: 'split', label: t('run.view.split'), testId: 'view-split' },
-                ]}
-              />
-              <HelpTip>{t('run.liveGraphHelp')}</HelpTip>
-            </span>
-          }
-        >
-          <div className={`graph-body view-${view}`}>
-            {view !== 'yaml' && <div className="graph-map">{map}</div>}
-            {view !== 'map' && <CodeView text={yaml} testId="graph-yaml" label={t('run.view.yaml')} />}
-          </div>
-        </Card>
-        <TimelineCard run={run} graph={graph} filter={nodeFilter} onFilter={setNodeFilter} hidden={dimmed} selected={focus} critical={critical} onSelect={setSelected} />
-        </div>
-        <div className="stack">
-          <NodePanel key={focus ?? ''} run={run} nodeId={focus} lost={lost !== null} kind={graph?.nodes.find((n) => n.id === focus)?.type} upstream={graph?.edges.filter((e) => e.to === focus).map((e) => e.from)} onOpenNode={setSelected} />
-          <EventsCard run={run} />
-        </div>
-      </div>
     </section>
   )
 }
