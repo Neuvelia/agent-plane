@@ -6,6 +6,11 @@ type SchemaVersion int
 // SchemaVersionV0 is the graph definition schema introduced by F0.1.
 const SchemaVersionV0 SchemaVersion = 0
 
+// SchemaVersionV1 adds the optional JSON Pointer select on edges and graph
+// input bindings (F2.3b, ADR-0040). A graph that uses no select stays valid as
+// v0 with an unchanged semantic version.
+const SchemaVersionV1 SchemaVersion = 1
+
 // ValueType names a value that may cross a graph or node port.
 type ValueType string
 
@@ -82,6 +87,9 @@ type PortDefinition struct {
 type EdgeDefinition struct {
 	From NodeOutputReference
 	To   NodeInputReference
+	// Select is an optional RFC 6901 JSON Pointer into a json source value
+	// (schema v1, ADR-0040); empty means the whole value crosses the edge.
+	Select string
 }
 
 // GraphInputBindingDefinition maps a graph input to a node input. Reference
@@ -89,6 +97,8 @@ type EdgeDefinition struct {
 type GraphInputBindingDefinition struct {
 	From GraphInputReference
 	To   NodeInputReference
+	// Select is an optional RFC 6901 JSON Pointer, as on EdgeDefinition.
+	Select string
 }
 
 // OutputDefinition exposes a node output as a graph output.

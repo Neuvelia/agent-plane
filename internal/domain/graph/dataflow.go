@@ -90,7 +90,12 @@ func (v *definitionValidator) acceptEdge(edgeIndex int, edge EdgeDefinition, res
 	if !supportedValueType(fromType) || !supportedValueType(toType) {
 		return
 	}
-	if fromType != toType {
+	if edge.Select != "" {
+		path := fmt.Sprintf("edges[%d].select", edgeIndex)
+		if !v.validateSelect(selectedBinding{pointer: edge.Select, path: path, location: edgeLocation(edgeIndex, path), fromType: fromType, toType: toType}) {
+			return
+		}
+	} else if fromType != toType {
 		v.error("E_BINDING_TYPE_MISMATCH", fmt.Sprintf("edge binds %q (%s) to %q (%s)", edge.From, fromType, edge.To, toType), edgeLocation(edgeIndex, fmt.Sprintf("edges[%d]", edgeIndex)), "bind ports with the same declared type")
 		return
 	}
