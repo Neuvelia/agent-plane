@@ -347,7 +347,8 @@ must be named in `environment_refs` (ADR-0051 D6); no ambient environment is for
 in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed files come from Git with
 `observed` provenance, as for Codex. The protocol is an unconfirmed assumption until the spike
 (`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
-NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml) and ADR-0051.
+NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundled template
+`.agents/templates/fix-issue-claude.yaml` (ADR-0052) and ADR-0051.
 
 ```yaml
     config:

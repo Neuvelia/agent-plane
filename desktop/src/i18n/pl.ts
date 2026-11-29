@@ -990,6 +990,8 @@ export const pl: Record<MessageKey, string> = {
   'timeline.legend': 'Pusty: w kolejce. Pełny: działa lub pierwsza próba. Z obwódką: ponowna próba. Bursztynowy: oczekiwanie na człowieka.',
   'templates.fix-issue.title': 'Naprawa zgłoszenia',
   'templates.fix-issue.description': 'Osoba zatwierdza start, agent Codex naprawia zgłoszenie w dozwolonych ścieżkach pod kontrolą bramki zakresu plików, a osoba zatwierdza wynik.',
+  'templates.fix-issue-claude.title': 'Naprawa zgłoszenia z Claude Code',
+  'templates.fix-issue-claude.description': 'Osoba zatwierdza start, agent Claude Code (tylko narzędzia plikowe) naprawia zgłoszenie w dozwolonych ścieżkach pod kontrolą bramki zakresu plików, a osoba zatwierdza wynik.',
   'templates.code-review.title': 'Przegląd kodu tylko do odczytu',
   'templates.code-review.description': 'Osoba zatwierdza start, agent Codex robi przegląd bez zmiany plików (bramka zakresu odrzuca każdą zmianę), a osoba czyta uwagi.',
   'templates.dependency-update.title': 'Aktualizacja zależności',

@@ -218,9 +218,10 @@ Cons:
 
 ### Notes
 
-- The plan's `.agents/graphs/` Claude template was replaced by `docs/examples/claude-agent.yaml`:
-  `cmd/agentplane/templates_test.go` (S7 rule and `allowedRequires`) allows only Codex, and a template would need
-  that rule changed by an owner decision.
+- The plan's template graph is the bundled `.agents/templates/fix-issue-claude.yaml` (the `fix-issue` domain
+  template with `adapter: claude`), shown in the desktop picker. Template rules S3 and S7 were amended for it by
+  ADR-0052 (owner decision 2026-11-29). `docs/examples/claude-agent.yaml` stays as the minimal example the graph
+  spec links to; `TestClaudeTemplateRunsAfterFillingTheWorkspace` runs the filled template against the fake CLI.
 - The desktop keys `cap.meaning.claude.notConfigured` and `foundOnPath` are unreachable from `serve` (without
   `--claude-bin` the row stays `agent_cli`); they are dead until the desktop can configure adapters (F2.14).
 

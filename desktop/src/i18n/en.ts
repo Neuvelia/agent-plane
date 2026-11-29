@@ -991,6 +991,8 @@ export const en = {
   'timeline.legend': 'Hollow: queued. Solid: running or first attempt. Ringed: retry attempt. Amber: waiting for a human.',
   'templates.fix-issue.title': 'Fix an issue',
   'templates.fix-issue.description': 'A person approves the start, a Codex agent fixes the issue within allowed paths under a file-scope gate, and a person approves the result.',
+  'templates.fix-issue-claude.title': 'Fix an issue with Claude Code',
+  'templates.fix-issue-claude.description': 'A person approves the start, a Claude Code agent (file tools only) fixes the issue within allowed paths under a file-scope gate, and a person approves the result.',
   'templates.code-review.title': 'Read-only code review',
   'templates.code-review.description': 'A person approves the start, a Codex agent reviews without changing files (a scope gate rejects any change), and a person reads the findings.',
   'templates.dependency-update.title': 'Dependency update',

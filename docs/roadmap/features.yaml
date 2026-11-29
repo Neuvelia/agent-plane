@@ -807,7 +807,7 @@ features:
           - "cmd/agentplane/templates_test.go::TestTemplateDraftsOpenEditableAndRoundTrip"
     out_of_scope:
       - "Publiczny marketplace poza MVP."
-    decisions: ["ADR-0020", "ADR-0021"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]
     divergences: []
     tasks: []
   - id: F3.1
@@ -1805,7 +1805,7 @@ features:
       - "Windows, fail closed jak Codex (razem z F3.4a)."
       - "Wspólne SDK adapterów (F6.5)."
       - "Bash i sandbox Claude Code: późniejsza poprawka ADR-0051 po spike'u."
-    decisions: ["ADR-0051"]
+    decisions: ["ADR-0051", "ADR-0052"]
     divergences: []
     tasks: [202]
     note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."

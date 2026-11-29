@@ -191,3 +191,48 @@ func TestUnregisteredAdapterRemedyNamesItsRegisteringFlags(t *testing.T) {
 		t.Fatalf("registered claude remedy = %q", got)
 	}
 }
+
+// The bundled Claude template (ADR-0052) runs end to end once its one FILL
+// value is filled: both human steps approved, the fake Claude Code CLI gets the
+// API key through the template's only environment reference, its change inside
+// allowed_paths passes the scope gate, and the key's value never reaches the
+// output.
+func TestClaudeTemplateRunsAfterFillingTheWorkspace(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the Claude Code adapter")
+	workspace := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base"}} {
+		testenv.RequireExecutable(t, "/usr/bin/git")
+		c := exec.Command("/usr/bin/git", args...)
+		c.Dir = workspace
+		if b, e := c.CombinedOutput(); e != nil {
+			t.Fatalf("%v %s", e, b)
+		}
+	}
+	const key = "template-test-key-value"
+	t.Setenv("ANTHROPIC_API_KEY", key)
+	binary := filepath.Join(t.TempDir(), "claude")
+	script := "#!/bin/sh\ncase \"$*\" in\n *--version*) echo '2.1.332 (Claude Code)'; exit;;\n *--help*) echo '" + fakeClaudeHelp + "'; exit;;\nesac\n" +
+		"[ \"$ANTHROPIC_API_KEY\" = '" + key + "' ] || exit 9\ncat >/dev/null\n/bin/mkdir -p src\nprintf fixed >src/fix.txt\n" +
+		`printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"structured_output":{"summary":"fixed","artifacts":[]}}'` + "\n"
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	text, err := os.ReadFile(filepath.Join(templateDir, "fix-issue-claude.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	filled := bytes.Replace(text, []byte(`workspace: "" # FILL`), []byte("workspace: \""+workspace+"\" # FILL"), 1)
+	graphPath := filepath.Join(t.TempDir(), "fix.yaml")
+	if err := os.WriteFile(graphPath, filled, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	args := []string{"run", graphPath, "--adapter", "claude", "--claude-bin", binary, "--input", "issue=fix it", "--approve", "confirm_start", "--approve", "approve_fix", "--redact-env", "ANTHROPIC_API_KEY", "--json"}
+	code := runCommand(context.Background(), args, &stdout, &stderr)
+	if code != 0 || !strings.Contains(stdout.String(), `"path":"src/fix.txt"`) || !strings.Contains(stdout.String(), `"adapter_id":"claude"`) {
+		t.Fatalf("code=%d stderr=%s stdout=%s", code, &stderr, &stdout)
+	}
+	if strings.Contains(stdout.String()+stderr.String(), key) {
+		t.Fatal("the API key value reached the output")
+	}
+}
