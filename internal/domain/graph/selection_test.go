@@ -129,6 +129,25 @@ func TestSelectMissingPathIsABindingErrorNamingEdgeAndPointer(t *testing.T) {
 	if diagnostic.Code != "E_BINDING_SELECT_NOT_FOUND" || *diagnostic.Location.EdgeIndex != 0 || !strings.Contains(diagnostic.Message, `"/result/count"`) {
 		t.Fatalf("diagnostic = %+v", diagnostic)
 	}
+	if !strings.Contains(diagnostic.Message, `"/result" holds an object`) {
+		t.Fatalf("the message must name where the path stopped and what it found: %s", diagnostic.Message)
+	}
+}
+
+func TestSelectMissingPathNamesTheObservedKindWithoutTheValue(t *testing.T) {
+	cases := map[string]string{
+		`{"result": "secret-text"}`: `"/result" holds a string`,
+		`{"result": [1]}`:           `"/result" holds an array`,
+		`{"result": null}`:          `"/result" holds null`,
+		`[1, 2]`:                    `the source value is an array`,
+	}
+	for report, want := range cases {
+		_, result := resolveSelected(t, ValueTypeNumber, "/result/count", report)
+		message := result.Diagnostics[0].Message
+		if !strings.Contains(message, want) || strings.Contains(message, "secret-text") {
+			t.Errorf("%s: message = %s, want %q and no value text", report, message, want)
+		}
+	}
 }
 
 // roadmap: F2.3b-AC6

@@ -39,8 +39,9 @@ func baselineWith(validate validation, before *graph.Definition) errorBaseline {
 }
 
 // connectionBaseline is the baseline for judging connections. A connection
-// changes only edges or graph input bindings, so only graph.ValidateDataflow's
-// passes can report a new error for it; every other pass reports the same
+// changes only edges or graph input bindings, and with a select also the schema
+// version (F2.3b), so only graph.ValidateDataflow's passes can report a new
+// error for it; every other pass reports the same
 // diagnostics before and after, under other codes. Skipping them keeps each
 // verdict the validator's while list_connections stays fast (issue #192).
 func connectionBaseline(before *graph.Definition) errorBaseline {

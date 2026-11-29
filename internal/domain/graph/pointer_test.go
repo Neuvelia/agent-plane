@@ -75,3 +75,12 @@ func TestSelectedTextIsClassifiedWithoutConversion(t *testing.T) {
 		t.Fatalf("a selected number keeps its decimal text, got %q", number)
 	}
 }
+
+func TestPointerMissReportsTheEscapedPrefixReached(t *testing.T) {
+	pointer, _ := ParsePointer("/a~1b/m~0n/x")
+	_, err := pointer.Resolve([]byte(`{"a/b": {"m~n": 5}}`))
+	var miss *PointerMissError
+	if !errors.As(err, &miss) || miss.Reached != "/a~1b/m~0n" || miss.Kind != "a number" {
+		t.Fatalf("err = %v", err)
+	}
+}

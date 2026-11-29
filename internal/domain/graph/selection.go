@@ -1,6 +1,9 @@
 package graph
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // selectedBinding is one edge or graph input binding that carries a select,
 // with the declared types of its two ends (F2.3b, ADR-0040).
@@ -77,7 +80,7 @@ func (p *BindingPlan) selectValue(binding resolvedBinding, source Value, target 
 	}
 	selected, err := binding.selector.Resolve(document)
 	if err != nil {
-		diagnostic := p.diagnostic("E_BINDING_SELECT_NOT_FOUND", fmt.Sprintf("select %q found no value in the source %s", binding.selectText, binding.sourceDescription()), location, "check the pointer against the source value, or make the producer emit the field")
+		diagnostic := p.diagnostic("E_BINDING_SELECT_NOT_FOUND", fmt.Sprintf("select %q found no value in the source %s: %s", binding.selectText, binding.sourceDescription(), missDetail(err)), location, "check the pointer against the source value, or make the producer emit the field")
 		return Value{}, &diagnostic
 	}
 	if selected.Type != target {
@@ -97,4 +100,17 @@ func (b resolvedBinding) sourceDescription() string {
 		return fmt.Sprintf("graph input %q", b.graphInputID)
 	}
 	return fmt.Sprintf("node output %q", b.sourceNodeID+".outputs."+b.sourcePortID)
+}
+
+// missDetail names where the pointer stopped and the JSON kind observed there.
+// The value itself is never quoted: it is run data and may hold a secret.
+func missDetail(err error) string {
+	var miss *PointerMissError
+	if errors.As(err, &miss) {
+		if miss.Reached == "" {
+			return "the source value is " + miss.Kind
+		}
+		return fmt.Sprintf("%q holds %s", miss.Reached, miss.Kind)
+	}
+	return "the value could not be read"
 }

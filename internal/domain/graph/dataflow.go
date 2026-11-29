@@ -12,10 +12,11 @@ import (
 // Validate does.
 //
 // The other passes read only nodes, ports, inputs, outputs, units and secrets,
-// and use other diagnostic codes. So for two definitions that differ only in
-// Edges and GraphInputBindings, the blocking diagnostics Validate reports for
-// one and not the other are the ones ValidateDataflow reports for one and not
-// the other, in the same order. Editors that judge many candidate connections
+// and use other diagnostic codes. SchemaVersion is read only by the select
+// checks inside validateEdges and validateGraphInputBindings (F2.3b). So for two
+// definitions that differ only in Edges, GraphInputBindings and SchemaVersion,
+// the blocking diagnostics Validate reports for one and not the other are the
+// ones ValidateDataflow reports for one and not the other, in the same order. Editors that judge many candidate connections
 // against one definition use it to skip the passes a connection cannot change
 // (issue #192); TestValidateDataflowMatchesValidateForConnectionEdits pins it.
 func ValidateDataflow(definition *Definition) ValidationResult {

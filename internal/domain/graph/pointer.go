@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -89,19 +90,66 @@ type SelectedValue struct {
 // errPointerMissing reports a reference token that names no member or element.
 var errPointerMissing = errors.New("path not found")
 
+// PointerMissError reports where a pointer stopped: Reached is the pointer
+// prefix that still resolved and Kind the JSON kind of the value there
+// (object, array, string, number, boolean or null), so the error can name what
+// was observed instead of only "not found" (ADR-0040 decision 3).
+type PointerMissError struct {
+	Reached string
+	Kind    string
+}
+
+func (e *PointerMissError) Error() string {
+	return fmt.Sprintf("path not found below %q, which holds %s", e.Reached, e.Kind)
+}
+
+func (*PointerMissError) Unwrap() error { return errPointerMissing }
+
 // Resolve walks document along the pointer and returns the exact JSON text it
 // selects. It never converts between types; Type classifies the selected text
 // as string, number, boolean or json (objects, arrays and null).
 func (p Pointer) Resolve(document json.RawMessage) (SelectedValue, error) {
 	current := bytes.TrimSpace(document)
-	for _, token := range p.tokens {
+	for i, token := range p.tokens {
 		next, err := selectMember(current, token)
+		if errors.Is(err, errPointerMissing) {
+			return SelectedValue{}, &PointerMissError{Reached: p.prefix(i), Kind: jsonKindName(current)}
+		}
 		if err != nil {
 			return SelectedValue{}, err
 		}
 		current = bytes.TrimSpace(next)
 	}
 	return SelectedValue{Raw: append(json.RawMessage(nil), current...), Type: jsonValueType(current)}, nil
+}
+
+// pointerEscaper writes "~" as "~0" and "/" as "~1" (RFC 6901 section 3).
+var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
+
+// prefix spells the first n tokens back as a pointer, escaped as RFC 6901 does.
+func (p Pointer) prefix(n int) string {
+	var out strings.Builder
+	for _, token := range p.tokens[:n] {
+		out.WriteByte('/')
+		out.WriteString(pointerEscaper.Replace(token))
+	}
+	return out.String()
+}
+
+func jsonKindName(text []byte) string {
+	switch jsonKind(text) {
+	case '{':
+		return "an object"
+	case '[':
+		return "an array"
+	case '"':
+		return "a string"
+	case 't', 'f':
+		return "a boolean"
+	case 'n':
+		return "null"
+	}
+	return "a number"
 }
 
 func selectMember(current []byte, token string) (json.RawMessage, error) {
