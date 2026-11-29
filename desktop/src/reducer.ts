@@ -1,3 +1,5 @@
+import { attemptInput, checkView, decode } from './eventPayloads'
+import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
 import type { ApEvent } from './types'
 
 // All run state shown by the UI is a pure function of the event stream. No
@@ -37,6 +39,15 @@ export interface EvidenceReference {
   reason?: string
 }
 
+/** The authored policy and Git observation of a changed_files_scope check, as the engine recorded them. */
+export interface ChangedFilesScopeView {
+  mode: string
+  allowedPaths: string[]
+  /** The engine withheld the allowed paths (they named a secret); they are not shown. */
+  scopeRedacted: boolean
+  observedCount: number
+}
+
 export interface CheckView {
   checkId: string
   kind: string
@@ -44,6 +55,27 @@ export interface CheckView {
   reason: string
   evidence: Evidence[]
   durationMs: number
+  /** Machine names of the inputs the check read (scope.checked_inputs). */
+  checkedInputs: string[]
+  changedFilesScope?: ChangedFilesScopeView
+}
+
+/** What attempt_input says about the input of one attempt (F2.7 FR15). Never the task itself. */
+export interface AttemptInputView {
+  /** Hash of the task; equality says the task was the same, nothing about its content. */
+  taskFingerprint: string
+  intendedScope: string[]
+  scopePresent: boolean
+  scopeOmitted: boolean
+  contextRefsPresent: boolean
+  environmentRefsPresent: boolean
+  referencesOmitted: boolean
+}
+
+/** Adapter that executed an Agent node, from node_evidence. */
+export interface AdapterView {
+  id: string
+  version: string
 }
 
 export interface Attempt {
@@ -64,6 +96,8 @@ export interface Attempt {
   /** Feedback linkage from attempt_input: the attempt and check whose result this attempt received. */
   previousAttemptId?: string
   previousCheckId?: string
+  /** Summary of the attempt's input; undefined when no attempt_input was recorded. */
+  input?: AttemptInputView
 }
 
 export interface ApprovalView {
@@ -81,6 +115,12 @@ export interface NodeView {
   /** The check of a standalone Gate node: its gate_check carries no attempt ID, so it has no Attempt. */
   check?: CheckView
   log: string
+  /** Characters of the node log dropped from its head by the MAX_LOG_CHARS bound (F2.7 FR16). */
+  logDroppedChars?: number
+  /** Normalized agent and tool activity (F2.7 FR8); undefined until the first such event. */
+  activity?: Activity
+  /** Adapter ID and version from the node's node_evidence. */
+  adapter?: AdapterView
   approval?: ApprovalView
   failureKind?: string
   /** Sorted Git-observed paths of a non-loop node: its node_evidence carries no attempt ID. Undefined: not observed. */
@@ -134,6 +174,10 @@ export interface RunView {
   /** The newest MAX_EVENT_ROWS events, oldest first. log_chunk (Log view) and value_recorded (edge values) are excluded. */
   tail: EventSummary[]
   failureKind?: string
+  /** Event schema version of the newest event (event_schema_version). */
+  schemaVersion?: number
+  /** The engine's progress_omitted marker: part of the run's progress was not recorded. */
+  progressOmitted?: ProgressOmitted
 }
 
 export const MAX_LOG_CHARS = 64 * 1024
@@ -152,25 +196,18 @@ function node(state: RunView, id: string): NodeView {
   return n
 }
 
-function decode(base64: unknown): string {
-  if (typeof base64 !== 'string' || base64 === '') return ''
-  const binary = atob(base64)
-  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
-}
-
 function bounded(text: string): string {
   return text.length <= MAX_LOG_CHARS ? text : text.slice(text.length - MAX_LOG_CHARS)
 }
 
+function appendLog(n: NodeView, text: string): void {
+  const joined = n.log + text
+  if (joined.length > MAX_LOG_CHARS) n.logDroppedChars = (n.logDroppedChars ?? 0) + joined.length - MAX_LOG_CHARS
+  n.log = bounded(joined)
+}
+
 const num = (v: unknown, fallback = 0): number => (typeof v === 'number' ? v : fallback)
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
-
-function reference(v: unknown): EvidenceReference | undefined {
-  if (!v || typeof v !== 'object') return undefined
-  const r = v as Record<string, unknown>
-  return { kind: str(r.kind), state: str(r.state), reason: r.reason ? str(r.reason) : undefined }
-}
 
 function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undefined {
   if (attemptId) {
@@ -192,6 +229,7 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
   state.graphId = event.graph_id
   state.graphVersion = event.graph_version || state.graphVersion
   state.lastEventAt = event.timestamp
+  if (typeof event.event_schema_version === 'number') state.schemaVersion = event.event_schema_version
   const p = event.payload
   const id = event.node_id
 
@@ -256,6 +294,7 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         if (a) {
           a.previousAttemptId = str(p.previous_attempt_id) || undefined
           a.previousCheckId = str(p.previous_check_id) || undefined
+          a.input = attemptInput(p)
         }
       }
       break
@@ -265,6 +304,7 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         const files = (Array.isArray(p.changed_files) ? p.changed_files : []) as Record<string, unknown>[]
         const paths = [...new Set(files.map((f) => str(f.path)).filter((path) => path !== ''))].sort()
         const n = node(state, id)
+        if (typeof p.adapter_id === 'string' && p.adapter_id !== '') n.adapter = { id: p.adapter_id, version: str(p.adapter_version) }
         if (!event.attempt_id) n.changedFiles = paths
         const a = event.attempt_id ? n.attempts.find((x) => x.id === event.attempt_id) : undefined
         if (a) a.changedFiles = paths
@@ -274,24 +314,7 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
       if (id) {
         const n = node(state, id)
         const a = attemptFor(n, event.attempt_id)
-        const evidence = (Array.isArray(p.evidence) ? p.evidence : []) as Record<string, unknown>[]
-        const view: CheckView = {
-          checkId: str(p.check_id),
-          kind: str(p.kind),
-          verdict: str(p.verdict),
-          reason: str(p.reason),
-          durationMs: Math.round(num(p.duration_ns) / 1e6),
-          evidence: evidence.map((e) => ({
-            kind: str(e.kind),
-            source: str(e.source),
-            path: e.path ? str(e.path) : undefined,
-            exitCode: typeof e.exit_code === 'number' ? e.exit_code : undefined,
-            stdout: e.stdout ? decode(e.stdout) : undefined,
-            stderr: e.stderr ? decode(e.stderr) : undefined,
-            omitted: typeof e.omitted === 'number' ? e.omitted : undefined,
-            reference: reference(e.reference),
-          })),
-        }
+        const view = checkView(p)
         if (a) a.check = view
         // A standalone Gate (no loop) emits its check without an attempt ID.
         else if (!event.attempt_id) n.check = view
@@ -301,7 +324,7 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
       if (id) {
         const n = node(state, id)
         const text = decode(p.data)
-        n.log = bounded(n.log + text)
+        appendLog(n, text)
         const a = attemptFor(n, event.attempt_id)
         if (a && event.attempt_id) a.log = bounded(a.log + text)
       }
@@ -330,7 +353,15 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         if (n.status === 'waiting_human') n.status = 'running'
       }
       break
+    case 'progress_omitted':
+      state.progressOmitted = progressOmitted(p)
+      break
     default:
+      if (id && NORMALIZED_PROGRESS.has(event.type)) {
+        const n = node(state, id)
+        n.activity ??= emptyActivity()
+        applyActivity(n.activity, event)
+      }
       break
   }
   const row = summarize(event)
@@ -345,8 +376,10 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
 // Unknown event types are kept (by type) and simply have no detail or filter kind.
 // value_recorded (schema 10, ADR-0023) carries user data for the edge inspector
 // (F2.3 E5b); like log_chunk it has its own view and never becomes an EventLog row.
+// Normalized progress (F2.7 FR9) belongs to the Activity view; progress_omitted
+// stays a row so the omission is visible in the log as well.
 function summarize(event: ApEvent): EventSummary | null {
-  if (event.type === 'log_chunk' || event.type === 'value_recorded') return null
+  if (event.type === 'log_chunk' || event.type === 'value_recorded' || NORMALIZED_PROGRESS.has(event.type)) return null
   const p = event.payload
   const row: EventSummary = { sequence: event.sequence, timestamp: event.timestamp, type: event.type, node: event.node_id }
   switch (event.type) {
