@@ -43,7 +43,7 @@ Note: Spełnione z gate'em typu diff, nie testem; test command jako check to F1.
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
 | [F1.1](../../docs/features/F1.1-agent-adapter-contract.md) | Agent Adapter Contract | P0 | done | 2/2 |  |
-| [F1.2](../../docs/features/F1.2-first-coding-agent-adapter.md) | Pierwszy coding-agent adapter | P0 | done | 3/3 | #182 |
+| [F1.2](../../docs/features/F1.2-first-coding-agent-adapter.md) | Pierwszy coding-agent adapter | P0 | done | 3/3 | #182, #253 |
 | [F1.3](../../docs/features/F1.3-unified-streaming.md) | Unified Streaming | P0 | diverged | 3/3 |  |
 | [F1.4](../../docs/features/F1.4-gate-node.md) | Gate Node | P0 | diverged | 3/3 | #183 |
 | [F1.5](../../docs/features/F1.5-check-result-contract.md) | Check Result Contract | P0 | diverged | 2/2 |  |

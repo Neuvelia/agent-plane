@@ -304,7 +304,7 @@ features:
       - "Drugi adapter jest P1 dopiero po stabilizacji kontraktu (zrealizowany jako F1.2b)."
     decisions: ["ADR-0010"]
     divergences: []
-    tasks: [182]
+    tasks: [182, 253]
   - id: F1.3
     name: "Unified Streaming"
     kind: roadmap
