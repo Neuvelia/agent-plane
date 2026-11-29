@@ -19,6 +19,8 @@ export type PortValueView =
   | { state: 'run_unavailable' }
   /** The input is declared but no binding feeds it (an optional input left unbound). */
   | { state: 'not_bound' }
+  /** More than one binding targets the input (only in a graph that would not validate): shown, never guessed. */
+  | { state: 'ambiguous_binding'; sources: DataSource[] }
 
 export interface InputRow {
   port: GraphPortSummary
@@ -32,13 +34,17 @@ export interface OutputRow {
 }
 
 export type DataModel =
-  /** The engine sent no ports or bindings (older engine), or the graph summary is not loaded. */
+  /** The run's graph summary has not arrived yet. */
+  | { kind: 'summary_loading' }
+  /** The engine sent no ports or bindings (older engine). */
   | { kind: 'bindings_unavailable' }
   | { kind: 'ports'; inputs: InputRow[]; outputs: OutputRow[] }
 
 export interface ValuesState {
   load: ValuesLoad
   values?: RunValues
+  /** The values stream ended other than normally: what was received may be incomplete. */
+  lost?: boolean
 }
 
 function sourceOf(binding: GraphBindingSummary): DataSource | undefined {
@@ -51,22 +57,29 @@ function sourceOf(binding: GraphBindingSummary): DataSource | undefined {
 /** The source reference in the values reducer's form: `NODE.outputs.PORT` or `inputs.NAME`. */
 export const sourceRef = (source: DataSource): string => (source.kind === 'node' ? `${source.node}.outputs.${source.port}` : `inputs.${source.name}`)
 
+// The same run-level precedence as the edge inspector's runView: a run the
+// engine cannot read, or a stream that ended without a single event, is
+// "run unavailable", never a verdict about the values.
 function viewOf(values: ValuesState, ref: string): PortValueView {
   if (values.load === 'unavailable') return { state: 'run_unavailable' }
-  if (!values.values || (values.load !== 'ready' && values.values.lastSequence === 0)) return { state: 'loading' }
+  if (!values.values || values.values.lastSequence === 0) return { state: values.load === 'ready' ? 'run_unavailable' : 'loading' }
   return sourceValueView(values.values, ref)
 }
 
-/** dataModel is the Data tab of node `nodeId` for one run. */
+function inputRow(port: GraphPortSummary, bindings: GraphBindingSummary[], values: ValuesState): InputRow {
+  const sources = bindings.filter((b) => b.target.input === port.name).flatMap((b) => sourceOf(b) ?? [])
+  if (sources.length === 0) return { port, view: { state: 'not_bound' } }
+  if (sources.length > 1) return { port, view: { state: 'ambiguous_binding', sources } }
+  return { port, source: sources[0], view: viewOf(values, sourceRef(sources[0]!)) }
+}
+
+/** dataModel is the Data tab of node `nodeId` for one run; `summary` is undefined until it arrives. */
 export function dataModel(summary: GraphSummary | undefined, nodeId: string, values: ValuesState): DataModel {
-  const node = summary?.nodes.find((n) => n.id === nodeId)
-  if (!summary?.bindings || !node?.inputs || !node.outputs) return { kind: 'bindings_unavailable' }
+  if (!summary) return { kind: 'summary_loading' }
+  const node = summary.nodes.find((n) => n.id === nodeId)
+  if (!summary.bindings || !node?.inputs || !node.outputs) return { kind: 'bindings_unavailable' }
   const bindings = summary.bindings.filter((b) => b.target.node === nodeId)
-  const inputs = node.inputs.map((port): InputRow => {
-    const binding = bindings.find((b) => b.target.input === port.name)
-    const source = binding ? sourceOf(binding) : undefined
-    return source ? { port, source, view: viewOf(values, sourceRef(source)) } : { port, view: { state: 'not_bound' } }
-  })
+  const inputs = node.inputs.map((port) => inputRow(port, bindings, values))
   const outputs = node.outputs.map((port): OutputRow => ({ port, view: viewOf(values, `${nodeId}.outputs.${port.name}`) }))
   return { kind: 'ports', inputs, outputs }
 }

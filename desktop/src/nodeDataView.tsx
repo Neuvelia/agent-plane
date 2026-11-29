@@ -25,6 +25,10 @@ function stateText(view: Exclude<PortValueView, { state: 'loading' | 'value' }>,
       return t('editor.edgeValue.ambiguous.text', { first: view.sequences[0], second: view.sequences[1] })
     case 'not_bound':
       return t('data.not_bound.text')
+    case 'ambiguous_binding':
+      return t('data.ambiguous_binding.text', { sources: view.sources.map((x) => (x.kind === 'node' ? `${x.node}.${x.port}` : sourceRef(x))).join(', ') })
+    case 'run_unavailable':
+      return t('data.run_unavailable.text')
     case 'not_recorded':
       return t('data.not_recorded.text')
     default:
@@ -43,6 +47,7 @@ const TITLE: Record<Exclude<PortValueView['state'], 'loading'>, MessageKey> = {
   value: 'editor.edgeValue.value.title',
   run_unavailable: 'editor.edgeValue.run_unavailable.title',
   not_bound: 'data.not_bound.title',
+  ambiguous_binding: 'editor.edgeValue.ambiguous.title',
 }
 
 function PortValue({ view, label }: { view: PortValueView; label: string }) {
@@ -52,7 +57,7 @@ function PortValue({ view, label }: { view: PortValueView; label: string }) {
     return (
       <details className="data-value" open={view.value.sizeBytes <= COLLAPSE_BYTES} data-testid="data-state" data-state="value">
         <summary>{t('data.showValue')}</summary>
-        <EdgeValueBox value={view.value} label={label} incomplete={false} />
+        <EdgeValueBox key={view.value.sequence} value={view.value} label={label} incomplete={false} />
       </details>
     )
   }
@@ -86,6 +91,7 @@ export function DataView({ summary, nodeId, kind, values, onOpenSettings }: { su
   const model = dataModel(summary, nodeId, values)
   // One link to the switch, not one per port: recording is a property of the whole run.
   const notRecorded = model.kind === 'ports' && [...model.inputs, ...model.outputs].some((row) => row.view.state === 'not_recorded')
+  const lost = values.lost === true
   return (
     <section className="stack" aria-label={t('data.tab')} data-testid="node-data">
       {notRecorded && onOpenSettings && (
@@ -96,7 +102,17 @@ export function DataView({ summary, nodeId, kind, values, onOpenSettings }: { su
         </div>
       )}
       {(kind === 'agent' || kind === 'shell') && <div className="mu" data-testid="data-raw-note">{t(kind === 'agent' ? 'data.rawTask' : 'data.rawCommand')}</div>}
-      {model.kind === 'bindings_unavailable' ? (
+      {/* One marker for the whole tab: a lost stream leaves every state, not only values, possibly stale. */}
+      {lost && (
+        <div data-testid="data-incomplete">
+          <Tag>{t('editor.edgeValue.incomplete')}</Tag>
+        </div>
+      )}
+      {model.kind === 'summary_loading' ? (
+        <StateMessage kind="loading" testId="data-summary-loading">
+          {t('data.summaryLoading')}
+        </StateMessage>
+      ) : model.kind === 'bindings_unavailable' ? (
         <StateMessage kind="empty" testId="data-bindings-unavailable">
           {t('data.bindingsUnavailable')}
         </StateMessage>
@@ -127,5 +143,5 @@ export function DataView({ summary, nodeId, kind, values, onOpenSettings }: { su
 /** The Data tab of a run: values are read only while the tab is open, and dropped when it closes. */
 export function DataTab({ runId, summary, nodeId, kind, onOpenSettings }: { runId?: string; summary?: GraphSummary; nodeId: string; kind?: string; onOpenSettings?: () => void }) {
   const stream = useRunValues(runId)
-  return <DataView summary={summary} nodeId={nodeId} kind={kind} values={{ load: stream.load, values: stream.values }} onOpenSettings={onOpenSettings} />
+  return <DataView summary={summary} nodeId={nodeId} kind={kind} values={{ load: stream.load, values: stream.values, lost: stream.lost }} onOpenSettings={onOpenSettings} />
 }

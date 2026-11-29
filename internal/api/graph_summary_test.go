@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// roadmap: F2.7 FR10
+// F2.7 FR10, ADR-0019 amendment: declared ports and bindings of the demo graph.
 func TestSummarizeGraphDeclaresPortsAndBindingsOfTheDemoGraph(t *testing.T) {
 	source, err := os.ReadFile("../../.agents/graphs/demo-vertical.yaml")
 	if err != nil {
@@ -27,8 +27,15 @@ func TestSummarizeGraphDeclaresPortsAndBindingsOfTheDemoGraph(t *testing.T) {
 	if !reflect.DeepEqual(got.Bindings, want) {
 		t.Fatalf("bindings:\n got %+v\nwant %+v", got.Bindings, want)
 	}
-	if got.Nodes[0].Inputs == nil || len(got.Nodes[2].Inputs) != 0 {
-		t.Fatalf("a node without inputs must have an empty, non-nil list: %+v", got.Nodes)
+	// A node without inputs or outputs carries [], never null or a missing field.
+	body, err := json.Marshal(got.Nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`{"id":"apply","type":"shell","inputs":[{"name":"decision","type":"string","required":true}],"outputs":[]}`, `{"id":"fast","type":"shell","inputs":[],"outputs":[{"name":"stdout","type":"string","required":true}]}`} {
+		if !strings.Contains(string(body), want) {
+			t.Fatalf("nodes %s\nlack %s", body, want)
+		}
 	}
 }
 
@@ -90,5 +97,44 @@ func TestGraphSummaryCarriesNoConfiguration(t *testing.T) {
 	body, _ := json.Marshal(summarizeGraph(source))
 	if strings.Contains(string(body), "TOPSECRET") || strings.Contains(string(body), "/bin/echo") {
 		t.Fatalf("summary leaks node configuration: %s", body)
+	}
+}
+
+// A graph with static units (F1.7) summarizes like any other: units change how a
+// node runs, not which ports and bindings it declares.
+func TestSummarizeGraphOfAGraphWithUnits(t *testing.T) {
+	source := []byte(`schema_version: 0
+id: g
+units: [work]
+inputs:
+  topic: {type: string, required: true}
+nodes:
+  work:
+    type: agent
+    config: {adapter: codex, task: edit, workspace: ., allowed_paths: ["src/**"]}
+    inputs:
+      topic: {type: string, required: true}
+    outputs:
+      raw_metadata: {type: json, required: true}
+    loop:
+      max_attempts: 2
+      gate:
+        inputs:
+          candidate: {type: json, required: true}
+        config: {check_id: c, kind: json_predicate, input: candidate, field: [ok], operator: eq, expected: true}
+      bindings:
+        - {from: candidate.outputs.raw_metadata, to: gate.inputs.candidate}
+edges: []
+graph_input_bindings:
+  - {from: inputs.topic, to: work.inputs.topic}
+outputs: {}
+`)
+	got := summarizeGraph(source)
+	if len(got.Nodes) != 1 || got.Nodes[0].MaxAttempts != 2 || !reflect.DeepEqual(got.Nodes[0].Outputs, []GraphPort{{Name: "raw_metadata", Type: "json", Required: true}}) {
+		t.Fatalf("nodes: %+v", got.Nodes)
+	}
+	// Loop-internal bindings (candidate -> gate) are not graph bindings.
+	if want := []GraphBinding{{Source: BindingSource{Input: "topic"}, Target: BindingTarget{Node: "work", Input: "topic"}}}; !reflect.DeepEqual(got.Bindings, want) {
+		t.Fatalf("bindings: %+v", got.Bindings)
 	}
 }

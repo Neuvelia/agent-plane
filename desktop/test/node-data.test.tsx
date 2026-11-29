@@ -6,9 +6,9 @@ import valueEvents from './fixtures/demo-approve-values.json'
 import approveEvents from './fixtures/demo-approve.json'
 import { I18nProvider } from '../src/i18n/context'
 import { dataModel, type ValuesState } from '../src/nodeData'
-import { DataView } from '../src/nodeDataView'
+import { DataTab, DataView } from '../src/nodeDataView'
 import type { ApEvent, GraphSummary } from '../src/types'
-import { reduceAllValues, reduceValues } from '../src/values'
+import { initialValues, reduceAllValues, reduceValues } from '../src/values'
 
 // F2.7 section D: the Data tab. demo-approve-values.json is the demo graph run
 // with value recording on (event schema 10); demo-approve.json is the same graph
@@ -234,5 +234,121 @@ describe('raw task and command note (FR14)', () => {
   it('renders in Polish', () => {
     show('approve', ready(recorded), { kind: 'human', locale: 'pl' })
     expect(host.textContent).toContain('Wejścia')
+  })
+})
+
+describe('run-level states (review of F2.7 part 2)', () => {
+  it('loading while no event arrived and the stream is still open', () => {
+    expect(new Set(states(dataModel(summary, 'approve', { load: 'loading', values: initialValues(runId) })))).toEqual(new Set(['loading']))
+  })
+
+  it('run unavailable, never "node not finished", when the stream ended without a single event', () => {
+    show('approve', { load: 'ready', values: initialValues(runId), lost: true })
+    expect(rows('data-input').map(stateOf)).toEqual(['run_unavailable', 'run_unavailable'])
+    expect(rows('data-output').map(stateOf)).toEqual(['run_unavailable'])
+    expect(host.textContent).not.toContain('Choose another run')
+    expect(host.querySelector('[data-testid="data-open-settings"]')).toBeNull()
+  })
+
+  it('run unavailable when the engine cannot read the run', () => {
+    expect(new Set(states(dataModel(summary, 'approve', { load: 'unavailable' })))).toEqual(new Set(['run_unavailable']))
+  })
+
+  it('marks a stream lost mid-replay as possibly incomplete', () => {
+    const i = recorded.findIndex((e) => e.type === 'node_finished' && e.node_id === 'flaky')
+    show('approve', { ...ready(recorded.slice(0, i)), lost: true })
+    expect(host.querySelector('[data-testid="data-incomplete"]')).not.toBeNull()
+    show('approve', ready(recorded))
+    expect(host.querySelector('[data-testid="data-incomplete"]')).toBeNull()
+  })
+
+  it('says the summary is loading, not that bindings are unavailable, before it arrives', () => {
+    expect(dataModel(undefined, 'approve', ready(recorded))).toEqual({ kind: 'summary_loading' })
+    act(() =>
+      root.render(
+        <I18nProvider locale="en">
+          <DataView nodeId="approve" values={ready(recorded)} />
+        </I18nProvider>,
+      ),
+    )
+    expect(host.querySelector('[data-testid="data-summary-loading"]')).not.toBeNull()
+    expect(host.querySelector('[data-testid="data-bindings-unavailable"]')).toBeNull()
+  })
+})
+
+describe('graph-input sources', () => {
+  const graph: GraphSummary = {
+    ...summary,
+    nodes: summary.nodes.map((n) => (n.id === 'fast' ? { ...n, inputs: [port('topic', 'string')] } : n)),
+    bindings: [...summary.bindings!, { source: { input: 'topic' }, target: { node: 'fast', input: 'topic' } }],
+  }
+  const withTopic = (payload: Record<string, unknown>): ApEvent[] => {
+    const first = recorded.find((e) => e.type === 'value_recorded')!
+    const topic: ApEvent = { ...first, node_id: undefined, node_run_id: undefined, attempt_id: undefined, sequence: recorded[recorded.length - 1]!.sequence + 1, payload: { port: 'inputs.topic', type: 'string', size_bytes: 5, sha256: 'ab', truncated: false, redacted: false, ...payload } }
+    return [...recorded, topic]
+  }
+
+  it('shows the source as inputs.NAME and the recorded graph input value', () => {
+    show('fast', ready(withTopic({ value: 'hello' })), { graph })
+    const row = rows('data-input')[0]!
+    expect(row.querySelector('[data-testid="data-source"]')!.textContent).toBe('from inputs.topic')
+    expect(stateOf(row)).toBe('value')
+    expect(row.querySelector('[data-testid="edge-value-text"]')!.textContent).toBe('hello')
+  })
+
+  it('reads not recorded or no value for this port like any other source', () => {
+    const m = (events: ApEvent[]) => {
+      const model = dataModel(graph, 'fast', ready(events))
+      return model.kind === 'ports' ? model.inputs[0]!.view.state : model.kind
+    }
+    expect(m(recorded.filter((e) => e.type !== 'value_recorded'))).toBe('not_recorded')
+    expect(m(recorded)).toBe('no_value_for_port')
+  })
+})
+
+describe('two bindings into one input', () => {
+  it('shows the ambiguity and no value instead of picking one', () => {
+    const graph: GraphSummary = { ...summary, bindings: [...summary.bindings!, { source: { node: 'flaky', port: 'json' }, target: { node: 'apply', input: 'decision' } }] }
+    show('apply', ready(recorded), { graph })
+    const row = rows('data-input')[0]!
+    expect(stateOf(row)).toBe('ambiguous_binding')
+    expect(row.textContent).toContain('approve.decision, flaky.json')
+    expect(row.querySelector('[data-testid="edge-value-text"]')).toBeNull()
+  })
+})
+
+describe('DataTab subscription lifecycle', () => {
+  it('subscribes to the run while mounted and unsubscribes on unmount', async () => {
+    const stop = vi.fn()
+    let deliver: ((e: ApEvent) => void) | undefined
+    let end: ((reason: string) => void) | undefined
+    const subscribe = vi.fn((_id: string, onEvent: (e: ApEvent) => void, onEnd: (reason: string) => void) => {
+      deliver = onEvent
+      end = onEnd
+      return stop
+    })
+    const request = vi.fn(async () => ({ status: 200, body: { run: { run_id: runId }, graph: '', graph_summary: summary } }))
+    Object.assign(window, { agentplane: { subscribe, request } })
+    vi.useFakeTimers()
+    try {
+      act(() =>
+        root.render(
+          <I18nProvider locale="en">
+            <DataTab runId={runId} summary={summary} nodeId="fast" kind="shell" />
+          </I18nProvider>,
+        ),
+      )
+      expect(subscribe).toHaveBeenCalledWith(runId, expect.any(Function), expect.any(Function))
+      await act(async () => {
+        for (const e of recorded) deliver!(e)
+        end!('end')
+        await vi.runAllTimersAsync()
+      })
+      expect(stateOf(rows('data-output')[0]!)).toBe('value')
+      act(() => root.render(<I18nProvider locale="en"><span /></I18nProvider>))
+      expect(stop).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
