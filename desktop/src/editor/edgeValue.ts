@@ -1,4 +1,4 @@
-import { FIRST_VALUE_SCHEMA, graphInputSlot, outputSlot, valueNodeStatus, type RecordedValue, type ValueNodeStatus } from '../values'
+import { FIRST_VALUE_SCHEMA, graphInputSlot, outputSlot, valueNodeStatus, type RecordedValue, type RunValues, type ValueNodeStatus } from '../values'
 import type { PollStatus } from '../hooks'
 import type { PickerRun, ResolvedRun } from '../valuePicker'
 import type { RunValuesStream } from '../useRunValues'
@@ -67,10 +67,17 @@ function runView(input: EdgeValueInput): EdgeValueView | null {
 export function edgeValueView(input: EdgeValueInput): EdgeValueView {
   const early = runView(input)
   if (early) return early
-  const values = input.stream.values!
-  const fromInput = isGraphInput(input.from)
-  const output = fromInput ? null : parseRef(input.from)
-  const slot = fromInput ? graphInputSlot(values, input.from.slice('inputs.'.length)) : output ? outputSlot(values, output.node, output.port) : undefined
+  return sourceValueView(input.stream.values!, input.from)
+}
+
+/** The value states that follow from one run's values alone (requirement 17, from node_not_finished on); shared with the run inspector's Data tab (F2.7 FR11). */
+export type SourceValueView = Extract<EdgeValueView, { state: 'node_not_finished' | 'node_failed_or_skipped' | 'older_run' | 'not_recorded' | 'no_value_for_port' | 'ambiguous' | 'value_not_carried' | 'value' }>
+
+/** sourceValueView is the state of the source `from` (`NODE.outputs.PORT` or `inputs.NAME`) in one run's values. */
+export function sourceValueView(values: RunValues, from: string): SourceValueView {
+  const fromInput = isGraphInput(from)
+  const output = fromInput ? null : parseRef(from)
+  const slot = fromInput ? graphInputSlot(values, from.slice('inputs.'.length)) : output ? outputSlot(values, output.node, output.port) : undefined
   if (slot?.kind === 'ambiguous') return { state: 'ambiguous', sequences: slot.sequences }
   if (slot) return slot.value.value === undefined ? { state: 'value_not_carried', value: slot.value } : { state: 'value', value: slot.value }
   if (output) {

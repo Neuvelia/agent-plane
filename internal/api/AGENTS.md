@@ -45,6 +45,12 @@ document or event contract.
   are fixed per server by `serve --record-values` and `--redact-env`; the
   `serve` starter refuses a graph that holds a configured secret before a run
   exists. Run summaries carry `graph_version` from the store.
+- `GET /runs/{id}` returns `graph_summary` (`graph_summary.go`), derived on read
+  from the run's stored graph snapshot: nodes with declared `inputs`/`outputs`
+  (name, type, required; sorted by name), node-level `edges`, and port-level
+  `bindings` `{source: {node, port} | {input}, target: {node, input}}` sorted
+  by target then source (F2.7, ADR-0019 amendment). Names and types only, never
+  configuration or values; an unparsable snapshot gives empty collections.
 - `POST /graphs/edit` refuses operations that change secret bindings with
   `secrets_read_only` (HTTP 422, text unchanged; the rule lives in
   `internal/adapter/yamlgraph/edit/secrets.go`). `PUT /graphs/save` still writes
