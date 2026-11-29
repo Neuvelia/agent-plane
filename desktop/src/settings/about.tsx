@@ -16,7 +16,9 @@ export function diagnosticsText(appVersion: string, report: CapabilityReport | n
   return lines.join('\n')
 }
 
-type Copy = 'idle' | 'copied' | 'failed'
+// `n` counts results: each one renders as a new keyed text node inside the live region,
+// so a repeated identical result is an added node a screen reader announces again (#239).
+type Copy = { result: 'idle' | 'copied' | 'failed'; n: number }
 
 // Settings, About (F2.5f): versions from the app and the capability report, and
 // the number of stored runs from the run list. Copy happens only on click.
@@ -27,12 +29,8 @@ export function AboutPane({ view: reported, lost = false }: { view: CapabilityVi
   const appVersion = typeof window.agentplane?.appVersion === 'string' ? window.agentplane.appVersion : ''
   const report = view.state === 'loaded' ? view.report : null
   const runs = useRunCount()
-  const [copy, setCopy] = useState<Copy>('idle')
-  // Clear first, then set: a repeated identical result is a change the live region announces again.
-  const doCopy = () => {
-    setCopy('idle')
-    void copyDisplayed(diagnosticsText(appVersion, report)).then((ok) => setCopy(ok ? 'copied' : 'failed'))
-  }
+  const [copy, setCopy] = useState<Copy>({ result: 'idle', n: 0 })
+  const doCopy = () => void copyDisplayed(diagnosticsText(appVersion, report)).then((ok) => setCopy((prev) => ({ result: ok ? 'copied' : 'failed', n: prev.n + 1 })))
   const engine = report ? `${report.engine.version} · ${report.engine.os}/${report.engine.arch}` : view.state === 'loading' ? t('welcome.checking') : '—'
   return (
     <div className="st-body" data-testid="settings-about">
@@ -62,8 +60,8 @@ export function AboutPane({ view: reported, lost = false }: { view: CapabilityVi
         <Button size="sm" onClick={doCopy} data-testid="about-copy">
           {t('settings.about.copy')}
         </Button>
-        <span className={copy === 'failed' ? 'st-notice err' : 'st-notice mu'} role="status" aria-atomic="true" data-testid="about-copy-result">
-          {copy === 'copied' ? t('settings.about.copied') : copy === 'failed' ? t('settings.about.copyFailed') : ''}
+        <span className={copy.result === 'failed' ? 'st-notice err' : 'st-notice mu'} role="status" aria-atomic="true" data-testid="about-copy-result">
+          {copy.result !== 'idle' && <span key={copy.n}>{copy.result === 'copied' ? t('settings.about.copied') : t('settings.about.copyFailed')}</span>}
         </span>
       </div>
     </div>
