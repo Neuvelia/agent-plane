@@ -180,15 +180,15 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     closeGraph: async () => true,
     recordingSettings: async () => {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
-      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], active: false, missing: [] })
+      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
     },
     setRecordingSettings: async (s) => {
       if (data.recordingSaveThrows) throw new Error('the main process did not answer')
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }
       const bad = s.redactEnv.find((n) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n))
       if (bad !== undefined) return { ok: false, code: 'invalid', name: bad }
-      const current = data.recording ?? { enabled: false, redactEnv: [], active: false, missing: [] }
-      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv] }
+      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] }
+      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs }
       return { ok: true, settings: structuredClone(data.recording) }
     },
   }

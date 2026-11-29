@@ -10,7 +10,7 @@ import { SECTIONS, Settings } from '../src/settings'
 import { AboutPane, diagnosticsText } from '../src/settings/about'
 import { AgentsPane, agentRows } from '../src/settings/agents'
 import { EngineGroup } from '../src/settings/groups'
-import { draftAfterToggle, namesDirty, noticeOf, sessionKey } from '../src/settings/recording'
+import { diffsSessionKey, draftAfterToggle, namesDirty, noticeOf, sessionKey } from '../src/settings/recording'
 import type { CapabilityView } from '../src/welcome'
 
 const linux = recorded as CapabilityReport
@@ -48,7 +48,7 @@ describe('rows without a backing contract', () => {
   it('are disabled and say Soon; the retry budget shows the loop default [F2.5f-AC2]', () => {
     const out = render(<Settings />)
     const rows = out.split('<div class="st-row')
-    for (const id of ['settings-graph-folder', 'settings-diffs', 'settings-store']) {
+    for (const id of ['settings-graph-folder', 'settings-store']) {
       const row = rows.find((r) => r.includes(`data-testid="${id}"`)) ?? ''
       expect(row, id).toContain('Soon')
       expect(row, id).toMatch(/disabled=""/)
@@ -68,7 +68,7 @@ describe('record run values', () => {
     expect(out).toContain(`for="${id}"`)
   })
   it('maps save results and never reports a failed save as saved [F2.5f-AC3]', () => {
-    expect(noticeOf({ ok: true, settings: { enabled: true, redactEnv: [], active: false, missing: [] } })).toEqual({ kind: 'saved' })
+    expect(noticeOf({ ok: true, settings: { enabled: true, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] } })).toEqual({ kind: 'saved' })
     expect(noticeOf({ ok: false, code: 'invalid', name: 'A=B' })).toEqual({ kind: 'invalid', name: 'A=B' })
     expect(noticeOf({ ok: false, code: 'save_failed' })).toEqual({ kind: 'failed' })
     expect(noticeOf(null)).toEqual({ kind: 'failed' })
@@ -98,9 +98,27 @@ describe('record run values', () => {
     }
   })
   it('reports the session the running engine has', () => {
-    expect(sessionKey({ enabled: true, redactEnv: [], active: true, missing: [] })).toBe('settings.values.sessionOn')
-    expect(sessionKey({ enabled: true, redactEnv: ['A'], active: false, missing: ['A'] })).toBe('settings.values.sessionMissing')
-    expect(sessionKey({ enabled: false, redactEnv: [], active: false, missing: [] })).toBe('settings.values.sessionOff')
+    expect(sessionKey({ enabled: true, redactEnv: [], diffs: false, active: true, diffsActive: false, missing: [] })).toBe('settings.values.sessionOn')
+    expect(sessionKey({ enabled: true, redactEnv: ['A'], diffs: false, active: false, diffsActive: false, missing: ['A'] })).toBe('settings.values.sessionMissing')
+    expect(sessionKey({ enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })).toBe('settings.values.sessionOff')
+  })
+  it('[F2.10-AC3] offers "Record file diffs" as its own labelled checkbox, off, with the content warning in its description', () => {
+    for (const [locale, text] of [['en', 'saved as it is'], ['pl', 'zapisany bez zmian']] as const) {
+      const out = render(<Settings />, locale)
+      const box = /<input[^>]*data-testid="diffs-record"[^>]*>/.exec(out)?.[0] ?? ''
+      expect(box).toContain('type="checkbox"')
+      expect(box).not.toMatch(/\schecked/)
+      expect(out).toContain(`for="${/id="([^"]+)"/.exec(box)?.[1]}"`)
+      const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
+      const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+      expect(warning, locale).toContain(text)
+    }
+  })
+  it('[F2.10-AC3] reports the diff recording of the running engine on its own line', () => {
+    expect(diffsSessionKey({ enabled: false, redactEnv: [], diffs: true, active: false, diffsActive: true, missing: [] })).toBe('settings.diffs.sessionOn')
+    expect(diffsSessionKey({ enabled: false, redactEnv: ['A'], diffs: true, active: false, diffsActive: false, missing: ['A'] })).toBe('settings.diffs.sessionMissing')
+    expect(diffsSessionKey({ enabled: true, redactEnv: ['A'], diffs: false, active: false, diffsActive: false, missing: ['A'] })).toBe('settings.diffs.sessionOff')
+    expect(sessionKey({ enabled: false, redactEnv: ['A'], diffs: true, active: false, diffsActive: false, missing: ['A'] })).toBe('settings.values.sessionOff')
   })
 })
 

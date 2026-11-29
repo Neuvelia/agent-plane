@@ -232,8 +232,9 @@ Unknown usage is `nil`, never `0`.
   touches only the red unit. Dynamic fan-out is the future entry `FX.1`.
 - **Test commands as checks** are a gap to close: feature `F1.4b`, issue #183.
   Gates stay read-only (ADR-0012) until F1.4b amends that.
-- **Blast radius:** the consequence model (L1–L3) belongs to F3.9. The F2.10
-  panel context waits for it (#187).
+- **Blast radius:** the consequence model (L1–L3) belongs to the derived entry
+  F3.9d under F3.9 (ADR-0051); it needs its own spec and ADR. The F2.10 panel
+  shows checks, changed files and the recorded attempt diff without it.
 
 ## 7. Storage, stack and layout (ADR-0027, ADR-0035)
 
@@ -268,7 +269,7 @@ These come from roadmap §2 and AGENTS.md and are checked at every re-audit:
 4. **Retry the smallest unit:** accepted siblings are never rerun.
 5. **Evidence before confidence:** a gate uses tests, exit codes or scope, not
    model judgment.
-6. **Human gate by blast radius:** the model belongs to F3.9.
+6. **Human gate by blast radius:** the model belongs to F3.9d (ADR-0051).
 7. **Trace is the product:** every state transition emits an event, and every
    red verdict has a reason and evidence.
 8. **The cloud runs no arbitrary command:** no endpoint executes arbitrary

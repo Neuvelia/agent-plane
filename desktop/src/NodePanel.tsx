@@ -4,12 +4,13 @@ import { approvalContext, type UpstreamContext } from './approvalContext'
 import { AttemptCompare } from './AttemptCompare'
 import { CheckResultView } from './check'
 import { canCompare, defaultPair } from './compare'
+import { DiffFiles } from './diffView'
 import { useI18n } from './i18n/context'
 import { displayStatus, nodeView, type RunView } from './reducer'
 import { ApprovalPill, NodePill, OutcomePill, VerdictPill } from './status'
 import { Button, Card, KeyValue, SegmentedControl, Tag } from './ui/primitives'
 
-/** Checks and changed files of the nodes the gate depends on (F2.10), so the person decides with evidence at hand. */
+/** Checks, changed files and recorded diffs of the nodes the gate depends on (F2.10), so the person decides with evidence at hand. */
 export function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOpenNode?: (nodeId: string) => void }) {
   const { t } = useI18n()
   if (items.length === 0) return null
@@ -53,6 +54,10 @@ export function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[
             ) : (
               <span className="mu">{t('approval.context.noFiles')}</span>
             )}
+          </div>
+          <div data-testid="approval-diff">
+            <span className="mu">{t('approval.context.diff')}: </span>
+            {u.diff ? <DiffFiles diff={u.diff} /> : <span className="mu">{t('approval.context.noDiff')}</span>}
           </div>
         </div>
       ))}

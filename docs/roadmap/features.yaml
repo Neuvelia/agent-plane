@@ -731,7 +731,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.10-human-node.md
     depends_on: ["F2.5", "F2.6"]
@@ -751,15 +751,25 @@ features:
           - "internal/adapter/yamlgraph/human_test.go::TestHumanOnRejectContinueExposesTheDecisionOnlyAsAGraphOutput"
           - "cmd/agentplane/validation_test.go::TestOnRejectContinueRejectsAGateThatReadsTheDecision"
           - "desktop/e2e/demo.cjs"
+      - id: F2.10-AC3
+        text: "Panel zatwierdzenia i Inbox pokazują zapisany diff ostatniej próby każdego node'a upstream (patch jako tekst, powód pominięcia, niepełny zapis) albo „nie zapisano”; osobny przełącznik „Record file diffs” uruchamia serve z --record-diffs (ADR-0051)."
+        status: met
+        evidence:
+          - "desktop/test/approval-diff.test.tsx::F2.10-AC3"
+          - "desktop/test/recording.test.tsx::F2.10-AC3"
+          - "desktop/test/settings.test.tsx::F2.10-AC3"
+          - "desktop/src/screens.stories.tsx"
+          - "internal/runtime/desktop_diff_fixture_test.go::TestDesktopAgentDiffApprovalFixture"
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
-    decisions: ["ADR-0017", "ADR-0036", "ADR-0043"]
+      - "Model blast radius: F3.9d (ADR-0051)."
+      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b."
+    decisions: ["ADR-0017", "ADR-0026", "ADR-0036", "ADR-0043", "ADR-0051"]
     divergences:
-      - text: "Panel bez blast radius i bez treści diffu (checki i changed files są)."
-        issue: 187
-        deferred_to: F3.9
       - text: "on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej)."
         adr: ADR-0043
+      - text: "Blast radius przeniesiony z F2.10 do F3.9d (ADR-0051)."
+        adr: ADR-0051
     tasks: [187]
   - id: F2.11
     name: "Onboarding + Capability Detection"
@@ -2078,7 +2088,7 @@ features:
     decisions: ["ADR-0026"]
     divergences: []
     tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0051); panel diffu w Attempt Compare nie."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
@@ -2153,6 +2163,20 @@ features:
     divergences: []
     tasks: [184]
     note: "Spec i ADR-0039 proposed; zablokowane przez F3.9."
+  - id: F3.9d
+    name: "Blast radius v0"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: workspace-manager
+    depends_on: ["F3.9", "F2.10"]
+    out_of_scope: []
+    decisions: ["ADR-0051"]
+    divergences: []
+    tasks: [187]
+    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0051); wymaga własnego speca i ADR."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future

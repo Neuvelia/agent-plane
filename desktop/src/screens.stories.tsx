@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { agentDiffGraph, agentDiffWaiting, agentDiffYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunInspector, RunsList } from './views'
 import type { ApEvent } from './types'
@@ -91,6 +91,19 @@ export const InspectorWaitingForHumanContext: S = {
     await new Promise((r) => setTimeout(r, 300))
     ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="node-approve"]')?.click()
     await new Promise((r) => setTimeout(r, 100))
+  },
+}
+// roadmap: F2.10-AC3 (rendered): the gate shows the recorded diff of the attempt it approves, opened file by file.
+const diffRun: BridgeRun = { summary: summaryOf(agentDiffWaiting, 'running'), graph: agentDiffGraph, yaml: agentDiffYaml, events: agentDiffWaiting, ending: 'open' }
+export const InspectorWaitingForHumanDiff: S = {
+  parameters: { bridge: { runs: [diffRun] } satisfies BridgeData },
+  render: () => <RunInspector runId={rid(agentDiffWaiting)} onBack={noop} />,
+  play: async ({ canvasElement }) => {
+    ;(await waitFor(canvasElement, '[data-testid="node-approve"]')).click()
+    const files = await waitFor(canvasElement, '[data-testid="approval-diff"] [data-testid="diff-files"]')
+    check(files.querySelectorAll('[data-testid="diff-file"]').length === 3, 'the approved attempt lists three changed files')
+    files.querySelector<HTMLElement>('[data-testid="diff-file"] summary')?.click()
+    await until(() => !!files.querySelector('details[open] [data-testid="diff-patch"]'), 'opening a file shows its patch')
   },
 }
 export const InspectorFailedAfterRetries: S = inspector(exhaustedRetries, 'failed', 'end', false)
@@ -289,3 +302,8 @@ export const FullAppShellEngineDown: S = {
   beforeEach: returning,
   render: () => <ReturningUser />,
 }
+// roadmap: F2.10-AC3 (rendered): the Inbox approval detail adds the recorded diff of the gated Agent attempt.
+export const InboxApprovalWithDiff: S = inbox({ runs: [diffRun], approvals: approvalsOf(agentDiffWaiting) }, async ({ canvasElement }) => {
+  const section = await waitFor(canvasElement, '[data-testid="inbox-diff"]')
+  check(section.querySelectorAll('[data-testid="diff-file"]').length === 3, 'the diff section lists the three files of the approved attempt')
+})

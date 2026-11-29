@@ -1,0 +1,51 @@
+# Fixture graph for Storybook/tests (F2.10 approval panel diff): the Agent unit of
+# agent-scope-retry with attempt diff capture (--record-diffs, ADR-0026), feeding
+# a human node. agent-diff-approval.json was recorded from the engine's
+# runtime.Run in a temporary Git repository with the runtime test harness's fake
+# Agent adapter ("fake") and the real attempt diff recorder. Attempt 1 changed
+# outside.go and src/a.go (red: outside scope); attempt 2 restored outside.go and
+# added src/b.go and the binary src/logo.bin (green); the person then approved.
+# The events are the engine's own output; this YAML documents the graph shape and
+# is not runnable with the real CLI (no "fake" adapter there).
+# The recorder is internal/runtime/desktop_diff_fixture_test.go; `go test ./...`
+# fails when this recording no longer matches the engine. Regenerate it with:
+#   AGENTPLANE_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentDiffApprovalFixture
+schema_version: 0
+id: agent-diff-approval
+units: [work]
+inputs: {}
+nodes:
+  work:
+    type: agent
+    config:
+      adapter: fake
+      task: edit
+      workspace: "__WORKSPACE__"
+      allowed_paths: ["src/**"]
+    outputs:
+      raw_metadata: {type: json, required: true}
+    loop:
+      max_attempts: 3
+      gate:
+        inputs:
+          candidate: {type: json, required: true}
+        config:
+          check_id: scope
+          kind: changed_files_scope
+          input: candidate
+          mode: deny
+          workspace: "__WORKSPACE__"
+          allowed_paths: ["src/**"]
+      bindings:
+        - {from: candidate.outputs.raw_metadata, to: gate.inputs.candidate}
+  approve:
+    type: human
+    config:
+      prompt: Apply the change?
+    inputs:
+      change: {type: json, required: true}
+    outputs:
+      decision: {type: string, required: true}
+edges:
+  - {from: work.outputs.raw_metadata, to: approve.inputs.change}
+outputs: {}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { decide } from './api'
 import { approvalContext } from './approvalContext'
 import { useConnectionReport } from './connection'
+import { DiffFiles } from './diffView'
 import { useRunStream } from './hooks'
 import type { InboxItem, InboxKind } from './inbox'
 import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode } from './inboxRun'
@@ -70,12 +71,14 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
 
 const verdictGlyph = (verdict: string): GlyphKind => (verdict === 'green' ? 'ok' : verdict === 'red' ? 'bad' : 'idle')
 
-/** What the gate depends on (F2.10 approval context): the changed files and the check of each direct dependency's last attempt. */
+/** What the gate depends on (F2.10 approval context): the changed files, the recorded diff and the check of each direct dependency's last attempt. */
 function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; graph: GraphSummary | null }) {
   const { t } = useI18n()
   const node = item.approval?.node_id ?? ''
   const upstream = approvalContext(run, graph ? graph.edges.filter((e) => e.to === node).map((e) => e.from) : [])
   const observed = upstream.filter((u) => u.files && u.files.length > 0)
+  // Only recorded diffs get a section here; "not recorded" is said in the node panel.
+  const recorded = upstream.filter((u) => u.diff)
   const context = item.approval?.context ?? []
   return (
     <>
@@ -85,6 +88,16 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
             {observed.flatMap((u) => (u.files ?? []).map((f) => <Line key={`${u.nodeId}:${f}`} name={f}><span className="inbox-line-value mu">{u.nodeId}</span></Line>))}
             {observed.filter((u) => u.moreFiles > 0).map((u) => <Line key={`${u.nodeId}:more`} name={u.nodeId} muted><span className="inbox-line-value mu">{t('approval.context.more', { count: u.moreFiles })}</span></Line>)}
           </ul>
+        </Section>
+      )}
+      {recorded.length > 0 && (
+        <Section title={t('inbox.sec.diff')} testId="inbox-diff">
+          {recorded.map((u) => (
+            <div key={u.nodeId} className="stack">
+              <span className="mono mu">{u.nodeId}</span>
+              <DiffFiles diff={u.diff!} />
+            </div>
+          ))}
         </Section>
       )}
       {upstream.length > 0 && (

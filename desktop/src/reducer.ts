@@ -64,6 +64,41 @@ export interface Attempt {
   /** Feedback linkage from attempt_input: the attempt and check whose result this attempt received. */
   previousAttemptId?: string
   previousCheckId?: string
+  /**
+   * What this attempt changed, from its attempt_diff events (schema 12, ADR-0026). Undefined means
+   * not recorded: recording was off, the stream predates schema 12, or the node is not a loop Agent.
+   */
+  diff?: AttemptDiffView
+}
+
+/** One changed file of an attempt. Without `patch`, `omittedReason` says why (binary, too_large, ignored, budget, unreadable). */
+export interface DiffFileView {
+  path: string
+  change: string
+  binary: boolean
+  /** Configured secrets were masked before diffing, so a secret-to-secret edit can show no line change. */
+  redacted: boolean
+  truncated: boolean
+  addedLines: number
+  deletedLines: number
+  patch?: string
+  omittedReason?: string
+}
+
+/** The attempt summary event: totals, files beyond the listed ones, and a capture diagnostic. */
+export interface DiffSummaryView {
+  files: number
+  omittedFiles: number
+  addedLines: number
+  deletedLines: number
+  /** Set when capture was incomplete (E_DIFF_*); the listed files may then be partial. */
+  diagnosticCode?: string
+}
+
+export interface AttemptDiffView {
+  files: DiffFileView[]
+  /** Absent until the summary event arrives (it is emitted last), or if the stream ended before it. */
+  summary?: DiffSummaryView
 }
 
 export interface ApprovalView {
@@ -131,7 +166,7 @@ export interface RunView {
   finishedAt?: string
   /** Timestamp of the newest applied event: "now" for a run that is still going. */
   lastEventAt?: string
-  /** The newest MAX_EVENT_ROWS events, oldest first. log_chunk (Log view) and value_recorded (edge values) are excluded. */
+  /** The newest MAX_EVENT_ROWS events, oldest first. log_chunk (Log view), value_recorded (edge values) and attempt_diff (diff view) are excluded. */
   tail: EventSummary[]
   failureKind?: string
 }
@@ -170,6 +205,35 @@ function reference(v: unknown): EvidenceReference | undefined {
   if (!v || typeof v !== 'object') return undefined
   const r = v as Record<string, unknown>
   return { kind: str(r.kind), state: str(r.state), reason: r.reason ? str(r.reason) : undefined }
+}
+
+// The engine lists at most 256 files per attempt (ADR-0026 Q3); the view never keeps more.
+const MAX_DIFF_FILES = 256
+
+function diffEntry(a: Attempt, p: Record<string, unknown>): void {
+  const diff = (a.diff ??= { files: [] })
+  if (str(p.path) === '') {
+    diff.summary = {
+      files: num(p.files),
+      omittedFiles: num(p.omitted_files),
+      addedLines: num(p.added_lines),
+      deletedLines: num(p.deleted_lines),
+      diagnosticCode: str(p.diagnostic_code) || undefined,
+    }
+    return
+  }
+  if (diff.files.length >= MAX_DIFF_FILES) return
+  diff.files.push({
+    path: str(p.path),
+    change: str(p.change),
+    binary: p.binary === true,
+    redacted: p.redacted === true,
+    truncated: p.truncated === true,
+    addedLines: num(p.added_lines),
+    deletedLines: num(p.deleted_lines),
+    patch: str(p.patch) || undefined,
+    omittedReason: str(p.omitted_reason) || undefined,
+  })
 }
 
 function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undefined {
@@ -259,6 +323,13 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         }
       }
       break
+    case 'attempt_diff':
+      // Only an exact attempt match: a diff must never be shown under another attempt.
+      if (id && event.attempt_id) {
+        const a = node(state, id).attempts.find((x) => x.id === event.attempt_id)
+        if (a) diffEntry(a, p)
+      }
+      break
     case 'node_evidence':
       // Evidence without an attempt ID belongs to a non-loop node: it is kept on the node.
       if (id) {
@@ -344,9 +415,10 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
 // summarize is the one place that decides what an event looks like in the EventLog.
 // Unknown event types are kept (by type) and simply have no detail or filter kind.
 // value_recorded (schema 10, ADR-0023) carries user data for the edge inspector
-// (F2.3 E5b); like log_chunk it has its own view and never becomes an EventLog row.
+// (F2.3 E5b) and attempt_diff (schema 12, ADR-0026) carries file contents for
+// the diff view; like log_chunk they have their own view and never become EventLog rows.
 function summarize(event: ApEvent): EventSummary | null {
-  if (event.type === 'log_chunk' || event.type === 'value_recorded') return null
+  if (event.type === 'log_chunk' || event.type === 'value_recorded' || event.type === 'attempt_diff') return null
   const p = event.payload
   const row: EventSummary = { sequence: event.sequence, timestamp: event.timestamp, type: event.type, node: event.node_id }
   switch (event.type) {
