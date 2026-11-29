@@ -21,6 +21,10 @@ const os = require('node:os')
 const root = path.resolve(__dirname, '..', 'storybook-static')
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.map': 'application/json' }
 
+// How long axe waits for finite animations to end: the usual cap, and the setup motion pass (up to about 3.3 s).
+const SETTLE_MS = 2000
+const WELCOME_SETTLE_MS = 4000
+
 const REQUIRED = [
   'ui-primitives--pills', 'ui-primitives--buttons', 'ui-primitives--card-with-header', 'ui-primitives--segmented', 'ui-primitives--kpis', 'ui-primitives--fields',
   'ui-data--outcomes', 'ui-data--events', 'ui-data--timeline', 'ui-data--yaml',
@@ -31,7 +35,7 @@ const REQUIRED = [
   'screens--runs-list-empty', 'screens--runs-list-busy', 'screens--inbox-empty', 'screens--inbox-no-runs', 'screens--inbox-busy', 'screens--inbox-needs-attention', 'screens--inbox-failed-selected', 'screens--inbox-retries-used-up', 'screens--inbox-interrupted-selected', 'screens--inbox-running-selected', 'screens--inbox-filter-stopped', 'screens--inbox-filter-empty', 'screens--inbox-decided', 'screens--inbox-decided-here', 'screens--inbox-run-not-found', 'screens--inbox-stays-on-shown-item', 'screens--inbox-keyboard-focus', 'screens--inbox-decision-error', 'screens--inbox-connection-lost',
   'screens--inspector-running', 'screens--inspector-waiting-for-human', 'screens--inspector-failed-after-retries', 'screens--inspector-succeeded', 'screens--inspector-yaml-view', 'screens--inspector-split-view', 'screens--inspector-first-attempt', 'screens--inspector-compare-shell-attempts', 'screens--inspector-compare-agent-scope', 'screens--inspector-compare-scope-indeterminate','screens--inspector-connection-lost', 'screens--inspector-run-not-found',
   'screens--approvals-empty', 'screens--approvals-one-pending', 'screens--approvals-many-pending', 'screens--approvals-decision-error',
-  'screens--settings-language',
+  'screens-settings--language', 'screens-settings--recording-on', 'screens-settings--recording-missing-variable', 'screens-settings--recording-save-fails', 'screens-settings--recording-saved', 'screens-settings--recording-save-throws', 'screens-settings--recording-invalid-name', 'screens-settings--recording-unsaved-draft-kept', 'screens-settings--recording-load-fails', 'screens-settings--recording-details-open', 'screens-settings--jump-to-engine', 'screens-settings--engine-checking', 'screens-settings--engine-disconnected', 'screens-settings--agents-codex-available', 'screens-settings--agents-codex-not-configured', 'screens-settings--agents-codex-found-on-path', 'screens-settings--agents-codex-unsupported-version', 'screens-settings--agents-detection-error', 'screens-settings--agents-rechecking', 'screens-settings--agents-request-failed', 'screens-settings--agents-engine-disconnected', 'screens-settings--about', 'screens-settings--about-engine-disconnected',
   'screens-editor--empty', 'screens-editor--empty-no-recent', 'screens-editor--opened', 'screens-editor--opened-config-error', 'screens-editor--opened-parse-error', 'screens-editor--unsaved', 'screens-editor--yaml-error-while-typing', 'screens-editor--new-graph', 'screens-editor--save-conflict', 'screens-editor--file-gone', 'screens-editor--save-failed', 'screens-editor--leave-prompt', 'screens-editor--open-failed',
   'screens-editor--canvas-graph', 'screens-editor--canvas-node-selected', 'screens-editor--canvas-connect-list', 'screens-editor--canvas-rename', 'screens-editor--canvas-delete-confirm', 'screens-editor--canvas-add-node', 'screens-editor--canvas-operation-refused', 'screens-editor--canvas-read-only-anchors', 'screens-editor--canvas-yaml-broken', 'screens-editor--canvas-empty-graph',
   'screens-editor--bindings-rows', 'screens-editor--bindings-with-issues', 'screens-editor--bindings-empty', 'screens-editor--bindings-add-form', 'screens-editor--bindings-replace-confirm', 'screens-editor--bindings-read-only', 'screens-editor--bindings-conflict',
@@ -45,6 +49,7 @@ const REQUIRED = [
   'screens-welcome--all-available', 'screens-welcome--git-missing', 'screens-welcome--codex-not-configured', 'screens-welcome--codex-found-on-path', 'screens-welcome--agent-clis-found', 'screens-welcome--codex-unsupported-version', 'screens-welcome--windows', 'screens-welcome--detection-error', 'screens-welcome--checking', 'screens-welcome--rechecking', 'screens-welcome--request-failed', 'screens-welcome--engine-disconnected',
   'screens-welcome--step-welcome', 'screens-welcome--step-agents', 'screens-welcome--step-first-graph', 'screens-welcome--step-first-graph-blank-picked', 'screens-welcome--step-first-graph-windows', 'screens-welcome--in-app-first-launch-light', 'screens-welcome--step-check-light', 'screens-welcome--step-agents-light', 'screens-welcome--step-first-graph-light', 'screens-welcome--checking-light', 'screens-welcome--shell-missing', 'screens-welcome--in-app-first-launch', 'screens-welcome--in-app-engine-disconnected',
   'screens-edge-inspector--no-run', 'screens-edge-inspector--run-unavailable', 'screens-edge-inspector--different-version-none-chosen', 'screens-edge-inspector--different-version-needs-confirmation', 'screens-edge-inspector--different-version-confirmed', 'screens-edge-inspector--node-not-finished', 'screens-edge-inspector--node-waiting-for-person', 'screens-edge-inspector--node-failed', 'screens-edge-inspector--older-run', 'screens-edge-inspector--not-recorded', 'screens-edge-inspector--no-value-for-this-port', 'screens-edge-inspector--value-not-carried', 'screens-edge-inspector--value-string', 'screens-edge-inspector--value-json-formatted', 'screens-edge-inspector--value-json-raw', 'screens-edge-inspector--value-not-json', 'screens-edge-inspector--value-truncated', 'screens-edge-inspector--value-redacted', 'screens-edge-inspector--value-long', 'screens-edge-inspector--value-hidden-characters', 'screens-edge-inspector--value-empty', 'screens-edge-inspector--value-artifact-reference', 'screens-edge-inspector--live-run-value-arrived', 'screens-edge-inspector--connection-lost', 'screens-edge-inspector--connection-lost-before-value',
+  'screens-editor--design-step-cards-light', 'screens-editor--design-step-cards', 'screens-editor--design-error-blocks-run', 'screens-editor--design-graph-menu', 'screens-editor--design-step-menu', 'screens-editor--design-empty-graph', 'screens-editor--design-problems-open', 'screens-editor--design-split-view', 'screens-editor--design-edge-selected',
   'screens-template-picker--default', 'screens-template-picker--windows-report', 'screens-template-picker--no-report', 'screens-template-picker--codex-not-configured', 'screens-template-picker--agent-draft-shows-placeholder',
 ]
 
@@ -73,6 +78,7 @@ const server = http.createServer((req, res) => {
   const failures = []
   const workers = Math.max(1, Number(process.env.AP_STORIES_WORKERS) || Math.min(4, os.cpus().length))
   const themes = (process.env.AP_STORIES_THEMES || 'dark,light').split(',')
+  // roadmap: F2.1b-AC5
   for (const [locale, theme] of ['en', 'pl'].flatMap((l) => themes.map((t) => [l, t]))) {
     // Reduced motion: axe judges each story's settled frame, not a fade caught halfway.
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
@@ -123,7 +129,7 @@ const server = http.createServer((req, res) => {
   process.exit(1)
 })
 
-async function checkStory(page, origin, id, globals, fail) {
+async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS) {
   await page.goto(`${origin}/iframe.html?id=${id}&viewMode=story&globals=${globals}`)
   await page.waitForSelector('#storybook-root > *', { timeout: 15000 }).catch(() => fail('story did not render'))
   // Wait for the story to finish, play function included, so a failing play fails the smoke and
@@ -140,7 +146,7 @@ async function checkStory(page, origin, id, globals, fail) {
   if (playError) return fail(`play function failed: ${playError}`)
   // Only React Flow views fade in after fit-view; other stories are ready once rendered.
   if (await page.$('#storybook-root .react-flow')) await page.waitForTimeout(900)
-  await settleAnimations(page)
+  await settleAnimations(page, settleMs)
   const painted = await page.evaluate(() => document.documentElement.dataset.theme)
   const wanted = /theme:light/.test(globals) || /-light$/.test(id) ? 'light' : 'dark'
   if (painted !== wanted) fail(`theme ${painted} painted, ${wanted} expected`)
@@ -149,7 +155,8 @@ async function checkStory(page, origin, id, globals, fail) {
   let result
   for (let tries = 0; tries < 20 && !result; tries++) {
     try {
-      result = await page.evaluate(() => axe.run('#storybook-root'))
+      // Menus are portalled to <body>: check them too when one is open (F2.1b).
+      result = await page.evaluate(() => axe.run(document.querySelector('.v2-menu') ? { include: [['#storybook-root'], ['.v2-menu']] } : '#storybook-root'))
     } catch (e) {
       if (!/already running/.test(String(e))) throw e
       await page.waitForTimeout(250)
@@ -162,7 +169,8 @@ async function checkStory(page, origin, id, globals, fail) {
 /**
  * The setup screens once with motion on (English, dark): the pass above runs with reduced motion, so
  * axe never saw the normal-motion path (for example the checking-state row spinners). checkStory
- * waits for the finite animations to end before axe runs, so axe judges the settled frame.
+ * waits for the finite animations to end before axe runs, so axe judges the settled frame; the setup
+ * motion runs for up to about 3.3 s (ADR-0048 section 4), past the usual cap, so this pass waits longer.
  */
 async function checkWelcomeMotion(browser, origin, ids, fail) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' })
@@ -187,14 +195,22 @@ async function checkWelcomeMotion(browser, origin, ids, fail) {
   page.on('console', (m) => m.type() === 'error' && failStory(`console error ${m.text()}`))
   for (const id of ids) {
     current = id
-    await checkStory(page, origin, id, 'locale:en;theme:dark', failStory)
+    await checkStory(page, origin, id, 'locale:en;theme:dark', failStory, WELCOME_SETTLE_MS)
   }
   await context.close()
 }
 
-/** Waits for finite animations (menu and dialog entrances) so axe measures final colours, not a fade. */
-async function settleAnimations(page) {
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))))
+/**
+ * Waits for finite animations (menu and dialog entrances, Settings panes and
+ * notices) so axe measures final colours, not a fade. Bounded (2 s unless a
+ * caller asks for more); infinite animations (a pulsing status dot, a flowing
+ * edge) are left running.
+ */
+async function settleAnimations(page, limitMs = SETTLE_MS) {
+  await page.evaluate(async (limit) => {
+    const finite = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+    await Promise.race([Promise.all(finite.map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, limit))])
+  }, limitMs)
 }
 
 // roadmap: F2.5c-AC5
@@ -349,6 +365,8 @@ async function checkProfileMenu(browser, origin, fail) {
   // Review m4: the YAML editor's CodeMirror base theme follows the app theme.
   const editorClasses = async (theme) => {
     await page.goto(`${origin}/iframe.html?id=screens-editor--opened&viewMode=story&globals=locale:en;theme:${theme}`)
+    // The editor opens in the Visual view (F2.1b); Split puts the YAML on screen.
+    await page.click('[data-testid="view-split"]')
     await page.waitForSelector('.cm-editor')
     return page.evaluate(() => [...document.querySelector('.cm-editor').classList].sort().join(' '))
   }
