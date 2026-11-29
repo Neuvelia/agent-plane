@@ -20,8 +20,10 @@ type Copy = 'idle' | 'copied' | 'failed'
 
 // Settings, About (F2.5f): versions from the app and the capability report, and
 // the number of stored runs from the run list. Copy happens only on click.
-export function AboutPane({ view }: { view: CapabilityView }) {
+export function AboutPane({ view: reported, lost = false }: { view: CapabilityView; lost?: boolean }) {
   const { t } = useI18n()
+  // While the connection is lost the engine row and the diagnostics must not present the old report as current.
+  const view: CapabilityView = lost ? { state: 'disconnected' } : reported
   const appVersion = typeof window.agentplane?.appVersion === 'string' ? window.agentplane.appVersion : ''
   const report = view.state === 'loaded' ? view.report : null
   const runs = useRunCount()
