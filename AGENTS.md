@@ -78,6 +78,11 @@ versioned operations (ADR-0020, ADR-0021) served by `POST /graphs/open`, `/graph
 descriptors owned by the validators (`internal/fields`). F2.11 adds the read-only
 capability report (`GET /capabilities`, `POST /capabilities/check`, ADR-0025) and the
 desktop welcome screen; F2.12 adds bundled graph templates and the template picker.
+F2.3b (ADR-0040, graph schema v1, event schema 16) adds an optional RFC 6901 JSON
+Pointer `select` on edges and graph input bindings from a `json` source: only the
+selected member crosses the binding, with no conversion; a missing path or another
+type fails the consumer before it starts; with `--record-values` the member is
+recorded on the consumer. Graphs without `select` stay v0 with an unchanged hash.
 F3.8 (event schema 14, ADR-0029) adds graph-declared secret references with
 the `env` provider for Shell nodes: per-node environment delivery, redaction of
 resolved values and an after-the-fact workspace scan. It is not a sandbox, does not
