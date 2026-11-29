@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/context'
 import { Button } from '../ui/primitives'
 import { addOp, providersOf, replaceOps, sourceChoices, type Binding } from './bindings'
 import { listConnections, type ConnectionAnswer } from './connections'
+import { offersSelect } from './selectable'
 import { TargetOptions } from './TargetOptions'
 import type { ConnectionOption, Definition } from './types'
 import type { GraphDocument } from './useGraphDocument'
@@ -36,39 +37,44 @@ interface Props {
 export function AddBindingForm({ g, def, onChanged, onCancel, fixedSource }: Props) {
   const { t } = useI18n()
   const [source, setSource] = useState(fixedSource ?? '')
+  // F2.3b: the JSON Pointer the new binding selects; the engine judges the targets with it.
+  const [select, setSelect] = useState('')
   const [answer, setAnswer] = useState<ConnectionAnswer | 'checking' | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [replacing, setReplacing] = useState<Replacing | null>(null)
   const asked = useRef(0)
   const choices = sourceChoices(def)
 
-  const choose = async (ref: string) => {
+  const choose = async (ref: string, pointer = select) => {
     setSource(ref)
     setRefusal(null)
     setReplacing(null)
     if (!ref) return setAnswer(null)
     const mine = ++asked.current
     setAnswer('checking')
-    const a = await listConnections((ops) => g.applyOps(ops, { quiet: true }), { from: ref })
+    const a = await listConnections((ops) => g.applyOps(ops, { quiet: true }), pointer === '' ? { from: ref } : { from: ref, select: pointer })
     if (mine === asked.current) setAnswer(a)
   }
 
+  const sourceDeclared = choices.find((c) => c.ref === source)?.type ?? ''
+  const pointer = offersSelect(sourceDeclared) ? select : ''
+
   const connect = async (to: string) => {
-    const r = await g.applyOps([addOp(source, to)], { quiet: true })
+    const r = await g.applyOps([addOp(source, to, pointer)], { quiet: true })
     if (r.ok) onChanged({ announce: t('editor.bindings.announce.added', { from: source, to }), focus: { from: source, to } })
     else setRefusal(r.message)
   }
 
   // Ask the engine first: a replacement it refuses (another type, a cycle) is explained instead of offered.
   const askReplace = async (to: string) => {
-    const ops = replaceOps(def, source, to)
+    const ops = replaceOps(def, source, to, pointer)
     if (!ops) return
     const preview = await g.previewOps(ops)
     setReplacing({ to, removing: providersOf(def, to), refusal: preview.ok ? undefined : preview.message })
   }
 
   const confirmReplace = async () => {
-    const ops = replacing && replaceOps(def, source, replacing.to)
+    const ops = replacing && replaceOps(def, source, replacing.to, pointer)
     if (!replacing || !ops) return
     const r = await g.applyOps(ops, { quiet: true })
     if (r.ok) {
@@ -125,6 +131,27 @@ export function AddBindingForm({ g, def, onChanged, onCancel, fixedSource }: Pro
           {t('editor.cancel')}
         </Button>
       </div>
+      {offersSelect(sourceDeclared) && (
+        <div className="row">
+          <label htmlFor="binding-select-pointer">{t('editor.select.label')}</label>
+          <input
+            id="binding-select-pointer"
+            className="input mono"
+            value={select}
+            placeholder="/result/count"
+            onChange={(e) => setSelect(e.target.value)}
+            onBlur={() => void choose(source, select)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void choose(source, select)
+            }}
+            aria-describedby="binding-select-help"
+            data-testid="add-binding-select"
+          />
+          <span id="binding-select-help" className="mu">
+            {t('editor.select.help')}
+          </span>
+        </div>
+      )}
       {!fixedSource && choices.length === 0 && <p className="mu">{t('editor.bindings.noSources')}</p>}
       {answer === 'checking' && <p className="mu" role="status">{t('editor.connect.checking')}</p>}
       {answer && answer !== 'checking' && !answer.ok && (
