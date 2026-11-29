@@ -81,5 +81,9 @@ export const AgentsRechecking: S = story({ capabilities: { report: allAvailable,
 })
 export const AgentsRequestFailed: S = story({ capabilities: { status: 503 } }, open('agents', '[data-testid="agents-failed"]'))
 export const AgentsEngineDisconnected: S = story({ unreachable: true }, open('agents', '[data-testid="agents-disconnected"]'))
+// The app saw the connection drop after a good read: Agents and About stop showing that report as current.
+const lost = (section: string, shows: string): S => ({ ...story({ capabilities: { report: allAvailable } }), render: () => <Settings lost />, play: open(section, shows) })
+export const AgentsConnectionLost: S = lost('agents', '[data-testid="agents-disconnected"]')
+export const AboutConnectionLost: S = lost('about', '[data-testid="about-engine"]')
 export const About: S = story({ capabilities: { report: allAvailable } }, open('about', '[data-testid="about-engine"]'))
 export const AboutEngineDisconnected: S = story({ unreachable: true }, open('about', '[data-testid="about-engine"]'))

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
 import type { CapabilityReport, CapabilityTool } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
@@ -147,6 +147,26 @@ describe('Agents', () => {
     const out = render(<AgentsPane view={{ state: 'disconnected' }} onCheck={noop} onRetry={noop} />)
     expect(out).toContain('data-testid="agents-disconnected"')
     expect(out).toContain('data-testid="agents-retry"')
+  })
+})
+
+describe('connection lost after a good read (#241)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const loaded: CapabilityView = { state: 'loaded', report: linux, refreshing: false }
+  it('Agents shows the disconnected card with Retry instead of the last report', () => {
+    const out = render(<AgentsPane view={loaded} lost onCheck={noop} onRetry={noop} />)
+    expect(out).toContain('data-testid="agents-disconnected"')
+    expect(out).toContain('data-testid="agents-retry"')
+    expect(out).not.toContain('data-testid="agent-codex"')
+  })
+  it('Agents still shows the report while connected', () => {
+    expect(render(<AgentsPane view={loaded} onCheck={noop} onRetry={noop} />)).toContain('data-testid="agent-codex"')
+  })
+  it('About shows the engine row as a dash, not the stale version', () => {
+    vi.stubGlobal('window', {})
+    const engine = (out: string) => /data-testid="about-engine">([^<]*)</.exec(out)?.[1]
+    expect(engine(render(<AboutPane view={loaded} lost />))).toBe('—')
+    expect(engine(render(<AboutPane view={loaded} />))).toContain(linux.engine.version)
   })
 })
 

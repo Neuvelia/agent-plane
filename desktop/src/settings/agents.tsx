@@ -19,9 +19,11 @@ export function agentRows(report: CapabilityReport): CapabilityTool[] {
   return agents.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(({ t }) => t)
 }
 
-export function AgentsPane({ view, onCheck, onRetry }: { view: CapabilityView; onCheck: () => void; onRetry: () => void }) {
+export function AgentsPane({ view: reported, lost = false, onCheck, onRetry }: { view: CapabilityView; lost?: boolean; onCheck: () => void; onRetry: () => void }) {
   const { t } = useI18n()
   const checkAllId = useId()
+  // A report read before the connection was lost is out of date: show the disconnected card instead.
+  const view: CapabilityView = lost ? { state: 'disconnected' } : reported
   const busy = view.state === 'loading' || (view.state === 'loaded' && view.refreshing)
   const rows = view.state === 'loaded' ? agentRows(view.report) : []
   return (
