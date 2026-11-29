@@ -44,6 +44,29 @@ describe('activity bounds [F2.7 FR8]', () => {
     expect(activity.items[0]!.kind === 'text' && activity.items[0]!.text.endsWith('9'.repeat(1024))).toBe(true)
   })
 
+  it('the text bound removes only text: tool, command and status items survive a long message', () => {
+    const command = progress.find((e) => e.type === 'command_finished')!
+    const commands = Array.from({ length: 50 }, (_, k): ApEvent => ({ ...command, sequence: k + 1, payload: { command_id: `c${k}`, status: 'completed', exit_code: k } }))
+    const activity = reduceAll([...commands, delta(100, 'long', 'y'.repeat(70 * 1024))]).nodes.work!.activity!
+    expect(activity.items.filter((item) => item.kind === 'command')).toHaveLength(50)
+    expect(activity.droppedItems).toBe(0)
+    expect(activity.textChars).toBe(MAX_ACTIVITY_TEXT)
+    expect(activity.droppedChars).toBe(70 * 1024 - MAX_ACTIVITY_TEXT)
+  })
+
+  it('drops the oldest text item first when several exceed the text bound', () => {
+    const activity = reduceAll([delta(1, 'a', 'a'.repeat(40 * 1024)), delta(2, 'b', 'b'.repeat(40 * 1024))]).nodes.work!.activity!
+    expect(activity.items.map((item) => item.kind === 'text' && item.sourceId)).toEqual(['b'])
+    expect(activity.droppedItems).toBe(1)
+  })
+
+  it('never splits a surrogate pair when cutting text', () => {
+    const emoji = '\u{1F600}'
+    const text = 'x' + emoji.repeat(MAX_ACTIVITY_TEXT / 2)
+    const item = reduceAll([delta(1, 'e', text)]).nodes.work!.activity!.items[0]!
+    expect(item.kind === 'text' && /^[\uDC00-\uDFFF]/.test(item.text)).toBe(false)
+  })
+
   it('turns a tool_call_finished without a start into its own item', () => {
     const finished = progress.find((e) => e.type === 'tool_call_finished')!
     const items = reduceAll([finished]).nodes.work!.activity!.items

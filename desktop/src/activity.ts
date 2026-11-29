@@ -1,3 +1,4 @@
+import { str } from './eventPayloads'
 import type { ApEvent } from './types'
 
 // F2.7 FR8: the observable activity of a node, reduced from the normalized
@@ -51,7 +52,6 @@ export interface Activity {
 
 export const emptyActivity = (): Activity => ({ items: [], textChars: 0, droppedItems: 0, droppedChars: 0 })
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 function sameAttempt(item: ActivityItem, attemptId: string | undefined): boolean {
   return item.attemptId === attemptId
@@ -69,20 +69,29 @@ function textChars(item: ActivityItem): number {
   return item.kind === 'text' ? item.text.length : 0
 }
 
-// enforce drops the oldest items until both bounds hold. A single text item
-// larger than the text bound keeps its newest characters.
+// enforce keeps both bounds. The text bound only ever removes text: the
+// oldest text items go first, then the head of the one text item left, so a
+// long assistant message never pushes tool, command or status items out. The
+// item bound then drops the oldest items of any kind.
 function enforce(activity: Activity): void {
-  while (activity.items.length > MAX_ACTIVITY_ITEMS || (activity.textChars > MAX_ACTIVITY_TEXT && activity.items.length > 1)) {
-    const dropped = activity.items.shift()!
-    activity.textChars -= textChars(dropped)
+  while (activity.textChars > MAX_ACTIVITY_TEXT && activity.items.filter((item) => item.kind === 'text').length > 1) {
+    const oldest = activity.items.findIndex((item) => item.kind === 'text')
+    activity.textChars -= textChars(activity.items[oldest]!)
+    activity.items.splice(oldest, 1)
     activity.droppedItems += 1
   }
-  const only = activity.items[0]
-  if (activity.textChars > MAX_ACTIVITY_TEXT && only?.kind === 'text') {
-    const cut = only.text.length - MAX_ACTIVITY_TEXT
-    only.text = only.text.slice(cut)
+  const text = activity.items.find((item) => item.kind === 'text')
+  if (activity.textChars > MAX_ACTIVITY_TEXT && text?.kind === 'text') {
+    let cut = text.text.length - MAX_ACTIVITY_TEXT
+    // Never split a surrogate pair: start after the low half instead.
+    if (/[\uDC00-\uDFFF]/.test(text.text.charAt(cut))) cut += 1
+    text.text = text.text.slice(cut)
     activity.textChars -= cut
     activity.droppedChars += cut
+  }
+  while (activity.items.length > MAX_ACTIVITY_ITEMS) {
+    activity.textChars -= textChars(activity.items.shift()!)
+    activity.droppedItems += 1
   }
 }
 

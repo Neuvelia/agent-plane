@@ -7,24 +7,35 @@ import type { Attempt, NodeView, RunView } from './reducer'
 // Unknown stays unknown: no node_evidence is "not observed" with a reason, never
 // "0 files"; a running node has no duration.
 
+/** Why a node without a loop has no changed-file list. Worded per node, never "this attempt". */
+export type NodeNotObserved = 'shell' | 'no_files' | 'not_started' | 'failed' | 'running' | 'not_recorded'
+
 /** Observed (Git) and reported (provider) changed files of one attempt or of a node without a loop. */
 export interface FilesModel {
   /** Sorted Git-observed paths; undefined when no node_evidence was recorded. */
   observed?: string[]
+  /** Set for an attempt without evidence. */
   notObserved?: NotObserved
+  /** Set for a node without a loop and without evidence. */
+  nodeNotObserved?: NodeNotObserved
   /** The engine's changed_files_scope result for the same attempt or node. */
   scope: ScopeView
   /** Provider claims, never merged into or counted with `observed`. */
   reported: Extract<ActivityItem, { kind: 'file' }>[]
 }
 
-const UNFINISHED = new Set(['pending', 'ready', 'running', 'retrying', 'waiting_human'])
+const NOT_STARTED = new Set(['pending', 'ready'])
+const UNFINISHED = new Set(['running', 'retrying', 'waiting_human'])
 const NOT_SUCCEEDED = new Set(['failed', 'skipped', 'cancelled'])
+/** Node types that never change files, so they never have changed-file evidence. */
+const NO_FILES = new Set(['gate', 'human'])
 
-function nodeNotObserved(run: RunView, n: NodeView, kind: string | undefined): NotObserved {
+function nodeNotObserved(run: RunView, n: NodeView, kind: string | undefined): NodeNotObserved {
   if (kind === 'shell') return 'shell'
+  if (kind !== undefined && NO_FILES.has(kind)) return 'no_files'
   if (NOT_SUCCEEDED.has(n.status)) return 'failed'
-  if (UNFINISHED.has(n.status) && run.status === 'running') return 'running'
+  if (run.status === 'running' && NOT_STARTED.has(n.status)) return 'not_started'
+  if (run.status === 'running' && UNFINISHED.has(n.status)) return 'running'
   return 'not_recorded'
 }
 
@@ -38,7 +49,7 @@ export function filesModel(run: RunView, n: NodeView, attempt: Attempt | undefin
   }
   const model: FilesModel = { scope: scopeOf(n.check), reported: reportedFiles(n.activity, undefined) }
   if (n.changedFiles) model.observed = n.changedFiles
-  else model.notObserved = nodeNotObserved(run, n, kind)
+  else model.nodeNotObserved = nodeNotObserved(run, n, kind)
   return model
 }
 

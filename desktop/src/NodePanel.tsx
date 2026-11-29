@@ -9,7 +9,7 @@ import { DataTab } from './nodeDataView'
 import { attemptOutcome } from './nodeDetail'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from './nodeDetailView'
 import { displayStatus, nodeView, type RunView } from './reducer'
-import { ApprovalPill, NodePill, OutcomePill, VerdictPill } from './status'
+import { ApprovalPill, NodePill, OutcomePill, outcomeText, VerdictPill } from './status'
 import type { GraphSummary } from './types'
 import { Button, Card, KeyValue, SegmentedControl, Tag } from './ui/primitives'
 
@@ -208,9 +208,8 @@ export function NodePanel({
                 value={shown.id}
                 onChange={setChosen}
                 segments={n.attempts.map((a) => {
-                  const outcome = attemptOutcome(a, run)
-                  // Outcome in text, not colour (FR4); machine values are shown literally, as OutcomePill does.
-                  const text = outcome === undefined ? t('node.attemptRunning') : outcome === 'interrupted' ? t('node.attemptInterrupted') : outcome.replace('_', ' ')
+                  // Outcome in text, not colour (FR4), worded exactly as the attempt's OutcomePill.
+                  const text = outcomeText(attemptOutcome(a, run), t)
                   return { value: a.id, label: t('node.attemptTabLabel', { n: a.number, outcome: text }), testId: `attempt-tab-${a.number}` }
                 })}
               />
@@ -218,7 +217,7 @@ export function NodePanel({
             <div className="attempt" key={shown.id} data-testid="attempt">
               <div className="row between">
                 <b>{t('node.attempt', { n: shown.number, max: shown.max })}</b>
-                <OutcomePill outcome={shown.outcome} />
+                <OutcomePill outcome={attemptOutcome(shown, run)} />
               </div>
               <AttemptInputSummary input={shown.input} />
               {shown.check && <CheckResultView check={shown.check} />}
@@ -227,7 +226,7 @@ export function NodePanel({
             </div>
           </>
         ))}
-      {view === 'activity' && <ActivityView run={run} node={n} schemaVersion={run.schemaVersion} />}
+      {view === 'activity' && <ActivityView run={run} node={n} />}
       {view === 'data' && <DataTab runId={run.runId} summary={summary} nodeId={n.id} kind={kind} onOpenSettings={onOpenSettings} />}
       {view === 'log' && (
         <>
