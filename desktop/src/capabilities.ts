@@ -44,10 +44,10 @@ export const checkCapabilities = (): Promise<CapabilityResult> => read('POST', '
 
 const has = (k: string): k is MessageKey => Object.prototype.hasOwnProperty.call(en, k)
 
-export type Glyph = '✓' | '◐' | '○' | '✕' | '⊘' | '!' | '?'
+export type Glyph = '✓' | '◇' | '○' | '✕' | '⊘' | '!' | '?'
 const GLYPHS: Record<string, Glyph> = {
   available: '✓',
-  detected_no_adapter: '◐',
+  detected_no_adapter: '◇', // the design's glyph; Geist has no '◐' (audit 2026-11-29)
   not_configured: '○',
   missing: '✕',
   unsupported_platform: '⊘',

@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/context'
 import { isDirty, type DocState, type RunBlock } from './doc'
 import { ErrorMark, Glyph, PlaySmall } from './glyphs'
 import { GraphMenu } from './GraphMenu'
-import { MOD } from './Menu'
+import { chord } from './Menu'
 import type { GraphDocument } from './useGraphDocument'
 
 // The one header row of the graph editor v2: the graph's file name (its menu
@@ -40,15 +40,15 @@ export function HeaderBar({ g, doc, view, onView, block, errorCount, onShowFirst
         <span className={`dot ${doc.isNew ? '' : dirty ? 'warn' : 'ok'}`} aria-hidden="true" />
         {doc.isNew ? t('editor.notCreated') : dirty ? t('editor.unsaved') : t('editor.saved')}
       </span>
-      <button type="button" className="btn ghost ib" aria-label={t('editor.undo')} title={`${t('editor.undo')} (${MOD}Z)`} onClick={g.undo} disabled={doc.past.length === 0} data-testid="editor-undo">
+      <button type="button" className="btn ghost ib" aria-label={t('editor.undo')} title={`${t('editor.undo')} (${chord('Z')})`} onClick={g.undo} disabled={doc.past.length === 0} data-testid="editor-undo">
         <Glyph name="undo" size={18} />
       </button>
-      <button type="button" className="btn ghost ib" aria-label={t('editor.redo')} title={`${t('editor.redo')} (⇧${MOD}Z)`} onClick={g.redo} disabled={doc.future.length === 0} data-testid="editor-redo">
+      <button type="button" className="btn ghost ib" aria-label={t('editor.redo')} title={`${t('editor.redo')} (${chord('⇧Z')})`} onClick={g.redo} disabled={doc.future.length === 0} data-testid="editor-redo">
         <Glyph name="redo" size={18} />
       </button>
       <span className="er-vr" />
       <button type="button" className="btn" onClick={() => void g.save()} disabled={saving || (!dirty && !doc.isNew)} data-testid="editor-save">
-        {saving ? t('editor.saving') : t('editor.save')} <kbd>{MOD}S</kbd>
+        {saving ? t('editor.saving') : t('editor.save')} <kbd>{chord('S')}</kbd>
       </button>
       {block === 'errors' ? (
         <span data-testid="run-blocked" className="er-blk-wrap">
@@ -64,7 +64,7 @@ export function HeaderBar({ g, doc, view, onView, block, errorCount, onShowFirst
       ) : null}
       <button type="button" className="btn pr" disabled={block !== null || g.busy !== null} aria-describedby={block ? 'er-blk' : undefined} onClick={onRun} data-testid="editor-save-run">
         <PlaySmall />
-        {g.busy === 'starting' ? t('editor.starting') : t('editor.saveRun')} <kbd>{MOD}↵</kbd>
+        {g.busy === 'starting' ? t('editor.starting') : t('editor.saveRun')} <kbd>{chord('↵')}</kbd>
       </button>
     </div>
   )

@@ -1316,6 +1316,19 @@ export const en = {
   'ri.values.bytes': "{count, plural, one {# byte} other {# bytes}}",
   'ri.values.redacted': "Redacted",
   'ri.values.truncated': "Truncated",
+  'flow.node': "Press Enter or Space to select a step.",
+  'flow.nodeMove': "Press Enter or Space to select a step, then the arrow keys to move it.",
+  'flow.moved': "Moved the selected step {direction}. New position x {x}, y {y}.",
+  'flow.edge': "Press Enter or Space to select a connection.",
+  'flow.controls': "Canvas controls",
+  'flow.zoomIn': "Zoom in",
+  'flow.zoomOut': "Zoom out",
+  'flow.fit': "Fit to view",
+  'flow.interactive': "Toggle interactivity",
+  'flow.minimap': "Mini map",
+  'flow.handle': "Port",
+  'flow.edgeLabel': "Connection from {from} to {to}",
+  'inbox.filterEmptyHint': "Pick another filter to see its items here.",
 } as const
 
 export type MessageKey = keyof typeof en

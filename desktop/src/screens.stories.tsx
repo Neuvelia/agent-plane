@@ -19,7 +19,7 @@ const returning = () => {
 }
 function ReturningUser() {
   return (
-    <div style={{ height: 'calc(100vh - 16px)' }}>
+    <div style={{ height: '100vh', flex: 1 }}>
       <App />
     </div>
   )
@@ -345,7 +345,7 @@ export const InboxError: S = inbox(down)
 export const ApprovalsLoading: S = { parameters: { bridge: hang }, render: () => <Approvals onOpen={noop} /> }
 export const ApprovalsError: S = { parameters: { bridge: down }, render: () => <Approvals onOpen={noop} /> }
 export const FullAppShellEngineDown: S = {
-  parameters: { bridge: down },
+  parameters: { bridge: down, bleed: true },
   beforeEach: returning,
   render: () => <ReturningUser />,
 }

@@ -24,7 +24,8 @@ export const NODE_TYPES = ['shell', 'agent', 'gate', 'human'] as const
 export function nodeSize(n: NodeDef): { w: number; h: number } {
   const rows = Object.keys(n.inputs ?? {}).length + Math.max(Object.keys(n.outputs ?? {}).length, 1) + (n.loop ? 1 : 0) + 1
   const prompt = Object.values(n.config ?? {}).some((v) => typeof v === 'string' && v.length > 48) ? PROMPT_H : 0
-  return { w: prompt ? WIDE_W : NODE_W, h: HEAD_H + prompt + rows * ROW_H }
+  // One spare row: a selected card shows its "Test this step" row, and binding rows may wrap.
+  return { w: prompt ? WIDE_W : NODE_W, h: HEAD_H + prompt + (rows + 1) * ROW_H }
 }
 
 export interface Ref {

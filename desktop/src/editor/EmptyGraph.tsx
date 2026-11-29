@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n/context'
 import { KindGlyph } from './glyphs'
 import { NODE_TYPES } from './layout'
-import { MOD } from './Menu'
+import { chord } from './Menu'
 
 // The canvas of a graph with no steps (graph editor v2): the first step, by kind,
 // and the instructions that used to sit above the canvas.
@@ -32,7 +32,7 @@ export function EmptyGraph({ onAdd, onYaml, disabled }: { onAdd: (type: string) 
         </div>
         <ul className="er-tips">
           <li>{t('editor.v2.tipConnect')}</li>
-          <li>{t('editor.v2.tipSource', { undo: `${MOD}Z` })}</li>
+          <li>{t('editor.v2.tipSource', { undo: chord('Z') })}</li>
         </ul>
       </div>
     </div>
