@@ -199,3 +199,17 @@ func TestExecuteWithoutObserverStillValidatesResult(t *testing.T) {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
 }
+
+// Long assistant text reaches the runtime whole (it redacts and splits text
+// into bounded events), instead of being dropped by a size check here.
+func TestLongAssistantTextIsForwardedWhole(t *testing.T) {
+	p, c := newCollected()
+	long := strings.Repeat("a", events.MaxProgressContent*3)
+	feed(p, `{"type":"assistant","message":{"id":"m","content":[{"type":"text","text":"`+long+`"}]}}`, recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.got) == 0 || c.got[0].Type != events.TextDelta || c.got[0].Payload.(events.TextDeltaPayload).Text != long {
+		t.Fatalf("events=%v", c.types())
+	}
+}

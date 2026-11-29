@@ -66,3 +66,20 @@ func AsError(err error) (*Error, bool) {
 	ok := errors.As(err, &typed)
 	return typed, ok
 }
+
+// Diagnostic returns the adapter-neutral code suffix and safe message for the
+// failure of the CLI named cli (for example "Codex" or "Claude Code"). The
+// message carries no cause text, so it may be shown to a person as is; an
+// adapter prefixes the code with its own ID.
+func (e *Error) Diagnostic(cli string) (code, message string) {
+	switch e.Stage {
+	case StageStart:
+		return "start", "cannot start " + cli + " CLI"
+	case StageShutdown:
+		return "shutdown", "cannot terminate owned process group"
+	case StageCancelled:
+		return "cancelled", "execution cancelled"
+	default:
+		return "unsupported_platform", cli + " process ownership requires Darwin or Linux"
+	}
+}

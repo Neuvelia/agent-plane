@@ -160,3 +160,16 @@ func TestServeCapabilityClaudeBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 		t.Fatalf("claude rows %+v", claude)
 	}
 }
+
+// roadmap: F1.2b-AC4
+// With only --adapter claude, a codex node is unregistered: its remedy names
+// the flags that register Codex, not the --codex-bin binary that was never given.
+func TestUnregisteredAdapterRemedyNamesItsRegisteringFlags(t *testing.T) {
+	choice := adapterFlags{ids: inputFlags{"claude"}, claudeBin: "/opt/claude"}
+	if got := choice.remedy(codexAdapterID); got != cliAgentRemedy(codexAdapterID) {
+		t.Fatalf("unregistered codex remedy = %q", got)
+	}
+	if got := choice.remedy(claudeAdapterID); got != registeredAgentRemedy(claudeAdapterID) {
+		t.Fatalf("registered claude remedy = %q", got)
+	}
+}

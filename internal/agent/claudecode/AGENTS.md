@@ -22,13 +22,14 @@ flag, record shape and variable name taken from the plan is marked
 | Final `structured_output` validation | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
 | `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/claudeworkspaces.go`) | `git.go` |
+| Git control-file guard (`claude_git`) | `gitguard.go`; locations from `gitstate.GitControlPaths` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts
 
 - Execution is an explicit CLI choice and an absolute binary. `Detect` checks
   an executable file, the `--version` response and the required flags in
-  `--help` with 10 s bounded probes and an empty environment; Darwin/Linux
+  `--help` with 10 s bounded probes in a fresh private HOME with only the fixed adapter environment; Darwin/Linux
   only, otherwise fail closed. `UsageReporting` is false; usage and raw
   metadata stay nil (plan D9). Missing binary is "unavailable", not an error.
 - argv is fixed (`arguments()`): stream-json with `--verbose`, `--json-schema`,
@@ -44,7 +45,9 @@ flag, record shape and variable name taken from the plan is marked
 - The child environment is only `environment_refs` values plus fixed adapter
   constants (telemetry/updater switches, private `HOME`, `CLAUDE_CONFIG_DIR`).
   Refs may not name an adapter-owned variable. Auth is `ANTHROPIC_API_KEY`
-  through `environment_refs` (plan D6). The private HOME is a fresh temp
+  through `environment_refs` (plan D6); it is not redacted automatically, so
+  runs pass `--redact-env ANTHROPIC_API_KEY`. The private HOME and `--bare` rule
+  out subscription/OAuth sign-in. The private HOME is a fresh temp
   directory verified to be outside the workspace and removed after the run, so
   CLI config writes cannot reach the workspace or Git evidence (plan D5).
   `cmd.Dir` is the canonical workspace (no `--cd` equivalent exists).
@@ -79,12 +82,26 @@ flag, record shape and variable name taken from the plan is marked
   valid result, sorted unique `observed` paths via the `Workspaces` port (backed by `internal/gitstate` in the composition root; this package imports no other adapter). A path
   the model reports is never evidence. Initially ignored content is not
   hashed; newly exposing an ignored path fails closed (`claude_git`).
+- Git control files are fingerprinted before the child starts and verified
+  after it ends on **every** path (success, nonzero exit, cancellation, bad
+  result); a change returns `claude_git` and wins over the run's own failure.
+  Guarded: `config`, `config.worktree`, `info/exclude`, `info/attributes` and
+  `hooks/**` of each Git directory, every hooks directory named by
+  `core.hooksPath` and every file named by `core.excludesFile`,
+  `core.attributesFile`, `include.path` and `includeIf.*.path` in the local
+  config files (one include level; global/system config is outside the
+  workspace). These may lie in ignored workspace paths that the evidence never
+  shows (the Husky `.husky/_` layout).
+- `text_delta` is forwarded whole; the runtime redacts and splits it into
+  bounded events. Other payloads are validated before they are emitted.
+- The stdin prompt lists advisory paths and context references as JSON arrays.
 
 ## Choose regression tests
 
 - Detection, argv/environment, result boundaries, Git evidence, private
   config dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, oversized-record handling: `progress_test.go`.
+- Git control-file guard: `gitguard_test.go`.
 - Owned child cancellation and ordinary-exit cleanup: `process_test.go`.
 - Shared snapshot behavior: `internal/gitstate`; process helpers:
   `internal/agent/cliproc`.

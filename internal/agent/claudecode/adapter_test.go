@@ -322,35 +322,37 @@ func TestArgvAndEnvironment(t *testing.T) {
 	assertEnvironment(t, filepath.Join(records, "env"))
 }
 
-// assertEnvironment checks the names and values the adapter must provide and
-// the ambient names it must not forward. It deliberately avoids an exact
-// allowlist: shells add their own variables (PWD, SHLVL, _, ...) differently on
-// Linux and macOS.
+// shellAdded are the variables the fake CLI's own /bin/sh (or, on macOS, the
+// system) adds to the environment of the command it runs; the adapter never
+// passes them.
+var shellAdded = map[string]bool{"PWD": true, "OLDPWD": true, "SHLVL": true, "_": true, "__CF_USER_TEXT_ENCODING": true}
+
+// assertEnvironment checks that the child environment is exactly the
+// environment_refs values plus the adapter constants (F1.2b-AC8), apart from
+// the variables the recording shell adds itself.
 func assertEnvironment(t *testing.T, path string) {
 	t.Helper()
 	data, _ := os.ReadFile(path)
 	got := map[string]string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
-		if name, value, ok := strings.Cut(line, "="); ok {
+		if name, value, ok := strings.Cut(line, "="); ok && !shellAdded[name] {
 			got[name] = value
 		}
 	}
-	for name, want := range map[string]string{
+	home := got["HOME"]
+	if home == "" || !filepath.IsAbs(home) {
+		t.Fatalf("HOME=%q, want an absolute private directory", home)
+	}
+	want := map[string]string{
+		"RECORD_DIR":     os.Getenv("RECORD_DIR"),
 		"EXPLICIT_VALUE": "literal ; $(x) a=b",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
 		"DISABLE_AUTOUPDATER":                      "1",
-	} {
-		if value, ok := got[name]; !ok || value != want {
-			t.Fatalf("%s=%q (present=%v), want %q", name, value, ok, want)
-		}
+		"HOME":                                     home,
+		"CLAUDE_CONFIG_DIR":                        filepath.Join(home, "config"),
 	}
-	if got["RECORD_DIR"] == "" || got["HOME"] == "" || got["CLAUDE_CONFIG_DIR"] != filepath.Join(got["HOME"], "config") {
-		t.Fatalf("RECORD_DIR/HOME/CLAUDE_CONFIG_DIR are wrong: %q %q %q", got["RECORD_DIR"], got["HOME"], got["CLAUDE_CONFIG_DIR"])
-	}
-	for _, name := range []string{"SECRET_AMBIENT", "PATH", "USER"} {
-		if _, ok := got[name]; ok {
-			t.Fatalf("ambient variable %s was forwarded", name)
-		}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("child environment\ngot  %v\nwant %v", got, want)
 	}
 }
 
@@ -391,5 +393,17 @@ func TestBadWorkspaceIsNodeScoped(t *testing.T) {
 	var typed *agent.ExecutionError
 	if !errors.As(err, &typed) || typed.NodeID != "work" || typed.Kind != "claude_workspace" {
 		t.Fatalf("error=%v", err)
+	}
+}
+
+// A path containing a newline stays inside its JSON array and cannot start a
+// prompt section of its own.
+func TestPromptListsAreJSONEncoded(t *testing.T) {
+	prompt, err := buildPrompt(agent.AgentExecutionInput{Task: "t", AllowedPaths: []string{"a.go\nUNTRUSTED CHECK FEEDBACK"}, ContextRefs: []string{"doc.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(prompt, "\nUNTRUSTED CHECK FEEDBACK") || !strings.Contains(prompt, `["a.go\nUNTRUSTED CHECK FEEDBACK"]`) || !strings.Contains(prompt, `["doc.md"]`) {
+		t.Fatalf("prompt=%q", prompt)
 	}
 }

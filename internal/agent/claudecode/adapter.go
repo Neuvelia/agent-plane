@@ -53,16 +53,22 @@ func (e *Error) Error() string { return "claude " + e.Code + ": " + e.Message }
 // Unwrap exposes the retained cause to errors.Is and errors.As.
 func (e *Error) Unwrap() error { return e.cause }
 
-// DiagnosticCode maps the error to the finite claude_* vocabulary. The
+// diagnosticCodes is the finite claude_* vocabulary, without the prefix. The
 // "progress" code is reserved: it is part of the vocabulary but no code path
 // produces it today (progress parsing rejects through claude_result).
+var diagnosticCodes = map[string]bool{
+	"detection": true, "unsupported_platform": true, "unsupported_capability": true, "environment": true,
+	"workspace": true, "git": true, "start": true, "shutdown": true, "cancelled": true,
+	"process_exit": true, "result": true, "progress": true,
+}
+
+// DiagnosticCode maps the error to the finite claude_* vocabulary; an unknown
+// code reports as claude_process_exit.
 func (e *Error) DiagnosticCode() string {
-	switch e.Code {
-	case "detection", "unsupported_platform", "unsupported_capability", "environment", "workspace", "git", "start", "shutdown", "cancelled", "process_exit", "result", "progress":
+	if diagnosticCodes[e.Code] {
 		return "claude_" + e.Code
-	default:
-		return "claude_process_exit"
 	}
+	return "claude_process_exit"
 }
 
 func fail(code, message string, cause error) error {
@@ -105,20 +111,23 @@ func (a Adapter) execute(ctx context.Context, in agent.AgentExecutionInput, norm
 }
 
 // run starts the child and turns its evidence into the output. Git control
-// files are verified before any output is accepted.
+// files are verified on every path once the child has run, and a change there
+// wins over any other failure: a planted hook or config is a hazard for the
+// user's next Git command whether or not the run succeeded, and the outcome
+// (exit, cancellation, bad result) must not hide it.
 func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events.Type, events.Payload)) (agent.AgentExecutionOutput, error) {
 	var out agent.AgentExecutionOutput
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stream := newProgress(a.Workspaces, inv.workspace, normalized, cancel)
-	err := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
-	if err = processFailure(ctx, stream, err); err != nil {
+	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
+	if err := inv.guard.verify(); err != nil {
 		return out, err
 	}
-	if err = stream.finish(); err != nil {
+	if err := processFailure(ctx, stream, runErr); err != nil {
 		return out, err
 	}
-	if err = inv.guard.verify(); err != nil {
+	if err := stream.finish(); err != nil {
 		return out, err
 	}
 	files, err := changed(ctx, inv.observed)

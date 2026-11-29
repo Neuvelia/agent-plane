@@ -43,3 +43,20 @@ func TestUniqueJSONAcceptsAndRejects(t *testing.T) {
 		}
 	}
 }
+
+// Diagnostic is the single stage-to-code mapping both CLI adapters use; the
+// wording matches what the Codex adapter reported before the extraction.
+func TestDiagnosticMapsEveryStage(t *testing.T) {
+	cases := map[cliproc.Stage][2]string{
+		cliproc.StageStart:       {"start", "cannot start Codex CLI"},
+		cliproc.StageShutdown:    {"shutdown", "cannot terminate owned process group"},
+		cliproc.StageCancelled:   {"cancelled", "execution cancelled"},
+		cliproc.StageUnsupported: {"unsupported_platform", "Codex process ownership requires Darwin or Linux"},
+	}
+	for stage, want := range cases {
+		code, message := (&cliproc.Error{Stage: stage}).Diagnostic("Codex")
+		if code != want[0] || message != want[1] {
+			t.Errorf("%s: got %q %q, want %q %q", stage, code, message, want[0], want[1])
+		}
+	}
+}

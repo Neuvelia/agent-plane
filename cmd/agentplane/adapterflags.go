@@ -87,3 +87,13 @@ func (a *adapterFlags) adapters() map[agent.AdapterID]agent.AgentAdapter {
 	}
 	return adapters
 }
+
+// remedy names the next step for an unavailable adapter: for one this run
+// registered, check the binary its flag named; for any other, the flags that
+// register it (an Agent graph may mix adapters).
+func (a *adapterFlags) remedy(id agent.AdapterID) string {
+	if a.selected(id) {
+		return registeredAgentRemedy(id)
+	}
+	return cliAgentRemedy(id)
+}

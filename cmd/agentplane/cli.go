@@ -242,7 +242,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	executor := selectExecutor(def, cliAgentRemedy)
 	if adapters := adapterChoice.adapters(); adapters != nil {
-		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: registeredAgentRemedy}}
+		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}}
 	}
 	result, err := runtime.Run(runCtx, def, values, executor, opts)
 	if writer != nil {

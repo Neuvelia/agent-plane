@@ -2,7 +2,7 @@
 
 The root `AGENTS.md` and parent `internal/agent/AGENTS.md` apply here. This
 package holds provider-neutral helpers shared by CLI-backed adapters
-(`codex` today). It imports only the standard library and `internal/proctree`,
+(`codex` and `claudecode`). It imports only the standard library and `internal/proctree`,
 never `internal/agent` or a concrete provider, so every adapter can use it
 without importing another adapter (R2).
 
@@ -26,7 +26,9 @@ without importing another adapter (R2).
 - `Run` returns `*Error` with a `Stage` for start, shutdown, cancellation and
   unsupported platforms. It carries no provider wording or diagnostic codes;
   the adapter maps `Stage` to its own typed error and copies `Termination`.
-  Any other failure is the child's wait error.
+  Any other failure is the child's wait error. `Error.Diagnostic(cli)` is the
+  one stage-to-code mapping with safe, cause-free messages; an adapter adds its
+  own code prefix.
 - `LimitedBuffer.Write` always reports the full length so `io.Copy` is not
   cut short; callers must check `Overflow`. `UniqueJSON` rejects invalid
   UTF-8, duplicate keys, nesting beyond 64 and trailing values.

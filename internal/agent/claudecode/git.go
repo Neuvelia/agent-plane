@@ -15,13 +15,28 @@ type Workspaces interface {
 	// Begin records the baseline (snapshot and initially ignored paths) before
 	// the child starts.
 	Begin(ctx context.Context, root string) (Observation, error)
-	// GitDirs returns the absolute, symlink-resolved Git directories of root:
-	// the shared (common) one holding config, hooks and info first, then, for a
-	// linked worktree whose `.git` is a file, its own per-worktree directory.
-	GitDirs(ctx context.Context, root string) ([]string, error)
+	// GitControl returns the absolute Git control locations of root that the
+	// adapter fingerprints around a run (see GitControl).
+	GitControl(ctx context.Context, root string) (GitControl, error)
 	// Confined reports whether rel, a slash-separated path under root, is a safe
 	// Git path that stays inside the workspace.
 	Confined(root, rel string) bool
+}
+
+// GitControl names the Git control locations that snapshots exclude but that
+// change what Git reports or runs. Every path is absolute.
+type GitControl struct {
+	// Dirs are the symlink-resolved Git directories: the shared (common) one
+	// holding config, hooks and info first, then, for a linked worktree whose
+	// `.git` is a file, its own per-worktree directory.
+	Dirs []string
+	// Hooks are hook directories named by core.hooksPath in the repository's
+	// own config; they may not exist yet.
+	Hooks []string
+	// Files are other files the repository's own config names
+	// (core.excludesFile, core.attributesFile, include paths); they may not
+	// exist yet.
+	Files []string
 }
 
 // Observation compares the workspace with the baseline taken by Begin.

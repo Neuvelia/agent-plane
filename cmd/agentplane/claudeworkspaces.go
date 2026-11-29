@@ -2,9 +2,6 @@ package main
 
 import (
 	"context"
-	"path/filepath"
-	"slices"
-	"strings"
 
 	"agentplane/internal/agent/claudecode"
 	"agentplane/internal/gitstate"
@@ -31,29 +28,13 @@ func (claudeWorkspaces) Begin(ctx context.Context, root string) (claudecode.Obse
 	return claudeObservation{root: root, before: before, ignored: ignored}, nil
 }
 
-// GitDirs resolves the shared Git directory (config, hooks, info) of root and,
-// for a linked worktree whose .git is a file, its per-worktree directory.
-// `--path-format=absolute` needs Git 2.31, so relative output is resolved
-// against root here instead (rev-parse runs in root).
-func (claudeWorkspaces) GitDirs(ctx context.Context, root string) ([]string, error) {
-	result, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "rev-parse", "--git-common-dir", "--git-dir")
+// GitControl maps gitstate's control locations onto the adapter's port type.
+func (claudeWorkspaces) GitControl(ctx context.Context, root string) (claudecode.GitControl, error) {
+	paths, err := gitstate.GitControlPaths(ctx, root)
 	if err != nil {
-		return nil, err
+		return claudecode.GitControl{}, err
 	}
-	var dirs []string
-	for _, line := range strings.Split(strings.TrimSuffix(string(result.Stdout), "\n"), "\n") {
-		if !filepath.IsAbs(line) {
-			line = filepath.Join(root, line)
-		}
-		dir, err := filepath.EvalSymlinks(line)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(dirs, dir) {
-			dirs = append(dirs, dir)
-		}
-	}
-	return dirs, nil
+	return claudecode.GitControl{Dirs: paths.Dirs, Hooks: paths.Hooks, Files: paths.Files}, nil
 }
 
 func (claudeWorkspaces) Confined(root, rel string) bool {

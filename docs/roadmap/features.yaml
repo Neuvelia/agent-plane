@@ -1739,12 +1739,17 @@ features:
           - "internal/agent/claudecode/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/claudecode/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/claudecode/gitguard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/claudecode/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/claudecode/gitguard_test.go::TestIgnoredHooksPathIsGuarded"
+          - "internal/agent/claudecode/gitguard_test.go::TestIgnoredExcludesFileIsGuarded"
+          - "internal/gitstate/control_test.go::TestGitControlPathsReadsLocalConfigReferences"
       - id: F1.2b-AC4
         text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."
         status: met
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestDetectMissingAndUnsupported"
           - "internal/agent/claudecode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/claude_adapter_test.go::TestUnregisteredAdapterRemedyNamesItsRegisteringFlags"
       - id: F1.2b-AC5
         text: "Anulowanie z procesem potomnym nie zostawia procesów."
         status: met
@@ -1795,7 +1800,7 @@ features:
     decisions: ["ADR-0051"]
     divergences: []
     tasks: [202]
-    note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane."
+    note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived

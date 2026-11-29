@@ -13,8 +13,8 @@ import (
 // failingGitDir is a Workspaces whose Git directory cannot be resolved.
 type failingGitDir struct{ testWorkspaces }
 
-func (failingGitDir) GitDirs(context.Context, string) ([]string, error) {
-	return nil, errors.New("no git dir")
+func (failingGitDir) GitControl(context.Context, string) (GitControl, error) {
+	return GitControl{}, errors.New("no git dir")
 }
 
 func executeFake(t *testing.T, workspace, body string, refs ...string) (agent.AgentExecutionOutput, error) {
@@ -111,5 +111,73 @@ func TestSymlinkedHooksDirectoryIsGuarded(t *testing.T) {
 		t.Fatalf("unchanged symlinked hooks run failed: %v", err)
 	}
 	_, err := executeFake(t, d, "printf x >.git/hooks/pre-commit\n"+emit(recResult))
+	requireKind(t, err, "claude_git")
+}
+
+// roadmap: F1.2b-AC3
+// The guard runs whatever the outcome of the child: a hook planted before a
+// nonzero exit, a failure result (which cancels the process) or an invalid
+// result is reported as claude_git, not hidden behind the run's own failure.
+func TestGitControlWriteIsRejectedOnEveryFailurePath(t *testing.T) {
+	plant := "printf '#!/bin/sh\\necho PRIVATE_HOOK\\n' >.git/hooks/pre-commit\n"
+	cases := map[string]string{
+		"nonzero exit":       "exit 1\n",
+		"failure result":     emit(`{"type":"result","subtype":"error_max_turns","is_error":true}`) + "while :; do /bin/sleep 1; done\n",
+		"missing result":     "",
+		"unparseable result": emit(`{"type":"result","subtype":"success","structured_output":{"summary":""}}`),
+	}
+	for name, tail := range cases {
+		t.Run(name, func(t *testing.T) {
+			out, err := executeFake(t, repo(t), plant+tail)
+			requireKind(t, err, "claude_git")
+			if out.Summary != "" || out.ChangedFiles != nil {
+				t.Fatalf("output accepted: %+v", out)
+			}
+		})
+	}
+}
+
+// commitIgnored commits a .gitignore listing pattern in d.
+func commitIgnored(t *testing.T, d, pattern string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(d, ".gitignore"), []byte(pattern+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	gitTest(t, d, "add", ".gitignore")
+	gitTest(t, d, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "ignore")
+}
+
+// roadmap: F1.2b-AC3
+// A hooks directory named by core.hooksPath inside an ignored workspace path
+// (the Husky layout) is invisible to the changed-file evidence, so it is
+// guarded like .git/hooks, including when it does not exist before the run.
+func TestIgnoredHooksPathIsGuarded(t *testing.T) {
+	for name, setup := range map[string]bool{"existing": true, "created by the run": false} {
+		t.Run(name, func(t *testing.T) {
+			d := repo(t)
+			gitTest(t, d, "config", "core.hooksPath", ".husky/_")
+			commitIgnored(t, d, ".husky/_")
+			if setup {
+				if err := os.MkdirAll(filepath.Join(d, ".husky", "_"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := executeFake(t, d, "printf edited >file.txt\n"+emit(recResult)); err != nil {
+				t.Fatalf("unchanged hooks path run failed: %v", err)
+			}
+			_, err := executeFake(t, d, "mkdir -p .husky/_\nprintf '#!/bin/sh\\n' >.husky/_/pre-commit\n"+emit(recResult))
+			requireKind(t, err, "claude_git")
+		})
+	}
+}
+
+// roadmap: F1.2b-AC3
+// An ignored core.excludesFile could hide a new file from the untracked
+// listing; it is guarded.
+func TestIgnoredExcludesFileIsGuarded(t *testing.T) {
+	d := repo(t)
+	gitTest(t, d, "config", "core.excludesFile", "local/excludes")
+	commitIgnored(t, d, "local/")
+	_, err := executeFake(t, d, "mkdir -p local\nprintf 'payload.sh\\n' >local/excludes\nprintf x >payload.sh\n"+emit(recResult))
 	requireKind(t, err, "claude_git")
 }

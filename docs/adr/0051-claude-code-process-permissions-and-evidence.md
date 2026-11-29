@@ -122,7 +122,13 @@ Consequences recorded as decisions:
    invisible as evidence, yet the user's next plain `git` command can execute it. With Bash off this is a file
    write leading to code execution outside any sandbox. Mitigation: the adapter hashes `config`,
    `config.worktree`, `info/exclude`, `info/attributes` and `hooks/**` (following a symlinked `hooks`) of the
-   shared Git directory and, for a linked worktree, of its own Git directory, before and after the run and returns `claude_git` on any change. A deny rule such as `Edit(.git/**)`/`Write(.git/**)` is
+   shared Git directory and, for a linked worktree, of its own Git directory, plus every hooks directory named by
+   `core.hooksPath` and every file named by `core.excludesFile`, `core.attributesFile`, `include.path` or
+   `includeIf.*.path` in the repository's local config (these can sit in an ignored workspace path such as
+   Husky's `.husky/_`, which the evidence never shows). It fingerprints them before the child starts and
+   verifies them after it ends on every outcome (success, nonzero exit, cancellation, invalid result), and
+   returns `claude_git` on any change, ahead of the run's own failure. Not covered: includes nested more than one
+   level, `objects/info/alternates` and submodule Git directories (`.git/modules/*`); these are spike items. A deny rule such as `Edit(.git/**)`/`Write(.git/**)` is
    ASSUMED and listed as a spike item for defense in depth.
 5. Network: model traffic is remote by definition (as with Codex); WebFetch, WebSearch, MCP, plugins, telemetry
    and the autoupdater are disabled.

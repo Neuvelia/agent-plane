@@ -84,7 +84,7 @@ func (p *progress) Write(data []byte) (int, error) {
 
 func (p *progress) accumulate(line []byte) {
 	if !p.draining && len(p.pending)+len(line) > maxRecord {
-		p.pending = nil
+		p.pending = p.pending[:0]
 		p.draining = true
 		p.skipOversized()
 	}
@@ -97,7 +97,8 @@ func (p *progress) endLine() {
 	if !p.draining {
 		p.record(p.pending)
 	}
-	p.pending = nil
+	// Reuse the buffer: record copies everything it keeps.
+	p.pending = p.pending[:0]
 	p.draining = false
 }
 
@@ -163,8 +164,15 @@ func (p *progress) record(line []byte) {
 	}
 }
 
+// emit forwards one normalized event. Text is passed whole, as the Codex
+// adapter does: the runtime redacts it and splits it into bounded events, so
+// validating its size here would drop every long assistant message. Every other
+// payload is validated first and skipped when invalid.
 func (p *progress) emit(kind events.Type, payload events.Payload) {
-	if p.normalized != nil && (events.Event{Type: kind, Payload: payload}).Validate() == nil {
+	if p.normalized == nil {
+		return
+	}
+	if kind == events.TextDelta || (events.Event{Type: kind, Payload: payload}).Validate() == nil {
 		p.normalized(kind, payload)
 	}
 }

@@ -5,39 +5,22 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/proctree"
 )
 
 // runProcess runs the Claude Code CLI through cliproc and maps its classified
-// failures to claude_* diagnostics. The tree is always owned through proctree;
-// stderr is discarded by cliproc and never surfaces.
+// failures to claude_* diagnostics. The tree is always owned through
+// proctree; stderr is discarded by cliproc and never surfaces.
 func runProcess(ctx context.Context, spec cliproc.Spec) error {
 	err := cliproc.Run(ctx, spec)
 	typed, ok := cliproc.AsError(err)
 	if !ok {
 		return err
 	}
-	var out error
-	switch typed.Stage {
-	case cliproc.StageStart:
-		out = fail("start", "cannot start Claude Code CLI", typed.Cause)
-	case cliproc.StageShutdown:
-		out = fail("shutdown", "cannot terminate owned process group", typed.Cause)
-	case cliproc.StageCancelled:
-		out = fail("cancelled", "execution cancelled", typed.Cause)
-	default:
-		return fail("unsupported_platform", "Claude Code process ownership requires Darwin or Linux", nil)
+	code, message := typed.Diagnostic("Claude Code")
+	out := fail(code, message, typed.Cause)
+	if execErr, ok := out.(*agent.ExecutionError); ok && typed.Termination != nil { //nolint:errorlint // fail returns this exact type
+		outcome := *typed.Termination
+		execErr.Termination = &outcome
 	}
-	return withTermination(out, typed.Termination)
-}
-
-func withTermination(err error, outcome *proctree.Outcome) error {
-	if outcome == nil {
-		return err
-	}
-	if typed, ok := err.(*agent.ExecutionError); ok { //nolint:errorlint // fail returns this exact type
-		o := *outcome
-		typed.Termination = &o
-	}
-	return err
+	return out
 }

@@ -19,34 +19,35 @@ import (
 // its stat cache legitimately.
 var guardedFiles = []string{"config", "config.worktree", "info/exclude", "info/attributes"}
 
-// gitGuard fingerprints the guarded Git control files of every Git directory
-// the workspace uses: the shared (common) one and, for a linked worktree, its
-// own. A file tool that writes there is invisible to the changed-file evidence,
-// so any difference between the fingerprints taken before and after the run
-// fails closed.
+// gitGuard fingerprints the Git control locations the workspace uses: the
+// guarded files and hooks of every Git directory, every hooks directory named by
+// core.hooksPath and every other file the local config names. A file tool that
+// writes there is invisible to the changed-file evidence (an ignored
+// `.husky/_` hooks directory, for example), so any difference between the
+// fingerprints taken before and after the run fails closed.
 type gitGuard struct {
-	dirs   []string
-	before map[string]string
+	control GitControl
+	before  map[string]string
 }
 
-// newGitGuard resolves the Git directories through the Workspaces port and
+// newGitGuard resolves the control locations through the Workspaces port and
 // records the baseline fingerprints.
 func (a Adapter) newGitGuard(ctx context.Context, root string) (*gitGuard, error) {
-	dirs, err := a.Workspaces.GitDirs(ctx, root)
-	if err != nil || len(dirs) == 0 || !allAbsolute(dirs) {
+	control, err := a.Workspaces.GitControl(ctx, root)
+	if err != nil || len(control.Dirs) == 0 || !allAbsolute(control.Dirs, control.Hooks, control.Files) {
 		return nil, fail("git", "cannot resolve the Git directory (Git 2.5 or later is required)", err)
 	}
-	before, err := fingerprintAll(dirs)
+	before, err := fingerprintAll(control)
 	if err != nil {
 		return nil, fail("git", "cannot fingerprint Git control files", err)
 	}
-	return &gitGuard{dirs: dirs, before: before}, nil
+	return &gitGuard{control: control, before: before}, nil
 }
 
 // verify fails with claude_git when any guarded file was added, changed,
 // removed or had its mode changed. The message names no path.
 func (g *gitGuard) verify() error {
-	after, err := fingerprintAll(g.dirs)
+	after, err := fingerprintAll(g.control)
 	if err != nil {
 		return fail("git", "cannot fingerprint Git control files after execution", err)
 	}
@@ -56,69 +57,79 @@ func (g *gitGuard) verify() error {
 	return nil
 }
 
-func allAbsolute(paths []string) bool {
-	for _, path := range paths {
-		if !filepath.IsAbs(path) {
-			return false
+func allAbsolute(groups ...[]string) bool {
+	for _, paths := range groups {
+		for _, path := range paths {
+			if !filepath.IsAbs(path) {
+				return false
+			}
 		}
 	}
 	return true
 }
 
-// fingerprintAll fingerprints each directory under a key prefix naming its
-// position, so the same relative file in two directories stays distinct.
-func fingerprintAll(dirs []string) (map[string]string, error) {
+// fingerprintAll fingerprints every location under a key naming its group and
+// position, so the same relative file in two places stays distinct.
+func fingerprintAll(control GitControl) (map[string]string, error) {
 	sums := map[string]string{}
-	for i, dir := range dirs {
-		dirSums, err := fingerprint(dir)
+	for i, dir := range control.Dirs {
+		if err := fingerprintGitDir(dir, fmt.Sprintf("dir%d:", i), sums); err != nil {
+			return nil, err
+		}
+	}
+	for i, hooks := range control.Hooks {
+		if err := fingerprintTree(hooks, fmt.Sprintf("hookspath%d:", i), sums); err != nil {
+			return nil, err
+		}
+	}
+	for i, file := range control.Files {
+		sum, err := fileSum(file)
 		if err != nil {
 			return nil, err
 		}
-		for rel, sum := range dirSums {
-			sums[fmt.Sprintf("%d:%s", i, rel)] = sum
-		}
+		sums[fmt.Sprintf("file%d", i)] = sum
 	}
 	return sums, nil
 }
 
-// fingerprint maps each guarded file, relative to dir, to a digest of its
-// presence, mode and content.
-func fingerprint(dir string) (map[string]string, error) {
-	sums := map[string]string{}
-	for _, rel := range append(guardedFiles, "hooks") {
+// fingerprintGitDir adds each guarded file of one Git directory and its hooks.
+func fingerprintGitDir(dir, prefix string, sums map[string]string) error {
+	for _, rel := range guardedFiles {
 		sum, err := fileSum(filepath.Join(dir, filepath.FromSlash(rel)))
 		if err != nil {
-			return nil, err
+			return err
 		}
-		sums[rel] = sum
+		sums[prefix+rel] = sum
 	}
-	if err := fingerprintHooks(filepath.Join(dir, "hooks"), sums); err != nil {
-		return nil, err
-	}
-	return sums, nil
+	return fingerprintTree(filepath.Join(dir, "hooks"), prefix+"hooks", sums)
 }
 
-// fingerprintHooks adds every file below hooks. A symlinked hooks directory is
-// followed (its link text is already guarded as "hooks"), so the files it
-// points at are guarded too.
-func fingerprintHooks(hooks string, sums map[string]string) error {
-	resolved, err := filepath.EvalSymlinks(hooks)
+// fingerprintTree adds the entry at path itself (absent, a link's text or a
+// directory's mode) and every file below it. A symlinked directory is followed,
+// so the files it points at are guarded too.
+func fingerprintTree(path, key string, sums map[string]string) error {
+	sum, err := fileSum(path)
+	if err != nil {
+		return err
+	}
+	sums[key] = sum
+	resolved, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return filepath.WalkDir(resolved, func(path string, entry fs.DirEntry, err error) error {
+	return filepath.WalkDir(resolved, func(file string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		rel, err := filepath.Rel(resolved, path)
+		rel, err := filepath.Rel(resolved, file)
 		if err != nil {
 			return err
 		}
-		sum, err := fileSum(path)
-		sums["hooks/"+filepath.ToSlash(rel)] = sum
+		sum, err := fileSum(file)
+		sums[key+"/"+filepath.ToSlash(rel)] = sum
 		return err
 	})
 }
