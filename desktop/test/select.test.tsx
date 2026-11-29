@@ -94,6 +94,14 @@ describe('selected values (F2.3b)', () => {
     expect(view(older, 'p.outputs.json', 'c.inputs.count', '/result/count').state).toBe('older_run')
   })
 
+  it('says the target has not resolved its inputs yet while it is pending', () => {
+    // The source finished; the target still waits (another producer), so nothing was selected yet.
+    const waiting = recordedRun().filter((e) => e.node_id !== 'c')
+    expect(view(waiting, 'p.outputs.json', 'c.inputs.count', '/result/count')).toEqual({ state: 'node_not_finished', status: 'pending', node: 'c' })
+    // A graph input source has no node: the target alone decides.
+    expect(view(waiting, 'inputs.config', 'c.inputs.count', '/n')).toEqual({ state: 'node_not_finished', status: 'pending', node: 'c' })
+  })
+
   it('[F2.3b-AC10] the edge inspector shows the pointer beside the recorded value', () => {
     const out = html(<EdgeInspector def={def} edge={{ kind: 'edge', from: 'p.outputs.json', to: 'c.inputs.count' }} picker={picker(recordedRun())} />)
     expect(out).toContain('data-testid="edge-select"')

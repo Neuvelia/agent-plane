@@ -68,7 +68,7 @@ function State({ view, edge, picker }: { view: EdgeValueView; edge: Props['edge'
   const { t } = useI18n()
   const incomplete = picker.stream.lost
   if (view.state === 'loading') return <StateMessage kind="loading" testId="edge-value-state">{t('editor.edgeValue.loading.title')}</StateMessage>
-  const node = view.state === 'node_failed_or_skipped' && view.node ? view.node : nodeOf(edge.from)
+  const node = (view.state === 'node_failed_or_skipped' || view.state === 'node_not_finished') && view.node ? view.node : nodeOf(edge.from)
   const text = stateText(view, t, node)
   return (
     <div data-testid="edge-value-state" data-state={view.state}>

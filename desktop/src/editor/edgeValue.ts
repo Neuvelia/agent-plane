@@ -16,7 +16,7 @@ export type EdgeValueView =
   | { state: 'no_run' }
   | { state: 'run_unavailable' }
   | { state: 'different_version'; chosen: boolean }
-  | { state: 'node_not_finished'; status: 'pending' | 'running' | 'waiting_human' }
+  | { state: 'node_not_finished'; status: 'pending' | 'running' | 'waiting_human'; node?: string }
   | { state: 'node_failed_or_skipped'; status: Extract<ValueNodeStatus, 'failed' | 'skipped' | 'cancelled'>; node?: string }
   | { state: 'older_run'; schemaVersion: number }
   | { state: 'not_recorded' }
@@ -81,11 +81,14 @@ function selectedView(values: RunValues, from: string, to: string): EdgeValueVie
   if (slot?.kind === 'ambiguous') return { state: 'ambiguous', sequences: slot.sequences }
   if (slot) return slot.value.value === undefined ? { state: 'value_not_carried', value: slot.value } : { state: 'value', value: slot.value }
   const output = isGraphInput(from) ? null : parseRef(from)
+  // The source first, then the target: a target that has not resolved its inputs yet (still
+  // pending behind another producer) has no selected value yet either.
   for (const node of [output?.node, target?.node]) {
     if (!node) continue
     const status = valueNodeStatus(values, node)
-    if (node === output?.node && PENDING.has(status)) return { state: 'node_not_finished', status: status as 'pending' | 'running' | 'waiting_human' }
+    if (status === 'pending') return { state: 'node_not_finished', status, node }
     if (FINISHED_BADLY.has(status)) return { state: 'node_failed_or_skipped', status: status as 'failed' | 'skipped' | 'cancelled', node }
+    if (node === output?.node && PENDING.has(status)) return { state: 'node_not_finished', status: status as 'running' | 'waiting_human', node }
   }
   if (values.schemaVersion !== undefined && values.schemaVersion < FIRST_SELECT_SCHEMA) return { state: 'older_run', schemaVersion: values.schemaVersion }
   return { state: values.valueEvents === 0 ? 'not_recorded' : 'no_value_for_port' }

@@ -45,19 +45,25 @@ export function AddBindingForm({ g, def, onChanged, onCancel, fixedSource }: Pro
   const asked = useRef(0)
   const choices = sourceChoices(def)
 
-  const choose = async (ref: string, pointer = select) => {
+  const declaredOf = (ref: string): string => choices.find((c) => c.ref === ref)?.type ?? ''
+  // The select only applies to a source that offers it: text typed for an earlier json source is
+  // kept in the field, but never sent with a source of another type (review finding, F2.3b).
+  const pointerFor = (ref: string, text: string): string => (offersSelect(declaredOf(ref)) ? text : '')
+
+  const choose = async (ref: string, text = select) => {
     setSource(ref)
     setRefusal(null)
     setReplacing(null)
     if (!ref) return setAnswer(null)
     const mine = ++asked.current
     setAnswer('checking')
+    const pointer = pointerFor(ref, text)
     const a = await listConnections((ops) => g.applyOps(ops, { quiet: true }), pointer === '' ? { from: ref } : { from: ref, select: pointer })
     if (mine === asked.current) setAnswer(a)
   }
 
-  const sourceDeclared = choices.find((c) => c.ref === source)?.type ?? ''
-  const pointer = offersSelect(sourceDeclared) ? select : ''
+  const sourceDeclared = declaredOf(source)
+  const pointer = pointerFor(source, select)
 
   const connect = async (to: string) => {
     const r = await g.applyOps([addOp(source, to, pointer)], { quiet: true })
