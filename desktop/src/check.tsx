@@ -1,3 +1,4 @@
+import { scopeOf } from './compare'
 import { useI18n } from './i18n/context'
 import type { CheckView } from './reducer'
 import { VerdictPill } from './status'
@@ -31,7 +32,9 @@ export function CheckScope({ check }: { check: CheckView }) {
   if (c) {
     const allowed = c.scopeRedacted ? t('check.allowedRedacted') : c.allowedPaths.length ? c.allowedPaths.join(', ') : t('check.noAllowedPaths')
     rows.push({ name: t('check.scopeMode'), value: <span data-testid="check-scope-mode">{c.mode}</span> })
-    rows.push({ name: t('check.observedCount'), value: <span data-testid="check-observed-count">{c.observedCount}</span> })
+    // A check that could not inspect Git records observed_count 0: that is unknown, not zero files.
+    const observed = scopeOf(check).kind === 'indeterminate' ? t('check.notDetermined') : String(c.observedCount)
+    rows.push({ name: t('check.observedCount'), value: <span data-testid="check-observed-count">{observed}</span> })
     rows.push({ name: t('check.allowedPaths'), value: <span data-testid="check-allowed-paths">{allowed}</span> })
   }
   if (rows.length === 0) return null

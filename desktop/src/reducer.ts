@@ -1,4 +1,4 @@
-import { attemptInput, checkView, decode } from './eventPayloads'
+import { attemptInput, checkView, decode, num, str } from './eventPayloads'
 import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
 import type { ApEvent } from './types'
 
@@ -206,8 +206,6 @@ function appendLog(n: NodeView, text: string): void {
   n.log = bounded(joined)
 }
 
-const num = (v: unknown, fallback = 0): number => (typeof v === 'number' ? v : fallback)
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undefined {
   if (attemptId) {
@@ -302,7 +300,9 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
       // Evidence without an attempt ID belongs to a non-loop node: it is kept on the node.
       if (id) {
         const files = (Array.isArray(p.changed_files) ? p.changed_files : []) as Record<string, unknown>[]
-        const paths = [...new Set(files.map((f) => str(f.path)).filter((path) => path !== ''))].sort()
+        // Only Git-observed paths: a provider-reported entry is a claim (F2.7 FR7) and never counts as observed.
+        const observed = files.filter((f) => f.provenance !== 'reported')
+        const paths = [...new Set(observed.map((f) => str(f.path)).filter((path) => path !== ''))].sort()
         const n = node(state, id)
         if (typeof p.adapter_id === 'string' && p.adapter_id !== '') n.adapter = { id: p.adapter_id, version: str(p.adapter_version) }
         if (!event.attempt_id) n.changedFiles = paths

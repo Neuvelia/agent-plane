@@ -8,6 +8,8 @@ import progressEvents from './fixtures/agent-progress.json'
 import redEvents from './fixtures/standalone-gate-red.json'
 import { NodePanel } from '../src/NodePanel'
 import { I18nProvider } from '../src/i18n/context'
+import { formatDateTime } from '../src/i18n'
+import { formatDuration } from '../src/insight'
 import { reduce, reduceAll, settle, type RunView } from '../src/reducer'
 import type { ApEvent } from '../src/types'
 
@@ -91,10 +93,11 @@ describe('facts header [F2.7 FR1]', () => {
     const run = reduceAll(progress)
     show(run, 'work', 'agent')
     const started = progress.find((e) => e.type === 'node_started')!
+    const finished = progress.find((e) => e.type === 'node_finished')!
     expect(text('fact-node-run')).toBe(started.node_run_id)
-    expect(text('fact-started')).not.toBe('unknown')
-    expect(text('fact-finished')).not.toBe('unknown')
-    expect(text('fact-duration')).not.toBe('running')
+    expect(text('fact-started')).toBe(formatDateTime('en', started.timestamp))
+    expect(text('fact-finished')).toBe(formatDateTime('en', finished.timestamp))
+    expect(text('fact-duration')).toBe(formatDuration(finished.payload.duration_ms as number, 'en'))
     const evidence = progress.find((e) => e.type === 'node_evidence')!.payload
     expect(text('fact-adapter')).toBe(`${evidence.adapter_id} ${evidence.adapter_version}`)
   })
@@ -121,6 +124,9 @@ describe('attempt tabs [F2.7 FR4]', () => {
     const i = scoped.findIndex((e) => e.type === 'attempt_started' && e.payload.number === 2)
     show(settle(reduceAll(scoped.slice(0, i + 1)), false), 'work', 'agent')
     expect(text('attempt-tab-2')).toBe('Attempt 2, interrupted')
+    // The attempt's pill says the same, not "In progress".
+    expect(q('attempt')!.textContent).toContain('interrupted')
+    expect(q('attempt')!.textContent).not.toContain('In progress')
   })
 })
 
@@ -141,13 +147,50 @@ describe('changed files and diff summary [F2.7 FR5-FR7]', () => {
     click('attempt-tab-1')
     expect(text('diff-outside')).toBe('1 file listed out of scope by the engine')
     expect(text('diff-no-contents')).toBe('File contents are not recorded.')
-    expect(host.querySelector('.diff, [data-testid="diff-row"]')).toBeNull()
+    // Counts only: no element anywhere carries a diff (patch rows, hunks, +/- lines).
+    expect(host.querySelector('[class*="diff"], [data-testid*="diff-row"], [data-testid*="hunk"], ins, del')).toBeNull()
   })
 
   it('says "not observed" for a Shell node, never 0 files', () => {
     show(reduceAll(approve), 'flaky', 'shell')
     expect(text('files-not-observed')).toContain('Shell')
     expect(host.textContent).not.toContain('0 files')
+  })
+
+  it('says a check that could not inspect Git did not determine the observed count, never 0', () => {
+    // The payload the engine emits in warn mode when Git inspection fails
+    // (internal/gate/changed_files.go indeterminateChangedFiles): observed_count is its zero value.
+    const last = scoped.filter((e) => e.type === 'gate_check')[1]!
+    const indeterminate = scoped.map((e) =>
+      e === last
+        ? { ...e, payload: { check_result_version: 1, scope: { checked_inputs: ['candidate'] }, duration_ns: 0, check_id: 'scope', kind: 'changed_files_scope', verdict: 'green', reason: 'changed_files_scope_indeterminate', evidence: [{ kind: 'changed_files_scope', reference: { kind: 'diff', state: 'unavailable', reason: 'git_inspection_failed' }, source: 'git' }], changed_files_scope: { mode: 'warn', allowed_paths: ['src/'], scope_redacted: false, baseline_head: 'unavailable', observed_count: 0 } } }
+        : e,
+    )
+    show(reduceAll(indeterminate), 'work', 'agent')
+    expect(text('check-observed-count')).toBe('not determined')
+  })
+
+  it('never lists a provider-reported node_evidence entry as observed by Git', () => {
+    const events = progress.map((e) => (e.type === 'node_evidence' ? { ...e, payload: { ...e.payload, changed_files: [{ path: 'src/a.go', provenance: 'observed' }, { path: 'claimed.go', provenance: 'reported' }] } } : e))
+    show(reduceAll(events), 'work', 'agent')
+    expect(all('observed-file').map((e) => e.textContent)).toEqual(['src/a.go'])
+    expect(text('files-count')).toBe('1 file')
+  })
+
+  it('words "not observed" for the node, by node type and state', () => {
+    show(reduceAll(red), 'accept', 'gate')
+    expect(text('files-not-observed')).toBe('Not observed: this node type does not change files.')
+    const i = approve.findIndex((e) => e.type === 'node_started' && e.node_id === 'apply')
+    show(reduceAll(approve.slice(0, i)), 'apply', 'agent')
+    expect(text('files-not-observed')).toBe('Not observed yet: the node has not started.')
+    expect(host.textContent).not.toContain('this attempt')
+  })
+
+  it('marks the reported list as possibly incomplete when activity was dropped', () => {
+    const delta = progress.find((e) => e.type === 'text_delta')!
+    const flood = Array.from({ length: 250 }, (_, k): ApEvent => ({ ...delta, sequence: 1000 + k, payload: { source_id: `s${k}`, text: 'x' } }))
+    show(reduceAll([...progress, ...flood]), 'work', 'agent')
+    expect(text('files-reported-dropped')).toContain('may be incomplete')
   })
 
   it('keeps node-level evidence of a node without a loop', () => {
@@ -182,7 +225,22 @@ describe('activity [F2.7 FR8-FR9]', () => {
     const omitted: ApEvent = { ...last, node_id: undefined, sequence: last.sequence + 1, type: 'progress_omitted', payload: { retained_events: 7, retained_bytes: 70, live_events: 3, live_bytes: 30, live_stopped: false } }
     show(reduce(reduceAll(progress), omitted), 'work', 'agent')
     click('tab-activity')
-    expect(text('activity-omitted')).toBe('Some progress was not recorded: 7 events left out of the run history, 3 events not delivered live.')
+    expect(text('activity-omitted')).toBe('Some progress of this run was not recorded: 7 events left out of the run history, 3 events not delivered live.')
+  })
+
+  it('says progress was not recorded for a run older than normalized progress (schema below 3)', () => {
+    show(reduceAll(approve.map((e) => ({ ...e, event_schema_version: 2 }))), 'fast', 'shell')
+    click('tab-activity')
+    expect(text('activity-none')).toBe('Progress was not recorded: this run predates normalized progress events.')
+  })
+
+  it('makes long message text reachable by keyboard', () => {
+    show(reduceAll(progress), 'work', 'agent')
+    click('tab-activity')
+    for (const pre of host.querySelectorAll('[data-testid="activity-item"] pre')) {
+      expect(pre.getAttribute('tabindex')).toBe('0')
+      expect(pre.getAttribute('aria-label')).toMatch(/^Message \d+$/)
+    }
   })
 
   it('says progress was not recorded for a node without progress', () => {

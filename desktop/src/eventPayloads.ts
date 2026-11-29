@@ -4,8 +4,10 @@ import type { AttemptInputView, ChangedFilesScopeView, CheckView, EvidenceRefere
 // Payloads are untrusted JSON: every field is checked for its type and a missing
 // or malformed one becomes empty, never a thrown error.
 
-const num = (v: unknown, fallback = 0): number => (typeof v === 'number' ? v : fallback)
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+/** A number field, or `fallback` when the field is missing or not a number. */
+export const num = (v: unknown, fallback = 0): number => (typeof v === 'number' ? v : fallback)
+/** A string field, or '' when the field is missing or not a string. */
+export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 /** Decodes a base64 byte field (log data, evidence output) as UTF-8 text. */
 export function decode(base64: unknown): string {

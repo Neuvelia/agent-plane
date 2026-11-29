@@ -3,7 +3,7 @@ import type { NotObserved } from './compare'
 import { useI18n } from './i18n/context'
 import { formatDateTime, type MessageKey } from './i18n'
 import { formatDuration } from './insight'
-import { factsModel, filesModel, FINGERPRINT_PREFIX, outsideCount, type FilesModel } from './nodeDetail'
+import { factsModel, filesModel, FINGERPRINT_PREFIX, outsideCount, type FilesModel, type NodeNotObserved } from './nodeDetail'
 import type { Attempt, AttemptInputView, NodeView, RunView } from './reducer'
 import { HelpTip, KeyValue } from './ui/primitives'
 
@@ -16,6 +16,15 @@ const NOT_OBSERVED: Record<NotObserved, MessageKey> = {
   failed: 'compare.notObserved.failed',
   running: 'compare.notObserved.running',
   not_recorded: 'compare.notObserved.not_recorded',
+}
+
+const NODE_NOT_OBSERVED: Record<NodeNotObserved, MessageKey> = {
+  shell: 'files.nodeNotObserved.shell',
+  no_files: 'files.nodeNotObserved.no_files',
+  not_started: 'files.nodeNotObserved.not_started',
+  failed: 'files.nodeNotObserved.failed',
+  running: 'files.nodeNotObserved.running',
+  not_recorded: 'files.nodeNotObserved.not_recorded',
 }
 
 /** FR1: node-run ID, start, end, duration and adapter. Unknown values read unknown. */
@@ -41,7 +50,10 @@ export function NodeFacts({ node }: { node: NodeView }) {
 
 function Observed({ model }: { model: FilesModel }) {
   const { t } = useI18n()
-  if (!model.observed) return <div className="mu" data-testid="files-not-observed">{t(NOT_OBSERVED[model.notObserved ?? 'not_recorded'])}</div>
+  if (!model.observed) {
+    const key = model.nodeNotObserved ? NODE_NOT_OBSERVED[model.nodeNotObserved] : NOT_OBSERVED[model.notObserved ?? 'not_recorded']
+    return <div className="mu" data-testid="files-not-observed">{t(key)}</div>
+  }
   return (
     <div data-testid="files-observed">
       <div className="lb">
@@ -74,12 +86,14 @@ function DiffSummary({ model }: { model: FilesModel }) {
   )
 }
 
-function Reported({ model }: { model: FilesModel }) {
+function Reported({ model, dropped }: { model: FilesModel; dropped: number }) {
   const { t } = useI18n()
-  if (model.reported.length === 0) return null
+  if (model.reported.length === 0 && dropped === 0) return null
   return (
     <div data-testid="files-reported">
       <div className="lb">{t('files.reported')}</div>
+      {/* Reported files come from the bounded activity: say when earlier items may be missing. */}
+      {dropped > 0 && <div className="mu" data-testid="files-reported-dropped">{t('files.reportedDropped', { count: dropped })}</div>}
       <ul className="mono">
         {model.reported.map((f) => (
           <li key={f.sequence} data-testid="reported-file">
@@ -99,7 +113,7 @@ export function ChangedFiles({ run, node, attempt, kind }: { run: RunView; node:
     <section className="stack" aria-label={t('files.title')} data-testid="changed-files">
       <Observed model={model} />
       <DiffSummary model={model} />
-      <Reported model={model} />
+      <Reported model={model} dropped={node.activity?.droppedItems ?? 0} />
     </section>
   )
 }
@@ -151,7 +165,7 @@ function itemText(item: ActivityItem, t: ReturnType<typeof useI18n>['t'], finish
 const OLDEST_PROGRESS_SCHEMA = 3
 
 /** FR8-FR9: the observable agent activity, in order, each item with the attempt it belongs to. */
-export function ActivityView({ run, node, schemaVersion }: { run: RunView; node: NodeView; schemaVersion?: number }) {
+export function ActivityView({ run, node }: { run: RunView; node: NodeView }) {
   const { t } = useI18n()
   const activity = node.activity
   // In a run that is no longer running, a tool call left in_progress never finished.
@@ -169,16 +183,20 @@ export function ActivityView({ run, node, schemaVersion }: { run: RunView; node:
       {activity && activity.droppedChars > 0 && <div className="mu">{t('activity.droppedChars', { count: activity.droppedChars })}</div>}
       {!activity || activity.items.length === 0 ? (
         <div className="mu" data-testid="activity-none">
-          {t(schemaVersion !== undefined && schemaVersion < OLDEST_PROGRESS_SCHEMA ? 'activity.oldSchema' : 'activity.notRecorded')}
+          {t(run.schemaVersion !== undefined && run.schemaVersion < OLDEST_PROGRESS_SCHEMA ? 'activity.oldSchema' : 'activity.notRecorded')}
         </div>
       ) : (
         <ol className="activity-list">
-          {activity.items.map((item) => {
+          {activity.items.map((item, index) => {
             const n = attemptNumber(item.attemptId)
             return (
               <li key={`${item.kind}-${item.sequence}`} data-testid="activity-item" data-kind={item.kind}>
                 <span className="mu">{n !== undefined ? t('activity.attempt', { n }) : t('activity.node')}</span>
-                {item.kind === 'text' ? <pre className="log small">{item.text}</pre> : <span className="mono"> {itemText(item, t, finished)}</span>}
+                {item.kind === 'text' ? (
+                  <pre className="log small" tabIndex={0} aria-label={t('activity.message', { n: index + 1 })}>
+                    {item.text}
+                  </pre>
+                ) : <span className="mono"> {itemText(item, t, finished)}</span>}
               </li>
             )
           })}
