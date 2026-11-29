@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
+const { dockIconPath, windowIconPath } = require('./icon.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRecordingSettings, serveFlags } = require('./recording.cjs')
 const { codexBinFlags } = require('./capabilities.cjs')
@@ -166,6 +167,7 @@ function createWindow() {
     height: 900,
     backgroundColor: '#000000',
     title: 'Tarmind',
+    icon: windowIconPath(process.platform),
     // macOS: hide the native title bar so the window is black edge to edge. The
     // renderer's global bar becomes the drag area (class "mac" in styles.css).
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 16, y: 16 } } : {}),
@@ -197,6 +199,8 @@ app.whenReady().then(() => {
     dialog.showErrorBox('AgentPlane engine unavailable', String(err.message || err))
     app.quit()
   })
+  const dockIcon = dockIconPath(process.platform)
+  if (dockIcon) app.dock?.setIcon(dockIcon)
   createWindow()
 })
 app.on('window-all-closed', () => app.quit())

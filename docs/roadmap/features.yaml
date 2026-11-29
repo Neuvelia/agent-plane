@@ -1755,6 +1755,7 @@ features:
     depends_on: ["F2.5"]
     evidence:
       - "docs/features/F2.5a-desktop-redesign.md"
+      - "desktop/test/app-icon.test.ts"
     out_of_scope: []
     decisions: []
     divergences: []
