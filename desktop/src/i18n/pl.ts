@@ -617,7 +617,7 @@ export const pl: Record<MessageKey, string> = {
   'settings.engine.connected': 'Połączony',
   'settings.engine.lost': 'Brak połączenia',
   'settings.engine.store': 'Magazyn przebiegów',
-  'settings.engine.storeHint': 'Na tym komputerze, w folderze danych aplikacji',
+  'settings.engine.storeHint': 'Na tym komputerze',
   'settings.engine.showFolder': 'Pokaż w folderze',
   'settings.agents.lede': 'Agent to program wiersza poleceń na tym komputerze. Uruchamiają go węzły Agent w twoich grafach. Tarmind nie instaluje agentów i nie loguje cię do nich: skonfiguruj każdego tak, jak mówi jego dokumentacja, a potem sprawdź go tutaj.',
   'settings.agents.lastChecked': 'Ostatnie sprawdzenie',

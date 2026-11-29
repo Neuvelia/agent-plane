@@ -24,7 +24,7 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry }: {
   const checkAllId = useId()
   // A report read before the connection was lost is out of date: show the disconnected card instead.
   const view: CapabilityView = lost ? { state: 'disconnected' } : reported
-  const busy = view.state === 'loading' || (view.state === 'loaded' && view.refreshing)
+  const busy = view.state === 'loaded' && view.refreshing
   const rows = view.state === 'loaded' ? agentRows(view.report) : []
   return (
     <div className="st-body" data-testid="settings-agents">

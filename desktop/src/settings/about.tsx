@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listRuns } from '../api'
-import { copyDisplayed } from '../editor/EdgeValueBox'
+import { copyDisplayed } from '../clipboard'
 import type { CapabilityReport } from '../capabilities'
 import { useI18n } from '../i18n/context'
 import { Button } from '../ui/primitives'

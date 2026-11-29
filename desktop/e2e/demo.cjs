@@ -1122,7 +1122,6 @@ async function startDemo(app, page) {
       m.scrollTop = m.scrollHeight
       return document.querySelector('[data-testid="settings-nav-engine"]')?.getAttribute('aria-current') === 'true'
     })
-    await page.fill('[data-testid="values-redact-env"]', '')
     await app.close()
 
     // roadmap: F2.9-AC1, F2.5-AC2
