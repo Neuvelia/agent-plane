@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"hash"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,14 +21,31 @@ const (
 
 var errGuardBudget = errors.New("guarded Git files exceed the guard budget")
 
-// skippedDirs and skippedFiles are Git data that Git and the engine rewrite
-// during normal work (objects, refs, reflogs, the index, lock files, the
-// state of a commit or gc) and that never runs code or changes which files Git
-// reports. They are skipped at any depth. Other linked worktrees are handled
-// separately (worktreeFiles).
+// What the guard skips. Every entry is Git data that ordinary Git commands,
+// IDEs or the engine rewrite during normal work and that never runs code or
+// hides a file from the evidence. Add to these lists only on that basis.
 var (
-	skippedDirs  = map[string]bool{"objects": true, "refs": true, "logs": true, "lfs": true, "rr-cache": true, "worktrees": true}
-	skippedFiles = map[string]bool{"index": true, "packed-refs": true, "FETCH_HEAD": true, "ORIG_HEAD": true, "COMMIT_EDITMSG": true, "AUTO_MERGE": true, "gc.pid": true, "gc.log": true}
+	// dataDirs are skipped directly under a Git directory (the workspace's, or
+	// a submodule's under modules/): objects, refs, reflogs, LFS content, the
+	// rerere cache and other worktrees (handled by otherWorktrees).
+	dataDirs = map[string]bool{"objects": true, "refs": true, "logs": true, "lfs": true, "rr-cache": true, "worktrees": true}
+	// transientFiles are skipped at any depth: index data and the state files
+	// of a commit, merge, cherry-pick, revert, fetch or gc.
+	transientFiles = map[string]bool{
+		"index": true, "packed-refs": true, "shallow": true, "FETCH_HEAD": true, "ORIG_HEAD": true,
+		"COMMIT_EDITMSG": true, "AUTO_MERGE": true, "MERGE_HEAD": true, "MERGE_MSG": true, "MERGE_MODE": true,
+		"MERGE_RR": true, "REBASE_HEAD": true, "CHERRY_PICK_HEAD": true, "REVERT_HEAD": true, "SQUASH_MSG": true,
+		"gc.pid": true, "gc.log": true,
+	}
+	// transientPrefixes are skipped at any depth: split-index files, index
+	// stashes, lock files and file-monitor cookies and sockets.
+	transientPrefixes = []string{"sharedindex.", "index.stash.", ".watchman-cookie-", "fsmonitor--daemon"}
+	// mainWorktreeState is the main worktree's own state, kept in the shared Git
+	// directory. When the workspace is a linked worktree it belongs to the
+	// user's main checkout, which they may keep using (a branch switch, a
+	// rebase, a bisect), and it is skipped there; the linked worktree's own
+	// state is its own Git directory, which is guarded in full.
+	mainWorktreeState = map[string]bool{"HEAD": true, "config.worktree": true, "rebase-merge": true, "rebase-apply": true, "sequencer": true, "info/sparse-checkout": true}
 	// alternateFiles redirect object lookup and live under the skipped objects/.
 	alternateFiles = []string{"objects/info/alternates", "objects/info/http-alternates"}
 	// worktreeFiles are what another linked worktree's admin directory holds
@@ -53,8 +71,10 @@ func fingerprintControl(root string, control GitControl) (map[string]string, err
 	if err := f.entry("entry", filepath.Join(root, ".git")); err != nil {
 		return nil, err
 	}
+	linked := len(control.Dirs) > 1
 	for i, dir := range control.Dirs {
-		if err := f.gitDir(dir, fmt.Sprintf("dir%d:", i)); err != nil {
+		walk := gitDirWalk{f: f, dir: dir, prefix: fmt.Sprintf("dir%d:", i), skipMainState: linked && i == 0}
+		if err := walk.run(); err != nil {
 			return nil, err
 		}
 	}
@@ -74,46 +94,103 @@ func fingerprintControl(root string, control GitControl) (map[string]string, err
 	return f.sums, nil
 }
 
-// gitDir fingerprints one Git directory: every entry not skipped, the
-// alternates files and, followed through a symlink, the hooks directory.
-func (f *fingerprinter) gitDir(dir, prefix string) error {
-	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		return f.gitDirEntry(dir, prefix, path, entry)
-	})
-	if err != nil {
+// gitDirWalk fingerprints one Git directory: every entry not skipped,
+// following symlinked directories, plus the alternates files.
+type gitDirWalk struct {
+	f             *fingerprinter
+	dir, prefix   string
+	skipMainState bool
+}
+
+func (w gitDirWalk) run() error {
+	if err := filepath.WalkDir(w.dir, w.visit); err != nil {
 		return err
 	}
 	for _, rel := range alternateFiles {
-		if err := f.entry(prefix+rel, filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
+		if err := w.f.entry(w.prefix+rel, filepath.Join(w.dir, filepath.FromSlash(rel))); err != nil {
 			return err
 		}
 	}
-	return f.tree(filepath.Join(dir, "hooks"), prefix+"hooks-resolved")
+	return nil
 }
 
-// gitDirEntry fingerprints one walked entry of a Git directory unless it is
-// skipped data; a skipped directory is not descended into.
-func (f *fingerprinter) gitDirEntry(dir, prefix, path string, entry fs.DirEntry) error {
-	name := entry.Name()
-	if path != dir && entry.IsDir() && skippedDirs[name] {
-		return filepath.SkipDir
+func (w gitDirWalk) visit(path string, entry fs.DirEntry, err error) error {
+	if err != nil {
+		return vanished(path != w.dir, entry, err)
 	}
-	if skippedFiles[name] || strings.HasSuffix(name, ".lock") {
+	if path == w.dir {
 		return nil
 	}
-	rel, err := filepath.Rel(dir, path)
+	rel, err := filepath.Rel(w.dir, path)
 	if err != nil {
 		return err
 	}
-	return f.entry(prefix+filepath.ToSlash(rel), path)
+	rel = filepath.ToSlash(rel)
+	if w.skipped(path, rel, entry.Name()) {
+		return skipEntry(entry)
+	}
+	if err := w.f.entry(w.prefix+rel, path); err != nil {
+		return err
+	}
+	if entry.Type()&fs.ModeSymlink != 0 {
+		return w.f.walkResolved(path, w.prefix+rel)
+	}
+	return nil
+}
+
+func (w gitDirWalk) skipped(path, rel, name string) bool {
+	if transientName(name) {
+		return true
+	}
+	if dataDirs[name] && isGitDir(filepath.Dir(path)) {
+		return true
+	}
+	return w.skipMainState && (mainWorktreeState[rel] || strings.HasPrefix(rel, "BISECT_"))
+}
+
+func transientName(name string) bool {
+	if transientFiles[name] || strings.HasSuffix(name, ".lock") {
+		return true
+	}
+	for _, prefix := range transientPrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// isGitDir reports whether dir is a Git directory (it holds a HEAD file), so
+// data directories are skipped only at the top of the workspace's or a
+// submodule's Git directory, not wherever a directory has that name.
+func isGitDir(dir string) bool {
+	info, err := os.Lstat(filepath.Join(dir, "HEAD"))
+	return err == nil && info.Mode().IsRegular()
+}
+
+func skipEntry(entry fs.DirEntry) error {
+	if entry.IsDir() {
+		return filepath.SkipDir
+	}
+	return nil
+}
+
+// vanished tolerates an entry that disappeared while it was being walked (a
+// lock, a cookie, a rebase directory finishing): the other fingerprint then
+// decides whether its absence is a change. A missing walk root is an error.
+func vanished(belowRoot bool, entry fs.DirEntry, err error) error {
+	if !belowRoot || !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if entry != nil && entry.IsDir() {
+		return filepath.SkipDir
+	}
+	return nil
 }
 
 // otherWorktrees fingerprints the redirect files and config of each linked
 // worktree registered in the shared Git directory, with a marker per worktree
-// so verify can ignore worktrees that exist on one side only.
+// so verify can ignore worktrees that are being added or removed.
 func (f *fingerprinter) otherWorktrees(common string) error {
 	entries, err := os.ReadDir(filepath.Join(common, "worktrees"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -133,12 +210,18 @@ func (f *fingerprinter) otherWorktrees(common string) error {
 	return nil
 }
 
-// tree adds the entry at path and, following path if it is a symlink, every
-// entry below it.
+// tree adds the entry at path and everything below it, following symlinks.
 func (f *fingerprinter) tree(path, key string) error {
 	if err := f.entry(key, path); err != nil {
 		return err
 	}
+	return f.walkResolved(path, key)
+}
+
+// walkResolved adds every entry below path when path is, or links to, a
+// directory, following symlinked directories inside it too. A symlink loop
+// exhausts the guard budget and fails closed.
+func (f *fingerprinter) walkResolved(path, key string) error {
 	resolved, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -146,21 +229,35 @@ func (f *fingerprinter) tree(path, key string) error {
 	if err != nil {
 		return err
 	}
-	return filepath.WalkDir(resolved, func(file string, _ fs.DirEntry, err error) error {
-		if err != nil || file == resolved {
-			return err
+	if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
+		return nil //nolint:nilerr // only a directory has entries below it; a vanished one has none
+	}
+	return filepath.WalkDir(resolved, func(file string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return vanished(file != resolved, entry, err)
+		}
+		if file == resolved {
+			return nil
 		}
 		rel, err := filepath.Rel(resolved, file)
 		if err != nil {
 			return err
 		}
-		return f.entry(key+"/"+filepath.ToSlash(rel), file)
+		sub := key + "/" + filepath.ToSlash(rel)
+		if err := f.entry(sub, file); err != nil {
+			return err
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			return f.walkResolved(file, sub)
+		}
+		return nil
 	})
 }
 
 // entry records one digest of presence, mode and content. A symlink
 // contributes its link text and, when it points at a regular file, that file's
-// content, so editing the target of a pre-existing link is detected.
+// content, so editing the target of a pre-existing link is detected. An entry
+// that disappears while it is read is recorded as absent.
 func (f *fingerprinter) entry(key, path string) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -181,6 +278,10 @@ func (f *fingerprinter) entry(key, path string) error {
 	case info.Mode().IsRegular():
 		err = f.content(digest, path, info.Size())
 	}
+	if errors.Is(err, fs.ErrNotExist) {
+		f.sums[key] = "absent"
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -188,7 +289,7 @@ func (f *fingerprinter) entry(key, path string) error {
 	return nil
 }
 
-func (f *fingerprinter) symlink(digest interface{ Write([]byte) (int, error) }, path string) error {
+func (f *fingerprinter) symlink(digest hash.Hash, path string) error {
 	target, err := os.Readlink(path)
 	if err != nil {
 		return err
@@ -202,7 +303,7 @@ func (f *fingerprinter) symlink(digest interface{ Write([]byte) (int, error) }, 
 	return f.content(digest, path, info.Size())
 }
 
-func (f *fingerprinter) content(digest interface{ Write([]byte) (int, error) }, path string, size int64) error {
+func (f *fingerprinter) content(digest hash.Hash, path string, size int64) error {
 	f.bytes += size
 	if f.bytes > maxGuardBytes {
 		return errGuardBudget

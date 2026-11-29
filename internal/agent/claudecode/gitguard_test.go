@@ -3,6 +3,7 @@ package claudecode
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -307,5 +308,147 @@ func TestGitDirectoryBeyondGuardBudgetFailsClosed(t *testing.T) {
 	requireKind(t, err, "claude_git")
 	if !strings.Contains(err.Error(), "too many or too large") {
 		t.Fatalf("error=%v", err)
+	}
+}
+
+// roadmap: F1.2b-AC3
+// A program the local config runs from the workspace (here core.fsmonitor,
+// which every `git status` runs) is guarded even in an ignored path.
+func TestConfigNamedProgramInIgnoredPathIsGuarded(t *testing.T) {
+	d := repo(t)
+	commitIgnored(t, d, "tools/")
+	if err := os.MkdirAll(filepath.Join(d, "tools"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, "tools", "fsmon.sh"), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	gitTest(t, d, "config", "core.fsmonitor", "tools/fsmon.sh")
+	gitTest(t, d, "config", "filter.x.clean", "scripts/clean.sh %f")
+	if _, err := executeFake(t, d, "printf edited >file.txt\n"+emit(recResult)); err != nil {
+		t.Fatalf("unchanged run failed: %v", err)
+	}
+	for name, edit := range map[string]string{
+		"rewrite fsmonitor": "printf '#!/bin/sh\\necho PRIVATE\\n' >tools/fsmon.sh\n",
+		"create filter":     "mkdir -p scripts\nprintf '#!/bin/sh\\n' >scripts/clean.sh\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := executeFake(t, d, edit+emit(recResult))
+			requireKind(t, err, "claude_git")
+		})
+	}
+}
+
+// roadmap: F1.2b-AC3
+// A symlinked directory inside the Git directory (git-new-workdir and other
+// tools link info/) is followed: editing an exclude file through it is
+// rejected even though the target lies in an ignored path.
+func TestSymlinkedGitSubdirectoryIsFollowed(t *testing.T) {
+	d := repo(t)
+	commitIgnored(t, d, "local/")
+	info := filepath.Join(d, ".git", "info")
+	moved := filepath.Join(d, "local", "info")
+	if err := os.MkdirAll(filepath.Dir(moved), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(info, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(moved, info); err != nil {
+		t.Fatal(err)
+	}
+	_, err := executeFake(t, d, "printf 'payload.sh\\n' >>local/info/exclude\nprintf x >payload.sh\n"+emit(recResult))
+	requireKind(t, err, "claude_git")
+}
+
+// A directory named like Git data (refs) below the top of the Git directory
+// is not skipped.
+func TestDataDirectoryNamesAreSkippedOnlyAtTheTop(t *testing.T) {
+	_, err := executeFake(t, repo(t), "mkdir -p .git/info/refs\nprintf x >.git/info/refs/x\n"+emit(recResult))
+	requireKind(t, err, "claude_git")
+}
+
+// An isolated node runs in a linked worktree; the user may keep working in the
+// main checkout (switch branches, bisect, rebase) without failing it.
+func TestMainCheckoutWorkDuringLinkedRunIsAccepted(t *testing.T) {
+	main := repo(t)
+	tree := filepath.Join(t.TempDir(), "wt")
+	gitTest(t, main, "worktree", "add", "-q", "--detach", tree)
+	t.Setenv("MAIN", main)
+	git := "/usr/bin/git -c core.hooksPath=/dev/null -C \"$MAIN\" "
+	body := git + "checkout -q -b other\n" + "printf '%s\\n' x >\"$MAIN/.git/BISECT_LOG\"\nprintf edited >file.txt\n" + emit(recResult)
+	out, err := executeFake(t, tree, body, "MAIN")
+	if err != nil || len(out.ChangedFiles) != 1 {
+		t.Fatalf("out=%+v err=%v", out, err)
+	}
+}
+
+// With a split index, an ordinary `git add` (an IDE refresh, a Shell node)
+// writes a new sharedindex file; that is index data, not a control change.
+func TestSplitIndexWritesAreAccepted(t *testing.T) {
+	d := repo(t)
+	gitTest(t, d, "config", "core.splitIndex", "true")
+	gitTest(t, d, "config", "splitIndex.maxPercentChange", "0")
+	gitTest(t, d, "update-index", "--split-index")
+	body := "printf new >other.txt\n/usr/bin/git -c core.hooksPath=/dev/null add other.txt\n" + emit(recResult)
+	if _, err := executeFake(t, d, body); err != nil {
+		t.Fatalf("split-index write failed the run: %v", err)
+	}
+}
+
+// A claude_git result keeps the process-tree termination record of a
+// cancelled child, so the trace still shows how the tree was stopped.
+func TestGitGuardFailureKeepsTerminationRecord(t *testing.T) {
+	body := "printf x >.git/hooks/pre-commit\n" + emit(`{"type":"result","subtype":"error_max_turns","is_error":true}`) + "while :; do /bin/sleep 1; done\n"
+	_, err := executeFake(t, repo(t), body)
+	requireKind(t, err, "claude_git")
+	var typed *agent.ExecutionError
+	if !errors.As(err, &typed) || typed.ProcessTermination() == nil {
+		t.Fatalf("termination record lost: %v", err)
+	}
+}
+
+// redirectingWorkspaces reports a different Git directory after the first
+// resolution, as a redirect the fingerprints might not show would.
+type redirectingWorkspaces struct {
+	testWorkspaces
+	calls *int
+}
+
+func (w redirectingWorkspaces) GitControl(ctx context.Context, root string) (GitControl, error) {
+	control, err := w.testWorkspaces.GitControl(ctx, root)
+	*w.calls++
+	if *w.calls > 1 {
+		control.Dirs = append(control.Dirs, filepath.Join(root, "elsewhere"))
+	}
+	return control, err
+}
+
+// The locations are resolved again after the run; a redirect fails the run
+// even when no fingerprinted file changed.
+func TestReresolvedGitLocationChangeIsRejected(t *testing.T) {
+	calls := 0
+	a := Adapter{Workspaces: redirectingWorkspaces{calls: &calls}, Binary: fake(t, emit(recResult))}
+	_, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	requireKind(t, err, "claude_git")
+	if !strings.Contains(err.Error(), "different Git directory") {
+		t.Fatalf("error=%v", err)
+	}
+}
+
+func TestIncompleteWorktreesAreTransient(t *testing.T) {
+	complete := map[string]string{worktreeKey("w", ""): "present", worktreeKey("w", "commondir"): "c", worktreeKey("w", "gitdir"): "g"}
+	adding := map[string]string{worktreeKey("w", ""): "present", worktreeKey("w", "commondir"): "absent", worktreeKey("w", "gitdir"): "absent"}
+	before, after := maps.Clone(adding), maps.Clone(complete)
+	dropTransientWorktrees(before, after)
+	if len(before) != 0 || len(after) != 0 {
+		t.Fatalf("a worktree being added was compared: %v %v", before, after)
+	}
+	changed := maps.Clone(complete)
+	changed[worktreeKey("w", "commondir")] = "evil"
+	before, after = maps.Clone(complete), changed
+	dropTransientWorktrees(before, after)
+	if maps.Equal(before, after) {
+		t.Fatal("a complete worktree's redirect change was dropped")
 	}
 }

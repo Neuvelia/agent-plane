@@ -124,20 +124,26 @@ Consequences recorded as decisions:
    showed that a list of known files is bypassed by redirection): the adapter fingerprints, before the child
    starts and after it ends on every outcome (success, nonzero exit, cancellation, invalid result):
    - the workspace's own `.git` entry (the directory, or the `gitdir:` file of a linked worktree);
-   - **every** file of each Git directory (the shared one and, for a linked worktree, its own), except data Git
-     and the engine rewrite during normal work and that never runs code: `objects/`, `refs/`, `logs/`, `lfs/`,
-     `rr-cache/`, `index`, `packed-refs`, `*.lock`, `FETCH_HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG`, `AUTO_MERGE`,
-     `gc.pid`, `gc.log`; `objects/info/alternates` stays guarded. This includes `commondir`, `gitdir`, config,
-     hooks, `info/*` and submodule Git directories;
-   - `commondir`, `gitdir` and `config.worktree` of every other linked worktree present before and after the
+   - **every** file of each Git directory (the shared one and, for a linked worktree, its own), following
+     symlinked directories, except Git data that ordinary commands, IDEs or the engine rewrite and that never
+     runs code: `objects/`, `refs/`, `logs/`, `lfs/`, `rr-cache/` and `worktrees/` directly under a Git
+     directory; the index, `sharedindex.*`, `index.stash.*`, `packed-refs`, `shallow`, lock files, file-monitor
+     cookies and the state files of a commit, merge, cherry-pick, revert, fetch or gc at any depth.
+     `objects/info/alternates` stays guarded. When the workspace is a linked worktree, the main checkout's own
+     state in the shared directory (`HEAD`, `config.worktree`, `rebase-*`, `sequencer`, `BISECT_*`,
+     `info/sparse-checkout`) is skipped too, so the user can keep working there;
+   - `commondir`, `gitdir` and `config.worktree` of every other linked worktree complete before and after the
      run (worktrees the engine adds or removes meanwhile are ignored);
    - hooks directories and files named by `core.hooksPath`, `core.excludesFile`, `core.attributesFile`,
-     `include.path` and `includeIf.*.path` in the local config (these can sit in an ignored workspace path such
-     as Husky's `.husky/_`).
-   A symlink contributes its link text and, for a regular-file target, the target's content. After the run the
-   locations are resolved again, so a redirect to another Git directory fails even if no fingerprint changed.
-   Any difference returns `claude_git`, ahead of the run's own failure. A Git directory beyond 10 000 guarded
-   files or 64 MiB fails closed with `claude_git`.
+     `include.path` and `includeIf.*.path` in the local config and the files it includes (one level), and every
+     workspace path any other local config value names, such as a program in `core.fsmonitor`, a filter, a
+     `textconv`, a merge driver or an alias (words with a slash; `remote.*`, `branch.*`, `url.*` and URLs are
+     not paths). These can sit in an ignored workspace path such as Husky's `.husky/_`.
+   A symlink contributes its link text and, for a regular-file target, the target's content. A file that
+   vanishes while it is read counts as absent. After the run the locations are resolved again, so a redirect
+   to another Git directory fails even if no fingerprint changed. Any difference returns `claude_git`, ahead of
+   the run's own failure, keeping the process-termination record. A Git directory beyond 10 000 guarded files
+   or 64 MiB, or a symlink loop, fails closed with `claude_git`.
 
    Known gaps, recorded here rather than closed:
    - The check runs after the child ends. If the CLI itself runs `git` in the workspace during the run after a
@@ -147,6 +153,11 @@ Consequences recorded as decisions:
      adapter's environment (it has no `PATH`).
    - References in global or system Git config are not followed (they are outside the workspace, but a
      relative `core.hooksPath` there could resolve inside it). Nested includes beyond one level are not followed.
+   - A hook or config-named program may itself run code from an ignored workspace path that the guard does not
+     name, such as `node_modules/.bin/*` called by Husky or lint-staged, or a pre-commit framework environment.
+     Rewriting that code is not detected.
+   - `rr-cache/` is skipped (the user's own merges write it). A planted rerere resolution is applied at the
+     user's next conflicting merge when `rerere.enabled` is set; it injects content, not code.
    - A new directory whose own `.gitignore` ignores it (`x/.gitignore` = `*`) is invisible to the Git-derived
      changed-file evidence. This is ADR-0010 snapshot behavior (ignored contents are not read) and applies to
      the Codex adapter too; it does not run code, and the F1.8 `changed_files_scope` Gate, whose baseline

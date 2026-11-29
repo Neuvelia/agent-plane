@@ -87,14 +87,19 @@ flag, record shape and variable name taken from the plan is marked
   result); a change returns `claude_git` and wins over the run's own failure.
   Do not go back to a list of dangerous files: redirection (`commondir`, the
   `gitdir:` file) bypassed that twice. Guarded (ADR-0051 §4): the workspace's
-  `.git` entry; every file of each Git directory except the data in
-  `skippedDirs`/`skippedFiles` (`fingerprint.go`), with
-  `objects/info/alternates` kept; other worktrees' `commondir`, `gitdir` and
-  `config.worktree` (worktrees added or removed during the run are ignored);
-  hooks directories and files named in the local config. Symlinks are checked
-  through to a regular-file target. `verify` also resolves the locations
-  again. Over 10 000 files or 64 MiB fails closed. Only add to the skip lists
-  data that Git rewrites in normal work and that never runs code.
+  `.git` entry; every file of each Git directory, following symlinked
+  directories, except what `fingerprint.go` skips (data directories directly
+  under a Git directory, transient index/state files at any depth and, in a
+  linked worktree, the main checkout's own state in the shared directory),
+  with `objects/info/alternates` kept; other worktrees' `commondir`, `gitdir`
+  and `config.worktree` (worktrees being added or removed are ignored); hooks
+  directories, files and program paths named in the local config
+  (`gitstate.GitControlPaths`). Symlinks are checked through to a
+  regular-file target; a file that vanishes mid-read counts as absent.
+  `verify` also resolves the locations again and keeps the process-termination
+  record. Over 10 000 files or 64 MiB fails closed. Only add to the skip lists
+  Git data that ordinary commands rewrite and that never runs code; a false
+  failure there is better than a bypass.
 - `text_delta` is forwarded whole; the runtime redacts and splits it into
   bounded events. Other payloads are validated before they are emitted.
 - The stdin prompt lists advisory paths and context references as JSON arrays.

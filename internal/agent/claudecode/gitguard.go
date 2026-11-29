@@ -58,8 +58,11 @@ func (a Adapter) newGitGuard(ctx context.Context, root string) (*gitGuard, error
 // still report what it left behind. The message names no path.
 func (g *gitGuard) verify(ctx context.Context) error {
 	control, err := resolveControl(context.WithoutCancel(ctx), g.workspaces, g.root)
-	if err != nil || !reflect.DeepEqual(control, g.control) {
-		return fail("git", "Git now reads a different Git directory, config or hooks location; output rejected", err)
+	if err != nil {
+		return fail("git", "cannot resolve the Git directory after execution; output rejected", err)
+	}
+	if !reflect.DeepEqual(control, g.control) {
+		return fail("git", "Git now reads a different Git directory, config or hooks location; output rejected", nil)
 	}
 	after, err := fingerprintControl(g.root, g.control)
 	if err != nil {
@@ -103,19 +106,31 @@ func allAbsolute(groups ...[]string) bool {
 }
 
 // dropTransientWorktrees removes the entries of other linked worktrees that
-// exist on only one side: the engine adds and removes worktrees for isolated
-// nodes while this one runs. A worktree present on both sides stays compared.
+// are being added or removed: the engine does that for isolated nodes while
+// this one runs. A worktree is transient when its marker, `commondir` or
+// `gitdir` is absent on either side (Git writes and deletes them one by one).
+// A worktree complete on both sides stays compared.
 func dropTransientWorktrees(before, after map[string]string) {
-	for key := range before {
-		if name, ok := worktreeMarker(key); ok && after[key] == "" {
-			deletePrefix(before, worktreeKey(name, ""))
+	names := map[string]bool{}
+	for _, sums := range []map[string]string{before, after} {
+		for key := range sums {
+			if name, ok := worktreeMarker(key); ok {
+				names[name] = true
+			}
 		}
 	}
-	for key := range after {
-		if name, ok := worktreeMarker(key); ok && before[key] == "" {
-			deletePrefix(after, worktreeKey(name, ""))
+	for name := range names {
+		if complete(before, name) && complete(after, name) {
+			continue
 		}
+		deletePrefix(before, worktreeKey(name, ""))
+		deletePrefix(after, worktreeKey(name, ""))
 	}
+}
+
+func complete(sums map[string]string, name string) bool {
+	present := func(rel string) bool { v := sums[worktreeKey(name, rel)]; return v != "" && v != "absent" }
+	return present("") && present("commondir") && present("gitdir")
 }
 
 func worktreeMarker(key string) (string, bool) {
