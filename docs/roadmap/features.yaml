@@ -1832,13 +1832,14 @@ features:
         evidence:
           - "internal/agent/gemini/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2c-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path fails with gemini_workspace_config, also when one appears during the run; a rewritten private settings file fails with gemini_permissions."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path, or an ancestor directory with a .env or .gemini/.env, fails with gemini_workspace_config, also when one appears during the run; a rewritten private settings file fails with gemini_permissions."
         status: met
         evidence:
           - "internal/agent/gemini/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/gemini/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
           - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/gemini/adapter_test.go::TestAncestorEnvFilesFailClosed"
           - "internal/agent/gemini/adapter_test.go::TestSettingsFileRewriteFailsTheRun"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
@@ -1865,7 +1866,10 @@ features:
         evidence:
           - "internal/agent/gemini/progress_test.go::TestPrivateRecordsNeverProjected"
           - "internal/agent/gemini/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/gemini/progress_test.go::TestUnknownToolIsDeniedUnlessRejected"
+          - "internal/agent/gemini/progress_test.go::TestOversizedRecordsThatMayHideAToolCallFailClosed"
           - "internal/agent/gemini/progress_test.go::TestDeniedToolWithoutResultIsAPermissionsFailure"
+          - "internal/agent/gemini/adapter_test.go::TestUnknownToolFailsTheRunWithoutOutput"
       - id: F1.2c-AC7
         text: "An oversized optional record is skipped; a missing, malformed or oversized result gives gemini_result and no accepted outputs."
         status: met
@@ -1891,7 +1895,7 @@ features:
         status: met
         evidence:
           - "internal/archtest/archtest_test.go::TestGeminiAdapterIsIndependent"
-          - "cmd/agentplane/adaptertable_test.go::TestTableRowRegistersASecondAdapter"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterRegistersNextToTheOthers"
           - "cmd/agentplane/gemini_example_test.go::TestGeminiExampleOnlyReportsItsPlaceholderWorkspace"
         note: "scripts/check.sh (gofmt, go vet, go test, roadmapcheck) and go test -race ./... passed on Linux (WSL) 2026-11-30; golangci-lint reports nothing in the new files. Verified against the fake CLI only."
       - id: F1.2c-AC12
