@@ -473,6 +473,7 @@ func TestAgentCLIRowsComeFromTheLookupOnly(t *testing.T) {
 		{ID: "claude", Kind: "agent_cli", Status: StatusDetectedNoAdapter},
 		{ID: "cursor-agent", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "gemini", Kind: "agent_cli", Status: StatusDetectedNoAdapter},
+		{ID: "opencode", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "shell", Kind: "tool", Status: StatusAvailable},
 		{ID: "docker", Kind: "tool", Status: StatusMissing},
 	}
@@ -531,7 +532,7 @@ func TestRealLookupFindsAgentCLIsWithoutStartingThem(t *testing.T) {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"codex", "claude", "cursor-agent", "gemini"} {
+	for _, name := range []string{"codex", "claude", "cursor-agent", "gemini", "opencode"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n: > "+ran+"-"+name+"\nprintf '"+marker+"'\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -541,7 +542,7 @@ func TestRealLookupFindsAgentCLIsWithoutStartingThem(t *testing.T) {
 	if r.Tools[1].Reason != ReasonFoundOnPath {
 		t.Fatalf("codex %+v", r.Tools[1])
 	}
-	for _, tool := range r.Tools[2:5] {
+	for _, tool := range r.Tools[2:6] {
 		if tool.Status != StatusDetectedNoAdapter || tool.Version != "" || tool.Reason != ReasonNone {
 			t.Fatalf("agent CLI %+v", tool)
 		}
@@ -632,6 +633,7 @@ func TestConfiguredClaudeAdapterIsReportedAsAdapterRowOnly(t *testing.T) {
 		{ID: "claude", Kind: "agent_adapter", Status: StatusAvailable, Version: "2.1.0"},
 		{ID: "cursor-agent", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "gemini", Kind: "agent_cli", Status: StatusDetectedNoAdapter},
+		{ID: "opencode", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "shell", Kind: "tool", Status: StatusAvailable},
 		{ID: "docker", Kind: "tool", Status: StatusMissing},
 	}
@@ -670,7 +672,7 @@ func TestClaudeAdapterOnUnsupportedPlatformIsNotDetected(t *testing.T) {
 	if counting.calls.Load() != 0 {
 		t.Fatal("the adapter was probed on an unsupported platform")
 	}
-	if len(r.Tools) != 6 {
+	if len(r.Tools) != 7 {
 		t.Fatalf("rows %+v", r.Tools)
 	}
 }

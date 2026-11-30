@@ -395,6 +395,27 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
       environment_refs: ["GEMINI_API_KEY"]
 ```
 
+### Installed OpenCode execution (F1.2g)
+
+`adapter: opencode` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter opencode --opencode-bin /absolute/path/to/opencode --opencode-model PROVIDER/MODEL`: one model per run, from the
+command line (ADR-0057 D2, proposed); the graph has no model field. Authentication is the provider key (for example
+`ANTHROPIC_API_KEY`) named in `environment_refs` (D4); no ambient environment is forwarded, and `HOME`, `OPENCODE_*` and
+`XDG_*` may not be named. Shell, web fetch, subagents, MCP and plugins are off in v1: the adapter writes a private
+`OPENCODE_CONFIG` that allows only edits. A workspace holding `opencode.json`, `opencode.jsonc`, `.opencode` or `.env`, or
+a parent directory holding `opencode.json`, `opencode.jsonc` or `.opencode`, fails with `opencode_config`. The last step's
+text must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The
+protocol is an unconfirmed assumption until the spike (`validation/F1.2g-opencode-spike.md`) and smoke
+(`validation/F1.2g-opencode-smoke.md`) run; both are NOT RUN. See [examples/opencode-agent.yaml](examples/opencode-agent.yaml)
+and ADR-0057.
+
+```yaml
+    config:
+      adapter: opencode
+      workspace: /absolute/path/to/repository
+      environment_refs: ["ANTHROPIC_API_KEY"]
+```
+
 ### Limits (F3.4, ADR-0028)
 
 Two optional integer fields bound wall-clock time. Both are whole seconds from 1

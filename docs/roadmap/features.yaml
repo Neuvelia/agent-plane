@@ -2011,6 +2011,113 @@ features:
     divergences: []
     tasks: [263]
     note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+  - id: F1.2g
+    name: "OpenCode adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2g-opencode-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2g-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/opencode_adapter_test.go::TestCLIExplicitOpenCodeAdapterAgentAndShell"
+          - "internal/agent/opencode/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2g-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2g-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with opencode_git; workspace or ancestor OpenCode configuration and a rewritten private config file fail with opencode_config."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/opencode/config_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/opencode/config_test.go::TestWorkspaceConfigPathsFailClosed"
+          - "internal/agent/opencode/config_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/opencode/config_test.go::TestAncestorConfigPathsFailClosed"
+          - "internal/agent/opencode/config_test.go::TestConfigFileRewriteFailsTheRun"
+          - "internal/agent/opencode/guard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/opencode/guard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/opencode/guard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/opencode/guard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+      - id: F1.2g-AC4
+        text: "Missing CLI, bad workspace, unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter opencode --opencode-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/opencode/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/opencode/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/opencode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/opencode_adapter_test.go::TestCLIMissingOpenCodeBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/opencode_adapter_test.go::TestOpenCodeRemediesNameTheEntryPointFlags"
+      - id: F1.2g-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/opencode/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2g-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events; a denied tool that ran or was left unfinished fails the run."
+        status: met
+        evidence:
+          - "internal/agent/opencode/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/opencode/progress_test.go::TestStartedShellCallWithoutCompletionFailsClosed"
+          - "internal/agent/opencode/adapter_test.go::TestDeniedToolFailsClosed"
+      - id: F1.2g-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives opencode_result and no accepted outputs; an oversized record that could be a denied tool call fails closed."
+        status: met
+        evidence:
+          - "internal/agent/opencode/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/opencode/progress_test.go::TestOversizedRecordThatCouldHideADeniedToolFailsClosed"
+          - "internal/agent/opencode/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2g-AC8
+        text: "argv never contains a forbidden flag (--dangerously-skip-permissions, --attach, --share, --port, serve) or task text; the model is validated; the environment equals environment_refs plus the adapter constants and OPENCODE_PERMISSION is never inherited."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestArgvAndEnvironment"
+          - "internal/agent/opencode/adapter_test.go::TestEnvironmentRefsAreValidated"
+          - "internal/agent/opencode/adapter_test.go::TestModelIsValidatedStrictly"
+          - "cmd/agentplane/opencode_adapter_test.go::TestCLIOpenCodeAdapterFlagValidation"
+      - id: F1.2g-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2g-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md."
+      - id: F1.2g-AC11
+        text: "Shell, Codex, Claude, Cursor and Gemini behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestOpenCodeAdapterIsIndependent"
+          - "cmd/agentplane/opencode_example_test.go::TestOpenCodeExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "scripts/check.sh and go test -race ./... passed on Linux 2026-11-30; golangci-lint reports nothing in the new package. Verified against the fake CLI only."
+      - id: F1.2g-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, Shell, subscription or browser login (opencode auth login), opencode serve/--attach, a per-node model."
+    decisions: ["ADR-0057"]
+    divergences: []
+    tasks: [266]
+    note: "ADR-0057 is proposed: the owner decisions D1-D4 of #266 are unticked and assumed to be the recommended options. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived

@@ -104,6 +104,7 @@ var AgentCLIs = []CLI{
 	{ID: "claude", Command: "claude"},
 	{ID: "cursor-agent", Command: "cursor-agent"},
 	{ID: "gemini", Command: "gemini"},
+	{ID: "opencode", Command: "opencode"},
 }
 
 // Detector holds everything detection depends on, so tests substitute fakes.

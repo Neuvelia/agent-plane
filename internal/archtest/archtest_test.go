@@ -45,6 +45,7 @@ var legacyLayers = map[string]layer{
 	"internal/agent/claudecode":  layerAdapter,
 	"internal/agent/cursor":      layerAdapter,
 	"internal/agent/gemini":      layerAdapter,
+	"internal/agent/opencode":    layerAdapter,
 	"internal/agent/cliproc":     layerAdapter, // shared CLI process/JSON helpers; same family as agent and codex
 	"internal/shell":             layerAdapter,
 	"internal/gate":              layerAdapter,
@@ -386,6 +387,24 @@ func TestGeminiAdapterIsIndependent(t *testing.T) {
 	imports := productionImports(t, repoRoot(t))
 	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor"} {
 		for _, pair := range [][2]string{{gemini, other}, {other, gemini}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
+		}
+	}
+}
+
+// roadmap: F1.2g-AC11
+// TestOpenCodeAdapterIsIndependent forbids production imports between the
+// OpenCode adapter and the other CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestOpenCodeAdapterIsIndependent(t *testing.T) {
+	const opencode = "internal/agent/opencode"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini"} {
+		for _, pair := range [][2]string{{opencode, other}, {other, opencode}} {
 			for _, imported := range imports[pair[0]] {
 				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
 					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])

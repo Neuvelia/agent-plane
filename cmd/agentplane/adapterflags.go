@@ -10,21 +10,30 @@ import (
 )
 
 // adapterFlags holds the explicit Agent adapter choice of `run`: a repeatable
-// --adapter and one absolute binary flag per row of adapterTable (D7).
+// --adapter and one absolute binary flag per row of adapterTable (D7), plus
+// the extra option flag of a row that has one (ADR-0057 D2).
 type adapterFlags struct {
-	ids  inputFlags
-	bins adapterBins
+	ids     inputFlags
+	bins    adapterBins
+	options map[agent.AdapterID]string
 }
 
 func (a *adapterFlags) register(fs *flag.FlagSet) {
 	fs.Var(&a.ids, "adapter", "explicit installed adapter ("+adapterIDs()+"); repeatable")
 	a.bins = adapterBins{}
+	a.options = map[agent.AdapterID]string{}
 	for _, row := range adapterTable {
 		id := row.id
 		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path", func(value string) error {
 			a.bins[id] = value
 			return nil
 		})
+		if row.option != nil {
+			fs.Func(row.option.flag, row.option.placeholder+" for --adapter "+string(id), func(value string) error {
+				a.options[id] = value
+				return nil
+			})
+		}
 	}
 }
 
@@ -54,6 +63,30 @@ func (a *adapterFlags) validate() error {
 		if err := a.validateBinary(row.id, row.binFlag(), a.bins[row.id]); err != nil {
 			return err
 		}
+		if err := a.validateOption(row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateOption requires a valid option value for a selected row that has
+// one and rejects the flag without its adapter.
+func (a *adapterFlags) validateOption(row adapterRow) error {
+	if row.option == nil {
+		return nil
+	}
+	value, given := a.options[row.id]
+	switch {
+	case !a.selected(row.id) && given:
+		return fmt.Errorf("--%s requires --adapter %s", row.option.flag, row.id)
+	case !a.selected(row.id):
+		return nil
+	case value == "":
+		return fmt.Errorf("use --adapter %s with --%s %s", row.id, row.option.flag, row.option.placeholder)
+	}
+	if err := row.option.validate(value); err != nil {
+		return fmt.Errorf("--%s: %w", row.option.flag, err)
 	}
 	return nil
 }
@@ -75,7 +108,11 @@ func (a *adapterFlags) adapters() map[agent.AdapterID]agent.AgentAdapter {
 	}
 	adapters := map[agent.AdapterID]agent.AgentAdapter{}
 	for _, row := range adapterTable {
-		if a.selected(row.id) {
+		switch {
+		case !a.selected(row.id):
+		case row.option != nil:
+			adapters[row.id] = row.option.build(a.bins[row.id], a.options[row.id])
+		default:
 			adapters[row.id] = row.build(a.bins[row.id])
 		}
 	}

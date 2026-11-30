@@ -9,10 +9,11 @@ import (
 )
 
 const (
-	codexAdapterID  agent.AdapterID = "codex"
-	claudeAdapterID agent.AdapterID = "claude"
-	cursorAdapterID agent.AdapterID = "cursor-agent"
-	geminiAdapterID agent.AdapterID = "gemini"
+	codexAdapterID    agent.AdapterID = "codex"
+	claudeAdapterID   agent.AdapterID = "claude"
+	cursorAdapterID   agent.AdapterID = "cursor-agent"
+	geminiAdapterID   agent.AdapterID = "gemini"
+	opencodeAdapterID agent.AdapterID = "opencode"
 )
 
 // adapterRow is the whole composition-root footprint of one installed Agent
@@ -25,6 +26,29 @@ type adapterRow struct {
 	display string
 	// build constructs the adapter for an absolute binary path.
 	build func(binary string) agent.AgentAdapter
+	// option is an extra flag `run` requires next to the binary (the OpenCode
+	// model, ADR-0057 D2); nil for most adapters. `serve` never registers it:
+	// detection needs no option, so serve builds the row with build.
+	option *adapterOption
+}
+
+// adapterOption is one extra required `run` flag of an adapter row.
+type adapterOption struct {
+	// flag is the flag name without the dashes; placeholder names its value in
+	// usage and remedies.
+	flag, placeholder string
+	// validate rejects a malformed value before any run starts.
+	validate func(value string) error
+	// build constructs the adapter for an absolute binary path and the value.
+	build func(binary, value string) agent.AgentAdapter
+}
+
+// optionUsage is " --<flag> <PLACEHOLDER>" for a row with an option, else "".
+func (r adapterRow) optionUsage() string {
+	if r.option == nil {
+		return ""
+	}
+	return " --" + r.option.flag + " " + r.option.placeholder
 }
 
 // adapterTable lists every adapter `run` can register. Tests replace it to
@@ -34,6 +58,7 @@ var adapterTable = []adapterRow{
 	{id: claudeAdapterID, display: "Claude Code", build: func(binary string) agent.AgentAdapter { return newClaudeAdapter(binary) }},
 	{id: cursorAdapterID, display: "Cursor CLI", build: func(binary string) agent.AgentAdapter { return newCursorAdapter(binary) }},
 	{id: geminiAdapterID, display: "Gemini CLI", build: func(binary string) agent.AgentAdapter { return newGeminiAdapter(binary) }},
+	{id: opencodeAdapterID, display: "OpenCode", build: func(binary string) agent.AgentAdapter { return newOpenCodeAdapter(binary, "") }, option: &opencodeModelOption},
 }
 
 // binFlag is the name of the row's binary flag, without the dashes.
@@ -73,7 +98,7 @@ func cliAgentRemedy(id agent.AdapterID) string {
 	if !ok {
 		return ""
 	}
-	return "run with --adapter " + string(id) + " --" + row.binFlag() + " ABSOLUTE_PATH of the installed " + row.display + " CLI"
+	return "run with --adapter " + string(id) + " --" + row.binFlag() + " ABSOLUTE_PATH" + row.optionUsage() + " of the installed " + row.display + " CLI"
 }
 
 // registeredAgentRemedy is the remedy `run` gives for an adapter --adapter
@@ -95,7 +120,7 @@ func serveAgentRemedy(id agent.AdapterID) string {
 	if !ok {
 		return prefix
 	}
-	return prefix + "; run this graph with `agentplane run --adapter " + string(id) + " --" + row.binFlag() + " ABSOLUTE_PATH`"
+	return prefix + "; run this graph with `agentplane run --adapter " + string(id) + " --" + row.binFlag() + " ABSOLUTE_PATH" + row.optionUsage() + "`"
 }
 
 // adapterBins maps an adapter ID to the absolute binary path its flag named.

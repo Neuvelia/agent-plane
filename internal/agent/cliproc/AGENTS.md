@@ -2,7 +2,7 @@
 
 The root `AGENTS.md` and parent `internal/agent/AGENTS.md` apply here. This
 package holds provider-neutral helpers shared by CLI-backed adapters
-(`codex`, `claudecode`, `cursor` and `gemini`). It imports only the standard library and `internal/proctree`,
+(`codex`, `claudecode`, `cursor`, `gemini` and `opencode`). It imports only the standard library and `internal/proctree`,
 never `internal/agent` or a concrete provider, so every adapter can use it
 without importing another adapter (R2).
 
