@@ -24,15 +24,26 @@ var toolNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 // args.path.
 var fileTools = map[string]bool{"write": true, "edit": true}
 
-// deniedTools are the tool kinds the private permission file denies. A
-// completed call of one that did not fail means a denied tool ran or the
-// permission file was not honoured, which is cursor_permissions.
-// ASSUMED(spike): `shellToolCall` and `mcpToolCall` are the record keys, and a
-// denied call completes with a result holding `rejected`. Any other
-// completion of these kinds counts as executed, including `error` and
-// `failure` (a command that ran and failed). Other command-running tool kinds
-// are not detected.
-var deniedTools = map[string]bool{"shell": true, "mcp": true}
+// allowedTools are the tool kinds the private permission file is expected to
+// let run: the file tools its `Read(**)` and `Write(**)` rules cover. Every
+// other kind (`shell`, `mcp`, or one this adapter does not know) is denied, an
+// allowlist rather than a denylist so that an unknown command-running kind
+// fails closed. A denied call is cursor_permissions unless it completes with an
+// explicit rejection: a completion with any other result (including `error`
+// and `failure`, which may be a command that ran and failed), and a call that
+// started and never completed, both count as executed.
+// ASSUMED(spike): the exact kind names (record keys `<kind>ToolCall`) of the
+// Cursor file tools, and that a denied call completes with a result holding
+// `rejected`. A real file tool missing here fails runs closed until the spike
+// adds it; never add a kind that can run commands or reach the network.
+var allowedTools = map[string]bool{
+	"read": true, "write": true, "edit": true, "delete": true,
+	"grep": true, "glob": true, "ls": true,
+}
+
+// denied reports whether a tool kind is outside the permission file's allow
+// list.
+func denied(name string) bool { return !allowedTools[name] }
 
 // failedResultKeys mark a tool result that did not succeed.
 // ASSUMED(spike): a tool call result is an object with one of these keys on
@@ -68,7 +79,8 @@ type toolUse struct{ name, path string }
 //
 // Known quirks to confirm: the result record is missing when a run fails, and a
 // completed record can be lost after a reconnect (the call then stays started,
-// which is not a failure).
+// which is not a failure for an allowed kind; a denied kind left started fails
+// closed with cursor_permissions, since only a rejection proves it did not run).
 //
 // A record larger than maxRecord is skipped without being buffered. Because a
 // skipped record can never be the result, an oversized `result` leaves no
@@ -84,7 +96,7 @@ type progress struct {
 	tools      map[string]toolUse
 	// dropped is set once a tool record could not be tracked (invalid id,
 	// full table or oversized): a later completion without a tracked start is
-	// then ambiguous, and a denied call left unfinished fails closed.
+	// then ambiguous.
 	dropped bool
 	result  *agent.AgentExecutionOutput
 	err     error
@@ -164,8 +176,8 @@ func (p *progress) finish() error {
 	if p.err != nil {
 		return p.err
 	}
-	if p.dropped && p.deniedPending() {
-		return fail("permissions", "a denied tool call was left unfinished after a dropped record; details withheld", nil)
+	if p.deniedPending() {
+		return fail("permissions", "a denied tool call started and never completed with a rejection; details withheld", nil)
 	}
 	if p.result == nil {
 		return fail("result", "missing or oversized final result record (the CLI omits it when a run fails)", nil)
@@ -249,17 +261,19 @@ func (p *progress) toolCall(record map[string]json.RawMessage) {
 // dropped.
 func (p *progress) untrackable(name, subtype string, call map[string]json.RawMessage) {
 	switch {
-	case deniedTools[name] && (subtype != "completed" || !callRejected(call["result"])):
+	case denied(name) && (subtype != "completed" || !callRejected(call["result"])):
 		p.reject(fail("permissions", "a denied tool record without a usable call id; details withheld", nil))
 	case subtype == "started" || subtype == "completed":
 		p.dropped = true
 	}
 }
 
-// deniedPending reports whether a denied-kind call is still started.
+// deniedPending reports whether a denied-kind call is still started. Only an
+// explicit rejection proves a denied call did not run, so one left unfinished
+// fails closed whether or not a record was dropped.
 func (p *progress) deniedPending() bool {
 	for _, tool := range p.tools {
-		if deniedTools[tool.name] {
+		if denied(tool.name) {
 			return true
 		}
 	}
@@ -290,7 +304,7 @@ func toolCallBody(raw json.RawMessage) (string, map[string]json.RawMessage, bool
 // duplicateStart rejects a second started record for a tracked call id: a
 // denied kind is a permission failure, anything else is ambiguous.
 func (p *progress) duplicateStart(name string) {
-	if deniedTools[name] {
+	if denied(name) {
 		p.reject(fail("permissions", "a denied tool call id was reused; details withheld", nil))
 		return
 	}
@@ -324,7 +338,7 @@ func (p *progress) toolFinished(id, name string, call map[string]json.RawMessage
 	if callFailed(call["result"]) {
 		status = statusFailed
 	}
-	if deniedTools[name] && !callRejected(call["result"]) {
+	if denied(name) && !callRejected(call["result"]) {
 		// Only an explicit rejection proves the call never ran; a failure or
 		// error may be a command that ran and failed.
 		p.reject(fail("permissions", "a tool denied by the private permission file ran; details withheld", nil))
