@@ -23,6 +23,11 @@ const permissionFile = "cli-config.json"
 // rule (cursor_workspace_config); the guard remains the real check. A third
 // Write denial, added per run, covers the private config directory so the agent
 // cannot rewrite cli-config.json mid-run.
+// ASSUMED(spike): relative patterns such as `**` and `.git/**` resolve against
+// the workspace and do not match paths outside it. If `Read(**)`/`Write(**)`
+// also cover absolute paths elsewhere, the agent can read and write outside
+// the workspace, which Git evidence does not see: an open trust-boundary risk
+// recorded in ADR-0053 D3.
 var (
 	allowedPermissions = []string{"Read(**)", "Write(**)"}
 	deniedPermissions  = []string{"Shell(*)", "Mcp(*:*)", "Write(.git/**)", "Write(.cursor/**)"}
@@ -30,10 +35,14 @@ var (
 
 // workspaceConfigFiles are workspace files the CLI may read that could widen
 // permissions or add MCP servers, which the private configuration must not be
-// overridable by. A workspace holding one fails with cursor_workspace_config.
-// ASSUMED(spike): `.cursor/hooks.json` can run commands; the spike decides the
-// final list (hooks, environment.json and ancestor-directory lookup are open); rules files and AGENTS.md
-// are not here because they are untrusted context, not configuration.
+// overridable by. A workspace, or any ancestor directory of it up to the
+// filesystem root, holding one fails with cursor_workspace_config.
+// ASSUMED(spike): the list itself, that `.cursor/hooks.json` can run commands,
+// and that the CLI may look for these files in ancestor directories of the
+// working directory. `.cursor/environment.json` and `.cursor/` directories
+// nested below the workspace root are not checked (open items in ADR-0053 D4).
+// Rules files and AGENTS.md are not here because they are untrusted context,
+// not configuration.
 var workspaceConfigFiles = []string{".cursor/cli.json", ".cursor/mcp.json", ".cursor/hooks.json"}
 
 // permissionConfig renders the private cli-config.json.
@@ -60,18 +69,35 @@ func writePermissions(home string) error {
 	return nil
 }
 
-// checkWorkspaceConfig fails when the workspace holds a Cursor configuration
-// file that could widen the private permissions or add MCP servers. An
-// unreadable location fails too: the check must not pass on a guess. A path
-// below a regular file (ENOTDIR) cannot hold the file and counts as absent.
+// checkWorkspaceConfig fails when the workspace root, or any ancestor
+// directory of it up to the filesystem root, holds a Cursor configuration file
+// that could widen the private permissions or add MCP servers. root must be
+// absolute and canonical. Errors name the file kind but never the directory.
 func checkWorkspaceConfig(root string) error {
+	if err := checkConfigDir(root, "the workspace"); err != nil {
+		return err
+	}
+	for dir := filepath.Dir(root); ; dir = filepath.Dir(dir) {
+		if err := checkConfigDir(dir, "an ancestor directory of the workspace"); err != nil {
+			return err
+		}
+		if dir == filepath.Dir(dir) {
+			return nil
+		}
+	}
+}
+
+// checkConfigDir checks one directory for workspaceConfigFiles. An unreadable
+// location fails too: the check must not pass on a guess. A path below a
+// regular file (ENOTDIR) cannot hold the file and counts as absent.
+func checkConfigDir(dir, where string) error {
 	for _, rel := range workspaceConfigFiles {
-		_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
+		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
 		switch {
 		case err == nil:
-			return fail("workspace_config", "the workspace holds a Cursor configuration file ("+rel+") that could widen permissions or add MCP servers; remove it or use another workspace", nil)
+			return fail("workspace_config", where+" holds a Cursor configuration file ("+rel+") that could widen permissions or add MCP servers; remove it or use another workspace", nil)
 		case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
-			return fail("workspace_config", "cannot inspect the workspace for Cursor configuration files", err)
+			return fail("workspace_config", "cannot inspect "+where+" for Cursor configuration files", err)
 		}
 	}
 	return nil
