@@ -13,6 +13,7 @@ graph semantics, scheduler transitions or event schemas.
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
+| `run --adapter` requires `--redact-env` for set Agent `environment_refs` (ADR-0058) | `agentenv.go` |
 | Human and watch rendering | `output.go` |
 | CLI JSON schema and typed output conversion | `json.go` |
 | Concrete Shell, Gate and Agent executor composition | `adapters.go`, `cli.go`, `serve.go` |
@@ -52,6 +53,9 @@ graph semantics, scheduler transitions or event schemas.
   runtime redaction without placing it in argv. With `--store-dir`, refuse a
   graph whose raw bytes or parsed strings contain such a value before starting
   the run; the store snapshots exact graph bytes and does not redact them.
+  With any `--adapter`, `run` stops with a usage error naming every set
+  variable an Agent node's `environment_refs` names that `--redact-env` does
+  not (ADR-0058, all adapters); unset names deliver nothing and are exempt.
   `run` stores history only when opted in, whereas `serve` stores runs in
   `.agentplane/runs` by default. A CLI persistence failure still presents
   the run result but exits 1; a served-run storage failure cancels the run

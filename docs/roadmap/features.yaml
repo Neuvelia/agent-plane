@@ -1776,10 +1776,13 @@ features:
           - "internal/agent/claudecode/adapter_test.go::TestBadFinalResultNeverAccepted"
           - "internal/agent/claudecode/progress_test.go::TestOversizedOptionalRecordIsSkipped"
       - id: F1.2b-AC8
-        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera."
+        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera; run z adapterem odmawia ustawionych environment_refs spoza --redact-env (ADR-0058)."
         status: met
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestArgvAndEnvironment"
+          - "cmd/agentplane/agentenv_test.go::TestCLIAgentEnvironmentRefsRequireRedaction"
+          - "cmd/agentplane/agentenv_test.go::TestCLIRedactedAgentEnvironmentRefsRun"
+          - "cmd/agentplane/agentenv_test.go::TestShippedClaudeGraphsRedactEveryEnvironmentRef"
       - id: F1.2b-AC9
         text: "Pętla korekty przekazuje feedback na stdin."
         status: met
@@ -1796,7 +1799,7 @@ features:
           - "internal/archtest/archtest_test.go::TestClaudeAndCodexAdaptersAreIndependent"
           - "internal/agent/codex/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
           - "internal/agent/cliproc/run_unix_test.go::TestRunCancellationTerminatesTree"
-        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania."
+        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania. Wyjątek (ADR-0058, proposed): run --adapter codex wymaga teraz --redact-env dla ustawionych environment_refs (np. HOME, PATH); wykonanie Codex bez zmian."
     out_of_scope:
       - "Uruchamianie agentów z desktopu (F2.14)."
       - "Usage/cost jako dane (F3.10); v1 zwraca Usage nil."
@@ -1806,7 +1809,7 @@ features:
       - "Windows, fail closed jak Codex (razem z F3.4a)."
       - "Wspólne SDK adapterów (F6.5)."
       - "Bash i sandbox Claude Code: późniejsza poprawka ADR-0051 po spike'u."
-    decisions: ["ADR-0051", "ADR-0052"]
+    decisions: ["ADR-0051", "ADR-0052", "ADR-0058"]
     divergences: []
     tasks: [202]
     note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
