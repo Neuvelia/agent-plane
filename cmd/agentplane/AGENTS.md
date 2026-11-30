@@ -13,6 +13,7 @@ graph semantics, scheduler transitions or event schemas.
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
+| `run --adapter` requires `--redact-env` for set Agent `environment_refs` (ADR-0058) | `agentenv.go` |
 | Human and watch rendering | `output.go` |
 | CLI JSON schema and typed output conversion | `json.go` |
 | Concrete Shell, Gate and Agent executor composition | `adapters.go`, `cli.go`, `serve.go` |
@@ -52,6 +53,9 @@ graph semantics, scheduler transitions or event schemas.
   runtime redaction without placing it in argv. With `--store-dir`, refuse a
   graph whose raw bytes or parsed strings contain such a value before starting
   the run; the store snapshots exact graph bytes and does not redact them.
+  With any `--adapter`, `run` stops with a usage error naming every set
+  variable an Agent node's `environment_refs` names that `--redact-env` does
+  not (ADR-0058, all adapters); unset names deliver nothing and are exempt.
   `run` stores history only when opted in, whereas `serve` stores runs in
   `.agentplane/runs` by default. A CLI persistence failure still presents
   the run result but exits 1; a served-run storage failure cancels the run
@@ -64,9 +68,12 @@ graph semantics, scheduler transitions or event schemas.
   writes may still be lost after process kill before their next sync; see
   `internal/store/AGENTS.md`.
   `serve` exits when stdin closes and cancels active runs. `run` selects
-  Codex only with `--adapter codex --codex-bin`; `serve` has no Agent adapter
-  or `--redact-env` flag in this slice, so Agent nodes cannot execute through
-  the server. Preserve the narrow Electron/API boundary in the owning
+  adapters with the repeatable `--adapter codex|claude`, each paired with its
+  `--codex-bin` or `--claude-bin` (a bare bin flag or an empty `--adapter` is a
+  usage error); `serve` has no Agent adapter in
+  this slice (its `--codex-bin`/`--claude-bin` feed capability detection
+  only), so Agent nodes cannot execute through the server; its `--redact-env`
+  only redacts recorded values and run results (ADR-0023). Preserve the narrow Electron/API boundary in the owning
   packages when changing this composition.
 
 - Workspace isolation (F3.1) is composed only here: `workspaces.go` adapts

@@ -13,6 +13,7 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 | Workspace root and HEAD checks | `snapshot.go`: `git`, `CanonicalWorkspace` |
 | Index/working-file snapshots, ignored inventory and path confinement | `snapshot.go`: `snapshotAfter`, `ignoredInventory`, `ConfinedPath` |
 | Runtime-owned scope baseline including ignored files | `snapshot.go`: `Capture`, `Changed` |
+| Git control locations (Git dirs, config-named hooks, exclude/attribute/include files and program paths) for the Claude Code guard | `control.go`: `GitControlPaths` |
 | Adapter metadata snapshot excluding ignored contents | `snapshot.go`: `SnapshotNow`, `SnapshotAfter`, `IgnoredInventory`, `ChangedSnapshots` |
 | Scope baseline lifetime and Gate verdict | `internal/runtime/loop.go`, `internal/gate/changed_files.go` |
 | Codex adapter evidence and error translation | `internal/agent/codex/git.go` |
