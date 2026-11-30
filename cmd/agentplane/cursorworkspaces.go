@@ -20,7 +20,9 @@ func (w cursorWorkspaces) Begin(ctx context.Context, root string) (cursor.Observ
 	return observation, nil
 }
 
-// newCursorAdapter builds the installed Cursor CLI adapter for binary.
-func newCursorAdapter(binary string) cursor.Adapter {
-	return cursor.Adapter{Binary: binary, Workspaces: cursorWorkspaces{}}
+// newCursorAdapter builds the installed Cursor CLI adapter for binary, with
+// guard as its Git control-file guard and the real user home. A nil guard
+// fails closed through the embedded claudeWorkspaces.GitGuard.
+func newCursorAdapter(binary string, guard gitGuardFactory) cursor.Adapter {
+	return cursor.Adapter{Binary: binary, Workspaces: cursorWorkspaces{claudeWorkspaces{guard: guard}}, UserHome: realUserHome()}
 }

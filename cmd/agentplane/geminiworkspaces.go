@@ -22,7 +22,9 @@ func (w geminiWorkspaces) Begin(ctx context.Context, root string) (gemini.Observ
 	return observation, nil
 }
 
-// newGeminiAdapter builds the installed Gemini CLI adapter for binary.
-func newGeminiAdapter(binary string) gemini.Adapter {
-	return gemini.Adapter{Binary: binary, Workspaces: geminiWorkspaces{}}
+// newGeminiAdapter builds the installed Gemini CLI adapter for binary, with
+// guard as its Git control-file guard. A nil guard
+// fails closed through the embedded claudeWorkspaces.GitGuard.
+func newGeminiAdapter(binary string, guard gitGuardFactory) gemini.Adapter {
+	return gemini.Adapter{Binary: binary, Workspaces: geminiWorkspaces{claudeWorkspaces{guard: guard}}}
 }

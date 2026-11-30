@@ -30,8 +30,8 @@ describe('capability rows', () => {
     expect(rowText(tool({ id: 'codex', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.codex.foundOnPath')
     expect(rowText(tool({ id: 'codex', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.codex.notConfigured')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.claude.available' })
-    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.claude.foundOnPath')
-    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.claude.notConfigured')
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.unknown') // unreachable: serve reports claude as agent_cli without --claude-bin
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.unknown')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'missing' })).meaning).toBe('cap.meaning.claude.missing')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.claude.version')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.claude.platform')
@@ -39,6 +39,20 @@ describe('capability rows', () => {
     expect(rowText(tool({ id: 'gemini', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.gemini.foundOnPath')
     expect(rowText(tool({ status: 'missing', reason: 'developer_tools_missing' })).meaning).toBe('cap.meaning.git.devtools')
     expect(rowText(tool({ status: 'available' })).still).toBeUndefined()
+  })
+
+  it('maps the cursor-agent adapter row and names it Cursor CLI in both languages (F1.2d)', () => {
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◐', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.cursor-agent.available' })
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.cursor-agent.foundOnPath')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.cursor-agent.notConfigured')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'missing' })).meaning).toBe('cap.meaning.cursor-agent.missing')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.cursor-agent.version')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.cursor-agent.platform')
+    for (const c of Object.values(catalogues)) {
+      expect(c['cap.tool.cursor-agent']).toBe('Cursor CLI')
+      for (const [key, text] of Object.entries(c)) if (key.startsWith('cap.meaning.cursor-agent.')) expect(text, key).not.toContain('Cursor Agent')
+    }
   })
 
   it('maps the shell and optional Docker rows (#188)', () => {

@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
+	"os"
 	"strings"
 
 	"agentplane/internal/agent"
 	"agentplane/internal/agent/codex"
 	"agentplane/internal/capability"
+	"agentplane/internal/gitstate"
 )
 
 const (
@@ -15,6 +18,33 @@ const (
 	geminiAdapterID agent.AdapterID = "gemini"
 )
 
+// gitGuardFactory builds the shared Git control-file guard for a workspace
+// root (ADR-0051 §4). Rows receive it so tests can check the wiring.
+type gitGuardFactory func(ctx context.Context, root string) (agent.GitGuard, error)
+
+// sharedGitGuard is the production guard: gitstate's, over the root's own
+// control locations.
+func sharedGitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
+	guard, err := gitstate.NewGuard(ctx, root, gitstate.GitControlPaths)
+	if err != nil {
+		return nil, err
+	}
+	return guard, nil
+}
+
+// realUserHome is the real user's home directory that CLI adapters with a
+// private HOME receive, so their workspace-configuration walk can skip the
+// CLI's user-level entries there (owner decision A, ADR-0053, ADR-0054). It is
+// resolved here, in the composition root (R4); an unknown home is empty, which
+// skips nothing and so fails closed.
+func realUserHome() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
+}
+
 // adapterRow is the whole composition-root footprint of one installed Agent
 // adapter. A new adapter is one row here plus its own package: the `run` and
 // `serve` flags (--adapter, --<id>-bin), validation, the remedy texts and the
@@ -23,24 +53,54 @@ type adapterRow struct {
 	id agent.AdapterID
 	// display names the CLI in remedies and flag help: "the installed <display> CLI".
 	display string
-	// build constructs the adapter for an absolute binary path.
-	build func(binary string) agent.AgentAdapter
+	// build constructs the adapter for an absolute binary path. A row with an
+	// empty unguarded must hand guard to the adapter, which runs it around its
+	// child before the process starts and after it ends;
+	// TestGuardedAdapterRowsRunTheSharedGitGuard checks every such row.
+	build func(binary string, guard gitGuardFactory) agent.AgentAdapter
+	// unguarded states why the adapter does not use the shared Git guard.
+	// Empty means it must (ADR-0051 §4: every adapter whose agent has
+	// file-write tools).
+	unguarded string
 }
 
-// adapterTable lists every adapter `run` can register. Tests replace it to
-// register a fake adapter.
-var adapterTable = []adapterRow{
-	{id: codexAdapterID, display: "Codex", build: func(binary string) agent.AgentAdapter { return codex.Adapter{Binary: binary} }},
-	{id: claudeAdapterID, display: "Claude Code", build: func(binary string) agent.AgentAdapter { return newClaudeAdapter(binary) }},
-	{id: cursorAdapterID, display: "Cursor CLI", build: func(binary string) agent.AgentAdapter { return newCursorAdapter(binary) }},
-	{id: geminiAdapterID, display: "Gemini CLI", build: func(binary string) agent.AgentAdapter { return newGeminiAdapter(binary) }},
+// adapterTable lists the adapters `run` can register and `serve` can detect.
+// It is built per command, never stored globally (R8); tests build their own.
+type adapterTable []adapterRow
+
+// installedAdapters is the production table.
+func installedAdapters() adapterTable {
+	return adapterTable{
+		{
+			id: codexAdapterID, display: "Codex",
+			build:     func(binary string, _ gitGuardFactory) agent.AgentAdapter { return codex.Adapter{Binary: binary} },
+			unguarded: "Codex runs inside its own workspace-write OS sandbox (ADR-0010), not under file-tool permissions; whether it also needs the guard is outside F1.2b",
+		},
+		{
+			id: claudeAdapterID, display: "Claude Code",
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newClaudeAdapter(binary, guard) },
+		},
+		{
+			id: cursorAdapterID, display: "Cursor CLI",
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newCursorAdapter(binary, guard) },
+		},
+		{
+			id: geminiAdapterID, display: "Gemini CLI",
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newGeminiAdapter(binary, guard) },
+		},
+	}
+}
+
+// adapter builds the row's adapter with the production Git guard.
+func (r adapterRow) adapter(binary string) agent.AgentAdapter {
+	return r.build(binary, sharedGitGuard)
 }
 
 // binFlag is the name of the row's binary flag, without the dashes.
 func (r adapterRow) binFlag() string { return string(r.id) + "-bin" }
 
-func adapterRowFor(id agent.AdapterID) (adapterRow, bool) {
-	for _, row := range adapterTable {
+func (t adapterTable) row(id agent.AdapterID) (adapterRow, bool) {
+	for _, row := range t {
 		if row.id == id {
 			return row, true
 		}
@@ -48,50 +108,54 @@ func adapterRowFor(id agent.AdapterID) (adapterRow, bool) {
 	return adapterRow{}, false
 }
 
-// adapterIDs names the table's adapters as "a, b" for help text.
-func adapterIDs() string {
-	ids := make([]string, len(adapterTable))
-	for i, row := range adapterTable {
-		ids[i] = string(row.id)
-	}
-	return strings.Join(ids, ", ")
+// ids names the table's adapters as "a, b" for help text.
+func (t adapterTable) ids() string {
+	return strings.Join(t.idList(), ", ")
 }
 
-// adapterChoices names the table's adapters as "a or b" for usage errors.
-func adapterChoices() string {
-	ids := strings.Split(adapterIDs(), ", ")
+// choices names the table's adapters as "a or b" for usage errors.
+func (t adapterTable) choices() string {
+	ids := t.idList()
 	if len(ids) < 2 {
 		return strings.Join(ids, "")
 	}
 	return strings.Join(ids[:len(ids)-1], ", ") + " or " + ids[len(ids)-1]
 }
 
-// cliAgentRemedy is the remedy `run` gives for an adapter it did not register:
-// the flags that register it. Only adapters in the table have a message.
-func cliAgentRemedy(id agent.AdapterID) string {
-	row, ok := adapterRowFor(id)
+func (t adapterTable) idList() []string {
+	ids := make([]string, len(t))
+	for i, row := range t {
+		ids[i] = string(row.id)
+	}
+	return ids
+}
+
+// cliRemedy is the remedy `run` gives for an adapter it did not register: the
+// flags that register it. Only adapters in the table have a message.
+func (t adapterTable) cliRemedy(id agent.AdapterID) string {
+	row, ok := t.row(id)
 	if !ok {
 		return ""
 	}
 	return "run with --adapter " + string(id) + " --" + row.binFlag() + " ABSOLUTE_PATH of the installed " + row.display + " CLI"
 }
 
-// registeredAgentRemedy is the remedy `run` gives for an adapter --adapter
+// registeredRemedy is the remedy `run` gives for an adapter --adapter
 // registered: repeating the flags the user already passed would not help, so
 // it points at the binary they named instead.
-func registeredAgentRemedy(id agent.AdapterID) string {
-	row, ok := adapterRowFor(id)
+func (t adapterTable) registeredRemedy(id agent.AdapterID) string {
+	row, ok := t.row(id)
 	if !ok {
 		return ""
 	}
 	return "check that the " + row.display + " CLI named by --" + row.binFlag() + " is installed and runs"
 }
 
-// serveAgentRemedy is the remedy `serve` (the desktop engine) gives: it runs no
+// serveRemedy is the remedy `serve` (the desktop engine) gives: it runs no
 // Agent adapter, so an Agent node runs from the CLI.
-func serveAgentRemedy(id agent.AdapterID) string {
+func (t adapterTable) serveRemedy(id agent.AdapterID) string {
 	const prefix = "the desktop engine runs no Agent adapter"
-	row, ok := adapterRowFor(id)
+	row, ok := t.row(id)
 	if !ok {
 		return prefix
 	}
@@ -104,12 +168,12 @@ type adapterBins map[agent.AdapterID]string
 // capabilityAgents lists the table's adapters for capability detection: one
 // with its adapter when a binary was given, and, for an adapter whose CLI the
 // generic agent CLI list does not cover, a row that only looks it up on PATH.
-func capabilityAgents(bins adapterBins) []capability.Agent {
+func (t adapterTable) capabilityAgents(bins adapterBins) []capability.Agent {
 	var agents []capability.Agent
-	for _, row := range adapterTable {
+	for _, row := range t {
 		switch {
 		case bins[row.id] != "":
-			agents = append(agents, capability.Agent{ID: string(row.id), Command: string(row.id), Adapter: row.build(bins[row.id])})
+			agents = append(agents, capability.Agent{ID: string(row.id), Command: string(row.id), Adapter: row.adapter(bins[row.id])})
 		case !listedAgentCLI(row.id):
 			agents = append(agents, capability.Agent{ID: string(row.id), Command: string(row.id)})
 		}

@@ -66,7 +66,7 @@ func TestGeminiAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/cursor", "--adapter", "gemini", "--gemini-bin", "/opt/gemini"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -109,13 +109,13 @@ func TestCLIMissingGeminiBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 
 // roadmap: F1.2c-AC4
 func TestGeminiRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("gemini"); !strings.Contains(got, "--adapter gemini --gemini-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().cliRemedy("gemini"); !strings.Contains(got, "--adapter gemini --gemini-bin ABSOLUTE_PATH") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := registeredAgentRemedy("gemini"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--gemini-bin") {
+	if got := installedAdapters().registeredRemedy("gemini"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--gemini-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := serveAgentRemedy("gemini"); !strings.Contains(got, "agentplane run --adapter gemini --gemini-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("gemini"); !strings.Contains(got, "agentplane run --adapter gemini --gemini-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
@@ -129,7 +129,7 @@ func TestServeRejectsARelativeGeminiBinBeforeAnnouncing(t *testing.T) {
 }
 
 func TestServeCapabilityGeminiBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector(adapterBins{geminiAdapterID: filepath.Join(t.TempDir(), "gemini")}).Detect(context.Background())
+	r := capabilityDetector(adapterBins{geminiAdapterID: filepath.Join(t.TempDir(), "gemini")}, installedAdapters()).Detect(context.Background())
 	var rows []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "gemini" {

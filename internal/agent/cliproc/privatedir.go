@@ -41,12 +41,27 @@ func (v DirVars) Environment(dir string) []string {
 	return env
 }
 
+// validate rejects a Sub that is not a local relative path ("..", absolute or
+// empty-after-cleaning forms), which would point a variable outside the
+// private directory. It runs before anything is created.
+func (v DirVars) validate() error {
+	for _, item := range v {
+		if item.Sub != "" && !filepath.IsLocal(filepath.FromSlash(item.Sub)) {
+			return &PrivateDirError{Stage: StageEnvironment, Message: "private directory variable must name a subdirectory inside it"}
+		}
+	}
+	return nil
+}
+
 // NewPrivateDir creates a private temporary directory outside the workspace,
 // with each Sub of vars created inside it, all mode 0700. The caller removes it
 // with RemovePrivateDir after the run. An empty workspace skips the containment
 // check (capability probes have no workspace). The prefix names the adapter in
 // the temporary directory's name. Failures are *PrivateDirError.
 func NewPrivateDir(prefix, workspace string, vars DirVars) (string, error) {
+	if err := vars.validate(); err != nil {
+		return "", err
+	}
 	dir, err := os.MkdirTemp("", prefix)
 	if err != nil {
 		return "", &PrivateDirError{Stage: StageStart, Message: "cannot create private home directory", Cause: err}

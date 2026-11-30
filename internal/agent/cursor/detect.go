@@ -109,7 +109,9 @@ func (a Adapter) probe(ctx context.Context, home string, args ...string) (string
 	b := cliproc.NewLimitedBuffer(maxRecord)
 	err := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: args, Env: adapterEnvironment(home), Dir: home, Stdout: b, Policy: a.Termination})
 	if err != nil || b.Overflow() {
-		return "", fail("detection", "Cursor CLI capability probe failed or exceeded bounds; script-based installs (for example shims using #!/usr/bin/env node) cannot run with the minimal adapter environment, so configure a standalone binary", err)
+		// ASSUMED(spike): whether the installed CLI is a script whose
+		// interpreter needs PATH (spike checklist item 18).
+		return "", fail("detection", "Cursor CLI capability probe failed or exceeded bounds; the probe runs without PATH, so a script-based install whose interpreter is found through PATH (for example #!/usr/bin/env node) may fail here: point --cursor-agent-bin at a standalone binary if so", err)
 	}
 	return b.String(), nil
 }

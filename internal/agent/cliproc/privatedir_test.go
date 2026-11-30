@@ -56,3 +56,14 @@ func TestPrivateDirInsideTheWorkspaceIsRejected(t *testing.T) {
 		t.Fatalf("rejected directory was left behind: %v", entries)
 	}
 }
+
+// A Sub that leaves the private directory is refused before anything is created.
+func TestPrivateDirRejectsANonLocalSub(t *testing.T) {
+	for _, sub := range []string{"..", "../escape", "/abs", "a/../../b"} {
+		_, err := NewPrivateDir("cliproc-test-", t.TempDir(), DirVars{{Name: "X", Sub: sub}})
+		var typed *PrivateDirError
+		if !errors.As(err, &typed) || typed.Stage != StageEnvironment {
+			t.Fatalf("Sub %q: error=%v", sub, err)
+		}
+	}
+}

@@ -372,6 +372,56 @@ func TestDroppedDeniedStartRecordsFailClosed(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2d-AC6
+// A denied call that started and never completed with a rejection may have run,
+// even with no dropped record and a valid result: cursor_permissions.
+func TestUnfinishedDeniedCallFailsClosed(t *testing.T) {
+	for _, kind := range []string{"shell", "mcp", "unknownFuture"} {
+		t.Run(kind, func(t *testing.T) {
+			if got := finishKind(t, toolRecord("started", "s", kind, "x", ""), recResult); got != "cursor_permissions" {
+				t.Fatalf("kind=%s", got)
+			}
+		})
+	}
+}
+
+// roadmap: F1.2d-AC6
+// The same through the adapter: a started shell call without a completion and
+// a valid final result accepts no outputs.
+func TestUnfinishedShellCallThroughAdapterAcceptsNothing(t *testing.T) {
+	out, err := executeFake(t, repo(t), emit(toolRecord("started", "s", "shell", "x", ""), recResult))
+	requireKind(t, err, "cursor_permissions")
+	if out.Summary != "" || out.ChangedFiles != nil || out.Artifacts != nil {
+		t.Fatalf("output accepted: %+v", out)
+	}
+}
+
+// roadmap: F1.2d-AC6
+// Denied-tool detection is an allowlist: a tool kind outside the expected file
+// tools is treated as denied, so an unknown kind that completed is
+// cursor_permissions, while an explicit rejection of it is not a failure.
+func TestUnknownToolKindIsDenied(t *testing.T) {
+	if got := finishKind(t, toolRecord("started", "u", "semSearch", "x", ""), toolRecord("completed", "u", "semSearch", "x", okResult), recResult); got != "cursor_permissions" {
+		t.Fatalf("kind=%s", got)
+	}
+	p, _ := newCollected()
+	feed(p, toolRecord("started", "u", "semSearch", "x", ""), toolRecord("completed", "u", "semSearch", "x", `{"rejected":{}}`), recResult)
+	if err := p.finish(); err != nil {
+		t.Fatalf("rejected unknown kind failed the run: %v", err)
+	}
+}
+
+// Every expected file tool runs and completes without a permissions failure.
+func TestAllowedFileToolsAreNotDenied(t *testing.T) {
+	for kind := range allowedTools {
+		p, _ := newCollected()
+		feed(p, toolRecord("started", "a", kind, "/ws/a.go", ""), toolRecord("completed", "a", kind, "/ws/a.go", okResult), recResult)
+		if err := p.finish(); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+	}
+}
+
 // Without a dropped record an untracked completion of an ordinary tool stays
 // harmless (its start may be lost after a reconnect).
 func TestUntrackedOrdinaryCompletionWithoutDropIsIgnored(t *testing.T) {
