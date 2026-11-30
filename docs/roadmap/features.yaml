@@ -1832,12 +1832,15 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace with .cursor/cli.json or .cursor/mcp.json fails with cursor_workspace_config."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run."
         status: met
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
+          - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigFailsClosed"
+          - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigStopsTheChild"
           - "internal/agent/cursor/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/cursor/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
           - "internal/agent/cursor/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
@@ -1863,6 +1866,10 @@ features:
         evidence:
           - "internal/agent/cursor/progress_test.go::TestPrivateRecordsNeverProjected"
           - "internal/agent/cursor/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/cursor/progress_test.go::TestDroppedDeniedStartRecordsFailClosed"
+          - "internal/agent/cursor/progress_test.go::TestUnfinishedDeniedCallFailsClosed"
+          - "internal/agent/cursor/progress_test.go::TestUnfinishedShellCallThroughAdapterAcceptsNothing"
+          - "internal/agent/cursor/progress_test.go::TestUnknownToolKindIsDenied"
       - id: F1.2d-AC7
         text: "An oversized optional record is skipped; a missing, malformed or oversized result gives cursor_result and no accepted outputs."
         status: met
@@ -1885,11 +1892,11 @@ features:
         note: "Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md."
       - id: F1.2d-AC11
         text: "Shell, Codex and Claude behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
-        status: open
+        status: met
         evidence:
           - "internal/archtest/archtest_test.go::TestCursorAdapterIsIndependent"
           - "cmd/agentplane/adaptertable_test.go::TestTableRowRegistersASecondAdapter"
-        note: "go test -race ./internal/... ./cmd/agentplane passed on Linux (WSL) 2026-11-30 (internal/adapter/yamlgraph/edit timed out once under load and passed on its own rerun); make check itself was not run in full, so this criterion stays open."
+        note: "go test -race ./... and make check (including the existing Shell, Codex and Claude Code tests) both passed in full on Linux on 2026-11-30 after the review fixes of #268; the shared base branches may still change, so rerun them after merging the base."
       - id: F1.2d-AC12
         text: "With no usage report from the CLI, Usage is nil (not 0)."
         status: met
@@ -1907,7 +1914,7 @@ features:
     decisions: ["ADR-0053"]
     divergences: []
     tasks: [263]
-    note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+    note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC11 is met by the full go test -race ./... and make check runs; AC10 (real-CLI smoke) stays open."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived

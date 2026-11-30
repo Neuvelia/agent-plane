@@ -1,9 +1,11 @@
 # ADR-0053 - Cursor CLI adapter: process permissions and evidence
 
-**Status:** accepted, pending spike (2026-11-30). The owner decisions D1-D5 of issue #263 were taken as the recommended
-options. The protocol assumptions below and the `stream-json` record shapes are **assumed** from the issue plan and
-forum reports and have **not** been exercised against a running CLI. They are confirmed or changed by the spike in
-`docs/validation/F1.2d-cursor-cli-spike.md` (NOT RUN); every change lands here as an amendment.
+**Status:** accepted, pending spike (2026-11-30). The repository owner accepted the recommended option A for every
+owner decision D1-D5 on issue #263 on 2026-11-30. That acceptance covers the decisions, not the protocol: the protocol
+details below (flags, permission file, rule syntax, tool kind names, `stream-json` record shapes) are **assumed** from
+the issue plan and forum reports and have **not** been exercised against a running CLI. They stay pending until the
+spike in `docs/validation/F1.2d-cursor-cli-spike.md` (NOT RUN) confirms or changes them; every change lands here as an
+amendment.
 **Date:** 2026-11-30
 
 ## Context
@@ -21,14 +23,14 @@ the agent edits, and the stream has no result schema flag.
 
 ## Decision
 
-### D1-D5 (accepted 2026-11-30)
+### D1-D5 (owner accepted option A for each on #263, 2026-11-30)
 
 | ID | Decision |
 | --- | --- |
 | D1 | A native adapter in `internal/agent/cursor`, not a profile of a generic adapter (#226, #224). The permission file and `--force` semantics need adapter-specific checks. |
 | D2 | Adapter ID `cursor-agent`, equal to the existing capability row (ADR-0025); the binary path may point at `agent` or `cursor-agent`. Error-code prefix `cursor_` because the ID has a dash. |
-| D3 | `--force` plus a private `cli-config.json` that allows only `Read(**)` and `Write(**)` and denies `Shell(*)` and every MCP tool. No Shell in v1. A denied tool whose completion is anything other than an explicit rejection is `cursor_permissions`. **Assumed, pending spike.** |
-| D4 | A workspace holding a Cursor configuration file that could widen permissions or add MCP fails with `cursor_workspace_config` before the child starts. Until the spike, `.cursor/cli.json`, `.cursor/mcp.json` and `.cursor/hooks.json` are such files (checked before the child starts and again after it ends, so a file planted during the run fails it; the Git guard keeps precedence); rules files and `AGENTS.md` are untrusted context. **List pending spike.** |
+| D3 | `--force` plus a private `cli-config.json` that allows only `Read(**)` and `Write(**)` and denies `Shell(*)` and every MCP tool. No Shell in v1. Denied-tool detection in the stream is an allowlist: every tool kind other than the expected file tools (`read`, `write`, `edit`, `delete`, `grep`, `glob`, `ls`; kind names ASSUMED) is treated as denied, so an unknown kind fails closed. A denied call that completes with anything other than an explicit rejection, or that starts and never completes, is `cursor_permissions`. **Open trust-boundary risk:** the patterns are written workspace-relative (`**`, no leading `/` or `~`) on the assumption that relative patterns resolve against the workspace; whether `Read(**)`/`Write(**)` also match paths outside the workspace (the real user's files, other repositories) is unknown. If they do, the agent can read and write outside the workspace and Git evidence does not see those writes. **Assumed, pending spike** (item 10). |
+| D4 | A workspace holding a Cursor configuration file that could widen permissions or add MCP fails with `cursor_workspace_config` before the child starts. Until the spike, `.cursor/cli.json`, `.cursor/mcp.json` and `.cursor/hooks.json` are such files, looked for in the workspace root and in every ancestor directory up to `/` (the CLI may look upwards; ASSUMED). The check runs before the child starts and again after it ends, so a file planted during the run fails it; the Git guard keeps precedence. Rules files and `AGENTS.md` are untrusted context. **Open items:** `.cursor/environment.json` and `.cursor/` directories nested below the workspace root are not checked (a full tree walk on every run is not cheap in large repositories); a user-level `~/.cursor/mcp.json` above a workspace under the home directory now fails the run until the spike shows the CLI does not read ancestor directories. **List pending spike.** |
 | D5 | Authentication through `CURSOR_API_KEY` named in the node's `environment_refs`. Browser login needs the real `HOME` and is out of v1. |
 
 ### Invocation (assumed protocol)
@@ -69,8 +71,9 @@ schema, rule syntax, the variable names and the semantics of every flag are assu
 Detection follows the other adapters: an absolute executable `Binary`, `--version` (a single dotted version token,
 assumed) and `--help` probes for the required flags, 10 seconds each, in a fresh private `HOME` with the fixed adapter
 environment and no `environment_refs`, Darwin and Linux only. A missing required flag fails closed
-(`cursor_unsupported_capability`). No minimum version is enforced until the spike sets one. A script-based install
-(`#!/usr/bin/env node`) cannot pass `Detect` because probes run without `PATH`.
+(`cursor_unsupported_capability`). No minimum version is enforced until the spike sets one. Probes run without `PATH`,
+so a script-based install whose interpreter is found through `PATH` (for example `#!/usr/bin/env node`) may fail
+`Detect`; whether the shipped CLI is such a script is unknown (spike item 18).
 
 ### Result, progress and evidence
 
@@ -87,9 +90,11 @@ environment and no `environment_refs`, Darwin and Linux only. A missing required
   and results, the task echo (`user` records), stderr, provider error text and task text are never projected. A call that
   stays `started` (the `completed` record can be lost after a reconnect) is not a failure. An oversized optional record is
   skipped without buffering; only an oversized or malformed `result` fails closed.
-- A completed `shell` or `mcp` call whose result is not an explicit `rejected` (an `error` or `failure` may be a command
-  that ran and failed) means a denied tool ran or the permission file was not honoured: `cursor_permissions`, cancelling
-  the child. Other command-running tool kinds are not detected. A denied-kind `started` record can never be dropped silently: a duplicate `call_id`, a missing or overlong id, a full tracking table or a `completed` record of a denied kind without a usable id is `cursor_permissions` (a duplicate id of any other kind is `cursor_result`, ambiguous). A record skipped for size, or one without a usable id, marks the stream as having dropped a tool record; after that a `completed` record without a tracked start is `cursor_result`, and a denied call left unfinished at the end is `cursor_permissions`.
+- A denied kind is any tool kind outside the expected file tools (D3), including `shell`, `mcp` and kinds this adapter
+  does not know. A completed denied call whose result is not an explicit `rejected` (an `error` or `failure` may be a
+  command that ran and failed) means a denied tool ran or the permission file was not honoured: `cursor_permissions`,
+  cancelling the child. A denied call that started and has no rejecting completion when the stream ends is
+  `cursor_permissions` too, whether or not a record was dropped, even with a valid final result. A denied-kind `started` record can never be dropped silently: a duplicate `call_id`, a missing or overlong id, a full tracking table or a `completed` record of a denied kind without a usable id is `cursor_permissions` (a duplicate id of any other kind is `cursor_result`, ambiguous). A record skipped for size, or one without a usable id, marks the stream as having dropped a tool record; after that a `completed` record without a tracked start is `cursor_result`.
 - Changed files come from the Git snapshot before and after, never from tool-reported paths.
 - `node_evidence` records `adapter_id = "cursor-agent"`. New diagnostic codes: `cursor_detection`,
   `cursor_unsupported_platform`, `cursor_unsupported_capability`, `cursor_environment`, `cursor_workspace`,
@@ -134,6 +139,10 @@ own ADR.
 - A repository that commits `.cursor/cli.json` or `.cursor/mcp.json` cannot be used until the file is removed.
 - Everything protocol-specific is an assumption until the spike; a wrong deny-rule syntax would leave `--force`
   unrestricted, which only the Git guard and the `cursor_permissions` check partly catch.
+- Duplication with the Claude Code adapter: several files of `internal/agent/cursor` are near-copies of their
+  `internal/agent/claudecode` counterparts (the Git evidence port and its test fake verbatim; the guard mapping, process
+  launch, detection, result validation and their tests with small edits), and `cmd/agentplane/cursorworkspaces.go`
+  embeds the Claude implementation of the port. Extracting the shared parts belongs to a follow-up issue, not to F1.2d.
 
 ## Compatibility and migration
 

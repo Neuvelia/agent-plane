@@ -45,12 +45,15 @@ it only for details it confirmed.
 - `--force` means "allow unless denied": the deny list in the private
   `cli-config.json` (`permissions.go`) is the whole permission boundary. Allow only
   `Read(**)` and `Write(**)`; deny `Shell(*)` and every MCP tool. Do not widen it
-  as a fallback. A `shell` or `mcp` completion other than an explicit `rejected` is
-  `cursor_permissions` (the permission file was not honoured) and cancels the child.
+  as a fallback. Denied kinds are an allowlist (`allowedTools`: the expected file
+  tools); `shell`, `mcp` and any unknown kind are denied. A denied completion other
+  than an explicit `rejected` is `cursor_permissions` (the permission file was not
+  honoured) and cancels the child; a denied call still started when the stream ends
+  is `cursor_permissions` too. Never add a command-running kind to the allowlist.
   A denied-kind start record must never be dropped silently: duplicate, missing or
   overlong `call_id` is `cursor_permissions`; once a tool record was dropped (bad id,
   full table, oversized) an untracked completion is `cursor_result`.
-- A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+- A workspace, or any ancestor directory of it up to `/`, holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
   `cursor_workspace_config` before the Git baseline and the child, and again when one appears during the run
   (the Git guard keeps precedence). Rules files and
   `AGENTS.md` are untrusted context, never configuration. The file list is
@@ -79,7 +82,7 @@ it only for details it confirmed.
   started/completed (by `call_id`) -> `tool_call_started/finished`, or
   `file_changed` (`reported`, `write`/`edit` only, path confirmed inside the
   workspace), or `command_started/finished` (`shell`, no command text); `result` ->
-  `status turn_completed`. A call that stays `started` is not a failure. `user`
+  `status turn_completed`. An allowed call that stays `started` is not a failure. `user`
   records (task echo), tool arguments and results, reasoning and unknown records
   never cross this boundary.
 - Evidence is Git-derived, as for Codex and Claude Code. A path the model reports
@@ -95,6 +98,7 @@ it only for details it confirmed.
 - Detection, argv/environment, permission file, workspace configuration, result
   boundaries, Git evidence, private config dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, denied-tool failure, oversized records: `progress_test.go`.
+- Ancestor-directory workspace configuration: `permissions_test.go`.
 - How the shared guard is used and reported as `cursor_git`: `gitguard_test.go`
   (the guard's internals: `internal/gitstate/guard_test.go`).
 - Owned child cancellation and cleanup: `process_test.go`. Probes in a private HOME:
