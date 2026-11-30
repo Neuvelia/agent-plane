@@ -68,12 +68,14 @@ export interface RowText {
   still?: MessageKey
 }
 
-type AdapterMeaning = Record<'available' | 'notConfigured' | 'foundOnPath' | 'missing' | 'version' | 'platform', MessageKey>
+// notConfigured and foundOnPath exist only for an adapter whose row is reported
+// without a binary: the engine reports a claude row only when --claude-bin is given.
+type AdapterMeaning = Record<'available' | 'missing' | 'version' | 'platform', MessageKey> & Partial<Record<'notConfigured' | 'foundOnPath', MessageKey>>
 
 // Agent adapters the engine can be composed with; each id needs its cap.meaning.<id>.* copy.
 const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
   codex: { available: 'cap.meaning.codex.available', notConfigured: 'cap.meaning.codex.notConfigured', foundOnPath: 'cap.meaning.codex.foundOnPath', missing: 'cap.meaning.codex.missing', version: 'cap.meaning.codex.version', platform: 'cap.meaning.codex.platform' },
-  claude: { available: 'cap.meaning.claude.available', notConfigured: 'cap.meaning.claude.notConfigured', foundOnPath: 'cap.meaning.claude.foundOnPath', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
+  claude: { available: 'cap.meaning.claude.available', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
 }
 
 function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey } {
@@ -88,8 +90,8 @@ function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey
   const adapter = t.kind === 'agent_adapter' ? ADAPTER_MEANING[t.id] : undefined
   if (adapter) {
     if (s === 'available') return { meaning: adapter.available }
-    if (s === 'not_configured' && t.reason === 'found_on_path') return { meaning: adapter.foundOnPath, still: 'cap.still.noDesktopAgents' }
-    if (s === 'not_configured') return { meaning: adapter.notConfigured, still: 'cap.still.noDesktopAgents' }
+    if (s === 'not_configured' && t.reason === 'found_on_path' && adapter.foundOnPath) return { meaning: adapter.foundOnPath, still: 'cap.still.noDesktopAgents' }
+    if (s === 'not_configured' && adapter.notConfigured) return { meaning: adapter.notConfigured, still: 'cap.still.noDesktopAgents' }
     if (s === 'missing') return { meaning: adapter.missing, still: 'cap.still.noDesktopAgents' }
     if (s === 'unsupported_version') return { meaning: adapter.version, still: 'cap.still.noDesktopAgents' }
     if (s === 'unsupported_platform') return { meaning: adapter.platform, still: 'cap.still.noDesktopAgents' }

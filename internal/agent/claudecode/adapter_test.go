@@ -396,6 +396,14 @@ func TestBadWorkspaceIsNodeScoped(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2b-AC4
+// Execute without Detect still refuses a relative binary, which would resolve
+// against the workspace, before it touches the workspace.
+func TestExecuteRejectsRelativeBinary(t *testing.T) {
+	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: "claude"}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	requireKind(t, err, "claude_detection")
+}
+
 // A path containing a newline stays inside its JSON array and cannot start a
 // prompt section of its own.
 func TestPromptListsAreJSONEncoded(t *testing.T) {

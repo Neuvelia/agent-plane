@@ -232,8 +232,9 @@ Cons:
   template with `adapter: claude`), shown in the desktop picker. Template rules S3 and S7 were amended for it by
   ADR-0052 (owner decision 2026-11-29). `docs/examples/claude-agent.yaml` stays as the minimal example the graph
   spec links to; `TestClaudeTemplateRunsAfterFillingTheWorkspace` runs the filled template against the fake CLI.
-- The desktop keys `cap.meaning.claude.notConfigured` and `foundOnPath` are unreachable from `serve` (without
-  `--claude-bin` the row stays `agent_cli`); they are dead until the desktop can configure adapters (F2.14).
+- Without `--claude-bin` `serve` reports `claude` as an `agent_cli` row, never as a not-configured adapter, so the
+  desktop has no `cap.meaning.claude.notConfigured`/`foundOnPath` copy (removed 2026-11-30 as unreachable); F2.14
+  adds it if the desktop learns to configure adapters.
 
 ### Negative / trade-offs
 

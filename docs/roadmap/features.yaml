@@ -1758,6 +1758,7 @@ features:
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestDetectMissingAndUnsupported"
           - "internal/agent/claudecode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/claudecode/adapter_test.go::TestExecuteRejectsRelativeBinary"
           - "cmd/agentplane/claude_adapter_test.go::TestUnregisteredAdapterRemedyNamesItsRegisteringFlags"
       - id: F1.2b-AC5
         text: "Anulowanie z procesem potomnym nie zostawia procesów."

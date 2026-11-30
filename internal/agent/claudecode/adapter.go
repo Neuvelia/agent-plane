@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"agentplane/internal/agent"
@@ -150,6 +151,11 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 // failure before that point leaves nothing to clean up.
 func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (invocation, error) {
 	var inv invocation
+	// Execute may be called without Detect; a relative binary would resolve
+	// against the workspace the agent writes to.
+	if !filepath.IsAbs(a.Binary) {
+		return inv, fail("detection", "configure an absolute --claude-bin path", nil)
+	}
 	prompt, err := buildPrompt(in)
 	if err != nil {
 		return inv, err

@@ -1,4 +1,4 @@
-# Minimal Claude Code Agent node (F1.2b). NOT RUN against a real CLI: the protocol is
+# Minimal Claude Code Agent node (F1.2b). NOT RUN against a real CLI: the protocol (every CLI flag) is
 # an unconfirmed assumption (docs/validation/F1.2b-claude-code-spike.md).
 # Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
 # repository root, then run
