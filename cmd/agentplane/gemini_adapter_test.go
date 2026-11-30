@@ -142,3 +142,14 @@ func TestServeCapabilityGeminiBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 		t.Fatalf("gemini rows %+v", rows)
 	}
 }
+
+// roadmap: F1.2c-AC3
+// The composition root hands the Gemini adapter the real user home, in which
+// its configuration walk skips user-level entries (owner decision A).
+func TestGeminiAdapterReceivesTheRealUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := newGeminiAdapter("/opt/gemini", sharedGitGuard).UserHome; got != home {
+		t.Fatalf("UserHome = %q, want %q", got, home)
+	}
+}

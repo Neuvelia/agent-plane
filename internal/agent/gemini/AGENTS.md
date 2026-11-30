@@ -66,8 +66,11 @@ is a different product and out of scope (ADR-0054 D2).
   tool calls are still open: one could have hidden a denied `tool_use`.
 - A workspace holding `.gemini/settings.json`, `.gemini/extensions`,
   `.gemini/commands`, `.gemini/policies`, `.gemini/agents`, `.gemini/skills`,
-  `.gemini/.env` or `.env`, or an ancestor directory (up to `/`; tests bound the
-  walk with the unexported `configBoundary`) holding `.gemini/.env` or `.env`,
+  `.gemini/.env` or `.env`, or an ancestor directory (up to `/`; every test bounds
+  the walk with the unexported `configBoundary`, set to `tempRoot(t)`, and the walk
+  compares symlink-resolved paths) holding `.gemini/.env` or `.env`, except the
+  user-level `.gemini/.env` in the real user home (`Adapter.UserHome`, set by the
+  composition root; skipped through `cliproc.UserHome`, owner decision A, ADR-0054),
   fails with `gemini_workspace_config` before the Git baseline and the child, and again after
   the run on every exit path (the Git guard keeps precedence, then this check, then
   the settings check). `GEMINI.md` and other context files are untrusted context,

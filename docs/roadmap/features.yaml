@@ -1835,7 +1835,7 @@ features:
         evidence:
           - "internal/agent/gemini/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2c-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path, or an ancestor directory with a .env or .gemini/.env, fails with gemini_workspace_config, also when one appears during the run; a rewritten private settings file fails with gemini_permissions."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path, or an ancestor directory with a .env or .gemini/.env, fails with gemini_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .gemini/.env is skipped, owner decision A, ADR-0054); a rewritten private settings file fails with gemini_permissions."
         status: met
         evidence:
           - "internal/agent/gemini/adapter_test.go::TestDirtyBaseline"
@@ -1843,6 +1843,12 @@ features:
           - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
           - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
           - "internal/agent/gemini/adapter_test.go::TestAncestorEnvFilesFailClosed"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorUserLevelEnvIsSkipped"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorProjectEnvStillFails"
+          - "internal/agent/gemini/configwalk_test.go::TestNonHomeAncestorUserLevelEnvFails"
+          - "internal/agent/gemini/configwalk_test.go::TestWorkspaceRootUserLevelEnvFailsEvenAtHome"
+          - "internal/agent/gemini/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterReceivesTheRealUserHome"
           - "internal/agent/gemini/adapter_test.go::TestSettingsFileRewriteFailsTheRun"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"

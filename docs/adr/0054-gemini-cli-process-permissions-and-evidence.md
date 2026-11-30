@@ -137,7 +137,18 @@ run fails it; the Git guard keeps precedence, then this check, then the settings
 which could redirect the API endpoint). The CLI's env-file lookup is assumed to walk from the working directory up to `/`
 and load the first `.gemini/.env` or `.env` it finds, so either file in any ancestor directory of the workspace is rejected
 too; the message names the file, not the directory. A workspace below a home directory with a `~/.env` therefore cannot be
-used until that file moves. `GEMINI.md` and other context files are untrusted context: the prompt says so and nothing is
+used until that file moves.
+
+**Home-directory configuration (owner decision A, 2026-11-30).** The CLI always runs with a private `HOME`, so it does
+not read the real user's home-level configuration through `HOME`. When the ancestor walk reaches the real user's home
+directory (supplied by the composition root, `cmd/agentplane`, symlinks resolved), it skips that CLI's user-level
+entries there, the entries the CLI reads from `$HOME`: `.gemini/.env`. Every other entry in the home directory (here
+`.env`), every other ancestor, and the workspace root itself, even when it is the home directory, still fail closed. An
+unknown home skips nothing. **Residual risk:** the skip is safe only if the CLI does not reach the real home by another
+path (its own ancestor lookup, an absolute path, or a variable other than `HOME`); the spike must confirm this, and
+otherwise a skipped file could steer the run. For this CLI the risk is concrete: the env-file lookup assumed above walks
+up from the working directory and may itself load `<real home>/.gemini/.env` for a workspace under the home directory.
+The walk compares symlink-resolved paths, so a symlinked workspace or bound cannot step past its boundary. `GEMINI.md` and other context files are untrusted context: the prompt says so and nothing is
 trusted from them. Whether `security.folderTrust` changes what is loaded, and whether any other lookup walks up, are spike
 items.
 
@@ -149,7 +160,8 @@ outcome, and reports a change as `gemini_git`, ahead of the run's own failure. T
 
 ### CLI contract
 
-`agentplane run --adapter gemini --gemini-bin ABSOLUTE_PATH`, repeatable next to the other adapters. `serve --gemini-bin` is
+`agentplane run --adapter gemini --gemini-bin ABSOLUTE_PATH --redact-env GEMINI_API_KEY`, repeatable next to the other
+adapters; ADR-0058 makes `--redact-env` mandatory for every set variable in `environment_refs`. `serve --gemini-bin` is
 detection only. One row in `cmd/agentplane/adaptertable.go` yields the flags, validation, remedies and the capability row.
 The graph schema is unchanged: `adapter: gemini` is a value of the existing field. No bundled graph template is added:
 template rules S3 and S7 admit only Codex and Claude (ADR-0052) and would need their own ADR.

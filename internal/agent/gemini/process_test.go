@@ -37,7 +37,7 @@ func TestOwnedChildCancellationAndOrdinaryExit(t *testing.T) {
 			} else {
 				body += emit(recAnswer, recResult)
 			}
-			a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body), Termination: proctree.Policy{Grace: 200 * time.Millisecond}}
+			a := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body), Termination: proctree.Policy{Grace: 200 * time.Millisecond}}
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			ready := make(chan error, 1)

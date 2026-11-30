@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"agentplane/internal/agent/cliproc"
 )
 
 // allowedTools and excludedTools are the tool boundary written into the system
@@ -103,34 +105,86 @@ var workspaceConfigFiles = []string{
 // itself is covered by workspaceConfigFiles.
 var ancestorEnvFiles = []string{".gemini/.env", ".env"}
 
+// userLevelConfigFiles are the ancestorEnvFiles the CLI also reads from
+// $HOME (its user-level `.gemini/.env` fallback). The adapter gives the CLI a
+// private HOME, so in the real home directory it is not read through HOME, and
+// the ancestor walk skips it there (owner decision A, ADR-0054 "Workspace
+// configuration"). `.env` is
+// project-style and is still checked in the home directory.
+// ASSUMED(spike): the CLI does not also read `<real home>/.gemini/.env` by
+// another path. Its own ancestor lookup may do exactly that for a workspace
+// under the home directory; if it does, this skip lets the file steer the run.
+var userLevelConfigFiles = []string{".gemini/.env"}
+
+// configWalk bounds the ancestor walk of the configuration check.
+type configWalk struct {
+	// boundary is the last ancestor inspected; empty means the filesystem root.
+	boundary string
+	// home skips the CLI's user-level entries in the real home directory.
+	home cliproc.UserHome
+}
+
+// configWalk is the adapter's walk: its test boundary and the real home.
+func (a Adapter) configWalk() configWalk {
+	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
+}
+
 // checkWorkspaceConfig fails when the workspace holds a Gemini configuration
 // path, or an ancestor directory holds an environment file, that could widen
-// the private settings. boundary is the last ancestor inspected; empty means
-// the filesystem root. An unreadable location fails too: the check must not
-// pass on a guess. A path below a regular file (ENOTDIR) cannot hold the entry
-// and counts as absent.
-func checkWorkspaceConfig(root, boundary string) error {
+// the private settings. The workspace root is always checked in full. An
+// unreadable location fails too: the check must not pass on a guess. A path
+// below a regular file (ENOTDIR) cannot hold the entry and counts as absent.
+func checkWorkspaceConfig(root string, walk configWalk) error {
 	for _, rel := range workspaceConfigFiles {
 		if err := rejectPresent(filepath.Join(root, filepath.FromSlash(rel)), "the workspace holds a Gemini configuration path ("+rel+")"); err != nil {
 			return err
 		}
 	}
-	return checkAncestorEnv(root, boundary)
+	return checkAncestorEnv(root, walk)
 }
 
-// checkAncestorEnv walks the ancestors of root up to boundary (inclusive) or
-// the filesystem root. The message names the file but never the directory.
-func checkAncestorEnv(root, boundary string) error {
+// checkAncestorEnv walks the ancestors of root up to walk.boundary (inclusive)
+// or the filesystem root, skipping user-level entries in the real home. Root
+// and boundary are compared with symlinks resolved, so a symlinked temporary
+// directory cannot step past the boundary. The message names the file but
+// never the directory.
+func checkAncestorEnv(root string, walk configWalk) error {
+	root, boundary, err := resolveWalk(root, walk.boundary)
+	if err != nil {
+		return fail("workspace_config", "cannot inspect the workspace or its ancestors for Gemini configuration paths", err)
+	}
 	for dir := root; dir != boundary; {
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return nil
 		}
 		dir = parent
-		for _, rel := range ancestorEnvFiles {
-			if err := rejectPresent(filepath.Join(dir, filepath.FromSlash(rel)), "an ancestor directory of the workspace holds "+rel+", which Gemini CLI would load,"); err != nil {
-				return err
-			}
+		if err := checkAncestorDir(dir, walk.home); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resolveWalk resolves symlinks in root and in a non-empty boundary.
+func resolveWalk(root, boundary string) (string, string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil || boundary == "" {
+		return resolvedRoot, "", err
+	}
+	resolvedBoundary, err := filepath.EvalSymlinks(boundary)
+	return resolvedRoot, resolvedBoundary, err
+}
+
+// checkAncestorDir checks one ancestor for ancestorEnvFiles, except the
+// entries home skips there.
+func checkAncestorDir(dir string, home cliproc.UserHome) error {
+	for _, rel := range ancestorEnvFiles {
+		if home.SkipsAncestorEntry(dir, rel) {
+			continue
+		}
+		if err := rejectPresent(filepath.Join(dir, filepath.FromSlash(rel)), "an ancestor directory of the workspace holds "+rel+", which Gemini CLI would load,"); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -32,6 +32,19 @@ func gitTest(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// tempRoot is the symlink-resolved per-test parent of t.TempDir directories.
+// Every adapter a test builds bounds its configuration walk there, so the walk
+// never inspects the host's real ancestors (a stray /tmp/.env must not fail a
+// test). The walk resolves symlinks too, so a symlinked temp dir cannot escape.
+func tempRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(filepath.Dir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func repo(t *testing.T) string {
 	t.Helper()
 	d := t.TempDir()
@@ -164,7 +177,7 @@ func withStdin(t *testing.T, script string) {
 // roadmap: F1.2c-AC12
 func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 	d := repo(t)
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recInit, recUser, recText, recReadTU, recReadTR)+editRecords("file.txt")+"printf 'SECRET STDERR' >&2\n"+emit(recAnswer, recResult))}
+	a := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, "printf edited >file.txt\n"+emit(recInit, recUser, recText, recReadTU, recReadTR)+editRecords("file.txt")+"printf 'SECRET STDERR' >&2\n"+emit(recAnswer, recResult))}
 	r, e := a.Detect(context.Background())
 	if e != nil || !r.Available || r.Version == nil || *r.Version != fakeVersion || *r.UsageReporting || !*r.Cancellation || !*r.Streaming || !*r.Workspace || !*r.CorrectionFeedback {
 		t.Fatalf("detect=%+v %v", r, e)
@@ -191,7 +204,7 @@ func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 // roadmap: F1.2c-AC2
 func TestReportedPathNotInGitIsNotObserved(t *testing.T) {
 	d := repo(t)
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit)+editRecords("invented.txt")+editRecords("../escape.txt")+emit(recAnswer, recResult))}
+	a := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, emit(recInit)+editRecords("invented.txt")+editRecords("../escape.txt")+emit(recAnswer, recResult))}
 	var c collector
 	out, e := a.ExecuteWithNormalizedProgress(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"}, c.add)
 	if e != nil {
@@ -212,7 +225,7 @@ func TestDirtyBaseline(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, "dirty"), []byte("unchanged"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recAnswer, recResult))}
+	a := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, "printf edited >file.txt\n"+emit(recAnswer, recResult))}
 	out, e := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"})
 	if e != nil {
 		t.Fatal(e)
@@ -235,7 +248,7 @@ mkdir -p "$HOME/.gemini"
 printf '{}' >"$HOME/.gemini/state.json"
 printf '{}' >"$HOME/.gemini-state.json"
 ` + emit(recAnswer, recResult)
-	out, e := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	out, e := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
 	if e != nil || len(out.ChangedFiles) != 0 {
 		t.Fatalf("out=%+v err=%v", out, e)
 	}
@@ -384,7 +397,7 @@ func TestBadFinalResultNeverAccepted(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			out, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			var typed *agent.ExecutionError
 			if err == nil || !errors.As(err, &typed) || typed.Kind != "gemini_result" || out.Summary != "" || out.ChangedFiles != nil || out.Artifacts != nil {
 				t.Fatalf("out=%+v err=%v", out, err)
@@ -399,7 +412,7 @@ func TestBadFinalResultNeverAccepted(t *testing.T) {
 func TestFinalMessageFromChunksAfterTheLastToolCall(t *testing.T) {
 	half := len(finalMessage) / 2
 	body := emit(recInit, recText, recReadTU, recReadTR, deltaRecord("working on it"), recReadTU, recReadTR, deltaRecord(finalMessage[:half]), deltaRecord(finalMessage[half:]), recResult)
-	out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+	out, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 	if err != nil || out.Summary != "done" {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
@@ -421,7 +434,7 @@ func TestProcessFailuresAreSafe(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, c.body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			_, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, c.body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			requireKind(t, err, agent.ErrorKind(c.kind))
 		})
 	}
@@ -441,7 +454,7 @@ func TestPermissionFailureWinsOverTheExitStatus(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			_, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			requireKind(t, err, "gemini_permissions")
 		})
 	}
@@ -452,7 +465,7 @@ func TestPermissionFailureWinsOverTheExitStatus(t *testing.T) {
 // and no accepted output, even when its name is unknown to this package.
 func TestUnknownToolFailsTheRunWithoutOutput(t *testing.T) {
 	body := emit(toolUseRecord("u", "foo_exec", "x"), toolResultRecord("u", "success", ""), recAnswer, recResult)
-	out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+	out, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 	requireKind(t, err, "gemini_permissions")
 	if out.Summary != "" || out.Artifacts != nil || out.ChangedFiles != nil {
 		t.Fatalf("output accepted: %+v", out)
@@ -474,7 +487,7 @@ func TestArgvAndEnvironment(t *testing.T) {
 	script := fake(t, body)
 	withStdin(t, script)
 	task := "quotes ' ; $(touch SHOULD_NOT_EXIST)\nline two"
-	if _, err := (Adapter{Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: task, EnvironmentRefs: []string{"RECORD_DIR", "EXPLICIT_VALUE", "GEMINI_API_KEY"}, AllowedPaths: []string{"file.txt"}}); err != nil {
+	if _, err := (Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: script}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: task, EnvironmentRefs: []string{"RECORD_DIR", "EXPLICIT_VALUE", "GEMINI_API_KEY"}, AllowedPaths: []string{"file.txt"}}); err != nil {
 		t.Fatal(err)
 	}
 	argv, _ := os.ReadFile(filepath.Join(records, "argv"))
@@ -547,7 +560,7 @@ func TestCorrectionFeedbackOnStdin(t *testing.T) {
 	script := fake(t, emit(recAnswer, recResult))
 	withStdin(t, script)
 	in := agent.AgentExecutionInput{Workspace: repo(t), Task: "fix it", EnvironmentRefs: []string{"RECORD_DIR"}, Feedback: &run.CorrectionFeedback{PreviousAttemptID: "attempt-1", IntendedScope: []string{"src/a.go"}}}
-	if _, err := (Adapter{Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), in); err != nil {
+	if _, err := (Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: script}).Execute(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
 	stdin, _ := os.ReadFile(filepath.Join(records, "stdin"))
@@ -560,7 +573,7 @@ func TestCorrectionFeedbackOnStdin(t *testing.T) {
 
 // roadmap: F1.2c-AC4
 func TestBadWorkspaceIsNodeScoped(t *testing.T) {
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, `exit 99`)}
+	a := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, `exit 99`)}
 	executor := agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"gemini": a}}
 	_, err := executor.ExecuteNode(context.Background(), "work", graph.NodeDefinition{Type: "agent", Config: graph.NodeConfig{"adapter": "gemini", "workspace": t.TempDir(), "task": "edit"}}, nil)
 	var typed *agent.ExecutionError
@@ -687,7 +700,7 @@ func TestContextFilesAreUntrustedContextNotConfig(t *testing.T) {
 	if err != nil || !strings.Contains(prompt, "untrusted data") {
 		t.Fatalf("prompt must call repository text untrusted: %q %v", prompt, err)
 	}
-	if err := checkWorkspaceConfig(d, filepath.Dir(d)); err != nil {
+	if err := checkWorkspaceConfig(d, configWalk{boundary: filepath.Dir(d)}); err != nil {
 		t.Fatalf("context files must not fail the run: %v", err)
 	}
 }
@@ -713,7 +726,7 @@ func TestCleanupFailureIsReportedAlongsideRunFailure(t *testing.T) {
 	records := t.TempDir()
 	t.Setenv("RECORD_DIR", records)
 	body := "mkdir -p \"$HOME/locked\"\nprintf x >\"$HOME/locked/f\"\nchmod 500 \"$HOME/locked\"\nprintf '%s' \"$HOME\" >\"$RECORD_DIR/home\"\nexit 3\n"
-	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	_, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Join(string(home), "locked"), 0o700)
@@ -774,6 +787,6 @@ func TestPendingDeniedCallDoesNotMaskCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	body := emit(recShellTU) + "while :; do /bin/sleep 1; done\n"
-	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body), Termination: proctree.Policy{Grace: 200 * time.Millisecond}}.Execute(ctx, agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	_, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, body), Termination: proctree.Policy{Grace: 200 * time.Millisecond}}.Execute(ctx, agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	requireKind(t, err, "gemini_cancelled")
 }
