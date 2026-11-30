@@ -70,9 +70,10 @@ graph semantics, scheduler transitions or event schemas.
   `serve` exits when stdin closes and cancels active runs. `run` selects
   adapters with the repeatable `--adapter codex|claude`, each paired with its
   `--codex-bin` or `--claude-bin` (a bare bin flag or an empty `--adapter` is a
-  usage error); `serve` has no Agent adapter
-  or `--redact-env` flag in this slice, so Agent nodes cannot execute through
-  the server. Preserve the narrow Electron/API boundary in the owning
+  usage error); `serve` has no Agent adapter in
+  this slice (its `--codex-bin`/`--claude-bin` feed capability detection
+  only), so Agent nodes cannot execute through the server; its `--redact-env`
+  only redacts recorded values and run results (ADR-0023). Preserve the narrow Electron/API boundary in the owning
   packages when changing this composition.
 
 - Workspace isolation (F3.1) is composed only here: `workspaces.go` adapts
