@@ -153,3 +153,14 @@ func TestServeCapabilityCopilotIsAnAdapterRow(t *testing.T) {
 		})
 	}
 }
+
+// roadmap: F1.2f-AC3
+// The composition root hands the Copilot adapter the real user home, in which
+// its configuration walk skips user-level entries (owner decision A).
+func TestCopilotAdapterReceivesTheRealUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := newCopilotAdapter("/opt/copilot", sharedGitGuard).UserHome; got != home {
+		t.Fatalf("UserHome = %q, want %q", got, home)
+	}
+}

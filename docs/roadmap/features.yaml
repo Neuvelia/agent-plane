@@ -2060,7 +2060,7 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot in an ancestor that is the real user home is skipped (owner decision A)."
         status: met
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
@@ -2068,6 +2068,12 @@ features:
           - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
           - "internal/agent/copilot/adapter_test.go::TestAncestorConfigFailsClosed"
           - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/copilot/configwalk_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/copilot/configwalk_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/copilot/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/copilot_adapter_test.go::TestCopilotAdapterReceivesTheRealUserHome"
           - "internal/agent/copilot/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/copilot/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
           - "internal/agent/copilot/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
@@ -2124,7 +2130,7 @@ features:
           - "internal/archtest/archtest_test.go::TestCopilotAdapterIsIndependent"
           - "cmd/agentplane/copilot_adapter_test.go::TestCopilotAdapterRegistersNextToTheOthers"
           - "cmd/agentplane/copilot_example_test.go::TestCopilotExampleOnlyReportsItsPlaceholderWorkspace"
-        note: "scripts/check.sh (make check: gofmt, go vet, go test, roadmapcheck) and go test -race ./... passed on Linux 2026-11-30 (internal/adapter/yamlgraph/edit TestLargeGraphIsFast missed its timing bound once under load and passed on the rerun); desktop vitest (835 tests) and tsc --noEmit passed. Verified against the fake CLI only."
+        note: "After merging the F1.2c base and applying owner decision A: make check (gofmt, go vet, go test, roadmapcheck), go test -race ./... and golangci-lint on cmd/agentplane and internal/agent/copilot passed on Linux 2026-11-30; desktop npm run check passed (836 tests). Verified against the fake CLI only."
       - id: F1.2f-AC12
         text: "With no usage report from the CLI, Usage is nil (not 0)."
         status: met
@@ -2142,7 +2148,7 @@ features:
     decisions: ["ADR-0056"]
     divergences: []
     tasks: [265]
-    note: "Owner decisions D1-D4 of #265 are unticked; option A is assumed for each (ADR-0056 proposed). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived

@@ -1,8 +1,7 @@
 # ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence
 
-**Status:** proposed (D1-D4 assume the recommended options; pending owner confirmation in issue #265). No owner
-decision of issue #265 is ticked: this ADR takes option A for each, as the Cursor and Gemini adapters did, and is
-reopened if the owner chooses otherwise. The protocol assumptions below and the JSONL record shapes are **assumed** from
+**Status:** accepted, pending spike (2026-11-30). The owner accepted the recommended option A for decisions D1-D4 on issue
+#265 on 2026-11-30. The protocol assumptions below and the JSONL record shapes are **assumed** from
 the issue plan, the public description of the CLI and the Copilot SDK session events and have **not** been exercised
 against a running CLI. They are confirmed or changed by the spike in `docs/validation/F1.2f-copilot-cli-spike.md`
 (NOT RUN); every change lands here as an amendment.
@@ -25,12 +24,12 @@ workspace. There is no schema flag.
 
 ## Decision
 
-### D1-D4 (proposed: recommended options, pending owner confirmation)
+### D1-D4 (accepted by the owner on #265, 2026-11-30)
 
 | ID | Decision (option A of issue #265) |
 | --- | --- |
 | D1 | A native adapter `copilot` in `internal/agent/copilot`, not the generic ACP adapter (#224): deny rules and the built-in GitHub MCP server need adapter-specific checks. Adapter ID `copilot` (also the capability row), error-code prefix `copilot_`. |
-| D2 | Authentication through a fine-grained personal access token with only the "Copilot Requests" permission, in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`) named in the node's `environment_refs`, with `--redact-env` documented. The `gh` or keychain login (which needs the real `HOME`) is out of v1. |
+| D2 | Authentication through a fine-grained personal access token with only the "Copilot Requests" permission, in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`) named in the node's `environment_refs`; `run` refuses to start while that variable is set unless `--redact-env` names it (ADR-0058). The `gh` or keychain login (which needs the real `HOME`) is out of v1. |
 | D3 | The built-in GitHub MCP server is disabled (`--disable-builtin-mcps`, plus `--deny-tool github-mcp-server`). `Detect` fails closed (`copilot_unsupported_capability`, with its own message) when `--help` does not list the switch. |
 | D4 | The shell tool is denied in v1 (`--deny-tool shell`): file tools only, as ADR-0051 D4. Builds and tests stay in Shell or Gate nodes. |
 
@@ -68,7 +67,7 @@ private `HOME`; whether the CLI asks for folder trust headless; telemetry and it
 | --- | --- |
 | `--ask-for-approval never` | non-interactive `-p` with explicit `--allow-tool write`; everything else is not approved; never `--allow-all-tools`, `--allow-all`, `--yolo` |
 | `--sandbox workspace-write` | no adapter-controlled OS sandbox; `--deny-tool shell`, built-in MCP off, never `--allow-all-paths` or `--add-dir`, `--disallow-temp-dir`; the tool-kind allowlist in the stream check; v1 agents have file tools only |
-| `--ignore-user-config` | a private `HOME` and XDG directories; a workspace holding `.github/agents`, `.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or an ancestor holding one of these except `.copilot`, is rejected (`copilot_workspace_config`) |
+| `--ignore-user-config` | a private `HOME` and XDG directories; a workspace holding `.github/agents`, `.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or an ancestor holding one of these (except `.copilot` in the real home directory), is rejected (`copilot_workspace_config`) |
 | `--ephemeral` | the private `HOME` is removed after the run, so no session state, log or credential cache survives |
 | `--output-schema` + `--output-last-message` | no schema flag: the result is the last `assistant.message`, exactly one JSON object `{summary, artifacts}`, validated strictly |
 | `--json` | `--output-format json` |
@@ -124,8 +123,19 @@ and `.vscode/mcp.json` (all assumed). Instruction files (`.github/copilot-instru
 says so and nothing is trusted from them. `--no-custom-instructions` (if it exists) was not chosen, for consistency with
 the other adapters; the spike can revisit that. The check runs before the child and after it on every exit path (the Git
 guard keeps precedence). Because the CLI may walk up from its working directory, every ancestor of the workspace up to
-`/` is checked too, for the same paths except `.copilot` (in the home directory that is the CLI's own user configuration,
-which the private `HOME` replaces).
+`/` is checked too, for the same paths.
+
+**Home-directory configuration (owner decision A, 2026-11-30).** The CLI always runs with a private `HOME` (and private
+XDG directories), so it does not read the real user's home-level configuration through `HOME`. When the ancestor walk
+reaches the real user's home directory (supplied by the composition root, `cmd/agentplane`, symlinks resolved), it skips
+that CLI's user-level entries there, the entries the CLI reads from `$HOME`: `.copilot` (assumed to hold the user's
+settings, MCP configuration and custom agents). Every other entry in the home directory (`.github/agents`,
+`.github/hooks`, `.mcp.json`, `.vscode/mcp.json`), every other ancestor, and the workspace root itself, even when it is
+the home directory, still fail closed; a `.copilot` in an ancestor that is not the home directory fails too. An unknown
+home skips nothing. **Residual risk:** the skip is safe only if the CLI does not reach the real home by another path (its
+own ancestor lookup, an absolute path, or a variable other than `HOME`/`XDG_CONFIG_HOME`); the spike must confirm this,
+and otherwise a skipped directory could steer the run. The walk compares symlink-resolved paths, so a symlinked workspace
+or bound cannot step past its boundary.
 
 ### Git control files
 
@@ -134,7 +144,8 @@ ADR-0051 section 4 applies unchanged: the shared guard runs around the child on 
 
 ### CLI contract
 
-`agentplane run --adapter copilot --copilot-bin ABSOLUTE_PATH`, repeatable next to the other adapters. `serve
+`agentplane run --adapter copilot --copilot-bin ABSOLUTE_PATH --redact-env COPILOT_GITHUB_TOKEN`, repeatable next to the
+other adapters; ADR-0058 makes `--redact-env` mandatory for every set variable in `environment_refs`. `serve
 --copilot-bin` is detection only. One row in `cmd/agentplane/adaptertable.go` yields the flags, validation, remedies and
 the capability row. `copilot` is not in the PATH-only agent CLI table, so its row is `agent_adapter` whether or not a
 binary is configured (`not_configured` without one, as for Codex). No bundled graph template (ADR-0052 rules S3/S7).

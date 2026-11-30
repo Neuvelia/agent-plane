@@ -55,7 +55,8 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   `COPILOT_HOME` or `COPILOT_ALLOW_ALL` (the environment form of
   `--allow-all-tools`). Auth is `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`) through
   `environment_refs` (D2); it is not redacted automatically, so runs pass
-  `--redact-env COPILOT_GITHUB_TOKEN`.
+  `--redact-env COPILOT_GITHUB_TOKEN`; `run` refuses to start without it while
+  the variable is set (ADR-0058).
 - Tool kinds are an allowlist (`allowedTools`): file tools and bookkeeping tools.
   Every other kind (shell, web fetch, MCP, an unknown tool) is denied and counts
   as not run only for an explicit rejection (`success: false` with a rejection
@@ -64,10 +65,14 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   started a tool call is `copilot_permissions`. The permission failure wins over
   the exit status.
 - A workspace holding `.github/agents`, `.github/hooks`, `.copilot`, `.mcp.json`
-  or `.vscode/mcp.json`, or an ancestor directory holding one of these except
-  `.copilot`, fails with `copilot_workspace_config` before the Git baseline and
+  or `.vscode/mcp.json`, or an ancestor directory holding one of these, fails with `copilot_workspace_config` before the Git baseline and
   the child, and again after the run on every exit path (the Git guard keeps
-  precedence). Instruction files are untrusted context, never configuration.
+  precedence). The one exception is `.copilot` in the real user home
+  (`Adapter.UserHome`, from the composition root): the ancestor walk skips the
+  `userLevelConfigFiles` there through `cliproc.UserHome.SkipsAncestorEntry`
+  (owner decision A, ADR-0056); the workspace root is always checked in full.
+  Tests bound the walk with `configBoundary: tempRoot(t)`. Instruction files are
+  untrusted context, never configuration.
 - The result is the last `assistant.message` after the last tool record; it must
   be exactly one JSON object `{summary, artifacts}`. `session.idle` is the
   terminal record; `session.error` marks failure without cancelling the child.

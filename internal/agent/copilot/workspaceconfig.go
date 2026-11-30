@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"agentplane/internal/agent/cliproc"
 )
 
 // workspaceConfigPaths are paths the CLI may read in the workspace that could
@@ -34,38 +36,88 @@ var workspaceConfigPaths = []string{
 // ancestor directory of the workspace, up to the filesystem root, in case the
 // CLI walks up from its working directory.
 // ASSUMED(spike): whether, and how far, the CLI looks in parent directories is
-// unknown, so every ancestor is checked. `.copilot` is left out: in the user's
-// home directory it is the CLI's own user configuration, which the private
-// HOME replaces, and checking it would reject every workspace under HOME.
-var ancestorConfigPaths = []string{
-	".github/agents",
-	".github/hooks",
-	".mcp.json",
-	".vscode/mcp.json",
+// unknown, so every ancestor is checked for every workspace configuration path.
+var ancestorConfigPaths = workspaceConfigPaths
+
+// userLevelConfigFiles are the ancestorConfigPaths the CLI also reads from
+// $HOME: its user-level `~/.copilot` directory (settings, MCP configuration,
+// custom agents). The adapter gives the CLI a private HOME, so in the real home
+// directory it is not read through HOME, and the ancestor walk skips it there
+// and only there (owner decision A, 2026-11-30; ADR-0056 "Workspace
+// configuration"). `.github/agents`, `.github/hooks`, `.mcp.json` and
+// `.vscode/mcp.json` are project-style and are still checked in the home
+// directory.
+// ASSUMED(spike): the CLI reads `<real home>/.copilot` only through HOME (or
+// XDG_CONFIG_HOME, which the private home also replaces), not by another path
+// such as its own ancestor lookup; if it does, this skip lets the directory
+// steer the run.
+var userLevelConfigFiles = []string{".copilot"}
+
+// configWalk bounds the ancestor walk of the configuration check.
+type configWalk struct {
+	// boundary is the last ancestor inspected; empty means the filesystem root.
+	boundary string
+	// home skips the CLI's user-level entries in the real home directory.
+	home cliproc.UserHome
+}
+
+// configWalk is the adapter's walk: its test boundary and the real home.
+func (a Adapter) configWalk() configWalk {
+	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
 }
 
 // checkWorkspaceConfig fails when the workspace, or one of its ancestors, holds
-// a Copilot configuration path that could widen the boundary. An unreadable
-// location fails too: the check must not pass on a guess.
-func checkWorkspaceConfig(root string) error {
-	if err := checkConfigPaths(root, workspaceConfigPaths); err != nil {
+// a Copilot configuration path that could widen the boundary. The workspace
+// root is always checked in full; only the ancestor walk skips user-level
+// entries at the real home. An unreadable location fails too: the check must
+// not pass on a guess.
+func checkWorkspaceConfig(root string, walk configWalk) error {
+	if err := checkConfigPaths(root, workspaceConfigPaths, cliproc.UserHome{}); err != nil {
 		return err
 	}
-	for dir := filepath.Dir(root); ; dir = filepath.Dir(dir) {
-		if err := checkConfigPaths(dir, ancestorConfigPaths); err != nil {
-			return err
-		}
-		if dir == filepath.Dir(dir) {
-			return nil
-		}
-	}
+	return checkAncestors(root, walk)
 }
 
-// checkConfigPaths checks one directory. A path below a regular file (ENOTDIR)
-// cannot hold the entry and counts as absent. The message names the relative
-// path only, never the directory, which may lie outside the workspace.
-func checkConfigPaths(dir string, paths []string) error {
+// checkAncestors walks the ancestors of root up to walk.boundary (inclusive)
+// or the filesystem root. Root and boundary are compared with symlinks
+// resolved, so a symlinked temporary directory cannot step past the boundary.
+func checkAncestors(root string, walk configWalk) error {
+	root, boundary, err := resolveWalk(root, walk.boundary)
+	if err != nil {
+		return fail("workspace_config", "cannot inspect the workspace or its parent directories for Copilot configuration paths", err)
+	}
+	for dir := root; dir != boundary; {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		dir = parent
+		if err := checkConfigPaths(dir, ancestorConfigPaths, walk.home); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resolveWalk resolves symlinks in root and in a non-empty boundary.
+func resolveWalk(root, boundary string) (string, string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil || boundary == "" {
+		return resolvedRoot, "", err
+	}
+	resolvedBoundary, err := filepath.EvalSymlinks(boundary)
+	return resolvedRoot, resolvedBoundary, err
+}
+
+// checkConfigPaths checks one directory, except the entries home skips there.
+// A path below a regular file (ENOTDIR) cannot hold the entry and counts as
+// absent. The message names the relative path only, never the directory, which
+// may lie outside the workspace.
+func checkConfigPaths(dir string, paths []string, home cliproc.UserHome) error {
 	for _, rel := range paths {
+		if home.SkipsAncestorEntry(dir, rel) {
+			continue
+		}
 		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
 		switch {
 		case err == nil:

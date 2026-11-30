@@ -5,8 +5,8 @@
 #   agentplane run FILE --adapter copilot --copilot-bin /absolute/path/to/copilot \
 #     --redact-env COPILOT_GITHUB_TOKEN
 # Authentication is a fine-grained personal access token with only the "Copilot Requests"
-# permission in COPILOT_GITHUB_TOKEN, named in environment_refs (ADR-0056 D2). Its value is not
-# redacted unless --redact-env names it. The gh or keychain login does not work: the adapter
+# permission in COPILOT_GITHUB_TOKEN, named in environment_refs (ADR-0056 D2). It is not redacted
+# automatically, so run refuses to start while it is set unless --redact-env names it (ADR-0058). The gh or keychain login does not work: the adapter
 # runs with a private HOME.
 # HOME, XDG_CONFIG_HOME, XDG_STATE_HOME, COPILOT_HOME and COPILOT_ALLOW_ALL are reserved and must
 # not be listed. The shell tool, the built-in GitHub MCP server and every MCP server are off in v1;

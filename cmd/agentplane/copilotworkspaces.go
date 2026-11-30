@@ -23,8 +23,8 @@ func (w copilotWorkspaces) Begin(ctx context.Context, root string) (copilot.Obse
 }
 
 // newCopilotAdapter builds the installed Copilot CLI adapter for binary, with
-// guard as its Git control-file guard. A nil guard fails closed through the
-// embedded claudeWorkspaces.GitGuard.
+// guard as its Git control-file guard and the real user home. A nil guard
+// fails closed through the embedded claudeWorkspaces.GitGuard.
 func newCopilotAdapter(binary string, guard gitGuardFactory) copilot.Adapter {
-	return copilot.Adapter{Binary: binary, Workspaces: copilotWorkspaces{claudeWorkspaces{guard: guard}}}
+	return copilot.Adapter{Binary: binary, Workspaces: copilotWorkspaces{claudeWorkspaces{guard: guard}}, UserHome: realUserHome()}
 }
