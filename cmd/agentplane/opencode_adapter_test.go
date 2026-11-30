@@ -161,3 +161,13 @@ func TestServeCapabilityOpenCodeBecomesAnAdapterRowWhenConfigured(t *testing.T) 
 	}
 }
 
+// roadmap: F1.2g-AC3
+// The composition root hands the OpenCode adapter the real user home, in which
+// its configuration walk skips user-level entries (owner decision A).
+func TestOpenCodeAdapterReceivesTheRealUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := newOpenCodeAdapter("/opt/opencode", "a/b", sharedGitGuard).UserHome; got != home {
+		t.Fatalf("UserHome = %q, want %q", got, home)
+	}
+}

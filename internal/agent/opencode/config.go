@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"agentplane/internal/agent/cliproc"
 )
 
 // configDir and configFile locate the adapter's private config file inside
@@ -109,27 +111,92 @@ var workspaceOnlyPaths = []string{".env"}
 // `bin` adds no configuration.
 const installerDir = "bin"
 
+// userLevelConfigFiles are the projectConfigPaths entries the CLI also reads
+// from $HOME: its global `~/.opencode` directory (agents, commands, plugins and
+// config next to the installer's `bin`). The adapter gives the CLI a private
+// HOME, so in the real home directory that entry is not read through HOME, and
+// the ancestor walk skips it there (owner decision A, ADR-0057 "Workspace
+// configuration"). `opencode.json` and `opencode.jsonc` are project-style and
+// are still checked in the home directory. The global `~/.config/opencode`
+// directory is not a projectConfigPaths entry, so the walk never inspects it;
+// the private HOME (and the reserved XDG_* variables) keep the CLI from it.
+// ASSUMED(spike): the CLI reads `~/.opencode` through HOME and not also by
+// another path. Its own upward lookup of `.opencode` directories may reach the
+// real home for a workspace below it; if it does, this skip lets that
+// directory steer the run.
+var userLevelConfigFiles = []string{".opencode"}
+
+// configWalk bounds the ancestor walk of the configuration check.
+type configWalk struct {
+	// boundary is the last ancestor inspected; empty means the filesystem root.
+	boundary string
+	// home skips the CLI's user-level entries in the real home directory.
+	home cliproc.UserHome
+}
+
+// configWalk is the adapter's walk: its test boundary and the real home.
+func (a Adapter) configWalk() configWalk {
+	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
+}
+
 // checkWorkspaceConfig fails when the workspace or one of its ancestor
 // directories holds an OpenCode config path that could widen the private
-// config. An unreadable location fails too: the check must not pass on a guess.
-// A path below a regular file (ENOTDIR) cannot hold the entry and counts as
-// absent.
-func checkWorkspaceConfig(root string) error {
+// config. The workspace root is always checked in full. An unreadable location
+// fails too: the check must not pass on a guess. A path below a regular file
+// (ENOTDIR) cannot hold the entry and counts as absent.
+func checkWorkspaceConfig(root string, walk configWalk) error {
 	for _, rel := range append(append([]string{}, projectConfigPaths...), workspaceOnlyPaths...) {
 		if err := checkConfigPath(root, rel, false); err != nil {
 			return err
 		}
 	}
-	for dir := filepath.Dir(root); ; dir = filepath.Dir(dir) {
-		for _, rel := range projectConfigPaths {
-			if err := checkConfigPath(dir, rel, true); err != nil {
-				return err
-			}
-		}
-		if dir == filepath.Dir(dir) {
+	return checkAncestorConfig(root, walk)
+}
+
+// checkAncestorConfig walks the ancestors of root up to walk.boundary
+// (inclusive) or the filesystem root, skipping user-level entries in the real
+// home. Root and boundary are compared with symlinks resolved, so a symlinked
+// temporary directory cannot step past the boundary.
+func checkAncestorConfig(root string, walk configWalk) error {
+	root, boundary, err := resolveWalk(root, walk.boundary)
+	if err != nil {
+		return fail("config", "cannot inspect the workspace or its parent directories for OpenCode configuration paths", err)
+	}
+	for dir := root; dir != boundary; {
+		parent := filepath.Dir(dir)
+		if parent == dir {
 			return nil
 		}
+		dir = parent
+		if err := checkAncestorDir(dir, walk.home); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// resolveWalk resolves symlinks in root and in a non-empty boundary.
+func resolveWalk(root, boundary string) (string, string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil || boundary == "" {
+		return resolvedRoot, "", err
+	}
+	resolvedBoundary, err := filepath.EvalSymlinks(boundary)
+	return resolvedRoot, resolvedBoundary, err
+}
+
+// checkAncestorDir checks one ancestor for projectConfigPaths, except the
+// entries home skips there.
+func checkAncestorDir(dir string, home cliproc.UserHome) error {
+	for _, rel := range projectConfigPaths {
+		if home.SkipsAncestorEntry(dir, rel) {
+			continue
+		}
+		if err := checkConfigPath(dir, rel, true); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkConfigPath fails when dir holds rel. In an ancestor directory a

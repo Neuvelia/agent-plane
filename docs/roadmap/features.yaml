@@ -1847,6 +1847,7 @@ features:
           - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorProjectEnvStillFails"
           - "internal/agent/gemini/configwalk_test.go::TestNonHomeAncestorUserLevelEnvFails"
           - "internal/agent/gemini/configwalk_test.go::TestWorkspaceRootUserLevelEnvFailsEvenAtHome"
+          - "internal/agent/gemini/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
           - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterReceivesTheRealUserHome"
           - "internal/agent/gemini/adapter_test.go::TestSettingsFileRewriteFailsTheRun"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlFileWritesAreRejected"
@@ -2059,7 +2060,7 @@ features:
         evidence:
           - "internal/agent/opencode/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2g-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with opencode_git; workspace or ancestor OpenCode configuration and a rewritten private config file fail with opencode_config."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with opencode_git; workspace or ancestor OpenCode configuration (except the user-level ~/.opencode in the real home, owner decision A) and a rewritten private config file fail with opencode_config."
         status: met
         evidence:
           - "internal/agent/opencode/adapter_test.go::TestDirtyBaseline"
@@ -2072,6 +2073,12 @@ features:
           - "internal/agent/opencode/guard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
           - "internal/agent/opencode/guard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
           - "internal/agent/opencode/guard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+          - "internal/agent/opencode/configwalk_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/opencode/configwalk_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/opencode/configwalk_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/opencode/configwalk_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/opencode/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/opencode_adapter_test.go::TestOpenCodeAdapterReceivesTheRealUserHome"
       - id: F1.2g-AC4
         text: "Missing CLI, bad workspace, unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter opencode --opencode-bin ABSOLUTE_PATH."
         status: met
@@ -2142,7 +2149,7 @@ features:
     decisions: ["ADR-0057"]
     divergences: []
     tasks: [266]
-    note: "ADR-0057 is proposed: the owner decisions D1-D4 of #266 are unticked and assumed to be the recommended options. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
+    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived

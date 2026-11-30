@@ -6,8 +6,8 @@
 #     --opencode-model anthropic/MODEL_ID --redact-env ANTHROPIC_API_KEY
 # The model is one PROVIDER/MODEL per run, given on the command line (ADR-0057 D2); the
 # graph has no model field. Authentication is the provider key named in environment_refs
-# (ADR-0057 D4), for example ANTHROPIC_API_KEY, OPENAI_API_KEY or XAI_API_KEY; its value is
-# not redacted unless --redact-env names it. `opencode auth login` storage does not work:
+# (ADR-0057 D4), for example ANTHROPIC_API_KEY, OPENAI_API_KEY or XAI_API_KEY. When it is set,
+# run refuses to start unless --redact-env names it (ADR-0058). `opencode auth login` storage does not work:
 # the adapter runs with a private HOME.
 # HOME, OPENCODE_* and XDG_* are reserved by the adapter and must not be listed.
 # Shell, web fetch, subagents, MCP and plugins are off in v1; only file tools are allowed.

@@ -16,8 +16,8 @@ available when this package was written). Every flag, record shape, config key,
 file name and variable name taken from the plan is marked `ASSUMED(spike)` in a
 doc comment. Grep for that marker when the spike
 (`docs/validation/F1.2g-opencode-spike.md`, NOT RUN) runs and remove it only for
-details it confirmed. The owner decisions D1-D4 of issue #266 are assumed to be
-the recommended options and await confirmation (ADR-0057 is proposed).
+details it confirmed. The owner accepted decisions D1-D4 = A of issue #266 on
+2026-11-30 (ADR-0057 accepted); the protocol details stay pending the spike.
 
 ## Find the owner
 
@@ -69,7 +69,11 @@ into a shared package is a follow-up, not part of F1.2g.
   any parent directory up to `/` holding `opencode.json`, `opencode.jsonc` or a
   `.opencode` with anything but the installer's `bin`, fails with
   `opencode_config` before the Git baseline and the child, and again after the run
-  on every exit path (the Git guard keeps precedence, then this check, then the
+  on every exit path. In the real user's home (`Adapter.UserHome`, injected by
+  `cmd/agentplane`) the ancestor walk skips the user-level `.opencode`
+  (`userLevelConfigFiles`, owner decision A, via `cliproc.UserHome`); the
+  workspace root is always checked in full. Tests bound the walk at their
+  symlink-resolved temp root (`configBoundary`, `tempRoot(t)`) (the Git guard keeps precedence, then this check, then the
   config file check). `AGENTS.md` and other instruction files are untrusted
   context. The path list is provisional until the spike.
 - The child environment is only `environment_refs` values plus the private
@@ -77,7 +81,8 @@ into a shared package is a follow-up, not part of F1.2g.
   not name `HOME` or any `OPENCODE_*` or `XDG_*` variable (so
   `OPENCODE_PERMISSION` and `OPENCODE_CONFIG_CONTENT` never reach the child). The
   provider key is named in `environment_refs` (ADR-0057 D4); it is not redacted
-  automatically, so runs pass `--redact-env`. The private HOME is removed after
+  automatically, so runs pass `--redact-env PROVIDER_KEY`, and `run` refuses to
+  start without it when the key is set (ADR-0058). The private HOME is removed after
   the run (a failed removal is always reported).
 - Process tree, cancellation and cleanup are owned by `cliproc.Run` over
   `internal/proctree`. Stderr is discarded by `cliproc` and never surfaces.

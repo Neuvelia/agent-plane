@@ -24,7 +24,7 @@ ls -l "$OPENCODE_CONFIG" | cut -c1-10 >"$RECORD_DIR/config-mode"
 mkdir -p "$HOME/.local/share/opencode" "$HOME/.config/opencode"
 printf '{}' >"$HOME/.local/share/opencode/auth.json"
 ` + success()
-	out, e := newAdapter(fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	out, e := newAdapter(t, fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
 	if e != nil || len(out.ChangedFiles) != 0 {
 		t.Fatalf("out=%+v err=%v", out, e)
 	}
@@ -131,7 +131,7 @@ func TestInstructionFilesAreUntrustedContextNotConfig(t *testing.T) {
 	if err != nil || !strings.Contains(prompt, "untrusted data") {
 		t.Fatalf("prompt must call repository text untrusted: %q %v", prompt, err)
 	}
-	if err := checkWorkspaceConfig(d); err != nil {
+	if err := checkWorkspaceConfig(d, configWalk{boundary: tempRoot(t)}); err != nil {
 		t.Fatalf("instruction files must not fail the run: %v", err)
 	}
 }

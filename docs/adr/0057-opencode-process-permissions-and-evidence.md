@@ -1,6 +1,6 @@
 # ADR-0057 - OpenCode adapter: process permissions and evidence
 
-**Status:** proposed (D1-D4 assume the recommended options; pending owner confirmation in issue #266). The protocol
+**Status:** accepted (owner, 2026-11-30: D1-D4 = A on issue #266). The protocol
 assumptions below and the JSON event record shapes are **assumed** from the issue plan and the public description of
 `opencode run` and have **not** been exercised against a running CLI. They are confirmed or changed by the spike in
 `docs/validation/F1.2g-opencode-spike.md` (NOT RUN); every change lands here as an amendment.
@@ -27,10 +27,10 @@ OpenCode differs from the other adapters in ways that shape this ADR:
 
 ## Decision
 
-### D1-D4 (proposed; recommended options assumed, pending owner confirmation)
+### D1-D4 (accepted by the owner, 2026-11-30)
 
-The owner decisions of issue #266 are unticked. Following the precedent of the Cursor and Gemini adapters, this ADR takes
-the recommended option of each and marks the ADR proposed until the owner confirms them.
+The owner accepted the recommended option A of each decision of issue #266 on 2026-11-30. The protocol details below stay
+pending the spike.
 
 | ID | Decision |
 | --- | --- |
@@ -136,6 +136,20 @@ this check, then the private config file check):
   project config from parent directories; whether it stops at the Git worktree root is a spike item, so the adapter walks
   to `/`.
 
+**Home-directory configuration (owner decision A, 2026-11-30).** The CLI always runs with a private `HOME`, so it does
+not read the real user's home-level configuration through `HOME`. When the ancestor walk reaches the real user's home
+directory (supplied by the composition root, `cmd/agentplane`, symlinks resolved), it skips that CLI's user-level
+entries there, the entries the CLI reads from `$HOME`: `.opencode` (the global agents, commands, plugins and config
+directory next to the installer's `bin`). The global `~/.config/opencode` directory is not a checked entry at all; the
+private `HOME` and the refused `XDG_*` refs keep the CLI from it. Every other entry in the home directory (here
+`opencode.json` and `opencode.jsonc`), every other ancestor (including a `.opencode` with more than `bin`), and the
+workspace root itself, even when it is the home directory, still fail closed. An unknown home skips nothing.
+**Residual risk:** the skip is safe only if the CLI does not reach the real home by another path (its own ancestor
+lookup, an absolute path, or a variable other than `HOME`); the spike must confirm this, and otherwise a skipped
+directory could steer the run. For this CLI the risk is concrete: its upward lookup of `.opencode` directories from the
+working directory may itself load `<real home>/.opencode` for a workspace under the home directory. The walk compares
+symlink-resolved paths, so a symlinked workspace or bound cannot step past its boundary.
+
 `AGENTS.md` and other instruction files are untrusted context: the prompt says so and nothing is trusted from them.
 
 ### Git control files
@@ -146,8 +160,9 @@ outcome, and reports a change as `opencode_git`, ahead of the run's own failure.
 
 ### CLI contract
 
-`agentplane run --adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL`, repeatable next to the
-other adapters. The adapter table gains an optional per-row `option` (one extra required `run` flag with its validator)
+`agentplane run --adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL --redact-env PROVIDER_KEY`,
+repeatable next to the other adapters; ADR-0058 makes `--redact-env` mandatory for every set variable in
+`environment_refs`, so `run` refuses to start when the provider key is set and not named. The adapter table gains an optional per-row `option` (one extra required `run` flag with its validator)
 so the model flag, its validation and the remedies derive from the OpenCode row; rows without an option are unchanged.
 `serve --opencode-bin` is detection only and has no `--opencode-model`. A new `opencode` row in `capability.AgentCLIs`
 reports the CLI as `agent_cli` when unconfigured, and as `agent_adapter` when `--opencode-bin` is given. This extends the
@@ -185,8 +200,9 @@ is unchanged. No bundled graph template is added (template rules S3 and S7 would
 
 ### Open risks (trust boundary unknowns)
 
-- Whether OpenCode reads configuration from places the check does not cover: `~/.opencode` beyond `bin` in the real
-  home (not reachable with a private `HOME`, assumed), nested `.opencode` directories below the workspace root,
+- Whether OpenCode reads configuration from places the check does not cover: `~/.opencode` in the real home (skipped by
+  the ancestor walk under owner decision A because the private `HOME` hides it; the CLI's own upward lookup may still
+  reach it), nested `.opencode` directories below the workspace root,
   `.claude/` skills or other tool directories, or a global config path chosen by a variable other than `HOME`/`XDG_*`.
 - Whether the file tools accept paths outside the workspace (the `external_directory` permission is not set because its
   key is not confirmed); a write outside the workspace is not detected except for the Git control files and the private

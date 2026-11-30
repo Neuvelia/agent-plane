@@ -34,7 +34,7 @@ func TestDetectProbesRunInAPrivateHome(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(previous) })
 
-	report, err := newAdapter(binary).Detect(context.Background())
+	report, err := newAdapter(t, binary).Detect(context.Background())
 	if err != nil || !report.Available {
 		t.Fatalf("detect=%+v err=%v", report, err)
 	}

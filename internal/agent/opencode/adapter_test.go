@@ -31,6 +31,20 @@ func gitTest(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// tempRoot is the symlink-resolved per-test parent of t.TempDir directories.
+// Every adapter a test builds bounds its configuration walk there, so the walk
+// never inspects the host's real ancestors (a stray /tmp/opencode.json must not
+// fail a test). The walk resolves symlinks too, so a symlinked temp dir cannot
+// escape.
+func tempRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(filepath.Dir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func repo(t *testing.T) string {
 	t.Helper()
 	d := t.TempDir()
@@ -118,8 +132,9 @@ func fake(t *testing.T, body string) string {
 	return p
 }
 
-func newAdapter(binary string) Adapter {
-	return Adapter{Workspaces: testWorkspaces{}, Model: testModel, Binary: binary}
+func newAdapter(t *testing.T, binary string) Adapter {
+	t.Helper()
+	return Adapter{Workspaces: testWorkspaces{}, Model: testModel, Binary: binary, configBoundary: tempRoot(t)}
 }
 
 type collector struct{ got []events.Event }
@@ -170,7 +185,7 @@ func withStdin(t *testing.T, script string) {
 func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 	d := repo(t)
 	body := "printf edited >file.txt\n" + emit(recStart, recReasoning, recText, recReadTU) + editRecords("file.txt") + "printf 'SECRET STDERR' >&2\n" + emit(recResult, recStart, recAnswer, recResult)
-	a := newAdapter(fake(t, body))
+	a := newAdapter(t, fake(t, body))
 	r, e := a.Detect(context.Background())
 	if e != nil || !r.Available || r.Version == nil || *r.Version != fakeVersion || *r.UsageReporting || !*r.Cancellation || !*r.Streaming || !*r.Workspace || !*r.CorrectionFeedback {
 		t.Fatalf("detect=%+v %v", r, e)
@@ -197,7 +212,7 @@ func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 // roadmap: F1.2g-AC2
 func TestReportedPathNotInGitIsNotObserved(t *testing.T) {
 	d := repo(t)
-	a := newAdapter(fake(t, emit(recStart)+editRecords("invented.txt")+editRecords("../escape.txt")+emit(recResult)+success()))
+	a := newAdapter(t, fake(t, emit(recStart)+editRecords("invented.txt")+editRecords("../escape.txt")+emit(recResult)+success()))
 	var c collector
 	out, e := a.ExecuteWithNormalizedProgress(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"}, c.add)
 	if e != nil {
@@ -218,7 +233,7 @@ func TestDirtyBaseline(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, "dirty"), []byte("unchanged"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	out, e := newAdapter(fake(t, "printf edited >file.txt\n"+success())).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"})
+	out, e := newAdapter(t, fake(t, "printf edited >file.txt\n"+success())).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -234,11 +249,11 @@ func TestDirtyBaseline(t *testing.T) {
 // roadmap: F1.2g-AC4
 func TestDetectMissingAndUnsupported(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the OpenCode adapter")
-	r, e := newAdapter(filepath.Join(t.TempDir(), "absent")).Detect(context.Background())
+	r, e := newAdapter(t, filepath.Join(t.TempDir(), "absent")).Detect(context.Background())
 	if e != nil || r.Available {
 		t.Fatalf("absent %+v %v", r, e)
 	}
-	if _, e = newAdapter("relative/opencode").Detect(context.Background()); e == nil {
+	if _, e = newAdapter(t, "relative/opencode").Detect(context.Background()); e == nil {
 		t.Fatal("relative binary accepted")
 	}
 	cases := map[string]string{
@@ -254,7 +269,7 @@ func TestDetectMissingAndUnsupported(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
-			_, err := newAdapter(p).Detect(ctx)
+			_, err := newAdapter(t, p).Detect(ctx)
 			var typed *agent.ExecutionError
 			if !errors.As(err, &typed) {
 				t.Fatalf("unsupported CLI accepted: %v", err)
@@ -272,7 +287,7 @@ func TestMissingFlagIsUnsupportedCapability(t *testing.T) {
 	if err := os.WriteFile(p, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	_, err := newAdapter(p).Detect(context.Background())
+	_, err := newAdapter(t, p).Detect(context.Background())
 	requireKind(t, err, "opencode_unsupported_capability")
 }
 
@@ -303,7 +318,7 @@ func TestBadFinalResultNeverAccepted(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			out, err := newAdapter(fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			out, err := newAdapter(t, fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			var typed *agent.ExecutionError
 			if err == nil || !errors.As(err, &typed) || typed.Kind != "opencode_result" || out.Summary != "" || out.ChangedFiles != nil || out.Artifacts != nil {
 				t.Fatalf("out=%+v err=%v", out, err)
@@ -318,7 +333,7 @@ func TestBadFinalResultNeverAccepted(t *testing.T) {
 func TestFinalMessageIsTheLastStepText(t *testing.T) {
 	half := len(finalMessage) / 2
 	body := emit(recStart, recText, recReadTU, textRecord("working on it"), recResult, recStart, recReadTU, textRecord(finalMessage[:half]), textRecord(finalMessage[half:]), recResult, recStart, recResult)
-	out, err := newAdapter(fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+	out, err := newAdapter(t, fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 	if err != nil || out.Summary != "done" {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
@@ -336,7 +351,7 @@ func TestProcessFailuresAreSafe(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := newAdapter(fake(t, c.body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			_, err := newAdapter(t, fake(t, c.body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			requireKind(t, err, agent.ErrorKind(c.kind))
 		})
 	}
@@ -359,7 +374,7 @@ func TestDeniedToolFailsClosed(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			out, err := newAdapter(fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			out, err := newAdapter(t, fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			requireKind(t, err, "opencode_config")
 			if out.Summary != "" || out.ChangedFiles != nil {
 				t.Fatalf("output accepted: %+v", out)
@@ -372,7 +387,7 @@ func TestDeniedToolFailsClosed(t *testing.T) {
 // projected as a failed command without its text.
 func TestRejectedShellCallIsAFailedCommand(t *testing.T) {
 	var c collector
-	_, err := newAdapter(fake(t, emit(recStart, recShellDenied, recResult)+success())).ExecuteWithNormalizedProgress(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"}, c.add)
+	_, err := newAdapter(t, fake(t, emit(recStart, recShellDenied, recResult)+success())).ExecuteWithNormalizedProgress(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"}, c.add)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +415,7 @@ func TestArgvAndEnvironment(t *testing.T) {
 	script := fake(t, body)
 	withStdin(t, script)
 	task := "quotes ' ; $(touch SHOULD_NOT_EXIST)\nline two"
-	if _, err := newAdapter(script).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: task, EnvironmentRefs: []string{"RECORD_DIR", "EXPLICIT_VALUE", "ANTHROPIC_API_KEY"}, AllowedPaths: []string{"file.txt"}}); err != nil {
+	if _, err := newAdapter(t, script).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: task, EnvironmentRefs: []string{"RECORD_DIR", "EXPLICIT_VALUE", "ANTHROPIC_API_KEY"}, AllowedPaths: []string{"file.txt"}}); err != nil {
 		t.Fatal(err)
 	}
 	argv, _ := os.ReadFile(filepath.Join(records, "argv"))
@@ -484,7 +499,7 @@ func TestModelIsValidatedStrictly(t *testing.T) {
 	}
 	marker := filepath.Join(t.TempDir(), "started")
 	t.Setenv("CHILD_MARKER", marker)
-	a := newAdapter(fake(t, "printf x >\"$CHILD_MARKER\"\n"+success()))
+	a := newAdapter(t, fake(t, "printf x >\"$CHILD_MARKER\"\n"+success()))
 	a.Model = "--share"
 	_, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"CHILD_MARKER"}})
 	requireKind(t, err, "opencode_model")
@@ -500,7 +515,7 @@ func TestCorrectionFeedbackOnStdin(t *testing.T) {
 	script := fake(t, success())
 	withStdin(t, script)
 	in := agent.AgentExecutionInput{Workspace: repo(t), Task: "fix it", EnvironmentRefs: []string{"RECORD_DIR"}, Feedback: &run.CorrectionFeedback{PreviousAttemptID: "attempt-1", IntendedScope: []string{"src/a.go"}}}
-	if _, err := newAdapter(script).Execute(context.Background(), in); err != nil {
+	if _, err := newAdapter(t, script).Execute(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
 	stdin, _ := os.ReadFile(filepath.Join(records, "stdin"))
@@ -513,7 +528,7 @@ func TestCorrectionFeedbackOnStdin(t *testing.T) {
 
 // roadmap: F1.2g-AC4
 func TestBadWorkspaceIsNodeScoped(t *testing.T) {
-	a := newAdapter(fake(t, `exit 99`))
+	a := newAdapter(t, fake(t, `exit 99`))
 	executor := agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"opencode": a}}
 	_, err := executor.ExecuteNode(context.Background(), "work", graph.NodeDefinition{Type: "agent", Config: graph.NodeConfig{"adapter": "opencode", "workspace": t.TempDir(), "task": "edit"}}, nil)
 	var typed *agent.ExecutionError
@@ -549,7 +564,7 @@ func TestCleanupFailureIsReportedAlongsideRunFailure(t *testing.T) {
 	records := t.TempDir()
 	t.Setenv("RECORD_DIR", records)
 	body := "mkdir -p \"$HOME/locked\"\nprintf x >\"$HOME/locked/f\"\nchmod 500 \"$HOME/locked\"\nprintf '%s' \"$HOME\" >\"$RECORD_DIR/home\"\nexit 3\n"
-	_, err := newAdapter(fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	_, err := newAdapter(t, fake(t, body)).Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Join(string(home), "locked"), 0o700)
@@ -581,7 +596,7 @@ func TestModelFailureDoesNotMaskCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	body := emit(recModelError) + "while :; do /bin/sleep 1; done\n"
-	a := newAdapter(fake(t, body))
+	a := newAdapter(t, fake(t, body))
 	_, err := a.Execute(ctx, agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	requireKind(t, err, "opencode_cancelled")
 }

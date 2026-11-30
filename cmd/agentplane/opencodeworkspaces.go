@@ -24,11 +24,11 @@ func (w opencodeWorkspaces) Begin(ctx context.Context, root string) (opencode.Ob
 }
 
 // newOpenCodeAdapter builds the installed OpenCode adapter for binary, a
-// PROVIDER/MODEL name (empty for detection only, which needs no model) and
-// guard as its Git control-file guard. A nil guard fails closed through the
-// embedded claudeWorkspaces.GitGuard.
+// PROVIDER/MODEL name (empty for detection only, which needs no model), guard
+// as its Git control-file guard and the real user home. A nil guard fails
+// closed through the embedded claudeWorkspaces.GitGuard.
 func newOpenCodeAdapter(binary, model string, guard gitGuardFactory) opencode.Adapter {
-	return opencode.Adapter{Binary: binary, Model: model, Workspaces: opencodeWorkspaces{claudeWorkspaces{guard: guard}}}
+	return opencode.Adapter{Binary: binary, Model: model, Workspaces: opencodeWorkspaces{claudeWorkspaces{guard: guard}}, UserHome: realUserHome()}
 }
 
 // opencodeModelOption is the --opencode-model flag of `run` (ADR-0057 D2: one
