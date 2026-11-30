@@ -1740,16 +1740,15 @@ features:
           - "internal/agent/claudecode/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/claudecode/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/claudecode/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
-          - "internal/agent/claudecode/gitguard_test.go::TestIgnoredHooksPathIsGuarded"
-          - "internal/agent/claudecode/gitguard_test.go::TestIgnoredExcludesFileIsGuarded"
           - "internal/gitstate/control_test.go::TestGitControlPathsReadsLocalConfigReferences"
-          - "internal/agent/claudecode/gitguard_test.go::TestCommondirRedirectIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestLinkedWorktreeGitFileRedirectIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestUnknownNewGitFileIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestSymlinkedGitFileTargetEditIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestOtherWorktreeRedirectIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestConfigNamedProgramInIgnoredPathIsGuarded"
-          - "internal/agent/claudecode/gitguard_test.go::TestSymlinkedGitSubdirectoryIsFollowed"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitControlFileWrites"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsALinkedWorktreeToBothGitDirs"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardKeepsMainCheckoutTodoListsDuringLinkedRun"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsASymlinkedHooksDirectory"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardCoversConfigNamedPathsInIgnoredDirectories"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitDirectoryRedirects"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsSymlinkedGitEntries"
+          - "cmd/agentplane/adaptertable_test.go::TestGuardedAdapterRowsRunTheSharedGitGuard"
           - "internal/gitstate/control_test.go::TestGitControlPathsFollowsProgramPathsInConfigValues"
       - id: F1.2b-AC4
         text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."
@@ -1757,6 +1756,7 @@ features:
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestDetectMissingAndUnsupported"
           - "internal/agent/claudecode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/claudecode/adapter_test.go::TestExecuteRejectsRelativeBinary"
           - "cmd/agentplane/claude_adapter_test.go::TestUnregisteredAdapterRemedyNamesItsRegisteringFlags"
       - id: F1.2b-AC5
         text: "Anulowanie z procesem potomnym nie zostawia procesów."
@@ -1775,10 +1775,13 @@ features:
           - "internal/agent/claudecode/adapter_test.go::TestBadFinalResultNeverAccepted"
           - "internal/agent/claudecode/progress_test.go::TestOversizedOptionalRecordIsSkipped"
       - id: F1.2b-AC8
-        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera."
+        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera; run z adapterem odmawia ustawionych environment_refs spoza --redact-env (ADR-0058)."
         status: met
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestArgvAndEnvironment"
+          - "cmd/agentplane/agentenv_test.go::TestCLIAgentEnvironmentRefsRequireRedaction"
+          - "cmd/agentplane/agentenv_test.go::TestCLIRedactedAgentEnvironmentRefsRun"
+          - "cmd/agentplane/agentenv_test.go::TestShippedClaudeGraphsRedactEveryEnvironmentRef"
       - id: F1.2b-AC9
         text: "Pętla korekty przekazuje feedback na stdin."
         status: met
@@ -1795,7 +1798,7 @@ features:
           - "internal/archtest/archtest_test.go::TestClaudeAndCodexAdaptersAreIndependent"
           - "internal/agent/codex/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
           - "internal/agent/cliproc/run_unix_test.go::TestRunCancellationTerminatesTree"
-        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania."
+        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania. Wyjątek (ADR-0058, accepted 2026-11-30): run --adapter codex wymaga teraz --redact-env dla ustawionych environment_refs (np. HOME, PATH); wykonanie Codex bez zmian."
     out_of_scope:
       - "Uruchamianie agentów z desktopu (F2.14)."
       - "Usage/cost jako dane (F3.10); v1 zwraca Usage nil."
@@ -1805,7 +1808,7 @@ features:
       - "Windows, fail closed jak Codex (razem z F3.4a)."
       - "Wspólne SDK adapterów (F6.5)."
       - "Bash i sandbox Claude Code: późniejsza poprawka ADR-0051 po spike'u."
-    decisions: ["ADR-0051", "ADR-0052"]
+    decisions: ["ADR-0051", "ADR-0052", "ADR-0058"]
     divergences: []
     tasks: [202]
     note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
@@ -1832,13 +1835,19 @@ features:
         evidence:
           - "internal/agent/gemini/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2c-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path fails with gemini_workspace_config, also when one appears during the run; a rewritten private settings file fails with gemini_permissions."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path, or an ancestor directory with a .env or .gemini/.env, fails with gemini_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .gemini/.env is skipped, owner decision A, ADR-0054); a rewritten private settings file fails with gemini_permissions."
         status: met
         evidence:
           - "internal/agent/gemini/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/gemini/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
           - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/gemini/adapter_test.go::TestAncestorEnvFilesFailClosed"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorUserLevelEnvIsSkipped"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorProjectEnvStillFails"
+          - "internal/agent/gemini/configwalk_test.go::TestNonHomeAncestorUserLevelEnvFails"
+          - "internal/agent/gemini/configwalk_test.go::TestWorkspaceRootUserLevelEnvFailsEvenAtHome"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterReceivesTheRealUserHome"
           - "internal/agent/gemini/adapter_test.go::TestSettingsFileRewriteFailsTheRun"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/gemini/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
@@ -1865,7 +1874,10 @@ features:
         evidence:
           - "internal/agent/gemini/progress_test.go::TestPrivateRecordsNeverProjected"
           - "internal/agent/gemini/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/gemini/progress_test.go::TestUnknownToolIsDeniedUnlessRejected"
+          - "internal/agent/gemini/progress_test.go::TestOversizedRecordsThatMayHideAToolCallFailClosed"
           - "internal/agent/gemini/progress_test.go::TestDeniedToolWithoutResultIsAPermissionsFailure"
+          - "internal/agent/gemini/adapter_test.go::TestUnknownToolFailsTheRunWithoutOutput"
       - id: F1.2c-AC7
         text: "An oversized optional record is skipped; a missing, malformed or oversized result gives gemini_result and no accepted outputs."
         status: met
@@ -1891,7 +1903,7 @@ features:
         status: met
         evidence:
           - "internal/archtest/archtest_test.go::TestGeminiAdapterIsIndependent"
-          - "cmd/agentplane/adaptertable_test.go::TestTableRowRegistersASecondAdapter"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterRegistersNextToTheOthers"
           - "cmd/agentplane/gemini_example_test.go::TestGeminiExampleOnlyReportsItsPlaceholderWorkspace"
         note: "scripts/check.sh (gofmt, go vet, go test, roadmapcheck) and go test -race ./... passed on Linux (WSL) 2026-11-30; golangci-lint reports nothing in the new files. Verified against the fake CLI only."
       - id: F1.2c-AC12
@@ -1935,12 +1947,21 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace with .cursor/cli.json or .cursor/mcp.json fails with cursor_workspace_config."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json and .cursor/hooks.json are skipped (owner decision A, ADR-0053)."
         status: met
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
+          - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigFailsClosed"
+          - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigStopsTheChild"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/cursor/permissions_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/cursor/permissions_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/cliproc/userhome_test.go::TestUserHomeSkipsOnlyItsEntriesAtTheHomeDirectory"
+          - "cmd/agentplane/cursor_adapter_test.go::TestCursorAdapterReceivesTheRealUserHome"
           - "internal/agent/cursor/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/cursor/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
           - "internal/agent/cursor/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
@@ -1966,6 +1987,10 @@ features:
         evidence:
           - "internal/agent/cursor/progress_test.go::TestPrivateRecordsNeverProjected"
           - "internal/agent/cursor/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/cursor/progress_test.go::TestDroppedDeniedStartRecordsFailClosed"
+          - "internal/agent/cursor/progress_test.go::TestUnfinishedDeniedCallFailsClosed"
+          - "internal/agent/cursor/progress_test.go::TestUnfinishedShellCallThroughAdapterAcceptsNothing"
+          - "internal/agent/cursor/progress_test.go::TestUnknownToolKindIsDenied"
       - id: F1.2d-AC7
         text: "An oversized optional record is skipped; a missing, malformed or oversized result gives cursor_result and no accepted outputs."
         status: met
@@ -1988,11 +2013,11 @@ features:
         note: "Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md."
       - id: F1.2d-AC11
         text: "Shell, Codex and Claude behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
-        status: open
+        status: met
         evidence:
           - "internal/archtest/archtest_test.go::TestCursorAdapterIsIndependent"
           - "cmd/agentplane/adaptertable_test.go::TestTableRowRegistersASecondAdapter"
-        note: "go test -race ./internal/... ./cmd/agentplane passed on Linux (WSL) 2026-11-30 (internal/adapter/yamlgraph/edit timed out once under load and passed on its own rerun); make check itself was not run in full, so this criterion stays open."
+        note: "go test -race ./... and make check (including the existing Shell, Codex and Claude Code tests) both passed in full on Linux on 2026-11-30 after the review fixes of #268; the shared base branches may still change, so rerun them after merging the base."
       - id: F1.2d-AC12
         text: "With no usage report from the CLI, Usage is nil (not 0)."
         status: met
@@ -2010,7 +2035,7 @@ features:
     decisions: ["ADR-0053"]
     divergences: []
     tasks: [263]
-    note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+    note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC11 is met by the full go test -race ./... and make check runs; AC10 (real-CLI smoke) stays open."
   - id: F1.2g
     name: "OpenCode adapter"
     kind: derived

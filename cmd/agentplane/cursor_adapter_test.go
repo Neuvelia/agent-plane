@@ -63,7 +63,7 @@ func TestCursorAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/agent"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -106,13 +106,13 @@ func TestCLIMissingCursorBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 
 // roadmap: F1.2d-AC4
 func TestCursorRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("cursor-agent"); !strings.Contains(got, "--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().cliRemedy("cursor-agent"); !strings.Contains(got, "--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := registeredAgentRemedy("cursor-agent"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--cursor-agent-bin") {
+	if got := installedAdapters().registeredRemedy("cursor-agent"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--cursor-agent-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := serveAgentRemedy("cursor-agent"); !strings.Contains(got, "agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("cursor-agent"); !strings.Contains(got, "agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
@@ -126,7 +126,7 @@ func TestServeRejectsARelativeCursorBinBeforeAnnouncing(t *testing.T) {
 }
 
 func TestServeCapabilityCursorBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector(adapterBins{cursorAdapterID: filepath.Join(t.TempDir(), "cursor-agent")}).Detect(context.Background())
+	r := capabilityDetector(adapterBins{cursorAdapterID: filepath.Join(t.TempDir(), "cursor-agent")}, installedAdapters()).Detect(context.Background())
 	var rows []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "cursor-agent" {
@@ -137,5 +137,16 @@ func TestServeCapabilityCursorBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 	want := map[bool]capability.Status{true: capability.StatusMissing, false: capability.StatusUnsupportedPlatform}[posix]
 	if len(rows) != 1 || rows[0].Kind != "agent_adapter" || rows[0].Status != want {
 		t.Fatalf("cursor-agent rows %+v", rows)
+	}
+}
+
+// roadmap: F1.2d-AC3
+// The composition root hands the Cursor adapter the real user home, in which
+// its workspace-configuration walk skips user-level entries (owner decision A).
+func TestCursorAdapterReceivesTheRealUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := newCursorAdapter("/opt/cursor-agent", sharedGitGuard).UserHome; got != home {
+		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
 }

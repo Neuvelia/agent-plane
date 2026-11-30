@@ -32,14 +32,20 @@ var pathKeys = []string{"file_path", "absolute_path"}
 // shellTool is the command-running tool, projected as a command.
 const shellTool = "run_shell_command"
 
-// deniedTools are the tool names the private settings exclude. A call of one
-// that did not end in an explicit rejection means a denied tool ran or the
-// settings were not honoured, which is gemini_permissions. A call that never
-// received a result counts the same, because nothing shows it did not run.
-// ASSUMED(spike): these are the built-in names, and an MCP tool is named with a
-// `mcp_` prefix or a `server__tool` form. Other command-running tools are not
-// detected.
-var deniedTools = map[string]bool{shellTool: true, "web_fetch": true, "google_web_search": true, "save_memory": true}
+// allowedSet holds the tool names the private settings allow (allowedTools).
+// Every other name is denied: the check fails closed, so a tool the settings
+// were assumed to hide (a renamed built-in, an MCP or extension tool, a name
+// this package has never seen) cannot run unnoticed. A call of a denied tool
+// that did not end in an explicit rejection means the settings were not
+// honoured, which is gemini_permissions. A call that never received a result
+// counts the same, because nothing shows it did not run.
+var allowedSet = func() map[string]bool {
+	set := make(map[string]bool, len(allowedTools))
+	for _, name := range allowedTools {
+		set[name] = true
+	}
+	return set
+}()
 
 // rejectedErrorTypes are the tool_result error types that show a call was
 // refused before it ran.
@@ -94,7 +100,15 @@ func (m *message) reset() { *m = message{text: m.text[:0]} }
 // A record larger than maxRecord is skipped without being buffered. A skipped
 // record cannot be the result, so an oversized `result` leaves no result and
 // fails closed in finish; an oversized record after a valid result is rejected
-// as ambiguous, as is an unparseable or duplicate-key record. A record skipped
+// as ambiguous, as is an unparseable or duplicate-key record. A skipped record
+// could also have been a tool_use of a denied tool whose result was skipped too
+// or never sent, so finish accepts a result only when every oversized record
+// can be the tool_result of a distinct tracked call that is still open
+// (oversized <= open calls); otherwise the run fails with gemini_permissions.
+// That fails a legitimate run with, for example, an oversized write_file call
+// or an oversized assistant chunk between tool calls (fail closed). An
+// unparseable record is not counted: a non-JSON line is more likely CLI noise,
+// and a tool_use the CLI sent unparseable is a residual gap (spec, ADR-0054). A record skipped
 // in the middle of an assistant message makes that message unusable as the
 // result; a record skipped between messages (typically a huge tool_result)
 // cannot be told apart from one that started a message and is not tracked.
@@ -108,6 +122,7 @@ type progress struct {
 	flushed    bool
 	dropped    bool // a record that may have been a tool_use was dropped
 	deferred   bool // a denied call was pending when the run was cancelled
+	oversized  int  // records skipped for size before the result
 	tools      map[string]toolUse
 	final      message
 	result     *agent.AgentExecutionOutput
@@ -139,6 +154,9 @@ func (p *progress) accumulate(line []byte) {
 	if !p.draining && len(p.pending)+len(line) > maxRecord {
 		p.pending = p.pending[:0]
 		p.draining = true
+		if p.result == nil {
+			p.oversized++
+		}
 		p.skipped("oversized record after the final result is ambiguous")
 	}
 	if !p.draining {
@@ -215,6 +233,9 @@ func (p *progress) finish() error {
 	p.flush(false)
 	if p.err == nil && p.deferred {
 		p.reject(fail("permissions", "a tool denied by the private settings file has no explicit rejection; details withheld", nil))
+	}
+	if p.err == nil && p.result != nil && p.oversized > len(p.tools) {
+		p.reject(fail("permissions", "an oversized record could have hidden a tool call outside the private settings; details withheld", nil))
 	}
 	switch {
 	case p.err != nil:
@@ -395,9 +416,10 @@ func (p *progress) toolFinished(record map[string]json.RawMessage) {
 	}
 }
 
-// isDenied reports whether a tool name is one the private settings exclude.
+// isDenied reports whether a tool name is outside the private settings'
+// allowlist. An empty or malformed name is denied too.
 func isDenied(name string) bool {
-	return deniedTools[name] || strings.HasPrefix(name, "mcp_") || strings.Contains(name, "__")
+	return !allowedSet[name]
 }
 
 // callRejected reports whether a tool_result is an explicit rejection, the only

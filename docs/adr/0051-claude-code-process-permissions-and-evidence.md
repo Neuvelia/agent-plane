@@ -118,7 +118,13 @@ Consequences recorded as decisions:
    (bubblewrap on Linux) is available, enabled through `--settings`, and **fails closed** when unavailable.
 3. Never `bypassPermissions` or any `--dangerously-*` flag; the tests assert their absence from argv.
 4. **Git control files.** This is an invariant of **every** adapter whose agent has file-write tools, not only
-   `claude` (amended 2026-11-30, issue #261). This is a policy, not a mechanically enforced rule: no test or archtest checks that a new adapter runs the guard, so reviewers must. Each such adapter **must** run the guard below around its child and report
+   `claude` (amended 2026-11-30, issue #261; the owner accepted decisions D1=A (shared guard in
+   `internal/gitstate`) and D2=A (shared private directory in `internal/agent/cliproc`) on 2026-11-30). It is enforced
+   at the composition root: each row of the adapter table (`cmd/agentplane/adaptertable.go`) builds its adapter
+   with the shared guard, and `TestGuardedAdapterRowsRunTheSharedGitGuard` fails for any row whose adapter does
+   not call that guard before its process starts, unless the row states in `unguarded` why it does not (today only
+   `codex`, which runs in its own `workspace-write` OS sandbox, ADR-0010). The test cannot prove that `Verify` runs
+   after the child; the adapter's own tests must. Each such adapter **must** run the guard below around its child and report
    a failure under its own diagnostic code (`claude_git`, later `gemini_git`, ...). The guard lives in
    `internal/gitstate` (`Guard`, `NewGuard`, `Verify`) and knows no adapter ID; the composition root hands it to
    the adapter through the adapter's workspace port (`agent.GitGuard`), so the adapter imports no other adapter.
@@ -137,8 +143,15 @@ Consequences recorded as decisions:
      directory; the index, `sharedindex.*`, `index.stash.*`, `packed-refs`, `shallow`, lock files, file-monitor
      cookies and the state files of a commit, merge, cherry-pick, revert, fetch or gc at any depth.
      `objects/info/alternates` stays guarded. When the workspace is a linked worktree, the main checkout's own
-     state in the shared directory (`HEAD`, `config.worktree`, `rebase-*`, `sequencer`, `BISECT_*`,
-     `info/sparse-checkout`) is skipped too, so the user can keep working there;
+     state in the shared directory (`HEAD`, `BISECT_*`, `info/sparse-checkout`, and the contents of
+     `rebase-merge/`, `rebase-apply/` and `sequencer/`) is skipped too, so the user can keep working there.
+     Guarded even then (amended 2026-11-30 after review of PR #233): the main checkout's `config.worktree`
+     (config, so it can name a hook or program) and the todo lists `rebase-merge/git-rebase-todo` and
+     `sequencer/todo` (an `exec` line runs at the user's next `--continue`); a symlinked `rebase-merge`,
+     `rebase-apply` or `sequencer` is guarded as an entry and followed. `rebase-apply/` holds patches and
+     options only (its backend takes no `exec`). Consequence: a user who runs an interactive rebase or a
+     multi-commit cherry-pick in the main checkout while a linked node runs fails that node with
+     `claude_git` (a false failure, preferred to a bypass);
    - `commondir`, `gitdir` and `config.worktree` of every other linked worktree complete before and after the
      run (worktrees the engine adds or removes meanwhile are ignored);
    - hooks directories and files named by `core.hooksPath`, `core.excludesFile`, `core.attributesFile`,
@@ -163,6 +176,9 @@ Consequences recorded as decisions:
    - A hook or config-named program may itself run code from an ignored workspace path that the guard does not
      name, such as `node_modules/.bin/*` called by Husky or lint-staged, or a pre-commit framework environment.
      Rewriting that code is not detected.
+   - A submodule's linked worktrees (`modules/<sub>/worktrees/`) are skipped as data and, unlike the
+     workspace's own other worktrees, their `commondir`, `gitdir` and `config.worktree` are not fingerprinted.
+     A redirect planted there affects a command run in that submodule worktree, not the workspace.
    - `rr-cache/` is skipped (the user's own merges write it). A planted rerere resolution is applied at the
      user's next conflicting merge when `rerere.enabled` is set; it injects content, not code.
    - A new directory whose own `.gitignore` ignores it (`x/.gitignore` = `*`) is invisible to the Git-derived
@@ -229,8 +245,9 @@ Cons:
   template with `adapter: claude`), shown in the desktop picker. Template rules S3 and S7 were amended for it by
   ADR-0052 (owner decision 2026-11-29). `docs/examples/claude-agent.yaml` stays as the minimal example the graph
   spec links to; `TestClaudeTemplateRunsAfterFillingTheWorkspace` runs the filled template against the fake CLI.
-- The desktop keys `cap.meaning.claude.notConfigured` and `foundOnPath` are unreachable from `serve` (without
-  `--claude-bin` the row stays `agent_cli`); they are dead until the desktop can configure adapters (F2.14).
+- Without `--claude-bin` `serve` reports `claude` as an `agent_cli` row, never as a not-configured adapter, so the
+  desktop has no `cap.meaning.claude.notConfigured`/`foundOnPath` copy (removed 2026-11-30 as unreachable); F2.14
+  adds it if the desktop learns to configure adapters.
 
 ### Negative / trade-offs
 

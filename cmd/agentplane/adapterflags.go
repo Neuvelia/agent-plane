@@ -10,19 +10,23 @@ import (
 )
 
 // adapterFlags holds the explicit Agent adapter choice of `run`: a repeatable
-// --adapter and one absolute binary flag per row of adapterTable (D7), plus
-// the extra option flag of a row that has one (ADR-0057 D2).
+// --adapter and one absolute binary flag per row of its adapter table (D7),
+// plus the extra option flag of a row that has one (ADR-0057 D2).
 type adapterFlags struct {
 	ids     inputFlags
 	bins    adapterBins
 	options map[agent.AdapterID]string
+	table   adapterTable
 }
 
-func (a *adapterFlags) register(fs *flag.FlagSet) {
-	fs.Var(&a.ids, "adapter", "explicit installed adapter ("+adapterIDs()+"); repeatable")
+// register adds the flags of every row of table; validate, adapters and
+// remedy then use the same table.
+func (a *adapterFlags) register(fs *flag.FlagSet, table adapterTable) {
+	a.table = table
+	fs.Var(&a.ids, "adapter", "explicit installed adapter ("+table.ids()+"); repeatable")
 	a.bins = adapterBins{}
 	a.options = map[agent.AdapterID]string{}
-	for _, row := range adapterTable {
+	for _, row := range table {
 		id := row.id
 		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path", func(value string) error {
 			a.bins[id] = value
@@ -51,15 +55,15 @@ func (a *adapterFlags) selected(id agent.AdapterID) bool {
 func (a *adapterFlags) validate() error {
 	seen := map[string]bool{}
 	for _, value := range a.ids {
-		if _, known := adapterRowFor(agent.AdapterID(value)); !known {
-			return errors.New("--adapter must be " + adapterChoices())
+		if _, known := a.table.row(agent.AdapterID(value)); !known {
+			return errors.New("--adapter must be " + a.table.choices())
 		}
 		if seen[value] {
 			return fmt.Errorf("--adapter %s was given more than once", value)
 		}
 		seen[value] = true
 	}
-	for _, row := range adapterTable {
+	for _, row := range a.table {
 		if err := a.validateBinary(row.id, row.binFlag(), a.bins[row.id]); err != nil {
 			return err
 		}
@@ -107,13 +111,9 @@ func (a *adapterFlags) adapters() map[agent.AdapterID]agent.AgentAdapter {
 		return nil
 	}
 	adapters := map[agent.AdapterID]agent.AgentAdapter{}
-	for _, row := range adapterTable {
-		switch {
-		case !a.selected(row.id):
-		case row.option != nil:
-			adapters[row.id] = row.option.build(a.bins[row.id], a.options[row.id])
-		default:
-			adapters[row.id] = row.build(a.bins[row.id])
+	for _, row := range a.table {
+		if a.selected(row.id) {
+			adapters[row.id] = row.runAdapter(a.bins[row.id], a.options[row.id])
 		}
 	}
 	return adapters
@@ -124,7 +124,7 @@ func (a *adapterFlags) adapters() map[agent.AdapterID]agent.AgentAdapter {
 // register it (an Agent graph may mix adapters).
 func (a *adapterFlags) remedy(id agent.AdapterID) string {
 	if a.selected(id) {
-		return registeredAgentRemedy(id)
+		return a.table.registeredRemedy(id)
 	}
-	return cliAgentRemedy(id)
+	return a.table.cliRemedy(id)
 }

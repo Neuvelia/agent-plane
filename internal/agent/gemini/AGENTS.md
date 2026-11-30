@@ -55,15 +55,23 @@ is a different product and out of scope (ADR-0054 D2).
   written 0400 and compared byte for byte after the run on every exit path; a
   difference is `gemini_permissions`. That is the only protection the adapter can
   add (the CLI's file tools are assumed to be confined to the workspace).
-- A denied tool (`run_shell_command`, `web_fetch`, `google_web_search`,
-  `save_memory`, an MCP tool named `mcp_*` or `*__*`) counts as not run only for
+- Every tool name outside the settings allowlist (`allowedTools`) is denied, so
+  the check fails closed on unknown, renamed, MCP or malformed names. A denied
+  call counts as not run only for
   an explicit rejection (`status: error` with a rejection `error.type`). Any other
   `tool_result`, or a denied call with no result at the end of the stream, is
   `gemini_permissions` (and cancels the child on the first case). The permission
-  failure wins over the exit status.
+  failure wins over the exit status. A run with a valid result also fails with
+  `gemini_permissions` when more oversized records were skipped before it than
+  tool calls are still open: one could have hidden a denied `tool_use`.
 - A workspace holding `.gemini/settings.json`, `.gemini/extensions`,
-  `.gemini/commands`, `.gemini/policies`, `.gemini/.env` or `.env` fails with
-  `gemini_workspace_config` before the Git baseline and the child, and again after
+  `.gemini/commands`, `.gemini/policies`, `.gemini/agents`, `.gemini/skills`,
+  `.gemini/.env` or `.env`, or an ancestor directory (up to `/`; every test bounds
+  the walk with the unexported `configBoundary`, set to `tempRoot(t)`, and the walk
+  compares symlink-resolved paths) holding `.gemini/.env` or `.env`, except the
+  user-level `.gemini/.env` in the real user home (`Adapter.UserHome`, set by the
+  composition root; skipped through `cliproc.UserHome`, owner decision A, ADR-0054),
+  fails with `gemini_workspace_config` before the Git baseline and the child, and again after
   the run on every exit path (the Git guard keeps precedence, then this check, then
   the settings check). `GEMINI.md` and other context files are untrusted context,
   never configuration. The path list is provisional until the spike.

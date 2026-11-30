@@ -183,6 +183,7 @@ func (p *progress) assistant(raw json.RawMessage) {
 		switch text(block["type"]) {
 		case "text":
 			if public := text(block["text"]); public != "" {
+				// SourceID is provider text; the runtime rejects one over MaxProgressContent or not UTF-8.
 				p.emit(events.TextDelta, events.TextDeltaPayload{SourceID: text(message["id"]), Text: public})
 			}
 		case "tool_use":

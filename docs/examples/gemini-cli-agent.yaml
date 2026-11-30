@@ -4,8 +4,8 @@
 # repository root, then run
 #   agentplane run FILE --adapter gemini --gemini-bin /absolute/path/to/gemini \
 #     --redact-env GEMINI_API_KEY
-# Authentication is GEMINI_API_KEY, named in environment_refs (ADR-0054 D3). Its value is not
-# redacted unless --redact-env names it. Browser sign-in (Google account or Antigravity) does
+# Authentication is GEMINI_API_KEY, named in environment_refs (ADR-0054 D3). When it is set,
+# run refuses to start unless --redact-env names it (ADR-0058). Browser sign-in (Google account or Antigravity) does
 # not work: the adapter runs with a private HOME.
 # HOME is reserved by the adapter (a private HOME is always supplied) and must not be listed.
 # Shell and MCP are off in v1; only file tools are allowed. A workspace that holds

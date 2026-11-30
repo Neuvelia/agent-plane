@@ -64,7 +64,7 @@ func TestOpenCodeAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "gemini", "--gemini-bin", "/opt/gemini", "--adapter", "opencode", "--opencode-bin", "/opt/opencode", "--opencode-model", "openai/model-x"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -115,16 +115,16 @@ func TestCLIMissingOpenCodeBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 
 // roadmap: F1.2g-AC4
 func TestOpenCodeRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("opencode"); !strings.Contains(got, "--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL") {
+	if got := installedAdapters().cliRemedy("opencode"); !strings.Contains(got, "--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := registeredAgentRemedy("opencode"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--opencode-bin") {
+	if got := installedAdapters().registeredRemedy("opencode"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--opencode-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := serveAgentRemedy("opencode"); !strings.Contains(got, "agentplane run --adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL") {
+	if got := installedAdapters().serveRemedy("opencode"); !strings.Contains(got, "agentplane run --adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL") {
 		t.Fatalf("serve remedy = %q", got)
 	}
-	if got := cliAgentRemedy("gemini"); strings.Contains(got, "model") {
+	if got := installedAdapters().cliRemedy("gemini"); strings.Contains(got, "model") {
 		t.Fatalf("a row without an option gained one: %q", got)
 	}
 }
@@ -147,7 +147,7 @@ func TestServeHasNoOpenCodeModelFlag(t *testing.T) {
 }
 
 func TestServeCapabilityOpenCodeBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector(adapterBins{opencodeAdapterID: filepath.Join(t.TempDir(), "opencode")}).Detect(context.Background())
+	r := capabilityDetector(adapterBins{opencodeAdapterID: filepath.Join(t.TempDir(), "opencode")}, installedAdapters()).Detect(context.Background())
 	var rows []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "opencode" {
@@ -160,3 +160,4 @@ func TestServeCapabilityOpenCodeBecomesAnAdapterRowWhenConfigured(t *testing.T) 
 		t.Fatalf("opencode rows %+v", rows)
 	}
 }
+

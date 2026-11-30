@@ -45,8 +45,8 @@ flag, record shape and variable name taken from the plan is marked
 - The child environment is only `environment_refs` values plus fixed adapter
   constants (telemetry/updater switches, private `HOME`, `CLAUDE_CONFIG_DIR`).
   Refs may not name an adapter-owned variable. Auth is `ANTHROPIC_API_KEY`
-  through `environment_refs` (plan D6); it is not redacted automatically, so
-  runs pass `--redact-env ANTHROPIC_API_KEY`. The private HOME and `--bare` rule
+  through `environment_refs` (plan D6); `run` refuses unless `--redact-env`
+  names it and every other set ref (ADR-0058, `cmd/agentplane/agentenv.go`). The private HOME and `--bare` rule
   out subscription/OAuth sign-in. The private HOME is a fresh temp
   directory verified to be outside the workspace and removed after the run, so
   CLI config writes cannot reach the workspace or Git evidence (plan D5).
@@ -90,7 +90,8 @@ flag, record shape and variable name taken from the plan is marked
   `.git` entry; every file of each Git directory, following symlinked
   directories, except what `internal/gitstate/guardprint.go` skips (data directories directly
   under a Git directory, transient index/state files at any depth and, in a
-  linked worktree, the main checkout's own state in the shared directory),
+  linked worktree, the main checkout's own state in the shared directory
+  except its `config.worktree` and rebase/sequencer todo lists),
   with `objects/info/alternates` kept; other worktrees' `commondir`, `gitdir`
   and `config.worktree` (worktrees being added or removed are ignored); hooks
   directories, files and program paths named in the local config
@@ -98,7 +99,7 @@ flag, record shape and variable name taken from the plan is marked
   regular-file target; a file that vanishes mid-read counts as absent.
   `verify` also resolves the locations again and keeps the process-termination
   record. Over 10 000 files or 64 MiB fails closed. Only add to the skip lists
-  Git data that ordinary commands rewrite and that never runs code; a false
+  Git data that ordinary commands rewrite and that names no code Git runs; a false
   failure there is better than a bypass.
 - `text_delta` is forwarded whole; the runtime redacts and splits it into
   bounded events. Other payloads are validated before they are emitted.
@@ -109,7 +110,7 @@ flag, record shape and variable name taken from the plan is marked
 - Detection, argv/environment, result boundaries, Git evidence, private
   config dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, oversized-record handling: `progress_test.go`.
-- Git control-file guard through this adapter: `gitguard_test.go`; the guard's own internals: `internal/gitstate/guard_test.go`.
+- Git control-file guard through this adapter: `gitguard_test.go`; the guard's bypass and acceptance cases: `internal/gitstate/guard_bypass_test.go` (internals: `guard_test.go`).
 - Owned child cancellation and ordinary-exit cleanup: `process_test.go`.
 - Shared snapshot behavior: `internal/gitstate`; process helpers:
   `internal/agent/cliproc`.

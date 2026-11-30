@@ -1,11 +1,12 @@
-# Minimal Claude Code Agent node (F1.2b). NOT RUN against a real CLI: the protocol is
+# Minimal Claude Code Agent node (F1.2b). NOT RUN against a real CLI: the protocol (every CLI flag) is
 # an unconfirmed assumption (docs/validation/F1.2b-claude-code-spike.md).
 # Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
 # repository root, then run
 #   agentplane run FILE --adapter claude --claude-bin /absolute/path/to/claude \
-#     --redact-env ANTHROPIC_API_KEY
-# Authentication is ANTHROPIC_API_KEY, named in environment_refs (ADR-0051 D6). Its value is
-# not redacted unless --redact-env names it. Subscription/OAuth sign-in does not work: the
+#     --redact-env ANTHROPIC_API_KEY --redact-env PATH
+# Authentication is ANTHROPIC_API_KEY, named in environment_refs (ADR-0051 D6). run refuses an
+# Agent graph unless --redact-env names every set environment_refs variable (ADR-0058), so
+# its value is masked in events and results. Subscription/OAuth sign-in does not work: the
 # adapter runs with a private HOME and --bare.
 # HOME is reserved by the adapter (a private HOME is always supplied) and must not be listed.
 # Bash is disabled in v1; only file tools (Read, Edit, Write, Glob, Grep) are enabled.
