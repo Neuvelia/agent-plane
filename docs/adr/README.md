@@ -97,3 +97,5 @@ F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-c
 F1.2d: [ADR-0053 - Cursor CLI adapter: process permissions and evidence](0053-cursor-cli-process-permissions-and-evidence.md) (accepted 2026-11-30, pending spike).
 
 F1.2c: [ADR-0054 - Gemini CLI adapter: process permissions and evidence](0054-gemini-cli-process-permissions-and-evidence.md) (accepted 2026-11-30, pending spike).
+
+F1.2f: [ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence](0056-copilot-cli-process-permissions-and-evidence.md) (proposed 2026-11-30: D1-D4 assume the recommended options, pending owner confirmation in issue #265; pending spike).

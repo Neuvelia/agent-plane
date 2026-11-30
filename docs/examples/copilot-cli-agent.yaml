@@ -1,0 +1,34 @@
+# Minimal GitHub Copilot CLI Agent node (F1.2f). NOT RUN against a real CLI: the protocol is an
+# unconfirmed assumption (docs/validation/F1.2f-copilot-cli-spike.md).
+# Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
+# repository root, then run
+#   agentplane run FILE --adapter copilot --copilot-bin /absolute/path/to/copilot \
+#     --redact-env COPILOT_GITHUB_TOKEN
+# Authentication is a fine-grained personal access token with only the "Copilot Requests"
+# permission in COPILOT_GITHUB_TOKEN, named in environment_refs (ADR-0056 D2). Its value is not
+# redacted unless --redact-env names it. The gh or keychain login does not work: the adapter
+# runs with a private HOME.
+# HOME, XDG_CONFIG_HOME, XDG_STATE_HOME, COPILOT_HOME and COPILOT_ALLOW_ALL are reserved and must
+# not be listed. The shell tool, the built-in GitHub MCP server and every MCP server are off in v1;
+# only file tools are allowed. A workspace (or a parent directory) holding .github/agents,
+# .github/hooks, .mcp.json or .vscode/mcp.json, or a workspace holding .copilot, fails with
+# copilot_workspace_config.
+schema_version: 0
+id: copilot-cli-agent-example
+inputs: {}
+nodes:
+  edit:
+    type: agent
+    config:
+      adapter: copilot
+      workspace: "__WORKSPACE__"
+      environment_refs: [COPILOT_GITHUB_TOKEN]
+      allowed_paths: [hello.txt]
+      task: >-
+        Write exactly after followed by one newline to hello.txt. Do not modify
+        other files. Finish with the JSON result object.
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+edges: []
+outputs: {}

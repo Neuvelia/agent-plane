@@ -21,7 +21,7 @@ describe('capability rows', () => {
       expect(k, r).toBeDefined()
       for (const c of Object.values(catalogues)) expect(c[k!], r).toBeTruthy()
     }
-    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'shell', 'docker']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
+    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'copilot', 'shell', 'docker']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
   })
 
   it('maps the agent CLI and Codex states the owner decision names', () => {
@@ -37,6 +37,9 @@ describe('capability rows', () => {
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.claude.platform')
     expect(rowText(tool({ id: 'gemini', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.gemini.available' })
     expect(rowText(tool({ id: 'gemini', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.gemini.foundOnPath')
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', name: { key: 'cap.tool.copilot' }, meaning: 'cap.meaning.copilot.available' })
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.copilot.notConfigured')
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.copilot.version')
     expect(rowText(tool({ status: 'missing', reason: 'developer_tools_missing' })).meaning).toBe('cap.meaning.git.devtools')
     expect(rowText(tool({ status: 'available' })).still).toBeUndefined()
   })

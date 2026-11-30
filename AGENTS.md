@@ -43,7 +43,11 @@ fake CLI only, spike and smoke NOT RUN
 adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
 state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2c-gemini-cli-spike.md`,
-`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.3 adds bounded normalized
+`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2f adds an installed GitHub
+Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
+token auth) in the same state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2f-copilot-cli-spike.md`,
+`docs/validation/F1.2f-copilot-cli-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded

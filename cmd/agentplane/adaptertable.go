@@ -9,10 +9,11 @@ import (
 )
 
 const (
-	codexAdapterID  agent.AdapterID = "codex"
-	claudeAdapterID agent.AdapterID = "claude"
-	cursorAdapterID agent.AdapterID = "cursor-agent"
-	geminiAdapterID agent.AdapterID = "gemini"
+	codexAdapterID   agent.AdapterID = "codex"
+	claudeAdapterID  agent.AdapterID = "claude"
+	cursorAdapterID  agent.AdapterID = "cursor-agent"
+	geminiAdapterID  agent.AdapterID = "gemini"
+	copilotAdapterID agent.AdapterID = "copilot"
 )
 
 // adapterRow is the whole composition-root footprint of one installed Agent
@@ -34,6 +35,7 @@ var adapterTable = []adapterRow{
 	{id: claudeAdapterID, display: "Claude Code", build: func(binary string) agent.AgentAdapter { return newClaudeAdapter(binary) }},
 	{id: cursorAdapterID, display: "Cursor CLI", build: func(binary string) agent.AgentAdapter { return newCursorAdapter(binary) }},
 	{id: geminiAdapterID, display: "Gemini CLI", build: func(binary string) agent.AgentAdapter { return newGeminiAdapter(binary) }},
+	{id: copilotAdapterID, display: "GitHub Copilot", build: func(binary string) agent.AgentAdapter { return newCopilotAdapter(binary) }},
 }
 
 // binFlag is the name of the row's binary flag, without the dashes.

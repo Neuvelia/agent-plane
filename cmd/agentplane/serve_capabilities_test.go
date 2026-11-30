@@ -25,6 +25,8 @@ func TestServeRejectsARelativeCodexBinBeforeAnnouncing(t *testing.T) {
 	}
 }
 
+// The copilot adapter is not in the PATH-only agent CLI table, so it reports
+// as an adapter row (not_configured) right after codex (F1.2f).
 func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
 	r := capabilityDetector(nil).Detect(context.Background())
 	if r.Version != 1 || r.Engine.Version != version.String() || r.Engine.OS != goruntime.GOOS || r.Engine.Arch != goruntime.GOARCH {
@@ -34,10 +36,10 @@ func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
 	for i, tool := range r.Tools {
 		ids[i] = tool.ID
 	}
-	if strings.Join(ids, ",") != "git,codex,claude,cursor-agent,gemini,shell,docker" {
+	if strings.Join(ids, ",") != "git,codex,copilot,claude,cursor-agent,gemini,shell,docker" {
 		t.Fatalf("tools %+v", r.Tools)
 	}
-	for _, tool := range r.Tools[2:5] {
+	for _, tool := range r.Tools[3:6] {
 		if tool.Kind != "agent_cli" || (tool.Status != capability.StatusMissing && tool.Status != capability.StatusDetectedNoAdapter) {
 			t.Fatalf("agent CLI row %+v", tool)
 		}
@@ -60,7 +62,7 @@ func TestServeExposesTheCapabilityReport(t *testing.T) {
 		t.Fatalf("GET /capabilities: %d %s", status, body)
 	}
 	var r capability.Report
-	if err := json.Unmarshal([]byte(body), &r); err != nil || len(r.Tools) != 7 || r.Engine.Version != version.String() {
+	if err := json.Unmarshal([]byte(body), &r); err != nil || len(r.Tools) != 8 || r.Engine.Version != version.String() {
 		t.Fatalf("report %s (%v)", body, err)
 	}
 	if status, _ := s.call(t, "POST", "/capabilities/check", ""); status != http.StatusOK {
