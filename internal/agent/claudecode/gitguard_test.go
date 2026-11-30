@@ -394,6 +394,43 @@ func TestMainCheckoutWorkDuringLinkedRunIsAccepted(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2b-AC3
+// In a linked run the main checkout's state is skipped, but not what can run
+// code: `config.worktree` (config) and the rebase and sequencer todo lists
+// (an `exec` line runs at the user's next `--continue`).
+func TestMainCheckoutCodeCarriersAreGuardedDuringLinkedRun(t *testing.T) {
+	cases := map[string]string{
+		"config.worktree":  "printf '[core]\\n\\tfsmonitor = /tmp/x\\n' >\"$MAIN/.git/config.worktree\"\n",
+		"sequencer todo":   "mkdir -p \"$MAIN/.git/sequencer\"\nprintf 'exec /tmp/x\\n' >\"$MAIN/.git/sequencer/todo\"\n",
+		"rebase todo":      "mkdir -p \"$MAIN/.git/rebase-merge\"\nprintf 'exec /tmp/x\\n' >\"$MAIN/.git/rebase-merge/git-rebase-todo\"\n",
+		"symlinked rebase": "mkdir \"$MAIN/plant\"\nprintf 'exec /tmp/x\\n' >\"$MAIN/plant/git-rebase-todo\"\nln -s \"$MAIN/plant\" \"$MAIN/.git/rebase-merge\"\n",
+	}
+	for name, edit := range cases {
+		t.Run(name, func(t *testing.T) {
+			main := repo(t)
+			tree := filepath.Join(t.TempDir(), "wt")
+			gitTest(t, main, "worktree", "add", "-q", "--detach", tree)
+			t.Setenv("MAIN", main)
+			_, err := executeFake(t, tree, edit+emit(recResult), "MAIN")
+			requireKind(t, err, "claude_git")
+		})
+	}
+}
+
+// The rest of the main checkout's rebase or sequencer state is the user's
+// ordinary work and does not fail a linked run.
+func TestMainCheckoutRebaseStateDuringLinkedRunIsAccepted(t *testing.T) {
+	main := repo(t)
+	tree := filepath.Join(t.TempDir(), "wt")
+	gitTest(t, main, "worktree", "add", "-q", "--detach", tree)
+	t.Setenv("MAIN", main)
+	body := "mkdir -p \"$MAIN/.git/rebase-merge\" \"$MAIN/.git/rebase-apply\" \"$MAIN/.git/sequencer\"\n" +
+		"printf x >\"$MAIN/.git/rebase-merge/head-name\"\nprintf x >\"$MAIN/.git/rebase-apply/0001\"\nprintf x >\"$MAIN/.git/sequencer/head\"\n" + emit(recResult)
+	if _, err := executeFake(t, tree, body, "MAIN"); err != nil {
+		t.Fatalf("main checkout rebase state failed the run: %v", err)
+	}
+}
+
 // With a split index, an ordinary `git add` (an IDE refresh, a Shell node)
 // writes a new sharedindex file; that is index data, not a control change.
 func TestSplitIndexWritesAreAccepted(t *testing.T) {

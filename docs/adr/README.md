@@ -92,4 +92,5 @@ Desktop presentation:
 [ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27).
 
 F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike),
-[ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29).
+[ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29),
+[ADR-0058 - Agent environment_refs must be redacted](0058-agent-environment-refs-must-be-redacted.md) (F1.2b; proposed, owner review in PR #233).

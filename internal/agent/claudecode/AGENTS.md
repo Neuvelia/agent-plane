@@ -45,8 +45,8 @@ flag, record shape and variable name taken from the plan is marked
 - The child environment is only `environment_refs` values plus fixed adapter
   constants (telemetry/updater switches, private `HOME`, `CLAUDE_CONFIG_DIR`).
   Refs may not name an adapter-owned variable. Auth is `ANTHROPIC_API_KEY`
-  through `environment_refs` (plan D6); it is not redacted automatically, so
-  runs pass `--redact-env ANTHROPIC_API_KEY`. The private HOME and `--bare` rule
+  through `environment_refs` (plan D6); `run` refuses unless `--redact-env`
+  names it and every other set ref (ADR-0058, `cmd/agentplane/agentenv.go`). The private HOME and `--bare` rule
   out subscription/OAuth sign-in. The private HOME is a fresh temp
   directory verified to be outside the workspace and removed after the run, so
   CLI config writes cannot reach the workspace or Git evidence (plan D5).
@@ -90,7 +90,8 @@ flag, record shape and variable name taken from the plan is marked
   `.git` entry; every file of each Git directory, following symlinked
   directories, except what `internal/gitstate/guardprint.go` skips (data directories directly
   under a Git directory, transient index/state files at any depth and, in a
-  linked worktree, the main checkout's own state in the shared directory),
+  linked worktree, the main checkout's own state in the shared directory
+  except its `config.worktree` and rebase/sequencer todo lists),
   with `objects/info/alternates` kept; other worktrees' `commondir`, `gitdir`
   and `config.worktree` (worktrees being added or removed are ignored); hooks
   directories, files and program paths named in the local config

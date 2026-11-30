@@ -22,8 +22,11 @@ const (
 var errGuardBudget = errors.New("guarded Git files exceed the guard budget")
 
 // What the guard skips. Every entry is Git data that ordinary Git commands,
-// IDEs or the engine rewrite during normal work and that never runs code or
-// hides a file from the evidence. Add to these lists only on that basis.
+// IDEs or the engine rewrite during normal work and that neither names code
+// Git runs nor hides a file from the evidence. The main worktree's state in a
+// linked run (mainWorktreeState, mainStateDirs) is skipped because the user
+// keeps working there; its todo lists, which can, stay guarded. Add to these
+// lists only on that basis.
 var (
 	// dataDirs are skipped directly under a Git directory (the workspace's, or
 	// a submodule's under modules/): objects, refs, reflogs, LFS content, the
@@ -45,7 +48,17 @@ var (
 	// user's main checkout, which they may keep using (a branch switch, a
 	// rebase, a bisect), and it is skipped there; the linked worktree's own
 	// state is its own Git directory, which is guarded in full.
-	mainWorktreeState = map[string]bool{"HEAD": true, "config.worktree": true, "rebase-merge": true, "rebase-apply": true, "sequencer": true, "info/sparse-checkout": true}
+	// `config.worktree` is not skipped: it is config, so it can name a hook or
+	// a program (ADR-0051 §4).
+	mainWorktreeState = map[string]bool{"HEAD": true, "info/sparse-checkout": true}
+	// mainStateDirs hold the main worktree's rebase, am, cherry-pick or revert
+	// in progress. Their state comes and goes with the user's work and is
+	// skipped, except mainStateTodos.
+	mainStateDirs = map[string]bool{"rebase-merge": true, "rebase-apply": true, "sequencer": true}
+	// mainStateTodos are the todo lists in mainStateDirs: an `exec` line runs a
+	// command at the user's next `--continue`, so they stay guarded.
+	// rebase-apply holds patches and options only; its backend takes no `exec`.
+	mainStateTodos = map[string]bool{"rebase-merge/git-rebase-todo": true, "sequencer/todo": true}
 	// alternateFiles redirect object lookup and live under the skipped objects/.
 	alternateFiles = []string{"objects/info/alternates", "objects/info/http-alternates"}
 	// worktreeFiles are what another linked worktree's admin directory holds
@@ -126,6 +139,9 @@ func (w gitDirWalk) visit(path string, entry fs.DirEntry, err error) error {
 		return err
 	}
 	rel = filepath.ToSlash(rel)
+	if w.skipMainState && mainStateDirs[rel] && entry.IsDir() {
+		return nil // descend unrecorded: only the todo lists below are guarded
+	}
 	if w.skipped(path, rel, entry.Name()) {
 		return skipEntry(entry)
 	}
@@ -145,7 +161,18 @@ func (w gitDirWalk) skipped(path, rel, name string) bool {
 	if dataDirs[name] && isGitDir(filepath.Dir(path)) {
 		return true
 	}
-	return w.skipMainState && (mainWorktreeState[rel] || strings.HasPrefix(rel, "BISECT_"))
+	return w.skipMainState && mainStateSkipped(rel)
+}
+
+// mainStateSkipped reports whether rel is main worktree state a linked run
+// skips: HEAD, the sparse-checkout file, bisect state, and everything in a
+// rebase, am or sequencer directory except its todo list.
+func mainStateSkipped(rel string) bool {
+	if mainWorktreeState[rel] || strings.HasPrefix(rel, "BISECT_") {
+		return true
+	}
+	top, _, nested := strings.Cut(rel, "/")
+	return nested && mainStateDirs[top] && !mainStateTodos[rel]
 }
 
 func transientName(name string) bool {

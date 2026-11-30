@@ -177,6 +177,11 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if validation.HasErrors() {
 		return commandError("run", "invalid", "validation", nil, validation.Diagnostics, *jsonMode, stdout, stderr, exitGraph)
 	}
+	if len(adapterChoice.ids) > 0 {
+		if err := requireRedactedAgentEnvironment(def, redactEnv, os.LookupEnv); err != nil {
+			return usageError("run", err, *jsonMode, stdout, stderr)
+		}
+	}
 	values, valueValidation, err := parseInputs(def, inputs)
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
