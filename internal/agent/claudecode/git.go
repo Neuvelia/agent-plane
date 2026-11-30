@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/agent/cliproc"
 )
 
 // Workspaces is the Git workspace evidence port the composition root supplies.
@@ -74,7 +75,7 @@ func workspaceRelative(workspaces Workspaces, root, reported string) (string, bo
 		path = filepath.Join(root, path)
 	}
 	path = filepath.Clean(path)
-	if !within(root, path) {
+	if !cliproc.Within(root, path) {
 		return "", false
 	}
 	rel, err := filepath.Rel(root, path)
