@@ -105,6 +105,3 @@ func privateFailure(err error) error {
 	}
 	return fail("environment", "private home directory failed", err)
 }
-
-// within reports whether path equals root or lies below it, lexically.
-func within(root, path string) bool { return cliproc.Within(root, path) }

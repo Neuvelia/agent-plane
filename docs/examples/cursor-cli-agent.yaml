@@ -5,7 +5,8 @@
 #   agentplane run FILE --adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent \
 #     --redact-env CURSOR_API_KEY
 # The binary path may point at `cursor-agent` or `agent`. Authentication is CURSOR_API_KEY, named
-# in environment_refs (ADR-0053 D5). Its value is not redacted unless --redact-env names it.
+# in environment_refs (ADR-0053 D5). When it is set, run refuses to start
+# unless --redact-env names it (ADR-0058).
 # Browser login does not work: the adapter runs with a private HOME.
 # HOME is reserved by the adapter (a private HOME is always supplied) and must not be listed.
 # Shell and MCP are denied in v1; only file tools (Read, Write) are allowed. A workspace that

@@ -12,6 +12,8 @@ import (
 // return type to this adapter's own port, so no adapter imports another (R2, R7).
 type geminiWorkspaces struct{ claudeWorkspaces }
 
+// Begin records the Git baseline of root through the shared Claude Code
+// implementation and returns it as the Gemini adapter's own Observation port.
 func (w geminiWorkspaces) Begin(ctx context.Context, root string) (gemini.Observation, error) {
 	observation, err := w.claudeWorkspaces.Begin(ctx, root)
 	if err != nil {
@@ -20,7 +22,9 @@ func (w geminiWorkspaces) Begin(ctx context.Context, root string) (gemini.Observ
 	return observation, nil
 }
 
-// newGeminiAdapter builds the installed Gemini CLI adapter for binary.
-func newGeminiAdapter(binary string) gemini.Adapter {
-	return gemini.Adapter{Binary: binary, Workspaces: geminiWorkspaces{}}
+// newGeminiAdapter builds the installed Gemini CLI adapter for binary, with
+// guard as its Git control-file guard and the real user home. A nil guard
+// fails closed through the embedded claudeWorkspaces.GitGuard.
+func newGeminiAdapter(binary string, guard gitGuardFactory) gemini.Adapter {
+	return gemini.Adapter{Binary: binary, Workspaces: geminiWorkspaces{claudeWorkspaces{guard: guard}}, UserHome: realUserHome()}
 }

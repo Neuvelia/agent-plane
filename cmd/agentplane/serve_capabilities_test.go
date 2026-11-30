@@ -28,7 +28,7 @@ func TestServeRejectsARelativeCodexBinBeforeAnnouncing(t *testing.T) {
 // The copilot adapter is not in the PATH-only agent CLI table, so it reports
 // as an adapter row (not_configured) right after codex (F1.2f).
 func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
-	r := capabilityDetector(nil).Detect(context.Background())
+	r := capabilityDetector(nil, installedAdapters()).Detect(context.Background())
 	if r.Version != 1 || r.Engine.Version != version.String() || r.Engine.OS != goruntime.GOOS || r.Engine.Arch != goruntime.GOARCH {
 		t.Fatalf("report header %+v", r)
 	}
@@ -49,7 +49,7 @@ func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
 		t.Fatalf("codex without --codex-bin: %+v", r.Tools[1])
 	}
 	absent := filepath.Join(t.TempDir(), "codex")
-	r = capabilityDetector(adapterBins{codexAdapterID: absent}).Detect(context.Background())
+	r = capabilityDetector(adapterBins{codexAdapterID: absent}, installedAdapters()).Detect(context.Background())
 	if want := map[bool]capability.Status{true: capability.StatusMissing, false: capability.StatusUnsupportedPlatform}[posix]; r.Tools[1].Status != want {
 		t.Fatalf("codex with an absent binary: %+v", r.Tools[1])
 	}

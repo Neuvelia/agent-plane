@@ -63,7 +63,7 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   `Changed` serve the F1.8 Gate: include ignored files so out-of-scope writes
   beneath ignore rules are visible. `Baseline.Head` is diagnostic context;
   the change list comes from snapshot comparison, not a HEAD-only diff.
-- The Git guard knows no adapter: it returns `*GuardError` with a safe message and the adapter reports it under its own diagnostic code. Keep this package free of adapter imports; the composition root passes `Guard` to the adapter as `agent.GitGuard`. Guard internals: `guard_test.go`; behaviour through an adapter: `internal/agent/claudecode/gitguard_test.go`.
+- The Git guard knows no adapter: it returns `*GuardError` with a safe message and the adapter reports it under its own diagnostic code. Keep this package free of adapter imports; the composition root passes `Guard` to the adapter as `agent.GitGuard`. Bypass and acceptance cases against `NewGuard`/`Verify`: `guard_bypass_test.go`; internals: `guard_test.go`; behaviour through an adapter: `internal/agent/claudecode/gitguard_test.go`.
 - `gitstate` returns observations and errors, never a green/red scope
   decision. Runtime owns when the Gate baseline is captured and retains a
   successfully captured baseline across correction attempts; the Gate owns

@@ -65,7 +65,7 @@ func TestCopilotAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/cursor", "--adapter", "gemini", "--gemini-bin", "/opt/gemini", "--adapter", "copilot", "--copilot-bin", "/opt/copilot"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -108,13 +108,13 @@ func TestCLIMissingCopilotBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 
 // roadmap: F1.2f-AC4
 func TestCopilotRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("copilot"); !strings.Contains(got, "--adapter copilot --copilot-bin ABSOLUTE_PATH") || !strings.Contains(got, "GitHub Copilot CLI") {
+	if got := installedAdapters().cliRemedy("copilot"); !strings.Contains(got, "--adapter copilot --copilot-bin ABSOLUTE_PATH") || !strings.Contains(got, "GitHub Copilot CLI") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := registeredAgentRemedy("copilot"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--copilot-bin") {
+	if got := installedAdapters().registeredRemedy("copilot"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--copilot-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := serveAgentRemedy("copilot"); !strings.Contains(got, "agentplane run --adapter copilot --copilot-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("copilot"); !strings.Contains(got, "agentplane run --adapter copilot --copilot-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
@@ -136,7 +136,7 @@ func TestServeCapabilityCopilotIsAnAdapterRow(t *testing.T) {
 		"not configured": {},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := capabilityDetector(bins).Detect(context.Background())
+			r := capabilityDetector(bins, installedAdapters()).Detect(context.Background())
 			var rows []capability.Tool
 			for _, tool := range r.Tools {
 				if tool.ID == "copilot" {

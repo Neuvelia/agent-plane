@@ -7,6 +7,8 @@
 # ANTHROPIC_API_KEY in the environment of agentplane run. Only the name is here.
 # Claude Code runs with file tools only (no shell). The shell node only prints
 # text. Nothing is staged, committed, pushed or sent.
+# NOT VERIFIED: every Claude Code CLI flag the adapter passes is ASSUMED until
+# the F1.2b spike runs (docs/validation/F1.2b-claude-code-spike.md).
 schema_version: 0
 id: fix-issue-claude
 name: Fix an issue with Claude Code

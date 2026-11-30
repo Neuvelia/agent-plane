@@ -110,6 +110,7 @@ func TestGitDirResolutionFailureFailsClosed(t *testing.T) {
 	requireKind(t, err, "cursor_git")
 }
 
+// roadmap: F1.2d-AC3
 // A linked worktree has a .git file; the guard must follow it to the shared Git
 // directory, where the hooks and config live.
 func TestLinkedWorktreeGuardsSharedGitDir(t *testing.T) {
@@ -150,6 +151,7 @@ func (w nilGuardWorkspaces) GitGuard(context.Context, string) (agent.GitGuard, e
 	return nil, nil
 }
 
+// roadmap: F1.2d-AC3
 // A port that yields no guard fails closed before the child starts.
 func TestNilGitGuardFailsClosedBeforeTheChildStarts(t *testing.T) {
 	for _, typed := range []bool{false, true} {
