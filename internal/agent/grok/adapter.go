@@ -42,6 +42,16 @@ type Adapter struct {
 	// Termination tunes how a cancelled process tree is stopped. The zero value
 	// selects proctree's defaults.
 	Termination proctree.Policy
+	// configBoundary is the last ancestor directory the configuration check
+	// inspects; empty means the filesystem root. Only tests set it, so they do
+	// not depend on files above their temp directory.
+	configBoundary string
+	// UserHome is the real user's home directory, supplied by the composition
+	// root. The ancestor walk of the configuration check skips
+	// userLevelConfigFiles in that directory, because the CLI runs with a
+	// private HOME (owner decision A, ADR-0055 "Workspace configuration").
+	// Empty skips nothing.
+	UserHome string
 }
 
 // ID returns the logical adapter identifier used by graphs and the CLI.
@@ -135,7 +145,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	if err := verifyGit(ctx, inv.guard); err != nil {
 		return out, withTerminationOf(err, runErr)
 	}
-	if err := checkWorkspaceConfig(inv.workspace); err != nil {
+	if err := checkWorkspaceConfig(inv.workspace, a.configWalk()); err != nil {
 		return out, withTerminationOf(err, runErr)
 	}
 	// An unterminated last record may still be a rejection (a tool outside the
@@ -172,7 +182,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	if err = checkWorkspaceConfig(workspace); err != nil {
+	if err = checkWorkspaceConfig(workspace, a.configWalk()); err != nil {
 		return inv, err
 	}
 	observed, err := a.begin(ctx, workspace)

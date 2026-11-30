@@ -139,3 +139,14 @@ func TestServeCapabilityGrokBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 		t.Fatalf("grok rows %+v", rows)
 	}
 }
+
+// roadmap: F1.2e-AC3
+// The composition root hands the Grok adapter the real user home, in which
+// its configuration walk skips user-level entries (owner decision A).
+func TestGrokAdapterReceivesTheRealUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := newGrokAdapter("/opt/grok", sharedGitGuard).UserHome; got != home {
+		t.Fatalf("UserHome = %q, want %q", got, home)
+	}
+}

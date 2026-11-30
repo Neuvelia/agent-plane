@@ -4,8 +4,8 @@
 # repository root, then run
 #   agentplane run FILE --adapter grok --grok-bin /absolute/path/to/grok \
 #     --redact-env XAI_API_KEY
-# Authentication is XAI_API_KEY, named in environment_refs (ADR-0055 D3). Its value is not
-# redacted unless --redact-env names it. Subscription (SuperGrok / X Premium+) sign-in does not
+# Authentication is XAI_API_KEY, named in environment_refs (ADR-0055 D3). When it is set,
+# run refuses to start unless --redact-env names it (ADR-0058). Subscription (SuperGrok / X Premium+) sign-in does not
 # work: the adapter runs with a private HOME.
 # HOME, GROK_HOME and GROK_CONFIG_DIR are reserved by the adapter and must not be listed.
 # Only file tools (Read, Edit, Write, Glob, Grep) are allowed; any other tool fails the run with

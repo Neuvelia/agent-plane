@@ -44,7 +44,7 @@ adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
 state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2c-gemini-cli-spike.md`,
 `docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
-adapter (ADR-0055, proposed: owner decisions assumed; file tools only, sandbox
+adapter (ADR-0055, accepted; file tools only, sandbox
 workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
 and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
 `docs/validation/F1.2e-grok-build-smoke.md`). F1.3 adds bounded normalized

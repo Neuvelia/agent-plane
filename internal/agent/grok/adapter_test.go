@@ -154,7 +154,7 @@ func withStdin(t *testing.T, script string) {
 // roadmap: F1.2e-AC12
 func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 	d := repo(t)
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recInit, recThink, recText, recReadTU, recReadTR)+editRecords("tu_edit", "file.txt")+"printf 'SECRET STDERR' >&2\n"+emit(recResult))}
+	a := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recInit, recThink, recText, recReadTU, recReadTR)+editRecords("tu_edit", "file.txt")+"printf 'SECRET STDERR' >&2\n"+emit(recResult))}
 	r, e := a.Detect(context.Background())
 	if e != nil || !r.Available || r.Version == nil || *r.Version != fakeVersion || *r.UsageReporting || !*r.Cancellation || !*r.Streaming || !*r.Workspace || !*r.CorrectionFeedback {
 		t.Fatalf("detect=%+v %v", r, e)
@@ -181,7 +181,7 @@ func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 // roadmap: F1.2e-AC2
 func TestReportedPathNotInGitIsNotObserved(t *testing.T) {
 	d := repo(t)
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit)+editRecords("a", "invented.txt")+editRecords("b", "../escape.txt")+emit(recResult))}
+	a := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit)+editRecords("a", "invented.txt")+editRecords("b", "../escape.txt")+emit(recResult))}
 	var c collector
 	out, e := a.ExecuteWithNormalizedProgress(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"}, c.add)
 	if e != nil {
@@ -202,7 +202,7 @@ func TestDirtyBaseline(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, "dirty"), []byte("unchanged"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recResult))}
+	a := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recResult))}
 	out, e := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t"})
 	if e != nil {
 		t.Fatal(e)
@@ -222,7 +222,7 @@ mkdir -p "$HOME/.grok"
 printf '{}' >"$HOME/.grok/settings.json"
 printf '{}' >"$HOME/.grok-state.json"
 ` + emit(recResult)
-	out, e := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	out, e := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
 	if e != nil || len(out.ChangedFiles) != 0 {
 		t.Fatalf("out=%+v err=%v", out, e)
 	}
@@ -243,11 +243,11 @@ printf '{}' >"$HOME/.grok-state.json"
 // roadmap: F1.2e-AC4
 func TestDetectMissingAndUnsupported(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the Grok Build adapter")
-	r, e := Adapter{Workspaces: testWorkspaces{}, Binary: filepath.Join(t.TempDir(), "absent")}.Detect(context.Background())
+	r, e := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: filepath.Join(t.TempDir(), "absent")}.Detect(context.Background())
 	if e != nil || r.Available {
 		t.Fatalf("absent %+v %v", r, e)
 	}
-	if _, e = (Adapter{Workspaces: testWorkspaces{}, Binary: "relative/grok"}).Detect(context.Background()); e == nil {
+	if _, e = (Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: "relative/grok"}).Detect(context.Background()); e == nil {
 		t.Fatal("relative binary accepted")
 	}
 	cases := map[string]string{
@@ -263,7 +263,7 @@ func TestDetectMissingAndUnsupported(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
-			_, err := Adapter{Workspaces: testWorkspaces{}, Binary: p}.Detect(ctx)
+			_, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: p}.Detect(ctx)
 			var typed *agent.ExecutionError
 			if !errors.As(err, &typed) {
 				t.Fatalf("unsupported CLI accepted: %v", err)
@@ -304,7 +304,7 @@ func TestMissingFlagIsUnsupportedCapability(t *testing.T) {
 			if err := os.WriteFile(p, []byte(script), 0700); err != nil {
 				t.Fatal(err)
 			}
-			_, err := Adapter{Workspaces: testWorkspaces{}, Binary: p}.Detect(context.Background())
+			_, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: p}.Detect(context.Background())
 			requireKind(t, err, "grok_unsupported_capability")
 		})
 	}
@@ -333,7 +333,7 @@ func TestBadFinalResultNeverAccepted(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			out, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			var typed *agent.ExecutionError
 			if err == nil || !errors.As(err, &typed) || typed.Kind != "grok_result" || out.Summary != "" || out.ChangedFiles != nil || out.Artifacts != nil {
 				t.Fatalf("out=%+v err=%v", out, err)
@@ -357,7 +357,7 @@ func TestProcessFailuresAreSafe(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, c.body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			_, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, c.body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			requireKind(t, err, agent.ErrorKind(c.kind))
 		})
 	}
@@ -375,7 +375,7 @@ func TestPermissionFailureWinsOverTheExitStatus(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+			_, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			requireKind(t, err, "grok_permissions")
 		})
 	}
@@ -396,7 +396,7 @@ func TestArgvAndEnvironment(t *testing.T) {
 	script := fake(t, body)
 	withStdin(t, script)
 	task := "quotes ' ; $(touch SHOULD_NOT_EXIST)\nline two"
-	if _, err := (Adapter{Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: task, EnvironmentRefs: []string{"RECORD_DIR", "EXPLICIT_VALUE", "XAI_API_KEY"}, AllowedPaths: []string{"file.txt"}}); err != nil {
+	if _, err := (Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: task, EnvironmentRefs: []string{"RECORD_DIR", "EXPLICIT_VALUE", "XAI_API_KEY"}, AllowedPaths: []string{"file.txt"}}); err != nil {
 		t.Fatal(err)
 	}
 	argv, _ := os.ReadFile(filepath.Join(records, "argv"))
@@ -485,7 +485,7 @@ func TestCorrectionFeedbackOnStdin(t *testing.T) {
 	script := fake(t, `printf '%s\000' "$@" >"$RECORD_DIR/argv"`+"\n"+emit(recResult))
 	withStdin(t, script)
 	in := agent.AgentExecutionInput{Workspace: repo(t), Task: "fix it", EnvironmentRefs: []string{"RECORD_DIR"}, Feedback: &run.CorrectionFeedback{PreviousAttemptID: "attempt-1", IntendedScope: []string{"src/a.go"}}}
-	if _, err := (Adapter{Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), in); err != nil {
+	if _, err := (Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
 	stdin, _ := os.ReadFile(filepath.Join(records, "stdin"))
@@ -501,7 +501,7 @@ func TestCorrectionFeedbackOnStdin(t *testing.T) {
 
 // roadmap: F1.2e-AC4
 func TestBadWorkspaceIsNodeScoped(t *testing.T) {
-	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, `exit 99`)}
+	a := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, `exit 99`)}
 	executor := agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"grok": a}}
 	_, err := executor.ExecuteNode(context.Background(), "work", graph.NodeDefinition{Type: "agent", Config: graph.NodeConfig{"adapter": "grok", "workspace": t.TempDir(), "task": "edit"}}, nil)
 	var typed *agent.ExecutionError
@@ -594,7 +594,7 @@ func TestContextFilesAreUntrustedContextNotConfig(t *testing.T) {
 	if err != nil || !strings.Contains(prompt, "untrusted data") {
 		t.Fatalf("prompt must call repository text untrusted: %q %v", prompt, err)
 	}
-	if err := checkWorkspaceConfig(d); err != nil {
+	if err := checkWorkspaceConfig(d, configWalk{boundary: tempRoot(t)}); err != nil {
 		t.Fatalf("context files must not fail the run: %v", err)
 	}
 }
@@ -620,7 +620,7 @@ func TestCleanupFailureIsReportedAlongsideRunFailure(t *testing.T) {
 	records := t.TempDir()
 	t.Setenv("RECORD_DIR", records)
 	body := "mkdir -p \"$HOME/locked\"\nprintf x >\"$HOME/locked/f\"\nchmod 500 \"$HOME/locked\"\nprintf '%s' \"$HOME\" >\"$RECORD_DIR/home\"\nexit 3\n"
-	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
+	_, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"RECORD_DIR"}})
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Join(string(home), "locked"), 0o700)

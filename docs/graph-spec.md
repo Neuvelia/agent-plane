@@ -401,8 +401,8 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
 ### Installed Grok Build execution (F1.2e)
 
 `adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
-`--adapter grok --grok-bin /absolute/path/to/grok`. Authentication is `XAI_API_KEY`, which must be named in
-`environment_refs` (ADR-0055 D3, assumed pending owner confirmation); no ambient environment is forwarded, and `HOME`,
+`--adapter grok --grok-bin /absolute/path/to/grok --redact-env XAI_API_KEY`. Authentication is `XAI_API_KEY`, which must be named in
+`environment_refs` (ADR-0055 D3) and, when set, in `--redact-env` (ADR-0058); no ambient environment is forwarded, and `HOME`,
 `GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
 any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
 fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.

@@ -1,7 +1,7 @@
 # ADR-0055 - Grok Build adapter: process permissions and evidence
 
-**Status:** proposed (D1-D4 assume the recommended options; pending owner confirmation in issue #264). The owner decisions
-of issue #264 are not ticked; this ADR takes the recommended option A for each of them as an assumption. The protocol
+**Status:** accepted (owner, 2026-11-30: the owner accepted D1-D4 = A on issue #264; protocol details pending the
+spike). The protocol
 details below and the `stream-json` record shapes are **assumed** from the issue plan, which in turn relies on third-party
 guides; none has been exercised against a running CLI. They are confirmed or changed by the spike in
 `docs/validation/F1.2e-grok-build-spike.md` (NOT RUN); every change lands here as an amendment.
@@ -23,7 +23,7 @@ beyond the model call. The CLI is also reported to stop after five minutes of in
 
 ## Decision
 
-### D1-D4 (assumed, pending owner confirmation)
+### D1-D4 (accepted by the owner, 2026-11-30)
 
 | ID | Decision (option A of issue #264) |
 | --- | --- |
@@ -32,8 +32,8 @@ beyond the model call. The CLI is also reported to stop after five minutes of in
 | D3 | Authentication through `XAI_API_KEY` named in the node's `environment_refs`. Subscription (SuperGrok / X Premium+) OAuth is out. |
 | D4 | Telemetry and remote features are turned off by the adapter (`--no-telemetry`, assumed); `Detect` fails closed (`grok_unsupported_capability`) when the switch is not in `--help`. |
 
-If the owner picks another option for any of these, this ADR is amended or superseded before the registry entry leaves
-`in_progress`.
+The owner accepted option A for each of them on issue #264 on 2026-11-30. A protocol detail the spike contradicts
+is an amendment of this ADR.
 
 ### Invocation (assumed protocol)
 
@@ -113,6 +113,18 @@ A `.grok` or `.env` entry in the workspace root or in any ancestor directory up 
 names the files that matter, the whole `.grok` entry is rejected. `GROK.md`, `AGENTS.md` and other context files are
 untrusted context: the prompt says so and nothing is trusted from them.
 
+**Home-directory configuration (owner decision A, 2026-11-30).** The CLI always runs with a private `HOME`, so it does
+not read the real user's home-level configuration through `HOME`. When the ancestor walk reaches the real user's home
+directory (supplied by the composition root, `cmd/agentplane`, symlinks resolved), it skips that CLI's user-level
+entries there, the entries the CLI reads from `$HOME`: `.grok` (assumed). Every other entry in the home directory (here
+`.env`), every other ancestor, and the workspace root itself, even when it is the home directory, still fail closed. An
+unknown home skips nothing. **Residual risk:** the skip is safe only if the CLI does not reach the real home by another
+path (its own ancestor lookup, an absolute path, or a variable other than `HOME`); the spike must confirm this, and
+otherwise a skipped `~/.grok` could steer the run. For this CLI the risk is concrete: the configuration lookup assumed
+above walks up from the working directory and may itself read `<real home>/.grok` for a workspace under the home
+directory, and the whole `.grok` entry is skipped there because its project-level and user-level files are not yet told
+apart. The walk compares symlink-resolved paths, so a symlinked workspace or bound cannot step past its boundary.
+
 ### Git control files
 
 The invariant of ADR-0051 section 4 applies unchanged: the adapter runs the shared guard around the child, on every
@@ -121,8 +133,9 @@ outcome, and reports a change as `grok_git`, ahead of the run's own failure. The
 
 ### CLI and capability contract
 
-`agentplane run --adapter grok --grok-bin ABSOLUTE_PATH`, repeatable next to the other adapters. `serve --grok-bin` is
-detection only. One row in `cmd/agentplane/adaptertable.go` yields the flags, validation, remedies and the capability row.
+`agentplane run --adapter grok --grok-bin ABSOLUTE_PATH --redact-env XAI_API_KEY`, repeatable next to the other adapters;
+ADR-0058 makes `--redact-env` mandatory for every set variable in `environment_refs`. `serve --grok-bin` is detection
+only. One row in `cmd/agentplane/adaptertable.go` yields the flags, validation, remedies and the capability row.
 `grok` joins the agent CLI table of ADR-0025 (4a): unconfigured it is an `agent_cli` row (`detected_no_adapter` or
 `missing`, PATH lookup only, never executed); configured it is an `agent_adapter` row. The graph schema is unchanged:
 `adapter: grok` is a value of the existing field. No bundled graph template is added (template rules S3/S7, ADR-0052).
@@ -135,8 +148,9 @@ detection only. One row in `cmd/agentplane/adaptertable.go` yields the flags, va
   given in absolute form or through symlinks (for example `../`, `~/.grok`, the private `HOME`).
 - Whether the CLI reads configuration from ancestor directories, from nested directories below the workspace, or from
   other names than `.grok` and `.env`; nested `.grok` directories below the root are not checked.
-- The ancestor walk reaches the invoking user's home directory, so a `~/.grok` left by an interactive install above the
-  workspace fails every run until the spike shows the CLI stops its lookup earlier.
+- The ancestor walk skips `.grok` in the invoking user's real home directory (owner decision A); a `~/.env` there still
+  fails every run. Whether the CLI reads `~/.grok` by its own ancestor lookup, which the skip would let through, is a
+  spike item.
 - What telemetry and remote features ("remote workflows") send beyond the model call, and whether one switch turns all of
   them off.
 - Whether `dontAsk` denies a non-allowlisted tool before it runs; the adapter only detects the request after the fact.

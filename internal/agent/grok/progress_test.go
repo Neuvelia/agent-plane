@@ -295,7 +295,7 @@ func TestToolTableIsBoundedAndFailsClosed(t *testing.T) {
 }
 
 func TestExecuteWithoutObserverStillValidatesResult(t *testing.T) {
-	out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit, recText, recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	out, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit, recText, recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	if err != nil || out.Summary != "done" {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}

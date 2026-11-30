@@ -10,8 +10,8 @@ Claude Code's); the Grok differences are the `--sandbox` and `--no-telemetry`
 flags, a tool allowlist instead of a denylist, and the workspace and ancestor
 configuration check.
 
-**Unverified protocol and decisions.** The owner decisions D1-D4 of issue #264
-are assumed (recommended options; ADR-0055 is proposed). The protocol comes from
+**Unverified protocol.** The owner accepted decisions D1-D4 = A of issue #264
+on 2026-11-30 (ADR-0055 accepted). The protocol comes from
 the issue plan and third-party guides, not a run of the real CLI. Every assumed
 flag, record shape, file name and variable name is marked `ASSUMED(spike)` in a
 doc comment. Grep for that marker when the spike
@@ -52,11 +52,17 @@ for details it confirmed.
   succeeded fails at the end with `grok_permissions`.
 - A `.grok` or `.env` entry in the workspace or any ancestor up to `/` is
   `grok_workspace_config`, before the Git baseline and again after the run (the
-  Git guard keeps precedence). `GROK.md` and other context files are untrusted
+  Git guard keeps precedence). Only the ancestor loop skips the user-level
+  `userLevelConfigFiles` (`.grok`) in the real home (`Adapter.UserHome`, from
+  `realUserHome()` in the composition root; `cliproc.UserHome`), owner decision
+  A; the workspace root is checked in full. Tests bound the walk with the
+  unexported `configBoundary`, set to `tempRoot(t)`, and the walk compares
+  symlink-resolved paths, so stray host files above the temp root are ignored. `GROK.md` and other context files are untrusted
   context, never configuration.
 - The child environment is only `environment_refs` values plus the private
   `HOME`. Refs may not name `HOME`, `GROK_HOME` or `GROK_CONFIG_DIR`. Auth is
-  `XAI_API_KEY` through `environment_refs`; runs pass `--redact-env XAI_API_KEY`.
+  `XAI_API_KEY` through `environment_refs`; runs pass `--redact-env XAI_API_KEY`
+  (ADR-0058 makes `run` refuse it otherwise).
 - The result is the `structured_output` of the single success `result` record,
   exactly `{summary, artifacts}` (`cliproc.UniqueJSON`). Failure subtypes are
   `grok_result`, `error_max_turns` is `grok_turn_limit`; any nonzero exit

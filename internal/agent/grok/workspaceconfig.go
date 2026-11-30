@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"agentplane/internal/agent/cliproc"
 )
 
 // workspaceConfigNames are entries the CLI may read from the workspace or one
@@ -18,30 +20,81 @@ import (
 // hooks, MCP, commands) and is looked up in the working directory and its
 // ancestors; the CLI may load `.env` files from the same places (an endpoint or
 // key override). The whole `.grok` entry is rejected until the spike names the
-// files that matter. Because the walk reaches the invoking user's real home
-// directory, a `~/.grok` left by an interactive Grok install above the
-// workspace also fails the run; the spike decides whether the CLI stops its
-// lookup earlier (ADR-0055, open risk).
+// files that matter.
 var workspaceConfigNames = []string{".grok", ".env"}
 
-// checkWorkspaceConfig fails when the workspace root or any ancestor directory
-// up to the filesystem root holds a Grok configuration entry. An unreadable
-// location fails too: the check must not pass on a guess. A path below a
-// regular file (ENOTDIR) cannot hold the entry and counts as absent.
-func checkWorkspaceConfig(root string) error {
-	for dir := filepath.Clean(root); ; dir = filepath.Dir(dir) {
-		if err := checkConfigDir(dir); err != nil {
-			return err
-		}
-		if filepath.Dir(dir) == dir {
-			return nil
-		}
-	}
+// userLevelConfigFiles are the workspaceConfigNames the CLI also reads from
+// $HOME (its user-level `~/.grok` directory). The adapter gives the CLI a
+// private HOME, so in the real home directory they are not read through HOME,
+// and the ancestor walk skips them there (owner decision A, ADR-0055
+// "Workspace configuration"). `.env` is project-style and is still checked in
+// the home directory.
+// ASSUMED(spike): `~/.grok` holds the CLI's user-level configuration and the
+// CLI does not also read it from the real home by another path (its own
+// ancestor lookup, an absolute path or a variable other than HOME); if it
+// does, this skip lets it steer the run.
+var userLevelConfigFiles = []string{".grok"}
+
+// configWalk bounds the ancestor walk of the configuration check.
+type configWalk struct {
+	// boundary is the last ancestor inspected; empty means the filesystem root.
+	boundary string
+	// home skips the CLI's user-level entries in the real home directory.
+	home cliproc.UserHome
 }
 
-// checkConfigDir checks one directory for every configuration entry.
-func checkConfigDir(dir string) error {
+// configWalk is the adapter's walk: its test boundary and the real home.
+func (a Adapter) configWalk() configWalk {
+	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
+}
+
+// checkWorkspaceConfig fails when the workspace root, or an ancestor directory
+// up to walk.boundary (inclusive) or the filesystem root, holds a Grok
+// configuration entry. The workspace root is always checked in full; only the
+// ancestor loop skips user-level entries in the real home. Root and boundary
+// are compared with symlinks resolved, so a symlinked temporary directory
+// cannot step past the boundary. An unreadable location fails too: the check
+// must not pass on a guess. A path below a regular file (ENOTDIR) cannot hold
+// the entry and counts as absent.
+func checkWorkspaceConfig(root string, walk configWalk) error {
+	root, boundary, err := resolveWalk(root, walk.boundary)
+	if err != nil {
+		return fail("workspace_config", "cannot inspect the workspace or its parent directories for Grok Build configuration entries", err)
+	}
+	if err := checkConfigDir(root, cliproc.UserHome{}); err != nil {
+		return err
+	}
+	for dir := root; dir != boundary; {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		dir = parent
+		if err := checkConfigDir(dir, walk.home); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resolveWalk resolves symlinks in root and in a non-empty boundary.
+func resolveWalk(root, boundary string) (string, string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil || boundary == "" {
+		return resolvedRoot, "", err
+	}
+	resolvedBoundary, err := filepath.EvalSymlinks(boundary)
+	return resolvedRoot, resolvedBoundary, err
+}
+
+// checkConfigDir checks one directory for every configuration entry, except
+// the entries home skips there. The message names the entry but never the
+// directory.
+func checkConfigDir(dir string, home cliproc.UserHome) error {
 	for _, name := range workspaceConfigNames {
+		if home.SkipsAncestorEntry(dir, name) {
+			continue
+		}
 		_, err := os.Lstat(filepath.Join(dir, name))
 		switch {
 		case err == nil:
