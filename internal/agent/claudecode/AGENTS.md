@@ -99,7 +99,7 @@ flag, record shape and variable name taken from the plan is marked
   regular-file target; a file that vanishes mid-read counts as absent.
   `verify` also resolves the locations again and keeps the process-termination
   record. Over 10 000 files or 64 MiB fails closed. Only add to the skip lists
-  Git data that ordinary commands rewrite and that never runs code; a false
+  Git data that ordinary commands rewrite and that names no code Git runs; a false
   failure there is better than a bypass.
 - `text_delta` is forwarded whole; the runtime redacts and splits it into
   bounded events. Other payloads are validated before they are emitted.
@@ -110,7 +110,7 @@ flag, record shape and variable name taken from the plan is marked
 - Detection, argv/environment, result boundaries, Git evidence, private
   config dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, oversized-record handling: `progress_test.go`.
-- Git control-file guard through this adapter: `gitguard_test.go`; the guard's own internals: `internal/gitstate/guard_test.go`.
+- Git control-file guard through this adapter: `gitguard_test.go`; the guard's bypass and acceptance cases: `internal/gitstate/guard_bypass_test.go` (internals: `guard_test.go`).
 - Owned child cancellation and ordinary-exit cleanup: `process_test.go`.
 - Shared snapshot behavior: `internal/gitstate`; process helpers:
   `internal/agent/cliproc`.
