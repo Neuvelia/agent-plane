@@ -665,17 +665,20 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs"
           - "desktop/test/standalone-gate.test.tsx::F2.7-AC1"
+          - "desktop/test/node-detail.test.tsx::F2.7-AC1"
       - id: F2.7-AC2
         text: "Dla retry można porównać wejście i rezultat kolejnych prób."
-        status: open
-        evidence: []
-        note: "porównywany jest poprzedni check, nie input próby"
+        status: met
+        evidence:
+          - "desktop/test/node-detail.test.tsx::F2.7-AC2"
+          - "desktop/test/node-detail-model.test.ts::F2.7-AC2"
+        note: "wejście = podsumowanie attempt_input (odcisk zadania, zakres, odwołania) i wiersz Task input w Compare; surowe zadanie nie jest zapisywane"
     out_of_scope:
       - "Pełny diff viewer może bazować na istniejącym komponencie, bez budowy edytora Git od zera."
     decisions: ["ADR-0019", "ADR-0023", "ADR-0026"]
     divergences: []
     tasks: []
-    note: "Spec F2.7 (gap spec) przyjęty, w większości niezaimplementowany: resolved input, eventy agent/tool, output/artifacts, diff summary."
+    note: "Zrobione (część 1): fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, zakładka Activity, podsumowanie wejścia próby i wiersz Task input w Compare, znacznik uciętego logu. Brakuje (część 2): pola bindings w graph_summary (poprawka ADR-0019) i zakładka Data z wartościami wejść/wyjść."
   - id: F2.8
     name: "Attempt Compare"
     kind: roadmap
