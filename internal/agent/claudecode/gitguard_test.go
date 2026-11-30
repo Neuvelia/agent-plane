@@ -448,3 +448,31 @@ func TestReresolvedGitLocationChangeIsRejected(t *testing.T) {
 		t.Fatalf("error=%v", err)
 	}
 }
+
+// nilGuardWorkspaces returns no guard and no error.
+type nilGuardWorkspaces struct {
+	testWorkspaces
+	typed bool
+}
+
+func (w nilGuardWorkspaces) GitGuard(context.Context, string) (agent.GitGuard, error) {
+	if w.typed {
+		var guard *gitstate.Guard
+		return guard, nil
+	}
+	return nil, nil
+}
+
+// A port that yields no guard fails closed before the child starts.
+func TestNilGitGuardFailsClosedBeforeTheChildStarts(t *testing.T) {
+	for _, typed := range []bool{false, true} {
+		marker := filepath.Join(t.TempDir(), "started")
+		t.Setenv("CHILD_MARKER", marker)
+		a := Adapter{Workspaces: nilGuardWorkspaces{typed: typed}, Binary: fake(t, "printf x >\"$CHILD_MARKER\"\n"+emit(recResult))}
+		_, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"CHILD_MARKER"}})
+		requireKind(t, err, "claude_git")
+		if _, statErr := os.Stat(marker); statErr == nil {
+			t.Fatalf("typed=%v: the child started", typed)
+		}
+	}
+}

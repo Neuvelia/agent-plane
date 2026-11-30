@@ -20,9 +20,12 @@ type GitGuard interface {
 // adapter can report it under its own diagnostic code (claude_git, ...). An
 // error the guard did not shape gets a generic message and is kept as the cause.
 func GuardFailure(err error) (message string, cause error) {
-	var shaped interface{ GuardMessage() string }
+	var shaped interface {
+		error
+		GuardMessage() string
+	}
 	if errors.As(err, &shaped) {
-		return shaped.GuardMessage(), errors.Unwrap(err)
+		return shaped.GuardMessage(), errors.Unwrap(shaped)
 	}
 	return "Git files could not be checked", err
 }

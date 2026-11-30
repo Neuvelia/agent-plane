@@ -2,6 +2,7 @@ package claudecode
 
 import (
 	"context"
+	"reflect"
 
 	"agentplane/internal/agent"
 )
@@ -14,6 +15,10 @@ func (a Adapter) newGitGuard(ctx context.Context, root string) (agent.GitGuard, 
 	if err != nil {
 		return nil, gitFailure(err)
 	}
+	if isNilGuard(guard) {
+		// Fail closed before the child starts: no guard means no verification.
+		return nil, fail("git", "cannot resolve the Git directory (Git 2.5 or later is required)", nil)
+	}
 	return guard, nil
 }
 
@@ -23,6 +28,15 @@ func verifyGit(ctx context.Context, guard agent.GitGuard) error {
 		return gitFailure(err)
 	}
 	return nil
+}
+
+// isNilGuard reports a nil interface or one holding a nil pointer.
+func isNilGuard(guard agent.GitGuard) bool {
+	if guard == nil {
+		return true
+	}
+	value := reflect.ValueOf(guard)
+	return value.Kind() == reflect.Ptr && value.IsNil()
 }
 
 func gitFailure(err error) error {

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -16,6 +17,10 @@ func TestGuardFailureReadsTheSafeMessageAndCause(t *testing.T) {
 	message, got := GuardFailure(shapedGuardError{cause: cause})
 	if message != "safe message" || !errors.Is(got, cause) {
 		t.Fatalf("message=%q cause=%v", message, got)
+	}
+	wrapped := fmt.Errorf("outer: %w", errors.Join(errors.New("other"), shapedGuardError{cause: cause}))
+	if message, got = GuardFailure(wrapped); message != "safe message" || !errors.Is(got, cause) || got == wrapped {
+		t.Fatalf("wrapped: message=%q cause=%v", message, got)
 	}
 	plain := errors.New("raw detail")
 	message, got = GuardFailure(plain)
