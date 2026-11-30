@@ -141,7 +141,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	}
 	// A denied tool call without a rejection is a permission failure whatever the
 	// exit status says, so the stream is settled before the process failure is read.
-	stream.flush()
+	stream.flush(ctx.Err() != nil)
 	if err := processFailure(ctx, stream, runErr); err != nil {
 		return out, err
 	}

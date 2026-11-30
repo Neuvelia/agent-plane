@@ -17,6 +17,7 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/proctree"
 	"agentplane/internal/testenv"
 )
 
@@ -342,6 +343,7 @@ func TestDetectMissingAndUnsupported(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC4
 // A missing required flag is its own code, so the remedy can say the CLI is too old.
 func TestMissingFlagIsUnsupportedCapability(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the Gemini CLI adapter")
@@ -579,6 +581,7 @@ func TestWorkspaceConfigFilesFailClosed(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC3
 // A configuration file planted during the run fails it on every exit path.
 func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
 	plant := "mkdir -p .gemini\nprintf '{}' >.gemini/settings.json\n"
@@ -663,6 +666,7 @@ func TestDiagnosticCodes(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC3
 // The private settings file is the permission boundary, so a run that rewrote or
 // removed it fails on every exit path, with gemini_permissions. A planted
 // workspace configuration and the Git guard keep precedence over it.
@@ -692,4 +696,14 @@ func TestSettingsFileRewriteFailsTheRun(t *testing.T) {
 		_, err := executeFake(t, repo(t), rewrite["remove"]+"mkdir -p .gemini\nprintf '{}' >.gemini/settings.json\n"+emit(recAnswer, recResult))
 		requireKind(t, err, "gemini_workspace_config")
 	})
+}
+
+// A denied call still pending when the run is cancelled must not mask the
+// cancellation.
+func TestPendingDeniedCallDoesNotMaskCancellation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	body := emit(recShellTU) + "while :; do /bin/sleep 1; done\n"
+	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body), Termination: proctree.Policy{Grace: 200 * time.Millisecond}}.Execute(ctx, agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	requireKind(t, err, "gemini_cancelled")
 }

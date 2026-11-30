@@ -88,7 +88,6 @@ func TestPrivateRecordsNeverProjected(t *testing.T) {
 		`{"type":"stream_event","event":{"delta":{"text":"PRIVATE_DELTA"}}}`,
 		`{"type":"tool_use","tool_name":"bad name PRIVATE_NAME","tool_id":"x","parameters":{}}`,
 		`{"type":"tool_use","tool_name":"read_file","parameters":{"file_path":"PRIVATE_NOID"}}`,
-		`{"type":"tool_result","status":"success","output":"PRIVATE_NOID"}`,
 		recText, recAnswer, recResult)
 	if err := p.finish(); err != nil {
 		t.Fatal(err)
@@ -313,6 +312,10 @@ func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
 		"web search":             {toolUseRecord("w", "google_web_search", "x"), toolResultRecord("w", "success", "")},
 		"save memory":            {toolUseRecord("w", "save_memory", "x"), toolResultRecord("w", "success", "")},
 		"result before the rest": {recShellTU, recShellTR, recReadTU, recReadTR},
+		"duplicate id":           {toolUseRecord("d", "read_file", "x"), strings.Replace(recShellTU, `"tool_id":"s"`, `"tool_id":"d"`, 1), toolResultRecord("d", "success", "")},
+		"long id":                {strings.Replace(recShellTU, `"tool_id":"s"`, `"tool_id":"`+strings.Repeat("i", 200)+`"`, 1), strings.Replace(recShellTR, `"tool_id":"s"`, `"tool_id":"`+strings.Repeat("i", 200)+`"`, 1)},
+		"missing id":             {strings.Replace(recShellTU, `"tool_id":"s",`, "", 1), strings.Replace(recShellTR, `"tool_id":"s",`, "", 1)},
+		"oversized tool record":  {`{"type":"tool_use","tool_name":"run_shell_command","tool_id":"s","parameters":{"command":"` + strings.Repeat("x", maxRecord+10) + `"}}`, recShellTR},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cancelled := false
@@ -326,6 +329,7 @@ func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC6
 // A denied call that never received a result is not proof that it did not run.
 func TestDeniedToolWithoutResultIsAPermissionsFailure(t *testing.T) {
 	p, _ := newCollected()
@@ -385,4 +389,32 @@ func TestLongAssistantTextIsForwardedWhole(t *testing.T) {
 	if len(c.got) == 0 || c.got[0].Type != events.TextDelta || c.got[0].Payload.(events.TextDeltaPayload).Text != long {
 		t.Fatalf("events=%v", c.types())
 	}
+}
+
+func TestDuplicateToolIDFailsClosed(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, toolUseRecord("d", "read_file", "x"), toolUseRecord("d", "read_file", "y"), recAnswer, recResult)
+	requireStreamKind(t, p, "gemini_result")
+}
+
+// Nothing but an error record may follow a valid result.
+func TestRecordsAfterTheResultAreRejected(t *testing.T) {
+	for name, record := range map[string]string{"message": recText, "tool use": recReadTU, "init": recInit} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := newCollected()
+			feed(p, recAnswer, recResult, record)
+			requireStreamKind(t, p, "gemini_result")
+		})
+	}
+	p, _ := newCollected()
+	feed(p, recAnswer, recResult, `{"type":"error","severity":"warning","message":"PRIVATE"}`)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNonStringChunkSpoilsTheFinalMessage(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, deltaRecord(finalMessage[:10]), `{"type":"message","role":"assistant","content":["x"],"delta":true}`, deltaRecord(finalMessage[10:]), recResult)
+	requireStreamKind(t, p, "gemini_result")
 }

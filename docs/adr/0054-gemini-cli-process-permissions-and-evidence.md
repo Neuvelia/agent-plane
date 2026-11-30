@@ -109,7 +109,7 @@ standalone binary is needed.
   not run only for an explicit rejection: a `tool_result` with `status: error` and an `error.type` of
   `tool_not_registered`, `policy_violation` or `permission_denied` (assumed). Any other completion (an `error` of another
   type may be a command that ran and failed), or a denied call with no result at the end of the stream, means a denied tool
-  ran or the settings were not honoured: `gemini_permissions`, cancelling the child where the stream still runs. Other
+  ran or the settings were not honoured: `gemini_permissions`, cancelling the child where the stream still runs (a call still pending only because the run was cancelled does not mask `gemini_cancelled`). A tool_use that cannot be tracked (missing or over-long `tool_id`, a duplicate id, an oversized record) is a permission failure when its name is denied, a `gemini_result` failure on a duplicate id, and makes the next unmatched `tool_result` fail closed; any record other than `error` after a valid result is rejected. Other
   command-running tools are not detected.
 - Changed files come from the Git snapshot before and after, never from tool-reported paths.
 - `node_evidence` records `adapter_id = "gemini"`. New diagnostic codes: `gemini_detection`, `gemini_unsupported_platform`,

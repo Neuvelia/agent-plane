@@ -106,6 +106,8 @@ type progress struct {
 	pending    []byte
 	draining   bool
 	flushed    bool
+	dropped    bool // a record that may have been a tool_use was dropped
+	deferred   bool // a denied call was pending when the run was cancelled
 	tools      map[string]toolUse
 	final      message
 	result     *agent.AgentExecutionOutput
@@ -161,6 +163,7 @@ func (p *progress) skipped(afterResult string) {
 		p.reject(fail("result", afterResult, nil))
 		return
 	}
+	p.dropped = true
 	if p.final.open {
 		p.final.broken = true
 	}
@@ -178,7 +181,7 @@ func (p *progress) reject(err error) {
 
 // flush handles an unterminated last record and then requires every denied tool
 // call to have ended in an explicit rejection. It is idempotent.
-func (p *progress) flush() {
+func (p *progress) flush(cancelled bool) {
 	if p.flushed {
 		return
 	}
@@ -187,6 +190,12 @@ func (p *progress) flush() {
 		p.record(p.pending)
 	}
 	p.pending = nil
+	if cancelled {
+		// A call still pending because the run was cancelled must not mask the
+		// cancellation; finish still refuses it if the run is read as complete.
+		p.deferred = p.deniedPending()
+		return
+	}
 	if p.err == nil && p.deniedPending() {
 		p.reject(fail("permissions", "a tool denied by the private settings file has no explicit rejection; details withheld", nil))
 	}
@@ -203,7 +212,10 @@ func (p *progress) deniedPending() bool {
 
 // finish requires a valid result once the stream has ended.
 func (p *progress) finish() error {
-	p.flush()
+	p.flush(false)
+	if p.err == nil && p.deferred {
+		p.reject(fail("permissions", "a tool denied by the private settings file has no explicit rejection; details withheld", nil))
+	}
 	switch {
 	case p.err != nil:
 		return p.err
@@ -224,7 +236,16 @@ func (p *progress) record(line []byte) {
 		p.skipped("unparseable record after the final result is ambiguous")
 		return
 	}
-	switch text(record["type"]) {
+	kind := text(record["type"])
+	if p.result != nil && kind != "error" {
+		p.reject(fail("result", "record after the final result is ambiguous", nil))
+		return
+	}
+	p.dispatch(kind, record)
+}
+
+func (p *progress) dispatch(kind string, record map[string]json.RawMessage) {
+	switch kind {
 	case "init":
 		p.final.reset()
 		p.emit(events.Status, events.StatusPayload{Code: "session_started"})
@@ -261,6 +282,10 @@ func (p *progress) message(record map[string]json.RawMessage) {
 	case "assistant":
 		content := text(record["content"])
 		if content == "" {
+			if raw := record["content"]; len(raw) > 0 && raw[0] != '"' {
+				// Present but not a string: the message cannot be trusted.
+				p.final.open, p.final.broken = true, true
+			}
 			return
 		}
 		p.emit(events.TextDelta, events.TextDeltaPayload{Text: content})
@@ -298,9 +323,13 @@ func (p *progress) toolStarted(record map[string]json.RawMessage) {
 	id, ok := toolID(record)
 	name := text(record["tool_name"])
 	if !ok || !toolNamePattern.MatchString(name) {
+		p.dropToolUse(name)
 		return
 	}
 	if _, seen := p.tools[id]; seen {
+		// A reused id would hide the first call's classification.
+		p.dropToolUse(name)
+		p.reject(fail("result", "duplicate tool call identifier; details withheld", nil))
 		return
 	}
 	if len(p.tools) >= maxTrackedTools {
@@ -322,16 +351,27 @@ func (p *progress) toolStarted(record map[string]json.RawMessage) {
 	}
 }
 
+// dropToolUse handles a tool_use that cannot be tracked. A denied tool cannot be
+// proven not to have run, so it is a permission failure; any other tool makes
+// the next untracked tool_result fail closed.
+func (p *progress) dropToolUse(name string) {
+	if isDenied(name) {
+		p.reject(fail("permissions", "a tool denied by the private settings file could not be tracked; details withheld", nil))
+		return
+	}
+	p.dropped = true
+}
+
 // toolFinished handles a tool_result record. A result without a tracked start is
 // ignored. A denied tool must end in an explicit rejection.
 func (p *progress) toolFinished(record map[string]json.RawMessage) {
 	p.final.reset()
 	id, ok := toolID(record)
-	if !ok {
-		return
-	}
 	tool, tracked := p.tools[id]
-	if !tracked {
+	if !ok || !tracked {
+		if p.dropped {
+			p.reject(fail("permissions", "a tool result could not be matched to a tracked call; details withheld", nil))
+		}
 		return
 	}
 	if isDenied(tool.name) && !callRejected(record) {

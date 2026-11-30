@@ -10,8 +10,9 @@ import (
 	"agentplane/internal/agent/cliproc"
 )
 
-// parseOutput validates the final assistant message, which is the `result`
-// string of the final result record and must be exactly one JSON object with
+// parseOutput validates the final assistant message, which progress.go rebuilds
+// from the assistant message chunks (the result record has no text) and which
+// must be exactly one JSON object with
 // `summary` (nonempty string) and `artifacts` (array of objects with a nonempty
 // `ref` and an optional string `name`). There is no schema flag to lean on, so
 // this is the only check. Usage and raw metadata stay absent.
