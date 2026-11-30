@@ -95,3 +95,5 @@ F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-c
 [ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29).
 
 F1.2d: [ADR-0053 - Cursor CLI adapter: process permissions and evidence](0053-cursor-cli-process-permissions-and-evidence.md) (accepted 2026-11-30, pending spike).
+
+F1.2c: [ADR-0054 - Gemini CLI adapter: process permissions and evidence](0054-gemini-cli-process-permissions-and-evidence.md) (accepted 2026-11-30, pending spike).

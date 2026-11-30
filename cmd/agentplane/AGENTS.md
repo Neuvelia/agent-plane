@@ -64,8 +64,8 @@ graph semantics, scheduler transitions or event schemas.
   writes may still be lost after process kill before their next sync; see
   `internal/store/AGENTS.md`.
   `serve` exits when stdin closes and cancels active runs. `run` selects
-  adapters with the repeatable `--adapter codex|claude|cursor-agent`, each paired with its
-  `--codex-bin`, `--claude-bin` or `--cursor-agent-bin` (a bare bin flag or an empty `--adapter` is a
+  adapters with the repeatable `--adapter codex|claude|cursor-agent|gemini`, each paired with its
+  `--codex-bin`, `--claude-bin`, `--cursor-agent-bin` or `--gemini-bin` (a bare bin flag or an empty `--adapter` is a
   usage error); `serve` has no Agent adapter
   or `--redact-env` flag in this slice, so Agent nodes cannot execute through
   the server. Preserve the narrow Electron/API boundary in the owning
