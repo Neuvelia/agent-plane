@@ -1748,6 +1748,7 @@ features:
           - "internal/gitstate/guard_bypass_test.go::TestGuardCoversConfigNamedPathsInIgnoredDirectories"
           - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitDirectoryRedirects"
           - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsSymlinkedGitEntries"
+          - "cmd/agentplane/adaptertable_test.go::TestGuardedAdapterRowsRunTheSharedGitGuard"
           - "internal/gitstate/control_test.go::TestGitControlPathsFollowsProgramPathsInConfigValues"
       - id: F1.2b-AC4
         text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."

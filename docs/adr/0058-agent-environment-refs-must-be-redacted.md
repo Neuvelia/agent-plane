@@ -31,7 +31,7 @@ depends on remembering a flag is not a default.
    before launch, as before). An empty value is accepted by `--redact-env` and redacts nothing.
 4. Without `--adapter` no adapter receives the environment; the rule does not apply and the existing
    unregistered-adapter remedy is reported.
-5. `serve` runs no Agent adapter (ADR-0019, `serveAgentRemedy`), so it has nothing to check. When an
+5. `serve` runs no Agent adapter (ADR-0019, the `serveRemedy` text), so it has nothing to check. When an
    adapter is added to `serve` (F2.14), the same rule must hold there; F2.14 owns that.
 
 ## Alternatives considered

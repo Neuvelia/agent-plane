@@ -132,7 +132,8 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
 	var adapterChoice adapterFlags
-	adapterChoice.register(fs)
+	adapters := installedAdapters()
+	adapterChoice.register(fs, adapters)
 	watch := fs.Bool("watch", false, "show events as they occur")
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes")
 	var inputs inputFlags
@@ -245,7 +246,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return awaitWatchOutput(ctx, done, watchOutputGrace)
 		}
 	}
-	executor := selectExecutor(def, cliAgentRemedy)
+	executor := selectExecutor(def, adapters.cliRemedy)
 	if adapters := adapterChoice.adapters(); adapters != nil {
 		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}}
 	}

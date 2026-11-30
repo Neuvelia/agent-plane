@@ -118,7 +118,13 @@ Consequences recorded as decisions:
    (bubblewrap on Linux) is available, enabled through `--settings`, and **fails closed** when unavailable.
 3. Never `bypassPermissions` or any `--dangerously-*` flag; the tests assert their absence from argv.
 4. **Git control files.** This is an invariant of **every** adapter whose agent has file-write tools, not only
-   `claude` (amended 2026-11-30, issue #261). This is a policy, not a mechanically enforced rule: no test or archtest checks that a new adapter runs the guard, so reviewers must. Each such adapter **must** run the guard below around its child and report
+   `claude` (amended 2026-11-30, issue #261; the owner accepted decisions D1=A (shared guard in
+   `internal/gitstate`) and D2=A (shared private directory in `internal/agent/cliproc`) on 2026-11-30). It is enforced
+   at the composition root: each row of the adapter table (`cmd/agentplane/adaptertable.go`) builds its adapter
+   with the shared guard, and `TestGuardedAdapterRowsRunTheSharedGitGuard` fails for any row whose adapter does
+   not call that guard before its process starts, unless the row states in `unguarded` why it does not (today only
+   `codex`, which runs in its own `workspace-write` OS sandbox, ADR-0010). The test cannot prove that `Verify` runs
+   after the child; the adapter's own tests must. Each such adapter **must** run the guard below around its child and report
    a failure under its own diagnostic code (`claude_git`, later `gemini_git`, ...). The guard lives in
    `internal/gitstate` (`Guard`, `NewGuard`, `Verify`) and knows no adapter ID; the composition root hands it to
    the adapter through the adapter's workspace port (`agent.GitGuard`), so the adapter imports no other adapter.

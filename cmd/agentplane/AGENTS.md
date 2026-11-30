@@ -142,7 +142,7 @@ In `serve` the flag is fixed at startup and every run opens its own session.
 `Options.SecretResolver`, so `serve` reads its own process environment when a
 run starts and keeps no resolved value between runs. `executors.go` chooses the
 executor for both (adapter flags, remedies and constructors are rows of
-`adaptertable.go`; a new adapter is one row plus its package): a plain Shell graph keeps the bare `shell.Executor{}`, but a
+`adaptertable.go`, built per command by `installedAdapters()` and passed explicitly, never a global; a new adapter is one row plus its package, and a row either hands the shared Git guard to its adapter, which `TestGuardedAdapterRowsRunTheSharedGitGuard` checks, or states in `unguarded` why not): a plain Shell graph keeps the bare `shell.Executor{}`, but a
 graph with any `secret_env` node, loop or non-Shell node gets `nodeExecutor`,
 the only composed executor that hands `ExecutionObservation.SecretEnv` to Shell
 (`ReceivesSecrets` is true for `shell` only). The CLI document
