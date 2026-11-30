@@ -12,6 +12,8 @@ import (
 // return type to this adapter's own port, so no adapter imports another (R2, R7).
 type geminiWorkspaces struct{ claudeWorkspaces }
 
+// Begin records the Git baseline of root through the shared Claude Code
+// implementation and returns it as the Gemini adapter's own Observation port.
 func (w geminiWorkspaces) Begin(ctx context.Context, root string) (gemini.Observation, error) {
 	observation, err := w.claudeWorkspaces.Begin(ctx, root)
 	if err != nil {

@@ -60,6 +60,8 @@ func TestCLIExplicitGeminiAdapterAgentAndShell(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC11
+// The Gemini row registers next to every other adapter without changing them.
 func TestGeminiAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)

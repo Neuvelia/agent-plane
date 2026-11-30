@@ -78,33 +78,72 @@ func verifySettings(home string, want []byte) error {
 // of which the private system settings may be overridable by. A workspace
 // holding one fails with gemini_workspace_config. GEMINI.md and other context
 // files are not here because they are untrusted context, not configuration.
-// ASSUMED(spike): `.gemini/settings.json` can carry hooks and tool settings;
-// `.gemini/extensions`, `.gemini/commands` and `.gemini/policies` can add tools,
-// commands or policy rules; `.env` and `.gemini/.env` are loaded into the CLI's
-// environment (an endpoint or auth override). The spike decides the final list
-// (and whether the CLI also looks in ancestor directories of the workspace).
+// ASSUMED(spike): `.gemini/settings.json` can carry hooks and tool settings
+// (hooks live in settings, so this entry covers them); `.gemini/extensions`,
+// `.gemini/commands`, `.gemini/policies`, `.gemini/agents` and `.gemini/skills`
+// can add tools, commands, sub-agents, skills or policy rules; `.env` and
+// `.gemini/.env` are loaded into the CLI's environment (an endpoint or auth
+// override). The spike decides the final list.
 var workspaceConfigFiles = []string{
 	".gemini/settings.json",
 	".gemini/extensions",
 	".gemini/commands",
 	".gemini/policies",
+	".gemini/agents",
+	".gemini/skills",
 	".gemini/.env",
 	".env",
 }
 
+// ancestorEnvFiles are the environment files the CLI looks for in every
+// ancestor of its working directory, in this order, up to the filesystem root.
+// ASSUMED(spike): upstream's env-file lookup walks from the working directory
+// to the root and loads the first `.gemini/.env` or `.env` it finds (then falls
+// back to the home directory, which is the private home here). The workspace
+// itself is covered by workspaceConfigFiles.
+var ancestorEnvFiles = []string{".gemini/.env", ".env"}
+
 // checkWorkspaceConfig fails when the workspace holds a Gemini configuration
-// path that could widen the private settings. An unreadable location fails too:
-// the check must not pass on a guess. A path below a regular file (ENOTDIR)
-// cannot hold the entry and counts as absent.
-func checkWorkspaceConfig(root string) error {
+// path, or an ancestor directory holds an environment file, that could widen
+// the private settings. boundary is the last ancestor inspected; empty means
+// the filesystem root. An unreadable location fails too: the check must not
+// pass on a guess. A path below a regular file (ENOTDIR) cannot hold the entry
+// and counts as absent.
+func checkWorkspaceConfig(root, boundary string) error {
 	for _, rel := range workspaceConfigFiles {
-		_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
-		switch {
-		case err == nil:
-			return fail("workspace_config", "the workspace holds a Gemini configuration path ("+rel+") that could widen permissions, run commands or load extensions; remove it or use another workspace", nil)
-		case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
-			return fail("workspace_config", "cannot inspect the workspace for Gemini configuration paths", err)
+		if err := rejectPresent(filepath.Join(root, filepath.FromSlash(rel)), "the workspace holds a Gemini configuration path ("+rel+")"); err != nil {
+			return err
 		}
+	}
+	return checkAncestorEnv(root, boundary)
+}
+
+// checkAncestorEnv walks the ancestors of root up to boundary (inclusive) or
+// the filesystem root. The message names the file but never the directory.
+func checkAncestorEnv(root, boundary string) error {
+	for dir := root; dir != boundary; {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		dir = parent
+		for _, rel := range ancestorEnvFiles {
+			if err := rejectPresent(filepath.Join(dir, filepath.FromSlash(rel)), "an ancestor directory of the workspace holds "+rel+", which Gemini CLI would load,"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// rejectPresent fails when path exists or cannot be inspected.
+func rejectPresent(path, found string) error {
+	_, err := os.Lstat(path)
+	switch {
+	case err == nil:
+		return fail("workspace_config", found+" that could widen permissions, run commands or load extensions; remove it or use another workspace", nil)
+	case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
+		return fail("workspace_config", "cannot inspect the workspace or its ancestors for Gemini configuration paths", err)
 	}
 	return nil
 }

@@ -447,6 +447,18 @@ func TestPermissionFailureWinsOverTheExitStatus(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC6
+// A tool outside the allowlist that ran fails the run with gemini_permissions
+// and no accepted output, even when its name is unknown to this package.
+func TestUnknownToolFailsTheRunWithoutOutput(t *testing.T) {
+	body := emit(toolUseRecord("u", "foo_exec", "x"), toolResultRecord("u", "success", ""), recAnswer, recResult)
+	out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
+	requireKind(t, err, "gemini_permissions")
+	if out.Summary != "" || out.Artifacts != nil || out.ChangedFiles != nil {
+		t.Fatalf("output accepted: %+v", out)
+	}
+}
+
 // roadmap: F1.2c-AC8
 func TestArgvAndEnvironment(t *testing.T) {
 	testenv.RequireExecutable(t, "/usr/bin/env")
@@ -596,6 +608,64 @@ func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2c-AC3
+// Gemini CLI loads the first `.gemini/.env` or `.env` it finds walking up from
+// its working directory, so one in any ancestor of the workspace fails the run
+// before the child starts. The walk is bounded by a temp directory here so the
+// test does not depend on files above it on the host.
+func TestAncestorEnvFilesFailClosed(t *testing.T) {
+	for name, rel := range map[string]string{
+		"parent .env":                "outer/mid/.env",
+		"grandparent .gemini/.env":   "outer/.gemini/.env",
+		"the boundary itself (.env)": ".env",
+	} {
+		t.Run(name, func(t *testing.T) {
+			top := t.TempDir()
+			workspace := nestedRepo(t, top, "outer/mid/ws")
+			if err := os.MkdirAll(filepath.Join(top, filepath.Dir(rel)), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(top, rel), []byte("GEMINI_API_KEY=PRIVATE"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			marker := filepath.Join(t.TempDir(), "started")
+			t.Setenv("CHILD_MARKER", marker)
+			a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, "printf x >\"$CHILD_MARKER\"\n"+emit(recAnswer, recResult)), configBoundary: top}
+			_, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: workspace, Task: "t", EnvironmentRefs: []string{"CHILD_MARKER"}})
+			requireKind(t, err, "gemini_workspace_config")
+			if strings.Contains(err.Error(), top) {
+				t.Fatalf("the message names the directory: %v", err)
+			}
+			if _, statErr := os.Stat(marker); statErr == nil {
+				t.Fatal("the child started")
+			}
+		})
+	}
+	t.Run("no env file in any ancestor", func(t *testing.T) {
+		top := t.TempDir()
+		a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, emit(recAnswer, recResult)), configBoundary: top}
+		if _, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: nestedRepo(t, top, "outer/mid/ws"), Task: "t"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// nestedRepo creates a committed Git repository at top/rel.
+func nestedRepo(t *testing.T, top, rel string) string {
+	t.Helper()
+	d := filepath.Join(top, rel)
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	gitTest(t, d, "init", "-q")
+	if err := os.WriteFile(filepath.Join(d, "file.txt"), []byte("base"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitTest(t, d, "add", ".")
+	gitTest(t, d, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
+	return d
+}
+
 // The Git guard keeps precedence over a planted configuration file.
 func TestGitGuardWinsOverPlantedWorkspaceConfig(t *testing.T) {
 	body := "mkdir -p .gemini\nprintf '{}' >.gemini/settings.json\nprintf x >.git/hooks/pre-commit\n" + emit(recAnswer, recResult)
@@ -617,7 +687,7 @@ func TestContextFilesAreUntrustedContextNotConfig(t *testing.T) {
 	if err != nil || !strings.Contains(prompt, "untrusted data") {
 		t.Fatalf("prompt must call repository text untrusted: %q %v", prompt, err)
 	}
-	if err := checkWorkspaceConfig(d); err != nil {
+	if err := checkWorkspaceConfig(d, filepath.Dir(d)); err != nil {
 		t.Fatalf("context files must not fail the run: %v", err)
 	}
 }
