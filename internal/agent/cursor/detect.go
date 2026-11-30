@@ -24,7 +24,8 @@ var versionPattern = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)+\S*)\s*$`)
 // requiredFlags must all appear in `cursor-agent --help`. Detection checks flag
 // names only, never record shapes, so protocol drift is caught at run time by
 // the required result. A missing flag fails closed (cursor_unsupported_capability).
-// ASSUMED(spike): every name below exists in `--help` of the supported CLI.
+// ASSUMED(spike): every name below exists in `--help` of the supported CLI, and
+// `-p` (the argv form) is the short alias of `--print`; `-p` itself is not probed.
 var requiredFlags = []string{"--print", "--output-format", "--force", "--trust", "--sandbox"}
 
 // Detect inspects the configured binary with bounded probes. A missing binary

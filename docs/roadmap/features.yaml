@@ -1885,11 +1885,11 @@ features:
         note: "Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md."
       - id: F1.2d-AC11
         text: "Shell, Codex and Claude behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
-        status: met
+        status: open
         evidence:
           - "internal/archtest/archtest_test.go::TestCursorAdapterIsIndependent"
           - "cmd/agentplane/adaptertable_test.go::TestTableRowRegistersASecondAdapter"
-        note: "go test -race ./internal/... ./cmd/agentplane passed on Linux (WSL) 2026-11-30 (internal/adapter/yamlgraph/edit timed out once under load and passed on its own rerun); make check was not run in full."
+        note: "go test -race ./internal/... ./cmd/agentplane passed on Linux (WSL) 2026-11-30 (internal/adapter/yamlgraph/edit timed out once under load and passed on its own rerun); make check itself was not run in full, so this criterion stays open."
       - id: F1.2d-AC12
         text: "With no usage report from the CLI, Usage is nil (not 0)."
         status: met

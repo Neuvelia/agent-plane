@@ -7,7 +7,7 @@ import (
 	"agentplane/internal/agent/cliproc"
 )
 
-// runProcess runs the Cursor CLI CLI through cliproc and maps its classified
+// runProcess runs the Cursor CLI through cliproc and maps its classified
 // failures to cursor_* diagnostics. The tree is always owned through
 // proctree; stderr is discarded by cliproc and never surfaces.
 func runProcess(ctx context.Context, spec cliproc.Spec) error {

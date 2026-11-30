@@ -27,8 +27,8 @@ the agent edits, and the stream has no result schema flag.
 | --- | --- |
 | D1 | A native adapter in `internal/agent/cursor`, not a profile of a generic adapter (#226, #224). The permission file and `--force` semantics need adapter-specific checks. |
 | D2 | Adapter ID `cursor-agent`, equal to the existing capability row (ADR-0025); the binary path may point at `agent` or `cursor-agent`. Error-code prefix `cursor_` because the ID has a dash. |
-| D3 | `--force` plus a private `cli-config.json` that allows only `Read(**)` and `Write(**)` and denies `Shell(*)` and every MCP tool. No Shell in v1. A denied tool that completes without failing is `cursor_permissions`. **Assumed, pending spike.** |
-| D4 | A workspace holding a Cursor configuration file that could widen permissions or add MCP fails with `cursor_workspace_config` before the child starts. Until the spike, `.cursor/cli.json` and `.cursor/mcp.json` are such files; rules files and `AGENTS.md` are untrusted context. **List pending spike.** |
+| D3 | `--force` plus a private `cli-config.json` that allows only `Read(**)` and `Write(**)` and denies `Shell(*)` and every MCP tool. No Shell in v1. A denied tool whose completion is anything other than an explicit rejection is `cursor_permissions`. **Assumed, pending spike.** |
+| D4 | A workspace holding a Cursor configuration file that could widen permissions or add MCP fails with `cursor_workspace_config` before the child starts. Until the spike, `.cursor/cli.json`, `.cursor/mcp.json` and `.cursor/hooks.json` are such files (checked before the child starts and again after it ends, so a file planted during the run fails it; the Git guard keeps precedence); rules files and `AGENTS.md` are untrusted context. **List pending spike.** |
 | D5 | Authentication through `CURSOR_API_KEY` named in the node's `environment_refs`. Browser login needs the real `HOME` and is out of v1. |
 
 ### Invocation (assumed protocol)
@@ -47,10 +47,10 @@ stdin as untrusted data, never in argv. The environment is exactly the named `en
 starts:
 
 ```json
-{"version":1,"permissions":{"allow":["Read(**)","Write(**)"],"deny":["Shell(*)","Mcp(*:*)","Write(.git/**)","Write(.cursor/**)"]}}
+{"version":1,"permissions":{"allow":["Read(**)","Write(**)"],"deny":["Shell(*)","Mcp(*:*)","Write(.git/**)","Write(.cursor/**)","Write(<private HOME>/.cursor/**)"]}}
 ```
 
-The two `Write` denials are defence in depth for the Git guard and for D4; the guard stays the real check. File name,
+The three `Write` denials (the last one is the private config directory itself, so the agent cannot rewrite `cli-config.json` mid-run; ASSUMED) are defence in depth for the Git guard and for D4; the guard stays the real check. File name,
 schema, rule syntax, the variable names and the semantics of every flag are assumptions to confirm.
 
 ### Codex-to-Cursor invariant mapping
@@ -87,8 +87,9 @@ environment and no `environment_refs`, Darwin and Linux only. A missing required
   and results, the task echo (`user` records), stderr, provider error text and task text are never projected. A call that
   stays `started` (the `completed` record can be lost after a reconnect) is not a failure. An oversized optional record is
   skipped without buffering; only an oversized or malformed `result` fails closed.
-- A completed `shell` or `mcp` call that did not report an error or rejection means a denied tool ran or the permission
-  file was not honoured: `cursor_permissions`, cancelling the child.
+- A completed `shell` or `mcp` call whose result is not an explicit `rejected` (an `error` or `failure` may be a command
+  that ran and failed) means a denied tool ran or the permission file was not honoured: `cursor_permissions`, cancelling
+  the child. Other command-running tool kinds are not detected.
 - Changed files come from the Git snapshot before and after, never from tool-reported paths.
 - `node_evidence` records `adapter_id = "cursor-agent"`. New diagnostic codes: `cursor_detection`,
   `cursor_unsupported_platform`, `cursor_unsupported_capability`, `cursor_environment`, `cursor_workspace`,

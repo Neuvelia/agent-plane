@@ -200,6 +200,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2d-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md. |
+| F1.2d-AC11 | Shell, Codex and Claude behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass. |  | go test -race ./internal/... ./cmd/agentplane passed on Linux (WSL) 2026-11-30 (internal/adapter/yamlgraph/edit timed out once under load and passed on its own rerun); make check itself was not run in full, so this criterion stays open. |
 
 ## Active divergences
 

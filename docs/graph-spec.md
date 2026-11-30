@@ -363,7 +363,7 @@ NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundl
 `--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
 Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5); no ambient
 environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
-allows only Read and Write. A workspace holding `.cursor/cli.json` or `.cursor/mcp.json` fails with
+allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
 `cursor_workspace_config`. Changed files come from Git with `observed` provenance, as for Codex. The protocol
 is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike.md`) and smoke
 (`validation/F1.2d-cursor-cli-smoke.md`) run; both are NOT RUN. See

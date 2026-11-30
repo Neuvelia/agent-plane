@@ -128,6 +128,11 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	if err := verifyGit(ctx, inv.guard); err != nil {
 		return out, withTerminationOf(err, runErr)
 	}
+	// A configuration file planted during the run would steer the next run, so
+	// it fails this one on every exit path; the Git guard keeps precedence.
+	if err := checkWorkspaceConfig(inv.workspace); err != nil {
+		return out, withTerminationOf(err, runErr)
+	}
 	if err := processFailure(ctx, stream, runErr); err != nil {
 		return out, err
 	}

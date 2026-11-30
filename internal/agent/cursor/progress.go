@@ -28,7 +28,10 @@ var fileTools = map[string]bool{"write": true, "edit": true}
 // completed call of one that did not fail means a denied tool ran or the
 // permission file was not honoured, which is cursor_permissions.
 // ASSUMED(spike): `shellToolCall` and `mcpToolCall` are the record keys, and a
-// denied call completes with a result holding `rejected` or `error`.
+// denied call completes with a result holding `rejected`. Any other
+// completion of these kinds counts as executed, including `error` and
+// `failure` (a command that ran and failed). Other command-running tool kinds
+// are not detected.
 var deniedTools = map[string]bool{"shell": true, "mcp": true}
 
 // failedResultKeys mark a tool result that did not succeed.
@@ -266,7 +269,9 @@ func (p *progress) toolFinished(id, name string, call map[string]json.RawMessage
 	if callFailed(call["result"]) {
 		status = statusFailed
 	}
-	if deniedTools[name] && status == statusDone {
+	if deniedTools[name] && !callRejected(call["result"]) {
+		// Only an explicit rejection proves the call never ran; a failure or
+		// error may be a command that ran and failed.
 		p.reject(fail("permissions", "a tool denied by the private permission file ran; details withheld", nil))
 		return
 	}
@@ -286,6 +291,18 @@ func (p *progress) toolFinished(id, name string, call map[string]json.RawMessage
 	default:
 		p.emit(events.ToolCallFinished, events.ToolCallPayload{CallID: id, Name: name, Status: status})
 	}
+}
+
+// callRejected reports whether a tool result is an explicit rejection, the only
+// shape that shows a denied tool did not run.
+// ASSUMED(spike): a denied call completes with a result holding `rejected`.
+func callRejected(raw json.RawMessage) bool {
+	var result map[string]json.RawMessage
+	if json.Unmarshal(raw, &result) != nil {
+		return false
+	}
+	_, ok := result["rejected"]
+	return ok
 }
 
 // callFailed reports whether a tool result marks a failure. An absent or

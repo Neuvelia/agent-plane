@@ -45,10 +45,11 @@ it only for details it confirmed.
 - `--force` means "allow unless denied": the deny list in the private
   `cli-config.json` (`permissions.go`) is the whole permission boundary. Allow only
   `Read(**)` and `Write(**)`; deny `Shell(*)` and every MCP tool. Do not widen it
-  as a fallback. A completed `shell` or `mcp` call that did not fail is
+  as a fallback. A `shell` or `mcp` completion other than an explicit `rejected` is
   `cursor_permissions` (the permission file was not honoured) and cancels the child.
-- A workspace holding `.cursor/cli.json` or `.cursor/mcp.json` fails with
-  `cursor_workspace_config` before the Git baseline and the child. Rules files and
+- A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+  `cursor_workspace_config` before the Git baseline and the child, and again when one appears during the run
+  (the Git guard keeps precedence). Rules files and
   `AGENTS.md` are untrusted context, never configuration. The file list is
   provisional until the spike.
 - The child environment is only `environment_refs` values plus the private `HOME`

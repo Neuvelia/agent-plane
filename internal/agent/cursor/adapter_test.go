@@ -239,6 +239,10 @@ printf '{}' >"$CURSOR_CONFIG_DIR/trust.json"
 		}
 	}
 	assertPermissionFile(t, filepath.Join(records, "cli-config.json"))
+	raw, _ := os.ReadFile(filepath.Join(records, "cli-config.json"))
+	if !strings.Contains(string(raw), "Write("+string(config)+"/**)") {
+		t.Fatalf("the private config directory is not denied: %s", raw)
+	}
 }
 
 // assertPermissionFile checks the file the adapter wrote before the child
@@ -497,6 +501,27 @@ func TestWorkspaceConfigFilesFailClosed(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A configuration file planted during the run fails it on every exit path.
+func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
+	plant := "mkdir -p .cursor\nprintf '{}' >.cursor/mcp.json\n"
+	for name, tail := range map[string]string{"success": emit(recResult), "nonzero exit": "exit 1\n", "missing result": ""} {
+		t.Run(name, func(t *testing.T) {
+			out, err := executeFake(t, repo(t), plant+tail)
+			requireKind(t, err, "cursor_workspace_config")
+			if out.Summary != "" || out.ChangedFiles != nil {
+				t.Fatalf("output accepted: %+v", out)
+			}
+		})
+	}
+}
+
+// The Git guard keeps precedence over a planted configuration file.
+func TestGitGuardWinsOverPlantedWorkspaceConfig(t *testing.T) {
+	body := "mkdir -p .cursor\nprintf '{}' >.cursor/mcp.json\nprintf x >.git/hooks/pre-commit\n" + emit(recResult)
+	_, err := executeFake(t, repo(t), body)
+	requireKind(t, err, "cursor_git")
 }
 
 func TestRulesFilesAndAgentsMdAreUntrustedContextNotConfig(t *testing.T) {

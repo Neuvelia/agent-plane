@@ -248,6 +248,11 @@ func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
 	for name, records := range map[string][]string{
 		"shell success":       {toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", okResult)},
 		"shell no result":     {toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", "")},
+		"shell error":         {toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", `{"error":{"message":"PRIVATE"}}`)},
+		"shell failure":       {toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", `{"failure":{"exitCode":1}}`)},
+		"mcp error":           {toolRecord("completed", "m", "mcp", "x", `{"error":{}}`)},
+		"mcp failure":         {toolRecord("completed", "m", "mcp", "x", `{"failure":{}}`)},
+		"shell unknown shape": {toolRecord("completed", "s", "shell", "x", `{"other":{}}`)},
 		"mcp success":         {toolRecord("completed", "m", "mcp", "x", okResult)},
 		"mcp completed alone": {toolRecord("completed", "m", "mcp", "x", `{"success":{}}`)},
 	} {
@@ -270,7 +275,7 @@ func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
 func TestRejectedDeniedToolIsNotAFailure(t *testing.T) {
 	p, c := newCollected()
 	feed(p, toolRecord("started", "s", "shell", "PRIVATE_COMMAND", ""), toolRecord("completed", "s", "shell", "PRIVATE_COMMAND", `{"rejected":{"reason":"PRIVATE"}}`),
-		toolRecord("started", "m", "mcp", "x", ""), toolRecord("completed", "m", "mcp", "x", `{"error":{}}`), recResult)
+		toolRecord("started", "m", "mcp", "x", ""), toolRecord("completed", "m", "mcp", "x", `{"rejected":{}}`), recResult)
 	if err := p.finish(); err != nil {
 		t.Fatal(err)
 	}
