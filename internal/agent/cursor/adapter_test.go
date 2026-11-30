@@ -315,6 +315,7 @@ func TestDetectMissingAndUnsupported(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2d-AC4
 // A missing required flag is its own code, so the remedy can say the CLI is too old.
 func TestMissingFlagIsUnsupportedCapability(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the Cursor CLI adapter")
@@ -503,6 +504,7 @@ func TestWorkspaceConfigFilesFailClosed(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2d-AC3
 // A configuration file planted during the run fails it on every exit path.
 func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
 	plant := "mkdir -p .cursor\nprintf '{}' >.cursor/mcp.json\n"
