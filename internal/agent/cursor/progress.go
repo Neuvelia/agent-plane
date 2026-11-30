@@ -82,8 +82,12 @@ type progress struct {
 	pending    []byte
 	draining   bool
 	tools      map[string]toolUse
-	result     *agent.AgentExecutionOutput
-	err        error
+	// dropped is set once a tool record could not be tracked (invalid id,
+	// full table or oversized): a later completion without a tracked start is
+	// then ambiguous, and a denied call left unfinished fails closed.
+	dropped bool
+	result  *agent.AgentExecutionOutput
+	err     error
 }
 
 func newProgress(workspaces Workspaces, root string, normalized func(events.Type, events.Payload), cancel context.CancelFunc) *progress {
@@ -127,6 +131,7 @@ func (p *progress) endLine() {
 }
 
 func (p *progress) skipOversized() {
+	p.dropped = true
 	if p.result != nil {
 		p.reject(fail("result", "oversized record after the final result is ambiguous", nil))
 	}
@@ -158,6 +163,9 @@ func (p *progress) finish() error {
 	p.pending = nil
 	if p.err != nil {
 		return p.err
+	}
+	if p.dropped && p.deniedPending() {
+		return fail("permissions", "a denied tool call was left unfinished after a dropped record; details withheld", nil)
 	}
 	if p.result == nil {
 		return fail("result", "missing or oversized final result record (the CLI omits it when a run fails)", nil)
@@ -214,19 +222,48 @@ func (p *progress) assistant(raw json.RawMessage) {
 }
 
 // toolCall handles one started or completed tool_call record. Arguments and
-// results are read only for the confirmed path and the success flag.
+// results are read only for the confirmed path and the success flag. A record
+// that cannot be tracked is never ignored silently: a denied kind fails the
+// run, any other kind marks the stream as having dropped a tool record.
 func (p *progress) toolCall(record map[string]json.RawMessage) {
 	id := text(record["call_id"])
 	name, call, ok := toolCallBody(record["tool_call"])
-	if !ok || id == "" || len(id) > 128 {
+	if !ok {
 		return
 	}
-	switch text(record["subtype"]) {
+	subtype := text(record["subtype"])
+	if id == "" || len(id) > 128 {
+		p.untrackable(name, subtype, call)
+		return
+	}
+	switch subtype {
 	case "started":
 		p.toolStarted(id, name, call)
 	case "completed":
 		p.toolFinished(id, name, call)
 	}
+}
+
+// untrackable handles a tool record without a usable call id. A denied kind
+// fails unless it is an explicit rejection; anything else is remembered as
+// dropped.
+func (p *progress) untrackable(name, subtype string, call map[string]json.RawMessage) {
+	switch {
+	case deniedTools[name] && (subtype != "completed" || !callRejected(call["result"])):
+		p.reject(fail("permissions", "a denied tool record without a usable call id; details withheld", nil))
+	case subtype == "started" || subtype == "completed":
+		p.dropped = true
+	}
+}
+
+// deniedPending reports whether a denied-kind call is still started.
+func (p *progress) deniedPending() bool {
+	for _, tool := range p.tools {
+		if deniedTools[tool.name] {
+			return true
+		}
+	}
+	return false
 }
 
 // toolCallBody returns the tool kind and body of a tool_call object, which
@@ -238,17 +275,35 @@ func toolCallBody(raw json.RawMessage) (string, map[string]json.RawMessage, bool
 	}
 	for key, value := range entries {
 		name := strings.TrimSuffix(key, toolCallSuffix)
-		var body map[string]json.RawMessage
-		if name == key || !toolNamePattern.MatchString(name) || json.Unmarshal(value, &body) != nil {
+		if name == key || !toolNamePattern.MatchString(name) {
 			return "", nil, false
 		}
+		// A body that is not an object stays a (nil) body so a denied kind
+		// cannot hide behind a malformed record.
+		var body map[string]json.RawMessage
+		_ = json.Unmarshal(value, &body)
 		return name, body, true
 	}
 	return "", nil, false
 }
 
+// duplicateStart rejects a second started record for a tracked call id: a
+// denied kind is a permission failure, anything else is ambiguous.
+func (p *progress) duplicateStart(name string) {
+	if deniedTools[name] {
+		p.reject(fail("permissions", "a denied tool call id was reused; details withheld", nil))
+		return
+	}
+	p.reject(fail("result", "duplicate tool call id is ambiguous", nil))
+}
+
 func (p *progress) toolStarted(id, name string, call map[string]json.RawMessage) {
-	if _, seen := p.tools[id]; seen || len(p.tools) >= maxTrackedTools {
+	if _, seen := p.tools[id]; seen {
+		p.duplicateStart(name)
+		return
+	}
+	if len(p.tools) >= maxTrackedTools {
+		p.untrackable(name, "started", call)
 		return
 	}
 	tool := toolUse{name: name}
@@ -277,6 +332,9 @@ func (p *progress) toolFinished(id, name string, call map[string]json.RawMessage
 	}
 	tool, ok := p.tools[id]
 	if !ok {
+		if p.dropped {
+			p.reject(fail("result", "tool completion without a tracked start after a dropped record is ambiguous", nil))
+		}
 		return
 	}
 	delete(p.tools, id)

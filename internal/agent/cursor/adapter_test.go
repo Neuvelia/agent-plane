@@ -586,3 +586,14 @@ func TestDiagnosticCodes(t *testing.T) {
 		t.Fatalf("unknown code maps to %s", got)
 	}
 }
+
+// cliproc appends "CLI" to its start message, so the adapter must not.
+func TestStartFailureMessageNamesTheCLIOnce(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the Cursor CLI adapter")
+	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: filepath.Join(t.TempDir(), "absent")}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	requireKind(t, err, "cursor_start")
+	var typed *Error
+	if !errors.As(err, &typed) || typed.Message != "cannot start Cursor CLI" {
+		t.Fatalf("message=%v err=%v", typed, err)
+	}
+}

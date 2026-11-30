@@ -89,7 +89,7 @@ environment and no `environment_refs`, Darwin and Linux only. A missing required
   skipped without buffering; only an oversized or malformed `result` fails closed.
 - A completed `shell` or `mcp` call whose result is not an explicit `rejected` (an `error` or `failure` may be a command
   that ran and failed) means a denied tool ran or the permission file was not honoured: `cursor_permissions`, cancelling
-  the child. Other command-running tool kinds are not detected.
+  the child. Other command-running tool kinds are not detected. A denied-kind `started` record can never be dropped silently: a duplicate `call_id`, a missing or overlong id, a full tracking table or a `completed` record of a denied kind without a usable id is `cursor_permissions` (a duplicate id of any other kind is `cursor_result`, ambiguous). A record skipped for size, or one without a usable id, marks the stream as having dropped a tool record; after that a `completed` record without a tracked start is `cursor_result`, and a denied call left unfinished at the end is `cursor_permissions`.
 - Changed files come from the Git snapshot before and after, never from tool-reported paths.
 - `node_evidence` records `adapter_id = "cursor-agent"`. New diagnostic codes: `cursor_detection`,
   `cursor_unsupported_platform`, `cursor_unsupported_capability`, `cursor_environment`, `cursor_workspace`,

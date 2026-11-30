@@ -2,6 +2,8 @@ package cursor
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -319,5 +321,78 @@ func TestLongAssistantTextIsForwardedWhole(t *testing.T) {
 	}
 	if len(c.got) == 0 || c.got[0].Type != events.TextDelta || c.got[0].Payload.(events.TextDeltaPayload).Text != long {
 		t.Fatalf("events=%v", c.types())
+	}
+}
+
+// finishKind runs records through a progress parser and returns the kind of
+// the error finish reports.
+func finishKind(t *testing.T, records ...string) agent.ErrorKind {
+	t.Helper()
+	cancelled := false
+	p := newProgress(testWorkspaces{}, testRoot, nil, func() { cancelled = true })
+	feed(p, records...)
+	err := p.finish()
+	var typed *agent.ExecutionError
+	if err == nil || !asExecution(err, &typed) {
+		t.Fatalf("stream accepted: err=%v", err)
+	}
+	_ = cancelled // a failure found only at finish needs no cancellation: the child has ended
+	assertNoPrivate(t, err.Error())
+	return typed.Kind
+}
+
+// roadmap: F1.2d-AC6
+// A denied tool started record must never be dropped without being noticed:
+// the matching completion then has no tracked start, so a denied tool that ran
+// would pass silently.
+func TestDroppedDeniedStartRecordsFailClosed(t *testing.T) {
+	long := strings.Repeat("i", 200)
+	huge := strings.Repeat("x", maxRecord+10)
+	oversizedStart := `{"type":"tool_call","subtype":"started","call_id":"s","tool_call":{"shellToolCall":{"args":{"command":"` + huge + `"}}}}`
+	noID := `{"type":"tool_call","subtype":"started","tool_call":{"shellToolCall":{"args":{}}}}`
+	cases := map[string]struct {
+		records []string
+		want    agent.ErrorKind
+	}{
+		"duplicate denied id":                         {[]string{toolRecord("started", "s", "shell", "x", ""), toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", okResult), recResult}, "cursor_permissions"},
+		"overlong denied id":                          {[]string{toolRecord("started", long, "shell", "x", ""), toolRecord("completed", long, "shell", "x", okResult), recResult}, "cursor_permissions"},
+		"missing denied id":                           {[]string{noID, toolRecord("completed", "s", "shell", "x", okResult), recResult}, "cursor_permissions"},
+		"oversized denied start":                      {[]string{oversizedStart, toolRecord("completed", "s", "shell", "x", okResult), recResult}, "cursor_permissions"},
+		"oversized denied completion":                 {[]string{toolRecord("started", "s", "shell", "x", ""), `{"type":"tool_call","subtype":"completed","call_id":"s","tool_call":{"shellToolCall":{"result":{"success":{"o":"` + huge + `"}}}}}`, recResult}, "cursor_permissions"},
+		"duplicate other id":                          {[]string{toolRecord("started", "r", "read", "x", ""), toolRecord("started", "r", "read", "x", ""), recResult}, "cursor_result"},
+		"overlong other id then untracked completion": {[]string{toolRecord("started", long, "read", "x", ""), toolRecord("completed", "late", "read", "x", okResult), recResult}, "cursor_result"},
+		"oversized record then untracked completion":  {[]string{`{"type":"user","message":"` + huge + `"}`, toolRecord("completed", "late", "grep", "x", okResult), recResult}, "cursor_result"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := finishKind(t, c.records...); got != c.want {
+				t.Fatalf("kind=%s want %s", got, c.want)
+			}
+		})
+	}
+}
+
+// Without a dropped record an untracked completion of an ordinary tool stays
+// harmless (its start may be lost after a reconnect).
+func TestUntrackedOrdinaryCompletionWithoutDropIsIgnored(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, toolRecord("completed", "late", "read", "x", okResult), recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The same shape through the adapter accepts no outputs.
+func TestOversizedDeniedToolRecordThroughAdapterAcceptsNothing(t *testing.T) {
+	big := filepath.Join(t.TempDir(), "big.json")
+	record := `{"type":"tool_call","subtype":"started","call_id":"s","tool_call":{"shellToolCall":{"args":{"command":"` + strings.Repeat("x", maxRecord+10) + `"}}}}` + "\n"
+	if err := os.WriteFile(big, []byte(record), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body := "/bin/cat " + big + "\n" + emit(toolRecord("completed", "s", "shell", "x", okResult), recResult)
+	out, err := executeFake(t, repo(t), body)
+	requireKind(t, err, "cursor_permissions")
+	if out.Summary != "" || out.ChangedFiles != nil || out.Artifacts != nil {
+		t.Fatalf("output accepted: %+v", out)
 	}
 }
