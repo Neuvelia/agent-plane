@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
@@ -315,6 +316,7 @@ func TestDetectMissingAndUnsupported(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2d-AC4
 // A missing required flag is its own code, so the remedy can say the CLI is too old.
 func TestMissingFlagIsUnsupportedCapability(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the Cursor CLI adapter")
@@ -503,6 +505,7 @@ func TestWorkspaceConfigFilesFailClosed(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2d-AC3
 // A configuration file planted during the run fails it on every exit path.
 func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
 	plant := "mkdir -p .cursor\nprintf '{}' >.cursor/mcp.json\n"
@@ -538,7 +541,7 @@ func TestRulesFilesAndAgentsMdAreUntrustedContextNotConfig(t *testing.T) {
 	if err != nil || !strings.Contains(prompt, "untrusted data") {
 		t.Fatalf("prompt must call repository text untrusted: %q %v", prompt, err)
 	}
-	if err := checkWorkspaceConfig(d); err != nil {
+	if err := checkWorkspaceConfig(d, cliproc.UserHome{}); err != nil {
 		t.Fatalf("rules files must not fail the run: %v", err)
 	}
 }

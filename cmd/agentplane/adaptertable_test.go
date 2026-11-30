@@ -1,11 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,14 +23,13 @@ func (fakeCLIAdapter) Execute(context.Context, agent.AgentExecutionInput) (agent
 	return agent.AgentExecutionOutput{}, nil
 }
 
-// withFakeRow registers the fake adapter through the table alone.
-func withFakeRow(t *testing.T) {
-	t.Helper()
-	saved := adapterTable
-	t.Cleanup(func() { adapterTable = saved })
-	adapterTable = append(append([]adapterRow{}, saved...), adapterRow{
+// tableWithFakeRow is the production table plus the fake adapter, built for
+// this test only: the production table is never modified.
+func tableWithFakeRow() adapterTable {
+	return append(installedAdapters(), adapterRow{
 		id: "fakecli", display: "Fake",
-		build: func(binary string) agent.AgentAdapter { return fakeCLIAdapter{binary: binary} },
+		build:     func(binary string, _ gitGuardFactory) agent.AgentAdapter { return fakeCLIAdapter{binary: binary} },
+		unguarded: "test fake: it runs no process",
 	})
 }
 
@@ -43,11 +41,11 @@ func fakeCLIGraphText(t *testing.T) string {
 // A new adapter is one table row: its flags, validation and both remedies
 // follow without touching executors.go.
 func TestTableRowRegistersASecondAdapter(t *testing.T) {
-	withFakeRow(t)
+	table := tableWithFakeRow()
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, table)
 	if err := fs.Parse([]string{"--adapter", "fakecli", "--fakecli-bin", "/opt/fake"}); err != nil {
 		t.Fatal(err)
 	}
@@ -60,33 +58,59 @@ func TestTableRowRegistersASecondAdapter(t *testing.T) {
 	if got := choice.remedy("fakecli"); got != "check that the Fake CLI named by --fakecli-bin is installed and runs" {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := cliAgentRemedy("fakecli"); got != "run with --adapter fakecli --fakecli-bin ABSOLUTE_PATH of the installed Fake CLI" {
+	if got := table.cliRemedy("fakecli"); got != "run with --adapter fakecli --fakecli-bin ABSOLUTE_PATH of the installed Fake CLI" {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := serveAgentRemedy("fakecli"); !strings.Contains(got, "agentplane run --adapter fakecli --fakecli-bin ABSOLUTE_PATH") {
+	if got := table.serveRemedy("fakecli"); !strings.Contains(got, "agentplane run --adapter fakecli --fakecli-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
-	bad := adapterFlags{ids: inputFlags{"other"}}
+	bad := adapterFlags{ids: inputFlags{"other"}, table: table}
 	if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "codex, claude, cursor-agent, gemini, grok or fakecli") {
 		t.Fatalf("validate error = %v", err)
 	}
 }
 
 func TestTableRemediesReachRunAndServe(t *testing.T) {
-	withFakeRow(t)
+	table := tableWithFakeRow()
 	text := fakeCLIGraphText(t)
-	path := filepath.Join(t.TempDir(), "graph.yaml")
-	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+	def := parseGraphText(t, text)
+	// `run` composes its executor from the parsed choice exactly like this.
+	var choice adapterFlags
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	choice.register(fs, table)
+	if err := fs.Parse([]string{"--adapter", "fakecli", "--fakecli-bin", "/opt/fake"}); err != nil {
 		t.Fatal(err)
 	}
-	var stdout, stderr bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "fakecli", "--fakecli-bin", "/opt/fake", "--json"}, &stdout, &stderr)
-	if code != exitRun || !strings.Contains(stdout.String(), "--fakecli-bin is installed and runs") {
-		t.Fatalf("run: code=%d %s %s", code, &stdout, &stderr)
+	run := nodeExecutor{agents: agent.Executor{Adapters: choice.adapters(), Remedy: choice.remedy}}
+	if _, err := run.ExecuteNode(context.Background(), "work", def.Nodes["work"], nil); err == nil || !strings.Contains(err.Error(), "--fakecli-bin is installed and runs") {
+		t.Fatalf("run error = %v", err)
 	}
-	def := parseGraphText(t, text)
-	_, err := serveExecutor(def).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
+	_, err := serveExecutor(def, table).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
 	if err == nil || !strings.Contains(err.Error(), "agentplane run --adapter fakecli --fakecli-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve error = %v", err)
+	}
+}
+
+var errTestGuard = errors.New("test guard refused")
+
+// roadmap: F1.2b-AC3
+// Every production row whose adapter must use the shared Git guard (ADR-0051
+// §4) does: its adapter calls the guard it was built with before the process
+// starts, so a guard failure stops Execute even though the binary does not
+// exist. A new row passes only by wiring the guard or by stating why not.
+func TestGuardedAdapterRowsRunTheSharedGitGuard(t *testing.T) {
+	workspace := scanRepo(t)
+	missing := filepath.Join(t.TempDir(), "missing-cli")
+	refuse := func(context.Context, string) (agent.GitGuard, error) { return nil, errTestGuard }
+	for _, row := range installedAdapters() {
+		t.Run(string(row.id), func(t *testing.T) {
+			if row.unguarded != "" {
+				t.Skipf("unguarded: %s", row.unguarded)
+			}
+			_, err := row.build(missing, refuse).Execute(context.Background(), agent.AgentExecutionInput{Workspace: workspace, Task: "t"})
+			if !errors.Is(err, errTestGuard) {
+				t.Fatalf("adapter %s did not run the Git guard before its process: %v", row.id, err)
+			}
+		})
 	}
 }

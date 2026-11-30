@@ -42,11 +42,12 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
 	isolation.register(fs)
-	bins := serveBinFlags(fs)
+	adapters := installedAdapters()
+	bins := serveBinFlags(fs, adapters)
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError("serve", err, false, stdout, stderr)
 	}
-	if err := bins.validate(); err != nil {
+	if err := bins.validate(adapters); err != nil {
 		return usageError("serve", err, false, stdout, stderr)
 	}
 	if *concurrency < 1 {
@@ -87,8 +88,8 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
-		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation}),
-		Capabilities:       &capability.Service{Detect: capabilityDetector(bins).Detect},
+		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
+		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
 	}
 	if onServe != nil {
 		onServe(server)
@@ -149,6 +150,8 @@ type serveRunOptions struct {
 	recordValues bool
 	recordDiffs  bool
 	isolation    isolationFlags
+	// adapters supplies the Agent remedies; serve registers no adapter.
+	adapters adapterTable
 }
 
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
@@ -200,7 +203,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
 		configureAttemptDiffs(config.recordDiffs, def, &opts)
-		result, err := runtime.Run(runCtx, def, values, serveExecutor(def), opts)
+		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.adapters), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr
 		}
@@ -218,11 +221,11 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 	}
 }
 
-// serveBinFlags registers one --<id>-bin per row of adapterTable. In serve they
+// serveBinFlags registers one --<id>-bin per row of table. In serve they
 // feed capability detection only.
-func serveBinFlags(fs *flag.FlagSet) adapterBins {
+func serveBinFlags(fs *flag.FlagSet, table adapterTable) adapterBins {
 	bins := adapterBins{}
-	for _, row := range adapterTable {
+	for _, row := range table {
 		id := row.id
 		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path, used only for capability detection", func(value string) error {
 			bins[id] = value
@@ -233,8 +236,8 @@ func serveBinFlags(fs *flag.FlagSet) adapterBins {
 }
 
 // validate rejects a relative binary path, naming its flag.
-func (b adapterBins) validate() error {
-	for _, row := range adapterTable {
+func (b adapterBins) validate(table adapterTable) error {
+	for _, row := range table {
 		if value := b[row.id]; value != "" && !filepath.IsAbs(value) {
 			return errors.New("--" + row.binFlag() + " must be an absolute path")
 		}
@@ -248,8 +251,8 @@ func (b adapterBins) validate() error {
 // agent with a configured binary is reported by its adapter, so capability
 // removes its duplicate agent CLI row. Agent execution in serve is unchanged by
 // the --<id>-bin flags (ADR-0025).
-func capabilityDetector(bins adapterBins) capability.Detector {
-	return capability.Detector{EngineVersion: version.String(), Agents: capabilityAgents(bins), CLIs: capability.AgentCLIs}
+func capabilityDetector(bins adapterBins, table adapterTable) capability.Detector {
+	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs}
 }
 
 // onServe lets tests reach the running server (for example its Hub) without
@@ -262,6 +265,6 @@ var onRetentionApplied func()
 
 // serveExecutor mirrors `run` without an agent adapter: shell, gate and human
 // graphs are served; an agent node fails with the adapter's own error.
-func serveExecutor(def *graph.Definition) runtime.Executor {
-	return selectExecutor(def, serveAgentRemedy)
+func serveExecutor(def *graph.Definition, table adapterTable) runtime.Executor {
+	return selectExecutor(def, table.serveRemedy)
 }

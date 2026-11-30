@@ -63,7 +63,7 @@ func TestGrokAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/cursor", "--adapter", "gemini", "--gemini-bin", "/opt/gemini", "--adapter", "grok", "--grok-bin", "/opt/grok"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -106,13 +106,13 @@ func TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 
 // roadmap: F1.2e-AC4
 func TestGrokRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("grok"); !strings.Contains(got, "--adapter grok --grok-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().cliRemedy("grok"); !strings.Contains(got, "--adapter grok --grok-bin ABSOLUTE_PATH") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := registeredAgentRemedy("grok"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--grok-bin") {
+	if got := installedAdapters().registeredRemedy("grok"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--grok-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := serveAgentRemedy("grok"); !strings.Contains(got, "agentplane run --adapter grok --grok-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("grok"); !strings.Contains(got, "agentplane run --adapter grok --grok-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
@@ -126,7 +126,7 @@ func TestServeRejectsARelativeGrokBinBeforeAnnouncing(t *testing.T) {
 }
 
 func TestServeCapabilityGrokBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector(adapterBins{grokAdapterID: filepath.Join(t.TempDir(), "grok")}).Detect(context.Background())
+	r := capabilityDetector(adapterBins{grokAdapterID: filepath.Join(t.TempDir(), "grok")}, installedAdapters()).Detect(context.Background())
 	var rows []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "grok" {

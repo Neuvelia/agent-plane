@@ -86,7 +86,6 @@ func TestPrivateRecordsNeverProjected(t *testing.T) {
 		`{"type":"message","role":"system","content":"PRIVATE_SYSTEM"}`,
 		`{"type":"error","severity":"warning","message":"PRIVATE_WARNING"}`,
 		`{"type":"stream_event","event":{"delta":{"text":"PRIVATE_DELTA"}}}`,
-		`{"type":"tool_use","tool_name":"bad name PRIVATE_NAME","tool_id":"x","parameters":{}}`,
 		`{"type":"tool_use","tool_name":"read_file","parameters":{"file_path":"PRIVATE_NOID"}}`,
 		recText, recAnswer, recResult)
 	if err := p.finish(); err != nil {
@@ -311,6 +310,10 @@ func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
 		"web fetch":              {toolUseRecord("w", "web_fetch", "x"), toolResultRecord("w", "success", "")},
 		"web search":             {toolUseRecord("w", "google_web_search", "x"), toolResultRecord("w", "success", "")},
 		"save memory":            {toolUseRecord("w", "save_memory", "x"), toolResultRecord("w", "success", "")},
+		"unknown tool":           {toolUseRecord("u", "foo_exec", "x"), toolResultRecord("u", "success", "")},
+		"unknown tool error":     {toolUseRecord("u", "foo_exec", "x"), toolResultRecord("u", "error", `,"error":{"type":"execution_failed"}`)},
+		"invalid name":           {`{"type":"tool_use","tool_name":"bad name PRIVATE_NAME","tool_id":"x","parameters":{}}`},
+		"missing name":           {`{"type":"tool_use","tool_id":"x","parameters":{}}`},
 		"result before the rest": {recShellTU, recShellTR, recReadTU, recReadTR},
 		"duplicate id":           {toolUseRecord("d", "read_file", "x"), strings.Replace(recShellTU, `"tool_id":"s"`, `"tool_id":"d"`, 1), toolResultRecord("d", "success", "")},
 		"long id":                {strings.Replace(recShellTU, `"tool_id":"s"`, `"tool_id":"`+strings.Repeat("i", 200)+`"`, 1), strings.Replace(recShellTR, `"tool_id":"s"`, `"tool_id":"`+strings.Repeat("i", 200)+`"`, 1)},
@@ -325,6 +328,43 @@ func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
 			if !cancelled {
 				t.Fatal("the child was not cancelled")
 			}
+		})
+	}
+}
+
+// roadmap: F1.2c-AC6
+// The allowlist decides: a tool name the settings do not allow is denied even
+// when this package has never heard of it, and an explicit rejection of it is
+// still the settings working.
+func TestUnknownToolIsDeniedUnlessRejected(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, toolUseRecord("u", "foo_exec", "x"), recAnswer, recResult)
+	requireStreamKind(t, p, "gemini_permissions")
+	p, _ = newCollected()
+	feed(p, toolUseRecord("u", "foo_exec", "x"), toolResultRecord("u", "error", `,"error":{"type":"tool_not_registered"}`), recAnswer, recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// roadmap: F1.2c-AC6
+// An oversized record could have been the tool_use of a denied tool whose
+// result was skipped too or never sent. A result is accepted only when every
+// oversized record can be the tool_result of a distinct call still open.
+func TestOversizedRecordsThatMayHideAToolCallFailClosed(t *testing.T) {
+	hugeShell := `{"type":"tool_use","tool_name":"run_shell_command","tool_id":"h","parameters":{"command":"` + strings.Repeat("x", maxRecord+10) + `"}}`
+	hugeResult := `{"type":"tool_result","tool_id":"h","status":"success","output":"` + strings.Repeat("x", maxRecord+10) + `"}`
+	hugeRead := `{"type":"tool_result","tool_id":"c_read","status":"success","output":"` + strings.Repeat("x", maxRecord+10) + `"}`
+	for name, records := range map[string][]string{
+		"tool_use without a result":     {hugeShell},
+		"tool_use and result both huge": {hugeShell, hugeResult},
+		"more huge records than calls":  {recReadTU, hugeRead, hugeShell},
+		"huge write_file call":          {`{"type":"tool_use","tool_name":"write_file","tool_id":"w","parameters":{"file_path":"/ws/a","content":"` + strings.Repeat("x", maxRecord+10) + `"}}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := newCollected()
+			feed(p, append(records, recAnswer, recResult)...)
+			requireStreamKind(t, p, "gemini_permissions")
 		})
 	}
 }
@@ -371,7 +411,7 @@ func TestToolTableIsBoundedAndFailsClosed(t *testing.T) {
 }
 
 func TestExecuteWithoutObserverStillValidatesResult(t *testing.T) {
-	out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit, recText, recAnswer, recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	out, err := Adapter{Workspaces: testWorkspaces{}, configBoundary: tempRoot(t), Binary: fake(t, emit(recInit, recText, recAnswer, recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	if err != nil || out.Summary != "done" {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}

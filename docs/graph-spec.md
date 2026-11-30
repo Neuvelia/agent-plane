@@ -313,7 +313,10 @@ CLI selection requires `--adapter codex --codex-bin /absolute/path/to/codex`.
 For this real adapter, `environment_refs` resolves only the named present
 variables; invalid names or missing values fail before launch. Authentication
 is owned by Codex using explicit references such as HOME or CODEX_HOME.
-No ambient environment is forwarded. Context references and allowed paths
+No ambient environment is forwarded. `agentplane run` with any `--adapter`
+refuses, with a usage error naming them, every variable set in its environment
+that an Agent node's `environment_refs` names and `--redact-env` does not, for
+every adapter (ADR-0058). Context references and allowed paths
 enter stdin as advisory data; neither is automatically read or enforced.
 
 Workspace must canonicalize to a non-bare initialized Git worktree root with
@@ -343,9 +346,9 @@ success evidence. See ADR-0010 for process ownership and protocol limits.
 
 `adapter: claude` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY`, which
-must be named in `environment_refs` (ADR-0051 D6); no ambient environment is forwarded. Bash is disabled
+must be named in `environment_refs` (ADR-0051 D6) and in `--redact-env` (ADR-0058); no ambient environment is forwarded. Bash is disabled
 in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed files come from Git with
-`observed` provenance, as for Codex. The protocol is an unconfirmed assumption until the spike
+`observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
 (`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
 NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundled template
 `.agents/templates/fix-issue-claude.yaml` (ADR-0052) and ADR-0051.

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
@@ -196,7 +197,7 @@ printf '{}' >"$CLAUDE_CONFIG_DIR/settings.json"
 	}
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
 	config, _ := os.ReadFile(filepath.Join(records, "config"))
-	if len(home) == 0 || within(d, string(home)) || within(d, string(config)) || !strings.HasPrefix(string(config), string(home)) {
+	if len(home) == 0 || cliproc.Within(d, string(home)) || cliproc.Within(d, string(config)) || !strings.HasPrefix(string(config), string(home)) {
 		t.Fatalf("home=%q config=%q workspace=%q", home, config, d)
 	}
 	if _, err := os.Stat(string(home)); !errors.Is(err, os.ErrNotExist) {
@@ -394,6 +395,14 @@ func TestBadWorkspaceIsNodeScoped(t *testing.T) {
 	if !errors.As(err, &typed) || typed.NodeID != "work" || typed.Kind != "claude_workspace" {
 		t.Fatalf("error=%v", err)
 	}
+}
+
+// roadmap: F1.2b-AC4
+// Execute without Detect still refuses a relative binary, which would resolve
+// against the workspace, before it touches the workspace.
+func TestExecuteRejectsRelativeBinary(t *testing.T) {
+	_, err := Adapter{Workspaces: testWorkspaces{}, Binary: "claude"}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	requireKind(t, err, "claude_detection")
 }
 
 // A path containing a newline stays inside its JSON array and cannot start a

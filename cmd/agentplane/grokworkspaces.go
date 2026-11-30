@@ -21,7 +21,9 @@ func (w grokWorkspaces) Begin(ctx context.Context, root string) (grok.Observatio
 	return observation, nil
 }
 
-// newGrokAdapter builds the installed Grok Build adapter for binary.
-func newGrokAdapter(binary string) grok.Adapter {
-	return grok.Adapter{Binary: binary, Workspaces: grokWorkspaces{}}
+// newGrokAdapter builds the installed Grok Build adapter for binary, with
+// guard as its Git control-file guard. A nil guard fails closed through the
+// embedded claudeWorkspaces.GitGuard.
+func newGrokAdapter(binary string, guard gitGuardFactory) grok.Adapter {
+	return grok.Adapter{Binary: binary, Workspaces: grokWorkspaces{claudeWorkspaces{guard: guard}}}
 }

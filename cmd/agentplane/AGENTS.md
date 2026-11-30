@@ -13,6 +13,7 @@ graph semantics, scheduler transitions or event schemas.
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
+| `run --adapter` requires `--redact-env` for set Agent `environment_refs` (ADR-0058) | `agentenv.go` |
 | Human and watch rendering | `output.go` |
 | CLI JSON schema and typed output conversion | `json.go` |
 | Concrete Shell, Gate and Agent executor composition | `adapters.go`, `cli.go`, `serve.go` |
@@ -52,6 +53,9 @@ graph semantics, scheduler transitions or event schemas.
   runtime redaction without placing it in argv. With `--store-dir`, refuse a
   graph whose raw bytes or parsed strings contain such a value before starting
   the run; the store snapshots exact graph bytes and does not redact them.
+  With any `--adapter`, `run` stops with a usage error naming every set
+  variable an Agent node's `environment_refs` names that `--redact-env` does
+  not (ADR-0058, all adapters); unset names deliver nothing and are exempt.
   `run` stores history only when opted in, whereas `serve` stores runs in
   `.agentplane/runs` by default. A CLI persistence failure still presents
   the run result but exits 1; a served-run storage failure cancels the run
@@ -66,9 +70,10 @@ graph semantics, scheduler transitions or event schemas.
   `serve` exits when stdin closes and cancels active runs. `run` selects
   adapters with the repeatable `--adapter codex|claude|cursor-agent|gemini|grok`, each paired with its
   `--codex-bin`, `--claude-bin`, `--cursor-agent-bin`, `--gemini-bin` or `--grok-bin` (a bare bin flag or an empty `--adapter` is a
-  usage error); `serve` has no Agent adapter
-  or `--redact-env` flag in this slice, so Agent nodes cannot execute through
-  the server. Preserve the narrow Electron/API boundary in the owning
+  usage error); `serve` has no Agent adapter in
+  this slice (its `--<id>-bin` flags feed capability detection
+  only), so Agent nodes cannot execute through the server; its `--redact-env`
+  only redacts recorded values and run results (ADR-0023). Preserve the narrow Electron/API boundary in the owning
   packages when changing this composition.
 
 - Workspace isolation (F3.1) is composed only here: `workspaces.go` adapts
@@ -138,7 +143,7 @@ In `serve` the flag is fixed at startup and every run opens its own session.
 `Options.SecretResolver`, so `serve` reads its own process environment when a
 run starts and keeps no resolved value between runs. `executors.go` chooses the
 executor for both (adapter flags, remedies and constructors are rows of
-`adaptertable.go`; a new adapter is one row plus its package): a plain Shell graph keeps the bare `shell.Executor{}`, but a
+`adaptertable.go`, built per command by `installedAdapters()` and passed explicitly, never a global; a new adapter is one row plus its package, and a row either hands the shared Git guard to its adapter, which `TestGuardedAdapterRowsRunTheSharedGitGuard` checks, or states in `unguarded` why not): a plain Shell graph keeps the bare `shell.Executor{}`, but a
 graph with any `secret_env` node, loop or non-Shell node gets `nodeExecutor`,
 the only composed executor that hands `ExecutionObservation.SecretEnv` to Shell
 (`ReceivesSecrets` is true for `shell` only). The CLI document
