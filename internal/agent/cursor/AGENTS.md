@@ -55,7 +55,11 @@ it only for details it confirmed.
   full table, oversized) an untracked completion is `cursor_result`.
 - A workspace, or any ancestor directory of it up to `/`, holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
   `cursor_workspace_config` before the Git baseline and the child, and again when one appears during the run
-  (the Git guard keeps precedence). Rules files and
+  (the Git guard keeps precedence). In an ancestor that is the real user home
+  (`Adapter.UserHome`, set by the composition root) the user-level
+  `userLevelConfigFiles` (`.cursor/mcp.json`, `.cursor/hooks.json`) are skipped
+  through `cliproc.UserHome` (owner decision A, ADR-0053); the workspace root is
+  always checked in full. Rules files and
   `AGENTS.md` are untrusted context, never configuration. The file list is
   provisional until the spike.
 - The child environment is only `environment_refs` values plus the private `HOME`

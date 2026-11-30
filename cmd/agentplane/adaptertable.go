@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"strings"
 
 	"agentplane/internal/agent"
@@ -28,6 +29,19 @@ func sharedGitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
 		return nil, err
 	}
 	return guard, nil
+}
+
+// realUserHome is the real user's home directory that CLI adapters with a
+// private HOME receive, so their workspace-configuration walk can skip the
+// CLI's user-level entries there (owner decision A, ADR-0053, ADR-0054). It is
+// resolved here, in the composition root (R4); an unknown home is empty, which
+// skips nothing and so fails closed.
+func realUserHome() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
 }
 
 // adapterRow is the whole composition-root footprint of one installed Agent

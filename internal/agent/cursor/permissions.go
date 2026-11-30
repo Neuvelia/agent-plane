@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"agentplane/internal/agent/cliproc"
 )
 
 // permissionFile is the private configuration file the adapter writes; the CLI
@@ -45,6 +47,21 @@ var (
 // not configuration.
 var workspaceConfigFiles = []string{".cursor/cli.json", ".cursor/mcp.json", ".cursor/hooks.json"}
 
+// userLevelConfigFiles are the workspaceConfigFiles the CLI also reads from
+// $HOME (global MCP servers and hooks). The adapter gives the CLI a private
+// HOME, so in the real home directory they are not read through HOME, and the
+// ancestor walk skips them there (owner decision A, ADR-0053 D4).
+// `.cursor/cli.json` is project configuration and is still checked in the
+// home directory. ASSUMED(spike): the CLI does not also read these files from
+// the real home by another path (its own ancestor lookup, an absolute path or
+// a variable other than HOME); if it does, this skip lets them steer the run.
+var userLevelConfigFiles = []string{".cursor/mcp.json", ".cursor/hooks.json"}
+
+// userHome is the real home directory with this CLI's user-level entries.
+func (a Adapter) userHome() cliproc.UserHome {
+	return cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)
+}
+
 // permissionConfig renders the private cli-config.json.
 func permissionConfig(configDir string) ([]byte, error) {
 	deny := append(append([]string{}, deniedPermissions...), "Write("+filepath.ToSlash(configDir)+"/**)")
@@ -72,13 +89,15 @@ func writePermissions(home string) error {
 // checkWorkspaceConfig fails when the workspace root, or any ancestor
 // directory of it up to the filesystem root, holds a Cursor configuration file
 // that could widen the private permissions or add MCP servers. root must be
-// absolute and canonical. Errors name the file kind but never the directory.
-func checkWorkspaceConfig(root string) error {
-	if err := checkConfigDir(root, "the workspace"); err != nil {
+// absolute and canonical. In an ancestor that is the real home, home's
+// user-level entries are skipped; the root itself is always checked in full.
+// Errors name the file kind but never the directory.
+func checkWorkspaceConfig(root string, home cliproc.UserHome) error {
+	if err := checkConfigDir(root, "the workspace", cliproc.UserHome{}); err != nil {
 		return err
 	}
 	for dir := filepath.Dir(root); ; dir = filepath.Dir(dir) {
-		if err := checkConfigDir(dir, "an ancestor directory of the workspace"); err != nil {
+		if err := checkConfigDir(dir, "an ancestor directory of the workspace", home); err != nil {
 			return err
 		}
 		if dir == filepath.Dir(dir) {
@@ -87,11 +106,15 @@ func checkWorkspaceConfig(root string) error {
 	}
 }
 
-// checkConfigDir checks one directory for workspaceConfigFiles. An unreadable
-// location fails too: the check must not pass on a guess. A path below a
-// regular file (ENOTDIR) cannot hold the file and counts as absent.
-func checkConfigDir(dir, where string) error {
+// checkConfigDir checks one directory for workspaceConfigFiles, except the
+// entries home skips there. An unreadable location fails too: the check must
+// not pass on a guess. A path below a regular file (ENOTDIR) cannot hold the
+// file and counts as absent.
+func checkConfigDir(dir, where string, home cliproc.UserHome) error {
 	for _, rel := range workspaceConfigFiles {
+		if home.SkipsAncestorEntry(dir, rel) {
+			continue
+		}
 		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
 		switch {
 		case err == nil:

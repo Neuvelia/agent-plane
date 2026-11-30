@@ -1835,7 +1835,7 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json and .cursor/hooks.json are skipped (owner decision A, ADR-0053)."
         status: met
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
@@ -1844,6 +1844,12 @@ features:
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
           - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigFailsClosed"
           - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigStopsTheChild"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/cursor/permissions_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/cursor/permissions_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/cliproc/userhome_test.go::TestUserHomeSkipsOnlyItsEntriesAtTheHomeDirectory"
+          - "cmd/agentplane/cursor_adapter_test.go::TestCursorAdapterReceivesTheRealUserHome"
           - "internal/agent/cursor/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/cursor/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
           - "internal/agent/cursor/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"

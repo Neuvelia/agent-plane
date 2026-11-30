@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
@@ -540,7 +541,7 @@ func TestRulesFilesAndAgentsMdAreUntrustedContextNotConfig(t *testing.T) {
 	if err != nil || !strings.Contains(prompt, "untrusted data") {
 		t.Fatalf("prompt must call repository text untrusted: %q %v", prompt, err)
 	}
-	if err := checkWorkspaceConfig(d); err != nil {
+	if err := checkWorkspaceConfig(d, cliproc.UserHome{}); err != nil {
 		t.Fatalf("rules files must not fail the run: %v", err)
 	}
 }

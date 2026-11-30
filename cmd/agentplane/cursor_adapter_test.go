@@ -139,3 +139,14 @@ func TestServeCapabilityCursorBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 		t.Fatalf("cursor-agent rows %+v", rows)
 	}
 }
+
+// roadmap: F1.2d-AC3
+// The composition root hands the Cursor adapter the real user home, in which
+// its workspace-configuration walk skips user-level entries (owner decision A).
+func TestCursorAdapterReceivesTheRealUserHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := newCursorAdapter("/opt/cursor-agent", sharedGitGuard).UserHome; got != home {
+		t.Fatalf("UserHome = %q, want %q", got, home)
+	}
+}
