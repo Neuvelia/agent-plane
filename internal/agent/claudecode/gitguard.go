@@ -22,8 +22,9 @@ import (
 //   - the workspace's own `.git` entry (a directory, or a `gitdir:` file in a
 //     linked worktree);
 //   - every file of each Git directory, except data Git and the engine rewrite
-//     during normal work and that never runs code (skippedDirs, skippedFiles;
-//     `objects/info/alternates` stays guarded);
+//     during normal work and that names no code Git runs (see fingerprint.go;
+//     `objects/info/alternates`, `config.worktree` and rebase/sequencer todo
+//     lists stay guarded);
 //   - the redirect files and config of every other linked worktree known
 //     before and after the run (worktrees come and go while the engine runs
 //     isolated nodes);

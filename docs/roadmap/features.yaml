@@ -1750,6 +1750,7 @@ features:
           - "internal/agent/claudecode/gitguard_test.go::TestOtherWorktreeRedirectIsRejected"
           - "internal/agent/claudecode/gitguard_test.go::TestConfigNamedProgramInIgnoredPathIsGuarded"
           - "internal/agent/claudecode/gitguard_test.go::TestSymlinkedGitSubdirectoryIsFollowed"
+          - "internal/agent/claudecode/gitguard_test.go::TestMainCheckoutCodeCarriersAreGuardedDuringLinkedRun"
           - "internal/gitstate/control_test.go::TestGitControlPathsFollowsProgramPathsInConfigValues"
       - id: F1.2b-AC4
         text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."

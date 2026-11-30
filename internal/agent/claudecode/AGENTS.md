@@ -90,7 +90,8 @@ flag, record shape and variable name taken from the plan is marked
   `.git` entry; every file of each Git directory, following symlinked
   directories, except what `fingerprint.go` skips (data directories directly
   under a Git directory, transient index/state files at any depth and, in a
-  linked worktree, the main checkout's own state in the shared directory),
+  linked worktree, the main checkout's own state in the shared directory
+  except its `config.worktree` and rebase/sequencer todo lists),
   with `objects/info/alternates` kept; other worktrees' `commondir`, `gitdir`
   and `config.worktree` (worktrees being added or removed are ignored); hooks
   directories, files and program paths named in the local config
