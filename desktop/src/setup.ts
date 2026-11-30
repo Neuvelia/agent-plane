@@ -117,5 +117,9 @@ export function setupDraft(choice: string, templates: readonly TemplateEntry[] =
   return { usable: true, make: (label) => templateDraft(entry, label) }
 }
 
-/** The command shown on the Agents step: run a graph with the Codex adapter from the CLI. */
-export const CLI_COMMAND = 'agentplane run <graph.yaml> --adapter codex --codex-bin <path>'
+/**
+ * The command shown on the Agents step: run a graph with the Codex adapter from
+ * the CLI. `--redact-env` names each set variable an Agent node's
+ * `environment_refs` lists; `run --adapter` refuses one that is missing (ADR-0058).
+ */
+export const CLI_COMMAND = 'agentplane run <graph.yaml> --adapter codex --codex-bin <path> --redact-env <NAME>'

@@ -61,7 +61,8 @@ it only for details it confirmed.
 - The child environment is only `environment_refs` values plus the private `HOME`
   and `CURSOR_CONFIG_DIR`. Refs may not name those. Auth is `CURSOR_API_KEY`
   through `environment_refs`; it is not redacted automatically, so runs pass
-  `--redact-env CURSOR_API_KEY`. The private HOME is a fresh temp directory outside
+  `--redact-env CURSOR_API_KEY` (ADR-0058: `run` refuses a set ref it does not
+  name). The private HOME is a fresh temp directory outside
   the workspace, removed after the run (a failed removal is always reported).
 - Process tree, cancellation and cleanup are owned by `cliproc.Run` over
   `internal/proctree`. Stderr is discarded by `cliproc` and never surfaces.

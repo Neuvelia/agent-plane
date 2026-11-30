@@ -63,7 +63,7 @@ func TestCursorAdapterRegistersNextToTheOthers(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/agent"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -106,13 +106,13 @@ func TestCLIMissingCursorBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 
 // roadmap: F1.2d-AC4
 func TestCursorRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("cursor-agent"); !strings.Contains(got, "--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().cliRemedy("cursor-agent"); !strings.Contains(got, "--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := registeredAgentRemedy("cursor-agent"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--cursor-agent-bin") {
+	if got := installedAdapters().registeredRemedy("cursor-agent"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--cursor-agent-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := serveAgentRemedy("cursor-agent"); !strings.Contains(got, "agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("cursor-agent"); !strings.Contains(got, "agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
@@ -126,7 +126,7 @@ func TestServeRejectsARelativeCursorBinBeforeAnnouncing(t *testing.T) {
 }
 
 func TestServeCapabilityCursorBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector(adapterBins{cursorAdapterID: filepath.Join(t.TempDir(), "cursor-agent")}).Detect(context.Background())
+	r := capabilityDetector(adapterBins{cursorAdapterID: filepath.Join(t.TempDir(), "cursor-agent")}, installedAdapters()).Detect(context.Background())
 	var rows []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "cursor-agent" {

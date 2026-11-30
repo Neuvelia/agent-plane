@@ -111,7 +111,8 @@ outcome, and reports a change as `cursor_git`, ahead of the run's own failure. T
 
 ### CLI contract
 
-`agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH`, repeatable next to the other adapters.
+`agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH --redact-env CURSOR_API_KEY`, repeatable next
+to the other adapters; ADR-0058 makes `--redact-env` mandatory for every set variable in `environment_refs`.
 `serve --cursor-agent-bin` is detection only. One row in `cmd/agentplane/adaptertable.go` yields the flags, validation,
 remedies and the capability row. The graph schema is unchanged: `adapter: cursor-agent` is a value of the existing field.
 No bundled graph template is added: template rules S3 and S7 admit only Codex and Claude (ADR-0052) and would need their

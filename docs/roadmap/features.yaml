@@ -1740,16 +1740,15 @@ features:
           - "internal/agent/claudecode/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/claudecode/gitguard_test.go::TestGitControlFileWritesAreRejected"
           - "internal/agent/claudecode/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
-          - "internal/agent/claudecode/gitguard_test.go::TestIgnoredHooksPathIsGuarded"
-          - "internal/agent/claudecode/gitguard_test.go::TestIgnoredExcludesFileIsGuarded"
           - "internal/gitstate/control_test.go::TestGitControlPathsReadsLocalConfigReferences"
-          - "internal/agent/claudecode/gitguard_test.go::TestCommondirRedirectIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestLinkedWorktreeGitFileRedirectIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestUnknownNewGitFileIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestSymlinkedGitFileTargetEditIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestOtherWorktreeRedirectIsRejected"
-          - "internal/agent/claudecode/gitguard_test.go::TestConfigNamedProgramInIgnoredPathIsGuarded"
-          - "internal/agent/claudecode/gitguard_test.go::TestSymlinkedGitSubdirectoryIsFollowed"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitControlFileWrites"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsALinkedWorktreeToBothGitDirs"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardKeepsMainCheckoutTodoListsDuringLinkedRun"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsASymlinkedHooksDirectory"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardCoversConfigNamedPathsInIgnoredDirectories"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitDirectoryRedirects"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsSymlinkedGitEntries"
+          - "cmd/agentplane/adaptertable_test.go::TestGuardedAdapterRowsRunTheSharedGitGuard"
           - "internal/gitstate/control_test.go::TestGitControlPathsFollowsProgramPathsInConfigValues"
       - id: F1.2b-AC4
         text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."
@@ -1757,6 +1756,7 @@ features:
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestDetectMissingAndUnsupported"
           - "internal/agent/claudecode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/claudecode/adapter_test.go::TestExecuteRejectsRelativeBinary"
           - "cmd/agentplane/claude_adapter_test.go::TestUnregisteredAdapterRemedyNamesItsRegisteringFlags"
       - id: F1.2b-AC5
         text: "Anulowanie z procesem potomnym nie zostawia procesów."
@@ -1775,10 +1775,13 @@ features:
           - "internal/agent/claudecode/adapter_test.go::TestBadFinalResultNeverAccepted"
           - "internal/agent/claudecode/progress_test.go::TestOversizedOptionalRecordIsSkipped"
       - id: F1.2b-AC8
-        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera."
+        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera; run z adapterem odmawia ustawionych environment_refs spoza --redact-env (ADR-0058)."
         status: met
         evidence:
           - "internal/agent/claudecode/adapter_test.go::TestArgvAndEnvironment"
+          - "cmd/agentplane/agentenv_test.go::TestCLIAgentEnvironmentRefsRequireRedaction"
+          - "cmd/agentplane/agentenv_test.go::TestCLIRedactedAgentEnvironmentRefsRun"
+          - "cmd/agentplane/agentenv_test.go::TestShippedClaudeGraphsRedactEveryEnvironmentRef"
       - id: F1.2b-AC9
         text: "Pętla korekty przekazuje feedback na stdin."
         status: met
@@ -1795,7 +1798,7 @@ features:
           - "internal/archtest/archtest_test.go::TestClaudeAndCodexAdaptersAreIndependent"
           - "internal/agent/codex/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
           - "internal/agent/cliproc/run_unix_test.go::TestRunCancellationTerminatesTree"
-        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania."
+        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania. Wyjątek (ADR-0058, proposed): run --adapter codex wymaga teraz --redact-env dla ustawionych environment_refs (np. HOME, PATH); wykonanie Codex bez zmian."
     out_of_scope:
       - "Uruchamianie agentów z desktopu (F2.14)."
       - "Usage/cost jako dane (F3.10); v1 zwraca Usage nil."
@@ -1805,7 +1808,7 @@ features:
       - "Windows, fail closed jak Codex (razem z F3.4a)."
       - "Wspólne SDK adapterów (F6.5)."
       - "Bash i sandbox Claude Code: późniejsza poprawka ADR-0051 po spike'u."
-    decisions: ["ADR-0051", "ADR-0052"]
+    decisions: ["ADR-0051", "ADR-0052", "ADR-0058"]
     divergences: []
     tasks: [202]
     note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
