@@ -395,6 +395,25 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
       environment_refs: ["GEMINI_API_KEY"]
 ```
 
+### Installed Grok Build execution (F1.2e)
+
+`adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter grok --grok-bin /absolute/path/to/grok`. Authentication is `XAI_API_KEY`, which must be named in
+`environment_refs` (ADR-0055 D3, assumed pending owner confirmation); no ambient environment is forwarded, and `HOME`,
+`GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
+any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
+fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.
+Changed files come from Git with `observed` provenance. The protocol is an unconfirmed assumption until the spike
+(`validation/F1.2e-grok-build-spike.md`) and smoke (`validation/F1.2e-grok-build-smoke.md`) run; both are NOT RUN. See
+[examples/grok-build-agent.yaml](examples/grok-build-agent.yaml) and ADR-0055.
+
+```yaml
+    config:
+      adapter: grok
+      workspace: /absolute/path/to/repository
+      environment_refs: ["XAI_API_KEY"]
+```
+
 ### Limits (F3.4, ADR-0028)
 
 Two optional integer fields bound wall-clock time. Both are whole seconds from 1

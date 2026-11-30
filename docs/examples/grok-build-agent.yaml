@@ -1,0 +1,32 @@
+# Minimal Grok Build (xAI) Agent node (F1.2e). NOT RUN against a real CLI: the protocol is an
+# unconfirmed assumption (docs/validation/F1.2e-grok-build-spike.md).
+# Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
+# repository root, then run
+#   agentplane run FILE --adapter grok --grok-bin /absolute/path/to/grok \
+#     --redact-env XAI_API_KEY
+# Authentication is XAI_API_KEY, named in environment_refs (ADR-0055 D3). Its value is not
+# redacted unless --redact-env names it. Subscription (SuperGrok / X Premium+) sign-in does not
+# work: the adapter runs with a private HOME.
+# HOME, GROK_HOME and GROK_CONFIG_DIR are reserved by the adapter and must not be listed.
+# Only file tools (Read, Edit, Write, Glob, Grep) are allowed; any other tool fails the run with
+# grok_permissions. A .grok or .env entry in the workspace or any parent directory fails with
+# grok_workspace_config.
+schema_version: 0
+id: grok-build-agent-example
+inputs: {}
+nodes:
+  edit:
+    type: agent
+    config:
+      adapter: grok
+      workspace: "__WORKSPACE__"
+      environment_refs: [XAI_API_KEY]
+      allowed_paths: [hello.txt]
+      task: >-
+        Write exactly after followed by one newline to hello.txt. Do not modify
+        other files.
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+edges: []
+outputs: {}

@@ -2011,6 +2011,108 @@ features:
     divergences: []
     tasks: [263]
     note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+  - id: F1.2e
+    name: "Grok Build adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2e-grok-build-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2e-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/grok_adapter_test.go::TestCLIExplicitGrokAdapterAgentAndShell"
+          - "internal/agent/grok/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2e-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2e-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok or .env entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/grok/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigFailsClosed"
+          - "internal/agent/grok/adapter_test.go::TestAncestorWorkspaceConfigFailsClosed"
+          - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/grok/guard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/grok/guard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/grok/guard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/grok/guard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+      - id: F1.2e-AC4
+        text: "A missing CLI, a bad workspace, an unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter grok --grok-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/grok/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/grok/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/grok/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/grok_adapter_test.go::TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/grok_adapter_test.go::TestGrokRemediesNameTheEntryPointFlags"
+      - id: F1.2e-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/grok/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2e-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events; a tool outside the allowlist, also one without a completion or hidden in a skipped record, fails the run with grok_permissions."
+        status: met
+        evidence:
+          - "internal/agent/grok/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/grok/progress_test.go::TestToolOutsideTheAllowlistIsAPermissionsFailure"
+          - "internal/agent/grok/progress_test.go::TestSkippedRecordCannotHideATool"
+      - id: F1.2e-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives grok_result and no accepted outputs."
+        status: met
+        evidence:
+          - "internal/agent/grok/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/grok/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2e-AC8
+        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestArgvAndEnvironment"
+      - id: F1.2e-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2e-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no Grok Build CLI or XAI_API_KEY; needs the spike docs/validation/F1.2e-grok-build-spike.md."
+      - id: F1.2e-AC11
+        text: "Shell, Codex, Claude, Cursor and Gemini behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestGrokAdapterIsIndependent"
+          - "cmd/agentplane/grok_example_test.go::TestGrokExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "make check and go test -race ./... passed on Linux 2026-11-30. Verified against the fake CLI only."
+      - id: F1.2e-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, shell, subscription or browser login, ACP (grok agent stdio)."
+    decisions: ["ADR-0055"]
+    divergences: []
+    tasks: [264]
+    note: "Owner decisions D1-D4 of #264 are not ticked; the recommended options are assumed (ADR-0055, proposed). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived
