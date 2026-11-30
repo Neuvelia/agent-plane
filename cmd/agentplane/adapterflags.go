@@ -7,26 +7,25 @@ import (
 	"path/filepath"
 
 	"agentplane/internal/agent"
-	"agentplane/internal/agent/codex"
-)
-
-const (
-	codexAdapterID  agent.AdapterID = "codex"
-	claudeAdapterID agent.AdapterID = "claude"
 )
 
 // adapterFlags holds the explicit Agent adapter choice of `run`: a repeatable
-// --adapter and one absolute binary flag per adapter (D7).
+// --adapter and one absolute binary flag per row of adapterTable (D7).
 type adapterFlags struct {
-	ids       inputFlags
-	codexBin  string
-	claudeBin string
+	ids  inputFlags
+	bins adapterBins
 }
 
 func (a *adapterFlags) register(fs *flag.FlagSet) {
-	fs.Var(&a.ids, "adapter", "explicit installed adapter (codex, claude); repeatable")
-	fs.StringVar(&a.codexBin, "codex-bin", "", "absolute Codex CLI binary path")
-	fs.StringVar(&a.claudeBin, "claude-bin", "", "absolute Claude Code CLI binary path")
+	fs.Var(&a.ids, "adapter", "explicit installed adapter ("+adapterIDs()+"); repeatable")
+	a.bins = adapterBins{}
+	for _, row := range adapterTable {
+		id := row.id
+		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path", func(value string) error {
+			a.bins[id] = value
+			return nil
+		})
+	}
 }
 
 func (a *adapterFlags) selected(id agent.AdapterID) bool {
@@ -43,20 +42,16 @@ func (a *adapterFlags) selected(id agent.AdapterID) bool {
 func (a *adapterFlags) validate() error {
 	seen := map[string]bool{}
 	for _, value := range a.ids {
-		if agent.AdapterID(value) != codexAdapterID && agent.AdapterID(value) != claudeAdapterID {
-			return errors.New("--adapter must be codex or claude")
+		if _, known := adapterRowFor(agent.AdapterID(value)); !known {
+			return errors.New("--adapter must be " + adapterChoices())
 		}
 		if seen[value] {
 			return fmt.Errorf("--adapter %s was given more than once", value)
 		}
 		seen[value] = true
 	}
-	for _, binary := range []struct {
-		id    agent.AdapterID
-		flag  string
-		value string
-	}{{codexAdapterID, "codex-bin", a.codexBin}, {claudeAdapterID, "claude-bin", a.claudeBin}} {
-		if err := a.validateBinary(binary.id, binary.flag, binary.value); err != nil {
+	for _, row := range adapterTable {
+		if err := a.validateBinary(row.id, row.binFlag(), a.bins[row.id]); err != nil {
 			return err
 		}
 	}
@@ -79,11 +74,10 @@ func (a *adapterFlags) adapters() map[agent.AdapterID]agent.AgentAdapter {
 		return nil
 	}
 	adapters := map[agent.AdapterID]agent.AgentAdapter{}
-	if a.selected(codexAdapterID) {
-		adapters[codexAdapterID] = codex.Adapter{Binary: a.codexBin}
-	}
-	if a.selected(claudeAdapterID) {
-		adapters[claudeAdapterID] = newClaudeAdapter(a.claudeBin)
+	for _, row := range adapterTable {
+		if a.selected(row.id) {
+			adapters[row.id] = row.build(a.bins[row.id])
+		}
 	}
 	return adapters
 }

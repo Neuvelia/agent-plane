@@ -165,7 +165,7 @@ func TestServeRejectsARelativeClaudeBinBeforeAnnouncing(t *testing.T) {
 }
 
 func TestServeCapabilityClaudeBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector("", filepath.Join(t.TempDir(), "claude")).Detect(context.Background())
+	r := capabilityDetector(adapterBins{claudeAdapterID: filepath.Join(t.TempDir(), "claude")}).Detect(context.Background())
 	var claude []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "claude" {
@@ -183,7 +183,7 @@ func TestServeCapabilityClaudeBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 // With only --adapter claude, a codex node is unregistered: its remedy names
 // the flags that register Codex, not the --codex-bin binary that was never given.
 func TestUnregisteredAdapterRemedyNamesItsRegisteringFlags(t *testing.T) {
-	choice := adapterFlags{ids: inputFlags{"claude"}, claudeBin: "/opt/claude"}
+	choice := adapterFlags{ids: inputFlags{"claude"}, bins: adapterBins{claudeAdapterID: "/opt/claude"}}
 	if got := choice.remedy(codexAdapterID); got != cliAgentRemedy(codexAdapterID) {
 		t.Fatalf("unregistered codex remedy = %q", got)
 	}

@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 
 	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/agent/codex"
 	"agentplane/internal/api"
 	"agentplane/internal/capability"
 	"agentplane/internal/domain/events"
@@ -43,16 +42,12 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
 	isolation.register(fs)
-	codexBin := fs.String("codex-bin", "", "absolute Codex CLI binary path, used only for capability detection")
-	claudeBin := fs.String("claude-bin", "", "absolute Claude Code CLI binary path, used only for capability detection")
+	bins := serveBinFlags(fs)
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError("serve", err, false, stdout, stderr)
 	}
-	if *codexBin != "" && !filepath.IsAbs(*codexBin) {
-		return usageError("serve", errors.New("--codex-bin must be an absolute path"), false, stdout, stderr)
-	}
-	if *claudeBin != "" && !filepath.IsAbs(*claudeBin) {
-		return usageError("serve", errors.New("--claude-bin must be an absolute path"), false, stdout, stderr)
+	if err := bins.validate(); err != nil {
+		return usageError("serve", err, false, stdout, stderr)
 	}
 	if *concurrency < 1 {
 		return usageError("serve", errors.New("--max-concurrency must be at least 1"), false, stdout, stderr)
@@ -93,7 +88,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
 		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation}),
-		Capabilities:       &capability.Service{Detect: capabilityDetector(*codexBin, *claudeBin).Detect},
+		Capabilities:       &capability.Service{Detect: capabilityDetector(bins).Detect},
 	}
 	if onServe != nil {
 		onServe(server)
@@ -223,22 +218,38 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 	}
 }
 
+// serveBinFlags registers one --<id>-bin per row of adapterTable. In serve they
+// feed capability detection only.
+func serveBinFlags(fs *flag.FlagSet) adapterBins {
+	bins := adapterBins{}
+	for _, row := range adapterTable {
+		id := row.id
+		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path, used only for capability detection", func(value string) error {
+			bins[id] = value
+			return nil
+		})
+	}
+	return bins
+}
+
+// validate rejects a relative binary path, naming its flag.
+func (b adapterBins) validate() error {
+	for _, row := range adapterTable {
+		if value := b[row.id]; value != "" && !filepath.IsAbs(value) {
+			return errors.New("--" + row.binFlag() + " must be an absolute path")
+		}
+	}
+	return nil
+}
+
 // capabilityDetector composes F2.11 detection: Git at the engine's fixed path
 // and each adapter's own Detect, which runs only when a binary was given, then
 // the agent CLIs without an adapter, looked up on PATH without running them. An
 // agent with a configured binary is reported by its adapter, so capability
 // removes its duplicate agent CLI row. Agent execution in serve is unchanged by
-// --codex-bin and --claude-bin (ADR-0025).
-func capabilityDetector(codexBin, claudeBin string) capability.Detector {
-	codexAgent := capability.Agent{ID: "codex", Command: "codex"}
-	if codexBin != "" {
-		codexAgent.Adapter = codex.Adapter{Binary: codexBin}
-	}
-	agents := []capability.Agent{codexAgent}
-	if claudeBin != "" {
-		agents = append(agents, capability.Agent{ID: "claude", Command: "claude", Adapter: newClaudeAdapter(claudeBin)})
-	}
-	return capability.Detector{EngineVersion: version.String(), Agents: agents, CLIs: capability.AgentCLIs}
+// the --<id>-bin flags (ADR-0025).
+func capabilityDetector(bins adapterBins) capability.Detector {
+	return capability.Detector{EngineVersion: version.String(), Agents: capabilityAgents(bins), CLIs: capability.AgentCLIs}
 }
 
 // onServe lets tests reach the running server (for example its Hub) without

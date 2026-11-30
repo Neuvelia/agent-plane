@@ -1,4 +1,4 @@
-package claudecode
+package gitstate
 
 import (
 	"crypto/sha256"
@@ -66,7 +66,7 @@ type fingerprinter struct {
 
 // fingerprintControl fingerprints every guarded location of the workspace
 // root under keys naming its group and position.
-func fingerprintControl(root string, control GitControl) (map[string]string, error) {
+func fingerprintControl(root string, control ControlPaths) (map[string]string, error) {
 	f := &fingerprinter{sums: map[string]string{}}
 	if err := f.entry("entry", filepath.Join(root, ".git")); err != nil {
 		return nil, err

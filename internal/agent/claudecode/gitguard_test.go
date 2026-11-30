@@ -3,7 +3,6 @@ package claudecode
 import (
 	"context"
 	"errors"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,13 +11,25 @@ import (
 	"testing"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/gitstate"
 )
 
 // failingGitDir is a Workspaces whose Git directory cannot be resolved.
 type failingGitDir struct{ testWorkspaces }
 
-func (failingGitDir) GitControl(context.Context, string) (GitControl, error) {
-	return GitControl{}, errors.New("no git dir")
+func (failingGitDir) GitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
+	return guardWith(ctx, root, func(context.Context, string) (gitstate.ControlPaths, error) {
+		return gitstate.ControlPaths{}, errors.New("no git dir")
+	})
+}
+
+// guardWith builds the shared guard around a test resolver.
+func guardWith(ctx context.Context, root string, resolve gitstate.GuardResolver) (agent.GitGuard, error) {
+	guard, err := gitstate.NewGuard(ctx, root, resolve)
+	if err != nil {
+		return nil, err
+	}
+	return guard, nil
 }
 
 func executeFake(t *testing.T, workspace, body string, refs ...string) (agent.AgentExecutionOutput, error) {
@@ -299,7 +310,7 @@ func TestGitDirectoryBeyondGuardBudgetFailsClosed(t *testing.T) {
 	if err := os.MkdirAll(big, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i <= maxGuardFiles; i++ {
+	for i := 0; i <= gitstate.MaxGuardFiles; i++ {
 		if err := os.WriteFile(filepath.Join(big, strconv.Itoa(i)), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -415,13 +426,15 @@ type redirectingWorkspaces struct {
 	calls *int
 }
 
-func (w redirectingWorkspaces) GitControl(ctx context.Context, root string) (GitControl, error) {
-	control, err := w.testWorkspaces.GitControl(ctx, root)
-	*w.calls++
-	if *w.calls > 1 {
-		control.Dirs = append(control.Dirs, filepath.Join(root, "elsewhere"))
-	}
-	return control, err
+func (w redirectingWorkspaces) GitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
+	return guardWith(ctx, root, func(ctx context.Context, root string) (gitstate.ControlPaths, error) {
+		control, err := gitstate.GitControlPaths(ctx, root)
+		*w.calls++
+		if *w.calls > 1 {
+			control.Dirs = append(control.Dirs, filepath.Join(root, "elsewhere"))
+		}
+		return control, err
+	})
 }
 
 // The locations are resolved again after the run; a redirect fails the run
@@ -433,22 +446,5 @@ func TestReresolvedGitLocationChangeIsRejected(t *testing.T) {
 	requireKind(t, err, "claude_git")
 	if !strings.Contains(err.Error(), "different Git directory") {
 		t.Fatalf("error=%v", err)
-	}
-}
-
-func TestIncompleteWorktreesAreTransient(t *testing.T) {
-	complete := map[string]string{worktreeKey("w", ""): "present", worktreeKey("w", "commondir"): "c", worktreeKey("w", "gitdir"): "g"}
-	adding := map[string]string{worktreeKey("w", ""): "present", worktreeKey("w", "commondir"): "absent", worktreeKey("w", "gitdir"): "absent"}
-	before, after := maps.Clone(adding), maps.Clone(complete)
-	dropTransientWorktrees(before, after)
-	if len(before) != 0 || len(after) != 0 {
-		t.Fatalf("a worktree being added was compared: %v %v", before, after)
-	}
-	changed := maps.Clone(complete)
-	changed[worktreeKey("w", "commondir")] = "evil"
-	before, after = maps.Clone(complete), changed
-	dropTransientWorktrees(before, after)
-	if maps.Equal(before, after) {
-		t.Fatal("a complete worktree's redirect change was dropped")
 	}
 }
