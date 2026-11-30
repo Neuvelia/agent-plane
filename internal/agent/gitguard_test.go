@@ -19,7 +19,7 @@ func TestGuardFailureReadsTheSafeMessageAndCause(t *testing.T) {
 		t.Fatalf("message=%q cause=%v", message, got)
 	}
 	wrapped := fmt.Errorf("outer: %w", errors.Join(errors.New("other"), shapedGuardError{cause: cause}))
-	if message, got = GuardFailure(wrapped); message != "safe message" || !errors.Is(got, cause) || got == wrapped {
+	if message, got = GuardFailure(wrapped); message != "safe message" || !errors.Is(got, cause) || errors.Is(got, wrapped) {
 		t.Fatalf("wrapped: message=%q cause=%v", message, got)
 	}
 	plain := errors.New("raw detail")
