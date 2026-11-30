@@ -35,7 +35,11 @@ Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
 Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
 against a fake CLI only; the spike and real smoke are NOT RUN
 (`docs/validation/F1.2b-claude-code-spike.md`,
-`docs/validation/F1.2b-claude-code-smoke.md`). F1.3 adds bounded normalized
+`docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
+adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2d-cursor-cli-spike.md`,
+`docs/validation/F1.2d-cursor-cli-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded

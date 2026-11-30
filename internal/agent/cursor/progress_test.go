@@ -1,0 +1,318 @@
+package cursor
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"agentplane/internal/agent"
+	"agentplane/internal/domain/events"
+)
+
+const testRoot = "/ws"
+
+func feed(p *progress, records ...string) {
+	for _, r := range records {
+		for i := 0; i < len(r); {
+			n := min(i+997, len(r))
+			_, _ = p.Write([]byte(r[i:n]))
+			i = n
+		}
+		_, _ = p.Write([]byte("\n"))
+	}
+}
+
+func newCollected() (*progress, *collector) {
+	c := &collector{}
+	return newProgress(testWorkspaces{}, testRoot, c.add, nil), c
+}
+
+// toolRecord is a tool_call record of kind (for example "write") with the given
+// subtype and, when result is not empty, a result object.
+func toolRecord(subtype, id, kind, path, result string) string {
+	body := `"args":{"path":"` + path + `"}`
+	if result != "" {
+		body += `,"result":` + result
+	}
+	return `{"type":"tool_call","subtype":"` + subtype + `","call_id":"` + id + `","tool_call":{"` + kind + `ToolCall":{` + body + `}}}`
+}
+
+const okResult = `{"success":{"contents":"PRIVATE_OUTPUT"}}`
+
+// roadmap: F1.2d-AC6
+func TestPrivateRecordsNeverProjected(t *testing.T) {
+	p, c := newCollected()
+	feed(p,
+		`{broken`,
+		`{"type":"assistant","type":"evil"}`,
+		`{"Type":"assistant","message":{"content":[{"type":"text","text":"PRIVATE_ALIAS"}]}}`,
+		recInit, recUser, recReadTU, recReadTR,
+		`{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"PRIVATE_REASONING"}]}}`,
+		`{"type":"assistant","message":{"content":"PRIVATE_STRING_CONTENT"}}`,
+		`{"type":"stream_event","event":{"delta":{"text":"PRIVATE_DELTA"}}}`,
+		`{"type":"tool_call","subtype":"started","call_id":"x","tool_call":{"bad name PRIVATE_NAME ToolCall":{}}}`,
+		`{"type":"tool_call","subtype":"started","call_id":"two","tool_call":{"aToolCall":{},"bToolCall":{}}}`,
+		`{"type":"tool_call","subtype":"started","call_id":"plain","tool_call":{"function":{"name":"PRIVATE_FUNCTION"}}}`,
+		recText, recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	want := []events.Type{events.Status, events.ToolCallStarted, events.ToolCallFinished, events.TextDelta, events.Status}
+	if got := c.types(); !equalTypes(got, want) {
+		t.Fatalf("events=%v", got)
+	}
+	assertNoPrivate(t, c.json(t))
+}
+
+func equalTypes(a, b []events.Type) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// A started call whose completion never arrives (lost after a reconnect) is not
+// a failure: the call simply stays started and the run still succeeds.
+func TestStartedCallWithoutCompletionIsNotAFailure(t *testing.T) {
+	p, c := newCollected()
+	feed(p, recInit, recReadTU, recText, recResult)
+	if err := p.finish(); err != nil || p.result == nil {
+		t.Fatalf("err=%v result=%+v", err, p.result)
+	}
+	want := []events.Type{events.Status, events.ToolCallStarted, events.TextDelta, events.Status}
+	if got := c.types(); !equalTypes(got, want) {
+		t.Fatalf("events=%v", got)
+	}
+}
+
+func TestCompletionWithoutStartIsIgnored(t *testing.T) {
+	p, c := newCollected()
+	feed(p, recReadTR, recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.types(); !equalTypes(got, []events.Type{events.Status}) {
+		t.Fatalf("events=%v", got)
+	}
+}
+
+func TestFailedToolCompletionIsReportedAsFailed(t *testing.T) {
+	p, c := newCollected()
+	feed(p, toolRecord("started", "g", "grep", "x", ""), toolRecord("completed", "g", "grep", "x", `{"error":{"message":"PRIVATE_ERROR"}}`), recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	done := c.got[1].Payload.(events.ToolCallPayload)
+	if done.CallID != "g" || done.Name != "grep" || done.Status != "failed" {
+		t.Fatalf("payload=%+v", done)
+	}
+	assertNoPrivate(t, c.json(t))
+}
+
+// roadmap: F1.2d-AC7
+func TestOversizedOptionalRecordIsSkipped(t *testing.T) {
+	p, c := newCollected()
+	huge := `{"type":"tool_call","subtype":"completed","call_id":"c_read","tool_call":{"readToolCall":{"result":{"success":{"content":"` + strings.Repeat("x", maxRecord+50) + `"}}}}}`
+	feed(p, recInit, recReadTU, huge, recText, recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	if p.result == nil || p.result.Summary != "done" || len(p.pending) != 0 {
+		t.Fatalf("result=%+v pending=%d", p.result, len(p.pending))
+	}
+	// The skipped completion leaves the call started; later records still project.
+	want := []events.Type{events.Status, events.ToolCallStarted, events.TextDelta, events.Status}
+	if got := c.types(); !equalTypes(got, want) {
+		t.Fatalf("events=%v", got)
+	}
+}
+
+func TestOversizedRecordAfterResultIsRejected(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, recResult, strings.Repeat("x", maxRecord+1))
+	if err := p.finish(); err == nil {
+		t.Fatal("ambiguous oversized record after result accepted")
+	}
+}
+
+func TestUnparseableRecordAfterResultIsRejected(t *testing.T) {
+	for name, record := range map[string]string{
+		"broken json":   `{broken`,
+		"duplicate key": `{"type":"assistant","type":"evil"}`,
+		"not an object": `[1,2]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := newCollected()
+			feed(p, recResult, record)
+			err := p.finish()
+			var typed *agent.ExecutionError
+			if err == nil || !asExecution(err, &typed) || typed.Kind != "cursor_result" {
+				t.Fatalf("ambiguous record after result accepted: %v", err)
+			}
+		})
+	}
+}
+
+func TestBlankLineAfterResultIsHarmless(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, recResult, "", "  ")
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOversizedResultFailsClosed(t *testing.T) {
+	p, _ := newCollected()
+	feed(p, resultRecord(`{"summary":"`+strings.Repeat("x", maxRecord)+`","artifacts":[]}`))
+	err := p.finish()
+	var typed *agent.ExecutionError
+	if err == nil || !asExecution(err, &typed) || typed.Kind != "cursor_result" || p.result != nil {
+		t.Fatalf("err=%v result=%+v", err, p.result)
+	}
+}
+
+func asExecution(err error, target **agent.ExecutionError) bool {
+	typed, ok := err.(*agent.ExecutionError) //nolint:errorlint // fail returns this exact type
+	*target = typed
+	return ok
+}
+
+func TestUnterminatedFinalResultIsRead(t *testing.T) {
+	p, _ := newCollected()
+	_, _ = p.Write([]byte(recResult))
+	if err := p.finish(); err != nil || p.result == nil {
+		t.Fatalf("err=%v result=%+v", err, p.result)
+	}
+}
+
+func TestFailureResultCancelsAndNeverLeaksMessage(t *testing.T) {
+	cancelled := false
+	p := newProgress(testWorkspaces{}, testRoot, nil, func() { cancelled = true })
+	feed(p, recFailure)
+	err := p.finish()
+	if err == nil || !cancelled {
+		t.Fatalf("err=%v cancelled=%v", err, cancelled)
+	}
+	assertNoPrivate(t, err.Error())
+}
+
+func TestFileChangedOnlyForConfirmedSuccessfulPaths(t *testing.T) {
+	p, c := newCollected()
+	call := func(id, kind, path, result string) []string {
+		return []string{toolRecord("started", id, kind, path, ""), toolRecord("completed", id, kind, path, result)}
+	}
+	var records []string
+	for _, r := range [][]string{
+		call("a", "write", "/ws/a.go", okResult),
+		call("b", "write", "b.go", okResult),
+		call("c", "write", "/ws/c.go", `{"error":{}}`),
+		call("d", "write", "/etc/passwd", okResult),
+		call("e", "write", "/ws/.git/config", okResult),
+		call("f", "edit", "/ws/n.go", okResult),
+		call("g", "write", "/ws/rejected.go", `{"rejected":{}}`),
+	} {
+		records = append(records, r...)
+	}
+	feed(p, records...)
+	var paths []string
+	for _, e := range c.got {
+		if v, ok := e.Payload.(events.FileChangedPayload); ok {
+			paths = append(paths, v.Path)
+		}
+	}
+	if strings.Join(paths, ",") != "a.go,b.go,n.go" {
+		t.Fatalf("paths=%v", paths)
+	}
+}
+
+// The path may appear only on the completed record.
+func TestPathFromCompletionIsUsedWhenStartLacksIt(t *testing.T) {
+	p, c := newCollected()
+	feed(p,
+		`{"type":"tool_call","subtype":"started","call_id":"w","tool_call":{"writeToolCall":{"args":{}}}}`,
+		toolRecord("completed", "w", "write", "/ws/late.go", okResult))
+	if len(c.got) != 1 || c.got[0].Payload.(events.FileChangedPayload).Path != "late.go" {
+		t.Fatalf("events=%v", c.types())
+	}
+}
+
+// roadmap: F1.2d-AC6
+// A denied tool that completed without failing means the permission file was
+// not honoured: the run fails with cursor_permissions and cancels the child.
+func TestExecutedDeniedToolIsAPermissionsFailure(t *testing.T) {
+	for name, records := range map[string][]string{
+		"shell success":       {toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", okResult)},
+		"shell no result":     {toolRecord("started", "s", "shell", "x", ""), toolRecord("completed", "s", "shell", "x", "")},
+		"mcp success":         {toolRecord("completed", "m", "mcp", "x", okResult)},
+		"mcp completed alone": {toolRecord("completed", "m", "mcp", "x", `{"success":{}}`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cancelled := false
+			p := newProgress(testWorkspaces{}, testRoot, nil, func() { cancelled = true })
+			feed(p, append(records, recResult)...)
+			err := p.finish()
+			var typed *agent.ExecutionError
+			if err == nil || !asExecution(err, &typed) || typed.Kind != "cursor_permissions" || !cancelled {
+				t.Fatalf("err=%v cancelled=%v", err, cancelled)
+			}
+			assertNoPrivate(t, err.Error())
+		})
+	}
+}
+
+// A denied tool that was rejected is the permission file working: shell is
+// projected as a failed command, not as a failure of the run.
+func TestRejectedDeniedToolIsNotAFailure(t *testing.T) {
+	p, c := newCollected()
+	feed(p, toolRecord("started", "s", "shell", "PRIVATE_COMMAND", ""), toolRecord("completed", "s", "shell", "PRIVATE_COMMAND", `{"rejected":{"reason":"PRIVATE"}}`),
+		toolRecord("started", "m", "mcp", "x", ""), toolRecord("completed", "m", "mcp", "x", `{"error":{}}`), recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	want := []events.Type{events.CommandStarted, events.CommandFinished, events.ToolCallStarted, events.ToolCallFinished, events.Status}
+	if got := c.types(); !equalTypes(got, want) {
+		t.Fatalf("events=%v", got)
+	}
+	cmd := c.got[1].Payload.(events.CommandPayload)
+	if cmd.CommandID != "s" || cmd.Status != "failed" || cmd.ExitCode != nil {
+		t.Fatalf("command=%+v", cmd)
+	}
+	assertNoPrivate(t, c.json(t))
+}
+
+func TestToolTableIsBounded(t *testing.T) {
+	p, _ := newCollected()
+	for i := range maxTrackedTools + 10 {
+		id := strings.Repeat("i", 3) + string(rune('A'+i%26)) + strings.Repeat("z", i/26)
+		feed(p, toolRecord("started", id, "read", "x", ""))
+	}
+	if len(p.tools) > maxTrackedTools {
+		t.Fatalf("tools=%d", len(p.tools))
+	}
+}
+
+func TestExecuteWithoutObserverStillValidatesResult(t *testing.T) {
+	out, err := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, emit(recInit, recText, recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	if err != nil || out.Summary != "done" {
+		t.Fatalf("out=%+v err=%v", out, err)
+	}
+}
+
+// Long assistant text reaches the runtime whole (it redacts and splits text
+// into bounded events), instead of being dropped by a size check here.
+func TestLongAssistantTextIsForwardedWhole(t *testing.T) {
+	p, c := newCollected()
+	long := strings.Repeat("a", events.MaxProgressContent*3)
+	feed(p, `{"type":"assistant","message":{"content":[{"type":"text","text":"`+long+`"}]}}`, recResult)
+	if err := p.finish(); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.got) == 0 || c.got[0].Type != events.TextDelta || c.got[0].Payload.(events.TextDeltaPayload).Text != long {
+		t.Fatalf("events=%v", c.types())
+	}
+}

@@ -74,6 +74,7 @@ type AdapterMeaning = Record<'available' | 'notConfigured' | 'foundOnPath' | 'mi
 const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
   codex: { available: 'cap.meaning.codex.available', notConfigured: 'cap.meaning.codex.notConfigured', foundOnPath: 'cap.meaning.codex.foundOnPath', missing: 'cap.meaning.codex.missing', version: 'cap.meaning.codex.version', platform: 'cap.meaning.codex.platform' },
   claude: { available: 'cap.meaning.claude.available', notConfigured: 'cap.meaning.claude.notConfigured', foundOnPath: 'cap.meaning.claude.foundOnPath', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
+  'cursor-agent': { available: 'cap.meaning.cursor-agent.available', notConfigured: 'cap.meaning.cursor-agent.notConfigured', foundOnPath: 'cap.meaning.cursor-agent.foundOnPath', missing: 'cap.meaning.cursor-agent.missing', version: 'cap.meaning.cursor-agent.version', platform: 'cap.meaning.cursor-agent.platform' },
 }
 
 function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey } {

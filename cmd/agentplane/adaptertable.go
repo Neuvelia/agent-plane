@@ -11,6 +11,7 @@ import (
 const (
 	codexAdapterID  agent.AdapterID = "codex"
 	claudeAdapterID agent.AdapterID = "claude"
+	cursorAdapterID agent.AdapterID = "cursor-agent"
 )
 
 // adapterRow is the whole composition-root footprint of one installed Agent
@@ -30,6 +31,7 @@ type adapterRow struct {
 var adapterTable = []adapterRow{
 	{id: codexAdapterID, display: "Codex", build: func(binary string) agent.AgentAdapter { return codex.Adapter{Binary: binary} }},
 	{id: claudeAdapterID, display: "Claude Code", build: func(binary string) agent.AgentAdapter { return newClaudeAdapter(binary) }},
+	{id: cursorAdapterID, display: "Cursor CLI", build: func(binary string) agent.AgentAdapter { return newCursorAdapter(binary) }},
 }
 
 // binFlag is the name of the row's binary flag, without the dashes.
