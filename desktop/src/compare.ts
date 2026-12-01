@@ -47,9 +47,13 @@ export interface FeedbackView {
   check?: CheckView
 }
 
+/** F2.7 FR15: whether two attempts received the same task, by fingerprint equality only. */
+export type TaskInputComparison = 'same' | 'different' | 'unknown'
+
 export interface CompareModel {
   from: CompareSide
   to: CompareSide
+  taskInput: TaskInputComparison
   /** Feedback that started the To attempt, when it had any. */
   feedback?: FeedbackView
 }
@@ -69,7 +73,8 @@ const ms = (iso: string | undefined): number | undefined => {
   return Number.isNaN(t) ? undefined : t
 }
 
-function scopeOf(check: CheckView | undefined): ScopeView {
+/** The engine's changed_files_scope result of a check, as a view; the UI never evaluates allowed paths itself. */
+export function scopeOf(check: CheckView | undefined): ScopeView {
   if (!check || check.kind !== 'changed_files_scope') return { kind: 'not_checked' }
   const items = check.evidence.filter((e) => e.kind === 'changed_files_scope')
   // An unavailable reference with neither a path nor an omitted count is the
@@ -82,7 +87,7 @@ function scopeOf(check: CheckView | undefined): ScopeView {
   return { kind: 'checked', paths, omitted }
 }
 
-function notObserved(a: Attempt, kind: string | undefined, runActive: boolean): NotObserved {
+export function notObserved(a: Attempt, kind: string | undefined, runActive: boolean): NotObserved {
   if (kind === 'shell') return 'shell'
   if (a.outcome === 'execution_error' || a.outcome === 'cancelled') return 'failed'
   if (a.outcome === undefined && runActive) return 'running'
@@ -110,12 +115,20 @@ function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: strin
   return s
 }
 
+/** Equality of the recorded task fingerprints; unknown when either attempt has none. */
+export function taskInput(a: Attempt, b: Attempt): TaskInputComparison {
+  const x = a.input?.taskFingerprint
+  const y = b.input?.taskFingerprint
+  if (!x || !y) return 'unknown'
+  return x === y ? 'same' : 'different'
+}
+
 /** The compare model for two attempts of a node, or undefined when either ID is unknown. */
 export function compareModel(run: RunView, n: NodeView, fromId: string, toId: string, kind?: string): CompareModel | undefined {
   const a = n.attempts.find((x) => x.id === fromId)
   const b = n.attempts.find((x) => x.id === toId)
   if (!a || !b) return undefined
-  const model: CompareModel = { from: side(run, n, a, b, kind), to: side(run, n, b, a, kind) }
+  const model: CompareModel = { from: side(run, n, a, b, kind), to: side(run, n, b, a, kind), taskInput: taskInput(a, b) }
   if (b.previousAttemptId) {
     const prev = n.attempts.find((x) => x.id === b.previousAttemptId)
     const check = prev?.check && prev.check.checkId === b.previousCheckId ? prev.check : undefined
