@@ -65,7 +65,7 @@ func TestTableRowRegistersASecondAdapter(t *testing.T) {
 		t.Fatalf("serve remedy = %q", got)
 	}
 	bad := adapterFlags{ids: inputFlags{"other"}, table: table}
-	if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "codex, claude, cursor-agent, gemini, grok, copilot or fakecli") {
+	if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "codex, claude, cursor-agent, gemini, grok, copilot, opencode or fakecli") {
 		t.Fatalf("validate error = %v", err)
 	}
 }
@@ -93,6 +93,26 @@ func TestTableRemediesReachRunAndServe(t *testing.T) {
 
 var errTestGuard = errors.New("test guard refused")
 
+// optionSamples holds a valid value for each row option flag, so a row with an
+// option is checked through the builder `run` uses.
+var optionSamples = map[string]string{"opencode-model": "anthropic/test-model"}
+
+// runBuilder is the builder `run` uses for row: its option's builder with a
+// sample value when it has one.
+func runBuilder(t *testing.T, row adapterRow) func(string, gitGuardFactory) agent.AgentAdapter {
+	t.Helper()
+	if row.option == nil {
+		return row.build
+	}
+	sample, ok := optionSamples[row.option.flag]
+	if !ok {
+		t.Fatalf("no sample value for --%s", row.option.flag)
+	}
+	return func(binary string, guard gitGuardFactory) agent.AgentAdapter {
+		return row.option.build(binary, sample, guard)
+	}
+}
+
 // roadmap: F1.2b-AC3
 // Every production row whose adapter must use the shared Git guard (ADR-0051
 // §4) does: its adapter calls the guard it was built with before the process
@@ -107,7 +127,7 @@ func TestGuardedAdapterRowsRunTheSharedGitGuard(t *testing.T) {
 			if row.unguarded != "" {
 				t.Skipf("unguarded: %s", row.unguarded)
 			}
-			_, err := row.build(missing, refuse).Execute(context.Background(), agent.AgentExecutionInput{Workspace: workspace, Task: "t"})
+			_, err := runBuilder(t, row)(missing, refuse).Execute(context.Background(), agent.AgentExecutionInput{Workspace: workspace, Task: "t"})
 			if !errors.Is(err, errTestGuard) {
 				t.Fatalf("adapter %s did not run the Git guard before its process: %v", row.id, err)
 			}

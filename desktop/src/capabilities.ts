@@ -80,6 +80,7 @@ const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
   gemini: { available: 'cap.meaning.gemini.available', notConfigured: 'cap.meaning.gemini.notConfigured', foundOnPath: 'cap.meaning.gemini.foundOnPath', missing: 'cap.meaning.gemini.missing', version: 'cap.meaning.gemini.version', platform: 'cap.meaning.gemini.platform' },
   grok: { available: 'cap.meaning.grok.available', notConfigured: 'cap.meaning.grok.notConfigured', foundOnPath: 'cap.meaning.grok.foundOnPath', missing: 'cap.meaning.grok.missing', version: 'cap.meaning.grok.version', platform: 'cap.meaning.grok.platform' },
   copilot: { available: 'cap.meaning.copilot.available', notConfigured: 'cap.meaning.copilot.notConfigured', foundOnPath: 'cap.meaning.copilot.foundOnPath', missing: 'cap.meaning.copilot.missing', version: 'cap.meaning.copilot.version', platform: 'cap.meaning.copilot.platform' },
+  opencode: { available: 'cap.meaning.opencode.available', notConfigured: 'cap.meaning.opencode.notConfigured', foundOnPath: 'cap.meaning.opencode.foundOnPath', missing: 'cap.meaning.opencode.missing', version: 'cap.meaning.opencode.version', platform: 'cap.meaning.opencode.platform' },
 }
 
 function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey } {

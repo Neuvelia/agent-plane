@@ -52,7 +52,11 @@ F1.2f adds an installed GitHub
 Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
 token auth) in the same state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2f-copilot-cli-spike.md`,
-`docs/validation/F1.2f-copilot-cli-smoke.md`). F1.3 adds bounded normalized
+`docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
+adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
+private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
+fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
+`docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded

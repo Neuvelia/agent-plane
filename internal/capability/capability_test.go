@@ -474,6 +474,7 @@ func TestAgentCLIRowsComeFromTheLookupOnly(t *testing.T) {
 		{ID: "cursor-agent", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "gemini", Kind: "agent_cli", Status: StatusDetectedNoAdapter},
 		{ID: "grok", Kind: "agent_cli", Status: StatusMissing},
+		{ID: "opencode", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "shell", Kind: "tool", Status: StatusAvailable},
 		{ID: "docker", Kind: "tool", Status: StatusMissing},
 	}
@@ -532,7 +533,7 @@ func TestRealLookupFindsAgentCLIsWithoutStartingThem(t *testing.T) {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"codex", "claude", "cursor-agent", "gemini", "grok"} {
+	for _, name := range []string{"codex", "claude", "cursor-agent", "gemini", "grok", "opencode"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n: > "+ran+"-"+name+"\nprintf '"+marker+"'\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -634,6 +635,7 @@ func TestConfiguredClaudeAdapterIsReportedAsAdapterRowOnly(t *testing.T) {
 		{ID: "cursor-agent", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "gemini", Kind: "agent_cli", Status: StatusDetectedNoAdapter},
 		{ID: "grok", Kind: "agent_cli", Status: StatusMissing},
+		{ID: "opencode", Kind: "agent_cli", Status: StatusMissing},
 		{ID: "shell", Kind: "tool", Status: StatusAvailable},
 		{ID: "docker", Kind: "tool", Status: StatusMissing},
 	}
@@ -672,7 +674,7 @@ func TestClaudeAdapterOnUnsupportedPlatformIsNotDetected(t *testing.T) {
 	if counting.calls.Load() != 0 {
 		t.Fatal("the adapter was probed on an unsupported platform")
 	}
-	if len(r.Tools) != 7 {
+	if len(r.Tools) != 8 {
 		t.Fatalf("rows %+v", r.Tools)
 	}
 }

@@ -20,6 +20,7 @@ behavior.
 | Installed Gemini CLI process, system settings file, Git evidence and progress translation (ADR-0054) | `gemini/` |
 | Installed Grok Build process, tool allowlist, workspace configuration check, Git evidence and progress translation (ADR-0055) | `grok/` |
 | Installed GitHub Copilot CLI process, argv permission flags, workspace configuration check, Git evidence and progress translation (ADR-0056) | `copilot/` |
+| Installed OpenCode process, private `OPENCODE_CONFIG`, workspace/ancestor config check, Git evidence and progress translation (ADR-0057) | `opencode/` |
 | `GitGuard` port and `GuardFailure` for adapters whose agent can write files (guard lives in `internal/gitstate`, ADR-0051 §4) | `gitguard.go` |
 | Shared CLI process launch, bounded capture buffer and strict JSON check | `cliproc/` |
 | Runtime scheduling, accepted outputs, feedback and event emission | `internal/runtime/AGENTS.md` |
