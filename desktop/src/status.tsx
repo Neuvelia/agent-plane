@@ -69,11 +69,20 @@ export function ApprovalPill({ decision }: { decision?: string }) {
   return <Pill tone="w">{t('status.approval.pending')}</Pill>
 }
 
+/**
+ * The text of an attempt outcome, the same in the pill and in the attempt tabs:
+ * the engine's machine value shown literally (in every language), or "in
+ * progress" while the attempt has none. `interrupted` is derived for an
+ * unfinished attempt of a run that is no longer running (F3.2).
+ */
+export function outcomeText(outcome: string | undefined, t: (key: MessageKey) => string): string {
+  return outcome ? outcome.replaceAll('_', ' ') : t('status.inProgress')
+}
+
 export function OutcomePill({ outcome }: { outcome?: string }) {
   const { t } = useI18n()
-  if (!outcome) return <Pill tone="b">{t('status.inProgress')}</Pill>
+  if (!outcome) return <Pill tone="b">{outcomeText(outcome, t)}</Pill>
   // A rejected or timed-out attempt is retried within the loop budget: a warning, not an error.
-  const tone: Tone = outcome === 'accepted' ? 'p' : outcome === 'rejected' || outcome === 'timeout' ? 'w' : outcome === 'cancelled' ? 'n' : 'x'
-  // The outcome is a machine value from the engine: shown literally.
-  return <Pill tone={tone}>{outcome.replace('_', ' ')}</Pill>
+  const tone: Tone = outcome === 'accepted' ? 'p' : outcome === 'rejected' || outcome === 'timeout' ? 'w' : outcome === 'cancelled' || outcome === 'interrupted' ? 'n' : 'x'
+  return <Pill tone={tone}>{outcomeText(outcome, t)}</Pill>
 }
