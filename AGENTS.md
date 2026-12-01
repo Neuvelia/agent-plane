@@ -43,7 +43,11 @@ fake CLI only, spike and smoke NOT RUN
 adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
 state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2c-gemini-cli-spike.md`,
-`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2g adds an installed OpenCode
+`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
+adapter (ADR-0055, accepted; file tools only, sandbox
+workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
+and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
+`docs/validation/F1.2e-grok-build-smoke.md`). F1.2g adds an installed OpenCode
 adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
 private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
 fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,

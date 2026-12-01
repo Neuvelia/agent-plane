@@ -34,7 +34,7 @@ func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
 	for i, tool := range r.Tools {
 		ids[i] = tool.ID
 	}
-	if strings.Join(ids, ",") != "git,codex,claude,cursor-agent,gemini,opencode,shell,docker" {
+	if strings.Join(ids, ",") != "git,codex,claude,cursor-agent,gemini,grok,opencode,shell,docker" {
 		t.Fatalf("tools %+v", r.Tools)
 	}
 	for _, tool := range r.Tools[2:6] {
@@ -60,7 +60,7 @@ func TestServeExposesTheCapabilityReport(t *testing.T) {
 		t.Fatalf("GET /capabilities: %d %s", status, body)
 	}
 	var r capability.Report
-	if err := json.Unmarshal([]byte(body), &r); err != nil || len(r.Tools) != 8 || r.Engine.Version != version.String() {
+	if err := json.Unmarshal([]byte(body), &r); err != nil || len(r.Tools) != 9 || r.Engine.Version != version.String() {
 		t.Fatalf("report %s (%v)", body, err)
 	}
 	if status, _ := s.call(t, "POST", "/capabilities/check", ""); status != http.StatusOK {
