@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 
+	"agentplane/internal/agent"
 	"agentplane/internal/agent/claudecode"
 	"agentplane/internal/gitstate"
 )
@@ -10,7 +12,9 @@ import (
 // claudeWorkspaces backs the Claude Code adapter's Git evidence port with
 // internal/gitstate. It lives in the composition root so the adapter imports no
 // other adapter (R2, R7).
-type claudeWorkspaces struct{}
+type claudeWorkspaces struct {
+	guard gitGuardFactory
+}
 
 func (claudeWorkspaces) Canonical(ctx context.Context, workspace string) (string, error) {
 	return gitstate.CanonicalWorkspace(ctx, workspace)
@@ -28,14 +32,15 @@ func (claudeWorkspaces) Begin(ctx context.Context, root string) (claudecode.Obse
 	return claudeObservation{root: root, before: before, ignored: ignored}, nil
 }
 
-// GitControl maps gitstate's control locations onto the adapter's port type.
-func (claudeWorkspaces) GitControl(ctx context.Context, root string) (claudecode.GitControl, error) {
-	paths, err := gitstate.GitControlPaths(ctx, root)
-	if err != nil {
-		return claudecode.GitControl{}, err
+// GitGuard builds the shared Git guard the adapter table handed in.
+func (w claudeWorkspaces) GitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
+	if w.guard == nil {
+		return nil, errNoGitGuard // fail closed: the adapter reports claude_git
 	}
-	return claudecode.GitControl{Dirs: paths.Dirs, Hooks: paths.Hooks, Files: paths.Files}, nil
+	return w.guard(ctx, root)
 }
+
+var errNoGitGuard = errors.New("no Git guard was composed for this adapter")
 
 func (claudeWorkspaces) Confined(root, rel string) bool {
 	_, err := gitstate.ConfinedPath(root, rel)
@@ -56,7 +61,8 @@ func (o claudeObservation) Changed(ctx context.Context) ([]string, error) {
 	return gitstate.ChangedSnapshots(o.before, after), nil
 }
 
-// newClaudeAdapter builds the installed Claude Code adapter for binary.
-func newClaudeAdapter(binary string) claudecode.Adapter {
-	return claudecode.Adapter{Binary: binary, Workspaces: claudeWorkspaces{}}
+// newClaudeAdapter builds the installed Claude Code adapter for binary, with
+// guard as its Git control-file guard.
+func newClaudeAdapter(binary string, guard gitGuardFactory) claudecode.Adapter {
+	return claudecode.Adapter{Binary: binary, Workspaces: claudeWorkspaces{guard: guard}}
 }

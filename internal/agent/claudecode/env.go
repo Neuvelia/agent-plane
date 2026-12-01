@@ -1,10 +1,12 @@
 package claudecode
 
 import (
+	"errors"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
+
+	"agentplane/internal/agent/cliproc"
 )
 
 // arguments is the exact argv of one invocation; the task never appears here.
@@ -60,50 +62,46 @@ func environment(refs []string) ([]string, error) {
 	return env, nil
 }
 
+// privateVars are the variables the adapter points into its private HOME
+// (plan D5).
+var privateVars = cliproc.DirVars{{Name: "HOME"}, {Name: "CLAUDE_CONFIG_DIR", Sub: "config"}}
+
 // adapterEnvironment is the fixed adapter-owned part of the environment: a
 // private HOME and config directory (plan D5) and telemetry/updater switches.
 // ASSUMED(spike): these variable names are honored by the CLI, and a private
 // HOME keeps every config write out of the workspace.
 func adapterEnvironment(home string) []string {
-	return []string{
+	return append([]string{
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 		"DISABLE_AUTOUPDATER=1",
-		"HOME=" + home,
-		"CLAUDE_CONFIG_DIR=" + filepath.Join(home, "config"),
-	}
+	}, privateVars.Environment(home)...)
 }
 
 // newPrivateHome creates a private temporary HOME outside the workspace. The
 // caller removes it after the run. An empty workspace skips the containment
 // check (capability probes have no workspace).
 func newPrivateHome(workspace string) (string, error) {
-	dir, err := os.MkdirTemp("", "agentplane-claude-")
+	home, err := cliproc.NewPrivateDir("agentplane-claude-", workspace, privateVars)
 	if err != nil {
-		return "", fail("start", "cannot create private home directory", err)
+		return "", privateFailure(err)
 	}
-	resolved, err := filepath.EvalSymlinks(dir)
-	if err != nil || (workspace != "" && within(workspace, resolved)) {
-		_ = os.RemoveAll(dir)
-		return "", fail("environment", "private home directory must be outside the workspace", err)
-	}
-	if err = os.Mkdir(filepath.Join(resolved, "config"), 0700); err != nil {
-		_ = os.RemoveAll(dir)
-		return "", fail("start", "cannot create private config directory", err)
-	}
-	return resolved, nil
+	return home, nil
 }
 
 // removePrivate deletes a private home created by newPrivateHome. The message
 // never carries the path or the underlying error text.
 func removePrivate(home string) error {
-	if err := os.RemoveAll(home); err != nil {
-		return fail("environment", "cannot remove private home directory", err)
+	if err := cliproc.RemovePrivateDir(home); err != nil {
+		return privateFailure(err)
 	}
 	return nil
 }
 
-// within reports whether path equals root or lies below it, lexically.
-func within(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+// privateFailure reports a private directory failure under its stage's code.
+func privateFailure(err error) error {
+	var typed *cliproc.PrivateDirError
+	if errors.As(err, &typed) {
+		return fail(string(typed.Stage), typed.Message, typed.Cause)
+	}
+	return fail("environment", "private home directory failed", err)
 }

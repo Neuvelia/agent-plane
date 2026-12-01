@@ -17,12 +17,12 @@ flag, record shape and variable name taken from the plan is marked
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
 | Detection: absolute binary, `--version`, `--help` flags, bounded probes | `detect.go` |
-| argv, `environment_refs`, fixed adapter env, private HOME/config dir | `env.go` |
+| argv, `environment_refs`, fixed adapter env, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback) | `prompt.go` |
 | Final `structured_output` validation | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
 | `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/claudeworkspaces.go`) | `git.go` |
-| Git control-file guard (`claude_git`) | `gitguard.go` (guard, re-resolution), `fingerprint.go` (what is hashed); locations from `gitstate.GitControlPaths` |
+| Git control-file guard (`claude_git`): the guard is shared and lives in `internal/gitstate/guard.go` and `guardprint.go` (what is hashed); this package only maps its failures | `gitguard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts
@@ -79,7 +79,7 @@ flag, record shape and variable name taken from the plan is marked
   (name and status only); `result` -> `status turn_completed`. Tool inputs,
   tool results, thinking and unknown records never cross this boundary.
 - Evidence is Git-derived, as for Codex: snapshot before, snapshot after a
-  valid result, sorted unique `observed` paths via the `Workspaces` port (backed by `internal/gitstate` in the composition root; this package imports no other adapter). A path
+  valid result, sorted unique `observed` paths via the `Workspaces` port (backed by `internal/gitstate` in the composition root, which also builds the Git guard behind `Workspaces.GitGuard`; this package imports no other adapter). A path
   the model reports is never evidence. Initially ignored content is not
   hashed; newly exposing an ignored path fails closed (`claude_git`).
 - Git's own files are fingerprinted before the child starts and verified
@@ -88,7 +88,7 @@ flag, record shape and variable name taken from the plan is marked
   Do not go back to a list of dangerous files: redirection (`commondir`, the
   `gitdir:` file) bypassed that twice. Guarded (ADR-0051 §4): the workspace's
   `.git` entry; every file of each Git directory, following symlinked
-  directories, except what `fingerprint.go` skips (data directories directly
+  directories, except what `internal/gitstate/guardprint.go` skips (data directories directly
   under a Git directory, transient index/state files at any depth and, in a
   linked worktree, the main checkout's own state in the shared directory
   except its `config.worktree` and rebase/sequencer todo lists),
@@ -99,7 +99,7 @@ flag, record shape and variable name taken from the plan is marked
   regular-file target; a file that vanishes mid-read counts as absent.
   `verify` also resolves the locations again and keeps the process-termination
   record. Over 10 000 files or 64 MiB fails closed. Only add to the skip lists
-  Git data that ordinary commands rewrite and that never runs code; a false
+  Git data that ordinary commands rewrite and that names no code Git runs; a false
   failure there is better than a bypass.
 - `text_delta` is forwarded whole; the runtime redacts and splits it into
   bounded events. Other payloads are validated before they are emitted.
@@ -110,7 +110,7 @@ flag, record shape and variable name taken from the plan is marked
 - Detection, argv/environment, result boundaries, Git evidence, private
   config dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, oversized-record handling: `progress_test.go`.
-- Git control-file guard: `gitguard_test.go`.
+- Git control-file guard through this adapter: `gitguard_test.go`; the guard's bypass and acceptance cases: `internal/gitstate/guard_bypass_test.go` (internals: `guard_test.go`).
 - Owned child cancellation and ordinary-exit cleanup: `process_test.go`.
 - Shared snapshot behavior: `internal/gitstate`; process helpers:
   `internal/agent/cliproc`.

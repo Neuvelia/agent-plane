@@ -98,7 +98,7 @@ npm or script-based `claude` (`#!/usr/bin/env node`) cannot pass `Detect`; the r
 `agentplane run --adapter claude --claude-bin ABSOLUTE_PATH`. `--adapter` may be repeated (D7), for example
 `--adapter codex --codex-bin ... --adapter claude --claude-bin ...`. `serve --claude-bin` is used for detection
 only, as `--codex-bin` is. A missing or unregistered adapter error names the adapter and the flags to pass; the
-remedy text becomes a per-adapter map in `cmd/agentplane/executors.go`. `--adapter ""` is a usage error and a bare `--codex-bin` fails with `--codex-bin requires --adapter codex`. Graph schema is unchanged:
+remedy text is table-driven: one row per adapter in `cmd/agentplane/adaptertable.go` (ID, `--<id>-bin` flag, display name, constructor) yields the flags, validation, run and serve remedies and the capability row. `--adapter ""` is a usage error and a bare `--codex-bin` fails with `--codex-bin requires --adapter codex`. Graph schema is unchanged:
 `adapter: claude` is a value of the existing field. A per-node tool list (`config.tools`) would change the graph
 schema and needs its own ADR; it is not part of v1.
 
@@ -117,7 +117,20 @@ Consequences recorded as decisions:
 2. Enabling Bash is a later amendment of this ADR and requires the spike to show that the CLI sandbox
    (bubblewrap on Linux) is available, enabled through `--settings`, and **fails closed** when unavailable.
 3. Never `bypassPermissions` or any `--dangerously-*` flag; the tests assert their absence from argv.
-4. **Git control files.** In `acceptEdits`, `Edit` and `Write` can write `<workspace>/.git/config`,
+4. **Git control files.** This is an invariant of **every** adapter whose agent has file-write tools, not only
+   `claude` (amended 2026-11-30, issue #261; the owner accepted decisions D1=A (shared guard in
+   `internal/gitstate`) and D2=A (shared private directory in `internal/agent/cliproc`) on 2026-11-30). It is enforced
+   at the composition root: each row of the adapter table (`cmd/agentplane/adaptertable.go`) builds its adapter
+   with the shared guard, and `TestGuardedAdapterRowsRunTheSharedGitGuard` fails for any row whose adapter does
+   not call that guard before its process starts, unless the row states in `unguarded` why it does not (today only
+   `codex`, which runs in its own `workspace-write` OS sandbox, ADR-0010). The test cannot prove that `Verify` runs
+   after the child; the adapter's own tests must. Each such adapter **must** run the guard below around its child and report
+   a failure under its own diagnostic code (`claude_git`, later `gemini_git`, ...). The guard lives in
+   `internal/gitstate` (`Guard`, `NewGuard`, `Verify`) and knows no adapter ID; the composition root hands it to
+   the adapter through the adapter's workspace port (`agent.GitGuard`), so the adapter imports no other adapter.
+   A new adapter whose agent can write files adopts it without a new ADR. The same amendment moves the private
+   `HOME`/config directory (D5) into `internal/agent/cliproc` (`NewPrivateDir`), parameterized by the variables an
+   adapter points into it. For `claude`: in `acceptEdits`, `Edit` and `Write` can write `<workspace>/.git/config`,
    `.git/hooks/*` and `.git/info/attributes`. `internal/gitstate` snapshots exclude these, so a write there is
    invisible as evidence, yet the user's next plain `git` command can execute it. With Bash off this is a file
    write leading to code execution outside any sandbox. Mitigation (amended 2026-11-29 after two review rounds

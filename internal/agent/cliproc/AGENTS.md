@@ -13,6 +13,7 @@ without importing another adapter (R2).
 | Child launch in an owned process tree, cancellation and failure classification on Darwin/Linux | `process_unix.go` |
 | Fail-closed behavior on other platforms | `process_other.go` |
 | `Spec`, `Stage`, classified `Error` | `run.go` |
+| Private HOME/config directory (create 0700 outside the workspace, remove, `DirVars`) | `privatedir.go` |
 | Bounded capture buffer | `buffer.go` |
 | Duplicate-key, UTF-8 and JSON-depth check | `json.go` |
 
@@ -32,6 +33,10 @@ without importing another adapter (R2).
 - `LimitedBuffer.Write` always reports the full length so `io.Copy` is not
   cut short; callers must check `Overflow`. `UniqueJSON` rejects invalid
   UTF-8, duplicate keys, nesting beyond 64 and trailing values.
+- `NewPrivateDir` creates the directory 0700 outside the workspace and only
+  names the variables an adapter points into it (`DirVars`); the adapter owns
+  the variable names and the diagnostic code of a `*PrivateDirError`. A failed
+  `RemovePrivateDir` must always be reported: the directory may hold credentials.
 - Keep Codex-, Claude- or any provider-specific flags, parsing and messages
   out of this package.
 

@@ -95,7 +95,7 @@ type invocation struct {
 	env       []string
 	private   string
 	observed  Observation
-	guard     *gitGuard
+	guard     agent.GitGuard
 }
 
 func (a Adapter) execute(ctx context.Context, in agent.AgentExecutionInput, normalized func(events.Type, events.Payload)) (agent.AgentExecutionOutput, error) {
@@ -129,7 +129,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	defer cancel()
 	stream := newProgress(a.Workspaces, inv.workspace, normalized, cancel)
 	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
-	if err := inv.guard.verify(ctx); err != nil {
+	if err := verifyGit(ctx, inv.guard); err != nil {
 		return out, withTerminationOf(err, runErr)
 	}
 	if err := processFailure(ctx, stream, runErr); err != nil {

@@ -3,6 +3,7 @@ package claudecode
 import (
 	"context"
 
+	"agentplane/internal/agent"
 	"agentplane/internal/gitstate"
 )
 
@@ -27,13 +28,13 @@ func (testWorkspaces) Begin(ctx context.Context, root string) (Observation, erro
 	return testObservation{root: root, before: before, ignored: ignored}, nil
 }
 
-// GitControl maps gitstate's control locations onto the adapter's port type.
-func (testWorkspaces) GitControl(ctx context.Context, root string) (GitControl, error) {
-	paths, err := gitstate.GitControlPaths(ctx, root)
+// GitGuard builds the shared guard from gitstate, as cmd/agentplane does.
+func (testWorkspaces) GitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
+	guard, err := gitstate.NewGuard(ctx, root, gitstate.GitControlPaths)
 	if err != nil {
-		return GitControl{}, err
+		return nil, err
 	}
-	return GitControl{Dirs: paths.Dirs, Hooks: paths.Hooks, Files: paths.Files}, nil
+	return guard, nil
 }
 
 func (testWorkspaces) Confined(root, rel string) bool {

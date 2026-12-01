@@ -95,7 +95,7 @@ func TestAdapterFlagsBuildOneAdapterPerChoice(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	choice.register(fs)
+	choice.register(fs, installedAdapters())
 	if err := fs.Parse([]string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude"}); err != nil {
 		t.Fatal(err)
 	}
@@ -142,16 +142,16 @@ func TestCLIMissingClaudeBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 }
 
 func TestClaudeRemediesNameTheEntryPointFlags(t *testing.T) {
-	if got := cliAgentRemedy("claude"); !strings.Contains(got, "--adapter claude --claude-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().cliRemedy("claude"); !strings.Contains(got, "--adapter claude --claude-bin ABSOLUTE_PATH") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := cliAgentRemedy("codex"); got != "run with --adapter codex --codex-bin ABSOLUTE_PATH of the installed Codex CLI" {
+	if got := installedAdapters().cliRemedy("codex"); got != "run with --adapter codex --codex-bin ABSOLUTE_PATH of the installed Codex CLI" {
 		t.Fatalf("codex run remedy changed: %q", got)
 	}
-	if got := registeredAgentRemedy("claude"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--claude-bin") {
+	if got := installedAdapters().registeredRemedy("claude"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--claude-bin") {
 		t.Fatalf("registered claude remedy = %q", got)
 	}
-	if got := serveAgentRemedy("claude"); !strings.Contains(got, "desktop engine") || !strings.Contains(got, "agentplane run --adapter claude --claude-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("claude"); !strings.Contains(got, "desktop engine") || !strings.Contains(got, "agentplane run --adapter claude --claude-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
@@ -165,7 +165,7 @@ func TestServeRejectsARelativeClaudeBinBeforeAnnouncing(t *testing.T) {
 }
 
 func TestServeCapabilityClaudeBecomesAnAdapterRowWhenConfigured(t *testing.T) {
-	r := capabilityDetector("", filepath.Join(t.TempDir(), "claude")).Detect(context.Background())
+	r := capabilityDetector(adapterBins{claudeAdapterID: filepath.Join(t.TempDir(), "claude")}, installedAdapters()).Detect(context.Background())
 	var claude []capability.Tool
 	for _, tool := range r.Tools {
 		if tool.ID == "claude" {
@@ -183,11 +183,11 @@ func TestServeCapabilityClaudeBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 // With only --adapter claude, a codex node is unregistered: its remedy names
 // the flags that register Codex, not the --codex-bin binary that was never given.
 func TestUnregisteredAdapterRemedyNamesItsRegisteringFlags(t *testing.T) {
-	choice := adapterFlags{ids: inputFlags{"claude"}, claudeBin: "/opt/claude"}
-	if got := choice.remedy(codexAdapterID); got != cliAgentRemedy(codexAdapterID) {
+	choice := adapterFlags{ids: inputFlags{"claude"}, bins: adapterBins{claudeAdapterID: "/opt/claude"}, table: installedAdapters()}
+	if got := choice.remedy(codexAdapterID); got != installedAdapters().cliRemedy(codexAdapterID) {
 		t.Fatalf("unregistered codex remedy = %q", got)
 	}
-	if got := choice.remedy(claudeAdapterID); got != registeredAgentRemedy(claudeAdapterID) {
+	if got := choice.remedy(claudeAdapterID); got != installedAdapters().registeredRemedy(claudeAdapterID) {
 		t.Fatalf("registered claude remedy = %q", got)
 	}
 }
