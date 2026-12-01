@@ -68,8 +68,8 @@ graph semantics, scheduler transitions or event schemas.
   writes may still be lost after process kill before their next sync; see
   `internal/store/AGENTS.md`.
   `serve` exits when stdin closes and cancels active runs. `run` selects
-  adapters with the repeatable `--adapter codex|claude|cursor-agent|gemini|grok|opencode`, each paired with its
-  `--codex-bin`, `--claude-bin`, `--cursor-agent-bin`, `--gemini-bin`, `--grok-bin` or `--opencode-bin` (a bare bin flag or an empty `--adapter` is a
+  adapters with the repeatable `--adapter codex|claude|cursor-agent|gemini|grok|copilot|opencode`, each paired with its
+  `--codex-bin`, `--claude-bin`, `--cursor-agent-bin`, `--gemini-bin`, `--grok-bin`, `--copilot-bin` or `--opencode-bin` (a bare bin flag or an empty `--adapter` is a
   usage error); `opencode` also requires `--opencode-model PROVIDER/MODEL` (an adapter-table `option`, ADR-0057; `serve` never registers it);
   `serve` has no Agent adapter in
   this slice (its `--<id>-bin` flags feed capability detection

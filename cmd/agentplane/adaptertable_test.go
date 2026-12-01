@@ -65,7 +65,7 @@ func TestTableRowRegistersASecondAdapter(t *testing.T) {
 		t.Fatalf("serve remedy = %q", got)
 	}
 	bad := adapterFlags{ids: inputFlags{"other"}, table: table}
-	if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "codex, claude, cursor-agent, gemini, grok, opencode or fakecli") {
+	if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "codex, claude, cursor-agent, gemini, grok, copilot, opencode or fakecli") {
 		t.Fatalf("validate error = %v", err)
 	}
 }

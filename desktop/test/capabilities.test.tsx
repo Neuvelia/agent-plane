@@ -21,7 +21,7 @@ describe('capability rows', () => {
       expect(k, r).toBeDefined()
       for (const c of Object.values(catalogues)) expect(c[k!], r).toBeTruthy()
     }
-    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'opencode', 'shell', 'docker']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
+    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode', 'shell', 'docker']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
   })
 
   it('maps the agent CLI and Codex states the owner decision names', () => {
@@ -41,6 +41,9 @@ describe('capability rows', () => {
     expect(rowText(tool({ id: 'grok', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.grok.foundOnPath')
     expect(rowText(tool({ id: 'grok', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.grok.version')
     expect(rowText(tool({ id: 'grok', kind: 'agent_cli', status: 'detected_no_adapter' })).meaning).toBe('cap.meaning.cli.found')
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', name: { key: 'cap.tool.copilot' }, meaning: 'cap.meaning.copilot.available' })
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.copilot.notConfigured')
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.copilot.version')
     expect(rowText(tool({ id: 'opencode', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.opencode.available' })
     expect(rowText(tool({ id: 'opencode', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.opencode.version')
     expect(rowText(tool({ id: 'opencode', kind: 'agent_cli', status: 'detected_no_adapter' })).meaning).toBe('cap.meaning.cli.found')
