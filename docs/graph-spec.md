@@ -417,6 +417,26 @@ Changed files come from Git with `observed` provenance. The protocol is an uncon
       environment_refs: ["XAI_API_KEY"]
 ```
 
+### Installed GitHub Copilot CLI execution (F1.2f)
+
+`adapter: copilot` is a value of the existing `adapter` field; the schema is unchanged. CLI selection requires
+`--adapter copilot --copilot-bin /absolute/path/to/copilot --redact-env COPILOT_GITHUB_TOKEN` (ADR-0058). Authentication is a fine-grained personal access token with
+only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
+(ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
+GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
+`.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or a parent directory holding one of these (except `.copilot` in the real user home, owner decision A),
+fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
+one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
+assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)
+run; both are NOT RUN. See [examples/copilot-cli-agent.yaml](examples/copilot-cli-agent.yaml) and ADR-0056.
+
+```yaml
+    config:
+      adapter: copilot
+      workspace: /absolute/path/to/repository
+      environment_refs: ["COPILOT_GITHUB_TOKEN"]
+```
+
 ### Limits (F3.4, ADR-0028)
 
 Two optional integer fields bound wall-clock time. Both are whole seconds from 1

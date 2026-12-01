@@ -29,6 +29,7 @@ durable contract.
 | `internal/agent/cursor` | Installed Cursor CLI (`cursor-agent -p`, `stream-json`) process, argv/env, private permission file, workspace configuration check, Git evidence and progress translation; file tools only, no Shell in v1 (ADR-0053) | `adapter.go` |
 | `internal/agent/gemini` | Installed Gemini CLI (`gemini -p`, `stream-json`) process, argv/env, private system settings file, workspace configuration check, Git evidence, final-message rebuild and progress translation; file tools only, no Shell in v1 (ADR-0054) | `adapter.go` |
 | `internal/agent/grok` | Installed Grok Build CLI (`grok -p`, `stream-json`, `--json-schema`) process, argv/env, workspace and ancestor configuration check, tool allowlist check, Git evidence and progress translation; file tools only, no shell in v1 (ADR-0055) | `adapter.go` |
+| `internal/agent/copilot` | Installed GitHub Copilot CLI (`copilot -p`, `--output-format json`) process, argv allow/deny flags with the built-in GitHub MCP server off, workspace and ancestor configuration check, tool-kind allowlist, Git evidence and progress translation; file tools only, no shell in v1 (ADR-0056) | `adapter.go` |
 | `internal/agent/cliproc` | Shared CLI process launch, private HOME/config directory, bounded capture buffer and strict JSON check used by the CLI adapters | `run.go`, `process_unix.go`, `privatedir.go`, `buffer.go`, `json.go` |
 | `internal/shell` | Shell node process execution and configuration; `Request`/`Run` carry the granted `secret_env` values and require a grant for every configured variable (F3.8) | `executor.go`, `request.go`, `secret_env.go` |
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
@@ -72,6 +73,7 @@ packages only):
 | `agent/cursor` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
 | `agent/gemini` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
 | `agent/grok` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
+| `agent/copilot` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
 | `agent/cliproc` | `proctree` |
 | `shell` | `domain/graph`, `domain/secrets`, `fields` |
 | `gate` | `domain/events`, `domain/graph`, `fields`, `gitstate`, `runtime` |

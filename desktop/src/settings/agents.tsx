@@ -9,7 +9,7 @@ import type { CapabilityView } from '../welcome'
 // The report carries no paths, so the design's Program and "Used by" rows and
 // the path chooser are not drawn; Codex is still given through AGENTPLANE_CODEX_BIN.
 
-const ORDER = ['codex', 'claude', 'cursor-agent', 'gemini', 'grok']
+const ORDER = ['codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot']
 const PILL: Record<string, string> = { available: 'ok', detected_no_adapter: 'bl', not_configured: 'wn', missing: 'nt', unsupported_platform: 'nt', unsupported_version: 'wn', error: 'bad' }
 
 /** Agent rows only (adapters and CLIs), known agents in the design's order, unknown ones after them as received. */
