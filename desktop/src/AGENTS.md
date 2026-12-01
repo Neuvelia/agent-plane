@@ -12,6 +12,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Bridge types and thin API calls | `types.ts`, `api.ts`; editor calls in `editor/api.ts` |
 | Event-derived node/run/approval detail | `reducer.ts` |
 | Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` |
+| Node detail (F2.7): facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
 | Runs, inspector and approvals screens | `views.tsx`, `GraphMap.tsx`, `NodePanel.tsx` |
@@ -97,6 +98,7 @@ as implemented merely because the full spec describes it.
 - Welcome screen, capability text and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
 - Template picker, draft (only the `id` line changes), notices and EN/PL keys: `desktop/test/templates.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
 - Attempt compare model and view: `desktop/test/compare.test.tsx`.
+- Node detail (F2.7: facts, check scope, files and diff summary, activity and its bounds, attempt input, log cut marker, replay equality): `desktop/test/node-detail.test.tsx` (jsdom), `desktop/test/node-detail-model.test.ts`; fixture `test/fixtures/agent-progress.json` is recorded by `internal/runtime/desktop_progress_fixture_test.go`.
 - Command palette (F2.5d: filtering, `>`/`#` scopes, Tab, active row, shortcuts, dialog/combobox markup, states): `desktop/test/palette.test.ts`, `desktop/test/palette-view.test.tsx`, DOM behaviour under jsdom in `desktop/test/palette-dom.test.tsx` (the file opts in with `// @vitest-environment jsdom`; jsdom has no `<dialog>` methods, so the test stubs them), stories `ui/palette.stories.tsx`.
 - API/list/preflight failures: `desktop/test/api.test.ts`,
   `desktop/test/preflight.test.ts`; New run inputs, preflight rows and headline over
