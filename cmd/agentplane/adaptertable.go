@@ -16,6 +16,7 @@ const (
 	claudeAdapterID agent.AdapterID = "claude"
 	cursorAdapterID agent.AdapterID = "cursor-agent"
 	geminiAdapterID agent.AdapterID = "gemini"
+	grokAdapterID   agent.AdapterID = "grok"
 )
 
 // gitGuardFactory builds the shared Git control-file guard for a workspace
@@ -34,9 +35,9 @@ func sharedGitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
 
 // realUserHome is the real user's home directory that CLI adapters with a
 // private HOME receive, so their workspace-configuration walk can skip the
-// CLI's user-level entries there (owner decision A, ADR-0053, ADR-0054). It is
-// resolved here, in the composition root (R4); an unknown home is empty, which
-// skips nothing and so fails closed.
+// CLI's user-level entries there (owner decision A, ADR-0053, ADR-0054,
+// ADR-0055). It is resolved here, in the composition root (R4); an unknown
+// home is empty, which skips nothing and so fails closed.
 func realUserHome() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -87,6 +88,10 @@ func installedAdapters() adapterTable {
 		{
 			id: geminiAdapterID, display: "Gemini CLI",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newGeminiAdapter(binary, guard) },
+		},
+		{
+			id: grokAdapterID, display: "Grok Build",
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newGrokAdapter(binary, guard) },
 		},
 	}
 }
