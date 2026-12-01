@@ -1815,6 +1815,119 @@ features:
     divergences: []
     tasks: [202]
     note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
+  - id: F1.2c
+    name: "Gemini CLI adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2c-gemini-cli-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2c-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/gemini_adapter_test.go::TestCLIExplicitGeminiAdapterAgentAndShell"
+          - "internal/agent/gemini/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2c-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2c-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path, or an ancestor directory with a .env or .gemini/.env, fails with gemini_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .gemini/.env is skipped, owner decision A, ADR-0054); a rewritten private settings file fails with gemini_permissions."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/gemini/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
+          - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/gemini/adapter_test.go::TestAncestorEnvFilesFailClosed"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorUserLevelEnvIsSkipped"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorProjectEnvStillFails"
+          - "internal/agent/gemini/configwalk_test.go::TestNonHomeAncestorUserLevelEnvFails"
+          - "internal/agent/gemini/configwalk_test.go::TestWorkspaceRootUserLevelEnvFailsEvenAtHome"
+          - "internal/agent/gemini/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterReceivesTheRealUserHome"
+          - "internal/agent/gemini/adapter_test.go::TestSettingsFileRewriteFailsTheRun"
+          - "internal/agent/gemini/gitguard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/gemini/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/gemini/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/gemini/gitguard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+      - id: F1.2c-AC4
+        text: "A missing CLI, a bad workspace, an unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter gemini --gemini-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/gemini/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/gemini/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/gemini/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/gemini_adapter_test.go::TestCLIMissingGeminiBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiRemediesNameTheEntryPointFlags"
+      - id: F1.2c-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/gemini/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2c-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events."
+        status: met
+        evidence:
+          - "internal/agent/gemini/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/gemini/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/gemini/progress_test.go::TestUnknownToolIsDeniedUnlessRejected"
+          - "internal/agent/gemini/progress_test.go::TestOversizedRecordsThatMayHideAToolCallFailClosed"
+          - "internal/agent/gemini/progress_test.go::TestDeniedToolWithoutResultIsAPermissionsFailure"
+          - "internal/agent/gemini/adapter_test.go::TestUnknownToolFailsTheRunWithoutOutput"
+      - id: F1.2c-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives gemini_result and no accepted outputs."
+        status: met
+        evidence:
+          - "internal/agent/gemini/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/gemini/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2c-AC8
+        text: "argv never contains a forbidden flag (--yolo, -y, --approval-mode yolo, a --sandbox override, --allowed-mcp-server-names) or task text; the environment equals environment_refs plus the adapter constants."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestArgvAndEnvironment"
+      - id: F1.2c-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2c-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md."
+      - id: F1.2c-AC11
+        text: "Shell, Codex, Claude and Cursor behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestGeminiAdapterIsIndependent"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterRegistersNextToTheOthers"
+          - "cmd/agentplane/gemini_example_test.go::TestGeminiExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "scripts/check.sh (gofmt, go vet, go test, roadmapcheck) and go test -race ./... passed on Linux (WSL) 2026-11-30; golangci-lint reports nothing in the new files. Verified against the fake CLI only."
+      - id: F1.2c-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, Shell, Vertex AI, subscription or browser login, the Antigravity CLI."
+    decisions: ["ADR-0054"]
+    divergences: []
+    tasks: [262]
+    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
   - id: F1.2d
     name: "Cursor CLI adapter"
     kind: derived

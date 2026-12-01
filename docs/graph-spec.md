@@ -379,6 +379,25 @@ is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike
       environment_refs: ["CURSOR_API_KEY"]
 ```
 
+### Installed Gemini CLI execution (F1.2c)
+
+`adapter: gemini` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter gemini --gemini-bin /absolute/path/to/gemini`. Authentication is `GEMINI_API_KEY`, which must be named in
+`environment_refs` (ADR-0054 D3); no ambient environment is forwarded. Shell and MCP are off in v1: the adapter writes a
+private system settings file that allows only file tools. A workspace holding `.gemini/settings.json`, `.gemini/extensions`,
+`.gemini/commands`, `.gemini/policies`, `.gemini/.env` or `.env` fails with `gemini_workspace_config`. The final assistant
+message must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance, as
+for Codex. The protocol is an unconfirmed assumption until the spike (`validation/F1.2c-gemini-cli-spike.md`) and smoke
+(`validation/F1.2c-gemini-cli-smoke.md`) run; both are NOT RUN. See
+[examples/gemini-cli-agent.yaml](examples/gemini-cli-agent.yaml) and ADR-0054.
+
+```yaml
+    config:
+      adapter: gemini
+      workspace: /absolute/path/to/repository
+      environment_refs: ["GEMINI_API_KEY"]
+```
+
 ### Limits (F3.4, ADR-0028)
 
 Two optional integer fields bound wall-clock time. Both are whole seconds from 1

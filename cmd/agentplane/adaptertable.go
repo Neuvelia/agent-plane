@@ -15,6 +15,7 @@ const (
 	codexAdapterID  agent.AdapterID = "codex"
 	claudeAdapterID agent.AdapterID = "claude"
 	cursorAdapterID agent.AdapterID = "cursor-agent"
+	geminiAdapterID agent.AdapterID = "gemini"
 )
 
 // gitGuardFactory builds the shared Git control-file guard for a workspace
@@ -82,6 +83,10 @@ func installedAdapters() adapterTable {
 		{
 			id: cursorAdapterID, display: "Cursor CLI",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newCursorAdapter(binary, guard) },
+		},
+		{
+			id: geminiAdapterID, display: "Gemini CLI",
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newGeminiAdapter(binary, guard) },
 		},
 	}
 }

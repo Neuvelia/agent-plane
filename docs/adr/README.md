@@ -96,3 +96,5 @@ F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-c
 [ADR-0058 - Agent environment_refs must be redacted](0058-agent-environment-refs-must-be-redacted.md) (F1.2b; accepted 2026-11-30 by the owner).
 
 F1.2d: [ADR-0053 - Cursor CLI adapter: process permissions and evidence](0053-cursor-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: the owner accepted D1-D5 = A on #263; protocol details pending spike).
+
+F1.2c: [ADR-0054 - Gemini CLI adapter: process permissions and evidence](0054-gemini-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D5 = A on #262; protocol pending spike).
