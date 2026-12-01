@@ -124,7 +124,7 @@ into a shared package is a follow-up, not part of F1.2g.
 - Private config file, workspace and ancestor configuration: `config_test.go`.
 - Stream reader, projection, oversized records: `progress_test.go`.
 - How the shared guard is used and reported as `opencode_git`: `guard_test.go`.
-- Owned child cancellation and cleanup: `process_test.go`. Probes in a private
+- Owned child cancellation and cleanup: `process_test.go` (the shared `adaptertest.CheckOwnedChildCleanup`). Probes in a private
   HOME: `detect_test.go`.
 
 All tests use a fake POSIX shell CLI written inline; none uses the real CLI or a

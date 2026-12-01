@@ -111,7 +111,7 @@ flag, record shape and variable name taken from the plan is marked
   config dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, oversized-record handling: `progress_test.go`.
 - Git control-file guard through this adapter: `gitguard_test.go`; the guard's bypass and acceptance cases: `internal/gitstate/guard_bypass_test.go` (internals: `guard_test.go`).
-- Owned child cancellation and ordinary-exit cleanup: `process_test.go`.
+- Owned child cancellation and ordinary-exit cleanup: `process_test.go` (the shared `adaptertest.CheckOwnedChildCleanup`).
 - Shared snapshot behavior: `internal/gitstate`; process helpers:
   `internal/agent/cliproc`.
 

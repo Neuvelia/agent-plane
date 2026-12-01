@@ -125,7 +125,7 @@ is a different product and out of scope (ADR-0054 D2).
   records: `progress_test.go`.
 - How the shared guard is used and reported as `gemini_git`: `gitguard_test.go`
   (the guard's internals: `internal/gitstate/guard_test.go`).
-- Owned child cancellation and cleanup: `process_test.go`. Probes in a private HOME:
+- Owned child cancellation and cleanup: `process_test.go` (the shared `adaptertest.CheckOwnedChildCleanup`). Probes in a private HOME:
   `detect_test.go`.
 
 All tests use a fake POSIX shell CLI written inline; none uses the real CLI or an

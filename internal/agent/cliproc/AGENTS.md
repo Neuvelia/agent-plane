@@ -2,8 +2,9 @@
 
 The root `AGENTS.md` and parent `internal/agent/AGENTS.md` apply here. This
 package holds provider-neutral helpers shared by CLI-backed adapters
-(`codex`, `claudecode`, `cursor`, `gemini`, `grok`, `copilot` and `opencode`). It imports only the standard library and `internal/proctree`,
-never `internal/agent` or a concrete provider, so every adapter can use it
+(`codex`, `claudecode`, `cursor`, `gemini`, `grok`, `copilot` and `opencode`). It imports only the standard library, `internal/proctree`
+and the neutral contract `internal/agent` (which must never import it back),
+never a concrete provider or `internal/gitstate`, so every adapter can use it
 without importing another adapter (R2).
 
 ## Find the owner
@@ -13,6 +14,7 @@ without importing another adapter (R2).
 | Child launch in an owned process tree, cancellation and failure classification on Darwin/Linux | `process_unix.go` |
 | Fail-closed behavior on other platforms | `process_other.go` |
 | `Spec`, `Stage`, classified `Error` | `run.go` |
+| `RunDiagnosed`: run and map a classified failure through the adapter's `fail` with its termination record (#273) | `diagnose.go` |
 | Private HOME/config directory (create 0700 outside the workspace, remove, `DirVars`) | `privatedir.go` |
 | Bounded capture buffer | `buffer.go` |
 | Real user home and the CLI's user-level entries skipped there by a workspace-configuration ancestor walk (owner decision A) | `userhome.go` |
@@ -31,6 +33,13 @@ without importing another adapter (R2).
   Any other failure is the child's wait error. `Error.Diagnostic(cli)` is the
   one stage-to-code mapping with safe, cause-free messages; an adapter adds its
   own code prefix.
+- Each CLI adapter's `runProcess` is one `RunDiagnosed` call with its CLI name
+  and `fail`, which must return an `*agent.ExecutionError` with the adapter's
+  code prefix. `RunDiagnosed` calls `fail` only for a classified `*Error` and
+  copies the termination record onto the result; the child's own wait error
+  is returned unchanged. The shared cancellation/cleanup check each adapter
+  runs from its `process_test.go` is
+  `internal/agent/adaptertest.CheckOwnedChildCleanup`.
 - `LimitedBuffer.Write` always reports the full length so `io.Copy` is not
   cut short; callers must check `Overflow`. `UniqueJSON` rejects invalid
   UTF-8, duplicate keys, nesting beyond 64 and trailing values.
