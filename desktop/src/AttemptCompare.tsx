@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { EvidenceList } from './check'
-import { compareModel, type CompareSide, type FileRow } from './compare'
+import { compareModel, type CompareSide, type FileRow, type TaskInputComparison } from './compare'
 import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
 import type { NodeView, RunView } from './reducer'
@@ -15,6 +15,12 @@ const NOT_OBSERVED: Record<NonNullable<CompareSide['notObserved']>, MessageKey> 
   failed: 'compare.notObserved.failed',
   running: 'compare.notObserved.running',
   not_recorded: 'compare.notObserved.not_recorded',
+}
+
+const TASK_INPUT: Record<TaskInputComparison, MessageKey> = {
+  same: 'compare.taskSame',
+  different: 'compare.taskDifferent',
+  unknown: 'compare.taskUnknown',
 }
 
 function Files({ side, other }: { side: CompareSide; other: CompareSide }) {
@@ -148,6 +154,12 @@ export function AttemptCompare({ run, node, kind, from, to, onChange }: { run: R
             <Row label={t('compare.files')} testId="cmp-files" from={<Files side={a} other={b} />} to={<Files side={b} other={a} />} />
             <Row label={t('compare.scope')} testId="cmp-scope" from={<Scope side={a} />} to={<Scope side={b} />} />
             <Row label={t('compare.feedback')} testId="cmp-feedback" from={feedbackCell(a)} to={feedbackCell(b)} />
+            <tr data-testid="cmp-task-input">
+              <th scope="row" className="lb">
+                {t('compare.taskInput')}
+              </th>
+              <td colSpan={2}>{t(TASK_INPUT[model.taskInput])}</td>
+            </tr>
           </tbody>
         </table>
       </div>

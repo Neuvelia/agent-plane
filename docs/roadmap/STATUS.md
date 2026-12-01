@@ -65,7 +65,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
 | [F2.6](../../docs/features/F2.6-run-inspector-overview.md) | Run Inspector - Overview | P0 | done | 2/2 |  |
-| [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | partial | 1/2 |  |
+| [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | partial | 2/2 |  |
 | [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | partial | 1/1 |  |
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | partial | 2/2 | #187 |
@@ -195,7 +195,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F2.7-AC2 | Dla retry można porównać wejście i rezultat kolejnych prób. |  | porównywany jest poprzedni check, nie input próby |
 | F3.6-AC1 | Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku. |  | snapshot graph.yaml w store, brak testu zmiany pliku po runie |
 | F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
