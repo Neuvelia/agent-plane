@@ -31,8 +31,8 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 | Final message validation | `result.go` |
 | Bounded JSONL reader, final message, terminal record, skipped-record rules | `progress.go` |
 | Tool allowlist, tool-call tracking, projection, denied-tool check | `tools.go` |
-| `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/copilotworkspaces.go`) | `workspace.go` |
-| Git control-file guard (`copilot_git`): shared, lives in `internal/gitstate`; this package only maps its failures | `gitguard.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `copilot_*` errors | `git.go` |
+| Git control-file guard (`copilot_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts
@@ -89,9 +89,9 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   handed over through `Workspaces.GitGuard`; a change returns `copilot_git`
   ahead of the run's own failure.
 - This package imports no other adapter (`TestCopilotAdapterIsIndependent`).
-  `workspace.go`, `gitguard.go`, `process.go` and `result.go` are near copies of
-  the Gemini adapter's files with `copilot_` codes; moving them into a shared
-  package is a follow-up, not part of F1.2f.
+  The Git evidence and guard helpers are shared in `cliproc` (#273);
+  `process.go` and `result.go` are still near copies of the Gemini adapter's
+  files with `copilot_` codes, to be moved by the later #273 groups.
 
 ## Choose regression tests
 

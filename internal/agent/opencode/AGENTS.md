@@ -31,13 +31,14 @@ details it confirmed. The owner accepted decisions D1-D4 = A of issue #266 on
 | Final message validation | `result.go` |
 | Bounded JSON event reader, oversized-record classification, step/result tracking | `progress.go` |
 | Tool record allowlist (denied or unknown tools fail closed) and projection | `tools.go` |
-| `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/opencodeworkspaces.go`) | `git.go` |
-| Git control-file guard (`opencode_git`): shared, lives in `internal/gitstate`; this package only maps its failures | `gitguard.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `opencode_*` errors | `git.go` |
+| Git control-file guard (`opencode_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
-`git.go`, `gitguard.go`, `process.go`, `prompt.go` and `result.go` are near copies
-of the Gemini adapter's files (R2 forbids importing that package). Moving them
-into a shared package is a follow-up, not part of F1.2g.
+The Git evidence and guard helpers are shared in `cliproc` (#273).
+`process.go`, `prompt.go` and `result.go` are still near copies of the Gemini
+adapter's files (R2 forbids importing that package); the later #273 groups move
+them.
 
 ## Preserve these contracts
 

@@ -3,6 +3,7 @@ package opencode
 import (
 	"encoding/json"
 
+	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/domain/events"
 )
 
@@ -66,7 +67,7 @@ func (p *progress) fileChanged(rawInput json.RawMessage) {
 	if reported == "" {
 		return
 	}
-	if rel, ok := workspaceRelative(p.workspaces, p.root, reported); ok {
+	if rel, ok := cliproc.WorkspaceRelative(p.workspaces, p.root, reported); ok {
 		p.emit(events.FileChanged, events.FileChangedPayload{Path: rel, Action: "update", Provenance: "reported"})
 	}
 }

@@ -21,8 +21,8 @@ flag, record shape and variable name taken from the plan is marked
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback) | `prompt.go` |
 | Final `structured_output` validation | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
-| `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/claudeworkspaces.go`) | `git.go` |
-| Git control-file guard (`claude_git`): the guard is shared and lives in `internal/gitstate/guard.go` and `guardprint.go` (what is hashed); this package only maps its failures | `gitguard.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `claude_*` errors | `git.go` |
+| Git control-file guard (`claude_git`): the guard is shared and lives in `internal/gitstate/guard.go` and `guardprint.go` (what is hashed); `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts
