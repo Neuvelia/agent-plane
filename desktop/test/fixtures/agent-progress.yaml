@@ -1,0 +1,31 @@
+# Fixture graph for Storybook/tests (F2.7 node detail): one Agent node without a
+# loop. agent-progress.json was recorded from the engine's runtime.Run in a
+# temporary Git repository, using the runtime test harness's fake Agent adapter
+# ("fake", version 1.2.3-fake), because a real Codex run is not reproducible in
+# tests. The fake adapter reported normalized progress (status, two assistant
+# messages, a tool call, a command with exit code 0 and two reported file
+# changes, one of which, src/claimed.go, was never written) and changed
+# src/a.go, which Git observed: node_evidence carries no attempt ID.
+# The engine emits progress_omitted only past its 4 MiB / 4096-item retention
+# bound, too large for a fixture; tests that need it append one event with the
+# engine's payload shape to this recording.
+# The recorder is internal/runtime/desktop_progress_fixture_test.go; `go test ./...`
+# fails when this recording no longer matches the engine. Regenerate it with:
+#   AGENTPLANE_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentProgressFixture
+# The YAML documents the graph shape and is not runnable with the real CLI (no
+# "fake" adapter there).
+schema_version: 0
+id: agent-progress
+inputs: {}
+nodes:
+  work:
+    type: agent
+    config:
+      adapter: fake
+      task: edit
+      workspace: "__WORKSPACE__"
+      allowed_paths: ["src/**"]
+    outputs:
+      raw_metadata: {type: json, required: true}
+edges: []
+outputs: {}
