@@ -43,7 +43,12 @@ fake CLI only, spike and smoke NOT RUN
 adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
 state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2c-gemini-cli-spike.md`,
-`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2f adds an installed GitHub
+`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
+adapter (ADR-0055, accepted; file tools only, sandbox
+workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
+and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
+`docs/validation/F1.2e-grok-build-smoke.md`).
+F1.2f adds an installed GitHub
 Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
 token auth) in the same state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2f-copilot-cli-spike.md`,

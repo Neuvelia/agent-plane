@@ -78,6 +78,7 @@ const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
   claude: { available: 'cap.meaning.claude.available', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
   'cursor-agent': { available: 'cap.meaning.cursor-agent.available', notConfigured: 'cap.meaning.cursor-agent.notConfigured', foundOnPath: 'cap.meaning.cursor-agent.foundOnPath', missing: 'cap.meaning.cursor-agent.missing', version: 'cap.meaning.cursor-agent.version', platform: 'cap.meaning.cursor-agent.platform' },
   gemini: { available: 'cap.meaning.gemini.available', notConfigured: 'cap.meaning.gemini.notConfigured', foundOnPath: 'cap.meaning.gemini.foundOnPath', missing: 'cap.meaning.gemini.missing', version: 'cap.meaning.gemini.version', platform: 'cap.meaning.gemini.platform' },
+  grok: { available: 'cap.meaning.grok.available', notConfigured: 'cap.meaning.grok.notConfigured', foundOnPath: 'cap.meaning.grok.foundOnPath', missing: 'cap.meaning.grok.missing', version: 'cap.meaning.grok.version', platform: 'cap.meaning.grok.platform' },
   copilot: { available: 'cap.meaning.copilot.available', notConfigured: 'cap.meaning.copilot.notConfigured', foundOnPath: 'cap.meaning.copilot.foundOnPath', missing: 'cap.meaning.copilot.missing', version: 'cap.meaning.copilot.version', platform: 'cap.meaning.copilot.platform' },
 }
 

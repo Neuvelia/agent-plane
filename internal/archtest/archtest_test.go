@@ -45,6 +45,7 @@ var legacyLayers = map[string]layer{
 	"internal/agent/claudecode":  layerAdapter,
 	"internal/agent/cursor":      layerAdapter,
 	"internal/agent/gemini":      layerAdapter,
+	"internal/agent/grok":        layerAdapter,
 	"internal/agent/copilot":     layerAdapter,
 	"internal/agent/cliproc":     layerAdapter, // shared CLI process/JSON helpers; same family as agent and codex
 	"internal/shell":             layerAdapter,
@@ -396,14 +397,32 @@ func TestGeminiAdapterIsIndependent(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2e-AC11
+// TestGrokAdapterIsIndependent forbids production imports between the Grok
+// Build adapter and the other CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestGrokAdapterIsIndependent(t *testing.T) {
+	const grok = "internal/agent/grok"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini"} {
+		for _, pair := range [][2]string{{grok, other}, {other, grok}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
+		}
+	}
+}
+
 // roadmap: F1.2f-AC11
 // TestCopilotAdapterIsIndependent forbids production imports between the
-// Copilot CLI adapter and the other four CLI adapters in either direction;
+// Copilot CLI adapter and the other CLI adapters in either direction;
 // shared code belongs in internal/agent/cliproc.
 func TestCopilotAdapterIsIndependent(t *testing.T) {
 	const copilot = "internal/agent/copilot"
 	imports := productionImports(t, repoRoot(t))
-	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini"} {
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini", "internal/agent/grok"} {
 		for _, pair := range [][2]string{{copilot, other}, {other, copilot}} {
 			for _, imported := range imports[pair[0]] {
 				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
