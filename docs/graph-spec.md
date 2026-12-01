@@ -360,6 +360,25 @@ NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundl
       environment_refs: ["ANTHROPIC_API_KEY", "PATH"]
 ```
 
+### Installed Cursor CLI execution (F1.2d)
+
+`adapter: cursor-agent` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
+Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5); no ambient
+environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
+allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+`cursor_workspace_config`. Changed files come from Git with `observed` provenance, as for Codex. The protocol
+is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike.md`) and smoke
+(`validation/F1.2d-cursor-cli-smoke.md`) run; both are NOT RUN. See
+[examples/cursor-cli-agent.yaml](examples/cursor-cli-agent.yaml) and ADR-0053.
+
+```yaml
+    config:
+      adapter: cursor-agent
+      workspace: /absolute/path/to/repository
+      environment_refs: ["CURSOR_API_KEY"]
+```
+
 ### Limits (F3.4, ADR-0028)
 
 Two optional integer fields bound wall-clock time. Both are whole seconds from 1

@@ -2,7 +2,7 @@
 
 The root `AGENTS.md` and parent `internal/agent/AGENTS.md` apply here. This
 package holds provider-neutral helpers shared by CLI-backed adapters
-(`codex` and `claudecode`). It imports only the standard library and `internal/proctree`,
+(`codex`, `claudecode` and `cursor`). It imports only the standard library and `internal/proctree`,
 never `internal/agent` or a concrete provider, so every adapter can use it
 without importing another adapter (R2).
 
@@ -15,6 +15,7 @@ without importing another adapter (R2).
 | `Spec`, `Stage`, classified `Error` | `run.go` |
 | Private HOME/config directory (create 0700 outside the workspace, remove, `DirVars`) | `privatedir.go` |
 | Bounded capture buffer | `buffer.go` |
+| Real user home and the CLI's user-level entries skipped there by a workspace-configuration ancestor walk (owner decision A) | `userhome.go` |
 | Duplicate-key, UTF-8 and JSON-depth check | `json.go` |
 
 ## Preserve these contracts
@@ -37,6 +38,10 @@ without importing another adapter (R2).
   names the variables an adapter points into it (`DirVars`); the adapter owns
   the variable names and the diagnostic code of a `*PrivateDirError`. A failed
   `RemovePrivateDir` must always be reported: the directory may hold credentials.
+- `UserHome` skips an entry only in the ancestor directory equal to the
+  symlink-resolved home and only for the entries the adapter names; its zero
+  value (no, relative or unresolvable home) skips nothing. Adapters never ask
+  it about the workspace root. The home path comes from the composition root.
 - Keep Codex-, Claude- or any provider-specific flags, parsing and messages
   out of this package.
 

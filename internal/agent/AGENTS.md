@@ -16,6 +16,7 @@ behavior.
 | Reusable conformance fixture and deterministic mock | `adaptertest/contract.go`, `adaptertest/mock.go` |
 | Installed Codex process, Git evidence and progress translation | `codex/` |
 | Installed Claude Code process, Git evidence and progress translation (ADR-0051) | `claudecode/` |
+| Installed Cursor CLI process, permission file, Git evidence and progress translation (ADR-0053) | `cursor/` |
 | `GitGuard` port and `GuardFailure` for adapters whose agent can write files (guard lives in `internal/gitstate`, ADR-0051 §4) | `gitguard.go` |
 | Shared CLI process launch, bounded capture buffer and strict JSON check | `cliproc/` |
 | Runtime scheduling, accepted outputs, feedback and event emission | `internal/runtime/AGENTS.md` |

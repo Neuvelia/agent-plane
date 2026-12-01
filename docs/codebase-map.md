@@ -26,6 +26,7 @@ durable contract.
 | `internal/agent` | Provider-neutral Agent node execution contract and adapter selection, plus the `GitGuard` port every file-writing adapter uses | `contract.go`, `executor.go`, `gitguard.go` |
 | `internal/agent/codex` | Installed Codex CLI process and result/progress translation | `adapter.go` |
 | `internal/agent/claudecode` | Installed Claude Code CLI (`claude -p`, `stream-json`) process, argv/env construction, Git evidence and progress translation; file tools only, no Bash in v1 (ADR-0051) | `adapter.go` |
+| `internal/agent/cursor` | Installed Cursor CLI (`cursor-agent -p`, `stream-json`) process, argv/env, private permission file, workspace configuration check, Git evidence and progress translation; file tools only, no Shell in v1 (ADR-0053) | `adapter.go` |
 | `internal/agent/cliproc` | Shared CLI process launch, private HOME/config directory, bounded capture buffer and strict JSON check used by the CLI adapters | `run.go`, `process_unix.go`, `privatedir.go`, `buffer.go`, `json.go` |
 | `internal/shell` | Shell node process execution and configuration; `Request`/`Run` carry the granted `secret_env` values and require a grant for every configured variable (F3.8) | `executor.go`, `request.go`, `secret_env.go` |
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
@@ -66,6 +67,7 @@ packages only):
 | `agent` | `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime` |
 | `agent/codex` | `agent`, `domain/events`, `gitstate` |
 | `agent/claudecode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
+| `agent/cursor` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
 | `agent/cliproc` | `proctree` |
 | `shell` | `domain/graph`, `domain/secrets`, `fields` |
 | `gate` | `domain/events`, `domain/graph`, `fields`, `gitstate`, `runtime` |

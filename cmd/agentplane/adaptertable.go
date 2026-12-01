@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"strings"
 
 	"agentplane/internal/agent"
@@ -13,6 +14,7 @@ import (
 const (
 	codexAdapterID  agent.AdapterID = "codex"
 	claudeAdapterID agent.AdapterID = "claude"
+	cursorAdapterID agent.AdapterID = "cursor-agent"
 )
 
 // gitGuardFactory builds the shared Git control-file guard for a workspace
@@ -27,6 +29,19 @@ func sharedGitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
 		return nil, err
 	}
 	return guard, nil
+}
+
+// realUserHome is the real user's home directory that CLI adapters with a
+// private HOME receive, so their workspace-configuration walk can skip the
+// CLI's user-level entries there (owner decision A, ADR-0053, ADR-0054). It is
+// resolved here, in the composition root (R4); an unknown home is empty, which
+// skips nothing and so fails closed.
+func realUserHome() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
 }
 
 // adapterRow is the whole composition-root footprint of one installed Agent
@@ -63,6 +78,10 @@ func installedAdapters() adapterTable {
 		{
 			id: claudeAdapterID, display: "Claude Code",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newClaudeAdapter(binary, guard) },
+		},
+		{
+			id: cursorAdapterID, display: "Cursor CLI",
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newCursorAdapter(binary, guard) },
 		},
 	}
 }

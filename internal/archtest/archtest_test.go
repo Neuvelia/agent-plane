@@ -43,6 +43,7 @@ var legacyLayers = map[string]layer{
 	"internal/agent":             layerAdapter,
 	"internal/agent/codex":       layerAdapter,
 	"internal/agent/claudecode":  layerAdapter,
+	"internal/agent/cursor":      layerAdapter,
 	"internal/agent/cliproc":     layerAdapter, // shared CLI process/JSON helpers; same family as agent and codex
 	"internal/shell":             layerAdapter,
 	"internal/gate":              layerAdapter,
@@ -352,6 +353,24 @@ func TestClaudeAndCodexAdaptersAreIndependent(t *testing.T) {
 		for _, imported := range imports[pair[0]] {
 			if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
 				t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+			}
+		}
+	}
+}
+
+// roadmap: F1.2d-AC11
+// TestCursorAdapterIsIndependent forbids production imports between the Cursor
+// CLI adapter and the other two CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestCursorAdapterIsIndependent(t *testing.T) {
+	const cursor = "internal/agent/cursor"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode"} {
+		for _, pair := range [][2]string{{cursor, other}, {other, cursor}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
 			}
 		}
 	}
