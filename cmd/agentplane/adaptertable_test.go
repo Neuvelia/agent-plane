@@ -122,7 +122,7 @@ func TestGuardedAdapterRowsRunTheSharedGitGuard(t *testing.T) {
 	workspace := scanRepo(t)
 	missing := filepath.Join(t.TempDir(), "missing-cli")
 	refuse := func(context.Context, string) (agent.GitGuard, error) { return nil, errTestGuard }
-	for _, row := range installedAdapters() {
+	for _, row := range adaptersWithin(tempRoot(t)) {
 		t.Run(string(row.id), func(t *testing.T) {
 			if row.unguarded != "" {
 				t.Skipf("unguarded: %s", row.unguarded)

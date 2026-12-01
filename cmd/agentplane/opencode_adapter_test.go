@@ -54,7 +54,7 @@ func openCodeFixture(t *testing.T) (graphPath, binary string) {
 func TestCLIExplicitOpenCodeAdapterAgentAndShell(t *testing.T) {
 	path, binary := openCodeFixture(t)
 	var stdout, stderr bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "opencode", "--opencode-bin", binary, "--opencode-model", "anthropic/test-model", "--json"}, &stdout, &stderr)
+	code := runCommand(boundedContext(t), []string{"run", path, "--adapter", "opencode", "--opencode-bin", binary, "--opencode-model", "anthropic/test-model", "--json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), `"type":"node_evidence"`) || !strings.Contains(stdout.String(), `"path":"actual.txt"`) || !strings.Contains(stdout.String(), `"adapter_id":"opencode"`) {
 		t.Fatalf("code=%d stderr=%s stdout=%s", code, &stderr, &stdout)
 	}
@@ -107,7 +107,7 @@ func TestCLIOpenCodeAdapterFlagValidation(t *testing.T) {
 func TestCLIMissingOpenCodeBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 	path, _ := openCodeFixture(t)
 	var out, errout bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "opencode", "--opencode-bin", filepath.Join(t.TempDir(), "missing"), "--opencode-model", "a/b", "--json"}, &out, &errout)
+	code := runCommand(boundedContext(t), []string{"run", path, "--adapter", "opencode", "--opencode-bin", filepath.Join(t.TempDir(), "missing"), "--opencode-model", "a/b", "--json"}, &out, &errout)
 	if code != exitRun || !strings.Contains(out.String(), `"diagnostic_codes":["agent_unavailable"]`) || !strings.Contains(out.String(), "--opencode-bin is installed and runs") || strings.Contains(out.String(), `"type":"node_evidence"`) {
 		t.Fatalf("code=%d %s %s", code, &out, &errout)
 	}

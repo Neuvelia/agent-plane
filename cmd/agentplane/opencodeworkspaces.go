@@ -32,12 +32,15 @@ func newOpenCodeAdapter(binary, model string, guard gitGuardFactory) opencode.Ad
 }
 
 // opencodeModelOption is the --opencode-model flag of `run` (ADR-0057 D2: one
-// model per run, no graph schema change).
-var opencodeModelOption = adapterOption{
-	flag:        "opencode-model",
-	placeholder: "PROVIDER/MODEL",
-	validate:    opencode.ValidateModel,
-	build: func(binary, model string, guard gitGuardFactory) agent.AgentAdapter {
-		return newOpenCodeAdapter(binary, model, guard)
-	},
+// model per run, no graph schema change); its adapter's configuration walk
+// stops at boundary as in adaptersWithin.
+func opencodeModelOption(boundary string) *adapterOption {
+	return &adapterOption{
+		flag:        "opencode-model",
+		placeholder: "PROVIDER/MODEL",
+		validate:    opencode.ValidateModel,
+		build: func(binary, model string, guard gitGuardFactory) agent.AgentAdapter {
+			return newOpenCodeAdapter(binary, model, guard).WithConfigBoundary(boundary)
+		},
+	}
 }

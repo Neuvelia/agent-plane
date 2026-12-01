@@ -132,7 +132,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
 	var adapterChoice adapterFlags
-	adapters := installedAdapters()
+	adapters := adaptersWithin(configBoundary(ctx))
 	adapterChoice.register(fs, adapters)
 	watch := fs.Bool("watch", false, "show events as they occur")
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes")

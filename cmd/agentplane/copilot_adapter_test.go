@@ -54,7 +54,7 @@ func copilotFixture(t *testing.T) (graphPath, binary string) {
 func TestCLIExplicitCopilotAdapterAgentAndShell(t *testing.T) {
 	path, binary := copilotFixture(t)
 	var stdout, stderr bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "copilot", "--copilot-bin", binary, "--json"}, &stdout, &stderr)
+	code := runCommand(boundedContext(t), []string{"run", path, "--adapter", "copilot", "--copilot-bin", binary, "--json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), `"type":"node_evidence"`) || !strings.Contains(stdout.String(), `"path":"actual.txt"`) || !strings.Contains(stdout.String(), `"adapter_id":"copilot"`) {
 		t.Fatalf("code=%d stderr=%s stdout=%s", code, &stderr, &stdout)
 	}
@@ -100,7 +100,7 @@ func TestCLICopilotAdapterFlagValidation(t *testing.T) {
 func TestCLIMissingCopilotBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 	path, _ := copilotFixture(t)
 	var out, errout bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "copilot", "--copilot-bin", filepath.Join(t.TempDir(), "missing"), "--json"}, &out, &errout)
+	code := runCommand(boundedContext(t), []string{"run", path, "--adapter", "copilot", "--copilot-bin", filepath.Join(t.TempDir(), "missing"), "--json"}, &out, &errout)
 	if code != exitRun || !strings.Contains(out.String(), `"diagnostic_codes":["agent_unavailable"]`) || !strings.Contains(out.String(), "--copilot-bin is installed and runs") || strings.Contains(out.String(), `"type":"node_evidence"`) {
 		t.Fatalf("code=%d %s %s", code, &out, &errout)
 	}

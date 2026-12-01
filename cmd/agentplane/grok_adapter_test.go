@@ -53,7 +53,7 @@ func grokFixture(t *testing.T) (graphPath, binary string) {
 func TestCLIExplicitGrokAdapterAgentAndShell(t *testing.T) {
 	path, binary := grokFixture(t)
 	var stdout, stderr bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "grok", "--grok-bin", binary, "--json"}, &stdout, &stderr)
+	code := runCommand(boundedContext(t), []string{"run", path, "--adapter", "grok", "--grok-bin", binary, "--json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), `"type":"node_evidence"`) || !strings.Contains(stdout.String(), `"path":"actual.txt"`) || !strings.Contains(stdout.String(), `"adapter_id":"grok"`) {
 		t.Fatalf("code=%d stderr=%s stdout=%s", code, &stderr, &stdout)
 	}
@@ -98,7 +98,7 @@ func TestCLIGrokAdapterFlagValidation(t *testing.T) {
 func TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary(t *testing.T) {
 	path, _ := grokFixture(t)
 	var out, errout bytes.Buffer
-	code := runCommand(context.Background(), []string{"run", path, "--adapter", "grok", "--grok-bin", filepath.Join(t.TempDir(), "missing"), "--json"}, &out, &errout)
+	code := runCommand(boundedContext(t), []string{"run", path, "--adapter", "grok", "--grok-bin", filepath.Join(t.TempDir(), "missing"), "--json"}, &out, &errout)
 	if code != exitRun || !strings.Contains(out.String(), `"diagnostic_codes":["agent_unavailable"]`) || !strings.Contains(out.String(), "--grok-bin is installed and runs") || strings.Contains(out.String(), `"type":"node_evidence"`) {
 		t.Fatalf("code=%d %s %s", code, &out, &errout)
 	}
