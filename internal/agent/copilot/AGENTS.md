@@ -24,7 +24,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 | Concern | Start here |
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
-| Detection: absolute binary, `--version`, `--help` flags (the MCP switch fails closed on its own, D3), bounded probes | `detect.go` |
+| Detection data (first-line version regex, required `--help` flags with the MCP switch checked first under its own message, D3, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
 | argv, `environment_refs`, reserved names, private HOME and XDG variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Workspace and ancestor configuration check (`copilot_workspace_config`) | `workspaceconfig.go` |
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback, result requirement) | `prompt.go` |
