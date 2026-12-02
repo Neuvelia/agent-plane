@@ -24,7 +24,7 @@ details it confirmed. The owner accepted decisions D1-D4 = A of issue #266 on
 | Concern | Start here |
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow, failure precedence | `adapter.go` |
-| Detection: absolute binary, `--version`, `run --help` flags, bounded probes | `detect.go` |
+| Detection data (version regex, `run --help` probe and its required flags, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
 | argv, `ValidateModel`, `environment_refs`, reserved names, private HOME and fixed switches (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private config file (permissions, disabled tools, MCP, plugins, sharing), its post-run check, and the workspace and ancestor configuration check (`opencode_config`) | `config.go` |
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback, result requirement) | `prompt.go` |

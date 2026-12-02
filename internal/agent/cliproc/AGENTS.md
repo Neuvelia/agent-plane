@@ -21,6 +21,7 @@ without importing another adapter (R2).
 | Duplicate-key, UTF-8 and JSON-depth check | `json.go` |
 | Shared Git evidence port (`Workspaces`, `Observation`), `GitEvidence` (canonical workspace, baseline, observed changes) and `WorkspaceRelative` for reported paths (#273) | `evidence.go` |
 | Git control-file guard handling: fail closed on a nil guard, map guard failures to the adapter's git code (ADR-0051 §4) | `guard.go` |
+| `Detector`: capability detection of a CLI adapter (absolute executable binary, Darwin/Linux gate, 10 s `--version` and help probes in a private HOME, ordered fail-closed `FlagCheck`s, remedy text) (#273) | `detect.go` |
 
 ## Preserve these contracts
 
@@ -59,6 +60,18 @@ without importing another adapter (R2).
   `Workspaces` fails `Canonical`; a nil or nil-pointer guard fails `Guard`
   before the child starts. `cmd/agentplane/gitevidence.go` implements the port
   over `internal/gitstate` for every adapter row.
+- `Detector.Detect` reports a missing binary as unavailable (no error, no
+  probe) and fails closed through the adapter's `Fail` on anything else:
+  `unsupported_platform` off Darwin/Linux; `detection` for a relative or
+  non-executable binary, an unmatched version, or a probe that fails, exceeds
+  10 s or writes more than 1 MiB (message `<Name> capability probe failed or
+  exceeded bounds; <Remedy>`, cause kept); `unsupported_capability` with the
+  first `FlagCheck` whose flags are not all words of the help output. Probes run
+  through the adapter's `Run` with `Dir` and HOME set to a private HOME from
+  `NewHome("")`, only the adapter's `Environment`, and `RemoveHome` always runs
+  afterwards (its failure is ignored: the probe environment carries no
+  credentials). The adapter supplies every name, flag list, regex, help argv and
+  message; the mechanism adds no provider wording.
 - Keep Codex-, Claude- or any provider-specific flags, parsing and messages
   out of this package.
 

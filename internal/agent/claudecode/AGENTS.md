@@ -16,7 +16,7 @@ flag, record shape and variable name taken from the plan is marked
 | Concern | Start here |
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
-| Detection: absolute binary, `--version`, `--help` flags, bounded probes | `detect.go` |
+| Detection data (version regex, required `--help` flags, remedy text) for the shared `cliproc.Detector` (absolute binary, platform gate, bounded probes in a private HOME, #273) | `detect.go` |
 | argv, `environment_refs`, fixed adapter env, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback) | `prompt.go` |
 | Final `structured_output` validation | `result.go` |
