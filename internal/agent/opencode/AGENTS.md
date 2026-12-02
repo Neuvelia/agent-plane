@@ -27,18 +27,17 @@ details it confirmed. The owner accepted decisions D1-D4 = A of issue #266 on
 | Detection data (version regex, `run --help` probe and its required flags, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
 | argv, `ValidateModel`, `environment_refs`, reserved names, private HOME and fixed switches (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private config file (permissions, disabled tools, MCP, plugins, sharing), its post-run check, and the workspace and ancestor configuration check (`opencode_config`) | `config.go` |
-| Stdin prompt layout (task, advisory scope, refs, untrusted feedback, result requirement) | `prompt.go` |
-| Final message validation | `result.go` |
+| Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
+| Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded JSON event reader, oversized-record classification, step/result tracking | `progress.go` |
 | Tool record allowlist (denied or unknown tools fail closed) and projection | `tools.go` |
 | `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `opencode_*` errors | `git.go` |
 | Git control-file guard (`opencode_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
-The Git evidence and guard helpers are shared in `cliproc` (#273).
-`process.go`, `prompt.go` and `result.go` are still near copies of the Gemini
-adapter's files (R2 forbids importing that package); the later #273 groups move
-them.
+The Git evidence, guard, process, prompt and result helpers are shared in
+`cliproc` (#273); `prompt.go` and `result.go` keep only the untrusted-context
+notice and the result messages.
 
 ## Preserve these contracts
 

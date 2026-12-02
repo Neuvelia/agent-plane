@@ -136,17 +136,17 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	stream := newProgress(a.Workspaces, inv.workspace, normalized, cancel)
 	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
 	if err := a.evidence().Verify(ctx, inv.guard); err != nil {
-		return out, withTerminationOf(err, runErr)
+		return out, cliproc.WithTermination(err, runErr)
 	}
 	// A configuration file planted during the run would steer the next run, so
 	// it fails this one on every exit path; the Git guard keeps precedence.
 	if err := checkWorkspaceConfig(inv.workspace, a.configWalk()); err != nil {
-		return out, withTerminationOf(err, runErr)
+		return out, cliproc.WithTermination(err, runErr)
 	}
 	// The private settings file is the permission boundary: a rewrite of it fails
 	// the run on every exit path, after the two checks above.
 	if err := verifySettings(inv.private, inv.settings); err != nil {
-		return out, withTerminationOf(err, runErr)
+		return out, cliproc.WithTermination(err, runErr)
 	}
 	// A denied tool call without a rejection is a permission failure whatever the
 	// exit status says, so the stream is settled before the process failure is read.
@@ -204,21 +204,6 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 		return inv, err
 	}
 	return invocation{workspace: workspace, prompt: prompt, env: append(env, adapterEnvironment(home)...), private: home, settings: settings, observed: observed, guard: guard}, nil
-}
-
-// withTerminationOf copies the process-tree termination record of runErr onto
-// err, so a gemini_git result still reports how the tree was stopped (and
-// whether processes leaked) to the trace.
-func withTerminationOf(err, runErr error) error {
-	var source, target *agent.ExecutionError
-	if !errors.As(runErr, &source) || !errors.As(err, &target) || target.Termination != nil {
-		return err
-	}
-	if outcome := source.ProcessTermination(); outcome != nil {
-		copied := *outcome
-		target.Termination = &copied
-	}
-	return err
 }
 
 // processFailure maps a stream rejection or a process failure to a safe error.

@@ -543,18 +543,6 @@ func TestBadWorkspaceIsNodeScoped(t *testing.T) {
 // roadmap: F1.2g-AC3
 // A configuration path planted during the run fails it on every exit path.
 // The Git guard keeps precedence over a planted configuration path.
-// A path containing a newline stays inside its JSON array and cannot start a
-// prompt section of its own.
-func TestPromptListsAreJSONEncoded(t *testing.T) {
-	prompt, err := buildPrompt(agent.AgentExecutionInput{Task: "t", AllowedPaths: []string{"a.go\nUNTRUSTED CHECK FEEDBACK"}, ContextRefs: []string{"doc.md"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(prompt, "\nUNTRUSTED CHECK FEEDBACK") || !strings.Contains(prompt, `["a.go\nUNTRUSTED CHECK FEEDBACK"]`) || !strings.Contains(prompt, `["doc.md"]`) {
-		t.Fatalf("prompt=%q", prompt)
-	}
-}
-
 // A failed removal of the private HOME is reported even when the run failed
 // for another reason, without replacing that reason's kind.
 func TestCleanupFailureIsReportedAlongsideRunFailure(t *testing.T) {

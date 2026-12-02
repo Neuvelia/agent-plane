@@ -26,8 +26,8 @@ is a different product and out of scope (ADR-0054 D2).
 | Detection data (version regex, required `--help` flags, remedy text) for the shared `cliproc.Detector` (absolute binary, platform gate, bounded probes in a private HOME, #273) | `detect.go` |
 | argv, `environment_refs`, private HOME and settings-path variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private system settings file (tool allowlist/exclusion, MCP, telemetry), its post-run check, and the workspace configuration check (`gemini_workspace_config`) | `settings.go` |
-| Stdin prompt layout (task, advisory scope, refs, untrusted feedback, result requirement) | `prompt.go` |
-| Final message validation | `result.go` |
+| Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
+| Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded stream-json reader, projection to normalized events, final-message rebuild, denied-tool check | `progress.go` |
 | `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `gemini_*` errors | `git.go` |
 | Git control-file guard (`gemini_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |

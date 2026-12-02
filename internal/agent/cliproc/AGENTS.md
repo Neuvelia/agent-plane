@@ -21,6 +21,9 @@ without importing another adapter (R2).
 | Duplicate-key, UTF-8 and JSON-depth check | `json.go` |
 | Shared Git evidence port (`Workspaces`, `Observation`), `GitEvidence` (canonical workspace, baseline, observed changes) and `WorkspaceRelative` for reported paths (#273) | `evidence.go` |
 | Git control-file guard handling: fail closed on a nil guard, map guard failures to the adapter's git code (ADR-0051 §4) | `guard.go` |
+| Stdin prompt layout (`BuildPrompt`: task, untrusted feedback, advisory scope, context refs, adapter trailer) and `FinalMessageInstruction` (#273) | `prompt.go` |
+| `{summary, artifacts}` result validation (`ResultContract`) with the adapter's envelope messages (#273) | `result.go` |
+| `WithTermination`: copy the run's termination record onto a later failure (#273) | `termination.go` |
 | `Detector`: capability detection of a CLI adapter (absolute executable binary, Darwin/Linux gate, 10 s `--version` and help probes in a private HOME, ordered fail-closed `FlagCheck`s, remedy text) (#273) | `detect.go` |
 
 ## Preserve these contracts
@@ -60,6 +63,12 @@ without importing another adapter (R2).
   `Workspaces` fails `Canonical`; a nil or nil-pointer guard fails `Guard`
   before the child starts. `cmd/agentplane/gitevidence.go` implements the port
   over `internal/gitstate` for every adapter row.
+- `BuildPrompt` and `ResultContract` keep the exact texts every CLI adapter
+  sent and returned before #273; the adapter passes only its trailer, size
+  bound, two envelope messages and `Fail` (code `result`). Where the result
+  object comes from (`structured_output` or the final assistant message)
+  stays in the adapter. Codex keeps its own prompt and result code (a
+  different shape, not a copy).
 - `Detector.Detect` reports a missing binary as unavailable (no error, no
   probe) and fails closed through the adapter's `Fail` on anything else:
   `unsupported_platform` off Darwin/Linux; `detection` for a relative or
