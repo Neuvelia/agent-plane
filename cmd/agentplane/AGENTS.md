@@ -18,6 +18,7 @@ graph semantics, scheduler transitions or event schemas.
 | CLI JSON schema and typed output conversion | `json.go` |
 | Concrete Shell, Gate and Agent executor composition | `adapters.go`, `cli.go`, `serve.go` |
 | `--worktree-root`/`--retain-worktrees` and the Git `WorkspaceManager` adapter (F3.1) | `workspaces.go` |
+| CLI adapter constructors and `--opencode-model`; the one Git evidence port every CLI adapter row shares (`gitEvidence` over `internal/gitstate`, a nil guard fails closed) | `cliadapters.go`, `gitevidence.go` |
 | Local or interactive human decisions | `approvals.go` |
 | `runs list/show` and stored-run replay | `runs.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |

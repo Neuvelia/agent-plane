@@ -328,7 +328,7 @@ func (p *progress) reportedPath(rawInput json.RawMessage, field string) string {
 	if reported == "" {
 		return ""
 	}
-	rel, ok := workspaceRelative(p.workspaces, p.root, reported)
+	rel, ok := cliproc.WorkspaceRelative(p.workspaces, p.root, reported)
 	if !ok {
 		return ""
 	}
