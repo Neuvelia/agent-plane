@@ -908,6 +908,11 @@ features:
         evidence:
           - "internal/proctree/proctree_test.go::TestTerminateKillsGrandchild"
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
+          - "internal/proctree/thread_linux_test.go::TestTerminateKillsAProcessWhoseMainThreadExited"
+          - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"
+          - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
+          - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
+        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
         status: met
@@ -923,11 +928,11 @@ features:
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059"]
     divergences:
       - text: "Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
         issue: 190
-    tasks: [190]
+    tasks: [190, 278]
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap

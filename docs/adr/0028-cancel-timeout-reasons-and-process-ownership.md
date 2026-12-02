@@ -2,6 +2,9 @@
 
 **Status:** proposed
 **Date:** 2026-11-17
+**Amended by:** [ADR-0059](0059-process-liveness-judged-per-thread.md)
+(2026-12-02): "verify empty" judges a member's liveness per thread; a process
+is dead only when all its threads are zombies or it is gone.
 
 Product name: Tarmind (in code today: agentplane).
 
