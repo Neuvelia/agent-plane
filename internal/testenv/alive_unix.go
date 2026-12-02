@@ -5,6 +5,7 @@ package testenv
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strconv"
@@ -51,15 +52,49 @@ func signalZero(pid int) error {
 // processState reads the state from /proc where it exists and from ps
 // elsewhere (macOS). known is false when neither source reports a state, for
 // example because the process has just been reaped.
+//
+// A process is a zombie only when all its threads are (ADR-0059): on Linux
+// /proc/<pid>/stat is the main thread's state, which reads Z after the main
+// thread alone exited, so a Z there is confirmed thread by thread. On macOS ps
+// reports Z only for a process that exited as a whole.
 func processState(pid int) (zombie, known bool) {
-	if data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)); err == nil {
-		return stateIsZombie(procStatState(string(data)))
+	dir := fmt.Sprintf("/proc/%d", pid)
+	if data, err := os.ReadFile(dir + "/stat"); err == nil {
+		zombie, known := stateIsZombie(procStatState(string(data)))
+		if zombie {
+			return allTasksZombie(dir)
+		}
+		return zombie, known
 	}
 	out, err := exec.Command("/bin/ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return false, false
 	}
 	return stateIsZombie(strings.TrimSpace(string(out)))
+}
+
+// allTasksZombie reads the state of every thread in dir/task. A thread whose
+// entry vanished while listing has exited. Any other read failure leaves the
+// state unknown, so livenessProbe decides by a second kill(pid, 0) (#274) and
+// never reports a process that still exists as dead.
+func allTasksZombie(dir string) (zombie, known bool) {
+	tasks, err := os.ReadDir(dir + "/task")
+	if err != nil {
+		return false, false
+	}
+	for _, task := range tasks {
+		data, err := os.ReadFile(dir + "/task/" + task.Name() + "/stat")
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, false
+		}
+		if zombie, known := stateIsZombie(procStatState(string(data))); !zombie || !known {
+			return zombie, known
+		}
+	}
+	return true, true
 }
 
 // procStatState returns the state field of a /proc/<pid>/stat line. The
