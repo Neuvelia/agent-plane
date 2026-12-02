@@ -95,8 +95,16 @@ func (r adapterRow) optionUsage() string {
 // It is built per command, never stored globally (R8); tests build their own.
 type adapterTable []adapterRow
 
-// installedAdapters is the production table.
+// installedAdapters is the production table: every configuration walk goes
+// to the filesystem root.
 func installedAdapters() adapterTable {
+	return adaptersWithin("")
+}
+
+// adaptersWithin is the production table with each CLI adapter's
+// workspace-configuration walk stopped at boundary (inclusive). Empty keeps
+// the production walk; only tests pass a directory (configBoundaryKey).
+func adaptersWithin(boundary string) adapterTable {
 	return adapterTable{
 		{
 			id: codexAdapterID, display: "Codex",
@@ -109,26 +117,34 @@ func installedAdapters() adapterTable {
 		},
 		{
 			id: cursorAdapterID, display: "Cursor CLI",
-			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newCursorAdapter(binary, guard) },
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
+				return newCursorAdapter(binary, boundary, guard)
+			},
 		},
 		{
 			id: geminiAdapterID, display: "Gemini CLI",
-			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newGeminiAdapter(binary, guard) },
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
+				return newGeminiAdapter(binary, boundary, guard)
+			},
 		},
 		{
 			id: grokAdapterID, display: "Grok Build",
-			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newGrokAdapter(binary, guard) },
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
+				return newGrokAdapter(binary, boundary, guard)
+			},
 		},
 		{
 			id: copilotAdapterID, display: "GitHub Copilot",
-			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter { return newCopilotAdapter(binary, guard) },
+			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
+				return newCopilotAdapter(binary, boundary, guard)
+			},
 		},
 		{
 			id: opencodeAdapterID, display: "OpenCode",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
-				return newOpenCodeAdapter(binary, "", guard)
+				return newOpenCodeAdapter(binary, "", boundary, guard)
 			},
-			option: &opencodeModelOption,
+			option: opencodeModelOption(boundary),
 		},
 	}
 }

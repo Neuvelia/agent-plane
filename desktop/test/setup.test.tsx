@@ -178,6 +178,12 @@ describe('setup screen', () => {
   it('types the real CLI command on the agents step', () => {
     expect(html('agents')).toContain(CLI_COMMAND.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
   })
+  it('names every CLI-only agent adapter on the agents step, in the Settings order, in both languages', () => {
+    const names = (out: string) => [...out.matchAll(/<span class="c">([^<]*)<\/span>/g)].map((m) => m[1])
+    const expected = ['Claude Code', 'Cursor CLI', 'Gemini CLI', 'Grok Build', 'GitHub Copilot CLI', 'OpenCode']
+    expect(names(html('agents'))).toEqual(expected)
+    expect(names(html('agents', 'pl'))).toEqual(expected)
+  })
   it('preselects the suggested graph and names it in the primary action', () => {
     const out = html('graph')
     expect(out).toMatch(new RegExp(`data-testid="setup-template-${SUGGESTED}"[^>]*checked=""|checked=""[^>]*data-testid="setup-template-${SUGGESTED}"`))

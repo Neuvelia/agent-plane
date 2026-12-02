@@ -139,6 +139,16 @@ func (a Adapter) configWalk() configWalk {
 	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
 }
 
+// WithConfigBoundary returns a copy of the adapter whose configuration walk
+// stops at dir (inclusive); an empty dir keeps the walk to the filesystem root.
+// The composition root passes empty in production. Only the CLI's end-to-end
+// tests pass a directory, so a stray entry above their temp directory cannot
+// fail them.
+func (a Adapter) WithConfigBoundary(dir string) Adapter {
+	a.configBoundary = dir
+	return a
+}
+
 // checkWorkspaceConfig fails when the workspace or one of its ancestor
 // directories holds an OpenCode config path that could widen the private
 // config. The workspace root is always checked in full. An unreadable location

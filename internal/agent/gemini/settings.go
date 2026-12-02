@@ -129,6 +129,16 @@ func (a Adapter) configWalk() configWalk {
 	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
 }
 
+// WithConfigBoundary returns a copy of the adapter whose configuration walk
+// stops at dir (inclusive); an empty dir keeps the walk to the filesystem root.
+// The composition root passes empty in production. Only the CLI's end-to-end
+// tests pass a directory, so a stray entry above their temp directory cannot
+// fail them.
+func (a Adapter) WithConfigBoundary(dir string) Adapter {
+	a.configBoundary = dir
+	return a
+}
+
 // checkWorkspaceConfig fails when the workspace holds a Gemini configuration
 // path, or an ancestor directory holds an environment file, that could widen
 // the private settings. The workspace root is always checked in full. An
