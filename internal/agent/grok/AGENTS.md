@@ -26,8 +26,8 @@ for details it confirmed.
 | Detection: absolute binary, `--version`, `--help` flags (incl. `--no-telemetry`), bounded probes | `detect.go` |
 | argv, tool allowlist, `environment_refs`, private HOME | `env.go` |
 | Workspace and ancestor configuration check (`grok_workspace_config`) | `workspaceconfig.go` |
-| Stdin prompt layout (task, advisory scope, refs, untrusted feedback) | `prompt.go` |
-| Structured output validation | `result.go` |
+| Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice (#273) | `prompt.go` |
+| Structured output validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded stream-json reader, projection, allowlist and skipped-record checks | `progress.go` |
 | `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `grok_*` errors | `git.go` |
 | Git control-file guard (`grok_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
@@ -76,9 +76,9 @@ for details it confirmed.
 - Evidence is Git-derived. The Git guard is shared and handed over through
   `Workspaces.GitGuard`; do not copy or fork it.
 - This package imports no other adapter (`TestGrokAdapterIsIndependent`).
-  The Git evidence and guard helpers are shared in `cliproc` (#273);
-  `process.go` and `result.go` are still near copies of the other CLI adapters'
-  files, to be moved by the later #273 groups.
+  The Git evidence, guard, process, prompt and result helpers are shared in
+  `cliproc` (#273); `detect.go` is still a near copy of the other CLI adapters'
+  file, to be moved by the last #273 group.
 
 ## Choose regression tests
 

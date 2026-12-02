@@ -27,8 +27,8 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 | Detection: absolute binary, `--version`, `--help` flags (the MCP switch fails closed on its own, D3), bounded probes | `detect.go` |
 | argv, `environment_refs`, reserved names, private HOME and XDG variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Workspace and ancestor configuration check (`copilot_workspace_config`) | `workspaceconfig.go` |
-| Stdin prompt layout (task, advisory scope, refs, untrusted feedback, result requirement) | `prompt.go` |
-| Final message validation | `result.go` |
+| Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
+| Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded JSONL reader, final message, terminal record, skipped-record rules | `progress.go` |
 | Tool allowlist, tool-call tracking, projection, denied-tool check | `tools.go` |
 | `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `copilot_*` errors | `git.go` |
@@ -89,9 +89,9 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   handed over through `Workspaces.GitGuard`; a change returns `copilot_git`
   ahead of the run's own failure.
 - This package imports no other adapter (`TestCopilotAdapterIsIndependent`).
-  The Git evidence and guard helpers are shared in `cliproc` (#273);
-  `process.go` and `result.go` are still near copies of the Gemini adapter's
-  files with `copilot_` codes, to be moved by the later #273 groups.
+  The Git evidence, guard, process, prompt and result helpers are shared in
+  `cliproc` (#273); `detect.go` is still a near copy of the Gemini adapter's
+  file with `copilot_` codes, to be moved by the last #273 group.
 
 ## Choose regression tests
 

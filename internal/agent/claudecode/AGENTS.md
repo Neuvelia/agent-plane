@@ -18,8 +18,8 @@ flag, record shape and variable name taken from the plan is marked
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
 | Detection: absolute binary, `--version`, `--help` flags, bounded probes | `detect.go` |
 | argv, `environment_refs`, fixed adapter env, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
-| Stdin prompt layout (task, advisory scope, refs, untrusted feedback) | `prompt.go` |
-| Final `structured_output` validation | `result.go` |
+| Stdin prompt: shared layout in `cliproc.BuildPrompt`, no trailer (#273) | `prompt.go` |
+| Final `structured_output` validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
 | `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `claude_*` errors | `git.go` |
 | Git control-file guard (`claude_git`): the guard is shared and lives in `internal/gitstate/guard.go` and `guardprint.go` (what is hashed); `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
