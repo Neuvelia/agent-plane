@@ -24,6 +24,7 @@ without importing another adapter (R2).
 | Stdin prompt layout (`BuildPrompt`: task, untrusted feedback, advisory scope, context refs, adapter trailer) and `FinalMessageInstruction` (#273) | `prompt.go` |
 | `{summary, artifacts}` result validation (`ResultContract`) with the adapter's envelope messages (#273) | `result.go` |
 | `WithTermination`: copy the run's termination record onto a later failure (#273) | `termination.go` |
+| `Detector`: capability detection of a CLI adapter (absolute executable binary, Darwin/Linux gate, 10 s `--version` and help probes in a private HOME, ordered fail-closed `FlagCheck`s, remedy text) (#273) | `detect.go` |
 
 ## Preserve these contracts
 
@@ -68,6 +69,18 @@ without importing another adapter (R2).
   object comes from (`structured_output` or the final assistant message)
   stays in the adapter. Codex keeps its own prompt and result code (a
   different shape, not a copy).
+- `Detector.Detect` reports a missing binary as unavailable (no error, no
+  probe) and fails closed through the adapter's `Fail` on anything else:
+  `unsupported_platform` off Darwin/Linux; `detection` for a relative or
+  non-executable binary, an unmatched version, or a probe that fails, exceeds
+  10 s or writes more than 1 MiB (message `<Name> capability probe failed or
+  exceeded bounds; <Remedy>`, cause kept); `unsupported_capability` with the
+  first `FlagCheck` whose flags are not all words of the help output. Probes run
+  through the adapter's `Run` with `Dir` and HOME set to a private HOME from
+  `NewHome("")`, only the adapter's `Environment`, and `RemoveHome` always runs
+  afterwards (its failure is ignored: the probe environment carries no
+  credentials). The adapter supplies every name, flag list, regex, help argv and
+  message; the mechanism adds no provider wording.
 - Keep Codex-, Claude- or any provider-specific flags, parsing and messages
   out of this package.
 

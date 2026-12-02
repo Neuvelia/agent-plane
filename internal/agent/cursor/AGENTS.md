@@ -19,7 +19,7 @@ it only for details it confirmed.
 | Concern | Start here |
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
-| Detection: absolute binary, `--version`, `--help` flags, bounded probes | `detect.go` |
+| Detection data (version regex, required `--help` flags, remedy text) for the shared `cliproc.Detector` (absolute binary, platform gate, bounded probes in a private HOME, #273) | `detect.go` |
 | argv, `environment_refs`, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private `cli-config.json` (allow/deny rules) and the workspace configuration check (`cursor_workspace_config`) | `permissions.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |

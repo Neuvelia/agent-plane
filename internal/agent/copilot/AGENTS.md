@@ -24,7 +24,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 | Concern | Start here |
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
-| Detection: absolute binary, `--version`, `--help` flags (the MCP switch fails closed on its own, D3), bounded probes | `detect.go` |
+| Detection data (first-line version regex, required `--help` flags with the MCP switch checked first under its own message, D3, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
 | argv, `environment_refs`, reserved names, private HOME and XDG variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Workspace and ancestor configuration check (`copilot_workspace_config`) | `workspaceconfig.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
@@ -89,9 +89,8 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   handed over through `Workspaces.GitGuard`; a change returns `copilot_git`
   ahead of the run's own failure.
 - This package imports no other adapter (`TestCopilotAdapterIsIndependent`).
-  The Git evidence, guard, process, prompt and result helpers are shared in
-  `cliproc` (#273); `detect.go` is still a near copy of the Gemini adapter's
-  file with `copilot_` codes, to be moved by the last #273 group.
+  The Git evidence, guard, process, detection, prompt and result helpers are
+  shared in `cliproc` (#273); this package keeps only its provider-specific data.
 
 ## Choose regression tests
 

@@ -23,7 +23,7 @@ for details it confirmed.
 | Concern | Start here |
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow, exit mapping | `adapter.go` |
-| Detection: absolute binary, `--version`, `--help` flags (incl. `--no-telemetry`), bounded probes | `detect.go` |
+| Detection data (version regex, required `--help` flags incl. `--no-telemetry`, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
 | argv, tool allowlist, `environment_refs`, private HOME | `env.go` |
 | Workspace and ancestor configuration check (`grok_workspace_config`) | `workspaceconfig.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice (#273) | `prompt.go` |
@@ -76,9 +76,8 @@ for details it confirmed.
 - Evidence is Git-derived. The Git guard is shared and handed over through
   `Workspaces.GitGuard`; do not copy or fork it.
 - This package imports no other adapter (`TestGrokAdapterIsIndependent`).
-  The Git evidence, guard, process, prompt and result helpers are shared in
-  `cliproc` (#273); `detect.go` is still a near copy of the other CLI adapters'
-  file, to be moved by the last #273 group.
+  The Git evidence, guard, process, detection, prompt and result helpers are
+  shared in `cliproc` (#273); this package keeps only its provider-specific data.
 
 ## Choose regression tests
 
