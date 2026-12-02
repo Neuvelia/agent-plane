@@ -160,7 +160,7 @@ func TestServeCapabilityCopilotIsAnAdapterRow(t *testing.T) {
 func TestCopilotAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	if got := newCopilotAdapter("/opt/copilot", sharedGitGuard).UserHome; got != home {
+	if got := newCopilotAdapter("/opt/copilot", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
 }

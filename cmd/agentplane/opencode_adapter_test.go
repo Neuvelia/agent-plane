@@ -167,7 +167,7 @@ func TestServeCapabilityOpenCodeBecomesAnAdapterRowWhenConfigured(t *testing.T) 
 func TestOpenCodeAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	if got := newOpenCodeAdapter("/opt/opencode", "a/b", sharedGitGuard).UserHome; got != home {
+	if got := newOpenCodeAdapter("/opt/opencode", "a/b", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
 }

@@ -118,31 +118,31 @@ func adaptersWithin(boundary string) adapterTable {
 		{
 			id: cursorAdapterID, display: "Cursor CLI",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
-				return newCursorAdapter(binary, guard).WithConfigBoundary(boundary)
+				return newCursorAdapter(binary, boundary, guard)
 			},
 		},
 		{
 			id: geminiAdapterID, display: "Gemini CLI",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
-				return newGeminiAdapter(binary, guard).WithConfigBoundary(boundary)
+				return newGeminiAdapter(binary, boundary, guard)
 			},
 		},
 		{
 			id: grokAdapterID, display: "Grok Build",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
-				return newGrokAdapter(binary, guard).WithConfigBoundary(boundary)
+				return newGrokAdapter(binary, boundary, guard)
 			},
 		},
 		{
 			id: copilotAdapterID, display: "GitHub Copilot",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
-				return newCopilotAdapter(binary, guard).WithConfigBoundary(boundary)
+				return newCopilotAdapter(binary, boundary, guard)
 			},
 		},
 		{
 			id: opencodeAdapterID, display: "OpenCode",
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
-				return newOpenCodeAdapter(binary, "", guard).WithConfigBoundary(boundary)
+				return newOpenCodeAdapter(binary, "", boundary, guard)
 			},
 			option: opencodeModelOption(boundary),
 		},

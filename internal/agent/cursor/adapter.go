@@ -135,7 +135,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	defer cancel()
 	stream := newProgress(a.Workspaces, inv.workspace, normalized, cancel)
 	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
-	if err := verifyGit(ctx, inv.guard); err != nil {
+	if err := a.evidence().Verify(ctx, inv.guard); err != nil {
 		return out, withTerminationOf(err, runErr)
 	}
 	// A configuration file planted during the run would steer the next run, so
@@ -149,7 +149,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	if err := stream.finish(); err != nil {
 		return out, err
 	}
-	files, err := changed(ctx, inv.observed)
+	files, err := a.evidence().Changed(ctx, inv.observed)
 	if err != nil {
 		return out, err
 	}
@@ -171,18 +171,18 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	workspace, err := a.canonicalWorkspace(ctx, in.Workspace)
+	workspace, err := a.evidence().Canonical(ctx, in.Workspace)
 	if err != nil {
 		return inv, err
 	}
 	if err = checkWorkspaceConfig(workspace, a.configWalk()); err != nil {
 		return inv, err
 	}
-	observed, err := a.begin(ctx, workspace)
+	observed, err := a.evidence().Begin(ctx, workspace)
 	if err != nil {
 		return inv, err
 	}
-	guard, err := a.newGitGuard(ctx, workspace)
+	guard, err := a.evidence().Guard(ctx, workspace)
 	if err != nil {
 		return inv, err
 	}

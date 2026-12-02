@@ -146,7 +146,7 @@ func TestServeCapabilityCursorBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 func TestCursorAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	if got := newCursorAdapter("/opt/cursor-agent", sharedGitGuard).UserHome; got != home {
+	if got := newCursorAdapter("/opt/cursor-agent", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
 }

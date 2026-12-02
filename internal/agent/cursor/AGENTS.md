@@ -25,8 +25,8 @@ it only for details it confirmed.
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback, result requirement) | `prompt.go` |
 | Final message (`result` string) validation | `result.go` |
 | Bounded stream-json reader, projection to normalized events, denied-tool check | `progress.go` |
-| `Workspaces` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/cursorworkspaces.go`) | `git.go` |
-| Git control-file guard (`cursor_git`): shared, lives in `internal/gitstate`; this package only maps its failures | `gitguard.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `cursor_*` errors | `git.go` |
+| Git control-file guard (`cursor_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts

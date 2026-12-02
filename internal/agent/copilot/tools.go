@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/domain/events"
 )
 
@@ -187,7 +188,7 @@ func (p *progress) reportedPath(rawArguments json.RawMessage) string {
 	if reported == "" {
 		return ""
 	}
-	if rel, ok := workspaceRelative(p.workspaces, p.root, reported); ok {
+	if rel, ok := cliproc.WorkspaceRelative(p.workspaces, p.root, reported); ok {
 		return rel
 	}
 	return ""

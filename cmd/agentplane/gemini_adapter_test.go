@@ -149,7 +149,7 @@ func TestServeCapabilityGeminiBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 func TestGeminiAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	if got := newGeminiAdapter("/opt/gemini", sharedGitGuard).UserHome; got != home {
+	if got := newGeminiAdapter("/opt/gemini", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
 }
