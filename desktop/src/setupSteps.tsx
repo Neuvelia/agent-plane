@@ -131,6 +131,8 @@ export function AgentsStep({ headRef }: { headRef: HeadRef }) {
         <span className="c">{t('cap.tool.claude')}</span>
         <span className="c">{t('cap.tool.cursor-agent')}</span>
         <span className="c">{t('cap.tool.gemini')}</span>
+        <span className="c">{t('cap.tool.grok')}</span>
+        <span className="c">{t('cap.tool.copilot')}</span>
         <span className="c">{t('cap.tool.opencode')}</span>
       </p>
     </div>

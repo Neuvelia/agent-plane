@@ -5,9 +5,19 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"agentplane/internal/agent/cliproc"
 )
+
+// tempRoot is the symlink-resolved per-test parent of t.TempDir directories.
+// Tests bound the configuration walk there, so a stray `.cursor` above it on
+// the host (for example in /tmp) cannot fail them.
+func tempRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(filepath.Dir(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
 
 // plantConfig writes a Cursor configuration file rel below dir.
 func plantConfig(t *testing.T, dir, rel string) {
@@ -32,7 +42,7 @@ func TestAncestorWorkspaceConfigFailsClosed(t *testing.T) {
 			if err := os.MkdirAll(workspace, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			err := checkWorkspaceConfig(workspace, cliproc.UserHome{})
+			err := checkWorkspaceConfig(workspace, configWalk{boundary: tempRoot(t)})
 			requireKind(t, err, "cursor_workspace_config")
 			if !strings.Contains(err.Error(), "ancestor") || strings.Contains(err.Error(), ancestor) {
 				t.Fatalf("error=%v", err)
@@ -68,7 +78,7 @@ func TestUnrelatedCursorDirectoriesAreNotConfig(t *testing.T) {
 	if err := os.MkdirAll(workspace, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkWorkspaceConfig(workspace, cliproc.UserHome{}); err != nil {
+	if err := checkWorkspaceConfig(workspace, configWalk{boundary: tempRoot(t)}); err != nil {
 		t.Fatalf("unrelated .cursor directories failed the workspace: %v", err)
 	}
 }
@@ -97,8 +107,8 @@ func TestHomeAncestorUserLevelConfigIsSkipped(t *testing.T) {
 		t.Run(rel, func(t *testing.T) {
 			home, workspace := homeWorkspace(t)
 			plantConfig(t, home, rel)
-			adapter := Adapter{UserHome: home}
-			if err := checkWorkspaceConfig(workspace, adapter.userHome()); err != nil {
+			adapter := Adapter{UserHome: home, configBoundary: tempRoot(t)}
+			if err := checkWorkspaceConfig(workspace, adapter.configWalk()); err != nil {
 				t.Fatalf("user-level config in the home directory failed the workspace: %v", err)
 			}
 		})
@@ -111,7 +121,7 @@ func TestHomeAncestorUserLevelConfigIsSkipped(t *testing.T) {
 func TestHomeAncestorProjectConfigStillFails(t *testing.T) {
 	home, workspace := homeWorkspace(t)
 	plantConfig(t, home, ".cursor/cli.json")
-	err := checkWorkspaceConfig(workspace, Adapter{UserHome: home}.userHome())
+	err := checkWorkspaceConfig(workspace, Adapter{UserHome: home, configBoundary: tempRoot(t)}.configWalk())
 	requireKind(t, err, "cursor_workspace_config")
 }
 
@@ -122,7 +132,7 @@ func TestNonHomeAncestorUserLevelConfigFails(t *testing.T) {
 		t.Run(rel, func(t *testing.T) {
 			home, workspace := homeWorkspace(t)
 			plantConfig(t, filepath.Join(home, "src"), rel)
-			err := checkWorkspaceConfig(workspace, Adapter{UserHome: home}.userHome())
+			err := checkWorkspaceConfig(workspace, Adapter{UserHome: home, configBoundary: tempRoot(t)}.configWalk())
 			requireKind(t, err, "cursor_workspace_config")
 		})
 	}
@@ -135,8 +145,61 @@ func TestWorkspaceRootUserLevelConfigFailsEvenAtHome(t *testing.T) {
 		t.Run(rel, func(t *testing.T) {
 			home, _ := homeWorkspace(t)
 			plantConfig(t, home, rel)
-			err := checkWorkspaceConfig(home, Adapter{UserHome: home}.userHome())
+			err := checkWorkspaceConfig(home, Adapter{UserHome: home, configBoundary: tempRoot(t)}.configWalk())
 			requireKind(t, err, "cursor_workspace_config")
 		})
+	}
+}
+
+// boundedWorkspace returns a canonical directory outer, a boundary directory
+// below it reached through the symlink link, and a canonical workspace two
+// levels below the boundary.
+func boundedWorkspace(t *testing.T) (outer, link, workspace string) {
+	t.Helper()
+	outer, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundary := filepath.Join(outer, "boundary")
+	workspace = filepath.Join(boundary, "inner", "ws")
+	if err := os.MkdirAll(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link = filepath.Join(outer, "link")
+	if err := os.Symlink(boundary, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	return outer, link, workspace
+}
+
+// roadmap: F1.2d-AC3
+// The walk stops at its boundary, also one given through a symlink: a file
+// above the boundary is not inspected.
+func TestWalkStopsAtTheBoundary(t *testing.T) {
+	outer, link, workspace := boundedWorkspace(t)
+	plantConfig(t, outer, ".cursor/cli.json")
+	if err := checkWorkspaceConfig(workspace, configWalk{boundary: link}); err != nil {
+		t.Fatalf("the walk stepped past the boundary: %v", err)
+	}
+}
+
+// roadmap: F1.2d-AC3
+// The boundary itself is inspected, so bounding the walk never skips the
+// directory it names.
+func TestBoundaryDirectoryIsStillChecked(t *testing.T) {
+	_, link, workspace := boundedWorkspace(t)
+	plantConfig(t, link, ".cursor/cli.json")
+	requireKind(t, checkWorkspaceConfig(workspace, configWalk{boundary: link}), "cursor_workspace_config")
+}
+
+// roadmap: F1.2d-AC3
+// WithConfigBoundary, the seam the CLI's end-to-end tests use, bounds the
+// adapter's own walk and leaves the receiver unbounded.
+func TestWithConfigBoundaryBoundsTheAdapterWalk(t *testing.T) {
+	_, link, _ := boundedWorkspace(t)
+	production := Adapter{}
+	bounded := production.WithConfigBoundary(link)
+	if bounded.configWalk().boundary != link || production.configWalk().boundary != "" {
+		t.Fatalf("bounded=%q production=%q", bounded.configWalk().boundary, production.configWalk().boundary)
 	}
 }

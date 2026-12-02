@@ -57,9 +57,27 @@ var workspaceConfigFiles = []string{".cursor/cli.json", ".cursor/mcp.json", ".cu
 // a variable other than HOME); if it does, this skip lets them steer the run.
 var userLevelConfigFiles = []string{".cursor/mcp.json", ".cursor/hooks.json"}
 
-// userHome is the real home directory with this CLI's user-level entries.
-func (a Adapter) userHome() cliproc.UserHome {
-	return cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)
+// configWalk bounds the ancestor walk of the configuration check.
+type configWalk struct {
+	// boundary is the last ancestor inspected; empty means the filesystem root.
+	boundary string
+	// home skips the CLI's user-level entries in the real home directory.
+	home cliproc.UserHome
+}
+
+// configWalk is the adapter's walk: its test boundary and the real home.
+func (a Adapter) configWalk() configWalk {
+	return configWalk{boundary: a.configBoundary, home: cliproc.NewUserHome(a.UserHome, userLevelConfigFiles...)}
+}
+
+// WithConfigBoundary returns a copy of the adapter whose configuration walk
+// stops at dir (inclusive); an empty dir keeps the walk to the filesystem root.
+// The composition root passes empty in production. Only the CLI's end-to-end
+// tests pass a directory, so a stray entry above their temp directory cannot
+// fail them.
+func (a Adapter) WithConfigBoundary(dir string) Adapter {
+	a.configBoundary = dir
+	return a
 }
 
 // permissionConfig renders the private cli-config.json.
@@ -86,24 +104,41 @@ func writePermissions(home string) error {
 	return nil
 }
 
-// checkWorkspaceConfig fails when the workspace root, or any ancestor
-// directory of it up to the filesystem root, holds a Cursor configuration file
-// that could widen the private permissions or add MCP servers. root must be
-// absolute and canonical. In an ancestor that is the real home, home's
-// user-level entries are skipped; the root itself is always checked in full.
-// Errors name the file kind but never the directory.
-func checkWorkspaceConfig(root string, home cliproc.UserHome) error {
+// checkWorkspaceConfig fails when the workspace root, or an ancestor
+// directory of it up to walk.boundary (inclusive) or the filesystem root,
+// holds a Cursor configuration file that could widen the private permissions
+// or add MCP servers. root must be absolute and canonical; a non-empty boundary
+// is compared with symlinks resolved, so a symlinked temporary directory cannot
+// step past it. In an ancestor that is the real home, walk.home's user-level
+// entries are skipped; the root itself is always checked in full. Errors name
+// the file kind but never the directory.
+func checkWorkspaceConfig(root string, walk configWalk) error {
+	boundary, err := resolveBoundary(walk.boundary)
+	if err != nil {
+		return fail("workspace_config", "cannot inspect the workspace's parent directories for Cursor configuration files", err)
+	}
 	if err := checkConfigDir(root, "the workspace", cliproc.UserHome{}); err != nil {
 		return err
 	}
-	for dir := filepath.Dir(root); ; dir = filepath.Dir(dir) {
-		if err := checkConfigDir(dir, "an ancestor directory of the workspace", home); err != nil {
-			return err
-		}
-		if dir == filepath.Dir(dir) {
+	for dir := root; dir != boundary; {
+		parent := filepath.Dir(dir)
+		if parent == dir {
 			return nil
 		}
+		dir = parent
+		if err := checkConfigDir(dir, "an ancestor directory of the workspace", walk.home); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// resolveBoundary resolves symlinks in a non-empty boundary; empty stays empty.
+func resolveBoundary(boundary string) (string, error) {
+	if boundary == "" {
+		return "", nil
+	}
+	return filepath.EvalSymlinks(boundary)
 }
 
 // checkConfigDir checks one directory for workspaceConfigFiles, except the

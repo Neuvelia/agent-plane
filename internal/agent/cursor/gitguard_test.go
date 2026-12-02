@@ -37,7 +37,7 @@ func guardWith(ctx context.Context, root string, resolve gitstate.GuardResolver)
 
 func executeFake(t *testing.T, workspace, body string, refs ...string) (agent.AgentExecutionOutput, error) {
 	t.Helper()
-	return Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: workspace, Task: "t", EnvironmentRefs: refs})
+	return Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, body)}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: workspace, Task: "t", EnvironmentRefs: refs})
 }
 
 func requireKind(t *testing.T, err error, kind agent.ErrorKind) {
@@ -106,7 +106,7 @@ func TestGitControlWriteIsRejectedOnEveryFailurePath(t *testing.T) {
 }
 
 func TestGitDirResolutionFailureFailsClosed(t *testing.T) {
-	_, err := Adapter{Workspaces: failingGitDir{}, Binary: fake(t, emit(recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	_, err := Adapter{configBoundary: tempRoot(t), Workspaces: failingGitDir{}, Binary: fake(t, emit(recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	requireKind(t, err, "cursor_git")
 }
 
@@ -157,7 +157,7 @@ func TestNilGitGuardFailsClosedBeforeTheChildStarts(t *testing.T) {
 	for _, typed := range []bool{false, true} {
 		marker := filepath.Join(t.TempDir(), "started")
 		t.Setenv("CHILD_MARKER", marker)
-		a := Adapter{Workspaces: nilGuardWorkspaces{typed: typed}, Binary: fake(t, "printf x >\"$CHILD_MARKER\"\n"+emit(recResult))}
+		a := Adapter{configBoundary: tempRoot(t), Workspaces: nilGuardWorkspaces{typed: typed}, Binary: fake(t, "printf x >\"$CHILD_MARKER\"\n"+emit(recResult))}
 		_, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t", EnvironmentRefs: []string{"CHILD_MARKER"}})
 		requireKind(t, err, "cursor_git")
 		if _, statErr := os.Stat(marker); statErr == nil {
@@ -168,7 +168,7 @@ func TestNilGitGuardFailsClosedBeforeTheChildStarts(t *testing.T) {
 
 // The adapter without a Workspaces port fails closed as cursor_workspace.
 func TestMissingWorkspacesPortFailsClosed(t *testing.T) {
-	_, err := Adapter{Binary: fake(t, emit(recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
+	_, err := Adapter{configBoundary: tempRoot(t), Binary: fake(t, emit(recResult))}.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	requireKind(t, err, "cursor_workspace")
 	if !strings.Contains(err.Error(), "no Git workspace evidence") {
 		t.Fatalf("error=%v", err)
