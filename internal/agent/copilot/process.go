@@ -3,24 +3,12 @@ package copilot
 import (
 	"context"
 
-	"agentplane/internal/agent"
 	"agentplane/internal/agent/cliproc"
 )
 
-// runProcess runs the Copilot CLI through cliproc and maps its classified
-// failures to copilot_* diagnostics. The tree is always owned through
-// proctree; stderr is discarded by cliproc and never surfaces.
+// runProcess runs the Copilot CLI through cliproc, which owns the tree through
+// proctree, discards stderr and maps classified failures to copilot_*
+// diagnostics through fail.
 func runProcess(ctx context.Context, spec cliproc.Spec) error {
-	err := cliproc.Run(ctx, spec)
-	typed, ok := cliproc.AsError(err)
-	if !ok {
-		return err
-	}
-	code, message := typed.Diagnostic("Copilot")
-	out := fail(code, message, typed.Cause)
-	if execErr, ok := out.(*agent.ExecutionError); ok && typed.Termination != nil { //nolint:errorlint // fail returns this exact type
-		outcome := *typed.Termination
-		execErr.Termination = &outcome
-	}
-	return out
+	return cliproc.RunDiagnosed(ctx, spec, "Copilot", fail)
 }

@@ -13,7 +13,7 @@ behavior.
 | Explicit adapter lookup, detection, dispatch and graph output conversion | `executor.go` |
 | Agent node config, task source, workspace and output-port validation | `config.go` |
 | Typed failure categories and safe diagnostic codes | `errors.go` |
-| Reusable conformance fixture and deterministic mock | `adaptertest/contract.go`, `adaptertest/mock.go` |
+| Reusable conformance fixture, deterministic mock and the CLI adapters' owned-child cleanup check | `adaptertest/contract.go`, `adaptertest/mock.go`, `adaptertest/ownedchild_unix.go` |
 | Installed Codex process, Git evidence and progress translation | `codex/` |
 | Installed Claude Code process, Git evidence and progress translation (ADR-0051) | `claudecode/` |
 | Installed Cursor CLI process, permission file, Git evidence and progress translation (ADR-0053) | `cursor/` |

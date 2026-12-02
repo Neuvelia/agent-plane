@@ -106,7 +106,7 @@ it only for details it confirmed.
 - Ancestor-directory workspace configuration: `permissions_test.go`.
 - How the shared guard is used and reported as `cursor_git`: `gitguard_test.go`
   (the guard's internals: `internal/gitstate/guard_test.go`).
-- Owned child cancellation and cleanup: `process_test.go`. Probes in a private HOME:
+- Owned child cancellation and cleanup: `process_test.go` (the shared `adaptertest.CheckOwnedChildCleanup`). Probes in a private HOME:
   `detect_test.go`.
 
 All tests use a fake POSIX shell CLI written inline; none uses the real CLI or an

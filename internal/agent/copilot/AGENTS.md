@@ -99,7 +99,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   evidence, private dir, feedback on stdin: `adapter_test.go`.
 - Stream reader, projection, allowlist, skipped records: `progress_test.go`.
 - How the shared guard is used and reported: `gitguard_test.go`.
-- Owned child cancellation: `process_test.go`. Probes in a private HOME:
+- Owned child cancellation: `process_test.go` (the shared `adaptertest.CheckOwnedChildCleanup`). Probes in a private HOME:
   `detect_test.go`.
 
 All tests use a fake POSIX shell CLI written inline; none uses the real CLI or a

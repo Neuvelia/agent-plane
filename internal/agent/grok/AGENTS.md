@@ -87,7 +87,7 @@ for details it confirmed.
 - Stream reader, projection, allowlist and skipped-record failures:
   `progress_test.go`.
 - Shared guard usage reported as `grok_git`: `guard_test.go`.
-- Owned child cancellation: `process_test.go`. Probes in a private HOME:
+- Owned child cancellation: `process_test.go` (the shared `adaptertest.CheckOwnedChildCleanup`). Probes in a private HOME:
   `detect_test.go`.
 
 All tests use a fake POSIX shell CLI written inline; none uses the real CLI or an
