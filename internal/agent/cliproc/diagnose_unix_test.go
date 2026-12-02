@@ -14,8 +14,8 @@ import (
 	"agentplane/internal/proctree"
 )
 
-// failure is what a fake fail function was called with.
-type failure struct {
+// failCall is what a fake fail function was called with.
+type failCall struct {
 	code, message string
 	cause         error
 }
@@ -23,15 +23,15 @@ type failure struct {
 // recordingFail returns a fail function shaped like an adapter's: it wraps the
 // diagnostic in an *agent.ExecutionError with a "fake_" prefix and records the
 // call.
-func recordingFail(calls *[]failure) func(code, message string, cause error) error {
+func recordingFail(calls *[]failCall) cliproc.Fail {
 	return func(code, message string, cause error) error {
-		*calls = append(*calls, failure{code: code, message: message, cause: cause})
+		*calls = append(*calls, failCall{code: code, message: message, cause: cause})
 		return &agent.ExecutionError{AdapterID: "fake", Kind: agent.ErrorKind("fake_" + code), Cause: cause}
 	}
 }
 
 func TestRunDiagnosedMapsAStartFailureThroughFail(t *testing.T) {
-	var calls []failure
+	var calls []failCall
 	err := cliproc.RunDiagnosed(context.Background(), cliproc.Spec{Binary: "/nonexistent/binary", Env: []string{}}, "Fake", recordingFail(&calls))
 	var execErr *agent.ExecutionError
 	if !errors.As(err, &execErr) || execErr.Kind != "fake_start" {
@@ -46,7 +46,7 @@ func TestRunDiagnosedMapsAStartFailureThroughFail(t *testing.T) {
 }
 
 func TestRunDiagnosedReturnsAnExitFailureUnmapped(t *testing.T) {
-	var calls []failure
+	var calls []failCall
 	err := cliproc.RunDiagnosed(context.Background(), cliproc.Spec{Binary: "/bin/sh", Args: []string{"-c", "exit 3"}, Env: []string{}}, "Fake", recordingFail(&calls))
 	var execErr *agent.ExecutionError
 	if err == nil || errors.As(err, &execErr) || len(calls) != 0 {
@@ -64,7 +64,7 @@ func TestRunDiagnosedCopiesTheTerminationRecordOnCancellation(t *testing.T) {
 		once.Do(cancel)
 		return len(p), nil
 	})
-	var calls []failure
+	var calls []failCall
 	spec := cliproc.Spec{Binary: "/bin/sh", Args: []string{"-c", "echo started; /bin/sleep 30 & wait"}, Env: []string{}, Stdout: stdout, Policy: proctree.Policy{Grace: 200 * time.Millisecond}}
 	err := cliproc.RunDiagnosed(ctx, spec, "Fake", recordingFail(&calls))
 	var execErr *agent.ExecutionError

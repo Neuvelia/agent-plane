@@ -29,8 +29,8 @@ for details it confirmed.
 | Stdin prompt layout (task, advisory scope, refs, untrusted feedback) | `prompt.go` |
 | Structured output validation | `result.go` |
 | Bounded stream-json reader, projection, allowlist and skipped-record checks | `progress.go` |
-| `Workspaces` Git evidence port (implemented in `cmd/agentplane/grokworkspaces.go`) | `workspaces.go` |
-| Git control-file guard (`grok_git`): shared, lives in `internal/gitstate`; this package only maps its failures | `gitguard.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `grok_*` errors | `git.go` |
+| Git control-file guard (`grok_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
 ## Preserve these contracts
@@ -76,8 +76,9 @@ for details it confirmed.
 - Evidence is Git-derived. The Git guard is shared and handed over through
   `Workspaces.GitGuard`; do not copy or fork it.
 - This package imports no other adapter (`TestGrokAdapterIsIndependent`).
-  `workspaces.go`, `gitguard.go`, `process.go` and `result.go` are near copies of
-  the other CLI adapters' files; moving them into `cliproc` is a follow-up.
+  The Git evidence and guard helpers are shared in `cliproc` (#273);
+  `process.go` and `result.go` are still near copies of the other CLI adapters'
+  files, to be moved by the later #273 groups.
 
 ## Choose regression tests
 

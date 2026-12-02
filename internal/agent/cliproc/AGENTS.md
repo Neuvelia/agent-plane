@@ -19,6 +19,8 @@ without importing another adapter (R2).
 | Bounded capture buffer | `buffer.go` |
 | Real user home and the CLI's user-level entries skipped there by a workspace-configuration ancestor walk (owner decision A) | `userhome.go` |
 | Duplicate-key, UTF-8 and JSON-depth check | `json.go` |
+| Shared Git evidence port (`Workspaces`, `Observation`), `GitEvidence` (canonical workspace, baseline, observed changes) and `WorkspaceRelative` for reported paths (#273) | `evidence.go` |
+| Git control-file guard handling: fail closed on a nil guard, map guard failures to the adapter's git code (ADR-0051 §4) | `guard.go` |
 
 ## Preserve these contracts
 
@@ -51,6 +53,12 @@ without importing another adapter (R2).
   symlink-resolved home and only for the entries the adapter names; its zero
   value (no, relative or unresolvable home) skips nothing. Adapters never ask
   it about the workspace root. The home path comes from the composition root.
+- `GitEvidence` carries the adapter's `Fail` constructor; it only passes the
+  code suffixes `workspace` and `git` with fixed, cause-free messages, so each
+  adapter keeps its own `<prefix>_workspace`/`<prefix>_git` kinds. A nil
+  `Workspaces` fails `Canonical`; a nil or nil-pointer guard fails `Guard`
+  before the child starts. `cmd/agentplane/gitevidence.go` implements the port
+  over `internal/gitstate` for every adapter row.
 - Keep Codex-, Claude- or any provider-specific flags, parsing and messages
   out of this package.
 

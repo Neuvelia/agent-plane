@@ -12,7 +12,7 @@ import (
 // error from a code suffix ("start", "cancelled", ...), a safe message and the
 // retained cause, adding the adapter's own code prefix. Any other error (the
 // child's wait error) is returned unchanged for the adapter to classify.
-func RunDiagnosed(ctx context.Context, spec Spec, cli string, fail func(code, message string, cause error) error) error {
+func RunDiagnosed(ctx context.Context, spec Spec, cli string, fail Fail) error {
 	err := Run(ctx, spec)
 	typed, ok := AsError(err)
 	if !ok {
