@@ -2,6 +2,9 @@
 
 **Status:** accepted
 **Date:** 2026-11-13
+**Amended by:** [ADR-0060](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (2026-12-03): `serve`
+executes Agent nodes with the adapters whose binaries were given at sidecar start; adapter configuration is never
+changed through this API.
 
 ## Context
 
