@@ -42,6 +42,24 @@ type TimeLimits struct {
 	// AbandonBound is how long an executor that ignores a typed cancel cause is
 	// waited for before it is abandoned. Zero means defaultAbandonBound.
 	AbandonBound time.Duration
+	// RunTimeoutCap is an operator-supplied run limit (the --run-timeout flag).
+	// It can only shorten the run: the effective limit is the shorter of it and
+	// the graph's limits.run_timeout_seconds, and without a graph limit it sets
+	// one. Unlike SecondUnit it is an absolute duration. Zero means no cap. The
+	// run still ends cancelled with reason run_timeout (F3.4 Q5).
+	RunTimeoutCap time.Duration
+}
+
+// runTimeout is the effective run limit of definition: the shorter of the
+// authored limit and RunTimeoutCap. ok is false when neither is set.
+func (l TimeLimits) runTimeout(definition *graph.Definition) (limit time.Duration, ok bool) {
+	if definition.Limits != nil && definition.Limits.RunTimeoutSeconds != nil {
+		limit, ok = l.seconds(*definition.Limits.RunTimeoutSeconds), true
+	}
+	if l.RunTimeoutCap > 0 && (!ok || l.RunTimeoutCap < limit) {
+		limit, ok = l.RunTimeoutCap, true
+	}
+	return limit, ok
 }
 
 func (l TimeLimits) seconds(n int) time.Duration {
