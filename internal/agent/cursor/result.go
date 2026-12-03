@@ -1,0 +1,21 @@
+package cursor
+
+import (
+	"encoding/json"
+
+	"agentplane/internal/agent"
+	"agentplane/internal/agent/cliproc"
+)
+
+// parseOutput validates the `result` string of the final result record, which must be exactly one JSON
+// object meeting the shared {summary, artifacts} contract
+// (cliproc.ResultContract). There is no schema flag to lean on, so this is
+// the only check.
+func parseOutput(raw json.RawMessage) (agent.AgentExecutionOutput, error) {
+	return cliproc.ResultContract{
+		MaxBytes: maxRecord,
+		Missing:  "final message is missing or not exactly one unambiguous JSON object",
+		Fields:   "final message requires exact summary and artifacts fields",
+		Fail:     fail,
+	}.Parse(raw)
+}

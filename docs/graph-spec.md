@@ -316,7 +316,10 @@ CLI selection requires `--adapter codex --codex-bin /absolute/path/to/codex`.
 For this real adapter, `environment_refs` resolves only the named present
 variables; invalid names or missing values fail before launch. Authentication
 is owned by Codex using explicit references such as HOME or CODEX_HOME.
-No ambient environment is forwarded. Context references and allowed paths
+No ambient environment is forwarded. `agentplane run` with any `--adapter`
+refuses, with a usage error naming them, every variable set in its environment
+that an Agent node's `environment_refs` names and `--redact-env` does not, for
+every adapter (ADR-0058). Context references and allowed paths
 enter stdin as advisory data; neither is automatically read or enforced.
 
 Workspace must canonicalize to a non-bare initialized Git worktree root with
@@ -341,6 +344,123 @@ output declarations. Existing event shapes decode under schema 1 or 2;
 `node_evidence` requires schema >=2. New F1.3 progress requires schema 3;
 older schema 1/2 facts remain readable (ADR-0011). Failed invocations accept no outputs or
 success evidence. See ADR-0010 for process ownership and protocol limits.
+
+### Installed Claude Code execution (F1.2b)
+
+`adapter: claude` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY`, which
+must be named in `environment_refs` (ADR-0051 D6) and in `--redact-env` (ADR-0058); no ambient environment is forwarded. Bash is disabled
+in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed files come from Git with
+`observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
+(`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
+NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundled template
+`.agents/templates/fix-issue-claude.yaml` (ADR-0052) and ADR-0051.
+
+```yaml
+    config:
+      adapter: claude
+      workspace: /absolute/path/to/repository
+      environment_refs: ["ANTHROPIC_API_KEY", "PATH"]
+```
+
+### Installed Cursor CLI execution (F1.2d)
+
+`adapter: cursor-agent` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
+Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5); no ambient
+environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
+allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+`cursor_workspace_config`. Changed files come from Git with `observed` provenance, as for Codex. The protocol
+is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike.md`) and smoke
+(`validation/F1.2d-cursor-cli-smoke.md`) run; both are NOT RUN. See
+[examples/cursor-cli-agent.yaml](examples/cursor-cli-agent.yaml) and ADR-0053.
+
+```yaml
+    config:
+      adapter: cursor-agent
+      workspace: /absolute/path/to/repository
+      environment_refs: ["CURSOR_API_KEY"]
+```
+
+### Installed Gemini CLI execution (F1.2c)
+
+`adapter: gemini` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter gemini --gemini-bin /absolute/path/to/gemini`. Authentication is `GEMINI_API_KEY`, which must be named in
+`environment_refs` (ADR-0054 D3); no ambient environment is forwarded. Shell and MCP are off in v1: the adapter writes a
+private system settings file that allows only file tools. A workspace holding `.gemini/settings.json`, `.gemini/extensions`,
+`.gemini/commands`, `.gemini/policies`, `.gemini/.env` or `.env` fails with `gemini_workspace_config`. The final assistant
+message must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance, as
+for Codex. The protocol is an unconfirmed assumption until the spike (`validation/F1.2c-gemini-cli-spike.md`) and smoke
+(`validation/F1.2c-gemini-cli-smoke.md`) run; both are NOT RUN. See
+[examples/gemini-cli-agent.yaml](examples/gemini-cli-agent.yaml) and ADR-0054.
+
+```yaml
+    config:
+      adapter: gemini
+      workspace: /absolute/path/to/repository
+      environment_refs: ["GEMINI_API_KEY"]
+```
+
+### Installed Grok Build execution (F1.2e)
+
+`adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter grok --grok-bin /absolute/path/to/grok --redact-env XAI_API_KEY`. Authentication is `XAI_API_KEY`, which must be named in
+`environment_refs` (ADR-0055 D3) and, when set, in `--redact-env` (ADR-0058); no ambient environment is forwarded, and `HOME`,
+`GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
+any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
+fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.
+Changed files come from Git with `observed` provenance. The protocol is an unconfirmed assumption until the spike
+(`validation/F1.2e-grok-build-spike.md`) and smoke (`validation/F1.2e-grok-build-smoke.md`) run; both are NOT RUN. See
+[examples/grok-build-agent.yaml](examples/grok-build-agent.yaml) and ADR-0055.
+
+```yaml
+    config:
+      adapter: grok
+      workspace: /absolute/path/to/repository
+      environment_refs: ["XAI_API_KEY"]
+```
+
+### Installed GitHub Copilot CLI execution (F1.2f)
+
+`adapter: copilot` is a value of the existing `adapter` field; the schema is unchanged. CLI selection requires
+`--adapter copilot --copilot-bin /absolute/path/to/copilot --redact-env COPILOT_GITHUB_TOKEN` (ADR-0058). Authentication is a fine-grained personal access token with
+only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
+(ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
+GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
+`.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or a parent directory holding one of these (except `.copilot` in the real user home, owner decision A),
+fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
+one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
+assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)
+run; both are NOT RUN. See [examples/copilot-cli-agent.yaml](examples/copilot-cli-agent.yaml) and ADR-0056.
+
+```yaml
+    config:
+      adapter: copilot
+      workspace: /absolute/path/to/repository
+      environment_refs: ["COPILOT_GITHUB_TOKEN"]
+```
+
+### Installed OpenCode execution (F1.2g)
+
+`adapter: opencode` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter opencode --opencode-bin /absolute/path/to/opencode --opencode-model PROVIDER/MODEL --redact-env PROVIDER_KEY`
+(ADR-0058 refuses a set `environment_refs` variable `--redact-env` does not name): one model per run, from the
+command line (ADR-0057 D2); the graph has no model field. Authentication is the provider key (for example
+`ANTHROPIC_API_KEY`) named in `environment_refs` (D4); no ambient environment is forwarded, and `HOME`, `OPENCODE_*` and
+`XDG_*` may not be named. Shell, web fetch, subagents, MCP and plugins are off in v1: the adapter writes a private
+`OPENCODE_CONFIG` that allows only edits. A workspace holding `opencode.json`, `opencode.jsonc`, `.opencode` or `.env`, or
+a parent directory holding `opencode.json`, `opencode.jsonc` or `.opencode`, fails with `opencode_config`. The last step's
+text must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The
+protocol is an unconfirmed assumption until the spike (`validation/F1.2g-opencode-spike.md`) and smoke
+(`validation/F1.2g-opencode-smoke.md`) run; both are NOT RUN. See [examples/opencode-agent.yaml](examples/opencode-agent.yaml)
+and ADR-0057.
+
+```yaml
+    config:
+      adapter: opencode
+      workspace: /absolute/path/to/repository
+      environment_refs: ["ANTHROPIC_API_KEY"]
+```
 
 ### Limits (F3.4, ADR-0028)
 

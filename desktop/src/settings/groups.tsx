@@ -51,7 +51,7 @@ export function ExecutionGroup({ ring, onRingEnd }: Ring) {
   return (
     <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-execution">
       <Row title={t('settings.concurrency')} hint={t('settings.concurrencyHint')} soon>
-        <Stepper value={ENGINE_DEFAULTS.maxConcurrency} min={1} max={16} label={t('settings.concurrency')} testId="settings-concurrency" />
+        <Stepper value={ENGINE_DEFAULTS.maxConcurrency} label={t('settings.concurrency')} testId="settings-concurrency" />
       </Row>
       <Row title={t('settings.retry')} hint={t('settings.retryHint')}>
         <span className="st-pill" data-testid="settings-retry">

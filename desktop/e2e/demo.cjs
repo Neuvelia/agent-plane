@@ -610,7 +610,7 @@ async function startDemo(app, page) {
     assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
     assert.deepEqual(
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit'],
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'],
     )
     // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
     assert.match(await page.textContent('[data-testid="picker-entry-agent-scoped-approval"]'), /Needs Codex: Not configured\./)
@@ -1004,6 +1004,16 @@ async function startDemo(app, page) {
     assert.match(await attempt.locator('[data-testid="check-reason"]').textContent(), /predicate mismatch/)
     await page.click('[data-testid="attempt-tab-2"]')
     assert.match(await attempt.textContent(), /accepted/)
+    // roadmap: F2.7 (node detail facts and changed files)
+    // Facts header and changed files render for a finished node; a Shell producer is "not observed", never "0 files".
+    assert.match(await page.textContent('[data-testid="attempt-tab-2"]'), /Attempt 2, accepted/)
+    const flakyFacts = await page.textContent('[data-testid="node-facts"]')
+    assert.match(flakyFacts, /Node run/)
+    assert.doesNotMatch(await page.textContent('[data-testid="fact-duration"]'), /running|unknown/)
+    assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
+    await page.click('[data-testid="tab-activity"]')
+    assert.match(await page.textContent('[data-testid="activity-none"]'), /not recorded/)
+    await page.click('[data-testid="tab-attempts"]')
     // View switch: YAML replaces the map, Split shows both.
     await page.click('[data-testid="view-yaml"]')
     assert.match(await page.textContent('[data-testid="graph-yaml"]'), /demo-vertical/)
@@ -1122,7 +1132,6 @@ async function startDemo(app, page) {
       m.scrollTop = m.scrollHeight
       return document.querySelector('[data-testid="settings-nav-engine"]')?.getAttribute('aria-current') === 'true'
     })
-    await page.fill('[data-testid="values-redact-env"]', '')
     await app.close()
 
     // roadmap: F2.9-AC1, F2.5-AC2
@@ -1153,6 +1162,9 @@ async function startDemo(app, page) {
     await page.click('[data-testid="node-flaky"]')
     // Both attempts are rebuilt from the stored events (one tab each).
     assert.equal(await page.locator('[data-testid^="attempt-tab-"]').count(), 2)
+    // roadmap: F2.7 (the same node detail after a restart, from stored events)
+    assert.equal(await page.textContent('[data-testid="node-facts"]'), flakyFacts)
+    assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
     await shot(page, '5-after-restart')
 
     // roadmap: F2.10-AC2

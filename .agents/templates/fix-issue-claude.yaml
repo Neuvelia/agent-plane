@@ -1,0 +1,84 @@
+# Template: fix an issue with Claude Code. A person approves before any agent
+# call; "fix" runs Claude Code in a bounded loop whose reported_file_scope gate
+# rejects changes outside allowed_paths; a person approves the result before it
+# is recorded. Fill the workspace before running. Agent nodes run through
+#   agentplane run FILE --adapter claude --claude-bin /absolute/path/to/claude --redact-env ANTHROPIC_API_KEY --input issue=...
+# Claude Code authenticates with the API key named in environment_refs; set
+# ANTHROPIC_API_KEY in the environment of agentplane run. Only the name is here.
+# Claude Code runs with file tools only (no shell). The shell node only prints
+# text. Nothing is staged, committed, pushed or sent.
+# NOT VERIFIED: every Claude Code CLI flag the adapter passes is ASSUMED until
+# the F1.2b spike runs (docs/validation/F1.2b-claude-code-spike.md).
+schema_version: 0
+id: fix-issue-claude
+name: Fix an issue with Claude Code
+inputs:
+  issue: {type: string, required: true}
+nodes:
+  confirm_start:
+    type: human
+    config:
+      prompt: Start Claude Code on this issue? This uses a paid model.
+      context_inputs: [issue]
+    inputs:
+      issue: {type: string, required: true}
+    outputs:
+      decision: {type: string, required: true}
+  fix:
+    type: agent
+    inputs:
+      task: {type: string, required: true}
+      start: {type: string, required: true}
+    config:
+      adapter: claude
+      workspace: "" # FILL: absolute path of the Git repository the agent may edit
+      environment_refs: [ANTHROPIC_API_KEY]
+      allowed_paths: ["src/", "tests/"] # REVIEW: the paths the fix is meant to change
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+    loop:
+      max_attempts: 3
+      gate:
+        inputs:
+          candidate: {type: json, required: true}
+        config:
+          check_id: reported-scope
+          kind: reported_file_scope
+          input: candidate
+          allowed_paths: ["src/", "tests/"] # REVIEW: keep equal to config.allowed_paths
+      bindings:
+        - {from: candidate.outputs.changed_files, to: gate.inputs.candidate}
+  approve_fix:
+    type: human
+    config:
+      prompt: Review the summary and changed files. Accept the fix? Run your own tests before merging.
+      context_inputs: [summary]
+    inputs:
+      summary: {type: string, required: true}
+      changed_files: {type: json, required: true}
+    outputs:
+      decision: {type: string, required: true}
+  record:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: ["fix accepted\n"]
+    inputs:
+      decision: {type: string, required: true}
+graph_input_bindings:
+  - {from: inputs.issue, to: confirm_start.inputs.issue}
+  - {from: inputs.issue, to: fix.inputs.task}
+edges:
+  - {from: confirm_start.outputs.decision, to: fix.inputs.start}
+  - {from: fix.outputs.summary, to: approve_fix.inputs.summary}
+  - {from: fix.outputs.changed_files, to: approve_fix.inputs.changed_files}
+  - {from: approve_fix.outputs.decision, to: record.inputs.decision}
+outputs: {}
+metadata:
+  layout:
+    nodes:
+      confirm_start: {x: 0, y: 0}
+      fix: {x: 320, y: 0}
+      approve_fix: {x: 640, y: 0}
+      record: {x: 960, y: 0}

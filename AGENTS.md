@@ -31,7 +31,32 @@ open acceptance gaps listed in `docs/roadmap/audit/AUDIT-2026-11-25.md`.
 
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
-Git-derived evidence and a verified real CLI smoke. F1.3 adds bounded normalized
+Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
+Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
+against a fake CLI only; the spike and real smoke are NOT RUN
+(`docs/validation/F1.2b-claude-code-spike.md`,
+`docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
+adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2d-cursor-cli-spike.md`,
+`docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
+adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
+state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2c-gemini-cli-spike.md`,
+`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
+adapter (ADR-0055, accepted; file tools only, sandbox
+workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
+and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
+`docs/validation/F1.2e-grok-build-smoke.md`).
+F1.2f adds an installed GitHub
+Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
+token auth) in the same state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2f-copilot-cli-spike.md`,
+`docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
+adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
+private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
+fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
+`docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded

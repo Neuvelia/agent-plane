@@ -51,9 +51,21 @@ export function verdictOf(view: CheckState): Verdict {
   return statusOf(view.report, 'shell')?.status === 'available' ? { tone: 'ok', key: 'setup.check.ready' } : { tone: 'warn', key: 'setup.check.noShell' }
 }
 
-/** Seconds after the rows mount at which row `i` lands; the verdict lands after the last one. */
-export const scanDelay = (i: number) => ({ row: 0.2 + i * 0.12, settle: 0.8 + i * 0.18 })
-export const verdictDelay = (rows: number) => scanDelay(Math.max(0, rows - 1)).settle + 0.3
+/** Everything in the check settles within this many seconds, the last 0.5 s pop included; strictly under the 3 s of ADR-0048 section 4. */
+const MOTION_BUDGET = 2.9
+const POP = 0.5
+const VERDICT_GAP = 0.3
+
+/**
+ * Seconds after the rows mount at which row `i` of `rows` lands; the verdict lands after the last one.
+ * The per-row stagger shrinks when there are many rows, so the whole scan still fits the budget.
+ */
+export function scanDelay(i: number, rows: number) {
+  const room = MOTION_BUDGET - POP - VERDICT_GAP - 0.8
+  const k = Math.min(1, room / (0.18 * Math.max(1, rows - 1)))
+  return { row: 0.2 + i * 0.12 * k, settle: 0.8 + i * 0.18 * k }
+}
+export const verdictDelay = (rows: number) => scanDelay(Math.max(0, rows - 1), rows).settle + VERDICT_GAP
 
 /** Onboarding cards: the suggested graph, one agent graph, one human graph and Blank. */
 export const SETUP_TEMPLATES = [SUGGESTED, 'dependency-update', 'human-approval'] as const
@@ -105,5 +117,9 @@ export function setupDraft(choice: string, templates: readonly TemplateEntry[] =
   return { usable: true, make: (label) => templateDraft(entry, label) }
 }
 
-/** The command shown on the Agents step: run a graph with the Codex adapter from the CLI. */
-export const CLI_COMMAND = 'agentplane run <graph.yaml> --adapter codex --codex-bin <path>'
+/**
+ * The command shown on the Agents step: run a graph with the Codex adapter from
+ * the CLI. `--redact-env` names each set variable an Agent node's
+ * `environment_refs` lists; `run --adapter` refuses one that is missing (ADR-0058).
+ */
+export const CLI_COMMAND = 'agentplane run <graph.yaml> --adapter codex --codex-bin <path> --redact-env <NAME>'

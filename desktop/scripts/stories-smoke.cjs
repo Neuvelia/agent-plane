@@ -7,7 +7,7 @@
 //   - a missing required story (screen states of F2.5a 6c, every primitive),
 //   - any request that is not served by the static Storybook itself,
 //   - a page error or console error, or a play function that fails or never finishes,
-//   - an axe-core accessibility violation,
+//   - an axe-core accessibility violation (reduced motion; the screens-welcome stories also once with motion on),
 //   - a broken profile menu interaction (keyboard, focus, theme switch, motion).
 // AP_STORIES_THEMES=dark,light limits the themes (default: both).
 const { chromium } = require('playwright')
@@ -20,6 +20,10 @@ const os = require('node:os')
 
 const root = path.resolve(__dirname, '..', 'storybook-static')
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.map': 'application/json' }
+
+// How long axe waits for finite animations to end: the usual cap, and the setup motion pass (up to about 3.3 s).
+const SETTLE_MS = 2000
+const WELCOME_SETTLE_MS = 4000
 
 const REQUIRED = [
   'ui-primitives--pills', 'ui-primitives--buttons', 'ui-primitives--card-with-header', 'ui-primitives--segmented', 'ui-primitives--kpis', 'ui-primitives--fields',
@@ -111,6 +115,7 @@ const server = http.createServer((req, res) => {
     await Promise.all(Array.from({ length: workers }, worker))
     await context.close()
   }
+  await checkWelcomeMotion(browser, origin, ids.filter((id) => id.startsWith('screens-welcome--')), (msg) => failures.push(`[welcome, normal motion] ${msg}`))
   await checkProfileMenu(browser, origin, (msg) => failures.push(`[profile menu] ${msg}`))
   await browser.close()
   server.close()
@@ -124,7 +129,7 @@ const server = http.createServer((req, res) => {
   process.exit(1)
 })
 
-async function checkStory(page, origin, id, globals, fail) {
+async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS) {
   await page.goto(`${origin}/iframe.html?id=${id}&viewMode=story&globals=${globals}`)
   await page.waitForSelector('#storybook-root > *', { timeout: 15000 }).catch(() => fail('story did not render'))
   // Wait for the story to finish, play function included, so a failing play fails the smoke and
@@ -141,7 +146,7 @@ async function checkStory(page, origin, id, globals, fail) {
   if (playError) return fail(`play function failed: ${playError}`)
   // Only React Flow views fade in after fit-view; other stories are ready once rendered.
   if (await page.$('#storybook-root .react-flow')) await page.waitForTimeout(900)
-  await settleAnimations(page)
+  await settleAnimations(page, settleMs)
   const painted = await page.evaluate(() => document.documentElement.dataset.theme)
   const wanted = /theme:light/.test(globals) || /-light$/.test(id) ? 'light' : 'dark'
   if (painted !== wanted) fail(`theme ${painted} painted, ${wanted} expected`)
@@ -162,15 +167,50 @@ async function checkStory(page, origin, id, globals, fail) {
 }
 
 /**
- * Waits for finite animations (menu and dialog entrances, Settings panes and
- * notices) so axe measures final colours, not a fade. Bounded at 2 s; infinite
- * animations (a pulsing status dot, a flowing edge) are left running.
+ * The setup screens once with motion on (English, dark): the pass above runs with reduced motion, so
+ * axe never saw the normal-motion path (for example the checking-state row spinners). checkStory
+ * waits for the finite animations to end before axe runs, so axe judges the settled frame; the setup
+ * motion runs for up to about 3.3 s (ADR-0048 section 4), past the usual cap, so this pass waits longer.
  */
-async function settleAnimations(page) {
-  await page.evaluate(async () => {
-    const finite = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
-    await Promise.race([Promise.all(finite.map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, 2000))])
+async function checkWelcomeMotion(browser, origin, ids, fail) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' })
+  const page = await context.newPage()
+  let current = ''
+  const failStory = (msg) => fail(`${current}: ${msg}`)
+  page.on('request', (r) => {
+    if (!r.url().startsWith(origin) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) failStory(`external request ${r.url()}`)
   })
+  // As the main pass: a play function that threw is only reported on the channel.
+  await page.addInitScript(() => {
+    const hook = setInterval(() => {
+      const channel = window.__STORYBOOK_ADDONS_CHANNEL__
+      if (!channel) return
+      clearInterval(hook)
+      channel.on('playFunctionThrewException', (e) => {
+        window.__apPlayError = String((e && e.message) || e)
+      })
+    }, 5)
+  })
+  page.on('pageerror', (e) => failStory(`page error ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && failStory(`console error ${m.text()}`))
+  for (const id of ids) {
+    current = id
+    await checkStory(page, origin, id, 'locale:en;theme:dark', failStory, WELCOME_SETTLE_MS)
+  }
+  await context.close()
+}
+
+/**
+ * Waits for finite animations (menu and dialog entrances, Settings panes and
+ * notices) so axe measures final colours, not a fade. Bounded (2 s unless a
+ * caller asks for more); infinite animations (a pulsing status dot, a flowing
+ * edge) are left running.
+ */
+async function settleAnimations(page, limitMs = SETTLE_MS) {
+  await page.evaluate(async (limit) => {
+    const finite = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+    await Promise.race([Promise.all(finite.map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, limit))])
+  }, limitMs)
 }
 
 // roadmap: F2.5c-AC5
