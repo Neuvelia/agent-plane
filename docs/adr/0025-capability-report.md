@@ -2,6 +2,7 @@
 
 **Status:** accepted (macOS native verification pending, #24)
 **Date:** 2026-11-16
+**Amended by:** [ADR-0060](0060-serve-runs-start-configured-agent-adapters.md) (proposed 2026-12-03): `--adapter` makes `--<id>-bin` executing in `serve`, and agent rows gain the names-only `env_names` field. Applies when ADR-0060 is accepted.
 
 ## Context
 
@@ -184,5 +185,8 @@ render the rows. See F2.11 requirements 4b and 4c.
 
 Decision 4 and the statement "agent execution in `serve` is unchanged" hold only for an adapter that `--adapter` does not name.
 `serve --adapter <id> --<id>-bin ABSOLUTE_PATH` registers the adapter for execution (F2.14). `--<id>-bin` without `--adapter` stays
-detection only, so the capability report and its routes are unchanged. `AGENTPLANE_CODEX_BIN` stays an input to detection
-only; it never makes Codex run. The report still carries no path and no value.
+detection only. The routes are unchanged, and the DTO gains one additive field within version 1: agent rows (`agent_adapter`, and
+`agent_cli` rows whose id is an adapter of the engine's table) carry `env_names`, the sorted names of the adapter's provider
+authentication variables (`[]` when it has none fixed), so Electron main can compute set or unset per name from its own
+environment. It holds names only. `AGENTPLANE_CODEX_BIN` stays an input to detection only; it never makes Codex run. The report
+still carries no path and no environment value.

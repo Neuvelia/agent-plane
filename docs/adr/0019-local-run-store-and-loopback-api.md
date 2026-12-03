@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-11-13
+**Amended by:** [ADR-0060](0060-serve-runs-start-configured-agent-adapters.md) (proposed 2026-12-03): `serve` registers Agent adapters named at process start, and `POST /runs` gains 422 and 409 refusals. Applies when ADR-0060 is accepted.
 
 ## Context
 
@@ -139,5 +140,8 @@ the summary is computed on read. Validation is the F2.7 acceptance criterion on 
 
 `serve` is no longer adapter-free by definition: it registers the Agent adapters named at process start by `--adapter`
 (F2.14), with the same table and guards as `agentplane run`, and never from an API request. The UI still observes and steers
-only. This section changes nothing else here; the limitation "`serve` has no `--redact-env`" above is out of date (the flag
+only. `POST /runs` gains refusals: 422 for an adapter that is not registered or whose Detect fails, and for a set Agent
+`environment_refs` name that is not redacted (no run is created), and 409 while another active run holds a shared-mode Agent
+node on a conflicting workspace. `graph_path` and the grant rules are unchanged. The per-run cancel route is not defined here; it
+belongs to F3.4 (F3.4b). Apart from this, the limitation "`serve` has no `--redact-env`" above is out of date (the flag
 exists, ADR-0023) and ADR-0060 applies it to Agent environment variables.

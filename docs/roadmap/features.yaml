@@ -786,11 +786,9 @@ features:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
     decisions: ["ADR-0025", "ADR-0048"]
     divergences:
-      - text: "Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace."
+      - text: "Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace. Usuwa to F2.14d, po F2.13 (lista repozytoriów); zależność od AGENTPLANE_CODEX_BIN usuwa F2.14b (zmienna zasila wtedy tylko wykrywanie)."
         issue: 188
-        deferred_to: F2.13
-      - text: "The agent starter's hand-filled workspace is removed by F2.14d (after F2.13); the AGENTPLANE_CODEX_BIN dependency is removed by F2.14b (the variable then feeds detection only)."
-        deferred_to: F2.14
+        deferred_to: F2.14d
       - text: "Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie."
         deferred_to: F2.15
     tasks: [188, 85]
@@ -2768,6 +2766,26 @@ features:
     divergences: []
     tasks: []
     note: "proctree_windows.go istnieje, nigdy nie uruchomiony na Windows."
+  - id: F3.4b
+    name: "API cancel route (user_cancel from the loopback API)"
+    kind: derived
+    parent: F3.4
+    phase: 3
+    priority: P0
+    status: not_started
+    owner_package: execution-core
+    depends_on: ["F3.4"]
+    acceptance:
+      - id: F3.4b-AC1
+        text: "A cancel arriving over the loopback API is persisted (cancel_requested) before it is acted on, ends the run with reason user_cancel and its process trees within the bounded shutdown, and the route and the Electron allowlist entry are added by an amendment of ADR-0019."
+        status: open
+        note: "Needed by F2.14c (UI cancel). Not defined by ADR-0060."
+    out_of_scope:
+      - "Node-level cancel from the UI unless the F3.4 spec adds it."
+    decisions: ["ADR-0028", "ADR-0059"]
+    divergences: []
+    tasks: [190]
+    note: "The API and desktop user_cancel wiring listed as a divergence of F3.4 (issue 190). Needs a spec and an amendment of ADR-0019 before implementation."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
@@ -2863,13 +2881,13 @@ features:
         status: open
         note: "Slices F2.14a (API) and F2.14c (UI)."
       - id: F2.14-AC4
-        text: "A set environment_refs name that is not redacted refuses POST /runs (422, sorted names, never a value); provider keys named in environment_refs reach only that node and are redacted in every event, store record and UI surface (ADR-0058 holds for serve); the UI shows set/unset per name, never values."
+        text: "A set environment_refs name that is not redacted refuses POST /runs (422, sorted names, never a value); provider keys named in environment_refs reach only that node, and their raw value is masked in every event, store record and UI surface (best effort, ADR-0029 decision 4: encoded forms are not masked); a Shell or test_command node naming a provider variable also has its value masked (ADR-0058 holds for serve); the UI shows set/unset per name, never values."
         status: open
         note: "Slices F2.14a (API) and F2.14b (UI)."
       - id: F2.14-AC5
         text: "Cancelling an Agent run ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
         status: open
-        note: "Slices F2.14a (API and runtime) and F2.14c (UI). The API has no cancel route today; ADR-0060 decision 10 proposes one and needs the owner."
+        note: "Slice F2.14a proves it through the cancellation serve has today (closing its stdin cancels a served Agent run). Slice F2.14c proves the UI cancel and cannot be met before F3.4b (the API cancel route). Run-level cancel only; node-level cancel from the UI is not covered."
       - id: F2.14-AC6
         text: "Run history, trace and evidence of a desktop-started agent run survive an app restart (store-backed, F3.2)."
         status: open
@@ -2885,11 +2903,15 @@ features:
       - id: F2.14-AC9
         text: "The starter agent template runs from the desktop without a hand-filled workspace."
         status: open
-        note: "Slice F2.14d; waits for F2.13 and an ADR for #210."
+        note: "Owned by slice F2.14d; waits for F2.13 and an ADR for #210. The parent does not depend on F2.13, so slices a to c proceed."
       - id: F2.14-AC10
         text: "At least one adapter's real-CLI smoke (its AC10) passes through the desktop path, recorded as that adapter's AC10 evidence."
         status: open
         note: "Slice F2.14c. F2.14 may be marked done only after it. The real-CLI behaviour of the six CLI adapters is unverified."
+      - id: F2.14-AC11
+        text: "POST /runs refuses with 409 while another active run has a shared-mode Agent node on a conflicting workspace, and does not refuse for isolation: worktree."
+        status: open
+        note: "Slice F2.14a (ADR-0060 decision 8)."
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces."
       - "Usage and cost (F3.10), budgets (F5.11), a policy language beyond what D2 needs (F3.9)."
@@ -2901,7 +2923,7 @@ features:
     decisions: ["ADR-0060"]
     divergences: []
     tasks: [283, 188]
-    note: "Spec written 2026-12-03; owner decisions D1-D5 = A recorded (issue #283). Stays kind future and status deferred until ADR-0060 (proposed) is accepted. Open owner questions in ADR-0060: O1 (refuse graph_path once an adapter is registered) and decision 10 (cancel route). Slices F2.14a to F2.14d."
+    note: "Spec written 2026-12-03; owner decisions D1-D5 = A recorded (issue #283). Stays kind future and status deferred until ADR-0060 (proposed) is accepted. The UI cancel needs F3.4b. Slices F2.14a to F2.14d."
   - id: F2.14a
     name: "serve runs configured Agent adapters"
     kind: derived
@@ -2920,20 +2942,21 @@ features:
         status: open
         note: "Proves F2.14-AC2 (Go)."
       - id: F2.14a-AC3
-        text: "POST /runs refuses with 422 and the adapter's remedy, with no run directory and no event, when a referenced adapter is not registered or its Detect fails; Detect runs once per request for each referenced adapter, concurrently, without a cache."
+        text: "POST /runs refuses with 422 and the adapter's remedy, with no run directory and no event, when a referenced adapter is not registered or its Detect fails; Detect runs for each referenced adapter concurrently under the request's context, with no cache across requests, the same request's loop preflight reuses the result, and a request cancelled before the run begins creates no run."
         status: open
         note: "Proves F2.14-AC3 (API)."
       - id: F2.14a-AC4
-        text: "Each adapter row has a providerEnv list; set names of registered adapters are redacted; POST /runs refuses with 422 and the sorted missing names (never a value) when a set environment_refs name is not redacted."
+        text: "Each adapter row has a providerEnv list; every set name of every row is redacted, registered or not, including for a Shell or test_command node naming it; POST /runs refuses with 422 and the sorted missing names (never a value) when a set Agent environment_refs name is not redacted; agent capability rows carry the names-only env_names field."
         status: open
         note: "Proves F2.14-AC4 (API)."
       - id: F2.14a-AC5
-        text: "Cancelling a served Agent run ends its process tree within the bounded shutdown (via the cancel route if ADR-0060 decision 10 is confirmed)."
+        text: "Closing serve's stdin cancels a served Agent run (fake CLI) and ends its process tree within the bounded shutdown."
         status: open
         note: "Proves F2.14-AC5 (API and runtime)."
       - id: F2.14a-AC6
-        text: "POST /runs refuses with 409 while another active run has a shared-mode Agent node on the same workspace; isolation: worktree does not conflict."
+        text: "POST /runs refuses with 409 while another active run has a shared-mode Agent node on a conflicting workspace (resolved root, Git top level, Git directory; atomic check and registration); isolation: worktree does not conflict."
         status: open
+        note: "Proves F2.14-AC11."
     out_of_scope:
       - "Anything in desktop/ (nothing in the desktop passes --adapter yet)."
     decisions: ["ADR-0060"]
@@ -2982,7 +3005,7 @@ features:
     priority: P1
     status: not_started
     owner_package: ui
-    depends_on: ["F2.14a", "F2.14b"]
+    depends_on: ["F2.14a", "F2.14b", "F3.4b"]
     acceptance:
       - id: F2.14c-AC1
         text: "New run shows, per Agent node, the adapter and version (from Detect), workspace and isolation, allowed_paths, environment names with set/redacted status and an unverified badge while that adapter's AC10 is open (derived from registry data); an explicit Start is required."
@@ -3027,7 +3050,7 @@ features:
     decisions: ["ADR-0060"]
     divergences: []
     tasks: [283, 210]
-    note: "Waits for F2.13 (spec and implementation: today a placeholder) and an ADR for #210. Recommendation: fill the template placeholder at Create from template (F2.12), engine-side from a repository grant."
+    note: "Owns F2.14-AC9. Waits for F2.13 (spec and implementation: today a placeholder) and an ADR for #210. Recommendation: fill the template placeholder at Create from template (F2.12), engine-side from a repository grant."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future

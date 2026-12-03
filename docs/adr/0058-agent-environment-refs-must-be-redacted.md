@@ -2,6 +2,7 @@
 
 **Status:** accepted (owner, 2026-11-30: option A, keep the rule; no HOME/PATH exemption, which stays an F3.9 policy question)
 **Date:** 2026-11-30
+**Amended by:** [ADR-0060](0060-serve-runs-start-configured-agent-adapters.md) (proposed 2026-12-03): decision 5 now holds for `serve`. Applies when ADR-0060 is accepted.
 **Amends:** F1.2b (`docs/features/F1.2b-claude-code-adapter.md`, AC8); the `run` CLI contract of F1.2 (ADR-0010)
 **Related:** ADR-0009 (Agent node contract), ADR-0029 (secret references), ADR-0051 D6 (Claude authentication)
 

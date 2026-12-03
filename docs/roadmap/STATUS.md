@@ -173,16 +173,17 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
 | F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
+| F3.4b | API cancel route (user_cancel from the loopback API) | derived | F3.4 | not_started | The API and desktop user_cancel wiring listed as a divergence of F3.4 (issue 190). Needs a spec and an amendment of ADR-0019 before implementation. |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | not_started | Spec i ADR-0040 proposed; wymaga wyboru właściciela (pole w bindingu albo przyszły node Code). |
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
 | F2.13 | Repository list and manual folder add | future |  | deferred | Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca. Missing before F2.14d can start (docs/features/F2.14-agent-nodes-in-desktop.md): an issue, a spec and acceptance criteria; a repository list held in Electron main (ids and labels only to the renderer); adding a folder through a native dialog; a read-only engine check that the folder is a Git repository (internal/gitstate); a repository grant the engine resolves; a decided way to put the chosen repository into an Agent node workspace (recommendation: fill the template placeholder at Create from template (F2.12), engine-side from the grant, so the contract stays in the graph file); the project-folder listing of #212; an ADR if it adds routes. |
-| [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | deferred | Spec written 2026-12-03; owner decisions D1-D5 = A recorded (issue #283). Stays kind future and status deferred until ADR-0060 (proposed) is accepted. Open owner questions in ADR-0060: O1 (refuse graph_path once an adapter is registered) and decision 10 (cancel route). Slices F2.14a to F2.14d. |
+| [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | deferred | Spec written 2026-12-03; owner decisions D1-D5 = A recorded (issue #283). Stays kind future and status deferred until ADR-0060 (proposed) is accepted. The UI cancel needs F3.4b. Slices F2.14a to F2.14d. |
 | F2.14a | serve runs configured Agent adapters | derived | F2.14 | not_started | Safe to start first once ADR-0060 is accepted. Go only; fake CLI. |
 | F2.14b | Settings -> Agents path chooser | derived | F2.14 | not_started |  |
 | F2.14c | New run summary, confirmation and the desktop path | derived | F2.14 | not_started |  |
-| F2.14d | Workspace from the repository list and per-run isolation | derived | F2.14 | not_started | Waits for F2.13 (spec and implementation: today a placeholder) and an ADR for #210. Recommendation: fill the template placeholder at Create from template (F2.12), engine-side from a repository grant. |
+| F2.14d | Workspace from the repository list and per-run isolation | derived | F2.14 | not_started | Owns F2.14-AC9. Waits for F2.13 (spec and implementation: today a placeholder) and an ADR for #210. Recommendation: fill the template placeholder at Create from template (F2.12), engine-side from a repository grant. |
 | F2.15 | Desktop runner self-check | future |  | deferred | CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie. |
 | F2.16 | Desktop/engine version check | future |  | deferred | Bez speca. |
 | F3.12 | Using Docker | future |  | deferred | F2.11 tylko raportuje obecność Dockera; uruchamianie unitów w kontenerze to ten feature. |
@@ -229,8 +230,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |
 | F2.10 | Panel bez blast radius i bez treści diffu (checki i changed files są). |  | #187 | F3.9 |
 | F2.10 | on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej). | ADR-0043 |  |  |
-| F2.11 | Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace. |  | #188 | F2.13 |
-| F2.11 | The agent starter's hand-filled workspace is removed by F2.14d (after F2.13); the AGENTPLANE_CODEX_BIN dependency is removed by F2.14b (the variable then feeds detection only). |  |  | F2.14 |
+| F2.11 | Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace. Usuwa to F2.14d, po F2.13 (lista repozytoriów); zależność od AGENTPLANE_CODEX_BIN usuwa F2.14b (zmienna zasila wtedy tylko wykrywanie). |  | #188 | F2.14d |
 | F2.11 | Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie. |  |  | F2.15 |
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |
 | F3.1 | Brak izolacji Shell nodes. |  | #189 | F3.1c |
