@@ -1,4 +1,4 @@
-import { statusOf, type CapabilityReport, type CapabilityTool } from './capabilities'
+import { statusOf, type CapabilityReport, type CapabilityView } from './capabilities'
 import type { MessageKey } from './i18n'
 import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, type Notice, type TemplateEntry } from './templates'
 
@@ -7,32 +7,6 @@ import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, type Notice, type Temp
 
 export const SETUP_STEPS = ['welcome', 'check', 'agents', 'graph'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
-
-/** How a capability row is drawn: a glyph shape and a status colour, always next to the status word. */
-export type RowTone = 'ok' | 'warn' | 'off' | 'bad'
-
-const TONES: Record<string, RowTone> = {
-  available: 'ok',
-  not_configured: 'warn',
-  missing: 'warn',
-  unsupported_version: 'warn',
-  detected_no_adapter: 'off',
-  unsupported_platform: 'off',
-  error: 'bad',
-}
-
-/**
- * The tone of a report row; an unknown status is neutral, never "ok". An agent
- * CLI has no adapter in any case and Docker is optional, so their absence is
- * neutral rather than a warning.
- */
-export function rowTone(tool: Pick<CapabilityTool, 'id' | 'kind' | 'status'>): RowTone {
-  const tone = TONES[tool.status] ?? 'off'
-  if (tone !== 'warn') return tone
-  return tool.kind === 'agent_cli' || tool.id === 'docker' ? 'off' : tone
-}
-
-export type CheckState = { state: 'loading' } | { state: 'loaded'; report: CapabilityReport; refreshing: boolean } | { state: 'failed'; status: number } | { state: 'disconnected' }
 
 export interface Verdict {
   tone: 'ok' | 'warn' | 'bad' | 'busy'
@@ -44,7 +18,7 @@ export interface Verdict {
  * nodes; agent nodes run from the CLI in this version (F2.11 requirement 11), so
  * the verdict depends on the engine answering and on the shell row only.
  */
-export function verdictOf(view: CheckState): Verdict {
+export function verdictOf(view: CapabilityView): Verdict {
   if (view.state === 'loading' || (view.state === 'loaded' && view.refreshing)) return { tone: 'busy', key: 'setup.check.checking' }
   if (view.state === 'disconnected') return { tone: 'bad', key: 'setup.check.lost' }
   if (view.state === 'failed') return { tone: 'bad', key: 'welcome.failed' }

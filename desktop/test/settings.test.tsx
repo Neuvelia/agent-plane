@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
-import type { CapabilityReport, CapabilityTool } from '../src/capabilities'
+import type { CapabilityReport, CapabilityTool, CapabilityView } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { ThemeProvider } from '../src/theme'
 import type { Locale } from '../src/i18n'
@@ -12,7 +12,6 @@ import { translate } from '../src/i18n'
 import { AgentsPane, agentRows } from '../src/settings/agents'
 import { EngineGroup } from '../src/settings/groups'
 import { draftAfterToggle, namesDirty, noticeOf, sessionKey } from '../src/settings/recording'
-import type { CapabilityView } from '../src/welcome'
 
 const linux = recorded as CapabilityReport
 const withTools = (tools: Partial<CapabilityTool>[]): CapabilityReport => ({ ...linux, tools: tools.map((t) => ({ id: 'x', kind: 'agent_cli', status: 'missing', version: '', reason: '', ...t })) })
@@ -142,6 +141,14 @@ describe('Agents', () => {
     expect(codex).toContain('cannot check that you are signed in')
     const claude = /data-testid="agent-claude"[\s\S]*?<\/section>/.exec(out)?.[0] ?? ''
     expect(claude).not.toContain('The file exists and can be run')
+  })
+  it('draws a missing adapter as a warning and a missing agent CLI as neutral, as Welcome does (#220 D1) [F2.5f-AC6]', () => {
+    const report = withTools([{ id: 'codex', kind: 'agent_adapter', status: 'missing' }, { id: 'claude', kind: 'agent_cli', status: 'missing' }, { id: 'gemini', kind: 'agent_cli', status: 'error' }])
+    const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
+    const pill = (id: string) => /class="st-pl ([a-z]+)"/.exec(new RegExp(String.raw`data-testid="agent-${id}"[\s\S]*?</section>`).exec(out)?.[0] ?? '')?.[1]
+    expect(pill('codex')).toBe('wn')
+    expect(pill('claude')).toBe('nt')
+    expect(pill('gemini')).toBe('bad')
   })
   it('says when the engine cannot be reached, with Retry', () => {
     const out = render(<AgentsPane view={{ state: 'disconnected' }} onCheck={noop} onRetry={noop} />)

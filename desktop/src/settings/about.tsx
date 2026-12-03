@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { listRuns } from '../api'
 import { copyDisplayed } from '../clipboard'
-import type { CapabilityReport } from '../capabilities'
+import type { CapabilityReport, CapabilityView } from '../capabilities'
 import { useI18n } from '../i18n/context'
 import { Button } from '../ui/primitives'
-import type { CapabilityView } from '../welcome'
 
 /** Plain-text diagnostics: versions and tool statuses only. No paths, no environment, no run content. */
 export function diagnosticsText(appVersion: string, report: CapabilityReport | null): string {

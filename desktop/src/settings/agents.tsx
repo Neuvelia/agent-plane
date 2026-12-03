@@ -1,16 +1,16 @@
 import { useId } from 'react'
-import { reasonKey, rowText, type CapabilityReport, type CapabilityTool, type RowText } from '../capabilities'
+import { reasonKey, rowText, rowTone, type CapabilityReport, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from '../capabilities'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n/context'
 import { Button } from '../ui/primitives'
-import type { CapabilityView } from '../welcome'
 
 // Settings, Agents (F2.5f): the agent rows of the F2.11 capability report.
 // The report carries no paths, so the design's Program and "Used by" rows and
 // the path chooser are not drawn; Codex is still given through AGENTPLANE_CODEX_BIN.
 
 const ORDER = ['codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode']
-const PILL: Record<string, string> = { available: 'ok', detected_no_adapter: 'bl', not_configured: 'wn', missing: 'nt', unsupported_platform: 'nt', unsupported_version: 'wn', error: 'bad' }
+// The tone comes from `rowTone`, the mapping Welcome uses too (F2.5f, D1).
+const PILL: Record<RowTone, string> = { ok: 'ok', warn: 'wn', off: 'nt', bad: 'bad' }
 
 /** Agent rows only (adapters and CLIs), known agents in the design's order, unknown ones after them as received. */
 export function agentRows(report: CapabilityReport): CapabilityTool[] {
@@ -79,7 +79,7 @@ function AgentCard({ tool, checkAllId, checkedAt, busy, onCheck }: { tool: Capab
     <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${tool.id}`} data-status={tool.status}>
       <div className="st-agent-head">
         <b id={headId}>{word(t, r.name)}</b>
-        <span className={`st-pl ${r.known ? (PILL[tool.status] ?? 'nt') : 'nt'}`}>
+        <span className={`st-pl ${r.known ? PILL[rowTone(tool)] : 'nt'}`}>
           <span aria-hidden="true">{r.glyph}</span>
           {word(t, r.status)}
         </span>
