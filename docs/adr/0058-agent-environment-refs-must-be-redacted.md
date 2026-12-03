@@ -33,6 +33,8 @@ depends on remembering a flag is not a default.
    unregistered-adapter remedy is reported.
 5. `serve` runs no Agent adapter (ADR-0019, the `serveRemedy` text), so it has nothing to check. When an
    adapter is added to `serve` (F2.14), the same rule must hold there; F2.14 owns that.
+   *Amended by ADR-0060 (proposed, 2026-12-03):* `serve` registers adapters named by `--adapter`, and `POST /runs` applies this
+   rule (422 with the sorted missing names, no run created); `serve` also redacts a fixed per-adapter list of provider variable names.
 
 ## Alternatives considered
 

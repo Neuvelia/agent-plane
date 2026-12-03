@@ -25,6 +25,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | #202 (plan step 9) | Template rules S3/S7 admit the Claude Code adapter; `fix-issue-claude` template | [ADR-0052](../../adr/0052-template-rules-admit-claude-code.md) (accepted 2026-11-29) |
 | Q17 (#184, #185, #189) | Requested permissions UI, JSON field selection, Shell isolation (specs only) | [ADR-0039](../../adr/0039-requested-permissions-in-desktop.md), [ADR-0040](../../adr/0040-json-field-selection-in-bindings.md), [ADR-0041](../../adr/0041-shell-node-workspace-isolation.md) (proposed) |
 | F2.5c | Desktop light theme, theme and language preferences, profile menu (widens the non-goals of F2.5a and F2.5b) | [ADR-0047](../../adr/0047-desktop-light-theme-and-profile-menu.md) (accepted 2026-11-27) |
+| #283 (F2.14) | `serve` runs Agent nodes with adapters configured at sidecar start; provider-key redaction and the ADR-0058 rule in `serve`; Detect at Start; cross-run workspace guard; cancel route | [ADR-0060](../../adr/0060-serve-runs-start-configured-agent-adapters.md) (proposed 2026-12-03; owner decisions D1-D5 = A) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

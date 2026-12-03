@@ -132,3 +132,12 @@ values, paths or secrets. A client that does not know the fields ignores them; a
 **Compatibility.** No event schema, route, auth, CORS, bridge or store change; stored runs gain the fields because
 the summary is computed on read. Validation is the F2.7 acceptance criterion on `summarizeGraph` (`go test
 ./internal/api/...`) plus the older-engine parse test in the renderer.
+
+## Amendment (proposed, 2026-12-03): `serve` may register Agent adapters
+
+**Status:** proposed with [ADR-0060](0060-serve-runs-start-configured-agent-adapters.md).
+
+`serve` is no longer adapter-free by definition: it registers the Agent adapters named at process start by `--adapter`
+(F2.14), with the same table and guards as `agentplane run`, and never from an API request. The UI still observes and steers
+only. This section changes nothing else here; the limitation "`serve` has no `--redact-env`" above is out of date (the flag
+exists, ADR-0023) and ADR-0060 applies it to Agent environment variables.

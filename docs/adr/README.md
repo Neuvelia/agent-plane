@@ -104,3 +104,5 @@ F1.2e: [ADR-0055 - Grok Build adapter: process permissions and evidence](0055-gr
 F1.2f: [ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence](0056-copilot-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #265; protocol pending spike).
 
 F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-opencode-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #266; protocol pending spike).
+
+F2.14: [ADR-0060 - `serve` runs Agent nodes with adapters configured at sidecar start](0060-serve-runs-start-configured-agent-adapters.md) (proposed 2026-12-03; owner decisions D1-D5 = A on #283; amends ADR-0019, ADR-0025 and ADR-0058 section 5).

@@ -789,6 +789,8 @@ features:
       - text: "Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace."
         issue: 188
         deferred_to: F2.13
+      - text: "The agent starter's hand-filled workspace is removed by F2.14d (after F2.13); the AGENTPLANE_CODEX_BIN dependency is removed by F2.14b (the variable then feeds detection only)."
+        deferred_to: F2.14
       - text: "Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie."
         deferred_to: F2.15
     tasks: [188, 85]
@@ -2837,7 +2839,7 @@ features:
     decisions: []
     divergences: []
     tasks: [188]
-    note: "Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca."
+    note: "Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca. Missing before F2.14d can start (docs/features/F2.14-agent-nodes-in-desktop.md): an issue, a spec and acceptance criteria; a repository list held in Electron main (ids and labels only to the renderer); adding a folder through a native dialog; a read-only engine check that the folder is a Git repository (internal/gitstate); a repository grant the engine resolves; a decided way to put the chosen repository into an Agent node workspace (recommendation: fill the template placeholder at Create from template (F2.12), engine-side from the grant, so the contract stays in the graph file); the project-folder listing of #212; an ADR if it adds routes."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
@@ -2845,12 +2847,187 @@ features:
     priority: P1
     status: deferred
     owner_package: ui
-    depends_on: ["F2.11", "F2.13", "F1.2"]
-    out_of_scope: []
-    decisions: []
+    spec: docs/features/F2.14-agent-nodes-in-desktop.md
+    depends_on: ["F2.11", "F1.2", "F3.4"]
+    acceptance:
+      - id: F2.14-AC1
+        text: "Settings -> Agents lets the user set (from a native dialog), change and clear an absolute binary path per adapter, enable it for runs and (OpenCode) set the model; the capability row shows the adapter's own Detect result after a refresh; no bridge call accepts a path string."
+        status: open
+        note: "Slice F2.14b."
+      - id: F2.14-AC2
+        text: "A graph with an Agent node started from New run executes through serve with that adapter; its events, Agent output and node_evidence match a CLI run of the same graph (same event types, no schema bump)."
+        status: open
+        note: "Slices F2.14a (Go, fake CLI) and F2.14c (desktop)."
+      - id: F2.14-AC3
+        text: "An adapter that is not configured, not enabled or whose Detect fails blocks the run before it starts, with the adapter's remedy text; no run directory, event or partial run exists."
+        status: open
+        note: "Slices F2.14a (API) and F2.14c (UI)."
+      - id: F2.14-AC4
+        text: "A set environment_refs name that is not redacted refuses POST /runs (422, sorted names, never a value); provider keys named in environment_refs reach only that node and are redacted in every event, store record and UI surface (ADR-0058 holds for serve); the UI shows set/unset per name, never values."
+        status: open
+        note: "Slices F2.14a (API) and F2.14b (UI)."
+      - id: F2.14-AC5
+        text: "Cancelling an Agent run ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
+        status: open
+        note: "Slices F2.14a (API and runtime) and F2.14c (UI). The API has no cancel route today; ADR-0060 decision 10 proposes one and needs the owner."
+      - id: F2.14-AC6
+        text: "Run history, trace and evidence of a desktop-started agent run survive an app restart (store-backed, F3.2)."
+        status: open
+        note: "Slice F2.14c."
+      - id: F2.14-AC7
+        text: "AGENTPLANE_CODEX_BIN is no longer required: it remains one release as an input to detection only and never makes Codex run."
+        status: open
+        note: "Slice F2.14b."
+      - id: F2.14-AC8
+        text: "An e2e test against a fake adapter CLI (no real provider) covers configure -> New run summary with explicit Start -> observe -> cancel."
+        status: open
+        note: "Slice F2.14c."
+      - id: F2.14-AC9
+        text: "The starter agent template runs from the desktop without a hand-filled workspace."
+        status: open
+        note: "Slice F2.14d; waits for F2.13 and an ADR for #210."
+      - id: F2.14-AC10
+        text: "At least one adapter's real-CLI smoke (its AC10) passes through the desktop path, recorded as that adapter's AC10 evidence."
+        status: open
+        note: "Slice F2.14c. F2.14 may be marked done only after it. The real-CLI behaviour of the six CLI adapters is unverified."
+    out_of_scope:
+      - "Cloud or remote runners, agent marketplaces."
+      - "Usage and cost (F3.10), budgets (F5.11), a policy language beyond what D2 needs (F3.9)."
+      - "Windows (F3.4a)."
+      - "Real-CLI smoke tests of the adapters apart from the one F2.14-AC10 needs (their own AC10s)."
+      - "An OS keychain or a key field stored by the app."
+      - "A New-run folder picker and a run-level workspace override in POST /runs (D4)."
+      - "API routes that read or write adapter configuration."
+    decisions: ["ADR-0060"]
     divergences: []
-    tasks: [188]
-    note: "Usuwa AGENTPLANE_CODEX_BIN i ręczny workspace; bez speca."
+    tasks: [283, 188]
+    note: "Spec written 2026-12-03; owner decisions D1-D5 = A recorded (issue #283). Stays kind future and status deferred until ADR-0060 (proposed) is accepted. Open owner questions in ADR-0060: O1 (refuse graph_path once an adapter is registered) and decision 10 (cancel route). Slices F2.14a to F2.14d."
+  - id: F2.14a
+    name: "serve runs configured Agent adapters"
+    kind: derived
+    parent: F2.14
+    phase: null
+    priority: P1
+    status: not_started
+    owner_package: adapters
+    depends_on: ["F1.2", "F3.4"]
+    acceptance:
+      - id: F2.14a-AC1
+        text: "serve --adapter <id> --<id>-bin ABSOLUTE_PATH (and --opencode-model) registers the adapter from the same table, guards and validation as run; --<id>-bin without --adapter stays detection only; no API route changes the adapter set."
+        status: open
+      - id: F2.14a-AC2
+        text: "An Agent graph served with a fake CLI produces the same event types, Agent output and node_evidence as the CLI run of the same graph."
+        status: open
+        note: "Proves F2.14-AC2 (Go)."
+      - id: F2.14a-AC3
+        text: "POST /runs refuses with 422 and the adapter's remedy, with no run directory and no event, when a referenced adapter is not registered or its Detect fails; Detect runs once per request for each referenced adapter, concurrently, without a cache."
+        status: open
+        note: "Proves F2.14-AC3 (API)."
+      - id: F2.14a-AC4
+        text: "Each adapter row has a providerEnv list; set names of registered adapters are redacted; POST /runs refuses with 422 and the sorted missing names (never a value) when a set environment_refs name is not redacted."
+        status: open
+        note: "Proves F2.14-AC4 (API)."
+      - id: F2.14a-AC5
+        text: "Cancelling a served Agent run ends its process tree within the bounded shutdown (via the cancel route if ADR-0060 decision 10 is confirmed)."
+        status: open
+        note: "Proves F2.14-AC5 (API and runtime)."
+      - id: F2.14a-AC6
+        text: "POST /runs refuses with 409 while another active run has a shared-mode Agent node on the same workspace; isolation: worktree does not conflict."
+        status: open
+    out_of_scope:
+      - "Anything in desktop/ (nothing in the desktop passes --adapter yet)."
+    decisions: ["ADR-0060"]
+    divergences: []
+    tasks: [283]
+    note: "Safe to start first once ADR-0060 is accepted. Go only; fake CLI."
+  - id: F2.14b
+    name: "Settings -> Agents path chooser"
+    kind: derived
+    parent: F2.14
+    phase: null
+    priority: P1
+    status: not_started
+    owner_package: ui
+    depends_on: ["F2.14a", "F2.11"]
+    acceptance:
+      - id: F2.14b-AC1
+        text: "agents.json in Electron main (mode 0600, validated as strictly as recording.json) holds per adapter a path, an enabled flag and the OpenCode model; the path comes only from a native dialog; no bridge call accepts a path string."
+        status: open
+        note: "Proves F2.14-AC1."
+      - id: F2.14b-AC2
+        text: "Main starts the sidecar with --adapter and --<id>-bin for enabled adapters and --<id>-bin alone for configured but disabled ones; the capability row shows each adapter's Detect result after a refresh; on Windows the row says agents run on macOS and Linux only."
+        status: open
+        note: "Proves F2.14-AC1."
+      - id: F2.14b-AC3
+        text: "The redacted-variables list (promoted from the Record run values names) and each adapter's providerEnv show set or unset per name, never a value; no login shell is spawned."
+        status: open
+        note: "Proves F2.14-AC4 (UI)."
+      - id: F2.14b-AC4
+        text: "A changed adapter or key applies at the next sidecar start; the UI says a restart is needed and refuses it while a run is active."
+        status: open
+      - id: F2.14b-AC5
+        text: "AGENTPLANE_CODEX_BIN feeds detection only and never makes Codex run; a stored path wins over it."
+        status: open
+        note: "Proves F2.14-AC7."
+    out_of_scope:
+      - "The New run summary and Start (F2.14c)."
+    decisions: ["ADR-0060"]
+    divergences: []
+    tasks: [283]
+  - id: F2.14c
+    name: "New run summary, confirmation and the desktop path"
+    kind: derived
+    parent: F2.14
+    phase: null
+    priority: P1
+    status: not_started
+    owner_package: ui
+    depends_on: ["F2.14a", "F2.14b"]
+    acceptance:
+      - id: F2.14c-AC1
+        text: "New run shows, per Agent node, the adapter and version (from Detect), workspace and isolation, allowed_paths, environment names with set/redacted status and an unverified badge while that adapter's AC10 is open (derived from registry data); an explicit Start is required."
+        status: open
+        note: "Part of F2.14-AC8."
+      - id: F2.14c-AC2
+        text: "A 422 or 409 refusal of POST /runs is shown with its remedy and creates no run; the UI can cancel a run and never retries, schedules or decides state."
+        status: open
+        note: "Proves F2.14-AC3 (UI) and F2.14-AC5 (UI)."
+      - id: F2.14c-AC3
+        text: "A desktop-started Agent run is the same object as a CLI run and its history, trace and evidence survive an app restart."
+        status: open
+        note: "Proves F2.14-AC2 (desktop) and F2.14-AC6."
+      - id: F2.14c-AC4
+        text: "An e2e test against a fake CLI covers configure -> New run summary -> Start -> observe -> cancel."
+        status: open
+        note: "Proves F2.14-AC8."
+      - id: F2.14c-AC5
+        text: "One adapter's real-CLI smoke passes through the desktop path and is recorded as that adapter's AC10 evidence."
+        status: open
+        note: "Proves F2.14-AC10. No adapter is ever enabled by default."
+    out_of_scope:
+      - "The workspace from the repository list (F2.14d)."
+    decisions: ["ADR-0060"]
+    divergences: []
+    tasks: [283]
+  - id: F2.14d
+    name: "Workspace from the repository list and per-run isolation"
+    kind: derived
+    parent: F2.14
+    phase: null
+    priority: P1
+    status: not_started
+    owner_package: ui
+    depends_on: ["F2.14c", "F2.13"]
+    acceptance:
+      - id: F2.14d-AC1
+        text: "The starter agent template runs from the desktop without a hand-filled workspace."
+        status: open
+        note: "Proves F2.14-AC9."
+    out_of_scope: []
+    decisions: ["ADR-0060"]
+    divergences: []
+    tasks: [283, 210]
+    note: "Waits for F2.13 (spec and implementation: today a placeholder) and an ADR for #210. Recommendation: fill the template placeholder at Create from template (F2.12), engine-side from a repository grant."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future

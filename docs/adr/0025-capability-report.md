@@ -177,3 +177,12 @@ stat-only `PATH` lookup as decision 4a; found is `available` with no version, ot
 ever executed, no daemon is contacted and no path is reported. Docker is informational and optional; nothing
 runs in it (target F3.12). No new status or reason code is introduced, so clients that know version 1 already
 render the rows. See F2.11 requirements 4b and 4c.
+
+## Amendment (proposed, 2026-12-03): `--<id>-bin` and `--adapter` in `serve`
+
+**Status:** proposed with [ADR-0060](0060-serve-runs-start-configured-agent-adapters.md).
+
+Decision 4 and the statement "agent execution in `serve` is unchanged" hold only for an adapter that `--adapter` does not name.
+`serve --adapter <id> --<id>-bin ABSOLUTE_PATH` registers the adapter for execution (F2.14). `--<id>-bin` without `--adapter` stays
+detection only, so the capability report and its routes are unchanged. `AGENTPLANE_CODEX_BIN` stays an input to detection
+only; it never makes Codex run. The report still carries no path and no value.
