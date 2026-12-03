@@ -16,7 +16,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
 | Runs list and approvals screens | `views.tsx`, `NodePanel.tsx` (approval box) |
-| Run inspector, revised (F2.5g, ADR-0051): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx`, `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
+| Run inspector, revised (F2.5g, ADR-0066): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx`, `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
 | New run with preflight (F2.5e): view, state, pure preflight model | `NewRun.tsx`, `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |

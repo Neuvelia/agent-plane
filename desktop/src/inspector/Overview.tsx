@@ -13,7 +13,7 @@ import { Card, HelpTip, SegmentedControl } from '../ui/primitives'
 
 // "Graph, timeline and events": the run overview of F2.5/F2.6 (figures,
 // critical path, what failed, live graph with YAML, node timeline, event log),
-// one entry below the revised inspector's timeline (ADR-0051). Behaviour is
+// one entry below the revised inspector's timeline (ADR-0066). Behaviour is
 // unchanged; only where it lives moved.
 
 export type GraphView = 'map' | 'yaml' | 'split'

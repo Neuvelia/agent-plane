@@ -2,7 +2,7 @@ import type { MessageKey } from '../i18n'
 import { displayStatus, nodeView, type Attempt, type NodeStatus, type NodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
 
-// The revised run inspector (F2.5g, ADR-0051) tells a run as a story: a verdict,
+// The revised run inspector (F2.5g, ADR-0066) tells a run as a story: a verdict,
 // one timeline of steps with loop attempts nested, and the selected moment.
 // Everything here is a pure function of the reduced events and the graph
 // summary; nothing decides run state and nothing parses incidental text.

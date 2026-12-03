@@ -1,7 +1,9 @@
 # F1.8 example: one Agent unit whose actual Git-observed changes must stay in scope.
 # Replace the quoted __WORKSPACE__ placeholders with the absolute root of a
 # disposable committed Git repository, then run with
-#   agentplane run docs/examples/changed-files-scope.yaml --adapter codex --codex-bin ABSOLUTE_PATH
+#   agentplane run docs/examples/changed-files-scope.yaml --adapter codex --codex-bin ABSOLUTE_PATH \
+#     --redact-env HOME --redact-env PATH
+# (run requires --redact-env for every set environment_refs name, ADR-0058).
 #
 # `mode: deny` makes an out-of-scope change red and feeds the existing bounded
 # correction loop; `mode: warn` keeps the result green but records the violation.
