@@ -92,7 +92,7 @@ Dashboard with the Inbox triage queue: approvals, stopped and running runs besid
 selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
 profile menu at the foot of the sidebar, a System/Light/Dark theme with light
 values for every colour token, and the Keyboard shortcuts and About windows. F2.1b (ADR-0050, presentation only) adds the graph editor v2 layout:
-step cards, graph and step menus, a tool dock and a problems drawer. F2.5g (ADR-0066, presentation
+step cards, graph and step menus, a tool dock and a problems drawer. F2.5g (ADR-0072, presentation
 only) revises the run inspector: a verdict, one "What happened" timeline with attempts nested and the
 selected attempt told as changed, checked, told; it reduces `attempt_diff` (schema 12) in the desktop,
 and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run is drawn disabled (no route). Slice E6 of F2.3 adds

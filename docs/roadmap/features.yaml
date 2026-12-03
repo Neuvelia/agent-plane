@@ -2777,7 +2777,7 @@ features:
       - "Cancelling a run (Stop run is drawn disabled with Soon; no cancel route)."
       - "Re-running with the same file and inputs in one click (the run holds no file grant)."
       - "Parsing test names or counts from check output."
-    decisions: ["ADR-0066", "ADR-0026"]
+    decisions: ["ADR-0072", "ADR-0026"]
     divergences: []
     tasks: []
     note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."

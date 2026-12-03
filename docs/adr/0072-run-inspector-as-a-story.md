@@ -1,4 +1,4 @@
-# ADR-0066 - Run inspector, revised: the run told as a story
+# ADR-0072 - Run inspector, revised: the run told as a story
 
 **Status:** proposed
 **Date:** 2026-11-29

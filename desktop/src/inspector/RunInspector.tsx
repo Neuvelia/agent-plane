@@ -12,7 +12,7 @@ import { RunOverview } from './Overview'
 import { Timeline } from './Timeline'
 import './inspector.css'
 
-// Run inspector, revised (F2.5g, ADR-0066): the run told as a story. Verdict
+// Run inspector, revised (F2.5g, ADR-0072): the run told as a story. Verdict
 // and next action first, one timeline of what happened with attempts nested,
 // then the selected moment in the order it happened. Run state comes only from
 // the reduced events (useRunStream); selection and tabs are view state.
