@@ -344,3 +344,37 @@ func TestServeEditsAndSavesAGraphThroughGrants(t *testing.T) {
 		t.Errorf("the run executed %q, not the saved file", got)
 	}
 }
+
+// Stopping the server cancels its runs with the typed cause "interrupt", so the
+// stored run_finished carries that reason rather than a bare cancel (F3.4
+// task 2, ADR-0028).
+func TestServeStopCancelsRunsWithTheInterruptCause(t *testing.T) {
+	requireDemoTools(t)
+	s := startServe(t)
+	graphPath, _ := filepath.Abs(filepath.Join("..", "..", ".agents", "graphs", "demo-vertical.yaml"))
+	_, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(graphPath)+`}`)
+	var started struct {
+		RunID string `json:"run_id"`
+	}
+	json.Unmarshal([]byte(body), &started)
+	waitForApproval(t, s.hub)
+	s.closeStdin()
+	select {
+	case <-s.exit:
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not exit")
+	}
+	log, err := os.ReadFile(filepath.Join(s.dir, started.RunID, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := ""
+	for _, line := range strings.Split(string(log), "\n") {
+		if strings.Contains(line, `"type":"run_finished"`) {
+			finished = line
+		}
+	}
+	if !strings.Contains(finished, `"reason":"interrupt"`) {
+		t.Fatalf("run_finished must carry reason interrupt: %q", finished)
+	}
+}

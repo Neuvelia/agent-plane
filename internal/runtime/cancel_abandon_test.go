@@ -8,6 +8,7 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/proctree"
 )
 
 // An executor that ignores a typed run cancel cause other than a timeout cannot
@@ -131,5 +132,21 @@ func TestBareContextCancelIsNotAbandoned(t *testing.T) {
 	}
 	if n := nodeResult(t, result, "slow"); n.State != run.NodeCancelled {
 		t.Fatalf("node = %+v", n)
+	}
+}
+
+// The abandon bound follows the grace: the process tree gets its SIGTERM grace
+// and the forced kill before the executor is given up on (ADR-0028).
+func TestAbandonBoundForIsGracePlusTwoSeconds(t *testing.T) {
+	for _, grace := range []time.Duration{time.Second, 5 * time.Second, 90 * time.Second} {
+		if got, want := AbandonBoundFor(grace), grace+2*time.Second; got != want {
+			t.Errorf("AbandonBoundFor(%s) = %s, want %s", grace, got, want)
+		}
+	}
+	if got := AbandonBoundFor(0); got != defaultAbandonBound {
+		t.Errorf("AbandonBoundFor(0) = %s, want the default %s", got, defaultAbandonBound)
+	}
+	if defaultAbandonBound != proctree.DefaultGrace+2*time.Second {
+		t.Errorf("default abandon bound = %s", defaultAbandonBound)
 	}
 }

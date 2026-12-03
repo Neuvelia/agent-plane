@@ -9,6 +9,7 @@ import (
 	"agentplane/internal/adapter/system"
 	"agentplane/internal/adapter/yamlgraph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
 	"agentplane/internal/testenv"
@@ -23,7 +24,7 @@ func failedSecretEchoRun(t *testing.T) run.Result {
 	node := "  a:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'echo \"$T\"; echo \"$T\" >&2; exit 3'], secret_env: {T: tok}}\n"
 	def := parseGraphText(t, secretGraphText(node))
 	options := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, SecretResolver: secretResolver()}
-	result, err := runtime.Run(context.Background(), def, nil, selectExecutor(def, installedAdapters().cliRemedy), options)
+	result, err := runtime.Run(context.Background(), def, nil, selectExecutor(def, installedAdapters().cliRemedy, proctree.Policy{}), options)
 	if err != nil || result.State != run.RunFailed || result.Failure == nil {
 		t.Fatalf("run = %v %v", result.State, err)
 	}

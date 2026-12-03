@@ -5,6 +5,7 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
 )
@@ -15,12 +16,13 @@ const shellNodeType = "shell"
 // selectExecutor chooses the executor for a graph without an Agent adapter:
 // the bare Shell executor for plain Shell graphs, so their output rules stay
 // exactly as they were, and the composed node executor for everything else.
-// run and serve share it so both entry points deliver secrets alike.
-func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string) runtime.Executor {
+// run and serve share it so both entry points deliver secrets alike. Every
+// process tree an executor owns is stopped by policy.
+func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string, policy proctree.Policy) runtime.Executor {
 	if needsNodeExecutor(def) {
-		return nodeExecutor{agents: agent.Executor{Remedy: remedy}}
+		return nodeExecutor{agents: agent.Executor{Remedy: remedy}, policy: policy}
 	}
-	return shell.Executor{}
+	return shell.Executor{Policy: policy}
 }
 
 // needsNodeExecutor reports whether the graph needs the composed executor: a
