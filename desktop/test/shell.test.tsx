@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '../src/i18n/context'
-import { GlobalBar, PROFILE_INITIALS, Sidebar, type NavEntry } from '../src/ui/shell'
+import { GlobalBar, Sidebar, type NavEntry } from '../src/ui/shell'
 
 const active: NavEntry[] = [{ id: 'runs', icon: 'runs', label: 'nav.runs', active: true, onSelect: () => undefined }, { id: 'approvals', icon: 'approvals', label: 'nav.approvals', badge: 2, onSelect: () => undefined }]
 const primary: NavEntry = { id: 'new', icon: 'new', label: 'nav.new', onSelect: () => undefined }
@@ -52,10 +52,9 @@ describe('Sidebar deferred entries', () => {
     expect(html('en')).toMatch(/id="side-later">Later</)
     expect(html('pl')).toMatch(/id="side-later">Później</)
   })
-  it('shows the hard-coded profile initials with an accessible name in the footer', () => {
-    expect(PROFILE_INITIALS).toBe('KW')
-    expect(html('en')).toMatch(/role="img" aria-label="Profile: KW"[^>]*>KW</)
-    expect(html('pl')).toContain('aria-label="Profil: KW"')
+  it('shows the neutral local user with a person icon and an accessible name in the footer when no name is set [F2.5h-AC3]', () => {
+    expect(html('en')).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profile: <\/span>Local user/)
+    expect(html('pl')).toContain('<span class="sr-only">Profil: </span>Użytkownik lokalny')
   })
   it('keeps Settings an enabled, real button', () => {
     expect(html('en')).toMatch(/<button[^>]*data-testid="nav-settings"/)

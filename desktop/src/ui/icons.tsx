@@ -50,6 +50,13 @@ const STROKED = {
       <circle cx="9" cy="17" r="2.2" />
     </>
   ),
+  // A generic person (F2.5h): the avatar of a profile with no name.
+  person: (
+    <>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 20c.6-3.6 3.3-5.5 7-5.5s6.4 1.9 7 5.5" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof FILLED | keyof typeof STROKED

@@ -71,6 +71,12 @@ export const ProfileMenuLanguage: S = { render: () => <WithProfile initial="lang
 export const ProfileMenuAppearance: S = { render: () => <WithProfile initial="appearance" /> }
 export const ProfileMenuAppearanceLight: S = { parameters: { theme: 'light' }, render: () => <WithProfile initial="appearance" /> }
 export const ProfileMenuOpenLight: S = { parameters: { theme: 'light' }, render: () => <WithProfile initial="open" /> }
+// F2.5h: the stories above have no name set (the neutral "Local user" with a person icon); these pin one.
+// The long name is cut at 40 characters and ellipsised in the row and the header.
+export const ProfileRowNamed: S = { parameters: { profileName: 'Ada Lovelace' }, render: () => <WithProfile initial="closed" /> }
+export const ProfileMenuNamed: S = { parameters: { profileName: 'Ada Lovelace' }, render: () => <WithProfile initial="open" /> }
+export const ProfileMenuNamedLight: S = { parameters: { theme: 'light', profileName: 'Zoë Żółć' }, render: () => <WithProfile initial="open" /> }
+export const ProfileMenuLongName: S = { parameters: { profileName: 'Maximilian-Alexander Featherstonehaugh the Third of Many' }, render: () => <WithProfile initial="open" /> }
 
 const about: BridgeData = { runs: [], capabilities: { report: allAvailable } }
 export const KeyboardShortcuts: S = { render: () => <ShortcutsDialog onClose={noop} /> }

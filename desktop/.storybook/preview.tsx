@@ -1,6 +1,7 @@
 import type { Preview } from '@storybook/react-vite'
 import { useEffect } from 'react'
 import { I18nProvider } from '../src/i18n/context'
+import { ProfileNameProvider } from '../src/profileName'
 import { createBridge, type BridgeData } from '../src/storybook/bridge'
 import { ThemeProvider } from '../src/theme'
 import '../src/styles.css'
@@ -46,10 +47,13 @@ const preview: Preview = {
         <I18nProvider locale={locale}>
           {/* Keyed by theme: a toolbar change starts the provider from that choice. */}
           <ThemeProvider key={theme} initialChoice={theme}>
-            {/* A full-bleed screen (the graph editor) fills the window, as it does in the app. */}
-            <div style={ctx.parameters.bleed ? { height: '100vh', display: 'flex', background: 'var(--bg)' } : { minHeight: '100vh', background: 'var(--bg)', padding: 8 }}>
-              <Story />
-            </div>
+            {/* Every story starts from the name it pins (F2.5h `profileName`), never from storage; unset by default. */}
+            <ProfileNameProvider key={String(ctx.id)} initialName={(ctx.parameters.profileName as string | undefined) ?? ''}>
+              {/* A full-bleed screen (the graph editor) fills the window, as it does in the app. */}
+              <div style={ctx.parameters.bleed ? { height: '100vh', display: 'flex', background: 'var(--bg)' } : { minHeight: '100vh', background: 'var(--bg)', padding: 8 }}>
+                <Story />
+              </div>
+            </ProfileNameProvider>
           </ThemeProvider>
         </I18nProvider>
       )

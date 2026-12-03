@@ -2608,7 +2608,7 @@ features:
       - "Run-store path in About (the renderer never receives paths)."
     decisions: ["ADR-0047"]
     divergences: []
-    tasks: [219, 221]
+    tasks: [221]
     note: "Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon."
   - id: F2.5d
     name: "Command palette and global shortcuts (desktop)"
@@ -2723,6 +2723,60 @@ features:
     divergences: []
     tasks: [220, 238, 239, 240, 241]
     note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
+  - id: F2.5h
+    name: "Local profile name (desktop)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5h-profile-name.md
+    depends_on: ["F2.5a", "F2.5c", "F2.5f", "F2.11"]
+    acceptance:
+      - id: F2.5h-AC1
+        text: "No hard-coded personal name or initials remain in the renderer."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC1"
+      - id: F2.5h-AC2
+        text: "A name entered on the welcome screen shows in the sidebar row and the menu header at once and is still there after a reload."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC2"
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC2"
+      - id: F2.5h-AC3
+        text: "Without a name, EN and PL show the neutral Local user / Użytkownik lokalny with a person icon instead of initials."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC3"
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC3"
+          - "desktop/test/shell.test.tsx::F2.5h-AC3"
+      - id: F2.5h-AC4
+        text: "The name is trimmed, collapsed, capped at 40 characters and stripped of control characters; initials come from the first two words."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC4"
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC4"
+      - id: F2.5h-AC5
+        text: "Settings has a text field that edits the name; clearing it returns the fallback."
+        status: met
+        evidence:
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC5"
+      - id: F2.5h-AC6
+        text: "Tests and stories cover named, unnamed and long-name (ellipsis) states; every story passes axe in EN/PL and both themes."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC6"
+          - "desktop/scripts/stories-smoke.cjs"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+    out_of_scope:
+      - "Inline editing in the menu header, avatars or photos, accounts and profile sync."
+      - "Using the name anywhere but the sidebar row and the menu header (run attribution, approval records)."
+    decisions: []
+    divergences: []
+    tasks: [219]
+    note: "Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived

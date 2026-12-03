@@ -930,7 +930,7 @@ async function startDemo(app, page) {
     for (const id of ['projects', 'runners', 'docs']) await page.click(`[data-testid="nav-${id}"]`, { force: true })
     assert.equal(await page.isVisible('[data-testid="inbox"]'), true, 'a disabled entry must not navigate')
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
-    assert.match(await page.textContent('[data-testid="profile"]'), /^KW\s*Kacper\s*Local$/)
+    assert.match(await page.textContent('[data-testid="profile"]'), /^Local user\s*Local$/)
     assert.equal(await page.isVisible('[data-testid="nav-approvals"]'), true)
 
     // roadmap: F2.5c-AC4

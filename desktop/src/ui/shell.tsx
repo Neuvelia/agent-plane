@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n'
 import { Icon, type IconName } from './icons'
+import { AvatarFace, useProfileDisplay } from './profileAvatar'
 
 export interface NavEntry {
   id: string
@@ -53,6 +54,7 @@ export interface SidebarProps {
 /** Sidebar of the Tarmind Dashboard UX canvas (F2.5b): brand, New run, navigation, recent runs, later surfaces, footer with the profile. */
 export function Sidebar({ primary, entries, recent, deferred, footer = [], profile }: SidebarProps) {
   const { t } = useI18n()
+  const me = useProfileDisplay()
   return (
     <nav className="side" aria-label={t('nav.main')}>
       {/* Brand: right-aligned. On macOS the top-left corner belongs to the
@@ -86,10 +88,13 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
         ))}
         {profile ?? (
           <div className="side-me">
-            <span className="avatar" role="img" aria-label={`${t('topbar.profile')}: ${PROFILE_INITIALS}`} data-testid="profile">
-              {PROFILE_INITIALS}
+            <span className="avatar" aria-hidden="true" data-testid="profile">
+              <AvatarFace initials={me.initials} />
             </span>
-            <span className="side-me-name">{t('nav.localProfile')}</span>
+            <span className="side-me-name" title={me.shown} dir="auto">
+              <span className="sr-only">{t('topbar.profile')}: </span>
+              {me.shown}
+            </span>
           </div>
         )}
       </div>
@@ -116,9 +121,6 @@ export function IconRail({ entries }: { entries: NavEntry[] }) {
     </nav>
   )
 }
-
-/** Placeholder identity until accounts exist (F2.5a): initials are hard-coded. */
-export const PROFILE_INITIALS = 'KW'
 
 /** The command palette trigger (F2.5d): its shortcut as written on screen and for assistive technology. */
 export interface SearchTrigger {
