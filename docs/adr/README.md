@@ -26,6 +26,8 @@ F1.7: [ADR-0015 - Static units, Return Envelopes and immutable acceptance](0015-
 
 F1.8: [ADR-0016 - Git-observed changed-files scope checking](0016-changed-files-scope-check.md).
 
+F1.4b: [ADR-0042 - Test command as a loop check](0042-test-command-loop-check.md) (accepted 2026-11-27).
+
 Phase 2 vertical slice (accepted):
 [ADR-0017 - Human node and local approval](0017-human-node-and-local-approval.md),
 [ADR-0018 - Correction loop for Shell producers](0018-shell-node-correction-loop.md),
@@ -52,10 +54,18 @@ F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
 
 F3.4 cancellation and timeouts (proposed):
-[ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md).
+[ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
+amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
+
+Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):
+[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c),
+[ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),
+[ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c).
+
+F2.10: [ADR-0043 - Human reject routing and approval context](0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27).
 
 Release engineering (proposed):
 [ADR-0030 - Distribution channels, desktop shell and release tooling](0030-distribution-and-release-channels.md),
@@ -71,5 +81,33 @@ Roadmap decisions from the 2026-11-25 audit (accepted 2026-11-26; index in
 [ADR-0037 - Direction: a test command as a loop check](0037-test-command-check-direction.md),
 [ADR-0038 - Roadmap tracking harness](0038-roadmap-tracking-harness.md).
 
+Follow-ups to the audit (accepted 2026-11-27, implemented; ADR-0042 is listed above):
+[ADR-0044 - Event schema 15: run provenance, test_command checks and abandoned executors](0044-event-schema-15-run-context.md) (F2.9, F3.6, F1.4b, F3.4),
+[ADR-0045 - Bounded Shell capture and complete declared outputs](0045-shell-declared-output-completeness.md) (F0.5, amends ADR-0005).
+
+Desktop presentation:
+[ADR-0046 - The Inbox triage queue replaces the Dashboard](0046-inbox-replaces-dashboard.md) (F2.5b),
+[ADR-0047 - Desktop light theme and profile menu](0047-desktop-light-theme-and-profile-menu.md) (F2.5c),
+[ADR-0048 - Welcome and setup as a four-step setup](0048-four-step-setup.md) (F2.11, F2.12; proposed 2026-11-27),
+[ADR-0049 - New run with a live preflight](0049-new-run-with-preflight.md) (F2.5e),
+[ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27).
+
+F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike),
+[ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29),
+[ADR-0058 - Agent environment_refs must be redacted](0058-agent-environment-refs-must-be-redacted.md) (F1.2b; accepted 2026-11-30 by the owner).
+
+F1.2d: [ADR-0053 - Cursor CLI adapter: process permissions and evidence](0053-cursor-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: the owner accepted D1-D5 = A on #263; protocol details pending spike).
+
+F1.2c: [ADR-0054 - Gemini CLI adapter: process permissions and evidence](0054-gemini-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D5 = A on #262; protocol pending spike).
+
+F1.2e: [ADR-0055 - Grok Build adapter: process permissions and evidence](0055-grok-build-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #264; protocol pending spike).
+F1.2f: [ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence](0056-copilot-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #265; protocol pending spike).
+
+F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-opencode-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #266; protocol pending spike).
+
+F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository set](0063-main-process-repository-routes.md) (accepted 2026-12-03 by the owner, #286 decision 1=A; builds on ADR-0019 and ADR-0021 without amending them).
+F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
+[ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
+
 Development tooling (proposed):
-[ADR-0039 - ReviewWarrior sends pull request content to the Anthropic API](0039-review-warrior-sends-pull-request-content-to-anthropic.md).
+[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).

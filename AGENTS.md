@@ -31,7 +31,32 @@ open acceptance gaps listed in `docs/roadmap/audit/AUDIT-2026-11-25.md`.
 
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
-Git-derived evidence and a verified real CLI smoke. F1.3 adds bounded normalized
+Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
+Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
+against a fake CLI only; the spike and real smoke are NOT RUN
+(`docs/validation/F1.2b-claude-code-spike.md`,
+`docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
+adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2d-cursor-cli-spike.md`,
+`docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
+adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
+state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2c-gemini-cli-spike.md`,
+`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
+adapter (ADR-0055, accepted; file tools only, sandbox
+workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
+and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
+`docs/validation/F1.2e-grok-build-smoke.md`).
+F1.2f adds an installed GitHub
+Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
+token auth) in the same state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2f-copilot-cli-spike.md`,
+`docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
+adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
+private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
+fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
+`docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded
@@ -62,7 +87,12 @@ F2.5 adds the loopback `serve` API plus the `desktop/` Electron shell
 (ADR-0019). The desktop UI observes and steers runs through that API; it never
 schedules, retries or decides state. F2.5a (presentation only) put the
 desktop UI on the Tarmind design system with PL/EN localisation and a dev-only
-Storybook; the API and event contracts are unchanged. Slice E6 of F2.3 adds
+Storybook; the API and event contracts are unchanged. F2.5b (ADR-0046, presentation only) replaces the
+Dashboard with the Inbox triage queue: approvals, stopped and running runs beside the
+selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
+profile menu at the foot of the sidebar, a System/Light/Dark theme with light
+values for every colour token, and the Keyboard shortcuts and About windows. F2.1b (ADR-0050, presentation only) adds the graph editor v2 layout:
+step cards, graph and step menus, a tool dock and a problems drawer. Slice E6 of F2.3 adds
 opt-in, bounded and redacted `value_recorded` events (event schema 10,
 ADR-0023 accepted, `--record-values`) and a desktop Settings switch that
 starts the sidecar with it; the E5b.1 values reducer and run picker and the E5b.2 edge inspector (the recorded value of a selected edge or graph input binding, shown as text only) are implemented in the renderer. The graph
@@ -300,6 +330,24 @@ describes the workflow. For every feature, fix or docs change:
 - Reference the feature ID in commits and pull requests (`[F1.7] ...`).
 - Reusable prompts for planning, implementation, fixes, docs, reviews, new specs and
   re-audits live in `prompts/` (`prompts/README.md`).
+
+Issues and labels (`docs/roadmap/issue-triage.md`):
+
+- Every issue you open gets exactly one class label: `claude-ready` when all seven
+  conditions of the triage rule hold (one feature, unambiguous outcome, no ADR,
+  deterministic proof, runs in an agent container, no trust boundary, one PR),
+  otherwise `needs-owner`. When in doubt, `needs-owner`.
+- `needs_decision`, `epic`, `spike` and `feature` are always `needs-owner`; the
+  `issue-labels` workflow enforces that and the `triage` label.
+- Put the feature ID in the title (`[F2.5b] ...`). A `claude-ready` body states the
+  expected outcome and how to verify it; a `needs-owner` body ends with an
+  `## Owner decisions` section: one numbered decision per block, one checkbox
+  per option, recommended option first, each option ending with an outcome
+  marker (`→ ready`, `→ ADR`, `→ spec`, `→ split`, `→ blocked`, `→ close`).
+  Never tick Owner decisions checkboxes yourself: the owner's ticks drive the
+  `issue-labels` workflow.
+- Take only `claude-ready` issues on your own. If one turns out to need a
+  decision, stop, comment what is missing and swap the label to `needs-owner`.
 
 Roadmap invariants (roadmap §2), checked in every change and re-audit:
 

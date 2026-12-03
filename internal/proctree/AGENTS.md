@@ -13,9 +13,9 @@ it and reaches Git only through `gitstate.Run`.
 | Start, Wait, idempotent Terminate, the `Prepare` hook | `proctree.go` |
 | `Policy`, `Outcome`, `Method`, `LeakError` | `policy.go` |
 | Unix process group, request, grace, force, verify | `proctree_unix.go` |
-| Exact leaked-member count (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
+| Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
 | Interim Windows stub (direct process only) | `proctree_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go` |
 
 ## Preserve these contracts
 
@@ -33,4 +33,11 @@ it and reaches Git only through `gitstate.Run`.
   the grace. A tree that stays non-empty after SIGKILL and the 1 s verify bound
   yields `*LeakError`. A descendant that left the group (`setsid`) is out of
   scope.
-- Tests synchronize on a readiness line from the child, never on sleeps.
+- A member is alive while any of its threads is not a zombie (ADR-0059):
+  `/proc/<pid>/stat` is the main thread only and reads `Z` after the main thread
+  alone exits. Every doubt (unreadable task list or thread stat) counts as
+  alive; only "every thread is a zombie" or "the process is gone" counts as dead.
+  Without `/proc` the group is never reported empty from process state.
+- Tests synchronize on a readiness line from the child, never on sleeps. The
+  `exit-main-thread` helper must run from `init`, the only Go code guaranteed to
+  run on the main thread.

@@ -221,7 +221,7 @@ that starts with `/review-warrior review` and gives the concrete, checkable reas
 The automated review complements the review session above and the human review
 below; it does not replace them. Setup, the trust boundary and how to change the
 reviewer are in `.github/review-warrior/README.md`; the decision to send pull
-request content to the Anthropic API is ADR-0039.
+request content to the Anthropic API is ADR-0065.
 
 ## Human review
 

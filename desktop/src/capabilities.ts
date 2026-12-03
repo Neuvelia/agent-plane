@@ -68,22 +68,47 @@ export interface RowText {
   still?: MessageKey
 }
 
+// notConfigured and foundOnPath exist only for an adapter whose row is reported
+// without a binary: the engine reports a claude row only when --claude-bin is given.
+type AdapterMeaning = Record<'available' | 'missing' | 'version' | 'platform', MessageKey> & Partial<Record<'notConfigured' | 'foundOnPath', MessageKey>>
+
+// Agent adapters the engine can be composed with; each id needs its cap.meaning.<id>.* copy.
+const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
+  codex: { available: 'cap.meaning.codex.available', notConfigured: 'cap.meaning.codex.notConfigured', foundOnPath: 'cap.meaning.codex.foundOnPath', missing: 'cap.meaning.codex.missing', version: 'cap.meaning.codex.version', platform: 'cap.meaning.codex.platform' },
+  claude: { available: 'cap.meaning.claude.available', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
+  'cursor-agent': { available: 'cap.meaning.cursor-agent.available', notConfigured: 'cap.meaning.cursor-agent.notConfigured', foundOnPath: 'cap.meaning.cursor-agent.foundOnPath', missing: 'cap.meaning.cursor-agent.missing', version: 'cap.meaning.cursor-agent.version', platform: 'cap.meaning.cursor-agent.platform' },
+  gemini: { available: 'cap.meaning.gemini.available', notConfigured: 'cap.meaning.gemini.notConfigured', foundOnPath: 'cap.meaning.gemini.foundOnPath', missing: 'cap.meaning.gemini.missing', version: 'cap.meaning.gemini.version', platform: 'cap.meaning.gemini.platform' },
+  grok: { available: 'cap.meaning.grok.available', notConfigured: 'cap.meaning.grok.notConfigured', foundOnPath: 'cap.meaning.grok.foundOnPath', missing: 'cap.meaning.grok.missing', version: 'cap.meaning.grok.version', platform: 'cap.meaning.grok.platform' },
+  copilot: { available: 'cap.meaning.copilot.available', notConfigured: 'cap.meaning.copilot.notConfigured', foundOnPath: 'cap.meaning.copilot.foundOnPath', missing: 'cap.meaning.copilot.missing', version: 'cap.meaning.copilot.version', platform: 'cap.meaning.copilot.platform' },
+  opencode: { available: 'cap.meaning.opencode.available', notConfigured: 'cap.meaning.opencode.notConfigured', foundOnPath: 'cap.meaning.opencode.foundOnPath', missing: 'cap.meaning.opencode.missing', version: 'cap.meaning.opencode.version', platform: 'cap.meaning.opencode.platform' },
+}
+
 function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey } {
   const s = t.status
-  if (s === 'error') return { meaning: 'cap.meaning.error', still: t.id === 'git' ? 'cap.still.shell' : t.kind === 'agent_cli' ? 'cap.still.cli' : 'cap.still.noDesktopAgents' }
+  if (s === 'error') return { meaning: 'cap.meaning.error', still: t.id === 'git' ? 'cap.still.shell' : t.id === 'shell' ? 'cap.still.noShell' : t.id === 'docker' ? undefined : t.kind === 'agent_cli' ? 'cap.still.cli' : 'cap.still.noDesktopAgents' }
   if (t.id === 'git' && t.kind === 'tool') {
     if (s === 'available') return { meaning: 'cap.meaning.git.available' }
     if (s === 'missing' && t.reason === 'developer_tools_missing') return { meaning: 'cap.meaning.git.devtools', still: 'cap.still.shell' }
     if (s === 'missing') return { meaning: 'cap.meaning.git.missing', still: 'cap.still.shell' }
     if (s === 'unsupported_platform') return { meaning: 'cap.meaning.git.platform', still: 'cap.still.shell' }
   }
-  if (t.id === 'codex' && t.kind === 'agent_adapter') {
-    if (s === 'available') return { meaning: 'cap.meaning.codex.available' }
-    if (s === 'not_configured' && t.reason === 'found_on_path') return { meaning: 'cap.meaning.codex.foundOnPath', still: 'cap.still.noDesktopAgents' }
-    if (s === 'not_configured') return { meaning: 'cap.meaning.codex.notConfigured', still: 'cap.still.noDesktopAgents' }
-    if (s === 'missing') return { meaning: 'cap.meaning.codex.missing', still: 'cap.still.noDesktopAgents' }
-    if (s === 'unsupported_version') return { meaning: 'cap.meaning.codex.version', still: 'cap.still.noDesktopAgents' }
-    if (s === 'unsupported_platform') return { meaning: 'cap.meaning.codex.platform', still: 'cap.still.noDesktopAgents' }
+  const adapter = t.kind === 'agent_adapter' ? ADAPTER_MEANING[t.id] : undefined
+  if (adapter) {
+    if (s === 'available') return { meaning: adapter.available }
+    if (s === 'not_configured' && t.reason === 'found_on_path' && adapter.foundOnPath) return { meaning: adapter.foundOnPath, still: 'cap.still.noDesktopAgents' }
+    if (s === 'not_configured' && adapter.notConfigured) return { meaning: adapter.notConfigured, still: 'cap.still.noDesktopAgents' }
+    if (s === 'missing') return { meaning: adapter.missing, still: 'cap.still.noDesktopAgents' }
+    if (s === 'unsupported_version') return { meaning: adapter.version, still: 'cap.still.noDesktopAgents' }
+    if (s === 'unsupported_platform') return { meaning: adapter.platform, still: 'cap.still.noDesktopAgents' }
+  }
+  if (t.id === 'shell' && t.kind === 'tool') {
+    if (s === 'available') return { meaning: 'cap.meaning.shell.available' }
+    if (s === 'missing') return { meaning: 'cap.meaning.shell.missing', still: 'cap.still.noShell' }
+    if (s === 'unsupported_platform') return { meaning: 'cap.meaning.shell.platform', still: 'cap.still.noShell' }
+  }
+  if (t.id === 'docker' && t.kind === 'tool') {
+    if (s === 'available') return { meaning: 'cap.meaning.docker.available' }
+    if (s === 'missing') return { meaning: 'cap.meaning.docker.missing' }
   }
   if (t.kind === 'agent_cli') {
     if (s === 'detected_no_adapter') return { meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' }

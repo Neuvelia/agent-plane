@@ -25,8 +25,10 @@ func TestServeRejectsARelativeCodexBinBeforeAnnouncing(t *testing.T) {
 	}
 }
 
+// The copilot adapter is not in the PATH-only agent CLI table, so it reports
+// as an adapter row (not_configured) right after codex (F1.2f).
 func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
-	r := capabilityDetector("").Detect(context.Background())
+	r := capabilityDetector(nil, installedAdapters()).Detect(context.Background())
 	if r.Version != 1 || r.Engine.Version != version.String() || r.Engine.OS != goruntime.GOOS || r.Engine.Arch != goruntime.GOARCH {
 		t.Fatalf("report header %+v", r)
 	}
@@ -34,10 +36,10 @@ func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
 	for i, tool := range r.Tools {
 		ids[i] = tool.ID
 	}
-	if strings.Join(ids, ",") != "git,codex,claude,cursor-agent,gemini" {
+	if strings.Join(ids, ",") != "git,codex,copilot,claude,cursor-agent,gemini,grok,opencode,shell,docker" {
 		t.Fatalf("tools %+v", r.Tools)
 	}
-	for _, tool := range r.Tools[2:] {
+	for _, tool := range r.Tools[3:8] {
 		if tool.Kind != "agent_cli" || (tool.Status != capability.StatusMissing && tool.Status != capability.StatusDetectedNoAdapter) {
 			t.Fatalf("agent CLI row %+v", tool)
 		}
@@ -47,7 +49,7 @@ func TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs(t *testing.T) {
 		t.Fatalf("codex without --codex-bin: %+v", r.Tools[1])
 	}
 	absent := filepath.Join(t.TempDir(), "codex")
-	r = capabilityDetector(absent).Detect(context.Background())
+	r = capabilityDetector(adapterBins{codexAdapterID: absent}, installedAdapters()).Detect(context.Background())
 	if want := map[bool]capability.Status{true: capability.StatusMissing, false: capability.StatusUnsupportedPlatform}[posix]; r.Tools[1].Status != want {
 		t.Fatalf("codex with an absent binary: %+v", r.Tools[1])
 	}
@@ -60,7 +62,7 @@ func TestServeExposesTheCapabilityReport(t *testing.T) {
 		t.Fatalf("GET /capabilities: %d %s", status, body)
 	}
 	var r capability.Report
-	if err := json.Unmarshal([]byte(body), &r); err != nil || len(r.Tools) != 5 || r.Engine.Version != version.String() {
+	if err := json.Unmarshal([]byte(body), &r); err != nil || len(r.Tools) != 10 || r.Engine.Version != version.String() {
 		t.Fatalf("report %s (%v)", body, err)
 	}
 	if status, _ := s.call(t, "POST", "/capabilities/check", ""); status != http.StatusOK {

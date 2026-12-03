@@ -10,7 +10,7 @@ features:
     kind: roadmap
     phase: 0
     priority: P0
-    status: partial
+    status: diverged
     owner_package: graph-schema
     spec: docs/features/F0.1-graph-definition-schema-v0.md
     depends_on: []
@@ -36,19 +36,19 @@ features:
     out_of_scope:
       - "Brak dynamicznych warunków i zaawansowanego DSL. Najpierw minimalny DAG."
     decisions: ["ADR-0001", "ADR-0002", "ADR-0033"]
+    evidence:
+      - "internal/adapter/yamlgraph/version_test.go::TestJSONAndYAMLGraphsAreEquivalent"
     divergences:
-      - text: "JSON tylko przez parser YAML; brak testu kontraktowego."
-        adr: ADR-0033
-        issue: 179
       - text: "Wersja grafu to obliczany hash graph_version, bez pola autorskiego."
         adr: ADR-0033
     tasks: [179]
+    note: "#179: JSON czytany parserem YAML ma test kontraktowy (TestJSONAndYAMLGraphsAreEquivalent)."
   - id: F0.2
     name: "Graph Validator i lint"
     kind: roadmap
     phase: 0
     priority: P0
-    status: partial
+    status: done
     owner_package: graph-schema
     spec: docs/features/F0.2-graph-validator-and-lint.md
     depends_on: ["F0.1"]
@@ -71,13 +71,23 @@ features:
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateDetectsTwoNodeCycle"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateReportsMissingSourceAndTargetNodes"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateRejectsIncompatibleBindingTypes"
+      - id: F0.2-AC4
+        text: "Ostrzeżenie dla edge'a, którego output nie jest używany przez kolejny node (W_EDGE_INPUT_UNUSED)."
+        status: met
+        evidence:
+          - "cmd/agentplane/edge_input_test.go::TestEdgeToAnInputTheShellNodeDoesNotMapWarns"
+          - "cmd/agentplane/edge_input_test.go::TestUnusedEdgeInputDoesNotBlockValidateOrRun"
+          - "cmd/agentplane/edge_input_test.go::TestInputsTheTargetReadsDoNotWarn"
+          - "cmd/agentplane/edge_input_test.go::TestShippedGraphsHaveNoUnusedEdgeInput"
+          - "cmd/agentplane/validation_test.go::TestEdgeIntoAnInputTheTargetDoesNotReadWarns"
+        issue: 180
+        note: "Z zakresu roadmapy F0.2 (luka #180, decyzja właściciela Q17 w docs/roadmap/audit/AUDIT-2026-11-25.md). Krawędzie do node'a human i z jego decision to zależności zatwierdzenia (ADR-0017) i nie są zgłaszane."
     out_of_scope:
       - "Autofix i inteligentne sugestie z LLM pozostają poza fazą."
     decisions: ["ADR-0002"]
-    divergences:
-      - text: "Ostrzeżenie o nieużywanym outputcie ma inną semantykę (W_DECLARED_OUTPUT_UNUSED)."
-        issue: 180
     tasks: [180]
+    note: "#180: W_EDGE_INPUT_UNUSED ostrzega, gdy edge trafia w input, którego konfiguracja celu nie czyta (z deskryptorów pól); input przekazany przez pętlę liczy się tylko, gdy wbudowany Gate czyta input, do którego trafia; krawędzie decyzji human i krawędzie do human są wyłączone (ADR-0043). Ostrzeżenie zgłaszają też `run` i `serve`."
+
   - id: F0.3
     name: "Data bindings na edge'ach"
     kind: roadmap
@@ -142,7 +152,7 @@ features:
     kind: roadmap
     phase: 0
     priority: P0
-    status: partial
+    status: diverged
     owner_package: adapters
     spec: docs/features/F0.5-shell-node.md
     depends_on: ["F0.4"]
@@ -166,12 +176,16 @@ features:
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
     out_of_scope:
       - "Zaawansowany sandbox i Docker dopiero po stabilizacji podstawowego runtime."
-    decisions: ["ADR-0005", "ADR-0008", "ADR-0028"]
+    decisions: ["ADR-0005", "ADR-0008", "ADR-0028", "ADR-0045"]
+    evidence:
+      - "internal/shell/executor_test.go::TestExecuteBoundsCapturedOutputWithExplicitOmissionMarker"
+      - "internal/shell/executor_test.go::TestExecuteFailsADeclaredStreamOutputThatWasTruncated"
     divergences:
-      - text: "Brak limitu całkowitego logu i pełnego logu jako artifactu."
-        issue: 181
+      - text: "Pełny log ponad limit 1 MiB jako artifact."
+        adr: ADR-0045
         deferred_to: F3.5
     tasks: [181]
+    note: "#181: przechwycony stdout/stderr ograniczony do 1 MiB ze znacznikiem; zadeklarowany port stdout/stderr/json z uciętym strumieniem kończy node błędem output (ADR-0045)."
   - id: F0.6
     name: "Event Model i Run/Node IDs"
     kind: roadmap
@@ -261,7 +275,7 @@ features:
     kind: roadmap
     phase: 1
     priority: P0
-    status: partial
+    status: done
     owner_package: adapters
     spec: docs/features/F1.2-first-coding-agent-adapter.md
     depends_on: ["F1.1"]
@@ -275,10 +289,11 @@ features:
           - "docs/validation/F1.2-codex-smoke.md"
       - id: F1.2-AC2
         text: "Brak zainstalowanego CLI daje actionable error, nie panic."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/agent/executor_test.go::TestAgentUnavailableAndUnregisteredErrorsNameTheEntryPointsRemedy"
         issue: 182
-        note: "brak panic, ale komunikat nie jest actionable"
+        note: "komunikat nazywa adapter i krok naprawczy podany przez punkt wejścia (run: flagi CLI, serve: brak adaptera w silniku desktopu)"
       - id: F1.2-AC3
         text: "Anulowanie propaguje się do procesu agenta."
         status: met
@@ -286,10 +301,10 @@ features:
           - "internal/agent/codex/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
           - "internal/agent/executor_test.go::TestAgentCancellation"
     out_of_scope:
-      - "Drugi adapter jest P1 dopiero po stabilizacji kontraktu."
+      - "Drugi adapter jest P1 dopiero po stabilizacji kontraktu (zrealizowany jako F1.2b)."
     decisions: ["ADR-0010"]
     divergences: []
-    tasks: [182]
+    tasks: [182, 253]
   - id: F1.3
     name: "Unified Streaming"
     kind: roadmap
@@ -334,10 +349,12 @@ features:
     acceptance:
       - id: F1.4-AC1
         text: "Failing test daje verdict red i blokuje downstream."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/test_gate_loop_test.go::TestTestCommandLoopFailingTestIsRedThenCorrectedToGreen"
+          - "internal/gate/test_command_test.go::TestTestCommandNonZeroExitIsRedAndBlocksWithBoundedEvidence"
         issue: 183
-        note: "gate command dopuszcza tylko /usr/bin/diff; test nie może być gate'em (D12)"
+        note: "przez F1.4b (Gate test_command w pętli, ADR-0042)"
       - id: F1.4-AC2
         text: "Evidence zawiera co najmniej check id, exit code oraz skrócony log."
         status: met
@@ -350,12 +367,10 @@ features:
           - "internal/runtime/loop_test.go::TestLoopInitialGreenAcceptsOnce"
     out_of_scope:
       - "LLM-as-judge może być dodatkiem, ale nie domyślnym kryterium bezpieczeństwa."
-    decisions: ["ADR-0012", "ADR-0037"]
+    decisions: ["ADR-0012", "ADR-0037", "ADR-0042"]
     divergences:
-      - text: "Gate command ograniczony do diff; test command jako check w pętli to luka do zamknięcia."
-        adr: ADR-0037
-        issue: 183
-        deferred_to: F1.4b
+      - text: "Test command tylko jako Gate w pętli (test_command); samodzielny Gate zostaje read-only (diff)."
+        adr: ADR-0042
     tasks: [183]
   - id: F1.5
     name: "Check Result Contract"
@@ -544,17 +559,18 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs"
+          - "cmd/agentplane/edge_input_test.go::TestUnusedEdgeInputReachesTheEditorAPI"
     out_of_scope:
       - "Graficzne ETL nie jest celem; złożone transformacje trafiają do Code node."
     decisions: ["ADR-0020", "ADR-0023"]
     divergences:
       - text: "Brak select pola z obiektu JSON."
         issue: 185
-      - text: "Ostrzeżenie 'target does not consume source output' przedefiniowane."
-        issue: 180
+        deferred_to: F2.3b
       - text: "Wartość na edge'u tylko przy włączonym --record-values."
         adr: ADR-0023
     tasks: [180, 185]
+    note: "#180: W_EDGE_INPUT_UNUSED (zob. F0.2)."
   - id: F2.4
     name: "Graph Validation UI"
     kind: roadmap
@@ -649,17 +665,20 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs"
           - "desktop/test/standalone-gate.test.tsx::F2.7-AC1"
+          - "desktop/test/node-detail.test.tsx::F2.7-AC1"
       - id: F2.7-AC2
         text: "Dla retry można porównać wejście i rezultat kolejnych prób."
-        status: open
-        evidence: []
-        note: "porównywany jest poprzedni check, nie input próby"
+        status: met
+        evidence:
+          - "desktop/test/node-detail.test.tsx::F2.7-AC2"
+          - "desktop/test/node-detail-model.test.ts::F2.7-AC2"
+        note: "wejście = podsumowanie attempt_input (odcisk zadania, zakres, odwołania) i wiersz Task input w Compare; surowe zadanie nie jest zapisywane"
     out_of_scope:
       - "Pełny diff viewer może bazować na istniejącym komponencie, bez budowy edytora Git od zera."
     decisions: ["ADR-0019", "ADR-0023", "ADR-0026"]
     divergences: []
     tasks: []
-    note: "Spec F2.7 (gap spec) przyjęty, w większości niezaimplementowany: resolved input, eventy agent/tool, output/artifacts, diff summary."
+    note: "Zrobione (część 1): fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, zakładka Activity, podsumowanie wejścia próby i wiersz Task input w Compare, znacznik uciętego logu. Brakuje (część 2): pola bindings w graph_summary (poprawka ADR-0019) i zakładka Data z wartościami wejść/wyjść."
   - id: F2.8
     name: "Attempt Compare"
     kind: roadmap
@@ -687,7 +706,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: partial
+    status: diverged
     owner_package: local-store
     spec: docs/features/F2.9-run-store.md
     depends_on: ["F0.6", "F2.6"]
@@ -704,13 +723,12 @@ features:
           - "desktop/e2e/demo.cjs"
     out_of_scope:
       - "Cloud sync dopiero F4.6."
-    decisions: ["ADR-0019", "ADR-0027"]
+    decisions: ["ADR-0019", "ADR-0027", "ADR-0044"]
     divergences:
       - text: "JSONL zamiast SQLite."
         adr: ADR-0027
-      - text: "Brak branch/commit, czasu trwania, wersji grafu i filtra per repo/graph na liście runów."
-        issue: 186
     tasks: [186]
+    note: "#186: lista runów pokazuje repo, branch@commit, czas trwania i wersję grafu, z filtrem i grupowaniem per repo/graph; repozytoria o tej samej nazwie rozróżnia repo_id (schema 15, ADR-0044)."
   - id: F2.10
     name: "Human Gate UI"
     kind: roadmap
@@ -732,37 +750,47 @@ features:
         status: met
         evidence:
           - "internal/runtime/human_test.go::TestHumanRejectFailsNodeSkipsDependentsWithSafeCode"
+          - "internal/runtime/human_test.go::TestHumanRejectWithOnRejectContinuePublishesTheRejectionToItsCheck"
+          - "internal/adapter/yamlgraph/human_test.go::TestHumanOnRejectContinueExposesTheDecisionOnlyAsAGraphOutput"
+          - "cmd/agentplane/validation_test.go::TestOnRejectContinueRejectsAGateThatReadsTheDecision"
           - "desktop/e2e/demo.cjs"
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
-    decisions: ["ADR-0017", "ADR-0036"]
+    decisions: ["ADR-0017", "ADR-0036", "ADR-0043"]
     divergences:
-      - text: "Panel bez blast radius, checków, changed files i diffu; reject bez skonfigurowanej ścieżki."
+      - text: "Panel bez blast radius i bez treści diffu (checki i changed files są)."
         issue: 187
         deferred_to: F3.9
+      - text: "on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej)."
+        adr: ADR-0043
     tasks: [187]
   - id: F2.11
     name: "Onboarding + Capability Detection"
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: diverged
     owner_package: ui
     spec: docs/features/F2.11-onboarding-capability-detection.md
     depends_on: ["F1.1", "F1.2"]
     acceptance:
       - id: F2.11-AC1
         text: "Nowy użytkownik może uruchomić starter graph bez ręcznej edycji configu."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestRunnableTemplatesRunUnedited"
+          - "cmd/agentplane/selfcheck_test.go::TestSelfCheckPassesAndWritesNothing"
         issue: 188
-        note: "starter agentowy wymaga ręcznego workspace i AGENTPLANE_CODEX_BIN"
+        note: "szablony shell (w tym modify-test-approve) działają bez edycji; starter agentowy nadal wymaga workspace i AGENTPLANE_CODEX_BIN (F2.13, F2.14)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
-    decisions: ["ADR-0025"]
+    decisions: ["ADR-0025", "ADR-0048"]
     divergences:
-      - text: "Brak detekcji shell/Docker, listy repo i self-checku runnera."
+      - text: "Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace."
         issue: 188
+        deferred_to: F2.13
+      - text: "Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie."
+        deferred_to: F2.15
     tasks: [188, 85]
   - id: F2.12
     name: "Graph Templates"
@@ -782,7 +810,7 @@ features:
           - "cmd/agentplane/templates_test.go::TestTemplateDraftsOpenEditableAndRoundTrip"
     out_of_scope:
       - "Publiczny marketplace poza MVP."
-    decisions: ["ADR-0020", "ADR-0021"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]
     divergences: []
     tasks: []
   - id: F3.1
@@ -813,6 +841,7 @@ features:
         adr: ADR-0024
       - text: "Brak izolacji Shell nodes."
         issue: 189
+        deferred_to: F3.1c
     tasks: [189]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
@@ -868,7 +897,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: in_progress
+    status: partial
     owner_package: execution-core
     spec: docs/features/F3.4-cancellation-and-timeouts.md
     depends_on: ["F1.2", "F1.6", "F3.2"]
@@ -879,17 +908,31 @@ features:
         evidence:
           - "internal/proctree/proctree_test.go::TestTerminateKillsGrandchild"
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
+          - "internal/proctree/thread_linux_test.go::TestTerminateKillsAProcessWhoseMainThreadExited"
+          - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"
+          - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
+          - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
+        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/timeout_test.go::TestNodeDeadlineFailsOnlyThatNodeWithTimeoutReason"
+          - "internal/runtime/timeout_test.go::TestRunDeadlineCancelsWithRunTimeoutReason"
+          - "internal/runtime/timeout_test.go::TestAbandonedExecutorUnderRunTimeoutIsCancelledAndRecordedAsAbandoned"
+          - "internal/runtime/cancel_order_test.go::TestCancelRequestedPrecedesNodesCancelledByTheRunCause"
+          - "internal/runtime/timeout_loop_test.go::TestUnitTimedOutAttemptIsRetriedWithoutAnEnvelope"
+          - "internal/runtime/timeout_test.go::TestNodeDeadlineFiringAfterTheCallReturnedChangesNothing"
+          - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
+          - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
         issue: 190
-        note: "timeouty nie są egzekwowane; cancel/timeout reasons nie są emitowane"
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028"]
-    divergences: []
-    tasks: [190]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059"]
+    divergences:
+      - text: "Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
+        issue: 190
+    tasks: [190, 278]
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -933,11 +976,10 @@ features:
           - "internal/adapter/yamlgraph/version_test.go::TestSemanticVersionIgnoresPresentationAndMapInsertionOrder"
     out_of_scope:
       - "Pełna deterministyczna reprodukcja LLM outputu nie jest możliwa i nie jest obiecywana."
-    decisions: []
+    decisions: ["ADR-0044"]
     divergences:
-      - text: "Brak commit/branch repo i wersji runtime w metadanych runu."
-        issue: 186
     tasks: [186]
+    note: "#186: run_started zapisuje repo_name, repo_id, branch, commit i runtime_version (schema 15, ADR-0044)."
   - id: F3.7
     name: "Export JSON/CSV"
     kind: roadmap
@@ -1614,14 +1656,732 @@ features:
     parent: F1.4
     phase: 1
     priority: P0
-    status: not_started
+    status: done
     owner_package: adapters
+    spec: docs/features/F1.4b-test-command-loop-check.md
     depends_on: ["F1.4", "F1.6"]
-    out_of_scope: []
-    decisions: ["ADR-0037"]
+    acceptance:
+      - id: F1.4b-AC1
+        text: "Exit 0 daje green; exit 1, 2 i 9 dają red z zapisanym exit code."
+        status: met
+        evidence:
+          - "internal/gate/test_command_test.go::TestTestCommandExitZeroIsGreenWithEvidence"
+          - "internal/gate/test_command_test.go::TestTestCommandNonZeroExitIsRedAndBlocksWithBoundedEvidence"
+      - id: F1.4b-AC2
+        text: "Evidence red ograniczone do 8 KiB na strumień z licznikami pominięć i jest poprawnym Check Result."
+        status: met
+        evidence:
+          - "internal/gate/test_command_test.go::TestTestCommandNonZeroExitIsRedAndBlocksWithBoundedEvidence"
+      - id: F1.4b-AC3
+        text: "Pętla Shell z testem failing, potem passing, idzie red, potem green w dwóch attemptach; wyczerpanie to needs_intervention z exit 4."
+        status: met
+        evidence:
+          - "cmd/agentplane/test_gate_loop_test.go::TestTestCommandLoopFailingTestIsRedThenCorrectedToGreen"
+          - "cmd/agentplane/test_gate_loop_test.go::TestTestCommandLoopExhaustionNeedsIntervention"
+      - id: F1.4b-AC4
+        text: "Niezerowy exit producenta Shell pozostaje fatalny pod pętlą test_command."
+        status: met
+        evidence:
+          - "cmd/agentplane/test_gate_loop_test.go::TestTestCommandLoopProducerNonZeroExitStaysFatal"
+      - id: F1.4b-AC5
+        text: "Runner, który nie startuje, przekracza czas lub jest anulowany, daje błąd, nie verdict."
+        status: met
+        evidence:
+          - "internal/gate/test_command_test.go::TestTestCommandTimeoutAndStartFailureAreErrorsNotVerdicts"
+          - "internal/gate/test_command_test.go::TestTestCommandCancellationIsNotAVerdict"
+          - "cmd/agentplane/test_gate_loop_test.go::TestTestCommandThatCannotStartIsAnErrorNotARedVerdict"
+      - id: F1.4b-AC6
+        text: "Zadeklarowane side_effects są w reason Check Result; brak lub literówka jest odrzucana."
+        status: met
+        evidence:
+          - "internal/gate/test_command_test.go::TestTestCommandRecordsTheDeclaredSideEffectPolicyInTheReason"
+          - "internal/gate/test_command_test.go::TestTestCommandConfigurationIsRejectedWhenUnsafeOrIncomplete"
+      - id: F1.4b-AC7
+        text: "Samodzielny Gate test_command jest odrzucany przez walidację grafu i przez executor Gate."
+        status: met
+        evidence:
+          - "cmd/agentplane/test_gate_loop_test.go::TestStandaloneTestCommandGateIsRejected"
+          - "internal/gate/test_command_test.go::TestTestCommandRefusesToRunAsAStandaloneGate"
+      - id: F1.4b-AC8
+        text: "Środowisko jest jawne; zarezerwowane klucze są odrzucane."
+        status: met
+        evidence:
+          - "internal/gate/test_command_test.go::TestTestCommandEnvironmentIsExplicit"
+      - id: F1.4b-AC9
+        text: "Testy zgodności deskryptorów i executora przechodzą dla nowego rodzaju."
+        status: met
+        evidence:
+          - "internal/gate/fields_test.go::TestConfigFieldsEqualTheExecutorForEveryKind"
+    out_of_scope:
+      - "Sandbox, parsowanie wyników testów, samodzielny Gate test_command."
+    decisions: ["ADR-0037", "ADR-0042", "ADR-0044"]
     divergences: []
     tasks: [183]
-    note: "Nowy feature z decyzji D12; spec i ADR do napisania."
+    note: "ADR-0042 zaakceptowany przez właściciela 2026-11-27; nowy rodzaj check od schema 15 (ADR-0044)."
+  - id: F1.2b
+    name: "Adapter Claude Code"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2b-claude-code-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2b-AC1
+        text: "Fake CLI zmienia plik w tymczasowym repo; output i trace pokazują ścieżkę z Git."
+        status: met
+        evidence:
+          - "cmd/agentplane/claude_adapter_test.go::TestCLIExplicitClaudeAdapterAgentAndShell"
+          - "internal/agent/claudecode/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2b-AC2
+        text: "Ścieżka z tool_use nieobecna w Git nie staje się changed path."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2b-AC3
+        text: "Brudny plik sprzed runu nie daje fałszywej zmiany; pliki konfiguracyjne Claude nie trafiają do workspace."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/claudecode/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/claudecode/gitguard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/claudecode/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/gitstate/control_test.go::TestGitControlPathsReadsLocalConfigReferences"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitControlFileWrites"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsALinkedWorktreeToBothGitDirs"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardKeepsMainCheckoutTodoListsDuringLinkedRun"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsASymlinkedHooksDirectory"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardCoversConfigNamedPathsInIgnoredDirectories"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardRejectsGitDirectoryRedirects"
+          - "internal/gitstate/guard_bypass_test.go::TestGuardFollowsSymlinkedGitEntries"
+          - "cmd/agentplane/adaptertable_test.go::TestGuardedAdapterRowsRunTheSharedGitGuard"
+          - "internal/gitstate/control_test.go::TestGitControlPathsFollowsProgramPathsInConfigValues"
+      - id: F1.2b-AC4
+        text: "Brak CLI, zły workspace lub za stara wersja dają błędy węzła bez paniki, z remedy z --claude-bin."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/claudecode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/claudecode/adapter_test.go::TestExecuteRejectsRelativeBinary"
+          - "cmd/agentplane/claude_adapter_test.go::TestUnregisteredAdapterRemedyNamesItsRegisteringFlags"
+      - id: F1.2b-AC5
+        text: "Anulowanie z procesem potomnym nie zostawia procesów."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2b-AC6
+        text: "thinking, treść narzędzi, stderr i tekst taska nie trafiają do zdarzeń."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/progress_test.go::TestPrivateRecordsNeverProjected"
+      - id: F1.2b-AC7
+        text: "Za duży opcjonalny rekord jest pomijany; zły lub za duży result daje claude_result bez outputów."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/adapter_test.go::TestBadFinalResultNeverAccepted"
+          - "internal/agent/claudecode/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+      - id: F1.2b-AC8
+        text: "argv nie zawiera flag bypass ani Bash w v1; env to refs plus stałe adaptera; run z adapterem odmawia ustawionych environment_refs spoza --redact-env (ADR-0058)."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/adapter_test.go::TestArgvAndEnvironment"
+          - "cmd/agentplane/agentenv_test.go::TestCLIAgentEnvironmentRefsRequireRedaction"
+          - "cmd/agentplane/agentenv_test.go::TestCLIRedactedAgentEnvironmentRefsRun"
+          - "cmd/agentplane/agentenv_test.go::TestShippedClaudeGraphsRedactEveryEnvironmentRef"
+      - id: F1.2b-AC9
+        text: "Pętla korekty przekazuje feedback na stdin."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2b-AC10
+        text: "Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree)."
+        status: open
+        note: "Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md."
+      - id: F1.2b-AC11
+        text: "Shell i Codex bez zmian; make check i go test -race ./... przechodzą."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestClaudeAndCodexAdaptersAreIndependent"
+          - "internal/agent/codex/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+          - "internal/agent/cliproc/run_unix_test.go::TestRunCancellationTerminatesTree"
+        note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania. Wyjątek (ADR-0058, accepted 2026-11-30): run --adapter codex wymaga teraz --redact-env dla ustawionych environment_refs (np. HOME, PATH); wykonanie Codex bez zmian."
+    out_of_scope:
+      - "Uruchamianie agentów z desktopu (F2.14)."
+      - "Usage/cost jako dane (F3.10); v1 zwraca Usage nil."
+      - "Budżety --max-budget-usd jako konfiguracja grafu (F5.11)."
+      - "secret_env dla Agentów i keychain (F3.9, dalsze F3.8)."
+      - "Wznawianie sesji, sub-agenci, MCP, pluginy, Claude w chmurze."
+      - "Windows, fail closed jak Codex (razem z F3.4a)."
+      - "Wspólne SDK adapterów (F6.5)."
+      - "Bash i sandbox Claude Code: późniejsza poprawka ADR-0051 po spike'u."
+    decisions: ["ADR-0051", "ADR-0052", "ADR-0058"]
+    divergences: []
+    tasks: [202]
+    note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
+  - id: F1.2c
+    name: "Gemini CLI adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2c-gemini-cli-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2c-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/gemini_adapter_test.go::TestCLIExplicitGeminiAdapterAgentAndShell"
+          - "internal/agent/gemini/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2c-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2c-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with gemini_git; a workspace with a Gemini configuration path, or an ancestor directory with a .env or .gemini/.env, fails with gemini_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .gemini/.env is skipped, owner decision A, ADR-0054); a rewritten private settings file fails with gemini_permissions."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/gemini/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
+          - "internal/agent/gemini/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/gemini/adapter_test.go::TestAncestorEnvFilesFailClosed"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorUserLevelEnvIsSkipped"
+          - "internal/agent/gemini/configwalk_test.go::TestHomeAncestorProjectEnvStillFails"
+          - "internal/agent/gemini/configwalk_test.go::TestNonHomeAncestorUserLevelEnvFails"
+          - "internal/agent/gemini/configwalk_test.go::TestWorkspaceRootUserLevelEnvFailsEvenAtHome"
+          - "internal/agent/gemini/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterReceivesTheRealUserHome"
+          - "internal/agent/gemini/adapter_test.go::TestSettingsFileRewriteFailsTheRun"
+          - "internal/agent/gemini/gitguard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/gemini/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/gemini/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/gemini/gitguard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+      - id: F1.2c-AC4
+        text: "A missing CLI, a bad workspace, an unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter gemini --gemini-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/gemini/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/gemini/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/gemini/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/gemini_adapter_test.go::TestCLIMissingGeminiBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiRemediesNameTheEntryPointFlags"
+      - id: F1.2c-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/gemini/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2c-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events."
+        status: met
+        evidence:
+          - "internal/agent/gemini/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/gemini/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/gemini/progress_test.go::TestUnknownToolIsDeniedUnlessRejected"
+          - "internal/agent/gemini/progress_test.go::TestOversizedRecordsThatMayHideAToolCallFailClosed"
+          - "internal/agent/gemini/progress_test.go::TestDeniedToolWithoutResultIsAPermissionsFailure"
+          - "internal/agent/gemini/adapter_test.go::TestUnknownToolFailsTheRunWithoutOutput"
+      - id: F1.2c-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives gemini_result and no accepted outputs."
+        status: met
+        evidence:
+          - "internal/agent/gemini/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/gemini/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2c-AC8
+        text: "argv never contains a forbidden flag (--yolo, -y, --approval-mode yolo, a --sandbox override, --allowed-mcp-server-names) or task text; the environment equals environment_refs plus the adapter constants."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestArgvAndEnvironment"
+      - id: F1.2c-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2c-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md."
+      - id: F1.2c-AC11
+        text: "Shell, Codex, Claude and Cursor behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestGeminiAdapterIsIndependent"
+          - "cmd/agentplane/gemini_adapter_test.go::TestGeminiAdapterRegistersNextToTheOthers"
+          - "cmd/agentplane/gemini_example_test.go::TestGeminiExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "scripts/check.sh (gofmt, go vet, go test, roadmapcheck) and go test -race ./... passed on Linux (WSL) 2026-11-30; golangci-lint reports nothing in the new files. Verified against the fake CLI only."
+      - id: F1.2c-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/gemini/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, Shell, Vertex AI, subscription or browser login, the Antigravity CLI."
+    decisions: ["ADR-0054"]
+    divergences: []
+    tasks: [262]
+    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+  - id: F1.2d
+    name: "Cursor CLI adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2d-cursor-cli-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2d-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/cursor_adapter_test.go::TestCLIExplicitCursorAdapterAgentAndShell"
+          - "internal/agent/cursor/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2d-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2d-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json and .cursor/hooks.json are skipped (owner decision A, ADR-0053)."
+        status: met
+        evidence:
+          - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
+          - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigFailsClosed"
+          - "internal/agent/cursor/permissions_test.go::TestAncestorWorkspaceConfigStopsTheChild"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/cursor/permissions_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/cursor/permissions_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/cursor/permissions_test.go::TestWalkStopsAtTheBoundary"
+          - "internal/agent/cursor/permissions_test.go::TestBoundaryDirectoryIsStillChecked"
+          - "internal/agent/cursor/permissions_test.go::TestWithConfigBoundaryBoundsTheAdapterWalk"
+          - "cmd/agentplane/configboundary_test.go::TestOnlyTheBoundedTableStopsTheConfigWalk"
+          - "internal/agent/cliproc/userhome_test.go::TestUserHomeSkipsOnlyItsEntriesAtTheHomeDirectory"
+          - "cmd/agentplane/cursor_adapter_test.go::TestCursorAdapterReceivesTheRealUserHome"
+          - "internal/agent/cursor/gitguard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/cursor/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/cursor/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/cursor/gitguard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+      - id: F1.2d-AC4
+        text: "A missing CLI, a bad workspace, an unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/cursor/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/cursor/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/cursor/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/cursor/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/cursor_adapter_test.go::TestCLIMissingCursorBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/cursor_adapter_test.go::TestCursorRemediesNameTheEntryPointFlags"
+      - id: F1.2d-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/cursor/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2d-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events."
+        status: met
+        evidence:
+          - "internal/agent/cursor/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/cursor/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/cursor/progress_test.go::TestDroppedDeniedStartRecordsFailClosed"
+          - "internal/agent/cursor/progress_test.go::TestUnfinishedDeniedCallFailsClosed"
+          - "internal/agent/cursor/progress_test.go::TestUnfinishedShellCallThroughAdapterAcceptsNothing"
+          - "internal/agent/cursor/progress_test.go::TestUnknownToolKindIsDenied"
+      - id: F1.2d-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives cursor_result and no accepted outputs."
+        status: met
+        evidence:
+          - "internal/agent/cursor/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/cursor/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2d-AC8
+        text: "argv never contains a forbidden flag (--yolo, --approve-mcps, --sandbox disabled, --stream-partial-output, --api-key) or task text; the environment equals environment_refs plus the adapter constants."
+        status: met
+        evidence:
+          - "internal/agent/cursor/adapter_test.go::TestArgvAndEnvironment"
+      - id: F1.2d-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/cursor/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2d-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md."
+      - id: F1.2d-AC11
+        text: "Shell, Codex and Claude behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestCursorAdapterIsIndependent"
+          - "cmd/agentplane/adaptertable_test.go::TestTableRowRegistersASecondAdapter"
+        note: "go test -race ./... and make check (including the existing Shell, Codex and Claude Code tests) both passed in full on Linux on 2026-11-30 after the review fixes of #268; the shared base branches may still change, so rerun them after merging the base."
+      - id: F1.2d-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/cursor/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, Shell, subscription or browser login."
+    decisions: ["ADR-0053"]
+    divergences: []
+    tasks: [263]
+    note: "The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC11 is met by the full go test -race ./... and make check runs; AC10 (real-CLI smoke) stays open."
+  - id: F1.2e
+    name: "Grok Build adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2e-grok-build-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2e-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/grok_adapter_test.go::TestCLIExplicitGrokAdapterAgentAndShell"
+          - "internal/agent/grok/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2e-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2e-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok or .env entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok is skipped, owner decision A, ADR-0055)."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/grok/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigFailsClosed"
+          - "internal/agent/grok/adapter_test.go::TestAncestorWorkspaceConfigFailsClosed"
+          - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/grok/guard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/grok/guard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/grok/guard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/grok/guard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+          - "internal/agent/grok/configwalk_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/grok/configwalk_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/grok/configwalk_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/grok/configwalk_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/grok/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/grok_adapter_test.go::TestGrokAdapterReceivesTheRealUserHome"
+      - id: F1.2e-AC4
+        text: "A missing CLI, a bad workspace, an unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter grok --grok-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/grok/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/grok/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/grok/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/grok_adapter_test.go::TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/grok_adapter_test.go::TestGrokRemediesNameTheEntryPointFlags"
+      - id: F1.2e-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/grok/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2e-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events; a tool outside the allowlist, also one without a completion or hidden in a skipped record, fails the run with grok_permissions."
+        status: met
+        evidence:
+          - "internal/agent/grok/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/grok/progress_test.go::TestToolOutsideTheAllowlistIsAPermissionsFailure"
+          - "internal/agent/grok/progress_test.go::TestSkippedRecordCannotHideATool"
+      - id: F1.2e-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives grok_result and no accepted outputs."
+        status: met
+        evidence:
+          - "internal/agent/grok/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/grok/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2e-AC8
+        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestArgvAndEnvironment"
+      - id: F1.2e-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2e-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no Grok Build CLI or XAI_API_KEY; needs the spike docs/validation/F1.2e-grok-build-spike.md."
+      - id: F1.2e-AC11
+        text: "Shell, Codex, Claude, Cursor and Gemini behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestGrokAdapterIsIndependent"
+          - "cmd/agentplane/grok_example_test.go::TestGrokExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "make check and go test -race ./... passed on Linux 2026-11-30. Verified against the fake CLI only."
+      - id: F1.2e-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/grok/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, shell, subscription or browser login, ACP (grok agent stdio)."
+    decisions: ["ADR-0055"]
+    divergences: []
+    tasks: [264]
+    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open."
+  - id: F1.2f
+    name: "GitHub Copilot CLI adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2f-copilot-cli-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2f-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/copilot_adapter_test.go::TestCLIExplicitCopilotAdapterAgentAndShell"
+          - "internal/agent/copilot/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2f-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2f-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot in an ancestor that is the real user home is skipped (owner decision A)."
+        status: met
+        evidence:
+          - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
+          - "internal/agent/copilot/adapter_test.go::TestAncestorConfigFailsClosed"
+          - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/copilot/configwalk_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/copilot/configwalk_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/copilot/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/copilot_adapter_test.go::TestCopilotAdapterReceivesTheRealUserHome"
+          - "internal/agent/copilot/gitguard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/copilot/gitguard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/copilot/gitguard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/copilot/gitguard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+      - id: F1.2f-AC4
+        text: "Missing CLI, bad workspace, unparseable version or a missing required flag (including --disable-builtin-mcps) give node-scoped errors without panic, with a remedy naming --adapter copilot --copilot-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/copilot/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/copilot/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/copilot/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/copilot/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/copilot_adapter_test.go::TestCLIMissingCopilotBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/copilot_adapter_test.go::TestCopilotRemediesNameTheEntryPointFlags"
+      - id: F1.2f-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/copilot/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2f-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events; a tool outside the allowlist that ran, never completed or may hide in a skipped record fails with copilot_permissions."
+        status: met
+        evidence:
+          - "internal/agent/copilot/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/copilot/progress_test.go::TestExecutedDeniedToolIsAPermissionsFailure"
+          - "internal/agent/copilot/progress_test.go::TestDeniedToolWithoutCompletionIsAPermissionsFailure"
+          - "internal/agent/copilot/progress_test.go::TestSkippedRecordThatMayStartAToolFailsClosed"
+          - "internal/agent/copilot/adapter_test.go::TestPermissionFailureWinsOverTheExitStatus"
+      - id: F1.2f-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives copilot_result and no accepted outputs."
+        status: met
+        evidence:
+          - "internal/agent/copilot/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/copilot/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2f-AC8
+        text: "argv never contains a forbidden flag (--allow-all-tools, --allow-all-paths, --allow-all, --yolo, --allow-tool 'shell...', any MCP enable flag) or task text; the environment equals environment_refs plus the adapter constants."
+        status: met
+        evidence:
+          - "internal/agent/copilot/adapter_test.go::TestArgvAndEnvironment"
+          - "internal/agent/copilot/adapter_test.go::TestEnvironmentRefsAreValidated"
+      - id: F1.2f-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/copilot/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2f-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no Copilot CLI or token; needs the spike docs/validation/F1.2f-copilot-cli-spike.md."
+      - id: F1.2f-AC11
+        text: "Shell, Codex, Claude, Cursor and Gemini behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestCopilotAdapterIsIndependent"
+          - "cmd/agentplane/copilot_adapter_test.go::TestCopilotAdapterRegistersNextToTheOthers"
+          - "cmd/agentplane/copilot_example_test.go::TestCopilotExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "After merging the F1.2c base and applying owner decision A: make check (gofmt, go vet, go test, roadmapcheck), go test -race ./... and golangci-lint on cmd/agentplane and internal/agent/copilot passed on Linux 2026-11-30; desktop npm run check passed (836 tests). Verified against the fake CLI only."
+      - id: F1.2f-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/copilot/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, shell, subscription or browser login (gh/keychain)."
+    decisions: ["ADR-0056"]
+    divergences: []
+    tasks: [265]
+    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open."
+  - id: F1.2g
+    name: "OpenCode adapter"
+    kind: derived
+    parent: F1.2
+    phase: 1
+    priority: P1
+    status: in_progress
+    owner_package: adapters
+    spec: docs/features/F1.2g-opencode-adapter.md
+    depends_on: ["F1.1", "F1.2", "F1.3", "F1.6"]
+    acceptance:
+      - id: F1.2g-AC1
+        text: "A fake CLI changes a file in a temporary Git repo; the output and the trace show the Git-derived path."
+        status: met
+        evidence:
+          - "cmd/agentplane/opencode_adapter_test.go::TestCLIExplicitOpenCodeAdapterAgentAndShell"
+          - "internal/agent/opencode/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+      - id: F1.2g-AC2
+        text: "A path reported by a tool record and absent from Git is not a changed path."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
+      - id: F1.2g-AC3
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with opencode_git; workspace or ancestor OpenCode configuration (except the user-level ~/.opencode in the real home, owner decision A) and a rewritten private config file fail with opencode_config."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestDirtyBaseline"
+          - "internal/agent/opencode/config_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
+          - "internal/agent/opencode/config_test.go::TestWorkspaceConfigPathsFailClosed"
+          - "internal/agent/opencode/config_test.go::TestWorkspaceConfigPlantedDuringRunFails"
+          - "internal/agent/opencode/config_test.go::TestAncestorConfigPathsFailClosed"
+          - "internal/agent/opencode/config_test.go::TestConfigFileRewriteFailsTheRun"
+          - "internal/agent/opencode/guard_test.go::TestGitControlFileWritesAreRejected"
+          - "internal/agent/opencode/guard_test.go::TestGitControlWriteIsRejectedOnEveryFailurePath"
+          - "internal/agent/opencode/guard_test.go::TestLinkedWorktreeGuardsSharedGitDir"
+          - "internal/agent/opencode/guard_test.go::TestNilGitGuardFailsClosedBeforeTheChildStarts"
+          - "internal/agent/opencode/configwalk_test.go::TestHomeAncestorUserLevelConfigIsSkipped"
+          - "internal/agent/opencode/configwalk_test.go::TestHomeAncestorProjectConfigStillFails"
+          - "internal/agent/opencode/configwalk_test.go::TestNonHomeAncestorUserLevelConfigFails"
+          - "internal/agent/opencode/configwalk_test.go::TestWorkspaceRootUserLevelConfigFailsEvenAtHome"
+          - "internal/agent/opencode/configwalk_test.go::TestSymlinkedWorkspaceStopsAtTheBoundary"
+          - "cmd/agentplane/opencode_adapter_test.go::TestOpenCodeAdapterReceivesTheRealUserHome"
+      - id: F1.2g-AC4
+        text: "Missing CLI, bad workspace, unparseable version or a missing required flag give node-scoped errors without panic, with a remedy naming --adapter opencode --opencode-bin ABSOLUTE_PATH."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestDetectMissingAndUnsupported"
+          - "internal/agent/opencode/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
+          - "internal/agent/opencode/adapter_test.go::TestBadWorkspaceIsNodeScoped"
+          - "internal/agent/opencode/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "cmd/agentplane/opencode_adapter_test.go::TestCLIMissingOpenCodeBinaryIsNodeScopedAndNamesTheBinary"
+          - "cmd/agentplane/opencode_adapter_test.go::TestOpenCodeRemediesNameTheEntryPointFlags"
+      - id: F1.2g-AC5
+        text: "Cancelling a fake CLI with a child process leaves no invocation-owned process after the bounded shutdown."
+        status: met
+        evidence:
+          - "internal/agent/opencode/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
+      - id: F1.2g-AC6
+        text: "Reasoning, tool contents, stderr and task text never appear in events; a denied tool that ran or was left unfinished fails the run."
+        status: met
+        evidence:
+          - "internal/agent/opencode/progress_test.go::TestPrivateRecordsNeverProjected"
+          - "internal/agent/opencode/progress_test.go::TestStartedShellCallWithoutCompletionFailsClosed"
+          - "internal/agent/opencode/adapter_test.go::TestDeniedToolFailsClosed"
+      - id: F1.2g-AC7
+        text: "An oversized optional record is skipped; a missing, malformed or oversized result gives opencode_result and no accepted outputs; an oversized record that could be a denied tool call fails closed."
+        status: met
+        evidence:
+          - "internal/agent/opencode/progress_test.go::TestOversizedOptionalRecordIsSkipped"
+          - "internal/agent/opencode/progress_test.go::TestOversizedRecordThatCouldHideADeniedToolFailsClosed"
+          - "internal/agent/opencode/adapter_test.go::TestBadFinalResultNeverAccepted"
+      - id: F1.2g-AC8
+        text: "argv never contains a forbidden flag (--dangerously-skip-permissions, --attach, --share, --port, serve) or task text; the model is validated; the environment equals environment_refs plus the adapter constants and OPENCODE_PERMISSION is never inherited."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestArgvAndEnvironment"
+          - "internal/agent/opencode/adapter_test.go::TestEnvironmentRefsAreValidated"
+          - "internal/agent/opencode/adapter_test.go::TestModelIsValidatedStrictly"
+          - "cmd/agentplane/opencode_adapter_test.go::TestCLIOpenCodeAdapterFlagValidation"
+      - id: F1.2g-AC9
+        text: "The correction loop passes feedback on stdin."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestCorrectionFeedbackOnStdin"
+      - id: F1.2g-AC10
+        text: "Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree)."
+        status: open
+        note: "Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md."
+      - id: F1.2g-AC11
+        text: "Shell, Codex, Claude, Cursor and Gemini behaviour unchanged; the adapters stay independent; make check and go test -race ./... pass."
+        status: met
+        evidence:
+          - "internal/archtest/archtest_test.go::TestOpenCodeAdapterIsIndependent"
+          - "cmd/agentplane/opencode_example_test.go::TestOpenCodeExampleOnlyReportsItsPlaceholderWorkspace"
+        note: "scripts/check.sh and go test -race ./... passed on Linux 2026-11-30; golangci-lint reports nothing in the new package. Verified against the fake CLI only."
+      - id: F1.2g-AC12
+        text: "With no usage report from the CLI, Usage is nil (not 0)."
+        status: met
+        evidence:
+          - "internal/agent/opencode/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+    out_of_scope:
+      - "Running agents from the desktop (F2.14)."
+      - "Usage/cost as data (F3.10); v1 returns Usage nil."
+      - "Budgets (F5.11)."
+      - "secret_env for Agents (F3.9)."
+      - "Windows, fail closed like Codex (with F3.4a)."
+      - "The adapter SDK (F6.5)."
+      - "A bundled graph template (template rules S3/S7 would need another ADR like ADR-0052)."
+      - "MCP servers, Shell, subscription or browser login (opencode auth login), opencode serve/--attach, a per-node model."
+    decisions: ["ADR-0057"]
+    divergences: []
+    tasks: [266]
+    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived
@@ -1655,6 +2415,52 @@ features:
     decisions: ["ADR-0023"]
     divergences: []
     tasks: []
+  - id: F2.1b
+    name: "Graph editor v2 (desktop)"
+    kind: derived
+    parent: F2.1
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.1b-graph-editor-v2.md
+    depends_on: ["F2.1", "F2.2", "F2.4", "F2.5a", "F2.5c"]
+    acceptance:
+      - id: F2.1b-AC1
+        text: "Jeden wiersz nagłówka z jedną akcją główną (Save and run); gdy silnik blokuje uruchomienie, powód stoi obok przycisku i prowadzi do problemu."
+        status: met
+        evidence:
+          - "desktop/test/editor-v2.test.tsx::F2.1b-AC1"
+      - id: F2.1b-AC2
+        text: "Karty kroków opisują krok z danych silnika: polecenie, kluczowe ustawienia, źródło każdego wejścia, wyjścia z ostrzeżeniami; bez reguł zależnych od typu węzła."
+        status: met
+        evidence:
+          - "desktop/test/card-model.test.ts::F2.1b-AC2"
+      - id: F2.1b-AC3
+        text: "Pasek stanu zawsze pokazuje liczniki problemów; lista otwiera się jako szuflada, błędy najpierw."
+        status: met
+        evidence:
+          - "desktop/test/editor-v2.test.tsx::F2.1b-AC3"
+      - id: F2.1b-AC4
+        text: "Nowe tokeny edytora mają wartości dla motywu ciemnego i jasnego; pary tekstowe osiągają 4.5:1 w obu."
+        status: met
+        evidence:
+          - "desktop/test/editor-v2-tokens.test.ts::F2.1b-AC4"
+      - id: F2.1b-AC5
+        text: "Stories artboardów edytora v2 przechodzą smoke Storybooka w obu językach i motywach, z axe także na otwartych menu."
+        status: met
+        evidence:
+          - "desktop/test/stories.test.ts::F2.1b-AC5"
+          - "desktop/scripts/stories-smoke.cjs"
+      - id: F2.1b-AC6
+        text: "Scenariusz e2e (prawdziwy Electron i silnik) przechodzi przez edytor v2: menu grafu, Find a step, menu kroku, Add step, szuflada problemów, przeciąganie połączeń."
+        status: met
+        evidence:
+          - "desktop/e2e/demo.cjs::F2.1b-AC6"
+    out_of_scope: ["Test this step, Run from this step, komentarze na płótnie, kopiowanie i duplikowanie kroku (pokazane jako Soon)", "Zmiana nazwy, duplikowanie, pokazanie w folderze, kopiowanie ścieżki i usuwanie pliku grafu (pokazane jako Soon; ADR-0021)"]
+    decisions: ["ADR-0050"]
+    divergences: []
+    tasks: []
   - id: F2.5a
     name: "Desktop redesign (Tarmind design system, PL/EN)"
     kind: derived
@@ -1672,6 +2478,251 @@ features:
     divergences: []
     tasks: []
     note: "Scope creep względem roadmapy (prezentacja), patrz audyt II.2.2."
+  - id: F2.5b
+    name: "Inbox: triage queue (desktop redesign, step 1)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5b-inbox-redesign.md
+    depends_on: ["F2.5", "F2.5a", "F2.9", "F2.10"]
+    acceptance:
+      - id: F2.5b-AC1
+        text: "The queue groups pending approvals, failed or interrupted runs and running runs (newest first), shows a running run that waits for a listed approval once, and filters with counts."
+        status: met
+        evidence:
+          - "desktop/test/inbox.test.ts::F2.5b-AC1"
+      - id: F2.5b-AC2
+        text: "The detail of each kind is read from the run's events: the node a failed run stopped at with its attempts and last failure, what an interrupted run kept and where it stopped, a running run's nodes."
+        status: met
+        evidence:
+          - "desktop/test/inbox.test.ts::F2.5b-AC2"
+      - id: F2.5b-AC3
+        text: "Every Inbox and Sidebar state has a story; the story smoke renders each in EN and PL, waits for its play function (which asserts the state it drives) and fails on a play error or an axe violation."
+        status: met
+        evidence:
+          - "desktop/test/stories.test.ts::F2.5b-AC3"
+          - "desktop/scripts/stories-smoke.cjs"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.5b-AC4
+        text: "The Sidebar shows the brand, New run, the entries with a plain approvals count, recent runs, the Later group and the footer with the profile, in that order."
+        status: met
+        evidence:
+          - "desktop/test/shell.test.tsx::F2.5b-AC4"
+      - id: F2.5b-AC5
+        text: "In the real app, Open graph on the empty Inbox lands on New run with the file chosen, the pending approval is queued exactly once, it is decided in the Inbox with a reason, and the decided row stays after the list drops it."
+        status: met
+        evidence:
+          - "desktop/e2e/demo.cjs"
+      - id: F2.5b-AC6
+        text: "A decision is shown only from approval_decided; the item shown stays shown when newer items arrive; an approval decided here stays selected and, once recorded, queued; a decision taken elsewhere is not held; focus moves only after the person's own decision."
+        status: met
+        evidence:
+          - "desktop/test/inbox.test.ts::F2.5b-AC6"
+          - "desktop/test/inbox-pick-race.test.tsx::F2.5b-AC6"
+          - "desktop/src/screens.stories.tsx"
+    out_of_scope:
+      - "Light theme, global search (no command palette), resume of interrupted runs, per-file diff counts, account names."
+    decisions: ["ADR-0046"]
+    divergences: []
+    tasks: [247]
+    note: "Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. F2.10 is partial only for its own panel gaps (no blast radius or diff content, #187; on_reject continue limits); the Inbox uses the F2.10 decision rules and approval context that are met and inherits those gaps, it adds none. ADR-0046 awaits owner acceptance."
+  - id: F2.5c
+    name: "Profile menu, light theme, Keyboard shortcuts and About (desktop)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5c-profile-menu-and-light-theme.md
+    depends_on: ["F2.5a", "F2.5b"]
+    acceptance:
+      - id: F2.5c-AC1
+        text: "Profile row at the foot of the sidebar is a menu button (initials, name, Local); the global bar has no avatar."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC1"
+      - id: F2.5c-AC2
+        text: "The open menu shows the designed header and items in order: Settings, Keyboard shortcuts, Language, Appearance, Help (unavailable), About; no account entries."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC2"
+      - id: F2.5c-AC3
+        text: "Language submenu offers System, English, Polski with one checked; System removes the saved language."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC3"
+      - id: F2.5c-AC4
+        text: "Appearance submenu offers System, Light, Dark; a pick paints data-theme at once and persists across a reload."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC4"
+          - "desktop/e2e/demo.cjs::F2.5c-AC4"
+      - id: F2.5c-AC5
+        text: "Keyboard: arrows rove and wrap, ArrowRight/Enter open a submenu on the checked item, ArrowLeft/Escape close it, Escape closes the menu and returns focus to the button."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC5"
+          - "desktop/scripts/stories-smoke.cjs"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+      - id: F2.5c-AC6
+        text: "Menu, submenu and windows animate in and out, a theme change cross-fades, and nothing animates under prefers-reduced-motion."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC6"
+          - "desktop/scripts/stories-smoke.cjs"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+      - id: F2.5c-AC7
+        text: "Every colour token has a light value under :root[data-theme=light]; text reaches 4.5:1 and indicators 3:1 in both themes."
+        status: met
+        evidence:
+          - "desktop/test/tokens.test.ts::F2.5c-AC7"
+          - "desktop/test/contrast.test.ts::F2.5c-AC7"
+      - id: F2.5c-AC8
+        text: "Keyboard shortcuts lists only existing shortcuts; About shows app and engine versions and the run count, copies no path; both close with Escape, Close or the backdrop."
+        status: met
+        evidence:
+          - "desktop/test/shell-dialogs.test.tsx::F2.5c-AC8"
+          - "desktop/e2e/demo.cjs::F2.5c-AC8"
+          - "desktop/scripts/stories-smoke.cjs"
+        note: "Backdrop close, focus return and shortcuts ignored under an open window are checked in the browser by `npm run stories:test`."
+      - id: F2.5c-AC9
+        text: "Ctrl/Cmd+, opens Settings, Ctrl/Cmd+/ opens the shortcuts; Settings shows the same Appearance choice."
+        status: met
+        evidence:
+          - "desktop/test/profile-menu.test.tsx::F2.5c-AC9"
+          - "desktop/e2e/demo.cjs::F2.5c-AC9"
+      - id: F2.5c-AC10
+        text: "Every story renders in EN/PL and dark/light with zero axe violations and zero external requests."
+        status: met
+        evidence:
+          - "desktop/test/stories.test.ts::F2.5c-AC10"
+          - "desktop/scripts/stories-smoke.cjs"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+    out_of_scope:
+      - "Accounts, sign-in, Log out, plans and organisations."
+      - "A Help/documentation surface (the item is unavailable)."
+      - "Run-store path in About (the renderer never receives paths)."
+    decisions: ["ADR-0047"]
+    divergences: []
+    tasks: [219, 221]
+    note: "Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon."
+  - id: F2.5d
+    name: "Command palette and global shortcuts (desktop)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5d-command-palette.md
+    depends_on: ["F2.5a", "F2.5b", "F2.5c", "F2.9"]
+    acceptance:
+      - id: F2.5d-AC1
+        text: "Ctrl/Cmd+K i przycisk Search otwierają paletę z każdego ekranu."
+        status: met
+        evidence:
+          - "desktop/test/palette.test.ts::F2.5d-AC1"
+          - "desktop/test/palette-view.test.tsx::F2.5d-AC1"
+          - "desktop/test/palette-dom.test.tsx::F2.5d-AC1"
+      - id: F2.5d-AC2
+        text: "Nawigacja klawiaturą (strzałki, Enter) i semantyka combobox/listbox."
+        status: met
+        evidence:
+          - "desktop/test/palette.test.ts::F2.5d-AC2"
+          - "desktop/test/palette-view.test.tsx::F2.5d-AC2"
+          - "desktop/test/palette-dom.test.tsx::F2.5d-AC2"
+      - id: F2.5d-AC3
+        text: "Prefiksy > (akcje) i # (id uruchomień) oraz Tab przełączający typ."
+        status: met
+        evidence:
+          - "desktop/test/palette.test.ts::F2.5d-AC3"
+          - "desktop/test/palette-dom.test.tsx::F2.5d-AC3"
+      - id: F2.5d-AC4
+        text: "Stany: brak wyników, wczytywanie i błąd listy uruchomień (nigdy pusta lista zamiast błędu)."
+        status: met
+        evidence:
+          - "desktop/test/palette-view.test.tsx::F2.5d-AC4"
+          - "desktop/test/palette.test.ts::F2.5d-AC4"
+          - "desktop/test/palette-dom.test.tsx::F2.5d-AC4"
+    out_of_scope:
+      - "Wyszukiwanie w plikach grafów, YAML i zdarzeniach; uruchamianie lub decyzje z palety."
+      - "Jasny motyw, arkusz skrótów (Ctrl /), okno About."
+    decisions: []
+    divergences: []
+    tasks: []
+    note: "Prezentacja (jak F2.5a): bez zmian API, zdarzeń i store; dodaje dev-zależność jsdom do testów DOM palety."
+  - id: F2.5e
+    name: "New run with preflight (desktop redesign)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5e-new-run-preflight.md
+    depends_on: ["F2.5", "F2.5a", "F2.5b", "F2.5c", "F2.11"]
+    evidence:
+      - "docs/features/F2.5e-new-run-preflight.md"
+      - "desktop/test/new-run.test.tsx"
+      - "desktop/test/new-run-session.test.ts"
+      - "desktop/test/settled-pick.test.ts"
+      - "desktop/test/recents.test.ts"
+      - "desktop/e2e/demo.cjs"
+    out_of_scope:
+      - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
+    decisions: ["ADR-0049"]
+    divergences: []
+    tasks: [209, 210, 211, 212]
+    note: "Presentation only; Options are shown disabled until the API accepts them."
+  - id: F2.5f
+    name: "Settings redesign (design canvas)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5f-settings-redesign.md
+    depends_on: ["F2.5a", "F2.5c", "F2.3-E6", "F2.11"]
+    acceptance:
+      - id: F2.5f-AC1
+        text: "The section list has the design's eight entries in order; Secrets and Policy are inert Soon entries."
+        # F2.13 decision 6=A (#286, 2026-12-03) adds Repositories after General: nine entries once F2.13 lands.
+        status: met
+        evidence:
+          - "desktop/test/settings.test.tsx::F2.5f-AC1"
+      - id: F2.5f-AC2
+        text: "Rows without a backing contract render disabled with Soon; the retry budget shows the engine default."
+        status: met
+        evidence:
+          - "desktop/test/settings.test.tsx::F2.5f-AC2"
+      - id: F2.5f-AC3
+        text: "Record run values is a native, labelled checkbox; save results map to saved, invalid and failed, never saved on failure."
+        status: met
+        evidence:
+          - "desktop/test/settings.test.tsx::F2.5f-AC3"
+          - "desktop/e2e/demo.cjs"
+      - id: F2.5f-AC4
+        text: "Agents shows only agent rows, in the design's order with unknown agents last, and an available agent lists its probe checks."
+        status: met
+        evidence:
+          - "desktop/test/settings.test.tsx::F2.5f-AC4"
+      - id: F2.5f-AC5
+        text: "Diagnostics contain versions and statuses only."
+        status: met
+        evidence:
+          - "desktop/test/settings.test.tsx::F2.5f-AC5"
+    out_of_scope:
+      - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
+      - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."
+    decisions: ["ADR-0023", "ADR-0025"]
+    divergences: []
+    tasks: [220, 238, 239, 240, 241]
+    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived
@@ -1716,6 +2767,228 @@ features:
     divergences: []
     tasks: []
     note: "proctree_windows.go istnieje, nigdy nie uruchomiony na Windows."
+  - id: F2.3b
+    name: "JSON field selection in data bindings"
+    kind: derived
+    parent: F2.3
+    phase: 2
+    priority: P1
+    status: not_started
+    owner_package: graph-schema
+    spec: docs/features/F2.3b-json-field-selection.md
+    depends_on: ["F2.3"]
+    out_of_scope: []
+    decisions: ["ADR-0040"]
+    divergences: []
+    tasks: [185]
+    note: "Spec i ADR-0040 proposed; wymaga wyboru właściciela (pole w bindingu albo przyszły node Code)."
+  - id: F3.1b
+    name: "Downstream file visibility"
+    kind: derived
+    parent: F3.1
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: execution-core
+    depends_on: ["F3.1"]
+    out_of_scope: []
+    decisions: ["ADR-0024"]
+    divergences: []
+    tasks: []
+    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca."
+  - id: F3.1c
+    name: "Workspace isolation for Shell loop producers"
+    kind: derived
+    parent: F3.1
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: execution-core
+    spec: docs/features/F3.1c-shell-workspace-isolation.md
+    depends_on: ["F3.1"]
+    out_of_scope: []
+    decisions: ["ADR-0024", "ADR-0041"]
+    divergences: []
+    tasks: [189]
+    note: "Spec i ADR-0041 proposed."
+  - id: F3.9c
+    name: "Requested permissions in the desktop"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: ui
+    spec: docs/features/F3.9c-requested-permissions-ui.md
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: ["ADR-0039"]
+    divergences: []
+    tasks: [184]
+    note: "Spec i ADR-0039 proposed; zablokowane przez F3.9."
+  - id: F2.13
+    name: "Repository list and manual folder add"
+    kind: future
+    phase: null
+    priority: P1
+    status: not_started
+    owner_package: ui
+    spec: docs/features/F2.13-repository-list.md
+    depends_on: ["F2.11", "F2.12", "F2.5e", "F2.5f"]
+    acceptance:
+      - id: F2.13-AC1
+        text: "Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path."
+        status: open
+        evidence: []
+      - id: F2.13-AC2
+        text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
+        status: open
+        evidence: []
+      - id: F2.13-AC3
+        text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC4
+        text: "Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC5
+        text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
+        status: open
+        evidence: []
+      - id: F2.13-AC6
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        status: open
+        evidence: []
+      - id: F2.13-AC7
+        text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
+        status: open
+        evidence: []
+      - id: F2.13-AC8
+        text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
+        status: open
+        evidence: []
+      - id: F2.13-AC9
+        text: "ap:request refuses POST /repositories/grants and DELETE /repositories/grants/{grant}; the routes need the bearer token and Host; a held root returns the same grant, a failed re-check drops it, the 51st root is too_many, bad bodies run no Git, a new server holds no grants (ADR-0063)."
+        status: open
+        evidence: []
+      - id: F2.13-AC10
+        text: "A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made."
+        status: open
+        evidence: []
+      - id: F2.13-AC11
+        text: "On New run a repository chosen from the list changes neither the file nor the document until Save to graph file; the save changes only that workspace value, the preflight re-validates, no run starts, a conflict writes nothing."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloning, remote repositories and disk scanning."
+      - "Multi-root workspaces."
+      - "Running Agent nodes from the desktop, adapters in serve, provider keys (F2.14)."
+      - "Per-run workspace or isolation override (#210), uncommitted-file count (#211)."
+      - "A portable workspace reference in the graph format."
+      - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
+    decisions: ["ADR-0063"]
+    divergences: []
+    tasks: [188, 283]
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings."
+  - id: F2.14
+    name: "Agent nodes in the desktop engine"
+    kind: future
+    phase: null
+    priority: P1
+    status: not_started
+    owner_package: ui
+    spec: docs/features/F2.14-agent-nodes-in-desktop.md
+    depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
+    acceptance:
+      - id: F2.14-AC1
+        text: "Settings → Agents sets, changes and clears an absolute binary path per adapter through main's native dialog (no path crosses the bridge), stores it in agents.json, and after a sidecar or app restart shows the adapter's own Detect status from GET /capabilities."
+        status: open
+        evidence: []
+      - id: F2.14-AC2
+        text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
+        status: open
+        evidence: []
+      - id: F2.14-AC3
+        text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
+        status: open
+        evidence: []
+      - id: F2.14-AC4
+        text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
+        status: open
+        evidence: []
+      - id: F2.14-AC5
+        text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
+        status: open
+        evidence: []
+        issue: 190
+        note: "wymaga anulowania przez API z F3.4 (#190)"
+      - id: F2.14-AC6
+        text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
+        status: open
+        evidence: []
+      - id: F2.14-AC7
+        text: "AGENTPLANE_CODEX_BIN is no longer required; for one release it is a read-only fallback when Settings has no Codex path, and a chosen path wins."
+        status: open
+        evidence: []
+      - id: F2.14-AC8
+        text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
+        status: open
+        evidence: []
+      - id: F2.14-AC9
+        text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
+      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."
+      - "Windows execution (F3.4a)."
+      - "Real-CLI smoke runs of the adapters (their own AC10)."
+      - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
+      - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
+    decisions: ["ADR-0060", "ADR-0062"]
+    divergences: []
+    tasks: [283, 188]
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
+  - id: F2.15
+    name: "Desktop runner self-check"
+    kind: future
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: ui
+    depends_on: ["F2.11"]
+    out_of_scope: []
+    decisions: []
+    divergences: []
+    tasks: [188]
+    note: "CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie."
+  - id: F2.16
+    name: "Desktop/engine version check"
+    kind: future
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: ui
+    depends_on: ["F2.11"]
+    out_of_scope: []
+    decisions: []
+    divergences: []
+    tasks: [188]
+    note: "Bez speca."
+  - id: F3.12
+    name: "Using Docker"
+    kind: future
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: execution-core
+    depends_on: ["F2.11", "F3.1", "F3.9"]
+    out_of_scope: []
+    decisions: []
+    divergences: []
+    tasks: [188]
+    note: "F2.11 tylko raportuje obecność Dockera; uruchamianie unitów w kontenerze to ten feature."
   - id: FX.1
     name: "Dynamic fan-out units (foreach / Splitter)"
     kind: future
@@ -1769,4 +3042,4 @@ features:
     decisions: ["ADR-0038"]
     divergences: []
     tasks: []
-    note: "features.yaml, phases.yaml, canonical-spec, roadmapcheck, STATUS.md, prompty."
+    note: "features.yaml, phases.yaml, canonical-spec, roadmapcheck, STATUS.md, prompty, triage issues (claude-ready / needs-owner, issue-triage.md, workflow issue-labels)."

@@ -21,7 +21,7 @@ describe('capability rows', () => {
       expect(k, r).toBeDefined()
       for (const c of Object.values(catalogues)) expect(c[k!], r).toBeTruthy()
     }
-    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
+    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode', 'shell', 'docker']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
   })
 
   it('maps the agent CLI and Codex states the owner decision names', () => {
@@ -29,8 +29,49 @@ describe('capability rows', () => {
     expect(rowText(tool({ id: 'gemini', kind: 'agent_cli', status: 'missing' }))).toMatchObject({ glyph: '✕', meaning: 'cap.meaning.cli.missing' })
     expect(rowText(tool({ id: 'codex', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.codex.foundOnPath')
     expect(rowText(tool({ id: 'codex', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.codex.notConfigured')
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.claude.available' })
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.unknown') // unreachable: serve reports claude as agent_cli without --claude-bin
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.unknown')
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'missing' })).meaning).toBe('cap.meaning.claude.missing')
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.claude.version')
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.claude.platform')
+    expect(rowText(tool({ id: 'gemini', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.gemini.available' })
+    expect(rowText(tool({ id: 'gemini', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.gemini.foundOnPath')
+    expect(rowText(tool({ id: 'grok', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.grok.available' })
+    expect(rowText(tool({ id: 'grok', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.grok.foundOnPath')
+    expect(rowText(tool({ id: 'grok', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.grok.version')
+    expect(rowText(tool({ id: 'grok', kind: 'agent_cli', status: 'detected_no_adapter' })).meaning).toBe('cap.meaning.cli.found')
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', name: { key: 'cap.tool.copilot' }, meaning: 'cap.meaning.copilot.available' })
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.copilot.notConfigured')
+    expect(rowText(tool({ id: 'copilot', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.copilot.version')
+    expect(rowText(tool({ id: 'opencode', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.opencode.available' })
+    expect(rowText(tool({ id: 'opencode', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.opencode.version')
+    expect(rowText(tool({ id: 'opencode', kind: 'agent_cli', status: 'detected_no_adapter' })).meaning).toBe('cap.meaning.cli.found')
     expect(rowText(tool({ status: 'missing', reason: 'developer_tools_missing' })).meaning).toBe('cap.meaning.git.devtools')
     expect(rowText(tool({ status: 'available' })).still).toBeUndefined()
+  })
+
+  it('maps the cursor-agent adapter row and names it Cursor CLI in both languages (F1.2d)', () => {
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◐', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.cursor-agent.available' })
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.cursor-agent.foundOnPath')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.cursor-agent.notConfigured')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'missing' })).meaning).toBe('cap.meaning.cursor-agent.missing')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.cursor-agent.version')
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.cursor-agent.platform')
+    for (const c of Object.values(catalogues)) {
+      expect(c['cap.tool.cursor-agent']).toBe('Cursor CLI')
+      for (const [key, text] of Object.entries(c)) if (key.startsWith('cap.meaning.cursor-agent.')) expect(text, key).not.toContain('Cursor Agent')
+    }
+  })
+
+  it('maps the shell and optional Docker rows (#188)', () => {
+    expect(rowText(tool({ id: 'shell', kind: 'tool', status: 'available' }))).toMatchObject({ meaning: 'cap.meaning.shell.available' })
+    expect(rowText(tool({ id: 'shell', kind: 'tool', status: 'missing' })).meaning).toBe('cap.meaning.shell.missing')
+    expect(rowText(tool({ id: 'shell', kind: 'tool', status: 'unsupported_platform', reason: 'platform_not_supported' })).meaning).toBe('cap.meaning.shell.platform')
+    expect(rowText(tool({ id: 'shell', kind: 'tool', status: 'error', reason: 'not_executable' })).still).toBe('cap.still.noShell')
+    expect(rowText(tool({ id: 'docker', kind: 'tool', status: 'available' })).meaning).toBe('cap.meaning.docker.available')
+    expect(rowText(tool({ id: 'docker', kind: 'tool', status: 'missing' }))).toMatchObject({ meaning: 'cap.meaning.docker.missing' })
   })
 
   it('shows an unknown status, reason or id verbatim and never as available', () => {
@@ -93,7 +134,7 @@ describe('capability panel states', () => {
   const html = (view: CapabilityView, locale: 'en' | 'pl' = 'en') =>
     renderToStaticMarkup(
       <I18nProvider locale={locale}>
-        <CapabilityPanel view={view} announce="" appVersion="1.2.3" onCheck={() => undefined} onRetry={() => undefined} />
+        <CapabilityPanel view={view} appVersion="1.2.3" onCheck={() => undefined} onRetry={() => undefined} />
       </I18nProvider>,
     )
   it('request failed and disconnected render no rows', () => {
@@ -106,9 +147,8 @@ describe('capability panel states', () => {
   it('loaded shows the Engine row with both versions, then every tool with a status word', () => {
     const out = html({ state: 'loaded', report: recorded as CapabilityReport, refreshing: false })
     expect(out).toContain('engine 0.0.0-dev · app 1.2.3')
-    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini']) expect(out).toContain(`data-testid="cap-${id}"`)
+    for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'shell', 'docker']) expect(out).toContain(`data-testid="cap-${id}"`)
     expect(out).toContain('Not configured')
-    expect(out).toContain('aria-live="polite"')
   })
   it('loading and re-checking mark the list busy; re-checking keeps the previous rows', () => {
     expect(html({ state: 'loading' })).toContain('aria-busy="true"')
@@ -121,7 +161,7 @@ describe('capability panel states', () => {
 
 describe('no direct network access in the welcome code', () => {
   it('uses only the preload bridge', () => {
-    for (const f of ['capabilities.ts', 'welcome.tsx']) {
+    for (const f of ['capabilities.ts', 'welcome.tsx', 'setup.ts', 'setupCheck.tsx', 'setupSteps.tsx']) {
       const text = readFileSync(join(__dirname, '..', 'src', f), 'utf8')
       expect(text, f).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|EventSource/)
     }

@@ -3,6 +3,7 @@ package main
 import (
 	"reflect"
 
+	"agentplane/internal/agent"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
@@ -15,9 +16,9 @@ const shellNodeType = "shell"
 // the bare Shell executor for plain Shell graphs, so their output rules stay
 // exactly as they were, and the composed node executor for everything else.
 // run and serve share it so both entry points deliver secrets alike.
-func selectExecutor(def *graph.Definition) runtime.Executor {
+func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string) runtime.Executor {
 	if needsNodeExecutor(def) {
-		return nodeExecutor{}
+		return nodeExecutor{agents: agent.Executor{Remedy: remedy}}
 	}
 	return shell.Executor{}
 }

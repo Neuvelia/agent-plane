@@ -313,7 +313,10 @@ CLI selection requires `--adapter codex --codex-bin /absolute/path/to/codex`.
 For this real adapter, `environment_refs` resolves only the named present
 variables; invalid names or missing values fail before launch. Authentication
 is owned by Codex using explicit references such as HOME or CODEX_HOME.
-No ambient environment is forwarded. Context references and allowed paths
+No ambient environment is forwarded. `agentplane run` with any `--adapter`
+refuses, with a usage error naming them, every variable set in its environment
+that an Agent node's `environment_refs` names and `--redact-env` does not, for
+every adapter (ADR-0058). Context references and allowed paths
 enter stdin as advisory data; neither is automatically read or enforced.
 
 Workspace must canonicalize to a non-bare initialized Git worktree root with
@@ -339,6 +342,123 @@ output declarations. Existing event shapes decode under schema 1 or 2;
 older schema 1/2 facts remain readable (ADR-0011). Failed invocations accept no outputs or
 success evidence. See ADR-0010 for process ownership and protocol limits.
 
+### Installed Claude Code execution (F1.2b)
+
+`adapter: claude` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY`, which
+must be named in `environment_refs` (ADR-0051 D6) and in `--redact-env` (ADR-0058); no ambient environment is forwarded. Bash is disabled
+in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed files come from Git with
+`observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
+(`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
+NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundled template
+`.agents/templates/fix-issue-claude.yaml` (ADR-0052) and ADR-0051.
+
+```yaml
+    config:
+      adapter: claude
+      workspace: /absolute/path/to/repository
+      environment_refs: ["ANTHROPIC_API_KEY", "PATH"]
+```
+
+### Installed Cursor CLI execution (F1.2d)
+
+`adapter: cursor-agent` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
+Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5); no ambient
+environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
+allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+`cursor_workspace_config`. Changed files come from Git with `observed` provenance, as for Codex. The protocol
+is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike.md`) and smoke
+(`validation/F1.2d-cursor-cli-smoke.md`) run; both are NOT RUN. See
+[examples/cursor-cli-agent.yaml](examples/cursor-cli-agent.yaml) and ADR-0053.
+
+```yaml
+    config:
+      adapter: cursor-agent
+      workspace: /absolute/path/to/repository
+      environment_refs: ["CURSOR_API_KEY"]
+```
+
+### Installed Gemini CLI execution (F1.2c)
+
+`adapter: gemini` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter gemini --gemini-bin /absolute/path/to/gemini`. Authentication is `GEMINI_API_KEY`, which must be named in
+`environment_refs` (ADR-0054 D3); no ambient environment is forwarded. Shell and MCP are off in v1: the adapter writes a
+private system settings file that allows only file tools. A workspace holding `.gemini/settings.json`, `.gemini/extensions`,
+`.gemini/commands`, `.gemini/policies`, `.gemini/.env` or `.env` fails with `gemini_workspace_config`. The final assistant
+message must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance, as
+for Codex. The protocol is an unconfirmed assumption until the spike (`validation/F1.2c-gemini-cli-spike.md`) and smoke
+(`validation/F1.2c-gemini-cli-smoke.md`) run; both are NOT RUN. See
+[examples/gemini-cli-agent.yaml](examples/gemini-cli-agent.yaml) and ADR-0054.
+
+```yaml
+    config:
+      adapter: gemini
+      workspace: /absolute/path/to/repository
+      environment_refs: ["GEMINI_API_KEY"]
+```
+
+### Installed Grok Build execution (F1.2e)
+
+`adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter grok --grok-bin /absolute/path/to/grok --redact-env XAI_API_KEY`. Authentication is `XAI_API_KEY`, which must be named in
+`environment_refs` (ADR-0055 D3) and, when set, in `--redact-env` (ADR-0058); no ambient environment is forwarded, and `HOME`,
+`GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
+any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
+fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.
+Changed files come from Git with `observed` provenance. The protocol is an unconfirmed assumption until the spike
+(`validation/F1.2e-grok-build-spike.md`) and smoke (`validation/F1.2e-grok-build-smoke.md`) run; both are NOT RUN. See
+[examples/grok-build-agent.yaml](examples/grok-build-agent.yaml) and ADR-0055.
+
+```yaml
+    config:
+      adapter: grok
+      workspace: /absolute/path/to/repository
+      environment_refs: ["XAI_API_KEY"]
+```
+
+### Installed GitHub Copilot CLI execution (F1.2f)
+
+`adapter: copilot` is a value of the existing `adapter` field; the schema is unchanged. CLI selection requires
+`--adapter copilot --copilot-bin /absolute/path/to/copilot --redact-env COPILOT_GITHUB_TOKEN` (ADR-0058). Authentication is a fine-grained personal access token with
+only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
+(ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
+GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
+`.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or a parent directory holding one of these (except `.copilot` in the real user home, owner decision A),
+fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
+one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
+assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)
+run; both are NOT RUN. See [examples/copilot-cli-agent.yaml](examples/copilot-cli-agent.yaml) and ADR-0056.
+
+```yaml
+    config:
+      adapter: copilot
+      workspace: /absolute/path/to/repository
+      environment_refs: ["COPILOT_GITHUB_TOKEN"]
+```
+
+### Installed OpenCode execution (F1.2g)
+
+`adapter: opencode` is an existing `adapter` value; the schema is unchanged. CLI selection requires
+`--adapter opencode --opencode-bin /absolute/path/to/opencode --opencode-model PROVIDER/MODEL --redact-env PROVIDER_KEY`
+(ADR-0058 refuses a set `environment_refs` variable `--redact-env` does not name): one model per run, from the
+command line (ADR-0057 D2); the graph has no model field. Authentication is the provider key (for example
+`ANTHROPIC_API_KEY`) named in `environment_refs` (D4); no ambient environment is forwarded, and `HOME`, `OPENCODE_*` and
+`XDG_*` may not be named. Shell, web fetch, subagents, MCP and plugins are off in v1: the adapter writes a private
+`OPENCODE_CONFIG` that allows only edits. A workspace holding `opencode.json`, `opencode.jsonc`, `.opencode` or `.env`, or
+a parent directory holding `opencode.json`, `opencode.jsonc` or `.opencode`, fails with `opencode_config`. The last step's
+text must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The
+protocol is an unconfirmed assumption until the spike (`validation/F1.2g-opencode-spike.md`) and smoke
+(`validation/F1.2g-opencode-smoke.md`) run; both are NOT RUN. See [examples/opencode-agent.yaml](examples/opencode-agent.yaml)
+and ADR-0057.
+
+```yaml
+    config:
+      adapter: opencode
+      workspace: /absolute/path/to/repository
+      environment_refs: ["ANTHROPIC_API_KEY"]
+```
+
 ### Limits (F3.4, ADR-0028)
 
 Two optional integer fields bound wall-clock time. Both are whole seconds from 1
@@ -363,8 +483,17 @@ semantic content: they change the semantic version, while name and
 A non-integer value (`1.5`, `"30"`, `true`, `null`) is a parse error and a value
 outside 1..86400, or a timeout on a `human` node, is a validation error. Both
 use code `E_TIMEOUT_INVALID` and name the path (`nodes.<id>.timeout_seconds` or
-`limits.run_timeout_seconds`). This slice only defines, validates and hashes the
-fields; the runtime does not enforce them yet (F3.4 Task 7).
+`limits.run_timeout_seconds`).
+
+The runtime enforces both. A node deadline ends only that attempt: the node
+fails with `failure_kind: timeout` and `reason: node_timeout`; in a loop it
+consumes one attempt and the next attempt gets no feedback. A run deadline ends
+the run `cancelled` with `reason: run_timeout` (CLI exit code 124). The
+executor is cancelled first so it can terminate its process tree gracefully;
+an executor that ignores cancellation is abandoned after a bounded wait and the
+node fails with `failure_kind: shutdown`. Emitted facts: `cancel_requested`,
+`process_terminated` (when the executor reports how its tree ended) and the
+`reason` on `node_finished`, `node_terminated` and `run_finished`.
 
 ## Edge definition
 
@@ -490,6 +619,11 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
   YAML documents returns an error and no partial definition.
 - Serialization accepts only schema v0 definitions.
 - YAML formatting may be normalized during serialization.
+- JSON is an equivalent representation (owner decision D15). A `.json` graph is
+  read by the same YAML parser, because YAML is a superset of JSON, and gets the
+  same strictness. A JSON graph and the equivalent YAML graph produce the same
+  `Definition` and the same `graph_version` (a contract test pins this).
+  Serialization still writes YAML.
 
 ## Secrets
 
@@ -586,11 +720,46 @@ Examples:
 - cycle;
 - required input with no source.
 
+An unknown node type is reported with the node ID, the path
+`nodes.<id>.type` and a suggestion listing the allowed types (`shell`,
+`agent`, `gate`, `human`). `graph validate` exits 3 for it, the same as any
+other graph error, rather than failing later at run time.
+
 ### Warnings
 
 F0.2 reports a warning for a declared node output that is not consumed by a
 valid, type-compatible edge or exposed as a graph output. Invalid edges do not
 count as consumers. This warning does not block execution.
+
+`W_EDGE_INPUT_UNUSED` (F0.2 and F2.3, #180) reports an edge whose target node
+never reads the input the edge delivers, for example a Shell input with no
+`config.input_env` entry. Its location is the edge (`edge_index`, path
+`edges[<n>].to`). A node reads an input when a configuration field of its type
+names it, as the type's field descriptors declare (`internal/fields`): Shell
+`input_env` keys, Gate `input`, `left_input` and `right_input`, human
+`context_inputs`, and an Agent's `task` input. A loop reads an input it
+forwards (`from: node.inputs.<id>`) only when its embedded Gate's configuration
+reads the Gate input the binding lands on; a forwarded input the Gate ignores
+is not read. An approval dependency (ADR-0017, ADR-0043) always counts
+as read, because schema v0 has no ordering-only edge: an edge into a human node
+makes the approval wait for its source, and an edge from a human node's
+`decision` output makes its target wait for the approval. The suggestion names
+only configuration keys that accept the input's type, and it says that removing
+the edge also removes the dependency on its source. Edges named by a
+blocking diagnostic, edges to an undeclared input or to a node of unknown type,
+and graph input bindings are not checked. The check runs in the validation
+paths of `graph validate`, the API and the editor (ADR-0021) and before `run`
+and `serve` start a run, not in `graph.Validate`, because the field descriptors
+belong to the executors. This warning does not block execution. This rule is a
+gap-closing choice for the roadmap's "unused edge" warnings (owner decision
+Q17).
+
+A human node with `on_reject: continue` may expose its `decision` only as
+graph outputs, and must expose it as at least one. Any edge from that
+`decision` to a node input is `E_HUMAN_REJECT_UNROUTED` (ADR-0043): every
+bound node would run after a rejection, and no node kind can judge the verdict
+string (a `command` Gate compares files, not values). A Gate node of kind `test_command` outside a loop is
+`E_GATE_KIND_LOOP_ONLY` (ADR-0042).
 
 Unreachable-node analysis and parallelism suggestions are later work.
 
@@ -615,6 +784,7 @@ below. Only `verdict: {type: string}` may be declared as an output.
 | --- | --- |
 | `command` | `command: /usr/bin/diff`, canonical absolute `cwd`, `left_input` and `right_input` name required string ports containing relative file paths |
 | `json_predicate` | `input` names a required JSON object port; `field` is a nonempty list of literal object keys, `operator: eq` or `ne`, exactly one of `expected` scalar/null or `expected_json` containing a JSON scalar/null literal string |
+| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port. Exit 0 is green, any other exit red with bounded evidence; not read-only |
 | `reported_file_scope` | `input` names a required JSON array port of `{path, provenance?}` records, `allowed_paths` is an explicit list of exact file paths or directory prefixes ending in `/` |
 
 Numeric equality is mathematical without float rounding (1 equals 1.0,

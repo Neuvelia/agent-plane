@@ -22,7 +22,7 @@ var mention = regexp.MustCompile(`@([A-Za-z0-9])`)
 var mentionReference = regexp.MustCompile(`&(#0*64;|#[xX]0*40;|commat;)`)
 
 // zeroWidthSpace breaks a mention and is invisible in text and in code.
-const zeroWidthSpace = "​"
+const zeroWidthSpace = "\u200b"
 
 // neutralize escapes every mention and every HTML tag opener.
 func neutralize(text string) string {

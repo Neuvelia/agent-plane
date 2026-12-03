@@ -42,6 +42,13 @@ var legacyLayers = map[string]layer{
 	"internal/runtime":           layerApp,
 	"internal/agent":             layerAdapter,
 	"internal/agent/codex":       layerAdapter,
+	"internal/agent/claudecode":  layerAdapter,
+	"internal/agent/cursor":      layerAdapter,
+	"internal/agent/gemini":      layerAdapter,
+	"internal/agent/grok":        layerAdapter,
+	"internal/agent/copilot":     layerAdapter,
+	"internal/agent/opencode":    layerAdapter,
+	"internal/agent/cliproc":     layerAdapter, // shared CLI process/JSON helpers; same family as agent and codex
 	"internal/shell":             layerAdapter,
 	"internal/gate":              layerAdapter,
 	"internal/gitstate":          layerAdapter,
@@ -334,6 +341,113 @@ func TestRootOnlyPackagesExist(t *testing.T) {
 		}
 		if !slices.Contains(rootImports, modulePath+"/"+pkg) {
 			t.Errorf("cmd/agentplane does not import root-only package %s; runs could not resolve secrets", pkg)
+		}
+	}
+}
+
+// roadmap: F1.2b-AC11
+// TestClaudeAndCodexAdaptersAreIndependent forbids production imports between
+// the two CLI adapters in either direction. Shared code belongs in
+// internal/agent/cliproc. It is checked separately from the baseline-driven
+// layer rules, which allow imports inside one family.
+func TestClaudeAndCodexAdaptersAreIndependent(t *testing.T) {
+	const claude, codex = "internal/agent/claudecode", "internal/agent/codex"
+	imports := productionImports(t, repoRoot(t))
+	for _, pair := range [][2]string{{claude, codex}, {codex, claude}} {
+		for _, imported := range imports[pair[0]] {
+			if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+				t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+			}
+		}
+	}
+}
+
+// roadmap: F1.2d-AC11
+// TestCursorAdapterIsIndependent forbids production imports between the Cursor
+// CLI adapter and the other two CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestCursorAdapterIsIndependent(t *testing.T) {
+	const cursor = "internal/agent/cursor"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode"} {
+		for _, pair := range [][2]string{{cursor, other}, {other, cursor}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
+		}
+	}
+}
+
+// roadmap: F1.2c-AC11
+// TestGeminiAdapterIsIndependent forbids production imports between the Gemini
+// CLI adapter and the other three CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestGeminiAdapterIsIndependent(t *testing.T) {
+	const gemini = "internal/agent/gemini"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor"} {
+		for _, pair := range [][2]string{{gemini, other}, {other, gemini}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
+		}
+	}
+}
+
+// roadmap: F1.2e-AC11
+// TestGrokAdapterIsIndependent forbids production imports between the Grok
+// Build adapter and the other CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestGrokAdapterIsIndependent(t *testing.T) {
+	const grok = "internal/agent/grok"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini"} {
+		for _, pair := range [][2]string{{grok, other}, {other, grok}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
+		}
+	}
+}
+
+// roadmap: F1.2f-AC11
+// TestCopilotAdapterIsIndependent forbids production imports between the
+// Copilot CLI adapter and the other CLI adapters in either direction;
+// shared code belongs in internal/agent/cliproc.
+func TestCopilotAdapterIsIndependent(t *testing.T) {
+	const copilot = "internal/agent/copilot"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini", "internal/agent/grok", "internal/agent/opencode"} {
+		for _, pair := range [][2]string{{copilot, other}, {other, copilot}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
+		}
+	}
+}
+
+// roadmap: F1.2g-AC11
+// TestOpenCodeAdapterIsIndependent forbids production imports between the
+// OpenCode adapter and the other CLI adapters in either direction; shared code
+// belongs in internal/agent/cliproc.
+func TestOpenCodeAdapterIsIndependent(t *testing.T) {
+	const opencode = "internal/agent/opencode"
+	imports := productionImports(t, repoRoot(t))
+	for _, other := range []string{"internal/agent/codex", "internal/agent/claudecode", "internal/agent/cursor", "internal/agent/gemini", "internal/agent/grok", "internal/agent/copilot"} {
+		for _, pair := range [][2]string{{opencode, other}, {other, opencode}} {
+			for _, imported := range imports[pair[0]] {
+				if imported == modulePath+"/"+pair[1] || strings.HasPrefix(imported, modulePath+"/"+pair[1]+"/") {
+					t.Errorf("%s must not import %s; move shared code to internal/agent/cliproc", pair[0], pair[1])
+				}
+			}
 		}
 	}
 }

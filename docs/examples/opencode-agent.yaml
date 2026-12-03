@@ -1,0 +1,34 @@
+# Minimal OpenCode Agent node (F1.2g). NOT RUN against a real CLI: the protocol is an
+# unconfirmed assumption (docs/validation/F1.2g-opencode-spike.md).
+# Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
+# repository root, then run
+#   agentplane run FILE --adapter opencode --opencode-bin /absolute/path/to/opencode \
+#     --opencode-model anthropic/MODEL_ID --redact-env ANTHROPIC_API_KEY
+# The model is one PROVIDER/MODEL per run, given on the command line (ADR-0057 D2); the
+# graph has no model field. Authentication is the provider key named in environment_refs
+# (ADR-0057 D4), for example ANTHROPIC_API_KEY, OPENAI_API_KEY or XAI_API_KEY. When it is set,
+# run refuses to start unless --redact-env names it (ADR-0058). `opencode auth login` storage does not work:
+# the adapter runs with a private HOME.
+# HOME, OPENCODE_* and XDG_* are reserved by the adapter and must not be listed.
+# Shell, web fetch, subagents, MCP and plugins are off in v1; only file tools are allowed.
+# A workspace (or a parent directory of it) holding opencode.json, opencode.jsonc or
+# .opencode/, or a workspace holding .env, fails with opencode_config.
+schema_version: 0
+id: opencode-agent-example
+inputs: {}
+nodes:
+  edit:
+    type: agent
+    config:
+      adapter: opencode
+      workspace: "__WORKSPACE__"
+      environment_refs: [ANTHROPIC_API_KEY]
+      allowed_paths: [hello.txt]
+      task: >-
+        Write exactly after followed by one newline to hello.txt. Do not modify
+        other files. Finish with the JSON result object.
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+edges: []
+outputs: {}

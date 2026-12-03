@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { copyDisplayed } from '../clipboard'
 import { useI18n } from '../i18n/context'
 import { Button, SegmentedControl, Tag } from '../ui/primitives'
 import type { RecordedValue } from '../values'
@@ -8,18 +9,6 @@ import { carriedBytes, displayText, formatJson, visibleParts } from './valueText
 // is only ever a text node: hidden and bidirectional characters are shown as
 // \uXXXX marks, there is no markup, link or open action (an artifact_ref is the
 // reference string and nothing more), and Copy runs only from an explicit click.
-
-type Write = (text: string) => Promise<void>
-
-/** copyDisplayed writes exactly the displayed text; it reports failure instead of throwing. */
-export async function copyDisplayed(text: string, write: Write = (s) => navigator.clipboard.writeText(s)): Promise<boolean> {
-  try {
-    await write(text)
-    return true
-  } catch {
-    return false
-  }
-}
 
 /** Type, size, SHA-256 and the truncated and redacted marks: the facts the engine recorded about a value. */
 export function ValueFacts({ value }: { value: RecordedValue }) {

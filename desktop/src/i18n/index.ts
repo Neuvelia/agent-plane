@@ -4,7 +4,6 @@ import { pl } from './pl'
 export type Locale = 'en' | 'pl'
 export type { MessageKey }
 export const LOCALES: Locale[] = ['en', 'pl']
-export const LOCALE_LABEL: Record<Locale, string> = { en: 'EN', pl: 'PL' }
 
 const catalogues: Record<Locale, Record<MessageKey, string>> = { en, pl }
 const STORAGE_KEY = 'agentplane.locale'
@@ -32,6 +31,15 @@ export function saveLocale(locale: Locale, storage: Pick<Storage, 'setItem'> | u
     storage?.setItem(STORAGE_KEY, locale)
   } catch {
     // Unavailable storage: the choice lasts for the session only.
+  }
+}
+
+/** Forgets the saved choice so the system language applies again (profile menu "System", F2.5c). */
+export function clearLocale(storage: Pick<Storage, 'removeItem'> | undefined = safeStorage()): void {
+  try {
+    storage?.removeItem(STORAGE_KEY)
+  } catch {
+    // Unavailable storage: nothing was saved.
   }
 }
 

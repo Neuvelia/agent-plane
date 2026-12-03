@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"agentplane/internal/agent"
-	"agentplane/internal/agent/codex"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
@@ -30,6 +29,7 @@ const (
 	exitUsage       = 2
 	exitGraph       = 3
 	exitRun         = 4
+	exitRunTimeout  = 124 // run deadline, GNU timeout convention (F3.4 Q4)
 	exitInterrupted = 130
 )
 
@@ -46,6 +46,9 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if len(args) >= 1 && args[0] == "run" {
 		return executeCommand(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) >= 1 && args[0] == "self-check" {
+		return selfCheckCommand(ctx, args[1:], stdout, stderr)
+	}
 	if len(args) >= 1 && args[0] == "serve" {
 		return serveCommand(ctx, args[1:], stdout, stderr)
 	}
@@ -58,7 +61,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if wantsJSON(args) {
 		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane version"); err != nil {
+	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane self-check | agentplane version"); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitUsage
@@ -128,8 +131,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 		return usageError("run", err, wantsJSON(args), stdout, stderr)
 	}
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
-	adapterID := fs.String("adapter", "", "explicit installed adapter (codex)")
-	codexBin := fs.String("codex-bin", "", "absolute Codex CLI binary path")
+	var adapterChoice adapterFlags
+	adapters := adaptersWithin(configBoundary(ctx))
+	adapterChoice.register(fs, adapters)
 	watch := fs.Bool("watch", false, "show events as they occur")
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes")
 	var inputs inputFlags
@@ -147,8 +151,8 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
 		return usageError("run", err, wantsJSON(args), stdout, stderr)
 	}
-	if (*adapterID != "" && *adapterID != "codex") || (*adapterID == "codex" && !filepath.IsAbs(*codexBin)) || (*adapterID == "" && *codexBin != "") {
-		return usageError("run", errors.New("use --adapter codex with --codex-bin ABSOLUTE_PATH"), *jsonMode, stdout, stderr)
+	if err := adapterChoice.validate(); err != nil {
+		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
 	if *jsonMode && *watch {
 		return usageError("run", errors.New("--json and --watch cannot be combined"), true, stdout, stderr)
@@ -174,6 +178,11 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if validation.HasErrors() {
 		return commandError("run", "invalid", "validation", nil, validation.Diagnostics, *jsonMode, stdout, stderr, exitGraph)
 	}
+	if len(adapterChoice.ids) > 0 {
+		if err := requireRedactedAgentEnvironment(def, redactEnv, os.LookupEnv); err != nil {
+			return usageError("run", err, *jsonMode, stdout, stderr)
+		}
+	}
 	values, valueValidation, err := parseInputs(def, inputs)
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
@@ -197,7 +206,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
-	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: *concurrency, LogRedactions: redactions, Decisions: decisions, RecordValues: *recordValues, SecretResolver: secretResolver()}
+	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: *concurrency, LogRedactions: redactions, Decisions: decisions, RecordValues: *recordValues, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(path)}
 	configureSecretScan(&opts)
 	opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 	if err := isolation.configure(def, &opts); err != nil {
@@ -237,9 +246,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return awaitWatchOutput(ctx, done, watchOutputGrace)
 		}
 	}
-	executor := selectExecutor(def)
-	if *adapterID == "codex" {
-		executor = nodeExecutor{agents: agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"codex": codex.Adapter{Binary: *codexBin}}}}
+	executor := selectExecutor(def, adapters.cliRemedy)
+	if adapters := adapterChoice.adapters(); adapters != nil {
+		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}}
 	}
 	result, err := runtime.Run(runCtx, def, values, executor, opts)
 	if writer != nil {
@@ -271,6 +280,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if result.State == run.RunCancelled {
 		code = exitInterrupted
+		if result.Reason == run.CancelRunTimeout {
+			code = exitRunTimeout
+		}
 	}
 	if persistFailure != nil {
 		code = exitInternal

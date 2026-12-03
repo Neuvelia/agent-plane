@@ -105,7 +105,7 @@ next push. Only comments from people who can merge are read as responses.
 ## Trust boundary
 
 The decision is recorded in
-[ADR-0039](../../docs/adr/0039-review-warrior-sends-pull-request-content-to-anthropic.md).
+[ADR-0065](../../docs/adr/0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 
 When the secret is set, each run sends the pull request diff, the title,
 description and authorized comments, the instruction files, and any file the

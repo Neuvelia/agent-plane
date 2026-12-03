@@ -37,7 +37,11 @@ func TestRenderReviewRejectsOversizedReview(t *testing.T) {
 func TestRenderFailureSanitizesReasonAndRejectsOddURLs(t *testing.T) {
 	head := strings.Repeat("c", 40)
 	text := renderFailure(head, "timeout <img src=x> @team `x`", "javascript:alert(1)")
-	if strings.ContainsAny(text[:strings.Index(text, failureMarker)], "<>@") || strings.Contains(text, "javascript") {
+	visible, _, found := strings.Cut(text, failureMarker)
+	if !found {
+		t.Fatalf("failure marker missing:\n%s", text)
+	}
+	if strings.ContainsAny(visible, "<>@") || strings.Contains(text, "javascript") {
 		t.Fatalf("unsafe failure text:\n%s", text)
 	}
 	text = renderFailure(head, "timeout", "https://github.com/o/r/actions/runs/1")
