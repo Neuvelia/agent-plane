@@ -174,7 +174,7 @@ describe('capability row tone (shared by Welcome and Settings, #220 D1)', () => 
 
 describe('no direct network access in the welcome code', () => {
   it('uses only the preload bridge', () => {
-    for (const f of ['capabilities.ts', 'welcome.tsx', 'setup.ts', 'setupCheck.tsx', 'setupSteps.tsx']) {
+    for (const f of ['capabilities.ts', 'welcome.tsx', 'setup.ts', 'setupCheck.tsx', 'setupSteps.tsx', 'settings/useEngineReport.ts']) {
       const text = readFileSync(join(__dirname, '..', 'src', f), 'utf8')
       expect(text, f).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|EventSource/)
     }

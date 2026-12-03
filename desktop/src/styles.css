@@ -106,12 +106,13 @@ textarea{min-height:64px;resize:vertical}
 .toggle input{width:18px;height:18px;padding:0;flex:none;accent-color:var(--focus)}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .row.between{justify-content:space-between}
-.seg{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-pill);background:var(--fill-6)}
+.seg{position:relative;isolation:isolate;display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-pill);background:var(--fill-6)}
 .seg button{position:relative;z-index:1;height:24px;padding:0 12px;border-radius:var(--radius-pill);border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:color .2s}
 .seg button[aria-pressed=true]{background:var(--raised);color:var(--fg)}
 .seg button:disabled{opacity:.45;cursor:default}
 /* Once the thumb is measured it draws the picked background and slides; reduced motion removes the slide. */
 .seg.measured button[aria-pressed=true]{background:transparent;box-shadow:none}
+.seg:has(button[aria-pressed=true]:disabled) .seg-thumb{opacity:.45}
 .seg-thumb{position:absolute;top:3px;left:0;height:24px;border-radius:var(--radius-pill);background:var(--raised);transition:transform .3s cubic-bezier(.23,1,.32,1),width .3s cubic-bezier(.23,1,.32,1)}
 /* Settings draws the same control squarer and a little taller (F2.5f design). */
 .st-row .seg{border-radius:10px;background:var(--fill-8)}
@@ -119,6 +120,7 @@ textarea{min-height:64px;resize:vertical}
 .st-row .seg button[aria-pressed=true]{color:var(--fg);background:var(--raised-hover);box-shadow:0 1px 2px rgba(0,0,0,.4)}
 .st-row .seg.measured button[aria-pressed=true]{background:transparent;box-shadow:none}
 .st-row .seg button:disabled{opacity:1}
+.st-row .seg:has(button[aria-pressed=true]:disabled) .seg-thumb{opacity:1}
 .st-row .seg-thumb{height:26px;border-radius:8px;background:var(--raised-hover);box-shadow:0 1px 2px rgba(0,0,0,.4)}
 .tabs{display:flex;gap:6px}
 .tabs .btn{background:transparent;color:var(--muted)}.tabs .btn.on{background:var(--raised);color:var(--fg)}
@@ -440,7 +442,7 @@ main:focus{outline:none}
 .st-agent-body p{margin:0;color:var(--muted);font-size:12px;line-height:1.55;max-width:72ch}
 .st-agent-body p.st-note{font-size:11px}
 .st-pl{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:10px;font-size:11px;font-weight:500;white-space:nowrap}
-.st-pl.ok{background:var(--ok-soft);color:var(--ok)}.st-pl.bl{background:var(--brand-wash);color:var(--brand)}.st-pl.wn{background:var(--warn-soft);color:var(--warn)}.st-pl.nt{background:var(--fill-6);color:var(--muted)}.st-pl.bad{background:var(--bad-soft);color:var(--bad-text)}
+.st-pl.ok{background:var(--ok-soft);color:var(--ok)}.st-pl.wn{background:var(--warn-soft);color:var(--warn)}.st-pl.nt{background:var(--fill-6);color:var(--muted)}.st-pl.bad{background:var(--bad-soft);color:var(--bad-text)}
 .st-tg{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;font:500 11px/1 var(--font-mono);background:var(--fill-6);color:var(--muted)}
 .st-agent-body p.st-found{color:var(--fg);border:1px solid var(--card-line);border-radius:var(--radius-8);background:var(--brand-wash);padding:var(--space-12) 16px}
 .st-kv{display:flex;align-items:center;gap:var(--space-12);min-height:36px;border-top:1px solid var(--hairline);font-size:12px}

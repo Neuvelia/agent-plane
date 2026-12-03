@@ -22,6 +22,8 @@ const segments = [
 let host: HTMLDivElement
 let root: Root
 let widths: Record<string, number>
+let originalWidth: PropertyDescriptor | undefined
+let originalLeft: PropertyDescriptor | undefined
 let observers: { cb: () => void; observed: Element[]; disconnected: boolean }[]
 
 beforeEach(() => {
@@ -30,6 +32,8 @@ beforeEach(() => {
   root = createRoot(host)
   widths = { A: 30, B: 50, C: 40 }
   observers = []
+  originalWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+  originalLeft = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft')
   const label = (el: HTMLElement) => el.textContent ?? ''
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get(this: HTMLElement) { return widths[label(this)] ?? 0 } })
   Object.defineProperty(HTMLElement.prototype, 'offsetLeft', { configurable: true, get(this: HTMLElement) { return label(this) === 'B' ? 33 : 0 } })
@@ -53,8 +57,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
-  delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetWidth
-  delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetLeft
+  if (originalWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalWidth)
+  if (originalLeft) Object.defineProperty(HTMLElement.prototype, 'offsetLeft', originalLeft)
   vi.unstubAllGlobals()
 })
 
@@ -96,6 +100,13 @@ describe('SegmentedControl thumb', () => {
     expect(thumb()).toBeNull()
     expect(host.querySelector('.seg')?.className).toBe('seg')
     expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe('A')
+  })
+  it('drops the thumb when no segment is picked', () => {
+    show('a')
+    expect(thumb()).not.toBeNull()
+    show('none')
+    expect(thumb()).toBeNull()
+    expect(host.querySelector('.seg')?.className).toBe('seg')
   })
   it('measures again when a button resizes, and keeps the last thumb while hidden', () => {
     show('a')

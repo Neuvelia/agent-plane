@@ -50,9 +50,10 @@ export interface Segment<T extends string> {
 /**
  * A pill-shaped single-choice control with a thumb that slides to the picked
  * segment. Native buttons: Tab moves between segments, Enter/Space picks one.
- * The thumb is measured from the picked button after layout; until then (and
- * without a DOM, or while the control is hidden) the picked button draws its own
- * background, so the control never depends on the measurement. `disabled` turns
+ * The thumb is measured from the picked button after layout. Until the first
+ * measurement (no DOM, or a control that is hidden at mount) the picked button
+ * draws its own background, so the control never depends on the measurement;
+ * once measured, the last thumb is kept while the control is hidden. `disabled` turns
  * off the whole control; a segment can also be disabled on its own. Reduced
  * motion is handled by the global rule in styles.css.
  */
@@ -67,8 +68,12 @@ export function SegmentedControl<T extends string>({ value, onChange, segments, 
     if (!el) return
     const measure = () => {
       const picked = el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-      // A hidden control measures 0: keep what is drawn rather than collapse the thumb.
-      if (!picked || picked.offsetWidth === 0) return
+      if (!picked) {
+        setThumb(null)
+        return
+      }
+      // A hidden control measures 0: keep the last thumb rather than collapse it.
+      if (picked.offsetWidth === 0) return
       const next = { left: picked.offsetLeft, width: picked.offsetWidth }
       setThumb((t) => (t && t.left === next.left && t.width === next.width ? t : next))
     }
