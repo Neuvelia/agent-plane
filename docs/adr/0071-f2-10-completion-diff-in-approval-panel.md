@@ -1,4 +1,4 @@
-# ADR-0065 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d
+# ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d
 
 **Status:** accepted
 **Date:** 2026-11-29
