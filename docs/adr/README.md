@@ -104,3 +104,5 @@ F1.2e: [ADR-0055 - Grok Build adapter: process permissions and evidence](0055-gr
 F1.2f: [ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence](0056-copilot-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #265; protocol pending spike).
 
 F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-opencode-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #266; protocol pending spike).
+
+F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository set](0063-main-process-repository-routes.md) (accepted 2026-12-03 by the owner, #286 decision 1=A; builds on ADR-0019 and ADR-0021 without amending them).
