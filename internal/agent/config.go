@@ -32,6 +32,16 @@ func RequestsWorktreeIsolation(node graph.NodeDefinition) bool {
 	return node.Type == "agent" && node.Config["isolation"] == IsolationWorktree
 }
 
+// EnvironmentRefs returns the variable names an Agent node's
+// config.environment_refs delivers to its adapter, nil for any other node. The
+// CLI uses it to require their redaction (ADR-0058).
+func EnvironmentRefs(node graph.NodeDefinition) ([]string, error) {
+	if node.Type != "agent" {
+		return nil, nil
+	}
+	return configStrings(node.Config, "environment_refs")
+}
+
 func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeConfig, error) {
 	var cfg nodeConfig
 	if node.Type != "agent" {

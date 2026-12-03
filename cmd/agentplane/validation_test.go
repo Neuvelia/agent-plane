@@ -83,6 +83,7 @@ func TestTemplateExamplesReportTheirPlaceholders(t *testing.T) {
 	}
 }
 
+// roadmap: F0.2-AC2
 func TestConfigErrorsBecomeDiagnosticsWithTheNodeAndPath(t *testing.T) {
 	diags := configDiagnostics(validateGraph(parseGraph(t, shellNoCommand)).Diagnostics)
 	if len(diags) != 1 {
@@ -91,6 +92,69 @@ func TestConfigErrorsBecomeDiagnosticsWithTheNodeAndPath(t *testing.T) {
 	d := diags[0]
 	if d.Severity != graph.SeverityError || d.Location.NodeID != "work" || d.Location.Path != "nodes.work.config" || d.GraphID != "broken" || d.Message == "" || d.Suggestion == "" {
 		t.Errorf("diagnostic %+v", d)
+	}
+}
+
+const unknownNodeType = `schema_version: 0
+id: unknown-type
+inputs: {}
+nodes:
+  work:
+    type: foo
+edges: []
+outputs: {}
+`
+
+// roadmap: F0.1-AC1
+func TestUnknownNodeTypeIsABlockingDiagnosticWithTheNodeAndPath(t *testing.T) {
+	result := validateGraph(parseGraph(t, unknownNodeType))
+	if !result.HasErrors() || len(result.Diagnostics) != 1 {
+		t.Fatalf("got %+v", result.Diagnostics)
+	}
+	d := result.Diagnostics[0]
+	want := graph.Diagnostic{
+		Severity:   graph.SeverityError,
+		Code:       "E_NODE_TYPE_UNKNOWN",
+		Message:    `node "work" has unsupported type "foo"`,
+		GraphID:    "unknown-type",
+		Location:   graph.DiagnosticLocation{NodeID: "work", Path: "nodes.work.type"},
+		Suggestion: "use one of the node types: agent, gate, human, shell",
+	}
+	if d != want {
+		t.Errorf("diagnostic\n got %+v\nwant %+v", d, want)
+	}
+}
+
+func TestUnknownNodeTypeTextOutsideTheGrammarIsNotEchoed(t *testing.T) {
+	text := strings.Replace(unknownNodeType, "type: foo", "type: \"sk-live SECRET\"", 1)
+	diags := validateGraph(parseGraph(t, text)).Diagnostics
+	if len(diags) != 1 || strings.Contains(diags[0].Message, "SECRET") || diags[0].Location.Path != "nodes.work.type" {
+		t.Errorf("got %+v", diags)
+	}
+}
+
+func TestEveryCatalogueTypeIsKnown(t *testing.T) {
+	for _, nodeType := range []string{"agent", "gate", "human", "shell"} {
+		text := strings.Replace(unknownNodeType, "type: foo", "type: "+nodeType, 1)
+		for _, d := range validateGraph(parseGraph(t, text)).Diagnostics {
+			if d.Code == "E_NODE_TYPE_UNKNOWN" {
+				t.Errorf("%s reported as unknown: %+v", nodeType, d)
+			}
+		}
+	}
+}
+
+// roadmap: F0.2-AC1
+func TestUnknownNodeTypeExitsWithTheGraphCodeBeforeAnyRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "unknown.yaml")
+	if err := os.WriteFile(path, []byte(unknownNodeType), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"graph", "validate", path, "--json"}, {"run", path, "--json"}} {
+		code, stdout, _ := invoke(t, context.Background(), args...)
+		if code != exitGraph || !strings.Contains(stdout, "E_NODE_TYPE_UNKNOWN") || strings.Contains(stdout, "run_started") {
+			t.Errorf("%v: exit %d, stdout %s", args, code, stdout)
+		}
 	}
 }
 
@@ -182,4 +246,142 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// inputUseGraph is a graph whose edges exercise W_EDGE_INPUT_UNUSED: one per
+// way a node reads an input, two the target ignores, and the two approval
+// edges that are exempt (ADR-0043).
+const inputUseGraph = `schema_version: 0
+id: input-use
+inputs: {}
+nodes:
+  src:
+    type: shell
+    config: {command: /usr/bin/true}
+    outputs: {stdout: {type: string}}
+  ignores:
+    type: shell
+    config: {command: /usr/bin/true}
+    inputs: {text: {type: string, required: true}}
+  reads:
+    type: shell
+    config: {command: /usr/bin/true, input_env: {text: TEXT}}
+    inputs: {text: {type: string, required: true}}
+  looped:
+    type: shell
+    config: {command: /usr/bin/true, stdout_json: true}
+    inputs: {text: {type: string, required: true}}
+    outputs: {json: {type: json, required: true}}
+    loop:
+      max_attempts: 2
+      gate:
+        inputs: {seen: {type: string, required: true}, candidate: {type: json, required: true}}
+        config: {check_id: c, kind: json_predicate, input: candidate, field: [ok], operator: eq, expected: true}
+      bindings:
+        - {from: node.inputs.text, to: gate.inputs.seen}
+        - {from: candidate.outputs.json, to: gate.inputs.candidate}
+  gated:
+    type: shell
+    config: {command: /usr/bin/true}
+    inputs: {text: {type: string, required: true}}
+    outputs: {stdout: {type: string, required: true}}
+    loop:
+      max_attempts: 2
+      gate:
+        inputs: {seen: {type: string, required: true}, candidate: {type: string, required: true}}
+        config: {check_id: g, kind: command, command: /usr/bin/diff, left_input: seen, right_input: candidate}
+      bindings:
+        - {from: node.inputs.text, to: gate.inputs.seen}
+        - {from: candidate.outputs.stdout, to: gate.inputs.candidate}
+  check:
+    type: gate
+    config: {check_id: same, kind: command, command: /usr/bin/diff, left_input: a, right_input: b}
+    inputs: {a: {type: string, required: true}, b: {type: string, required: true}, extra: {type: string, required: true}}
+  ask:
+    type: human
+    config: {prompt: "go?"}
+    inputs: {shown: {type: string, required: true}}
+    outputs: {decision: {type: string, required: true}}
+  agent:
+    type: agent
+    config: {adapter: codex, workspace: /tmp}
+    inputs: {task: {type: string, required: true}, start: {type: string, required: true}}
+edges:
+  - {from: src.outputs.stdout, to: ignores.inputs.text}
+  - {from: src.outputs.stdout, to: reads.inputs.text}
+  - {from: src.outputs.stdout, to: looped.inputs.text}
+  - {from: src.outputs.stdout, to: check.inputs.a}
+  - {from: src.outputs.stdout, to: check.inputs.b}
+  - {from: src.outputs.stdout, to: check.inputs.extra}
+  - {from: src.outputs.stdout, to: ask.inputs.shown}
+  - {from: src.outputs.stdout, to: agent.inputs.task}
+  - {from: ask.outputs.decision, to: agent.inputs.start}
+  - {from: src.outputs.stdout, to: gated.inputs.text}
+outputs:
+  out: {from: looped.outputs.json}
+  gated: {from: gated.outputs.stdout}
+`
+
+// The warning is derived from the field descriptors and never blocks. A loop
+// that forwards an input to a Gate input its Gate never reads (looped) does not
+// read it; one whose Gate reads it (gated) does. It spares the approval edges:
+// the decision edge that makes an Agent wait for approval and the edges that
+// feed an approval panel (#180, ADR-0043).
+//
+// roadmap: F0.2-AC4
+func TestEdgeIntoAnInputTheTargetDoesNotReadWarns(t *testing.T) {
+	result := validateGraph(parseGraph(t, inputUseGraph))
+	var warned []string
+	for _, d := range result.Diagnostics {
+		if d.Code != "W_EDGE_INPUT_UNUSED" {
+			continue
+		}
+		if d.Severity != graph.SeverityWarning {
+			t.Fatalf("W_EDGE_INPUT_UNUSED must be a warning: %+v", d)
+		}
+		warned = append(warned, d.Location.Path)
+		if strings.Contains(d.Message, "ignores") && !strings.Contains(d.Suggestion, "input_env") {
+			t.Fatalf("a shell suggestion names input_env: %q", d.Suggestion)
+		}
+	}
+	if want := []string{"edges[0].to", "edges[2].to", "edges[5].to"}; strings.Join(warned, ",") != strings.Join(want, ",") {
+		t.Fatalf("warned at %v, want %v (diagnostics %+v)", warned, want, result.Diagnostics)
+	}
+}
+
+// The composition root's validation (with descriptors) rejects even a Gate
+// that reads the decision: a command Gate compares files, so it cannot judge
+// the verdict string. Only a graph output may receive it (ADR-0043).
+//
+// roadmap: F2.10-AC2
+func TestOnRejectContinueRejectsAGateThatReadsTheDecision(t *testing.T) {
+	const doc = `schema_version: 0
+id: reject-route
+inputs: {}
+nodes:
+  ask:
+    type: human
+    config: {prompt: "ship?", on_reject: continue}
+    outputs: {decision: {type: string, required: true}}
+  check:
+    type: gate
+    config: {check_id: approved, kind: command, command: /usr/bin/diff, left_input: decision, right_input: decision}
+    inputs: {decision: {type: string, required: true}}
+edges:
+%s
+outputs:
+  verdict: {from: ask.outputs.decision}
+`
+	for _, tc := range []struct {
+		edges  string
+		routed bool
+	}{{"  - {from: ask.outputs.decision, to: check.inputs.decision}", false}, {"  []", true}} {
+		unrouted := false
+		for _, d := range validateGraph(parseGraph(t, strings.Replace(doc, "%s", tc.edges, 1))).Diagnostics {
+			unrouted = unrouted || d.Code == "E_HUMAN_REJECT_UNROUTED"
+		}
+		if unrouted == tc.routed {
+			t.Fatalf("edges %q: unrouted=%v", tc.edges, unrouted)
+		}
+	}
 }

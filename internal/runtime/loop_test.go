@@ -80,7 +80,7 @@ func (e composition) PreflightNode(ctx context.Context, id string, n graph.NodeD
 func loopDefinition(budget int) *graph.Definition {
 	return &graph.Definition{SchemaVersion: 0, ID: "loop", Inputs: map[string]graph.InputDefinition{}, Edges: []graph.EdgeDefinition{{From: "work.outputs.raw_metadata", To: "down.inputs.result"}}, Outputs: map[string]graph.OutputDefinition{}, Nodes: map[string]graph.NodeDefinition{
 		"work": {Type: "agent", Config: graph.NodeConfig{"adapter": "fake", "task": "original SECRET task", "workspace": os.TempDir(), "allowed_paths": []string{"src/SECRET"}}, Outputs: map[string]graph.PortDefinition{"raw_metadata": {Type: graph.ValueTypeJSON, Required: true}}, Loop: &graph.LoopDefinition{MaxAttempts: budget, Gate: graph.LoopGateDefinition{Inputs: map[string]graph.PortDefinition{"candidate": {Type: graph.ValueTypeJSON, Required: true}}, Config: graph.NodeConfig{"check_id": "quality", "kind": "json_predicate", "input": "candidate", "field": []string{"ok"}, "operator": "eq", "expected": true}}, Bindings: []graph.LoopBinding{{From: "candidate.outputs.raw_metadata", To: "gate.inputs.candidate"}}}},
-		"down": {Type: "test", Inputs: map[string]graph.PortDefinition{"result": {Type: graph.ValueTypeJSON, Required: true}}},
+		"down": {Type: "shell", Inputs: map[string]graph.PortDefinition{"result": {Type: graph.ValueTypeJSON, Required: true}}},
 	}}
 }
 
@@ -93,6 +93,8 @@ func newLoopAdapter() *loopAdapter {
 func compose(a *loopAdapter) composition {
 	return composition{agents: agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"fake": a}}}
 }
+
+// roadmap: F1.6-AC1, F1.6-AC2
 func TestLoopBudgetsAndTrace(t *testing.T) {
 	for _, b := range []int{0, 1, 2, 10} {
 		t.Run(string(rune('a'+b)), func(t *testing.T) {
@@ -142,6 +144,8 @@ func TestLoopBudgetsAndTrace(t *testing.T) {
 		})
 	}
 }
+
+// roadmap: F1.6-AC3
 func TestLoopRedGreenPublicationAndFeedback(t *testing.T) {
 	a := newLoopAdapter()
 	a.produce = func(_ context.Context, in agent.AgentExecutionInput, n int) (agent.AgentExecutionOutput, error) {
@@ -321,7 +325,7 @@ func TestLoopCancellationBoundaries(t *testing.T) {
 						return v, p, err
 					}
 					entered = gateDone
-					d.Nodes["peer"] = graph.NodeDefinition{Type: "test"}
+					d.Nodes["peer"] = graph.NodeDefinition{Type: "shell"}
 				}
 			}
 			type outcome struct {
@@ -447,7 +451,7 @@ func TestLoopCompletedPeerNeverRerunsAndBarrier(t *testing.T) {
 		return v, p, err
 	}
 	d := loopDefinition(3)
-	d.Nodes["peer"] = graph.NodeDefinition{Type: "test"}
+	d.Nodes["peer"] = graph.NodeDefinition{Type: "shell"}
 	done := make(chan run.Result, 1)
 	go func() {
 		r, err := runtime.Run(context.Background(), d, nil, e, runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: 2})
@@ -581,6 +585,8 @@ func TestLoopAttemptInputBoundsAndReferenceOmission(t *testing.T) {
 		t.Fatal("trace bound changed original provider scope")
 	}
 }
+
+// roadmap: F1.4-AC3
 func TestLoopInitialGreenAcceptsOnce(t *testing.T) {
 	a := newLoopAdapter()
 	a.produce = func(context.Context, agent.AgentExecutionInput, int) (agent.AgentExecutionOutput, error) {

@@ -25,9 +25,38 @@ Read these files before making architectural changes:
 
 ## Current product phase
 
+As of 2026-11-26: Phase 2 (Local IDE) is being completed and Phase 3 (Local
+Production Ready) is in progress; Phases 0 and 1 meet their exit criteria with
+open acceptance gaps listed in `docs/roadmap/audit/AUDIT-2026-11-25.md`.
+
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
-Git-derived evidence and a verified real CLI smoke. F1.3 adds bounded normalized
+Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
+Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
+against a fake CLI only; the spike and real smoke are NOT RUN
+(`docs/validation/F1.2b-claude-code-spike.md`,
+`docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
+adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2d-cursor-cli-spike.md`,
+`docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
+adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
+state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2c-gemini-cli-spike.md`,
+`docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
+adapter (ADR-0055, accepted; file tools only, sandbox
+workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
+and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
+`docs/validation/F1.2e-grok-build-smoke.md`).
+F1.2f adds an installed GitHub
+Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
+token auth) in the same state: fake CLI only, spike and smoke NOT RUN
+(`docs/validation/F1.2f-copilot-cli-spike.md`,
+`docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
+adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
+private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
+fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
+`docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded
@@ -44,22 +73,27 @@ units: one linked Git worktree per node run, accepted units integrated onto a
 run-scoped ref, and a non-fatal `source_workspace_changed` guard. It is not a
 sandbox, gives downstream nodes no view of upstream files, does not isolate Shell
 nodes, and supports Linux/macOS only; a real-Codex run passed once
-(`docs/validation/F3.1-real-codex-demo.md`). F3.2 (ADR-0027, proposed) makes a run's durable
+(`docs/validation/F3.1-real-codex-demo.md`). F3.2 (ADR-0027) makes a run's durable
 state exactly its JSONL event log: persist-before-deliver, durable creation, a run
 lock that separates `running` from `interrupted` (derived, no new event), a
 rebuildable `summary.json`, `store.json` and explicit `runs prune` retention.
 Implemented on Linux; the Windows tests have not been run.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
 nodes as `attempt_diff` events (event schema 12, ADR-0026); the desktop diff panel is not implemented.
-A Phase 2 vertical slice is also active (event schema 11): F1.6a adds the bounded
+A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded
 loop to Shell nodes (ADR-0018), F2.10 adds the `human` node and local approval
 events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, and
 F2.5 adds the loopback `serve` API plus the `desktop/` Electron shell
 (ADR-0019). The desktop UI observes and steers runs through that API; it never
 schedules, retries or decides state. F2.5a (presentation only) put the
 desktop UI on the Tarmind design system with PL/EN localisation and a dev-only
-Storybook; the API and event contracts are unchanged. Slice E6 of F2.3 adds
-opt-in, bounded and redacted `value_recorded` events (event schema 11,
+Storybook; the API and event contracts are unchanged. F2.5b (ADR-0046, presentation only) replaces the
+Dashboard with the Inbox triage queue: approvals, stopped and running runs beside the
+selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
+profile menu at the foot of the sidebar, a System/Light/Dark theme with light
+values for every colour token, and the Keyboard shortcuts and About windows. F2.1b (ADR-0050, presentation only) adds the graph editor v2 layout:
+step cards, graph and step menus, a tool dock and a problems drawer. Slice E6 of F2.3 adds
+opt-in, bounded and redacted `value_recorded` events (event schema 10,
 ADR-0023 accepted, `--record-values`) and a desktop Settings switch that
 starts the sidecar with it; the E5b.1 values reducer and run picker and the E5b.2 edge inspector (the recorded value of a selected edge or graph input binding, shown as text only) are implemented in the renderer. The graph
 editor (F2.1, F2.4 Issues panel) and the F2.2 node inspector edit graph files through
@@ -69,7 +103,7 @@ versioned operations (ADR-0020, ADR-0021) served by `POST /graphs/open`, `/graph
 descriptors owned by the validators (`internal/fields`). F2.11 adds the read-only
 capability report (`GET /capabilities`, `POST /capabilities/check`, ADR-0025) and the
 desktop welcome screen; F2.12 adds bundled graph templates and the template picker.
-F3.8 (event schema 14, ADR-0029 proposed) adds graph-declared secret references with
+F3.8 (event schema 14, ADR-0029) adds graph-declared secret references with
 the `env` provider for Shell nodes: per-node environment delivery, redaction of
 resolved values and an after-the-fact workspace scan. It is not a sandbox, does not
 protect a value from the process it is granted to, and leaves Agent `secret_env`, the
@@ -175,6 +209,8 @@ internal/agent/          provider-neutral Agent contract and adapters
 internal/shell/          Shell execution
 internal/gate/           deterministic checks
 internal/gitstate/       Git-observed workspace state, hardened Git runner
+internal/proctree/       process-tree ownership and termination (ADR-0028)
+internal/testenv/        test-only platform guards
 internal/worktree/       linked Git worktrees for workspace isolation (F3.1)
 internal/store/          local run history
 internal/api/            loopback API for local clients
@@ -183,6 +219,7 @@ desktop/                 Electron shell and React renderer
 .agents/graphs/          example graph definitions
 docs/                    architecture and product contracts
 docs/features/           executable feature specifications
+docs/roadmap/            roadmap registry, canonical spec, status, audits (ADR-0038)
 docs/adr/                architectural decision records
 prompts/                 reusable prompts for Codex workflow
 experiments/             thesis/development measurement data
@@ -271,6 +308,71 @@ Return:
 3. checks executed and results;
 4. known limitations;
 5. follow-up work explicitly outside the feature scope.
+
+## Roadmap discipline
+
+Feature status lives in `docs/roadmap/features.yaml` (ADR-0038); `docs/roadmap/README.md`
+describes the workflow. For every feature, fix or docs change:
+
+- Before work, read the feature's entry in `docs/roadmap/features.yaml`,
+  `docs/roadmap/canonical-spec.md` and the linked ADRs. The canonical spec overrides
+  the source documents in `docs/reference/` where it decides something.
+- Stay inside the entry's `out_of_scope`; widening it needs a new ADR.
+- Any decision that changes a spec, a contract or the canonical spec is a new ADR
+  (`scripts/new-adr.sh`), never a silent edit. A divergence without an ADR is a gap:
+  record it as an open criterion or a divergence with a GitHub issue; every deferral
+  names its target feature ID.
+- Tag tests that prove a criterion (`// roadmap: F1.7-AC1` above a Go test,
+  `[F1.7-AC1]` in a vitest name, a `// roadmap:` comment in the e2e script) and list
+  them in the criterion's `evidence`.
+- After work, update criterion status/evidence, feature status, `divergences` and
+  `tasks`; run `make roadmap` and `make check`; commit `docs/roadmap/STATUS.md`.
+- Reference the feature ID in commits and pull requests (`[F1.7] ...`).
+- Reusable prompts for planning, implementation, fixes, docs, reviews, new specs and
+  re-audits live in `prompts/` (`prompts/README.md`).
+
+Issues and labels (`docs/roadmap/issue-triage.md`):
+
+- Every issue you open gets exactly one class label: `claude-ready` when all seven
+  conditions of the triage rule hold (one feature, unambiguous outcome, no ADR,
+  deterministic proof, runs in an agent container, no trust boundary, one PR),
+  otherwise `needs-owner`. When in doubt, `needs-owner`.
+- `needs_decision`, `epic`, `spike` and `feature` are always `needs-owner`; the
+  `issue-labels` workflow enforces that and the `triage` label.
+- Put the feature ID in the title (`[F2.5b] ...`). A `claude-ready` body states the
+  expected outcome and how to verify it; a `needs-owner` body ends with an
+  `## Owner decisions` section: one numbered decision per block, one checkbox
+  per option, recommended option first, each option ending with an outcome
+  marker (`→ ready`, `→ ADR`, `→ spec`, `→ split`, `→ blocked`, `→ close`).
+  Never tick Owner decisions checkboxes yourself: the owner's ticks drive the
+  `issue-labels` workflow.
+- Take only `claude-ready` issues on your own. If one turns out to need a
+  decision, stop, comment what is missing and swap the label to `needs-owner`.
+
+Roadmap invariants (roadmap §2), checked in every change and re-audit:
+
+- [ ] Local-first: no cloud account or remote service is required; listeners stay on loopback.
+- [ ] The graph is the contract: graph files run without the UI; the UI edits the file.
+- [ ] Node != agent: no LLM for deterministic transformations.
+- [ ] Retry the smallest unit: accepted siblings are never rerun.
+- [ ] Evidence before confidence: checks use tests, exit codes, scope, schemas.
+- [ ] Human gates by blast radius, not model confidence.
+- [ ] Trace is the product: every transition emits an event; every red verdict has reason and evidence.
+- [ ] The cloud never executes arbitrary commands; no such endpoint locally either.
+
+Roadmap Definition of Done (roadmap §11), in addition to the list below:
+
+- [ ] unit tests for the main semantics;
+- [ ] an end-to-end test when the execution path is touched;
+- [ ] emits the needed events; the UI never parses incidental text;
+- [ ] a readable failure mode and reason;
+- [ ] an explicit security/privacy impact;
+- [ ] no secrets in the trace;
+- [ ] configuration documented;
+- [ ] UI works after a refresh from backend/runtime state, not only component state;
+- [ ] side effects: behavior during retry/recovery is described;
+- [ ] at least one metric or event shows whether it works in real runs;
+- [ ] `docs/roadmap/features.yaml` updated and `make roadmap` / `make check` pass.
 
 ## Definition of done
 

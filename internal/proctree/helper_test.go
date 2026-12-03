@@ -27,13 +27,7 @@ func TestHelperProcess(_ *testing.T) {
 	if os.Getenv(helperEnv) != "1" {
 		return
 	}
-	var args []string
-	for i, a := range os.Args {
-		if a == "--" {
-			args = os.Args[i+1:]
-			break
-		}
-	}
+	args := helperArgs()
 	if len(args) == 0 {
 		os.Exit(90)
 	}
@@ -86,6 +80,16 @@ func TestHelperProcess(_ *testing.T) {
 		}
 		os.Exit(94)
 	}
+}
+
+// helperArgs returns the helper mode and its arguments: everything after "--".
+func helperArgs() []string {
+	for i, a := range os.Args {
+		if a == "--" {
+			return os.Args[i+1:]
+		}
+	}
+	return nil
 }
 
 func block() {

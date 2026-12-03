@@ -3,9 +3,9 @@ import { useI18n } from '../i18n/context'
 
 export type Tone = 'n' | 'b' | 'p' | 'x' | 'w'
 
-export function Card({ title, subtitle, action, children, testId }: { title?: ReactNode; subtitle?: ReactNode; action?: ReactNode; children?: ReactNode; testId?: string }) {
+export function Card({ title, subtitle, action, children, testId, className }: { title?: ReactNode; subtitle?: ReactNode; action?: ReactNode; children?: ReactNode; testId?: string; className?: string }) {
   return (
-    <section className="card" data-testid={testId}>
+    <section className={className ? `card ${className}` : 'card'} data-testid={testId}>
       {(title || action) && (
         <header className="card-head">
           <div className="card-titles">
@@ -66,8 +66,11 @@ export function HelpTip({ children }: { children: ReactNode }) {
   const id = useId()
   const [dismissed, setDismissed] = useState(false)
   return (
-    <span className={`tip${dismissed ? ' off' : ''}`} onMouseEnter={() => setDismissed(false)} onKeyDown={(e) => e.key === 'Escape' && setDismissed(true)}>
-      <button type="button" aria-label={t('help.label')} aria-describedby={id} onFocus={() => setDismissed(false)}>
+    <span className={`tip${dismissed ? ' off' : ''}`} onMouseEnter={() => setDismissed(false)}>
+      <button type="button" aria-label={t('help.label')} aria-describedby={id}
+        onFocus={() => setDismissed(false)}
+        onKeyDown={(e) => e.key === 'Escape' && setDismissed(true)}
+      >
         ?
       </button>
       <span role="tooltip" id={id}>
@@ -104,26 +107,6 @@ export function Field({ label, htmlFor, children }: { label: ReactNode; htmlFor:
       </label>
       {children}
     </div>
-  )
-}
-
-/** A numbered step of a form: a card whose title carries its number. */
-export function Step({ n, title, action, children, testId }: { n: number; title: ReactNode; action?: ReactNode; children?: ReactNode; testId?: string }) {
-  return (
-    <Card
-      testId={testId}
-      title={
-        <span className="step-title">
-          <span className="step-no" aria-hidden="true">
-            {n}
-          </span>
-          {title}
-        </span>
-      }
-      action={action}
-    >
-      {children}
-    </Card>
   )
 }
 

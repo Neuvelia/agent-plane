@@ -8,7 +8,7 @@ import demoApprove from './fixtures/demo-approve.json'
 import demoReject from './fixtures/demo-reject.json'
 import { EDGE_VALUE_STATES, edgeValueView, type EdgeValueInput, type EdgeValueState } from '../src/editor/edgeValue'
 import { EdgeInspector } from '../src/editor/EdgeInspector'
-import { copyDisplayed } from '../src/editor/EdgeValueBox'
+import { copyDisplayed } from '../src/clipboard'
 import type { Definition } from '../src/editor/types'
 import { carriedBytes, displayText, formatJson, visibleParts } from '../src/editor/valueText'
 import { I18nProvider } from '../src/i18n/context'
@@ -64,7 +64,7 @@ describe('edge value states and their precedence', () => {
     expect((demoOpen as unknown as { version: string }).version).toBe(VERSION)
   })
 
-  it('a recorded value is the value state, with its provenance', () => {
+  it('a recorded value is the value state, with its provenance [F2.3-AC1]', () => {
     const v = viewOf(FAST)
     expect(v).toMatchObject({ state: 'value', value: { value: 'fast branch done', type: 'string' } })
   })

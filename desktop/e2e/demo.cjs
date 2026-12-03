@@ -106,8 +106,8 @@ async function startDemo(app, page) {
   await stubOpenDialog(app, graph)
   await page.click('[data-testid="nav-new"]')
   await page.click('[data-testid="choose"]')
-  await page.waitForSelector('[data-testid="preflight-status"]')
-  assert.equal(await page.textContent('[data-testid="preflight-status"]'), 'Ready')
+  // F2.5e: the preflight headline is always shown; choosing the graph checks it.
+  await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
   await page.click('[data-testid="run"]')
   await page.waitForSelector('[data-testid="graph-map"]')
 }
@@ -119,16 +119,23 @@ async function startDemo(app, page) {
     const leaked = await page.evaluate(() => ({ require: typeof require, process: typeof process, token: JSON.stringify(window.agentplane).includes('token') }))
     assert.deepEqual(leaked, { require: 'undefined', process: 'undefined', token: false })
 
-    // F2.11: a first launch opens the welcome screen with the engine's capability report, keyboard only.
-    await page.waitForSelector('[data-testid="cap-engine"]')
+    // F2.11: a first launch opens setup on its title; Next leads to the engine's capability report, keyboard only.
+    await page.waitForSelector('[data-testid="welcome"]')
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1')
+    assert.equal(await page.isVisible('[data-testid="setup-step-welcome"]'), true)
+    await page.focus('[data-testid="setup-next"]')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('[data-testid="cap-engine"]')
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'setup-heading', 'a new step moves focus to its heading')
     const engineVersion = require('node:child_process').execFileSync(env.AGENTPLANE_BIN, ['version'], { encoding: 'utf8' }).trim()
     assert.ok((await page.textContent('[data-testid="cap-engine-version"]')).includes(engineVersion.split(/\s+/).pop()), 'Engine row shows the sidecar version')
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cap-list"] > li')].map((li) => [li.dataset.testid, li.dataset.status]))
-    assert.deepEqual(rows.map((r) => r[0]), ['cap-engine', 'cap-git', 'cap-codex', 'cap-claude', 'cap-cursor-agent', 'cap-gemini'])
+    assert.deepEqual(rows.map((r) => r[0]), ['cap-engine', 'cap-git', 'cap-codex', 'cap-claude', 'cap-cursor-agent', 'cap-gemini', 'cap-shell', 'cap-docker'])
     assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(rows[1][1]), `git status ${rows[1][1]}`)
     assert.equal(rows[2][1], 'not_configured')
-    for (const [, st] of rows.slice(3)) assert.ok(['missing', 'detected_no_adapter'].includes(st), st)
+    for (const [, st] of rows.slice(3, 6)) assert.ok(['missing', 'detected_no_adapter'].includes(st), st)
+    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(rows[6][1]), `shell status ${rows[6][1]}`)
+    assert.ok(['available', 'missing'].includes(rows[7][1]), `docker status ${rows[7][1]}`)
     const firstCheck = await page.textContent('[data-testid="cap-announce"]')
     assert.match(firstCheck, /Check finished/)
     await page.keyboard.press('Tab')
@@ -136,14 +143,30 @@ async function startDemo(app, page) {
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => /Check finished/.test(document.querySelector('[data-testid="cap-announce"]')?.textContent || '') && !document.querySelector('[data-testid="check-again"]')?.disabled)
     assert.equal(await page.getAttribute('[data-testid="cap-announce"]', 'aria-live'), 'polite')
-    for (const id of ['welcome-template', 'welcome-open', 'welcome-skip']) {
+    await page.focus('[data-testid="check-again"]')
+    for (const id of ['setup-back', 'setup-next']) {
       await page.keyboard.press('Tab')
       assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), id)
     }
     await shot(page, '0-welcome')
+    // The last step offers the suggested graph first; Skip setup is always in the header.
+    await page.click('[data-testid="setup-progress-graph"]')
+    assert.deepEqual(
+      await page.$$eval('[data-testid^="setup-tpl-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('setup-tpl-', ''))),
+      ['parallel-shell', 'dependency-update', 'human-approval', 'blank'],
+    )
+    assert.equal(await page.isChecked('[data-testid="setup-template-parallel-shell"]'), true)
+    await page.focus('[data-testid="welcome-skip"]')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('[data-testid="dashboard"]')
+    await page.waitForSelector('[data-testid="inbox"]')
     assert.equal(await page.evaluate(() => localStorage.getItem('agentplane.welcome.v1')), 'done')
+    // roadmap: F2.5b-AC5
+    // F2.5b: with nothing queued, the Inbox offers Open graph; it lands on New run with the file chosen.
+    await page.waitForSelector('[data-testid="inbox-empty"]')
+    await stubOpenDialog(app, graph)
+    await page.click('[data-testid="quick-open"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run')
+    assert.equal(await page.textContent('[data-testid="graph-label"]'), path.basename(graph), 'Open graph on the Inbox lands on New run with the file chosen')
 
     // E1.3: graph files reach the renderer only as grants; the route allowlist is exact.
     const refused = await page.evaluate(async (never) => ({
@@ -204,7 +227,8 @@ async function startDemo(app, page) {
     assert.equal(again.ok, false)
     assert.equal(again.code, 'exists')
     const recent = await page.evaluate(() => window.agentplane.recentGraphs())
-    assert.deepEqual(recent.map((r) => r.label), ['fresh.yaml', 'demo.yaml'])
+    // demo-vertical.yaml was opened first, from the empty Inbox's Open graph.
+    assert.deepEqual(recent.map((r) => r.label), ['fresh.yaml', 'demo.yaml', 'demo-vertical.yaml'])
     assert.equal(JSON.stringify(recent).includes(work), false)
     const viaRecent = await page.evaluate((id) => window.agentplane.openRecentGraph(id), recent[0].id)
     assert.equal(viaRecent.ok, true)
@@ -212,6 +236,19 @@ async function startDemo(app, page) {
 
     // E2.1: the YAML editor. Open through the real dialog path, type, save with the keyboard.
     const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+    // roadmap: F2.1b-AC6
+    // Graph editor v2 (F2.1b): while a graph is open, Open, New and Close live in the graph menu on the file name.
+    const inGraphMenu = async (id, how = 'click') => {
+      if (!(await page.isVisible(`[data-testid="${id}"]`))) await page.click('[data-testid="graph-menu"]')
+      if (how === 'key') {
+        await page.focus(`[data-testid="${id}"]`)
+        await page.keyboard.press('Enter')
+      } else await page.click(`[data-testid="${id}"]`)
+    }
+    // The problems list is a drawer above the status bar; once opened it stays open.
+    const showProblems = async () => {
+      if ((await page.getAttribute('[data-testid="problems-toggle"]', 'aria-expanded')) !== 'true') await page.click('[data-testid="problems-toggle"]')
+    }
     const typeInEditor = async (t) => {
       await page.click('[data-testid="yaml-content"]')
       await page.keyboard.press(`${mod}+End`)
@@ -221,8 +258,11 @@ async function startDemo(app, page) {
     fs.writeFileSync(doc2, original)
     await stubOpen(doc2)
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
+    // The editor opens in the Visual view; Split shows the YAML too, and the choice is remembered.
+    await page.click('[data-testid="view-split"]')
     await page.waitForSelector('[data-testid="yaml-content"]')
+    await showProblems()
     assert.match(await page.textContent('[data-testid="doc-state"]'), /^Saved/i)
     await typeInEditor('\n# added in the editor\n')
     assert.match(await page.textContent('[data-testid="doc-state"]'), /Unsaved/i)
@@ -246,16 +286,16 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="doc-state"]'), /^Saved/i)
     // Leaving with unsaved edits asks first.
     await typeInEditor('# draft\n')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await page.waitForSelector('[data-testid="leave-prompt"]')
     await page.click('[data-testid="leave-cancel"]')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await page.click('[data-testid="leave-discard"]')
     await page.waitForSelector('[data-testid="editor-empty"]')
     assert.equal(fs.readFileSync(doc2, 'utf8'), original + '# elsewhere\n', 'discard leaves the file alone')
     // A new graph is create-only and starts from a valid skeleton.
     await stubSave(path.join(graphDir, 'brand-new'))
-    await page.click('[data-testid="editor-new"]')
+    await inGraphMenu('editor-new')
     await page.click('[data-testid="picker-create"]') // F2.12: "Blank graph" is the default choice
     await page.waitForSelector('[data-testid="yaml-content"]')
     assert.equal(fs.existsSync(path.join(graphDir, 'brand-new.yaml')), false, 'nothing is written before the first save')
@@ -263,8 +303,8 @@ async function startDemo(app, page) {
     await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
     assert.match(fs.readFileSync(path.join(graphDir, 'brand-new.yaml'), 'utf8'), /schema_version: 0/)
     await shot(page, '8-editor')
-    await page.click('[data-testid="editor-close"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close')
+    await page.click('[data-testid="nav-inbox"]')
 
     // E2.2: the canvas. Layout is not semantics; every action works from the keyboard.
     const key = async (testId, k = 'Enter') => {
@@ -275,7 +315,7 @@ async function startDemo(app, page) {
     fs.writeFileSync(canvasGraph, original)
     await stubOpen(canvasGraph)
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="node-fast"]')
     // Every edge of the demo is drawn (React Flow draws none when it loses handle measurements).
     await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 3)
@@ -299,34 +339,38 @@ async function startDemo(app, page) {
     await page.keyboard.press(`${mod}+End`)
     await page.keyboard.type('\nbroken: [\n')
     await page.waitForSelector('[data-testid="canvas-readonly"]')
-    assert.equal(await page.locator('[data-testid="add-shell"]').isDisabled(), true)
+    assert.equal(await page.locator('[data-testid="add-step"]').isDisabled(), true)
     assert.equal(await page.isVisible('[data-testid="node-fast"]'), true, 'the last good graph stays on screen')
     await page.click('[data-testid="editor-undo"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="canvas-readonly"]'))
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     // A file with anchors opens with a read-only canvas and an editable YAML view.
     const anchored = path.join(graphDir, 'anchors.yaml')
     fs.copyFileSync(path.join(__dirname, '..', '..', 'internal', 'adapter', 'yamlgraph', 'edit', 'testdata', 'hostile.yaml'), anchored)
     await stubOpen(anchored)
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="canvas-readonly"]')
-    assert.equal(await page.locator('[data-testid="add-shell"]').isDisabled(), true)
+    assert.equal(await page.locator('[data-testid="add-step"]').isDisabled(), true)
     assert.equal(await page.isVisible('[data-testid="yaml-content"]'), true)
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     // Keyboard only: connect two nodes through the engine-checked list, add a node, rename it, save.
     const keyed = path.join(graphDir, 'keyboard.yaml')
     fs.writeFileSync(keyed, 'schema_version: 0\nid: keyboard\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: "true"}\n    outputs:\n      stdout: {type: string}\n  b:\n    type: shell\n    config: {command: "true"}\n    inputs:\n      text: {type: string}\nedges: []\noutputs: {}\n')
     await stubOpen(keyed)
-    await key('editor-open')
+    await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="node-a"]')
+    await key('find-step')
     await key('list-node-a')
+    await key('step-menu-a')
     await key('op-connect')
     await key('connect-out-stdout')
     await page.waitForSelector('[data-testid="connect-to-b.inputs.text"]:not([disabled])')
     await key('connect-to-b.inputs.text')
     await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 1)
+    await key('add-step')
     await key('add-shell')
     await page.waitForSelector('[data-testid="node-shell_1"]')
+    await key('step-menu-shell_1')
     await key('op-rename')
     await page.fill('[data-testid="rename-input"]', 'extra')
     await page.keyboard.press('Enter')
@@ -337,7 +381,9 @@ async function startDemo(app, page) {
     assert.ok(keyedText.includes('from: a.outputs.stdout') && keyedText.includes('to: b.inputs.text'), keyedText)
     assert.ok(/^ {2}extra:/m.test(keyedText) && !keyedText.includes('shell_1'), 'the renamed node is in the file under its new id')
     // Deleting a connected node asks first and says what goes with it; undo restores the exact text.
+    await key('find-step')
     await key('list-node-b')
+    await key('step-menu-b')
     await key('op-delete')
     await page.waitForSelector('[data-testid="delete-confirm"]')
     assert.match(await page.textContent('[data-testid="delete-confirm"]'), /1 connection/)
@@ -347,13 +393,13 @@ async function startDemo(app, page) {
     await page.waitForSelector('[data-testid="node-b"]')
     await shot(page, '9-canvas')
     assert.match(await page.textContent('[data-testid="doc-state"]'), /^Saved/i, 'undo after a delete restores the saved text exactly')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     // Pointer: dragging from an output handle to a compatible input handle connects them.
     const dragged = path.join(graphDir, 'drag.yaml')
     fs.copyFileSync(keyed, dragged)
     fs.writeFileSync(dragged, fs.readFileSync(keyed, 'utf8').replace(/edges:[\s\S]*?outputs: \{\}/, 'edges: []\noutputs: {}'))
     await stubOpen(dragged)
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="node-a"]')
     const from = await settledBox(page, '[data-testid="handle-a.outputs.stdout"]')
     const to = await settledBox(page, '[data-testid="handle-b.inputs.text"]')
@@ -363,22 +409,23 @@ async function startDemo(app, page) {
     await page.mouse.up()
     await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 1)
     assert.ok((await page.locator('[data-testid="yaml-content"]').textContent()).includes('a.outputs.stdout'), 'the YAML shows the new edge')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await page.click('[data-testid="leave-discard"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await page.click('[data-testid="nav-inbox"]')
 
     // F2.3 E5a.2: the Bindings panel. Add, replace and remove with the keyboard only; a refused target shows the engine's reason.
     const bound = path.join(graphDir, 'bindings.yaml')
     fs.writeFileSync(bound, 'schema_version: 0\nid: bindings\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: "true"}\n    outputs:\n      stdout: {type: string}\n  c:\n    type: shell\n    config: {command: "true"}\n    outputs:\n      stdout: {type: string}\n  b:\n    type: shell\n    config: {command: "true"}\n    inputs:\n      text: {type: string}\n      count: {type: number}\nedges: []\noutputs: {}\n')
     await stubOpen(bound)
     await page.click('[data-testid="nav-editor"]')
-    await key('editor-open')
+    await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="bindings-empty"]')
     const rowCount = () => page.locator('[data-testid="binding-row"]').count()
     await key('add-binding-open')
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'binding-source')
     await page.selectOption('[data-testid="binding-source"]', 'a.outputs.stdout')
     await page.waitForSelector('[data-testid="connect-option-b.inputs.text"]:not([aria-disabled])')
+    // roadmap: F2.3-AC2
     // A refused target stays in the list with the engine's own reason, and Enter on it sends nothing.
     const reason = await page.locator('[data-testid="target-option"][data-ref="b.inputs.count"] [data-testid="target-reason"]').textContent()
     assert.match(reason, /string.*number/, 'the refusal is the engine message')
@@ -415,8 +462,9 @@ async function startDemo(app, page) {
     assert.equal(await page.textContent('[data-testid="edge-source"]'), 'a.outputs.stdout')
     assert.equal(await page.textContent('[data-testid="edge-target"]'), 'b.inputs.text')
     assert.match(await page.textContent('[data-testid="edge-recording-hint"]'), /does not record run values/)
-    assert.match(await page.textContent('.react-flow__edge-text'), /string/, 'a selected edge is labelled with its type')
-    await page.click('.react-flow__pane')
+    assert.match(await page.textContent('[data-testid="edge-label"]'), /string/, 'a selected edge is labelled with its type')
+    // An empty corner of the canvas: the centre may hold a step card.
+    await page.click('.react-flow__pane', { position: { x: 12, y: 12 } })
     await page.waitForFunction(() => !document.querySelector('.react-flow__edge.ed-edge-sel'))
     assert.equal(await page.getAttribute('[data-testid="binding-select"]', 'aria-pressed'), 'false')
     await page.locator('.react-flow__edge').first().dispatchEvent('click')
@@ -425,8 +473,8 @@ async function startDemo(app, page) {
     await key('remove-binding')
     await page.waitForSelector('[data-testid="bindings-empty"]')
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'bindings-heading')
-    await page.click('[data-testid="editor-close"]') // the edit was undone by the removal: nothing unsaved
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close') // the edit was undone by the removal: nothing unsaved
+    await page.click('[data-testid="nav-inbox"]')
 
     // F2.3 E5a.3: hints. An unused output binds to a compatible unbound required input in two actions.
     const hinted = path.join(graphDir, 'hints.yaml')
@@ -435,18 +483,18 @@ async function startDemo(app, page) {
     fs.writeFileSync(hinted, hintText(hintProducer))
     await stubOpen(hinted)
     await page.click('[data-testid="nav-editor"]')
-    await key('editor-open')
+    await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="hint"][data-kind="unused-output"][data-ref="a.outputs.stdout"]')
     await page.click('[data-testid="hint"][data-ref="a.outputs.stdout"] [data-testid="hint-options"]')
     await page.click('[data-testid="hint-option-b.inputs.text"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="hint"]'))
     await page.waitForSelector('[data-testid="binding-row"][data-from="a.outputs.stdout"][data-to="b.inputs.text"]')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await page.click('[data-testid="leave-discard"]')
     // Adding a required graph input from an unbound-input hint: one click, one batch, the warning goes.
     fs.writeFileSync(hinted, hintText(''))
     await stubOpen(hinted)
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="hint"][data-kind="unbound-input"]')
     await page.click('[data-testid="hint-add-input"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="hint"]'))
@@ -462,9 +510,9 @@ async function startDemo(app, page) {
     await page.waitForSelector('[data-testid="graph-inputs-empty"]')
     await page.waitForSelector('[data-testid="hint"][data-kind="unbound-input"]')
     await page.click('[data-testid="editor-undo"]')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await page.click('[data-testid="leave-discard"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await page.click('[data-testid="nav-inbox"]')
 
     // E2.3: window focus finds outside changes; Save and run runs the SAVED file.
     const focusIt = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -472,7 +520,7 @@ async function startDemo(app, page) {
     fs.writeFileSync(watched, original)
     await stubOpen(watched)
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="node-fast"]')
     // A clean draft follows the file silently.
     fs.writeFileSync(watched, original + '# changed outside\n')
@@ -495,15 +543,15 @@ async function startDemo(app, page) {
     await page.click('[data-testid="keep-mine"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="conflict-banner"]'))
     assert.ok(fs.readFileSync(watched, 'utf8').endsWith('# mine\n'))
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
 
     // Round trip: a graph made in the editor is saved, run from the app, and the CLI accepts the same file.
     const made2 = path.join(graphDir, 'roundtrip')
     await stubSave(made2)
-    await page.click('[data-testid="editor-new"]')
+    await inGraphMenu('editor-new')
     await page.click('[data-testid="picker-create"]')
     await page.waitForSelector('[data-testid="yaml-content"]')
-    await page.click('[data-testid="add-shell"]')
+    await page.click('[data-testid="empty-add-shell"]') // a blank graph offers its first step on the canvas
     await page.waitForSelector('[data-testid="node-shell_1"]')
     assert.equal(await page.locator('[data-testid="editor-save-run"]').isDisabled(), true, 'a starter shell has an empty command, so the engine blocks the run')
     await page.click('[data-testid="yaml-content"]')
@@ -519,19 +567,50 @@ async function startDemo(app, page) {
     exec(bin, ['graph', 'validate', path.join(graphDir, 'roundtrip.yaml')])
     exec(bin, ['run', path.join(graphDir, 'roundtrip.yaml'), '--store-dir', path.join(work, 'cli-runs')])
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-close"]').catch(() => {})
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close').catch(() => {})
+    await page.click('[data-testid="nav-inbox"]')
 
-    // F2.12: New graph offers templates; the welcome screen opens the same picker.
+    // ADR-0048: the last setup step creates the picked template directly.
+    await page.click('[data-testid="nav-welcome"]')
+    await page.click('[data-testid="setup-progress-graph"]')
+    await page.click('[data-testid="setup-template-dependency-update"]')
+    assert.match(await page.textContent('[data-testid="welcome-template"]'), /dependency-update/)
+    // A cancelled save dialog leaves the person on setup, not on an empty editor.
+    await app.evaluate(({ dialog }) => {
+      globalThis.cancelledSaves = 0
+      dialog.showSaveDialog = async () => {
+        globalThis.cancelledSaves++
+        return { canceled: true, filePath: '' }
+      }
+    })
+    await page.click('[data-testid="welcome-template"]')
+    for (let i = 0; i < 200 && (await app.evaluate(() => globalThis.cancelledSaves)) === 0; i++) await page.waitForTimeout(25) // the dialog was asked for
+    assert.equal(await app.evaluate(() => globalThis.cancelledSaves), 1)
+    assert.equal(await page.isVisible('[data-testid="setup-step-graph"]'), true, 'cancel stays on setup')
+    // A chosen file opens the editor; nothing is written before the first save, and the save is the template with only its id line changed.
+    await stubSave(path.join(graphDir, 'from-setup'))
+    await page.click('[data-testid="welcome-template"]')
+    await page.waitForSelector('[data-testid="doc-state"]')
+    assert.equal(await page.isVisible('[data-testid="welcome"]'), false, 'creating leaves setup for the editor')
+    assert.equal(fs.existsSync(path.join(graphDir, 'from-setup.yaml')), false, 'nothing is written before the first save')
+    await page.click('[data-testid="editor-save"]')
+    await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+    const dependencyUpdate = fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', 'dependency-update.yaml'), 'utf8')
+    assert.equal(fs.readFileSync(path.join(graphDir, 'from-setup.yaml'), 'utf8'), dependencyUpdate.replace(/^id: dependency-update$/m, 'id: from-setup'))
+    await inGraphMenu('editor-close')
+    await page.waitForSelector('[data-testid="editor-empty"]')
+    await page.click('[data-testid="nav-inbox"]')
+
+    // F2.12: New graph offers templates.
     const readTemplate = (id) => fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', `${id}.yaml`), 'utf8')
     const activeTestId = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
-    await page.click('[data-testid="nav-welcome"]')
-    await page.click('[data-testid="welcome-template"]')
+    await page.click('[data-testid="nav-editor"]')
+    await page.click('[data-testid="editor-new"]')
     await page.waitForSelector('[data-testid="template-picker"]')
     assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
     assert.deepEqual(
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit'],
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'],
     )
     // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
     assert.match(await page.textContent('[data-testid="picker-entry-agent-scoped-approval"]'), /Needs Codex: Not configured\./)
@@ -544,6 +623,7 @@ async function startDemo(app, page) {
     await page.waitForFunction(() => !document.querySelector('[data-testid="template-picker"]'))
     assert.equal(await page.isVisible('[data-testid="editor-empty"]'), true, 'cancel creates nothing')
 
+    // roadmap: F2.1-AC1
     // Keyboard only: arrow to a template, Enter, save, Save and run. The saved file is the template with only the id line changed.
     await stubSave(path.join(graphDir, 'from-template'))
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'editor-new', 'Escape returns focus to the New graph trigger')
@@ -565,11 +645,11 @@ async function startDemo(app, page) {
     const cliRun = JSON.parse(exec(bin, ['run', path.join(graphDir, 'from-template.yaml'), '--store-dir', path.join(work, 'cli-runs'), '--json'], { encoding: 'utf8' }))
     assert.equal(cliRun.outputs[0].value, 'left branch done + right branch done\n')
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-close"]').catch(() => {})
+    await inGraphMenu('editor-close').catch(() => {})
 
     // The agent template has one placeholder: one blocking issue on "implement", and Run stays disabled with the reason.
     await stubSave(path.join(graphDir, 'agent-draft'))
-    await page.click('[data-testid="editor-new"]')
+    await inGraphMenu('editor-new')
     await page.check('[data-testid="template-agent-scoped-approval"]')
     await page.click('[data-testid="picker-create"]')
     await page.waitForSelector('[data-testid="issue"]')
@@ -578,11 +658,12 @@ async function startDemo(app, page) {
     assert.equal(await page.getAttribute('[data-testid="issue"]', 'data-code'), 'E_NODE_CONFIG_INVALID')
     assert.match(await page.textContent('[data-testid="issue"]'), /implement/)
     assert.equal(await page.locator('[data-testid="editor-save-run"]').isDisabled(), true)
-    assert.match(await page.textContent('[data-testid="run-blocked"]'), /Cannot run: 1 error\./)
+    assert.match(await page.textContent('[data-testid="run-blocked"]'), /1 error blocks run/)
+    assert.match(await page.getAttribute('[data-testid="run-blocked-focus"]', 'title'), /Cannot run: 1 error\./)
     assert.equal(await page.locator('[data-testid="canvas-readonly"]').count(), 0, 'a template opens with an editable canvas')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await page.click('[data-testid="leave-discard"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await page.click('[data-testid="nav-inbox"]')
 
     // F2.4: the Issues panel. Config errors show before any run; issues take you to their element and line.
     const activeId = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
@@ -591,8 +672,9 @@ async function startDemo(app, page) {
     fs.writeFileSync(issuesFile, mixedText)
     await stubOpen(issuesFile)
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="issue"]')
+    // roadmap: F2.4-AC1
     // Same diagnostics as the CLI, and the config error is there before any run.
     const cliOut = JSON.parse(require('node:child_process').spawnSync(engine, ['graph', 'validate', issuesFile, '--json'], { encoding: 'utf8' }).stdout)
     const panelCodes = await page.$$eval('[data-testid="issue"]', (els) => els.map((e) => e.getAttribute('data-code')).sort())
@@ -606,11 +688,12 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="run-blocked"]'), /4 errors/)
     await page.click('[data-testid="run-blocked-focus"]')
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'selected-heading')
+    // roadmap: F2.4-AC2
     // Filter, badges and focus on an edge issue, with the YAML scrolled to its line.
     await page.click('[data-testid="issues-filter-warning"]')
     assert.equal(await page.locator('[data-testid="issue"][data-severity="error"]').count(), 0)
     await page.click('[data-testid="issues-filter-all"]')
-    assert.ok((await page.textContent('[data-testid="node-a"]')).includes('✖'), 'a node with an error carries a glyph, not only colour')
+    assert.ok((await page.$('[data-testid="node-a"] .v2-bdg.e')) !== null, 'a node with an error carries a glyph and a count, not only colour')
     await page.click('[data-testid="issue"][data-code="E_BINDING_TYPE_MISMATCH"]')
     await page.waitForFunction(() => document.querySelector('[data-testid="selected-heading"]')?.textContent?.includes('a.outputs.out'))
     assert.match(await page.textContent('.cm-activeLine'), /from: a\.outputs\.out/)
@@ -636,26 +719,26 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="issue"]'), /line \d+/)
     await page.click('[data-testid="editor-undo"]')
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="issue"][data-code="YAML"]').length === 0)
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     // Graph-level issue focuses the graph header.
     const badId = path.join(graphDir, 'badid.yaml')
     fs.writeFileSync(badId, 'schema_version: 0\nid: Bad_ID\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\nedges: []\noutputs: {}\n')
     await stubOpen(badId)
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.click('[data-testid="issue"][data-code="E_GRAPH_ID_INVALID"]')
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'graph-heading')
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     // Warnings never block a run.
     const warnOnly = path.join(graphDir, 'warn.yaml')
     fs.writeFileSync(warnOnly, 'schema_version: 0\nid: warn\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n    outputs:\n      o: {type: string}\nedges: []\noutputs: {}\n')
     await stubOpen(warnOnly)
-    await page.click('[data-testid="editor-open"]')
+    await inGraphMenu('editor-open')
     await page.waitForSelector('[data-testid="issue"][data-severity="warning"]')
     assert.equal(await page.locator('[data-testid="editor-save-run"]').isDisabled(), false)
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     // Keyboard only: filter, move through the issues, focus one, and land on its inspector heading.
     await stubOpen(issuesFile)
-    await key('editor-open')
+    await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="issue"]')
     await key('issues-filter-error')
     assert.equal(await page.locator('[data-testid="issue"][data-severity="warning"]').count(), 0)
@@ -664,21 +747,23 @@ async function startDemo(app, page) {
     assert.equal(await activeId(), 'issue')
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => ['selected-heading', 'graph-heading'].includes(document.activeElement?.getAttribute('data-testid') || ''))
-    await page.click('[data-testid="editor-close"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close')
+    await page.click('[data-testid="nav-inbox"]')
 
     // F2.2: the node inspector, keyboard only. Every change is an operation on the file.
     const inspected = path.join(graphDir, 'inspect.yaml')
     fs.writeFileSync(inspected, 'schema_version: 0\nid: inspect\ninputs: {}\nnodes:\n  # the producer\n  build:\n    type: shell\n    config:\n      command: /usr/bin/true\n      retries: {max: 2, on: [timeout]}\n    outputs:\n      stdout: {type: string}\nedges: []\noutputs: {}\n')
     await stubOpen(inspected)
     await page.click('[data-testid="nav-editor"]')
-    await key('editor-open')
+    await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="node-build"]')
+    await key('find-step')
     await key('list-node-build')
     await page.waitForSelector('[data-testid="inspector-node"]')
     const yamlText = () => page.locator('[data-testid="yaml-content"]').textContent()
     const waitYaml = (s) => page.waitForFunction((x) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(x), s)
     const commandInput = '[data-testid="field-shell.config.command"] input'
+    // roadmap: F2.2-AC2
     // Change the command: typing alone sends nothing, Enter commits one operation.
     await page.focus(commandInput)
     await page.keyboard.press(`${mod}+a`)
@@ -717,6 +802,7 @@ async function startDemo(app, page) {
     await key('advanced-remove-retries')
     await page.waitForFunction(() => !document.querySelector('[data-testid="advanced-entry-retries"]'))
     await page.waitForFunction(() => !document.querySelector('[data-testid="run-blocked"]'))
+    // roadmap: F2.2-AC1
     // An invalid value is saved as typed, its diagnostic is shown in the inspector, and Run is disabled.
     await page.focus(commandInput)
     await page.keyboard.press(`${mod}+a`)
@@ -731,8 +817,8 @@ async function startDemo(app, page) {
     assert.ok(fs.readFileSync(inspected, 'utf8').includes('command: ""'), 'the invalid value is in the file, not dropped')
     assert.equal(await page.locator('[data-testid="editor-save-run"]').isDisabled(), true)
     await shot(page, '10-inspector')
-    await page.click('[data-testid="editor-close"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close')
+    await page.click('[data-testid="nav-inbox"]')
 
     // F2.2: every gate kind the inspector offers is configured through the inspector, on a loop and on a standalone Gate,
     // and the saved file is accepted by `graph validate`. The kinds are read from the kind selector, not listed here.
@@ -791,8 +877,9 @@ async function startDemo(app, page) {
     const openKinds = async (file, text, node) => {
       fs.writeFileSync(file, text)
       await stubOpen(file)
-      await key('editor-open')
+      await inGraphMenu('editor-open', 'key')
       await page.waitForSelector(`[data-testid="node-${node}"]`)
+      await key('find-step')
       await key(`list-node-${node}`)
       await page.waitForSelector('[data-testid="inspector-node"]')
     }
@@ -821,7 +908,7 @@ async function startDemo(app, page) {
       await fillMissing(scope)
       await saveAndValidate(file, `a loop with a ${loopKinds[i]} Gate`)
       assert.ok(fs.readFileSync(file, 'utf8').includes(`kind: ${loopKinds[i]}`))
-      await page.click('[data-testid="editor-close"]')
+      await inGraphMenu('editor-close')
     }
     let gateKinds = []
     for (let i = 0; i === 0 || i < gateKinds.length; i++) {
@@ -834,22 +921,54 @@ async function startDemo(app, page) {
       await fillMissing(scope)
       await saveAndValidate(file, `a standalone ${gateKinds[i]} Gate`)
       assert.ok(fs.readFileSync(file, 'utf8').includes(`kind: ${gateKinds[i]}`))
-      await page.click('[data-testid="editor-close"]')
+      await inGraphMenu('editor-close')
     }
-    await page.click('[data-testid="nav-dashboard"]')
+    await page.click('[data-testid="nav-inbox"]')
 
     // R0 shell: deferred surfaces are inert, language switches without restart.
     assert.equal(await page.getAttribute('[data-testid="nav-projects"]', 'aria-disabled'), 'true')
     for (const id of ['projects', 'runners', 'docs']) await page.click(`[data-testid="nav-${id}"]`, { force: true })
-    assert.equal(await page.isVisible('[data-testid="dashboard"]'), true, 'a disabled entry must not navigate')
+    assert.equal(await page.isVisible('[data-testid="inbox"]'), true, 'a disabled entry must not navigate')
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
-    assert.equal(await page.textContent('[data-testid="profile"]'), 'KW')
+    assert.match(await page.textContent('[data-testid="profile"]'), /^KW\s*Kacper\s*Local$/)
     assert.equal(await page.isVisible('[data-testid="nav-approvals"]'), true)
+
+    // roadmap: F2.5c-AC4
+    // F2.5c profile menu in the real app: Appearance paints the theme at once and keeps it after a reload.
+    await page.click('[data-testid="profile"]')
+    await page.waitForSelector('[data-testid="profile-menu"]')
+    await page.click('[data-testid="profile-appearance"]')
+    await page.click('[data-testid="profile-theme-light"]')
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-testid="profile-menu"]', { state: 'detached' })
+    await page.reload()
+    await page.waitForSelector('[data-testid="profile"]')
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light', 'the theme choice survives a reload')
+    await page.click('[data-testid="profile"]')
+    await page.click('[data-testid="profile-appearance"]')
+    await page.click('[data-testid="profile-theme-dark"]')
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
+    // roadmap: F2.5c-AC8
+    await page.click('[data-testid="profile-about"]')
+    await page.waitForSelector('[data-testid="about-dialog"]')
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid="about-engine"]')?.textContent ?? ''))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-testid="about-dialog"]', { state: 'detached' })
+    // roadmap: F2.5c-AC9
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+/' : 'Control+/')
+    await page.waitForSelector('[data-testid="shortcuts-dialog"]')
+    await page.click('[data-testid="shortcuts-dialog-close"]')
+    await page.waitForSelector('[data-testid="shortcuts-dialog"]', { state: 'detached' })
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+,' : 'Control+,')
+    await page.waitForSelector('[data-testid="settings-theme-dark"][aria-pressed="true"]')
+    await page.click('[data-testid="settings-theme-system"]')
+    await page.click('[data-testid="nav-inbox"]')
     await page.click('[data-testid="nav-settings"]')
-    await page.click('button:has-text("PL ·")')
+    await page.click('[data-testid="language-pl"]')
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Uruchomienia/)
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'pl')
-    await page.click('button:has-text("EN ·")')
+    await page.click('[data-testid="language-en"]')
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
     await page.click('[data-testid="nav-runs"]')
 
@@ -881,9 +1000,20 @@ async function startDemo(app, page) {
     assert.match(await attempt.textContent(), /accepted/)
     await page.click('[data-testid="attempt-tab-1"]')
     assert.match(await attempt.textContent(), /rejected/)
+    // roadmap: F2.7-AC1
     assert.match(await attempt.locator('[data-testid="check-reason"]').textContent(), /predicate mismatch/)
     await page.click('[data-testid="attempt-tab-2"]')
     assert.match(await attempt.textContent(), /accepted/)
+    // roadmap: F2.7 (node detail facts and changed files)
+    // Facts header and changed files render for a finished node; a Shell producer is "not observed", never "0 files".
+    assert.match(await page.textContent('[data-testid="attempt-tab-2"]'), /Attempt 2, accepted/)
+    const flakyFacts = await page.textContent('[data-testid="node-facts"]')
+    assert.match(flakyFacts, /Node run/)
+    assert.doesNotMatch(await page.textContent('[data-testid="fact-duration"]'), /running|unknown/)
+    assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
+    await page.click('[data-testid="tab-activity"]')
+    assert.match(await page.textContent('[data-testid="activity-none"]'), /not recorded/)
+    await page.click('[data-testid="tab-attempts"]')
     // View switch: YAML replaces the map, Split shows both.
     await page.click('[data-testid="view-yaml"]')
     assert.match(await page.textContent('[data-testid="graph-yaml"]'), /demo-vertical/)
@@ -919,19 +1049,35 @@ async function startDemo(app, page) {
     assert.doesNotMatch(await page.textContent('[data-testid="event-log"]'), /node_started/)
     await page.click('[data-testid="events-all"]')
 
-    // The Dashboard lists the pending approval and the active run.
-    await page.click('[data-testid="nav-dashboard"]')
-    await page.waitForSelector('[data-testid="attention-item"]')
-    assert.match(await page.textContent('[data-testid="needs-attention"]'), /Approval/)
-    assert.equal(await page.locator('[data-testid="active-run"]').count(), 1)
-    assert.equal(await page.locator('[data-testid="outcomes"] .dot.d-b').count() >= 1, true)
-
-    // 3. The graph stops at the human gate until Approve is clicked.
+    // roadmap: F2.5b-AC5
+    // The Approvals screen lists the pending gate too; the decision is taken in the Inbox.
     await page.click('[data-testid="nav-approvals"]')
     await page.waitForSelector('[data-testid="approval-card"]')
-    await page.fill('[data-testid="approval-card"] textarea', 'ship it')
     await shot(page, '3-approvals-inbox')
-    await page.click('[data-testid="approval-card"] button.primary')
+    // The Inbox queues the pending approval and offers the decision in place.
+    await page.click('[data-testid="nav-inbox"]')
+    await page.waitForSelector('[data-testid="inbox-item"][data-kind="approval"]')
+    assert.equal(await page.locator('[data-testid="inbox-item"][data-kind="approval"]').count(), 1)
+    // The run is running, but it waits for that approval, so it is queued once: as the approval.
+    assert.equal(await page.locator('[data-testid="inbox-item"][data-kind="running"]').count(), 0)
+    assert.equal(await page.locator('[data-testid="inbox-recent"] .s-b').count() >= 1, true)
+    assert.equal(await page.isVisible('[data-testid="inbox-detail"][data-kind="approval"] >> [data-testid="inbox-approve"]'), true)
+
+    // 3. The graph stops at the human gate until Approve is clicked (here, in the Inbox).
+    await page.fill('[data-testid="inbox-decide"] input', 'ship it')
+    await page.click('[data-testid="inbox-approve"]')
+    // The decision shows once approval_decided arrives; the item stays open and queued, dimmed.
+    await page.waitForSelector('[data-testid="inbox-decided"]')
+    assert.match(await page.textContent('[data-testid="inbox-decided"]'), /Approved/)
+    await page.waitForSelector('[data-testid="inbox-item"].done')
+    // The row survives the poll that drops the approval from GET /approvals (the badge goes with it).
+    await page.waitForFunction(async () => (await window.agentplane.request('GET', '/approvals')).body.approvals.length === 0)
+    // Held: the Inbox's own list no longer has it, the row stays because its decision was taken and recorded here.
+    await page.waitForSelector('[data-testid="inbox-item"].done[data-held="true"]', { timeout: 10000 })
+    assert.equal(await page.locator('[data-testid="inbox-item"][data-kind="approval"]').count(), 1)
+    assert.match(await page.textContent('[data-testid="inbox-item"][data-held="true"]'), /Approved/)
+    await shot(page, '3b-inbox-decided')
+    await page.click('[data-testid="nav-approvals"]')
     await page.waitForSelector('[data-testid="no-approvals"]')
     await page.click('[data-testid="nav-runs"]')
     await page.click('[data-testid="run-row"]')
@@ -941,14 +1087,58 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="decision"]'), /approved.*ship it/i)
     await shot(page, '4-succeeded')
     const finishedEvents = await page.textContent('[data-testid="event-count"]')
-    await app.close()
-    // F2.3 E6: the switch is a main-process file read at start. The runs above were not recorded; the ones below are.
-    fs.writeFileSync(path.join(work, 'user', 'recording.json'), JSON.stringify({ version: 1, enabled: true, redactEnv: [] }))
 
+    // roadmap: F2.5f-AC3
+    // F2.3 E6 through the Settings switch: it saves at once to the main-process file
+    // read at start, keeps an unsaved names draft as typed, and keeps keyboard focus.
+    // The runs above were not recorded; the ones after the restart below are.
+    const recordingFile = path.join(work, 'user', 'recording.json')
+    await page.click('[data-testid="nav-settings"]')
+    await page.waitForSelector('[data-testid="values-record"]:not([disabled])')
+    await page.fill('[data-testid="values-redact-env"]', 'NOT_SAVED_YET')
+    assert.equal(await page.isVisible('[data-testid="values-unsaved"]'), true)
+    await page.focus('[data-testid="values-record"]')
+    await page.keyboard.press('Space')
+    await page.waitForSelector('[data-testid="values-saved"]')
+    assert.equal(await page.isChecked('[data-testid="values-record"]'), true)
+    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [] })
+    assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'NOT_SAVED_YET', 'a toggle must not discard a typed draft')
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'values-record', 'focus stays on the switch')
+    await page.fill('[data-testid="values-redact-env"]', 'not a name!')
+    await page.click('[data-testid="values-save"]')
+    await page.waitForSelector('[data-testid="values-invalid"]')
+    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')).redactEnv, [], 'an invalid name is not saved')
+    // Panes keep the recording draft; the breadcrumb names the pane; choosing
+    // Settings in the sidebar opens the main pane again without losing the draft.
+    await page.fill('[data-testid="values-redact-env"]', 'KEPT_DRAFT')
+    await page.click('[data-testid="settings-nav-agents"]')
+    await page.waitForSelector('[data-testid="settings-agents"]')
+    assert.match(await page.textContent('.topbar'), /Settings\s*\/?\s*Agents/)
+    await page.click('[data-testid="nav-settings"]')
+    await page.waitForSelector('[data-testid="values-redact-env"]')
+    assert.equal(await page.locator('.crumb').count(), 1, 'the breadcrumb is back to Settings only')
+    assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'KEPT_DRAFT')
+    // Choosing a group in the section list moves focus to its heading.
+    await page.click('[data-testid="settings-nav-engine"]')
+    await page.waitForFunction(() => document.activeElement?.id === 'st-engine-h')
+    assert.equal(await page.getAttribute('[data-testid="settings-nav-engine"]', 'aria-current'), 'true')
+    // Scrolled by hand to the end, the short last group is the active one, once the click's lock has expired.
+    await page.click('[data-testid="settings-nav-general"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="settings-nav-general"]')?.getAttribute('aria-current') === 'true')
+    // Each poll nudges the scroll position, so a scroll event arrives after the lock expires (no sleep).
+    await page.waitForFunction(() => {
+      const m = document.getElementById('content')
+      m.scrollTop = m.scrollTop > 0 ? 0 : m.scrollHeight
+      m.scrollTop = m.scrollHeight
+      return document.querySelector('[data-testid="settings-nav-engine"]')?.getAttribute('aria-current') === 'true'
+    })
+    await app.close()
+
+    // roadmap: F2.9-AC1, F2.5-AC2
     // 4. History survives an application restart and the map is rebuilt from events.
     ;({ app, page } = await launch())
-    // After Skip, a relaunch opens the dashboard, not the welcome screen.
-    await page.waitForSelector('[data-testid="dashboard"]')
+    // After Skip, a relaunch opens the Inbox, not the welcome screen.
+    await page.waitForSelector('[data-testid="inbox"]')
     assert.equal(await page.isVisible('[data-testid="welcome"]'), false)
     // R3 keyboard: the first Tab stop is the skip link; Enter moves focus into the content.
     await page.keyboard.press('Tab')
@@ -960,6 +1150,7 @@ async function startDemo(app, page) {
     await page.click('[data-testid="nav-runs"]')
     await page.waitForSelector('[data-testid="run-row"]')
     assert.equal(await page.locator('[data-testid="run-row"]').count(), 3, "the demo run and the two runs started from the editor")
+    // roadmap: F2.9-AC2
     assert.match(await page.textContent('[data-testid="run-row"]'), /Succeeded/)
     await page.click('[data-testid="run-row"]')
     await waitStatus(page, 'apply', 'succeeded')
@@ -971,8 +1162,12 @@ async function startDemo(app, page) {
     await page.click('[data-testid="node-flaky"]')
     // Both attempts are rebuilt from the stored events (one tab each).
     assert.equal(await page.locator('[data-testid^="attempt-tab-"]').count(), 2)
+    // roadmap: F2.7 (the same node detail after a restart, from stored events)
+    assert.equal(await page.textContent('[data-testid="node-facts"]'), flakyFacts)
+    assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
     await shot(page, '5-after-restart')
 
+    // roadmap: F2.10-AC2
     // 5. Reject: the run fails, the dependent node is skipped.
     await startDemo(app, page)
     await waitStatus(page, 'approve', 'waiting_human')
@@ -984,6 +1179,7 @@ async function startDemo(app, page) {
     await shot(page, '6-rejected')
     await shot(page, '6-rejected')
 
+    // roadmap: F2.3-AC1
     // F2.3 E5b.2: the edge inspector shows what the engine recorded on an edge, from the store, in the editor.
     const valuesGraph = path.join(graphDir, 'values.yaml')
     fs.writeFileSync(valuesGraph, original)
@@ -996,7 +1192,7 @@ async function startDemo(app, page) {
     const openForValues = async (file) => {
       await stubOpenDialog(app, file)
       await page.click('[data-testid="nav-editor"]')
-      await page.click('[data-testid="editor-open"]')
+      await inGraphMenu('editor-open')
       await page.waitForSelector('[data-testid="binding-row"]')
     }
     await openForValues(valuesGraph)
@@ -1034,7 +1230,7 @@ async function startDemo(app, page) {
     // A run of another graph version shows no value until it is confirmed, and then says whose it is.
     const changed = path.join(graphDir, 'values-changed.yaml')
     fs.writeFileSync(changed, original.replace('fast branch done', 'fast branch done again'))
-    await page.click('[data-testid="editor-close"]')
+    await inGraphMenu('editor-close')
     await openForValues(changed)
     await edgeKey('fast.outputs.stdout')
     await stateOf('different_version')
@@ -1045,31 +1241,32 @@ async function startDemo(app, page) {
     await stateOf('value')
     assert.equal(await textNow(), 'fast branch done')
     assert.match(await page.textContent('[data-testid="edge-value-heading"]'), /different version/)
-    await page.click('[data-testid="editor-close"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close')
+    await page.click('[data-testid="nav-inbox"]')
     // Restart: the same values come back from the run store.
     await app.close()
     ;({ app, page } = await launch())
-    await page.waitForSelector('[data-testid="dashboard"]')
+    await page.waitForSelector('[data-testid="inbox"]')
     await openForValues(valuesGraph)
     await edgeKey('fast.outputs.stdout')
     await stateOf('value')
     assert.equal(await textNow(), 'fast branch done', 'replay equals live')
-    // Keyboard only: from an edge row, Tab reaches the value region, which is a labelled, bounded, scrollable stop.
+    // Keyboard only: from an edge row, the value region is a labelled, bounded, scrollable stop.
+    // In the editor v2 panel the edge inspector sits above the Bindings rows, so it is reached backwards.
     await page.focus('[data-testid="binding-select"][data-from="fast.outputs.stdout"]')
     let reached = false
     for (let i = 0; i < 40 && !reached; i++) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
       reached = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'edge-value-region')
     }
-    assert.ok(reached, 'the value region is reachable with Tab')
+    assert.ok(reached, 'the value region is reachable with the keyboard')
     assert.deepEqual(
       await page.evaluate(() => { const r = document.activeElement; const c = getComputedStyle(r); return [r.getAttribute('role'), r.tabIndex, c.overflowY, c.maxHeight !== 'none', !!r.getAttribute('aria-label')] }),
       ['region', 0, 'auto', true, true],
     )
     await page.keyboard.press('PageDown')
-    await page.click('[data-testid="editor-close"]')
-    await page.click('[data-testid="nav-dashboard"]')
+    await inGraphMenu('editor-close')
+    await page.click('[data-testid="nav-inbox"]')
 
     // #56: New run chooses the graph in the native dialog and holds only a grant. It starts the run
     // from the file as saved when the run starts, and the renderer cannot send a path at all.
@@ -1077,14 +1274,10 @@ async function startDemo(app, page) {
     const chosen = path.join(graphDir, 'new-run.yaml')
     fs.writeFileSync(chosen, say('first'))
     await stubOpenDialog(app, chosen)
-    await page.click('[data-testid="nav-dashboard"]')
-    await page.click('[data-testid="quick-open"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready')
-    assert.equal(await page.textContent('[data-testid="graph-label"]'), 'new-run.yaml', 'Open graph on the Dashboard lands on New run with the file chosen')
     await page.click('[data-testid="nav-new"]')
     assert.equal(await page.locator('[data-testid="graph-path"]').count(), 0, 'New run has no field for a path')
     await page.click('[data-testid="choose"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready')
+    await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run')
     assert.equal(await page.textContent('[data-testid="graph-label"]'), 'new-run.yaml')
     assert.equal((await page.content()).includes(work), false, 'the page never shows the path')
     // The file is saved again after it was chosen and checked: the run reads the saved bytes.

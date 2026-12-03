@@ -41,7 +41,7 @@ describe('runKpis on recorded runs', () => {
     expect(runKpis(reduceAll(approve)).retries).toBe(1)
     expect(runKpis(reduceAll(exhausted)).retries).toBe(2)
   })
-  it('reports node time as unknown, not 0, when no node has finished', () => {
+  it('reports node time as unknown, not 0, when no node has finished [F3.10-AC1]', () => {
     const run = reduceAll(upTo(approve, 'node_started'))
     expect(Object.values(run.nodes).some((n) => n.durationMs !== undefined)).toBe(false)
     expect(runKpis(run).nodeTimeMs).toBeUndefined()
@@ -66,6 +66,9 @@ describe('formatDuration', () => {
     expect(formatDuration(48300, 'pl')).toBe('48,3s')
     expect(formatDuration(72000, 'en')).toBe('1m 12s')
     expect(formatDuration(120000, 'pl')).toBe('2m')
+    expect(formatDuration(7_500_000, 'en')).toBe('2h 5m')
+    expect(formatDuration(3_600_000, 'en')).toBe('1h')
+    expect(formatDuration(1_141_522_000, 'en')).toBe('13d 5h')
   })
 })
 

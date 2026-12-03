@@ -68,7 +68,8 @@ describe('demo run reduced from events', () => {
     expect(flaky.attempts.map((a) => a.changedFiles)).toEqual([undefined, undefined])
   })
 
-  it('attaches node_evidence only to the attempt it names, and ignores it without an attempt ID', () => {
+  // roadmap: F2.7 FR5 (node-level evidence is kept on the node, never on an attempt)
+  it('attaches node_evidence only to the attempt it names, and keeps it on the node without an attempt ID', () => {
     const [a1, a2] = run.nodes.flaky!.attempts.map((a) => a.id)
     const base = approve.find((e) => e.type === 'attempt_finished' && e.attempt_id === a1)!
     const evidence = (attempt: string | undefined, seq: number): ApEvent => ({ ...base, sequence: seq, type: 'node_evidence', attempt_id: attempt, payload: { adapter_id: 'x', adapter_version: '', changed_files: [{ path: 'b.go', provenance: 'observed' }, { path: 'a.go', provenance: 'observed' }] } })
@@ -76,6 +77,17 @@ describe('demo run reduced from events', () => {
     state = reduce(state, evidence(a2, 1000))
     state = reduce(state, evidence(undefined, 1001))
     expect(state.nodes.flaky!.attempts.map((a) => a.changedFiles)).toEqual([undefined, ['a.go', 'b.go']])
+    expect(state.nodes.flaky!.changedFiles).toEqual(['a.go', 'b.go'])
+    expect(reduce(reduceAll(approve), evidence(undefined, 1001)).nodes.flaky!.attempts.map((a) => a.changedFiles)).toEqual([undefined, undefined])
+  })
+
+  it('records an abandoned executor on its node and as a failed EventLog row (ADR-0044)', () => {
+    const base = approve.find((e) => e.type === 'node_started' && e.node_id === 'fast')!
+    const abandoned: ApEvent = { ...base, sequence: 1000, type: 'executor_abandoned', payload: { reason: 'node_timeout', bound_ms: 7000 } }
+    const state = reduce(reduceAll(approve), abandoned)
+    expect(state.nodes.fast!.abandoned).toBe('node_timeout')
+    expect(state.nodes.flaky!.abandoned).toBeUndefined()
+    expect(state.tail[state.tail.length - 1]).toMatchObject({ type: 'executor_abandoned', detail: 'node_timeout', kind: 'failed', node: 'fast' })
   })
 
   it('derives "retrying" from the second attempt, not from stored state', () => {
@@ -115,7 +127,7 @@ describe('rejected run', () => {
 })
 
 describe('reducer properties', () => {
-  it('is idempotent under replay and reconnect (duplicate events are ignored)', () => {
+  it('is idempotent under replay and reconnect (duplicate events are ignored) [F2.5-AC1]', () => {
     const once = reduceAll(approve)
     const twice = reduceAll([...approve, ...approve])
     expect(twice).toEqual(once)
@@ -208,7 +220,7 @@ describe('interrupted runs (F3.2)', () => {
     expect(presentRun(open, true, false).status).toBe('interrupted')
   })
 
-  it('reduces the stored sequence and the same sequence delivered as a stream to the same state', () => {
+  it('reduces the stored sequence and the same sequence delivered as a stream to the same state [F2.5-AC2]', () => {
     const stored = reduceAll(approve)
     // a stream replays what the client already has and delivers in batches
     let streamed = initialRun()

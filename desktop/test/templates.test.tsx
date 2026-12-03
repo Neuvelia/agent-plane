@@ -18,16 +18,18 @@ const entry = (id: string) => TEMPLATES.find((t) => t.id === id)!
 const onDisk = (id: string) => readFileSync(join(repo, '.agents', 'templates', `${id}.yaml`), 'utf8')
 
 describe('bundled templates', () => {
-  it('are the eight index entries in the picker order, parallel-shell suggested first', () => {
+  it('are the ten index entries in the picker order, parallel-shell suggested first', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual([
       'parallel-shell',
       'shell-check-loop',
       'human-approval',
+      'modify-test-approve',
       'agent-scoped-approval',
       'fix-issue',
       'code-review',
       'dependency-update',
       'repo-audit',
+      'fix-issue-claude',
     ])
     expect([...TEMPLATE_ORDER]).toEqual(TEMPLATES.map((t) => t.id))
     expect(SUGGESTED).toBe('parallel-shell')
@@ -52,6 +54,13 @@ describe('bundled templates', () => {
     }
   })
 
+  it('draw every node of their file, in file order', () => {
+    for (const t of TEMPLATES) {
+      const inOrder = [...t.text.matchAll(/^ {4}type: (\w+)\s*$/gm)].map((m) => m[1]!)
+      expect(t.flow, t.id).toEqual(inOrder)
+    }
+  })
+
   it('have EN and PL title and description', () => {
     for (const t of TEMPLATES) {
       for (const c of Object.values(catalogues)) {
@@ -65,7 +74,7 @@ describe('bundled templates', () => {
 })
 
 describe('template draft', () => {
-  it('equals the template text with only the id line changed', () => {
+  it('equals the template text with only the id line changed [F2.12-AC1]', () => {
     for (const t of TEMPLATES) {
       const draft = templateDraft(t, 'my-flow.yaml')!
       const before = t.text.split('\n')
@@ -112,6 +121,12 @@ describe('notices from the capability report', () => {
     expect(n[1]).toMatchObject({ id: 'codex', checked: true, tool: { id: 'codex', status: 'not_configured' } })
   })
 
+  it('give the CLI-only note for Claude Code too (ADR-0052)', () => {
+    const n = noticesFor(entry('fix-issue-claude'), linux)
+    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'cliOnly'])
+    expect(n[1]).toMatchObject({ id: 'claude', checked: true })
+  })
+
   it('are "not checked" without a report, and "not reported" for a tool the report lacks', () => {
     expect(noticesFor(entry('agent-scoped-approval'), null)).toEqual([
       { kind: 'requires', id: 'git', tool: undefined, checked: false },
@@ -132,11 +147,11 @@ describe('picker markup', () => {
     )
   const entries = (html: string) => [...html.matchAll(/data-testid="picker-entry-([a-z-]+)"/g)].map((m) => m[1])
 
-  it('lists Blank graph and the eight templates in order as one radio group with the first checked', () => {
+  it('lists Blank graph and every template in order as one radio group with the first checked', () => {
     const html = render('en', linux)
     expect(entries(html)).toEqual(['blank', ...TEMPLATE_ORDER])
-    expect(html.match(/type="radio"/g)).toHaveLength(9)
-    expect(html.match(/name="start"/g)).toHaveLength(9)
+    expect(html.match(/type="radio"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
+    expect(html.match(/name="start"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
     expect(html.match(/checked=""/g)).toHaveLength(1)
     expect(html).toMatch(/Suggested first graph/)
   })
@@ -158,8 +173,8 @@ describe('picker markup', () => {
 
   it('states which templates have values to fill', () => {
     const html = render('en', linux)
-    expect(html.match(/1 value to fill before it can run/g)).toHaveLength(5)
-    expect(html.match(/runs as is/g)).toHaveLength(3)
+    expect(html.match(/1 value to fill before it can run/g)).toHaveLength(6)
+    expect(html.match(/runs as is/g)).toHaveLength(4)
   })
 })
 

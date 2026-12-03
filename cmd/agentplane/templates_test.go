@@ -58,8 +58,8 @@ func loadTemplateIndex(t *testing.T) templateIndex {
 	if err := d.Decode(&idx); err != nil {
 		t.Fatalf("index.json: %v", err)
 	}
-	if idx.Version != 1 || len(idx.Templates) != 8 {
-		t.Fatalf("index version %d with %d templates, want version 1 with 8", idx.Version, len(idx.Templates))
+	if idx.Version != 1 || len(idx.Templates) != 10 {
+		t.Fatalf("index version %d with %d templates, want version 1 with 10", idx.Version, len(idx.Templates))
 	}
 	return idx
 }
@@ -91,7 +91,7 @@ func TestTemplateIndexMatchesTheDirectory(t *testing.T) {
 	idx := loadTemplateIndex(t)
 	var named []string
 	seen := map[string]bool{}
-	allowedRequires := map[string]bool{"git": true, "codex": true}
+	allowedRequires := map[string]bool{"git": true, "codex": true, "claude": true}
 	for _, e := range idx.Templates {
 		if seen[e.ID] {
 			t.Fatalf("duplicate template id %q", e.ID)
@@ -164,6 +164,7 @@ func TestTemplatesFollowTheFileRules(t *testing.T) {
 // The desktop picker's draft is the template with its id line replaced
 // (desktop/src/templates.ts); the engine must treat that draft as an ordinary,
 // editable graph: canvas not read-only and a no-op edit returns the same bytes.
+// roadmap: F2.1-AC1, F2.12-AC1
 func TestTemplateDraftsOpenEditableAndRoundTrip(t *testing.T) {
 	for _, tpl := range loadTemplates(t) {
 		id := tpl.entry.ID
@@ -183,6 +184,19 @@ func TestTemplateDraftsOpenEditableAndRoundTrip(t *testing.T) {
 }
 
 type diagKey struct{ Code, Path string }
+
+// templateWants returns the entry's declared warnings (warnings true) or its
+// declared errors, sorted like diagKeys.
+func templateWants(entry templateEntry, warnings bool) []diagKey {
+	out := []diagKey{}
+	for _, d := range entry.ExpectedDiagnostics {
+		if strings.HasPrefix(d.Code, "W_") == warnings {
+			out = append(out, diagKey{d.Code, d.Path})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return fmt.Sprint(out[i]) < fmt.Sprint(out[j]) })
+	return out
+}
 
 func diagKeys(diags []graph.Diagnostic) []diagKey {
 	out := []diagKey{}
@@ -213,7 +227,8 @@ func TestTemplatesValidateWithExactlyTheDeclaredDiagnostics(t *testing.T) {
 func TestTemplateValidateCommandExitStatus(t *testing.T) {
 	for _, tpl := range loadTemplates(t) {
 		code, _, _ := invoke(t, context.Background(), "graph", "validate", filepath.Join(templateDir, tpl.entry.File))
-		if want := map[bool]int{true: 0, false: 3}[len(tpl.entry.ExpectedDiagnostics) == 0]; code != want {
+		// Warnings never block: only a declared error makes the command fail.
+		if want := map[bool]int{true: 0, false: 3}[len(templateWants(tpl.entry, false)) == 0]; code != want {
 			t.Errorf("%s: graph validate exit %d, want %d", tpl.entry.ID, code, want)
 		}
 	}
@@ -241,8 +256,9 @@ func TestTemplatePlaceholdersAreMarkedAndAreTheOnlyGap(t *testing.T) {
 			}
 			node.Config[parts[3]] = workspace
 		}
-		if diags := validateGraph(tpl.def).Diagnostics; len(diags) != 0 {
-			t.Errorf("%s: filled template still reports %v", id, diagKeys(diags))
+		// Once filled, exactly the declared warnings remain and no error.
+		if diags, want := diagKeys(validateGraph(tpl.def).Diagnostics), templateWants(tpl.entry, true); !reflect.DeepEqual(diags, want) {
+			t.Errorf("%s: filled template reports %v, want only the declared warnings %v", id, diags, want)
 		}
 	}
 }
@@ -277,7 +293,7 @@ func TestAgentTemplateScopeIsConsistentAndGuardedByApproval(t *testing.T) {
 // person who sees the agent's output before anything is recorded.
 func TestDomainTemplatesAreBoundedGatedAndReviewedByAPerson(t *testing.T) {
 	readOnly := map[string]bool{"code-review": true, "repo-audit": true}
-	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true}
+	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true, "fix-issue-claude": true}
 	seen := 0
 	for _, tpl := range loadTemplates(t) {
 		id := tpl.entry.ID
@@ -330,6 +346,15 @@ var (
 	secretValue   = regexp.MustCompile(`sk-|ghp_|github_pat_|AKIA[0-9A-Z]{16}|xox[abp]-|-----BEGIN`)
 )
 
+// templateAdapters are the agent adapters a template may use (S7, ADR-0052).
+var templateAdapters = map[any]bool{"codex": true, "claude": true}
+
+// claudeAuthOnly is the one environment reference S3 allows: a claude agent
+// naming exactly ANTHROPIC_API_KEY, its only authentication path (ADR-0052).
+func claudeAuthOnly(adapter, refs any) bool {
+	return adapter == "claude" && reflect.DeepEqual(refs, []any{"ANTHROPIC_API_KEY"})
+}
+
 // safetyViolations returns the ids of the rules a template breaks.
 func safetyViolations(text []byte, def *graph.Definition) []string {
 	bad := map[string]bool{}
@@ -354,13 +379,14 @@ func safetyViolations(text []byte, def *graph.Definition) []string {
 			}
 		case "agent":
 			agents++
-			if n.Config["adapter"] != "codex" {
+			if !templateAdapters[n.Config["adapter"]] {
 				bad["S7"] = true
 			}
-			for _, k := range []string{"environment_refs", "context_refs"} {
-				if _, ok := n.Config[k]; ok {
-					bad["S3"] = true
-				}
+			if _, ok := n.Config["context_refs"]; ok {
+				bad["S3"] = true
+			}
+			if refs, ok := n.Config["environment_refs"]; ok && !claudeAuthOnly(n.Config["adapter"], refs) {
+				bad["S3"] = true
 			}
 		case "gate":
 			if k := n.Config["kind"]; k == "command" || k == "changed_files_scope" {
@@ -574,6 +600,9 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 	agent := func(extra string) string {
 		return head + "  a:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n" + extra
 	}
+	claude := func(extra string) string {
+		return strings.Replace(agent(extra), "adapter: codex", "adapter: claude", 1)
+	}
 	cases := []struct{ rule, text string }{
 		{"S1", shell("      command: /bin/rm\n      args: [\"-rf\", \"x\"]\n")},
 		{"S1", shell("      command: printf\n      args: [\"x\"]\n")},
@@ -608,6 +637,12 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		{"unknown_type", head + "  a:\n    type: code\n    config: {}\n"},
 		{"S7", agent("      allowed_paths: []\n    loop:\n      max_attempts: 5\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\n")},
 		{"S7", strings.Replace(agent(""), "adapter: codex", "adapter: other", 1)},
+		{"S3", agent("      environment_refs: [ANTHROPIC_API_KEY]\n")},
+		{"S3", claude("      environment_refs: [HOME]\n")},
+		{"S3", claude("      environment_refs: [ANTHROPIC_API_KEY, PATH]\n")},
+		{"S3", claude("      environment_refs: []\n")},
+		{"S3", claude("      environment_refs: [ANTHROPIC_API_KEY]\n      context_refs: [docs/a.md]\n")},
+		{"S7", claude("  b:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n")},
 		{"S7", agent("  b:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n")},
 	}
 	for _, c := range cases {
@@ -627,6 +662,7 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 }
 
 // The three templates without placeholders must run unedited (Linux and macOS).
+// roadmap: F2.11-AC1
 func TestRunnableTemplatesRunUnedited(t *testing.T) {
 	if goruntime.GOOS != "linux" && goruntime.GOOS != "darwin" {
 		t.Skip("templates use POSIX commands")
@@ -652,6 +688,7 @@ func TestRunnableTemplatesRunUnedited(t *testing.T) {
 		{"parallel-shell", nil, `"left branch done + right branch done\n"`, 0},
 		{"shell-check-loop", nil, `{"ready":true}`, 2},
 		{"human-approval", []string{"--approve", "approve"}, "", 0},
+		{"modify-test-approve", []string{"--approve", "approve"}, "", 0},
 	}
 	for _, c := range cases {
 		args := append([]string{"run", filepath.Join(templateDir, c.id+".yaml"), "--store-dir", t.TempDir(), "--json"}, c.extra...)
