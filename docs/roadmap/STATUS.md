@@ -43,7 +43,7 @@ Note: Spełnione z gate'em typu diff, nie testem; test command jako check to F1.
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
 | [F1.1](../../docs/features/F1.1-agent-adapter-contract.md) | Agent Adapter Contract | P0 | done | 2/2 |  |
-| [F1.2](../../docs/features/F1.2-first-coding-agent-adapter.md) | Pierwszy coding-agent adapter | P0 | done | 3/3 | #182 |
+| [F1.2](../../docs/features/F1.2-first-coding-agent-adapter.md) | Pierwszy coding-agent adapter | P0 | done | 3/3 | #182, #253 |
 | [F1.3](../../docs/features/F1.3-unified-streaming.md) | Unified Streaming | P0 | diverged | 3/3 |  |
 | [F1.4](../../docs/features/F1.4-gate-node.md) | Gate Node | P0 | diverged | 3/3 | #183 |
 | [F1.5](../../docs/features/F1.5-check-result-contract.md) | Check Result Contract | P0 | diverged | 2/2 |  |
@@ -65,7 +65,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
 | [F2.6](../../docs/features/F2.6-run-inspector-overview.md) | Run Inspector - Overview | P0 | done | 2/2 |  |
-| [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | partial | 1/2 |  |
+| [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | partial | 2/2 |  |
 | [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | partial | 1/1 |  |
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
@@ -83,7 +83,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | F3.3 | Resume / Recovery | P0 | not_started | 0/2 |  |
-| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190 |
+| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
 | F3.5 | Artifact Store Local | P0 | not_started | 0/2 |  |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | partial | 1/2 | #186 |
 | F3.7 | Export JSON/CSV | P0 | not_started | 0/2 |  |
@@ -155,6 +155,12 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | ID | Name | Kind | Parent | Status | Note |
 | --- | --- | --- | --- | --- | --- |
 | [F1.4b](../../docs/features/F1.4b-test-command-loop-check.md) | Test command as a loop check | derived | F1.4 | done | ADR-0042 zaakceptowany przez właściciela 2026-11-27; nowy rodzaj check od schema 15 (ADR-0044). |
+| [F1.2b](../../docs/features/F1.2b-claude-code-adapter.md) | Adapter Claude Code | derived | F1.2 | in_progress | Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia. |
+| [F1.2c](../../docs/features/F1.2c-gemini-cli-adapter.md) | Gemini CLI adapter | derived | F1.2 | in_progress | The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. |
+| [F1.2d](../../docs/features/F1.2d-cursor-cli-adapter.md) | Cursor CLI adapter | derived | F1.2 | in_progress | The CLI protocol (flags, permission file, record shapes, version format) is assumed from the issue plan and forum reports and is unconfirmed; the spike and the smoke were not run. AC1-AC9 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC11 is met by the full go test -race ./... and make check runs; AC10 (real-CLI smoke) stays open. |
+| [F1.2e](../../docs/features/F1.2e-grok-build-adapter.md) | Grok Build adapter | derived | F1.2 | in_progress | The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open. |
+| [F1.2f](../../docs/features/F1.2f-copilot-cli-adapter.md) | GitHub Copilot CLI adapter | derived | F1.2 | in_progress | The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open. |
+| [F1.2g](../../docs/features/F1.2g-opencode-adapter.md) | OpenCode adapter | derived | F1.2 | in_progress | ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions. |
 | [F1.6a](../../docs/features/F1.6a-shell-loop.md) | Shell node correction loop | derived | F1.6 | done |  |
 | [F2.3-E6](../../docs/features/F2.3-E6-recorded-run-values.md) | Recorded run values (value_recorded) | derived | F2.3 | done |  |
 | [F2.1b](../../docs/features/F2.1b-graph-editor-v2.md) | Graph editor v2 (desktop) | derived | F2.1 | done |  |
@@ -163,17 +169,17 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F2.5c](../../docs/features/F2.5c-profile-menu-and-light-theme.md) | Profile menu, light theme, Keyboard shortcuts and About (desktop) | derived | F2.5 | done | Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon. |
 | [F2.5d](../../docs/features/F2.5d-command-palette.md) | Command palette and global shortcuts (desktop) | derived | F2.5 | done | Prezentacja (jak F2.5a): bez zmian API, zdarzeń i store; dodaje dev-zależność jsdom do testów DOM palety. |
 | [F2.5e](../../docs/features/F2.5e-new-run-preflight.md) | New run with preflight (desktop redesign) | derived | F2.5 | done | Presentation only; Options are shown disabled until the API accepts them. |
-| [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. |
+| [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text. |
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
-| F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0051); panel diffu w Attempt Compare nie. |
+| F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0065); panel diffu w Attempt Compare nie. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | not_started | Spec i ADR-0040 proposed; wymaga wyboru właściciela (pole w bindingu albo przyszły node Code). |
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
-| F3.9d | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0051); wymaga własnego speca i ADR. |
-| F2.13 | Repository list and manual folder add | future |  | deferred | Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca. |
-| F2.14 | Agent nodes in the desktop engine | future |  | deferred | Usuwa AGENTPLANE_CODEX_BIN i ręczny workspace; bez speca. |
+| F3.9d | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0065); wymaga własnego speca i ADR. |
+| [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | not_started | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. |
+| [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | not_started | Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. |
 | F2.15 | Desktop runner self-check | future |  | deferred | CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie. |
 | F2.16 | Desktop/engine version check | future |  | deferred | Bez speca. |
 | F3.12 | Using Docker | future |  | deferred | F2.11 tylko raportuje obecność Dockera; uruchamianie unitów w kontenerze to ten feature. |
@@ -192,11 +198,16 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F2.7-AC2 | Dla retry można porównać wejście i rezultat kolejnych prób. |  | porównywany jest poprzedni check, nie input próby |
 | F3.6-AC1 | Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku. |  | snapshot graph.yaml w store, brak testu zmiany pliku po runie |
 | F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
+| F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
+| F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
+| F1.2d-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md. |
+| F1.2e-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Grok Build CLI or XAI_API_KEY; needs the spike docs/validation/F1.2e-grok-build-spike.md. |
+| F1.2f-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Copilot CLI or token; needs the spike docs/validation/F1.2f-copilot-cli-spike.md. |
+| F1.2g-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md. |
 
 ## Active divergences
 
@@ -214,7 +225,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F2.8 | Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy). |  |  | F2.8b |
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej). | ADR-0043 |  |  |
-| F2.10 | Blast radius przeniesiony z F2.10 do F3.9d (ADR-0051). | ADR-0051 |  |  |
+| F2.10 | Blast radius przeniesiony z F2.10 do F3.9d (ADR-0065). | ADR-0065 |  |  |
 | F2.11 | Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace. |  | #188 | F2.13 |
 | F2.11 | Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie. |  |  | F2.15 |
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |

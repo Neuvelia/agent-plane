@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { agentDiffGraph, agentDiffWaiting, agentDiffYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { agentDiffGraph, agentDiffWaiting, agentDiffYaml, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunInspector, RunsList } from './views'
 import type { ApEvent } from './types'
@@ -81,6 +81,30 @@ export const InspectorStandaloneGateRed: S = {
     await new Promise((r) => setTimeout(r, 300))
     ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="node-accept"]')?.click()
     await new Promise((r) => setTimeout(r, 100))
+  },
+}
+// F2.7: node detail of a non-loop Agent node: facts, observed and reported files, and its activity.
+const progressRun = (play: S['play']): S => ({
+  parameters: { bridge: { runs: [{ summary: summaryOf(agentProgressOmitted, 'succeeded'), graph: agentProgressGraph, yaml: agentProgressYaml, events: agentProgressOmitted, ending: 'end' }] } satisfies BridgeData },
+  render: () => <RunInspector runId={rid(agentProgressOmitted)} onBack={noop} />,
+  play,
+})
+const openNode = (node: string, tab?: string): S['play'] => async (ctx) => {
+  await new Promise((r) => setTimeout(r, 300))
+  ctx.canvasElement.querySelector<HTMLButtonElement>(`[data-testid="node-${node}"]`)?.click()
+  await new Promise((r) => setTimeout(r, 100))
+  if (tab) await clickTestId(tab)!(ctx)
+}
+export const InspectorAgentNodeDetail: S = progressRun(openNode('work'))
+export const InspectorAgentActivity: S = progressRun(openNode('work', 'tab-activity'))
+// F2.7: a node with no progress events and no changed-file evidence says so.
+export const InspectorShellNoEvidence: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openNode('fast', 'tab-activity') }
+// F2.7: attempt input summary and changed_files_scope policy of a retried Agent unit.
+export const InspectorAgentScopeAttempt: S = {
+  ...InspectorCompareAgentScope,
+  play: async (ctx) => {
+    await openNode('work')!(ctx)
+    await clickTestId('attempt-tab-1')!(ctx)
   },
 }
 export const InspectorRejectedByHuman: S = inspector(demoReject, 'failed', 'end')

@@ -21,8 +21,11 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | Q17 (#187) | Human `on_reject: continue` only into graph outputs; approval context | [ADR-0043](../../adr/0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27) |
 | #186, #183, #190 | Event schema 15: run provenance, `test_command`, `executor_abandoned`; canonical-spec §3 | [ADR-0044](../../adr/0044-event-schema-15-run-context.md) (accepted 2026-11-27) |
 | #181 | Shell capture bound; declared outputs complete or failed | [ADR-0045](../../adr/0045-shell-declared-output-completeness.md) (accepted 2026-11-27) |
+| #202 | Claude Code adapter: process permissions, trust boundary (Bash off in v1), evidence, CLI flags | [ADR-0051](../../adr/0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike) |
+| #202 (plan step 9) | Template rules S3/S7 admit the Claude Code adapter; `fix-issue-claude` template | [ADR-0052](../../adr/0052-template-rules-admit-claude-code.md) (accepted 2026-11-29) |
 | Q17 (#184, #185, #189) | Requested permissions UI, JSON field selection, Shell isolation (specs only) | [ADR-0039](../../adr/0039-requested-permissions-in-desktop.md), [ADR-0040](../../adr/0040-json-field-selection-in-bindings.md), [ADR-0041](../../adr/0041-shell-node-workspace-isolation.md) (proposed) |
 | F2.5c | Desktop light theme, theme and language preferences, profile menu (widens the non-goals of F2.5a and F2.5b) | [ADR-0047](../../adr/0047-desktop-light-theme-and-profile-menu.md) (accepted 2026-11-27) |
+| #283 (F2.14) | `serve` executes Agent nodes with adapters configured at sidecar start; provider keys from the app's login environment, redacted | [ADR-0060](../../adr/0060-serve-executes-agent-nodes-with-start-configured-adapters.md), [ADR-0062](../../adr/0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03, D2=A, D3=A) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

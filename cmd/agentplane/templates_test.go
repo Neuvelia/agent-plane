@@ -58,8 +58,8 @@ func loadTemplateIndex(t *testing.T) templateIndex {
 	if err := d.Decode(&idx); err != nil {
 		t.Fatalf("index.json: %v", err)
 	}
-	if idx.Version != 1 || len(idx.Templates) != 9 {
-		t.Fatalf("index version %d with %d templates, want version 1 with 9", idx.Version, len(idx.Templates))
+	if idx.Version != 1 || len(idx.Templates) != 10 {
+		t.Fatalf("index version %d with %d templates, want version 1 with 10", idx.Version, len(idx.Templates))
 	}
 	return idx
 }
@@ -91,7 +91,7 @@ func TestTemplateIndexMatchesTheDirectory(t *testing.T) {
 	idx := loadTemplateIndex(t)
 	var named []string
 	seen := map[string]bool{}
-	allowedRequires := map[string]bool{"git": true, "codex": true}
+	allowedRequires := map[string]bool{"git": true, "codex": true, "claude": true}
 	for _, e := range idx.Templates {
 		if seen[e.ID] {
 			t.Fatalf("duplicate template id %q", e.ID)
@@ -293,7 +293,7 @@ func TestAgentTemplateScopeIsConsistentAndGuardedByApproval(t *testing.T) {
 // person who sees the agent's output before anything is recorded.
 func TestDomainTemplatesAreBoundedGatedAndReviewedByAPerson(t *testing.T) {
 	readOnly := map[string]bool{"code-review": true, "repo-audit": true}
-	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true}
+	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true, "fix-issue-claude": true}
 	seen := 0
 	for _, tpl := range loadTemplates(t) {
 		id := tpl.entry.ID
@@ -346,6 +346,15 @@ var (
 	secretValue   = regexp.MustCompile(`sk-|ghp_|github_pat_|AKIA[0-9A-Z]{16}|xox[abp]-|-----BEGIN`)
 )
 
+// templateAdapters are the agent adapters a template may use (S7, ADR-0052).
+var templateAdapters = map[any]bool{"codex": true, "claude": true}
+
+// claudeAuthOnly is the one environment reference S3 allows: a claude agent
+// naming exactly ANTHROPIC_API_KEY, its only authentication path (ADR-0052).
+func claudeAuthOnly(adapter, refs any) bool {
+	return adapter == "claude" && reflect.DeepEqual(refs, []any{"ANTHROPIC_API_KEY"})
+}
+
 // safetyViolations returns the ids of the rules a template breaks.
 func safetyViolations(text []byte, def *graph.Definition) []string {
 	bad := map[string]bool{}
@@ -370,13 +379,14 @@ func safetyViolations(text []byte, def *graph.Definition) []string {
 			}
 		case "agent":
 			agents++
-			if n.Config["adapter"] != "codex" {
+			if !templateAdapters[n.Config["adapter"]] {
 				bad["S7"] = true
 			}
-			for _, k := range []string{"environment_refs", "context_refs"} {
-				if _, ok := n.Config[k]; ok {
-					bad["S3"] = true
-				}
+			if _, ok := n.Config["context_refs"]; ok {
+				bad["S3"] = true
+			}
+			if refs, ok := n.Config["environment_refs"]; ok && !claudeAuthOnly(n.Config["adapter"], refs) {
+				bad["S3"] = true
 			}
 		case "gate":
 			if k := n.Config["kind"]; k == "command" || k == "changed_files_scope" {
@@ -590,6 +600,9 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 	agent := func(extra string) string {
 		return head + "  a:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n" + extra
 	}
+	claude := func(extra string) string {
+		return strings.Replace(agent(extra), "adapter: codex", "adapter: claude", 1)
+	}
 	cases := []struct{ rule, text string }{
 		{"S1", shell("      command: /bin/rm\n      args: [\"-rf\", \"x\"]\n")},
 		{"S1", shell("      command: printf\n      args: [\"x\"]\n")},
@@ -624,6 +637,12 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		{"unknown_type", head + "  a:\n    type: code\n    config: {}\n"},
 		{"S7", agent("      allowed_paths: []\n    loop:\n      max_attempts: 5\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\n")},
 		{"S7", strings.Replace(agent(""), "adapter: codex", "adapter: other", 1)},
+		{"S3", agent("      environment_refs: [ANTHROPIC_API_KEY]\n")},
+		{"S3", claude("      environment_refs: [HOME]\n")},
+		{"S3", claude("      environment_refs: [ANTHROPIC_API_KEY, PATH]\n")},
+		{"S3", claude("      environment_refs: []\n")},
+		{"S3", claude("      environment_refs: [ANTHROPIC_API_KEY]\n      context_refs: [docs/a.md]\n")},
+		{"S7", claude("  b:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n")},
 		{"S7", agent("  b:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n")},
 	}
 	for _, c := range cases {

@@ -54,7 +54,8 @@ F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
 
 F3.4 cancellation and timeouts (proposed):
-[ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md).
+[ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
+amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
@@ -90,3 +91,22 @@ Desktop presentation:
 [ADR-0048 - Welcome and setup as a four-step setup](0048-four-step-setup.md) (F2.11, F2.12; proposed 2026-11-27),
 [ADR-0049 - New run with a live preflight](0049-new-run-with-preflight.md) (F2.5e),
 [ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27).
+
+F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike),
+[ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29),
+[ADR-0058 - Agent environment_refs must be redacted](0058-agent-environment-refs-must-be-redacted.md) (F1.2b; accepted 2026-11-30 by the owner).
+
+F1.2d: [ADR-0053 - Cursor CLI adapter: process permissions and evidence](0053-cursor-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: the owner accepted D1-D5 = A on #263; protocol details pending spike).
+
+F1.2c: [ADR-0054 - Gemini CLI adapter: process permissions and evidence](0054-gemini-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D5 = A on #262; protocol pending spike).
+
+F1.2e: [ADR-0055 - Grok Build adapter: process permissions and evidence](0055-grok-build-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #264; protocol pending spike).
+F1.2f: [ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence](0056-copilot-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #265; protocol pending spike).
+
+F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-opencode-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #266; protocol pending spike).
+
+F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository set](0063-main-process-repository-routes.md) (accepted 2026-12-03 by the owner, #286 decision 1=A; builds on ADR-0019 and ADR-0021 without amending them).
+F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
+[ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
+
+F2.10: [ADR-0065 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0065-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`).

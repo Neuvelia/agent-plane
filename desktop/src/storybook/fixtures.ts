@@ -15,6 +15,8 @@ import agentScopeYaml from '../../test/fixtures/agent-scope-retry.yaml?raw'
 // The same Agent unit with attempt diff capture, feeding a human gate (F2.10; see the YAML header).
 import agentDiff from '../../test/fixtures/agent-diff-approval.json'
 import agentDiffYaml from '../../test/fixtures/agent-diff-approval.yaml?raw'
+import agentProgressEvents from '../../test/fixtures/agent-progress.json'
+import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
 import type { ApEvent, GraphSummary, PendingApproval, RunSummary } from '../types'
 
@@ -30,6 +32,18 @@ export { agentScopeYaml }
 export const agentDiffApproval = agentDiff as unknown as ApEvent[]
 export const agentDiffGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }, { id: 'approve', type: 'human' }], edges: [{ from: 'work', to: 'approve' }] }
 export { agentDiffYaml }
+export const agentProgress = agentProgressEvents as unknown as ApEvent[]
+export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
+export { agentProgressYaml }
+// The engine emits progress_omitted only past its 4 MiB / 4096-item retention
+// bound (internal/app/trace); the same recording with that marker, in the
+// engine's payload shape, placed before run_finished as the collector does.
+const progressEnd = agentProgress[agentProgress.length - 1]!
+export const agentProgressOmitted: ApEvent[] = [
+  ...agentProgress.slice(0, -1),
+  { ...progressEnd, type: 'progress_omitted', payload: { retained_events: 12, retained_bytes: 4096, live_events: 3, live_bytes: 512, live_stopped: false } },
+  { ...progressEnd, sequence: progressEnd.sequence + 1 },
+]
 // The same run with attempt 2's check replaced by the payload the engine emits in
 // warn mode when Git inspection fails (internal/gate/changed_files.go
 // indeterminateChangedFiles): green, but the scope was not determined.

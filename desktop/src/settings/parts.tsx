@@ -111,16 +111,16 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
   )
 }
 
-/** A number with − and + buttons, kept within [min, max]. Without onChange it is shown disabled. */
-export function Stepper({ value, label, min, max, onChange, testId }: { value: number; label: string; min: number; max: number; onChange?: (n: number) => void; testId?: string }) {
+/** A read-only number with disabled − and + buttons: the engine setting is not editable yet. */
+export function Stepper({ value, label, testId }: { value: number; label: string; testId?: string }) {
   const { t } = useI18n()
   return (
     <div className="st-step" role="group" aria-label={label} data-testid={testId}>
-      <button type="button" aria-label={t('settings.decrease')} disabled={!onChange || value <= min} onClick={() => onChange?.(value - 1)}>
+      <button type="button" aria-label={t('settings.decrease')} disabled>
         −
       </button>
       <span className="mono">{value}</span>
-      <button type="button" aria-label={t('settings.increase')} disabled={!onChange || value >= max} onClick={() => onChange?.(value + 1)}>
+      <button type="button" aria-label={t('settings.increase')} disabled>
         +
       </button>
     </div>

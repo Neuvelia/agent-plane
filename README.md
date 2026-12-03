@@ -218,12 +218,15 @@ See `docs/development-workflow.md` for the full process.
 Opt in explicitly to authenticated Codex execution:
 
 ```bash
-agentplane run graph.yaml --adapter codex --codex-bin /absolute/path/to/codex --json
+agentplane run graph.yaml --adapter codex --codex-bin /absolute/path/to/codex --redact-env HOME --redact-env PATH --json
 ```
 
 The Agent node uses `adapter: codex`, an absolute Git worktree root with HEAD,
 and explicit `environment_refs` such as `[HOME, PATH]` for authentication and
-tools. Only referenced variables are forwarded. The supported protocol was
+tools. Only referenced variables are forwarded. Every set variable an Agent
+node's `environment_refs` names must also be passed as `--redact-env NAME`, or
+`run` stops with a usage error naming it (ADR-0058); redacting `HOME` masks
+paths under it in events. The supported protocol was
 verified against Codex CLI `0.163.0-alpha.10.2`; required flags are detected at
 run time. Codex uses `workspace-write`, approval policy `never`, no shared
 daemon, and ignored personal configuration while retaining execution rules.

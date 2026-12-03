@@ -14,7 +14,7 @@ spec before changing an IPC or API boundary.
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |
 | Recent graph paths held in main-process user data | `recents.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
-| "Record run values" and "Record file diffs" preferences and `serve` flags (ADR-0023, ADR-0051) | `recording.cjs` |
+| "Record run values" and "Record file diffs" preferences and `serve` flags (ADR-0023, ADR-0065) | `recording.cjs` |
 | `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11) | `capabilities.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
 | Go API routes, grant checks and run decisions | `internal/api/AGENTS.md` |
@@ -58,7 +58,7 @@ spec before changing an IPC or API boundary.
   boolean and at most 16 plain variable names) and passes `--redact-env`
   only for names set in its environment, plus `--record-values` only when
   enabled and no configured name is unset, so `serve` always starts.
-  "Record file diffs" (ADR-0051) is a second boolean `diffs` in the same file
+  "Record file diffs" (ADR-0065) is a second boolean `diffs` in the same file
   (absent reads as off) and adds `--record-diffs` under the same rule. The
   renderer gets the preference, whether this session records values and diffs
   and the unset names, never environment values; it uses the dedicated

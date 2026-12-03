@@ -6,8 +6,10 @@ import { CheckResultView } from './check'
 import { canCompare, defaultPair } from './compare'
 import { DiffFiles } from './diffView'
 import { useI18n } from './i18n/context'
+import { attemptOutcome } from './nodeDetail'
+import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from './nodeDetailView'
 import { displayStatus, nodeView, type RunView } from './reducer'
-import { ApprovalPill, NodePill, OutcomePill, VerdictPill } from './status'
+import { ApprovalPill, NodePill, OutcomePill, outcomeText, VerdictPill } from './status'
 import { Button, Card, KeyValue, SegmentedControl, Tag } from './ui/primitives'
 
 /** Checks, changed files and recorded diffs of the nodes the gate depends on (F2.10), so the person decides with evidence at hand. */
@@ -135,7 +137,7 @@ export function NodePanel({
   onOpenNode?: (nodeId: string) => void
 }) {
   const { t } = useI18n()
-  const [tab, setTab] = useState<'attempts' | 'compare' | 'log'>('attempts')
+  const [tab, setTab] = useState<'attempts' | 'compare' | 'activity' | 'log'>('attempts')
   const [chosen, setChosen] = useState<string | null>(null)
   // The compared pair is view state only. Until the person picks, it follows the default (FR2).
   const [pair, setPair] = useState<{ from: string; to: string } | null>(null)
@@ -165,6 +167,7 @@ export function NodePanel({
           {t('node.abandoned', { reason: n.abandoned })}
         </div>
       )}
+      <NodeFacts node={n} />
       {status === 'waiting_human' && n.approval && run.runId && n.nodeRunId && (
         <ApprovalBox runId={run.runId} nodeRunId={n.nodeRunId} prompt={n.approval.prompt} context={n.approval.context} disabled={lost} upstream={approvalContext(run, upstream ?? [])} onOpenNode={onOpenNode} />
       )}
@@ -182,13 +185,17 @@ export function NodePanel({
         segments={[
           { value: 'attempts', label: n.attempts.length ? t('node.attemptsCount', { count: n.attempts.length }) : t('node.attempts'), testId: 'tab-attempts' },
           ...(comparable ? [{ value: 'compare' as const, label: t('compare.tab'), testId: 'tab-compare' }] : []),
+          { value: 'activity', label: t('node.activity'), testId: 'tab-activity' },
           { value: 'log', label: t('node.log'), testId: 'tab-log' },
         ]}
       />
       {view === 'compare' && compared && <AttemptCompare run={run} node={n} kind={kind} from={compared.from} to={compared.to} onChange={setPair} />}
       {view === 'attempts' &&
         (n.attempts.length === 0 || !shown ? (
-          n.check ? <CheckResultView check={n.check} /> : <div className="mu">{t('node.noLoop')}</div>
+          <>
+            {n.check ? <CheckResultView check={n.check} /> : <div className="mu">{t('node.noLoop')}</div>}
+            <ChangedFiles run={run} node={n} kind={kind} />
+          </>
         ) : (
           <>
             {n.attempts.length > 1 && (
@@ -196,20 +203,38 @@ export function NodePanel({
                 label={t('node.attemptsOf')}
                 value={shown.id}
                 onChange={setChosen}
-                segments={n.attempts.map((a) => ({ value: a.id, label: t('node.attemptTab', { n: a.number }), testId: `attempt-tab-${a.number}` }))}
+                segments={n.attempts.map((a) => {
+                  // Outcome in text, not colour (FR4), worded exactly as the attempt's OutcomePill.
+                  const text = outcomeText(attemptOutcome(a, run), t)
+                  return { value: a.id, label: t('node.attemptTabLabel', { n: a.number, outcome: text }), testId: `attempt-tab-${a.number}` }
+                })}
               />
             )}
             <div className="attempt" key={shown.id} data-testid="attempt">
               <div className="row between">
                 <b>{t('node.attempt', { n: shown.number, max: shown.max })}</b>
-                <OutcomePill outcome={shown.outcome} />
+                <OutcomePill outcome={attemptOutcome(shown, run)} />
               </div>
+              <AttemptInputSummary input={shown.input} />
               {shown.check && <CheckResultView check={shown.check} />}
+              <ChangedFiles run={run} node={n} attempt={shown} kind={kind} />
               {shown.log && <pre className="log small">{shown.log}</pre>}
             </div>
           </>
         ))}
-      {view === 'log' && <pre className="log" data-testid="node-log" tabIndex={0}>{n.log || t('node.noLog')}</pre>}
+      {view === 'activity' && <ActivityView run={run} node={n} />}
+      {view === 'log' && (
+        <>
+          {n.logDroppedChars ? (
+            <div className="mu" data-testid="log-dropped">
+              {t('node.logDropped', { count: n.logDroppedChars })}
+            </div>
+          ) : null}
+          <pre className="log" data-testid="node-log" tabIndex={0}>
+            {n.log || t('node.noLog')}
+          </pre>
+        </>
+      )}
     </Card>
   )
 }

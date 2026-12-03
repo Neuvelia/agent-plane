@@ -424,7 +424,7 @@ main:focus{outline:none}
 .st-foot{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:12.5px}
 .st-foot p{margin:0}
 .st-notice{animation:st-in .24s cubic-bezier(.23,1,.32,1)}
-.st-notice:empty{display:none}
+.st-notice:empty:not([role=status]){display:none}
 .st-more summary{cursor:pointer;color:var(--muted);width:max-content;transition:color .15s}
 .st-more summary:hover{color:var(--fg)}
 .st-more[open] .st-more-body{animation:st-in .24s cubic-bezier(.23,1,.32,1)}
@@ -717,3 +717,8 @@ main:has(>.nr){padding:0}
 /* Changing the theme cross-fades colours for THEME_FADE_MS (theme.tsx) instead of snapping. */
 .theme-switching,.theme-switching *,.theme-switching *::before,.theme-switching *::after{transition:background-color .24s ease,color .24s ease,border-color .24s ease,fill .24s ease,stroke .24s ease,box-shadow .24s ease,opacity .24s ease,transform .24s ease!important}
 /* Reduced motion: the global rule above turns every animation and transition off. */
+
+/* F2.7 node detail: activity items, each prefixed by the attempt it belongs to. */
+.activity-list { margin: 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 4px; }
+.activity-list > li > span:first-child { margin-right: 6px; }
+.activity-list pre.log { margin: 4px 0 0; }

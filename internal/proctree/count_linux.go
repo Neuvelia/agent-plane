@@ -3,6 +3,8 @@
 package proctree
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -12,8 +14,9 @@ import (
 // process group id is pgid.
 func countGroup(pgid int) int { return countGroupMembers(pgid, true) }
 
-// countLiveGroup counts the members of the group that can still run: zombies are
-// not counted. An unreadable /proc counts as one live member.
+// countLiveGroup counts the members of the group that can still run: a member
+// counts while any of its threads is not a zombie (ADR-0059). An unreadable
+// /proc counts as one live member.
 func countLiveGroup(pgid int) int {
 	n := countGroupMembers(pgid, false)
 	if n == 0 && !procReadable() {
@@ -37,15 +40,51 @@ func countGroupMembers(pgid int, zombies bool) int {
 		if _, err := strconv.Atoi(e.Name()); err != nil {
 			continue
 		}
-		data, err := os.ReadFile("/proc/" + e.Name() + "/stat")
+		dir := "/proc/" + e.Name()
+		data, err := os.ReadFile(dir + "/stat")
 		if err != nil {
 			continue
 		}
-		if statGroup(string(data)) == pgid && (zombies || !statZombie(string(data))) {
+		if statGroup(string(data)) == pgid && (zombies || memberLive(dir, string(data))) {
 			n++
 		}
 	}
 	return n
+}
+
+// memberLive reports whether the process at dir can still run. Its own stat is
+// the main thread's state only: after the main thread exits (pthread_exit) it
+// reads Z while other threads keep running, so a zombie leader is checked
+// thread by thread (ADR-0059, #278).
+func memberLive(dir, stat string) bool {
+	return !statZombie(stat) || anyTaskLive(dir)
+}
+
+// anyTaskLive reports whether some thread in dir/task is not a zombie. Doubt
+// fails toward live, never toward dead: an unreadable task list or thread stat
+// counts as live unless the process itself is gone (reaped meanwhile). A
+// thread whose entry vanished between listing and reading has exited.
+func anyTaskLive(dir string) bool {
+	tasks, err := os.ReadDir(dir + "/task")
+	if err != nil {
+		return processEntryExists(dir)
+	}
+	for _, task := range tasks {
+		data, err := os.ReadFile(dir + "/task/" + task.Name() + "/stat")
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil || !statZombie(string(data)) {
+			return true
+		}
+	}
+	return false
+}
+
+// processEntryExists is false only when dir provably no longer exists.
+func processEntryExists(dir string) bool {
+	_, err := os.Stat(dir)
+	return !errors.Is(err, fs.ErrNotExist)
 }
 
 // statGroup extracts pgrp from /proc/<pid>/stat. The command name is
