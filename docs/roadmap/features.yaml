@@ -2883,7 +2883,7 @@ features:
         status: open
         evidence: []
       - id: F2.14-AC9
-        text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; a registered root (or, with isolation: worktree, its linked worktree) passes (F2.13 decision 2=A, ADR-0060 decision 4.2)."
+        text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
         status: open
         evidence: []
     out_of_scope:

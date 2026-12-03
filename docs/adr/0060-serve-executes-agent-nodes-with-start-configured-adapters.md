@@ -81,10 +81,10 @@ Facts this decision rests on, each read in the code on 2026-12-03:
       the sidecar's redaction set refuses the start with 422. The message lists the missing names, sorted, and no value;
    2. every Agent node's workspace is a registered repository (F2.13 decision 2=A). The node's `workspace` is
       canonicalised as the Agent contract already does (`gitstate.CanonicalWorkspace`, bounded Git runner) and
-      must equal a root in the sidecar's registered set (ADR-0063). A node with `isolation: worktree` is also
-      admitted when its `workspace` is a linked worktree whose main working tree (from `git rev-parse
-      --git-common-dir`) is a registered root. The linked worktrees a run creates itself (ADR-0024) derive from
-      the admitted workspace and need no registration. Otherwise the start is refused with 422, reason code
+      must equal a root in the sidecar's registered set (ADR-0063), whatever the node's isolation. A linked
+      worktree the user created by hand is not admitted through its main working tree: it is admitted only when
+      it is itself registered, like any other folder (owner, 2026-12-03, #287). The linked worktrees a run
+      creates itself (ADR-0024) derive from the admitted workspace and need no registration. Otherwise the start is refused with 422, reason code
       `workspace_not_registered`, the sorted ids of the refused nodes and the remedy "add the folder in Settings,
       Repositories, or choose a listed repository on New run". The response names nodes, not paths. A sidecar
       with an empty set (for example `serve` started by hand, without the desktop) refuses every Agent graph this
@@ -197,7 +197,8 @@ Planned in F2.14 against a fake adapter CLI (no real provider):
 - 422 with sorted names and no value for the ADR-0058 rule; 422 with the remedy for an unregistered adapter and for
   a failing `Detect`; 422 `workspace_not_registered` with the sorted node ids and no path for an unregistered
   workspace, for a revoked one, for a subfolder of a registered root and for an empty set, and admission of a
-  registered root and (with `isolation: worktree`) of its linked worktree; no run directory or event after any
+  registered root; refusal of an unregistered linked worktree of a registered root, with and without
+  `isolation: worktree`; no run directory or event after any
   refusal; a request cancelled during `Detect` creates no
   run.
 - Closing the sidecar's stdin ends a served Agent run's process tree within the bounded shutdown.
