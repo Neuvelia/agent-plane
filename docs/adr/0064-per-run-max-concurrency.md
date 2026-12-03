@@ -2,7 +2,7 @@
 
 **Status:** accepted (owner decision-maker, 2026-12-03, #209 D1=A, D2=A)
 **Date:** 2026-12-03
-**Amends:** [ADR-0049](0049-new-run-with-preflight.md) decision 3, [ADR-0025](0025-capability-report.md) (additive within version 1)
+**Amends:** [ADR-0049](0049-new-run-with-preflight.md) decision 3, [ADR-0025](0025-capability-report.md) (additive within version 1), [ADR-0019](0019-local-run-store-and-loopback-api.md) (`POST /runs` gains an optional field, later slice)
 **Feature:** F2.5e (`docs/features/F2.5e-new-run-preflight.md`), issue #209
 
 ## Context
