@@ -20,7 +20,7 @@ var repoIDPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
 // log with "unsupported event schema version" instead of an unknown field.
 const SchemaRunContext = 15
 
-// SchemaAbandonAnyCause is the first event schema (17, ADR-0061, amending
+// SchemaAbandonAnyCause is the first event schema (17, ADR-0062, amending
 // ADR-0044) whose executor_abandoned reason may be any cancel reason
 // (interrupt, user_cancel, sibling_failed as well as the two timeouts). Schema
 // 16 belongs to the F2.3b change (#257), which must merge first; a renumber is
@@ -103,7 +103,7 @@ func validateExecutorAbandoned(e Event, p ExecutorAbandonedPayload) error {
 }
 
 // validateAbandonReason accepts every cancel reason, but the three that are not
-// timeouts only from schema 17 (ADR-0061); an older reader rejects them.
+// timeouts only from schema 17 (ADR-0062); an older reader rejects them.
 func validateAbandonReason(e Event, reason string) error {
 	if !ValidReason(reason) {
 		return fmt.Errorf("invalid executor_abandoned reason %q", reason)

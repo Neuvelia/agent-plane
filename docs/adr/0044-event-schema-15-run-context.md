@@ -3,7 +3,7 @@
 **Status:** accepted (owner, 2026-11-27)
 **Date:** 2026-11-27
 **Features:** F2.9, F3.6 (#186), F1.4b (#183), F3.4 (#190)
-**Amended by:** [ADR-0061](0061-executor-abandoned-for-every-cancel-cause.md) (2026-12-03): `executor_abandoned.reason` covers every cancel reason from schema 17.
+**Amended by:** [ADR-0062](0062-executor-abandoned-for-every-cancel-cause.md) (2026-12-03): `executor_abandoned.reason` covers every cancel reason from schema 17.
 **Amends:** ADR-0006 (event model) additively; follows ADR-0028 and ADR-0042
 
 ## Context

@@ -2,7 +2,7 @@
 
 **Status:** proposed
 **Date:** 2026-11-17
-**Amended by:** [ADR-0061](0061-executor-abandoned-for-every-cancel-cause.md)
+**Amended by:** [ADR-0062](0062-executor-abandoned-for-every-cancel-cause.md)
 (2026-12-03): an executor that ignores any typed cancel is abandoned after the
 bound; and [ADR-0059](0059-process-liveness-judged-per-thread.md)
 (2026-12-02): "verify empty" judges a member's liveness per thread; a process

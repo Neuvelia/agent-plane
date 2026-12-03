@@ -1,4 +1,4 @@
-# ADR-0061 - executor_abandoned for every cancel cause (event schema 17)
+# ADR-0062 - executor_abandoned for every cancel cause (event schema 17)
 
 **Status:** accepted (owner-delegated)
 **Date:** 2026-12-03
