@@ -20,8 +20,16 @@ var repoIDPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
 // log with "unsupported event schema version" instead of an unknown field.
 const SchemaRunContext = 15
 
+// SchemaAbandonAnyCause is the first event schema (17, ADR-0061, amending
+// ADR-0044) whose executor_abandoned reason may be any cancel reason
+// (interrupt, user_cancel, sibling_failed as well as the two timeouts). Schema
+// 16 belongs to the F2.3b change (#257), which must merge first; a renumber is
+// this one constant. A reader of schema 15 or 16 rejects the new reasons, so it
+// reports a newer log as an unsupported schema.
+const SchemaAbandonAnyCause = 17
+
 // ExecutorAbandoned records that the scheduler stopped waiting for an executor
-// that did not return within the abandon bound after a timeout cancellation.
+// that did not return within the abandon bound after a typed cancellation.
 // Its goroutine, and any process it owns, may still be running after the run
 // ends; the event makes that visible instead of a silent clean cancel.
 const ExecutorAbandoned Type = "executor_abandoned"
@@ -85,11 +93,23 @@ func validateExecutorAbandoned(e Event, p ExecutorAbandonedPayload) error {
 	if e.NodeID == "" || e.NodeRunID == "" {
 		return errors.New("executor_abandoned requires node and node-run IDs")
 	}
-	if p.Reason != ReasonNodeTimeout && p.Reason != ReasonRunTimeout {
-		return fmt.Errorf("invalid executor_abandoned reason %q", p.Reason)
+	if err := validateAbandonReason(e, p.Reason); err != nil {
+		return err
 	}
 	if p.BoundMS < 0 || p.BoundMS > MaxProcessMS {
 		return errors.New("executor_abandoned bound_ms out of range")
+	}
+	return nil
+}
+
+// validateAbandonReason accepts every cancel reason, but the three that are not
+// timeouts only from schema 17 (ADR-0061); an older reader rejects them.
+func validateAbandonReason(e Event, reason string) error {
+	if !ValidReason(reason) {
+		return fmt.Errorf("invalid executor_abandoned reason %q", reason)
+	}
+	if reason != ReasonNodeTimeout && reason != ReasonRunTimeout && e.SchemaVersion != 0 && e.SchemaVersion < SchemaAbandonAnyCause {
+		return fmt.Errorf("executor_abandoned reason %q requires schema %d", reason, SchemaAbandonAnyCause)
 	}
 	return nil
 }

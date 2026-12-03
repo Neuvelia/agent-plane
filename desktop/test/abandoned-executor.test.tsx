@@ -29,6 +29,14 @@ describe('abandoned executor and timed-out attempts in the desktop (ADR-0044)', 
     }
   })
 
+  it('says the same for an executor that ignored an interrupt, in both languages (ADR-0061)', () => {
+    const interrupted: ApEvent = { ...abandoned, payload: { reason: 'interrupt', bound_ms: 7000 } }
+    for (const locale of ['en', 'pl'] as const) {
+      const html = render(<NodePanel run={reduceAll([...approve, interrupted])} nodeId="fast" kind="shell" />, locale)
+      expect(html).toContain((locale === 'en' ? en : pl)['node.abandoned'].replace('{reason}', 'interrupt'))
+    }
+  })
+
   it('shows no notice for a node whose executor returned', () => {
     expect(render(<NodePanel run={reduceAll(approve)} nodeId="fast" kind="shell" />)).not.toContain('data-testid="abandoned"')
   })

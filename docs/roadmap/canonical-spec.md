@@ -81,7 +81,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **15**, ADR-0044), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **17**, ADR-0061), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -119,6 +119,10 @@ Schema 15 also adds two things to existing types (ADR-0044):
 - the `gate_check` kind `test_command` (F1.4b, ADR-0042).
 
 A reader rejects each of them below schema 15.
+
+Schema 17 widens `executor_abandoned.reason` to every cancel reason
+(ADR-0061); readers reject the new reasons (`interrupt`, `user_cancel`,
+`sibling_failed`) below 17.
 
 The architecture plan's `ArtifactCreated` has no canonical event yet. It
 arrives with F3.5 (artifact store).

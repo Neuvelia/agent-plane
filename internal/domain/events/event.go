@@ -7,7 +7,7 @@ import (
 
 // SchemaVersion is the event schema new events are stamped with. Readers
 // accept every earlier schema with its historical shape.
-const SchemaVersion = SchemaRunContext
+const SchemaVersion = SchemaAbandonAnyCause
 
 type RunID string
 type NodeRunID string

@@ -72,9 +72,32 @@ func TestRunStartedRepoNameIsABaseName(t *testing.T) {
 }
 
 func TestExecutorAbandonedValidatesReasonAndCorrelation(t *testing.T) {
-	bad := runContextEvent(SchemaRunContext, ExecutorAbandonedPayload{Reason: ReasonInterrupt}, ExecutorAbandoned)
-	if _, err := json.Marshal(bad); err == nil {
-		t.Fatal("an interrupt is not an abandon reason")
+	cases := []struct {
+		reason string
+		schema int
+		ok     bool
+	}{
+		{ReasonInterrupt, SchemaRunContext, false}, {ReasonInterrupt, SchemaAbandonAnyCause - 1, false}, {ReasonInterrupt, SchemaAbandonAnyCause, true},
+		{ReasonUserCancel, SchemaRunContext, false}, {ReasonUserCancel, SchemaAbandonAnyCause - 1, false}, {ReasonUserCancel, SchemaAbandonAnyCause, true},
+		{ReasonSiblingFailed, SchemaRunContext, false}, {ReasonSiblingFailed, SchemaAbandonAnyCause - 1, false}, {ReasonSiblingFailed, SchemaAbandonAnyCause, true},
+		{ReasonNodeTimeout, SchemaRunContext, true}, {ReasonNodeTimeout, SchemaAbandonAnyCause, true},
+		{ReasonRunTimeout, SchemaRunContext, true}, {ReasonRunTimeout, SchemaAbandonAnyCause, true},
+		{"bogus", SchemaAbandonAnyCause, false},
+	}
+	for _, c := range cases {
+		e := runContextEvent(c.schema, ExecutorAbandonedPayload{Reason: c.reason}, ExecutorAbandoned)
+		if _, err := json.Marshal(e); (err == nil) != c.ok {
+			t.Fatalf("reason %q at schema %d: accepted=%v, want %v (%v)", c.reason, c.schema, err == nil, c.ok, err)
+		}
+	}
+	data, err := json.Marshal(runContextEvent(SchemaAbandonAnyCause, ExecutorAbandonedPayload{Reason: ReasonInterrupt, BoundMS: 7000}, ExecutorAbandoned))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back Event
+	older := strings.Replace(string(data), fmt.Sprintf(`"event_schema_version":%d`, SchemaAbandonAnyCause), fmt.Sprintf(`"event_schema_version":%d`, SchemaRunContext), 1)
+	if json.Unmarshal([]byte(older), &back) == nil {
+		t.Fatal("an interrupt abandon stamped schema 15 must not decode")
 	}
 	unscoped := runContextEvent(SchemaRunContext, ExecutorAbandonedPayload{Reason: ReasonNodeTimeout}, ExecutorAbandoned)
 	unscoped.NodeID, unscoped.NodeRunID = "", ""
