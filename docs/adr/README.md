@@ -105,4 +105,4 @@ F1.2f: [ADR-0056 - GitHub Copilot CLI adapter: process permissions and evidence]
 
 F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-opencode-process-permissions-and-evidence.md) (accepted 2026-11-30: owner accepted D1-D4 = A on #266; protocol pending spike).
 
-F2.5e follow-up (#211): [ADR-0063 - Validate reports uncommitted-file counts for shared Agent workspaces](0063-validate-reports-uncommitted-workspace-counts.md) (accepted 2026-12-03: owner ticked D1 = A and D2 = A on #211; amends ADR-0021).
+F2.5e follow-up (#211): [ADR-0073 - Validate reports uncommitted-file counts for shared Agent workspaces](0073-validate-reports-uncommitted-workspace-counts.md) (accepted 2026-12-03: owner ticked D1 = A and D2 = A on #211; amends ADR-0021).

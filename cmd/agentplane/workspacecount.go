@@ -8,7 +8,7 @@ import (
 	"agentplane/internal/gitstate"
 )
 
-// countWorkspace adapts gitstate.CountWorkingTree to the API seam (ADR-0063).
+// countWorkspace adapts gitstate.CountWorkingTree to the API seam (ADR-0073).
 // It maps every failure to a closed reason code; no error text or path leaves.
 func countWorkspace(ctx context.Context, workspace string) (api.WorkspaceCount, string) {
 	count, err := gitstate.CountWorkingTree(ctx, workspace)

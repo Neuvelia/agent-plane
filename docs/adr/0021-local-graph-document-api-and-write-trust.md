@@ -2,7 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-11-14
-**Amended by:** [ADR-0063](0063-validate-reports-uncommitted-workspace-counts.md)
+**Amended by:** [ADR-0073](0073-validate-reports-uncommitted-workspace-counts.md)
 (2026-12-03): a granted `POST /graphs/validate` also returns a read-only `workspace_state` count per
 shared Agent node.
 

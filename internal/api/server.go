@@ -69,7 +69,7 @@ type Server struct {
 	// answers 503.
 	Capabilities *capability.Service
 	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
-	// for a granted validation (ADR-0063), built by the composition root over
+	// for a granted validation (ADR-0073), built by the composition root over
 	// internal/gitstate. Nil omits workspace_state.
 	WorkspaceCount WorkspaceCountFunc
 

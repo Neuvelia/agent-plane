@@ -12,7 +12,7 @@ document or event contract.
 | Live event replay and pending human decisions | `hub.go` |
 | Graph grants, open/edit/stat/save and file checks | `docs.go` |
 | Graph document response types | `docs_dto.go` |
-| Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0063) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/agentplane/workspacecount.go` |
+| Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/agentplane/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
 | CLI composition of store, validators and executors | `cmd/agentplane/serve.go` |
@@ -72,7 +72,7 @@ document or event contract.
   in-memory edit hash as the file's save precondition. Document validation
   composes graph rules with executor configuration checks when supplied;
   `graph.Validate` alone does not cover those configurations.
-- `workspace_state` (ADR-0063) is attached to `node_info` only for a validation by `grant`, only for Agent
+- `workspace_state` (ADR-0073) is attached to `node_info` only for a validation by `grant`, only for Agent
   nodes that share their working tree, and never from a path or text the request supplies. It is counts
   only, with a closed set of `reason` codes when unknown (never 0, never a path, never Git text), and an
   unreadable workspace is `unknown`, not an HTTP error. `Server.WorkspaceCount` is the seam; this package

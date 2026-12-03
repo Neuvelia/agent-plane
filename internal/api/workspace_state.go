@@ -9,7 +9,7 @@ import (
 	"agentplane/internal/domain/graph"
 )
 
-// Reasons a workspace count is unknown (ADR-0063). A closed set: the response
+// Reasons a workspace count is unknown (ADR-0073). A closed set: the response
 // never carries a path, Git's own text or an error message.
 const (
 	WorkspaceInvalid        = "invalid_workspace"

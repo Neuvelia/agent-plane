@@ -1,4 +1,4 @@
-# ADR-0063 - Validate reports uncommitted-file counts for shared Agent workspaces
+# ADR-0073 - Validate reports uncommitted-file counts for shared Agent workspaces
 
 **Status:** accepted (owner, 2026-12-03: D1 = A and D2 = A ticked on #211)
 **Date:** 2026-12-03
