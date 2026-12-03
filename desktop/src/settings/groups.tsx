@@ -49,7 +49,7 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
 // desktop has no setting for them yet, so they show today's values, read only.
 export function ExecutionGroup({ view, ring, onRingEnd }: Ring & { view: CapabilityView }) {
   const { t } = useI18n()
-  // The engine's own value when its report carries one (ADR-0064); otherwise today's serve default.
+  // The engine's own value when its report carries one (ADR-0064); otherwise the engine default (2): the desktop starts serve without --max-concurrency, so it applies when the report does not say.
   const concurrency = (view.state === 'loaded' ? engineMaxConcurrency(view.report)?.default : undefined) ?? ENGINE_DEFAULTS.maxConcurrency
   return (
     <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-execution">

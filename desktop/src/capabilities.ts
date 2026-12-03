@@ -146,14 +146,14 @@ const positiveInt = (n: unknown): n is number => typeof n === 'number' && Number
 
 /**
  * The engine's max concurrency (ADR-0064) when the report carries a usable one.
- * Anything but two positive integers is "unknown" (`null`): a bad value never
+ * Anything but two positive integers with default <= limit is "unknown" (`null`): a bad value never
  * fails the report or throws.
  */
 export function engineMaxConcurrency(report: CapabilityReport | null | undefined): { default: number; limit: number } | null {
   const m: unknown = report?.engine?.max_concurrency
   if (!m || typeof m !== 'object') return null
   const { default: d, limit } = m as Record<string, unknown>
-  return positiveInt(d) && positiveInt(limit) ? { default: d, limit } : null
+  return positiveInt(d) && positiveInt(limit) && d <= limit ? { default: d, limit } : null
 }
 
 /** The report row for a tool id; `undefined` means the report does not list it (or there is no report). */
