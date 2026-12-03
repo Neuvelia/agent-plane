@@ -28,18 +28,26 @@ and lets the sidecar read the state of a directory named in a graph, so it needs
    paths); `untracked` is the number of paths Git lists as untracked after the repository's own ignore
    rules; ignored files are not counted. When the state cannot be read the counts are absent (not `0`) and
    `reason` is one of the closed set `invalid_workspace`, `missing`, `not_a_repository`, `git_unavailable`,
-   `timeout`, `git_failed`. A clean repository is `counted` with `0` and `0`. A reading failure is never an
+   `timeout`, `filter_driver`, `too_large`, `git_failed`. A clean repository is `counted` with `0` and `0`. A reading failure is never an
    HTTP error: the validation itself still succeeds.
 3. **Where the path comes from.** Only from the granted graph file (`config.workspace` of the node). A
    request carrying `path` or `text` is never probed, and the request body has no workspace field (unknown
    fields are rejected as before). A workspace must be absolute; a relative, missing or non-string value is
    `invalid_workspace`. A directory that is not exactly the root of a Git worktree (a subdirectory, a plain
    folder) is `not_a_repository`, so a count never describes a larger tree than the node's workspace.
-4. **How it is read.** `gitstate.CountWorkingTree` runs `git rev-parse --show-toplevel` and
-   `git status --porcelain=v1 -z --no-renames --untracked-files=all` through the hardened `gitstate.Run`
-   only: no hooks, no pager, no global or system config, no optional locks, controlled environment, bounded
-   stdout (4 MiB) and a 3 s bound per command. Stderr is discarded. The local config of the repository is
-   not made trustworthy by this (as for every other read in `gitstate`); the command set is read-only.
+4. **How it is read.** `gitstate.CountWorkingTree` runs `git rev-parse --show-toplevel`,
+   `git config --get-regexp` for filter drivers and
+   `git status --porcelain=v1 -z --no-renames --untracked-files=all --ignore-submodules=dirty` through the
+   hardened `gitstate.Run` only: no hooks, no pager, no global or system config, no optional locks,
+   controlled environment, bounded stdout (4 MiB) and a 3 s bound per command. Stderr is discarded.
+   `git status` is not free of side effects: for a file whose stat data changed it runs the repository's
+   configured `clean`/`process` filter driver, a command named by the repository's own config. A downloaded
+   repository could therefore run code merely by being opened. So, before status, any `filter.<name>.clean`,
+   `.smudge` or `.process` key (included files followed, as `worktree` preflight does) makes the state
+   `unknown` with reason `filter_driver`, and status is not run. Repositories that use filter drivers, Git
+   LFS included, are consequently never counted. Output over the bound is `too_large`.
+   `--ignore-submodules=dirty` avoids running status inside submodules: a moved submodule commit counts as
+   one modified path, but uncommitted content inside a submodule is not counted.
 5. **Seam.** `internal/api` must not import adapters, so `Server.WorkspaceCount` is a composition seam like
    `ValidateDefinition`; `cmd/agentplane` wires it to `gitstate` and maps every error to a reason code.
 6. **Cost.** Distinct workspaces (cleaned absolute path) are counted once each, at most four at a time,

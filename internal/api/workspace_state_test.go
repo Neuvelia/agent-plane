@@ -100,7 +100,7 @@ func TestValidateReportsZeroZeroForACleanWorkspaceAsCounted(t *testing.T) {
 }
 
 func TestValidateReportsUnknownNeverZero(t *testing.T) {
-	for _, reason := range []string{WorkspaceMissing, WorkspaceNotRepository, WorkspaceGitUnavailable, WorkspaceTimeout, WorkspaceGitFailed, WorkspaceInvalid} {
+	for _, reason := range []string{WorkspaceMissing, WorkspaceNotRepository, WorkspaceGitUnavailable, WorkspaceTimeout, WorkspaceGitFailed, WorkspaceInvalid, WorkspaceFilterDriver, WorkspaceTooLarge} {
 		t.Run(reason, func(t *testing.T) {
 			s, ts, dir := docServer(t)
 			s.WorkspaceCount = (&countCalls{}).fn(func(string) (WorkspaceCount, string) { return WorkspaceCount{Modified: 9}, reason })

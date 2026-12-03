@@ -18,6 +18,8 @@ const (
 	WorkspaceGitUnavailable = "git_unavailable"
 	WorkspaceTimeout        = "timeout"
 	WorkspaceGitFailed      = "git_failed"
+	WorkspaceFilterDriver   = "filter_driver"
+	WorkspaceTooLarge       = "too_large"
 )
 
 const (
@@ -52,7 +54,7 @@ func countedState(c WorkspaceCount) *workspaceStateDTO {
 
 func unknownState(reason string) *workspaceStateDTO {
 	switch reason {
-	case WorkspaceInvalid, WorkspaceMissing, WorkspaceNotRepository, WorkspaceGitUnavailable, WorkspaceTimeout:
+	case WorkspaceInvalid, WorkspaceMissing, WorkspaceNotRepository, WorkspaceGitUnavailable, WorkspaceTimeout, WorkspaceFilterDriver, WorkspaceTooLarge:
 	default:
 		reason = WorkspaceGitFailed
 	}

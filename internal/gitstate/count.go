@@ -22,6 +22,8 @@ const (
 	CountGitUnavailable CountReason = "git_unavailable"   // Git could not be started or found
 	CountTimeout        CountReason = "timeout"           // the time bound elapsed or the caller gave up
 	CountFailed         CountReason = "git_failed"        // Git failed or its output was unusable
+	CountFilterDriver   CountReason = "filter_driver"     // the repository configures a filter driver (status would run it)
+	CountTooLarge       CountReason = "too_large"         // Git output exceeded the bound
 )
 
 const (
@@ -71,7 +73,10 @@ func CountWorkingTree(ctx context.Context, workspace string) (WorkingTreeCount, 
 	if err := requireWorktreeRoot(ctx, root); err != nil {
 		return WorkingTreeCount{}, err
 	}
-	out, err := countRun(ctx, root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none")
+	if err := rejectFilterDrivers(ctx, root); err != nil {
+		return WorkingTreeCount{}, err
+	}
+	out, err := countRun(ctx, root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty")
 	if err != nil {
 		return WorkingTreeCount{}, err
 	}
@@ -94,22 +99,44 @@ func requireWorktreeRoot(ctx context.Context, root string) error {
 	return nil
 }
 
+// rejectFilterDrivers refuses to run status in a repository whose configuration
+// (included files too) defines a clean, smudge or process filter: status runs
+// the clean filter of any file whose stat data changed, which executes a command
+// named by the repository. Such repositories (Git LFS included) are unknown.
+func rejectFilterDrivers(ctx context.Context, root string) error {
+	_, err := Run(ctx, root, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, "config", "--get-regexp", `^filter\..+\.(clean|process|smudge)$`)
+	if err == nil {
+		return &CountError{Reason: CountFilterDriver}
+	}
+	var runErr *RunError
+	if errors.As(err, &runErr) && runErr.Class == RunExit && runErr.ExitCode == 1 {
+		return nil // exit status 1: no matching key
+	}
+	return classifyRunError(err)
+}
+
 func countRun(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	result, err := Run(ctx, dir, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, args...)
 	if err == nil {
 		return result.Stdout, nil
 	}
+	return nil, classifyRunError(err)
+}
+
+func classifyRunError(err error) *CountError {
 	var runErr *RunError
 	if !errors.As(err, &runErr) {
-		return nil, &CountError{Reason: CountFailed, cause: err}
+		return &CountError{Reason: CountFailed, cause: err}
 	}
 	switch runErr.Class {
 	case RunTimeout, RunCancelled:
-		return nil, &CountError{Reason: CountTimeout, cause: err}
+		return &CountError{Reason: CountTimeout, cause: err}
 	case RunStart:
-		return nil, &CountError{Reason: CountGitUnavailable, cause: err}
+		return &CountError{Reason: CountGitUnavailable, cause: err}
+	case RunOutputLimit:
+		return &CountError{Reason: CountTooLarge, cause: err}
 	}
-	return nil, &CountError{Reason: CountFailed, cause: err}
+	return &CountError{Reason: CountFailed, cause: err}
 }
 
 // parseStatus counts the NUL-separated `status --porcelain=v1 -z` entries

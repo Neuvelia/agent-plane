@@ -25,6 +25,8 @@ func countWorkspace(ctx context.Context, workspace string) (api.WorkspaceCount, 
 		gitstate.CountNotRepository:  api.WorkspaceNotRepository,
 		gitstate.CountGitUnavailable: api.WorkspaceGitUnavailable,
 		gitstate.CountTimeout:        api.WorkspaceTimeout,
+		gitstate.CountFilterDriver:   api.WorkspaceFilterDriver,
+		gitstate.CountTooLarge:       api.WorkspaceTooLarge,
 	}
 	if reason, ok := reasons[ce.Reason]; ok {
 		return api.WorkspaceCount{}, reason
