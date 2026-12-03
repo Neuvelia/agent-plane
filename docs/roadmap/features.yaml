@@ -2843,14 +2843,56 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: deferred
+    status: not_started
     owner_package: ui
-    depends_on: ["F2.11", "F2.13", "F1.2"]
-    out_of_scope: []
-    decisions: []
+    spec: docs/features/F2.14-agent-nodes-in-desktop.md
+    depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
+    acceptance:
+      - id: F2.14-AC1
+        text: "Settings → Agents sets, changes and clears an absolute binary path per adapter through main's native dialog (no path crosses the bridge), stores it in agents.json, and after a sidecar or app restart shows the adapter's own Detect status from GET /capabilities."
+        status: open
+        evidence: []
+      - id: F2.14-AC2
+        text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
+        status: open
+        evidence: []
+      - id: F2.14-AC3
+        text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
+        status: open
+        evidence: []
+      - id: F2.14-AC4
+        text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
+        status: open
+        evidence: []
+      - id: F2.14-AC5
+        text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
+        status: open
+        evidence: []
+        issue: 190
+        note: "wymaga anulowania przez API z F3.4 (#190)"
+      - id: F2.14-AC6
+        text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
+        status: open
+        evidence: []
+      - id: F2.14-AC7
+        text: "AGENTPLANE_CODEX_BIN is no longer required; for one release it is a read-only fallback when Settings has no Codex path, and a chosen path wins."
+        status: open
+        evidence: []
+      - id: F2.14-AC8
+        text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
+      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0061)."
+      - "Windows execution (F3.4a)."
+      - "Real-CLI smoke runs of the adapters (their own AC10)."
+      - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
+      - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
+    decisions: ["ADR-0060", "ADR-0061"]
     divergences: []
-    tasks: [188]
-    note: "Usuwa AGENTPLANE_CODEX_BIN i ręczny workspace; bez speca."
+    tasks: [283, 188]
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future
