@@ -86,10 +86,6 @@ func renderWatchEvents(renderer *eventRenderer, live <-chan events.Event, replay
 // terminal line can name them.
 func (r *eventRenderer) Event(event events.Event) error {
 	r.trackForced(event)
-	return r.render(event)
-}
-
-func (r *eventRenderer) render(event events.Event) error {
 	switch event.Type {
 	case events.RunStarted:
 		_, err := fmt.Fprintf(r.stderr, "Run started: %s\n", event.RunID)
