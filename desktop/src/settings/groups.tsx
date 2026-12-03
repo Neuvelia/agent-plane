@@ -1,3 +1,4 @@
+import { engineMaxConcurrency } from '../capabilities'
 import { LOCALES } from '../i18n'
 import { useI18n, type LocaleChoice } from '../i18n/context'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
@@ -46,12 +47,14 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
 
 // Execution defaults are flags of `agentplane serve` and graph fields; the
 // desktop has no setting for them yet, so they show today's values, read only.
-export function ExecutionGroup({ ring, onRingEnd }: Ring) {
+export function ExecutionGroup({ view, ring, onRingEnd }: Ring & { view: CapabilityView }) {
   const { t } = useI18n()
+  // The engine's own value when its report carries one (ADR-0064); otherwise the engine default (2): the desktop starts serve without --max-concurrency, so it applies when the report does not say.
+  const concurrency = (view.state === 'loaded' ? engineMaxConcurrency(view.report)?.default : undefined) ?? ENGINE_DEFAULTS.maxConcurrency
   return (
     <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-execution">
       <Row title={t('settings.concurrency')} hint={t('settings.concurrencyHint')} soon>
-        <Stepper value={ENGINE_DEFAULTS.maxConcurrency} label={t('settings.concurrency')} testId="settings-concurrency" />
+        <Stepper value={concurrency} label={t('settings.concurrency')} testId="settings-concurrency" />
       </Row>
       <Row title={t('settings.retry')} hint={t('settings.retryHint')}>
         <span className="st-pill" data-testid="settings-retry">

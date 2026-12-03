@@ -2677,7 +2677,7 @@ features:
     decisions: ["ADR-0049", "ADR-0064"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the POST /runs field (event schema 18) and the desktop stepper are later slices."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived

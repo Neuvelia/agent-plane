@@ -10,7 +10,7 @@ import pairValidate from '../test/fixtures/graph-validate-pair.json'
 import inputsValidate from '../test/fixtures/graph-validate-with-inputs.json'
 import type { OpenResponse } from './editor/types'
 import { NewRun } from './NewRun'
-import { allAvailable, linux } from './storybook/capabilityFixtures'
+import { allAvailable, linux, withMaxConcurrency } from './storybook/capabilityFixtures'
 import type { BridgeData } from './storybook/bridge'
 
 // F2.5e: New run with preflight. Graph-document and validation answers are
@@ -60,6 +60,10 @@ export const AgentGraphReady = story({ runs: [], graph: { opened: opened(fixIssu
 export const AgentGraphCodexNotConfigured = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: linux } }, choose)
 /** The capability check never answers. */
 export const AgentGraphCheckingCodex = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: allAvailable, getHangs: true } }, choose)
+/** The engine reports its max concurrency: the stepper shows it, still disabled. */
+export const EngineConcurrencyKnown = story({ runs: [], capabilities: { report: withMaxConcurrency } })
+/** The report has no max concurrency (an older engine): the stepper shows a dash. */
+export const EngineConcurrencyUnknown = story({ runs: [], capabilities: { report: linux } })
 /** A shell graph with no inputs: ready to run. */
 export const Ready = story({ runs: [], graph: { opened: opened(demoOpen) } }, choose)
 /** A required input, still empty: a warning, not a block (the engine decides when the run starts). */
