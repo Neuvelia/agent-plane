@@ -1,7 +1,8 @@
-import { useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
 import { NoticeText } from './editor/TemplatePicker'
+import { PROFILE_NAME_MAX, useProfileNameField } from './profileName'
 import { CLI_COMMAND, type SetupCard } from './setup'
 import { Lock, Monitor, NodeGlyph, Prompt, StatusGlyph, Tick } from './setupIcons'
 
@@ -33,8 +34,8 @@ const EXAMPLE: { kind: string; label: MessageKey; id: string; pop: number; glow:
   { kind: 'human', label: 'setup.kind.human', id: 'review', pop: 1.05, glow: 5.6 },
 ]
 
-/** Step 1: the four node kinds pop in as a graph and a pulse flows through them. */
-export function WelcomeStep({ headRef }: { headRef: HeadRef }) {
+/** Step 1: the four node kinds pop in as a graph and a pulse flows through them; then the optional name (F2.5h). */
+export function WelcomeStep({ headRef, onNext }: { headRef: HeadRef; onNext: () => void }) {
   const { t } = useI18n()
   return (
     <div className="su-col" data-testid="setup-step-welcome">
@@ -59,6 +60,55 @@ export function WelcomeStep({ headRef }: { headRef: HeadRef }) {
           {t('setup.welcome.private')}
         </li>
       </ul>
+      <NameRow onNext={onNext} />
+    </div>
+  )
+}
+
+/**
+ * F2.5h: an optional row, not a numbered step. The name is saved as it is typed (the sidebar shows it
+ * at once); Skip clears it and goes on, and so does Enter. Empty is the same as skipped.
+ */
+function NameRow({ onNext }: { onNext: () => void }) {
+  const { t } = useI18n()
+  const field = useProfileNameField()
+  const id = useId()
+  const hint = useId()
+  return (
+    <div className="su-name su-a" style={delay(1.85)} data-testid="setup-name">
+      <label htmlFor={id}>{t('setup.name.label')}</label>
+      <div className="su-name-row">
+        <input
+          id={id}
+          type="text"
+          value={field.text}
+          maxLength={PROFILE_NAME_MAX}
+          placeholder={t('setup.name.field')}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={hint}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onNext()
+          }}
+          data-testid="setup-name-input"
+        />
+        <button
+          type="button"
+          className="su-btn ghost"
+          onClick={() => {
+            field.clear()
+            onNext()
+          }}
+          data-testid="setup-name-skip"
+        >
+          {t('setup.name.skip')}
+        </button>
+      </div>
+      <p id={hint} className="su-name-hint">
+        {t('setup.name.hint')}
+      </p>
     </div>
   )
 }

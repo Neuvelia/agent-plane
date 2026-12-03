@@ -4,14 +4,11 @@ import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
 import { closesSubmenu, modifierLabel, moveFocus, openFromButton } from './menuKeys'
 import { IDLE, matchShortcut } from '../palette'
 import { usePresence } from './presence'
-import { PROFILE_INITIALS } from './shell'
+import { AvatarFace, useProfileDisplay } from './profileAvatar'
 
 // F2.5c profile menu: the menu under the avatar at the foot of the sidebar,
 // drawn 1:1 from the design's "Profile menu" artboard. Only what exists in a
 // local app: no account, no plan, no organisation, no Log out.
-
-/** Placeholder name until the welcome screen asks for one (issue #219); the initials come from the shell. */
-export const PROFILE_NAME = 'Kacper'
 
 /** Exit animation lengths; styles.css `.pm.closing` and `.pm-sub.closing` use the same values. */
 const MENU_EXIT_MS = 120
@@ -51,6 +48,7 @@ function platform(): string {
 export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, initial = 'closed' }: ProfileMenuProps) {
   const { t, choice: langChoice, setChoice: setLang } = useI18n()
   const { choice: themeChoice, setChoice: setTheme } = useTheme()
+  const me = useProfileDisplay()
   const [open, setOpen] = useState(initial !== 'closed')
   const [sub, setSub] = useState<Sub | null>(initial === 'language' || initial === 'appearance' ? initial : null)
   const menu = usePresence(open, MENU_EXIT_MS)
@@ -206,7 +204,9 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
       {menu.mounted && (
         <div className={`pm ${menu.phase}`} role="menu" id={menuId} aria-label={t('profile.menu')} ref={menuRef} onKeyDown={onMenuKey} style={place ?? undefined} data-testid="profile-menu">
           <div className="pm-who" role="none">
-            <b>{PROFILE_NAME}</b>
+            <b title={me.shown} data-testid="profile-menu-name">
+              {me.shown}
+            </b>
             <span>{t('profile.stored')}</span>
           </div>
           <hr />
@@ -239,9 +239,11 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
         data-testid="profile"
       >
         <span className="av" aria-hidden="true">
-          {PROFILE_INITIALS}
+          <AvatarFace initials={me.initials} />
         </span>
-        <span className="me-name">{PROFILE_NAME}</span>
+        <span className="me-name" title={me.shown}>
+          {me.shown}
+        </span>
         <span className="me-local">{t('profile.local')}</span>
       </button>
     </div>

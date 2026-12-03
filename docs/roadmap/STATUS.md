@@ -170,7 +170,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F2.5d](../../docs/features/F2.5d-command-palette.md) | Command palette and global shortcuts (desktop) | derived | F2.5 | done | Prezentacja (jak F2.5a): bez zmian API, zdarzeń i store; dodaje dev-zależność jsdom do testów DOM palety. |
 | [F2.5e](../../docs/features/F2.5e-new-run-preflight.md) | New run with preflight (desktop redesign) | derived | F2.5 | done | Presentation only; Options are shown disabled until the API accepts them. |
 | [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. |
-| [F2.5h](../../docs/features/F2.5h-profile-name.md) | Local profile name (desktop) | derived | F2.5 | in_progress | Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change. |
+| [F2.5h](../../docs/features/F2.5h-profile-name.md) | Local profile name (desktop) | derived | F2.5 | done | Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change. |
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
 | F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
@@ -208,12 +208,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.2e-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Grok Build CLI or XAI_API_KEY; needs the spike docs/validation/F1.2e-grok-build-spike.md. |
 | F1.2f-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Copilot CLI or token; needs the spike docs/validation/F1.2f-copilot-cli-spike.md. |
 | F1.2g-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md. |
-| F2.5h-AC1 | No hard-coded personal name or initials remain in the renderer. |  |  |
-| F2.5h-AC2 | A name entered on the welcome screen shows in the sidebar row and the menu header at once and is still there after a reload. |  |  |
-| F2.5h-AC3 | Without a name, EN and PL show the neutral Local user / Użytkownik lokalny with a person icon instead of initials. |  |  |
-| F2.5h-AC4 | The name is trimmed, collapsed, capped at 40 characters and stripped of control characters; initials come from the first two words. |  |  |
-| F2.5h-AC5 | Settings has a text field that edits the name; clearing it returns the fallback. |  |  |
-| F2.5h-AC6 | Tests and stories cover named, unnamed and long-name (ellipsis) states; every story passes axe in EN/PL and both themes. |  |  |
 
 ## Active divergences
 

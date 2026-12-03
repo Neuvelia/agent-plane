@@ -1,5 +1,7 @@
+import { useId } from 'react'
 import { LOCALES } from '../i18n'
 import { useI18n, type LocaleChoice } from '../i18n/context'
+import { PROFILE_NAME_MAX, useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
 import { Button } from '../ui/primitives'
 import type { CapabilityView } from '../welcome'
@@ -28,6 +30,7 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
   const themes = THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL[c]), testId: `settings-theme-${c}` }))
   return (
     <Group id="general" title={t('settings.nav.general')} description={t('settings.general.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-application">
+      <ProfileNameRow />
       <Row title={t('settings.language')} hint={t('settings.languageHint')}>
         <Segmented label={t('settings.language')} value={languageChoice} options={languages} onChange={setLanguageChoice} />
       </Row>
@@ -41,6 +44,34 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
         </Button>
       </Row>
     </Group>
+  )
+}
+
+/** F2.5h: the local profile name, saved as it is typed; clearing it returns the neutral "Local user". */
+function ProfileNameRow() {
+  const { t } = useI18n()
+  const field = useProfileNameField()
+  const id = useId()
+  const hintId = useId()
+  return (
+    <Row title={<label htmlFor={id}>{t('settings.profileName')}</label>} hint={t('settings.profileNameHint')} hintId={hintId}>
+      <div className="st-names">
+        <input
+          id={id}
+          className="st-text"
+          type="text"
+          value={field.text}
+          maxLength={PROFILE_NAME_MAX}
+          placeholder={t('profile.localUser')}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={hintId}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          data-testid="settings-profile-name"
+        />
+      </div>
+    </Row>
   )
 }
 
