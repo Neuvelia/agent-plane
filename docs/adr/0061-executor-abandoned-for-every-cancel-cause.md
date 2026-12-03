@@ -29,6 +29,10 @@ kind `test_command` needed schema 15 for the same reason.
    `user_cancel`, `run_timeout`, `node_timeout`, `sibling_failed`) is abandoned
    after the abandon bound. A bare `context.Canceled` carries no typed cause, so
    it has no valid reason and keeps waiting for the executor.
+   `sibling_failed` is accepted by the schema but is not currently emitted as an
+   executor cause. `user_cancel` delivery from the API and desktop is pending
+   (`serve.go` still uses a bare `stop()`, which keeps waiting); it arrives with
+   F3.4b / task 2.
 2. Event schema 17 widens `executor_abandoned.reason` to every value of the
    closed cancel vocabulary. A reader rejects the three new reasons
    (`interrupt`, `user_cancel`, `sibling_failed`) on a record stamped below 17;

@@ -14,7 +14,8 @@ import (
 
 // defaultAbandonBound is how long the scheduler waits for an executor that
 // ignores a typed cancellation (interrupt, user cancel, either timeout) before
-// it gives up on it: the default grace plus the verification bound of proctree (F3.4, ADR-0028).
+// it gives up on it: the default grace plus the verification bound of proctree
+// (F3.4, ADR-0028).
 const defaultAbandonBound = proctree.DefaultGrace + 2*time.Second
 
 // TimeLimits tunes how the authored limits are applied. The zero value is the
@@ -24,8 +25,8 @@ type TimeLimits struct {
 	// SecondUnit is the duration of one authored second of timeout_seconds and
 	// limits.run_timeout_seconds. Zero means time.Second.
 	SecondUnit time.Duration
-	// AbandonBound is how long an executor that ignores a typed cancellation (any run cancel cause) is waited for
-	// before it is abandoned. Zero means defaultAbandonBound.
+	// AbandonBound is how long an executor that ignores a typed cancel cause is
+	// waited for before it is abandoned. Zero means defaultAbandonBound.
 	AbandonBound time.Duration
 }
 

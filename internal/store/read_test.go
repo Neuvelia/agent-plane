@@ -92,7 +92,10 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 
 // Fixtures under testdata/schemas/vN.jsonl are hand-written minimal logs
 // (run_started, node_started, node_evidence from schema 2, node_finished,
-// run_finished) stamped with schema N. Tests never rewrite them; a schema bump
+// run_finished) stamped with schema N. The exception is v17: it records an
+// interrupted run with an abandoned executor (cancel_requested,
+// executor_abandoned, a cancelled node, no node_evidence), the one fact schema
+// 17 adds, so it ends cancelled. Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.
 func TestSchemaFixturesRoundTrip(t *testing.T) {
 	for n := 1; n <= events.SchemaVersion; n++ {

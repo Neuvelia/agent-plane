@@ -93,34 +93,43 @@ func assertAbandonedUnderRunCancel(t *testing.T, result run.Result, node, reason
 }
 
 // A bare context.Canceled has no typed cause, so there is no valid
-// executor_abandoned reason: a cooperative executor is simply waited for.
+// executor_abandoned reason: an executor that ignores the cancel for longer than
+// the abandon bound is still waited for, not abandoned.
 func TestBareContextCancelIsNotAbandoned(t *testing.T) {
-	started := make(chan struct{})
+	const bound = 50 * time.Millisecond
+	started, release := make(chan struct{}), make(chan struct{})
 	exec := executorFunc(func(ctx context.Context, _ string, _ graph.NodeDefinition, _ map[string]graph.Value) (map[string]graph.Value, error) {
 		close(started)
-		<-ctx.Done()
+		<-release
 		return nil, ctx.Err()
 	})
-	def := definition(map[string]graph.NodeDefinition{"coop": {Type: "shell"}})
+	def := definition(map[string]graph.NodeDefinition{"slow": {Type: "shell"}})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan run.Result, 1)
 	go func() {
-		r, _ := Run(ctx, def, nil, exec, timeoutOptions(50*time.Millisecond))
+		r, _ := Run(ctx, def, nil, exec, timeoutOptions(bound))
 		done <- r
 	}()
 	<-started
 	cancel()
+	// The run must still be held well past the bound.
+	select {
+	case <-done:
+		close(release)
+		t.Fatal("a bare cancel must keep waiting for the executor")
+	case <-time.After(4 * bound):
+	}
+	close(release)
 	result := <-done
 	for _, typ := range []events.Type{events.ExecutorAbandoned, events.CancelRequested} {
-		if i := eventIndex(result, typ, ""); i >= 0 {
-			t.Fatalf("unexpected %s at %d", typ, i)
-		}
-		if i := eventIndex(result, typ, "coop"); i >= 0 {
-			t.Fatalf("unexpected %s at %d", typ, i)
+		for _, node := range []string{"", "slow"} {
+			if i := eventIndex(result, typ, node); i >= 0 {
+				t.Fatalf("unexpected %s at %d", typ, i)
+			}
 		}
 	}
-	if n := nodeResult(t, result, "coop"); n.State != run.NodeCancelled {
+	if n := nodeResult(t, result, "slow"); n.State != run.NodeCancelled {
 		t.Fatalf("node = %+v", n)
 	}
 }
