@@ -224,11 +224,11 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 	// The run deadline (F3.4) cancels a derived run context with a typed cause.
 	// It starts after run_started so it measures the run, not preflight. Without
 	// a limit the caller's context is used unchanged.
-	if definition.Limits != nil && definition.Limits.RunTimeoutSeconds != nil {
+	if runLimit, ok := options.TimeLimits.runTimeout(definition); ok {
 		var cancelRun context.CancelCauseFunc
 		ctx, cancelRun = context.WithCancelCause(ctx)
 		defer cancelRun(nil)
-		timer := time.AfterFunc(options.TimeLimits.seconds(*definition.Limits.RunTimeoutSeconds), func() {
+		timer := time.AfterFunc(runLimit, func() {
 			cancelRun(run.CancelCause{Reason: run.CancelRunTimeout})
 		})
 		defer timer.Stop()
