@@ -686,3 +686,29 @@ func TestClaudeAdapterWithoutBinaryReportsFoundOnPath(t *testing.T) {
 		t.Fatalf("claude row %+v", got)
 	}
 }
+
+func TestEngineMaxConcurrencyIsReportedOnlyWhenConfigured(t *testing.T) {
+	d := Detector{GitPath: absent, GOOS: "windows"}
+	if r := d.Detect(context.Background()); r.Engine.MaxConcurrency != nil {
+		t.Fatalf("unset detector reports %+v", r.Engine.MaxConcurrency)
+	}
+	b, err := json.Marshal(d.Detect(context.Background()).Engine)
+	if err != nil || strings.Contains(string(b), "max_concurrency") {
+		t.Fatalf("unset engine JSON %s (%v)", b, err)
+	}
+	for _, n := range []int{0, -1} {
+		d.MaxConcurrency = n
+		if r := d.Detect(context.Background()); r.Engine.MaxConcurrency != nil {
+			t.Fatalf("value %d reports %+v", n, r.Engine.MaxConcurrency)
+		}
+	}
+	d.MaxConcurrency = 4
+	r := d.Detect(context.Background())
+	if r.Version != 1 || r.Engine.MaxConcurrency == nil || *r.Engine.MaxConcurrency != (MaxConcurrency{Default: 4, Limit: 4}) {
+		t.Fatalf("configured detector reports %+v", r.Engine)
+	}
+	b, _ = json.Marshal(r.Engine)
+	if !strings.Contains(string(b), `"max_concurrency":{"default":4,"limit":4}`) {
+		t.Fatalf("engine JSON %s", b)
+	}
+}

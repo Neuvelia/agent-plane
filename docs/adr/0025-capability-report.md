@@ -1,6 +1,7 @@
 # ADR-0025 - Read-only capability report on the loopback API
 
 **Status:** accepted (macOS native verification pending, #24)
+**Amended by:** [ADR-0064](0064-per-run-max-concurrency.md): `engine.max_concurrency` (additive within version 1).
 **Date:** 2026-11-16
 
 ## Context

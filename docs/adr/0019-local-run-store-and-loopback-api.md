@@ -1,6 +1,7 @@
 # ADR-0019 - Local JSONL run store and loopback API
 
 **Status:** accepted
+**Amended by:** [ADR-0064](0064-per-run-max-concurrency.md): optional lower-only `max_concurrency` on `POST /runs` (later slice).
 **Date:** 2026-11-13
 
 ## Context

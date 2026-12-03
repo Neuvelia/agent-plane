@@ -1,0 +1,119 @@
+# ADR-0064 - Per-run max concurrency, lower-only
+
+**Status:** accepted (owner decision-maker, 2026-12-03, #209 D1=A, D2=A)
+**Date:** 2026-12-03
+**Amends:** [ADR-0049](0049-new-run-with-preflight.md) decision 3, [ADR-0025](0025-capability-report.md) (additive within version 1)
+**Feature:** F2.5e (`docs/features/F2.5e-new-run-preflight.md`), issue #209
+
+## Context
+
+The desktop New run screen shows "Max concurrency" as a disabled stepper (ADR-0049, decision 3):
+the engine takes the value only from `serve --max-concurrency` (default 2), so a run cannot ask for
+less. A person who wants one slow run to go node by node, or to be gentle on a rate-limited agent,
+has to restart the engine.
+
+Three facts shape the answer.
+
+- The value is a bound on one run's scheduler (`runtime.Options.MaxConcurrency`). It is not a
+  global cap across runs; two runs started together each get their own bound. Whether the engine
+  needs a cross-run cap is an open question of F2.14 (open question 3) and stays there.
+- The holder of the API token already has the authority to start any run, so a request that
+  chooses a smaller bound grants nothing new. A request that chose a larger bound would override
+  the limit the person set when they started the engine; that must not be possible.
+- A run's durable state is exactly its event log (ADR-0027). A per-run setting that changes how
+  the run executed belongs in that log, not in a file beside it.
+
+## Decision
+
+1. **Lower-only per-run value.** A later slice adds an optional `max_concurrency` to `POST /runs`.
+   The ceiling is the engine's own `serve --max-concurrency`: it is both the default and the limit.
+   There is no new flag. A request can only lower the value (1 to the flag), never raise it.
+2. **Request contract.**
+   - Absent or `null`: the default (the flag value).
+   - Present and not an integer (string, float, bool, object): 400 `bad_request`.
+   - Less than 1: 400 `bad_request`, "max_concurrency must be at least 1".
+   - Greater than the limit: 422 `max_concurrency_above_limit`, "max_concurrency must be at most N
+     (serve --max-concurrency)", with N the limit.
+   - Check order: exactly one of `graph_path` and `graph_grant` first, then `max_concurrency`, then
+     the grant lookup and `Start`. A bad value is refused before any grant is resolved or a run
+     exists.
+   - `StartFunc` takes a request struct `StartRequest{GraphPath, Inputs, MaxConcurrency}` instead of
+     growing positional parameters. The response is unchanged: 202 `{run_id}`.
+   - The desktop adds the key to its Electron main allowlist when the stepper is enabled; the
+     renderer keeps no path to the sidecar that main does not forward.
+3. **The renderer learns default and limit from `GET /capabilities`.** The report's `engine` gains
+   `max_concurrency: {"default": N, "limit": N}`, additive within report version 1 (ADR-0025). Both
+   fields are exposed although they are equal today, so either can change without a new contract.
+   The field is absent, never zero, where there is no `serve` flag value. A client treats a missing
+   field as unknown: the stepper stays disabled and shows "-".
+4. **Recorded in `run_started`.** `run_started` gains an optional `max_concurrency`, written by both
+   `run` and `serve`, under event schema 18. It is the effective value the run used. A log below
+   schema 18 must not carry it, and when present it is at least 1. Logs at schemas 15 to 17 still
+   decode; the UI shows "not recorded" for them. Schema 18 is taken only after the schema-16
+   (#257) and schema-17 (#285) changes merge, so the numbers stay sequential.
+5. **Why not a side file or a settings route.** A side file would make a run's configuration live
+   outside its log, contradicting ADR-0027. A settings route (the rejected D2 option) would add a
+   second source of truth for a value the engine already owns and the capability report already
+   carries.
+
+## Interplay
+
+- Shared-workspace Agent nodes stay serialized within a run (ADR-0015, conservative scheduling),
+  whatever the value. Nodes that may run together, such as Shell nodes and worktree-isolated Agent
+  nodes (ADR-0024), run up to the per-run value.
+- ADR-0058 (redacted environment references) is unaffected; the value carries no secret.
+- No change to graph files: the bound is a run option, not graph content, and does not enter the
+  graph hash.
+
+## Alternatives considered
+
+### Keep it an engine flag and show it read-only (D1 = B)
+
+Smallest change, and the stepper would still show the real value. Rejected by the owner's
+decision-maker: it leaves "run this one gently" needing an engine restart.
+
+### Let a request raise the value
+
+Would make the flag only a default. Rejected: the flag is the limit the person chose for the
+machine, and the API token holder should not be able to exceed it.
+
+### Add a global cap across runs
+
+A different problem (many runs at once), with its own design questions. Left to F2.14.
+
+### A new settings route for default and limit (D2 = B)
+
+Rejected, see decision 5.
+
+## Consequences
+
+- `engine.max_concurrency` is public contract from the first slice, before anything consumes it.
+- Event schema 18 is reserved for the run-recording slice; slice B must wait for #257 and #285.
+- Per-run values can make one run slower than the engine default on purpose; that is visible in the
+  log through `run_started.max_concurrency`.
+
+## Compatibility and migration
+
+Version 1 clients ignore the new `engine` field. Older desktops never send `max_concurrency`, so
+the default applies. Existing logs are untouched.
+
+## Non-goals
+
+A global cap, raising above the flag, per-node concurrency, changing the value of a running run,
+and changing the shared-workspace Agent serialization.
+
+## Implementation split
+
+- **Slice A (this change, #209):** this ADR and `engine.max_concurrency` in `GET /capabilities`
+  (`internal/capability`, `cmd/agentplane/serve.go`). No event, schema, `POST /runs` or desktop
+  change; the stepper stays disabled.
+- **Slice B (later):** `POST /runs` field, `StartRequest`, the 400 and 422 responses and
+  `run_started.max_concurrency` at schema 18 for `run` and `serve`. Waits for #257 and #285.
+- **Desktop slice (later):** the enabled stepper, the allowlist key and "not recorded" for older
+  logs.
+
+## Validation
+
+Slice A: the report carries the configured value for the default 2 and a set 4, omits it when no
+flag value exists, and the DTO is unchanged otherwise. Slice B adds the request-contract and
+schema-18 tests listed above.
