@@ -103,7 +103,11 @@ func TestSchemaFixturesRoundTrip(t *testing.T) {
 		s := Store{Dir: t.TempDir()}
 		storeFixture(t, s, data)
 		rec, err := s.Read(runA)
-		if err != nil || rec.Summary.Status != "succeeded" || rec.Summary.MinSchema != n || rec.Summary.MaxSchema != n {
+		want := "succeeded"
+		if n == events.SchemaAbandonAnyCause {
+			want = "cancelled" // the v17 fixture is an interrupted run with an abandoned executor
+		}
+		if err != nil || rec.Summary.Status != want || rec.Summary.MinSchema != n || rec.Summary.MaxSchema != n {
 			t.Fatalf("schema %d fixture: %v %+v", n, err, rec.Summary)
 		}
 		if rec.Summary.LastSequence != uint64(rec.Summary.EventCount) {

@@ -20,6 +20,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | D12 follow-up (#183) | Test command Gate kind, loop only (F1.4b) | [ADR-0042](../../adr/0042-test-command-loop-check.md) (accepted 2026-11-27) |
 | Q17 (#187) | Human `on_reject: continue` only into graph outputs; approval context | [ADR-0043](../../adr/0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27) |
 | #186, #183, #190 | Event schema 15: run provenance, `test_command`, `executor_abandoned`; canonical-spec §3 | [ADR-0044](../../adr/0044-event-schema-15-run-context.md) (accepted 2026-11-27) |
+| #190 | `executor_abandoned` for every cancel cause; event schema 17 (amends ADR-0044, ADR-0028) | [ADR-0061](../../adr/0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated) |
 | #181 | Shell capture bound; declared outputs complete or failed | [ADR-0045](../../adr/0045-shell-declared-output-completeness.md) (accepted 2026-11-27) |
 | #202 | Claude Code adapter: process permissions, trust boundary (Bash off in v1), evidence, CLI flags | [ADR-0051](../../adr/0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike) |
 | #202 (plan step 9) | Template rules S3/S7 admit the Claude Code adapter; `fix-issue-claude` template | [ADR-0052](../../adr/0052-template-rules-admit-claude-code.md) (accepted 2026-11-29) |
