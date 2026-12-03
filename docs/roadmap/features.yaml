@@ -2691,6 +2691,7 @@ features:
     acceptance:
       - id: F2.5f-AC1
         text: "The section list has the design's eight entries in order; Secrets and Policy are inert Soon entries."
+        # F2.13 decision 6=A (#286, 2026-12-03) adds Repositories after General: nine entries once F2.13 lands.
         status: met
         evidence:
           - "desktop/test/settings.test.tsx::F2.5f-AC1"
@@ -2717,11 +2718,11 @@ features:
           - "desktop/test/settings.test.tsx::F2.5f-AC5"
     out_of_scope:
       - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
-      - "Paths in the renderer; Secrets and Policy sections."
+      - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."
     decisions: ["ADR-0023", "ADR-0025"]
     divergences: []
     tasks: [220, 238, 239, 240, 241]
-    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference."
+    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived
@@ -2830,14 +2831,66 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: deferred
+    status: not_started
     owner_package: ui
-    depends_on: ["F2.11", "F2.12"]
-    out_of_scope: []
-    decisions: []
+    spec: docs/features/F2.13-repository-list.md
+    depends_on: ["F2.11", "F2.12", "F2.5e", "F2.5f"]
+    acceptance:
+      - id: F2.13-AC1
+        text: "Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path."
+        status: open
+        evidence: []
+      - id: F2.13-AC2
+        text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
+        status: open
+        evidence: []
+      - id: F2.13-AC3
+        text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC4
+        text: "Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC5
+        text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
+        status: open
+        evidence: []
+      - id: F2.13-AC6
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        status: open
+        evidence: []
+      - id: F2.13-AC7
+        text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
+        status: open
+        evidence: []
+      - id: F2.13-AC8
+        text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
+        status: open
+        evidence: []
+      - id: F2.13-AC9
+        text: "ap:request refuses POST /repositories/grants and DELETE /repositories/grants/{grant}; the routes need the bearer token and Host; a held root returns the same grant, a failed re-check drops it, the 51st root is too_many, bad bodies run no Git, a new server holds no grants (ADR-0063)."
+        status: open
+        evidence: []
+      - id: F2.13-AC10
+        text: "A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made."
+        status: open
+        evidence: []
+      - id: F2.13-AC11
+        text: "On New run a repository chosen from the list changes neither the file nor the document until Save to graph file; the save changes only that workspace value, the preflight re-validates, no run starts, a conflict writes nothing."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloning, remote repositories and disk scanning."
+      - "Multi-root workspaces."
+      - "Running Agent nodes from the desktop, adapters in serve, provider keys (F2.14)."
+      - "Per-run workspace or isolation override (#210), uncommitted-file count (#211)."
+      - "A portable workspace reference in the graph format."
+      - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
+    decisions: ["ADR-0063"]
     divergences: []
-    tasks: [188]
-    note: "Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca."
+    tasks: [188, 283]
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
