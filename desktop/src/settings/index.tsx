@@ -77,10 +77,10 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
     if (s.pane === 'main') setTarget(s.id as GroupId)
   }
 
-  const firstVisit = useRef(visit)
+  const lastVisit = useRef(visit)
   useEffect(() => {
-    if (visit === firstVisit.current) return
-    firstVisit.current = visit
+    if (visit === lastVisit.current) return
+    lastVisit.current = visit
     setActive('general')
     show('main')
   }, [visit, show])

@@ -144,18 +144,18 @@ func awaitFile(ctx context.Context, t *testing.T, path string) {
 // The remedy for an unavailable adapter names only steps of the entry point
 // that runs the graph (F1.2-AC2).
 func TestAgentRemedyMatchesTheEntryPoint(t *testing.T) {
-	if got := cliAgentRemedy("codex"); !strings.Contains(got, "--codex-bin") {
+	if got := installedAdapters().cliRemedy("codex"); !strings.Contains(got, "--codex-bin") {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := cliAgentRemedy("other"); got != "" {
+	if got := installedAdapters().cliRemedy("other"); got != "" {
 		t.Fatalf("run remedy for an adapter without flags = %q", got)
 	}
-	if got := serveAgentRemedy("other"); strings.Contains(got, "--codex-bin") || !strings.Contains(got, "desktop engine") {
+	if got := installedAdapters().serveRemedy("other"); strings.Contains(got, "--codex-bin") || !strings.Contains(got, "desktop engine") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 	// Once --adapter codex registered the adapter, the remedy must not tell the
 	// user to pass the flags they already passed.
-	if got := registeredCodexRemedy("codex"); strings.Contains(got, "--adapter") || !strings.Contains(got, "installed and runs") {
+	if got := installedAdapters().registeredRemedy("codex"); strings.Contains(got, "--adapter") || !strings.Contains(got, "installed and runs") {
 		t.Fatalf("registered codex remedy = %q", got)
 	}
 }

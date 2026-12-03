@@ -72,6 +72,14 @@
       "platforms": ["linux", "darwin"],
       "placeholders": [{"path": "nodes.audit.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.audit.config"}]
+    },
+    {
+      "id": "fix-issue-claude",
+      "file": "fix-issue-claude.yaml",
+      "requires": ["git", "claude"],
+      "platforms": ["linux", "darwin"],
+      "placeholders": [{"path": "nodes.fix.config.workspace", "marker": "FILL"}],
+      "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.fix.config"}]
     }
   ]
 }
