@@ -4,7 +4,7 @@
 **Date:** 2026-11-30
 **Amended by:** [ADR-0060](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (2026-12-03): decision 5
 is superseded; `serve` runs Agent adapters and applies this rule at `POST /runs` (ADR-0060 decision 4.1).
-[ADR-0061](0061-desktop-agent-provider-keys-from-login-environment.md) says which names the desktop passes as
+[ADR-0062](0062-desktop-agent-provider-keys-from-login-environment.md) says which names the desktop passes as
 `--redact-env`.
 **Amends:** F1.2b (`docs/features/F1.2b-claude-code-adapter.md`, AC8); the `run` CLI contract of F1.2 (ADR-0010)
 **Related:** ADR-0009 (Agent node contract), ADR-0029 (secret references), ADR-0051 D6 (Claude authentication)

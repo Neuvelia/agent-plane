@@ -1,12 +1,14 @@
 # ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start
 
-**Status:** accepted (owner, 2026-12-03, #283 D3=A; D1=A and D4=A shape the desktop side)
+**Status:** accepted (owner, 2026-12-03, #283 D3=A; D1=A and D4=A shape the desktop side; F2.13 decision 2=A,
+2026-12-03, adds the registered-workspace check of decision 4)
 **Date:** 2026-12-03
 **Amends:** ADR-0019 (the sidecar stops being adapter-free), ADR-0025 decision 4 (`serve --<id>-bin` is no longer
 detection only), ADR-0058 decision 5 (the redaction rule now holds in `serve`)
 **Related:** ADR-0009, ADR-0010, ADR-0021 (grants), ADR-0024 (worktree isolation), ADR-0028 and ADR-0059
-(cancellation, process liveness), ADR-0034 (adapter interface), ADR-0051 to ADR-0057 (the CLI adapters), ADR-0061
-(provider keys for desktop runs), `docs/features/F2.14-agent-nodes-in-desktop.md`
+(cancellation, process liveness), ADR-0034 (adapter interface), ADR-0051 to ADR-0057 (the CLI adapters), ADR-0062
+(provider keys for desktop runs), ADR-0063 (F2.13 repository registration, PR #286),
+`docs/features/F2.14-agent-nodes-in-desktop.md`, `docs/features/F2.13-repository-list.md` (PR #286)
 
 ## Context
 
@@ -24,6 +26,17 @@ The owner decided on #283 (2026-12-03):
   API request never registers one, and the loopback API cannot change adapter configuration.
 - D1=A: the binary is chosen in Settings, then Agents, stored in the desktop's local config and passed to the
   sidecar as `serve --<id>-bin`. `AGENTPLANE_CODEX_BIN` stays as a read-only fallback for one release.
+
+The owner decided on the F2.13 spec (PR #286, 2026-12-03, all option A):
+
+- Decision 1=A: new loopback routes, reachable only from the Electron main process (not on the renderer
+  allowlist), register, re-check and revoke a repository folder. The sidecar validates each one with
+  `gitstate.CanonicalWorkspace` and holds a bounded, process-local set of registered canonical roots. Main registers
+  the stored list again at each sidecar start. ADR-0063 (PR #286) fixes the route shapes.
+- Decision 2=A: `serve` refuses an Agent workspace that is not in the repository list, decided here (decision 4.2).
+- Decision 3=A: New run shows which listed repository each Agent node uses and writes `workspace` into the graph file
+  only after an explicit "Save to graph file". Decision 4=A: the renderer may see a listed repository's path as
+  display text only; no bridge call takes a path.
 
 This changes what a holder of the sidecar's bearer token can make the engine do: it can now start a process that
 writes files in a workspace. That is a trust-boundary change, so it needs an ADR (AGENTS.md).
@@ -66,25 +79,36 @@ Facts this decision rests on, each read in the code on 2026-12-03:
    the existing graph and input validation and before the run is created:
    1. the ADR-0058 rule, unchanged: a **set** variable named in any Agent node's `environment_refs` and missing from
       the sidecar's redaction set refuses the start with 422. The message lists the missing names, sorted, and no value;
-   2. every adapter that an Agent node names is registered (otherwise 422 with the `serve` remedy, decision 5);
-   3. `Detect` of each such adapter reports available. The probes run concurrently under the request's context, each
+   2. every Agent node's workspace is a registered repository (F2.13 decision 2=A). The node's `workspace` is
+      canonicalised as the Agent contract already does (`gitstate.CanonicalWorkspace`, bounded Git runner) and
+      must equal a root in the sidecar's registered set (ADR-0063). A node with `isolation: worktree` is also
+      admitted when its `workspace` is a linked worktree whose main working tree (from `git rev-parse
+      --git-common-dir`) is a registered root. The linked worktrees a run creates itself (ADR-0024) derive from
+      the admitted workspace and need no registration. Otherwise the start is refused with 422, reason code
+      `workspace_not_registered`, the sorted ids of the refused nodes and the remedy "add the folder in Settings,
+      Repositories, or choose a listed repository on New run". The response names nodes, not paths. A sidecar
+      with an empty set (for example `serve` started by hand, without the desktop) refuses every Agent graph this
+      way; Shell-only graphs and `agentplane run` are unaffected;
+   3. every adapter that an Agent node names is registered (otherwise 422 with the `serve` remedy, decision 5);
+   4. `Detect` of each such adapter reports available. The probes run concurrently under the request's context, each
       with its existing bound (10 s per probe). If one is not available, the start is refused with 422, the reason
       code and the adapter's remedy.
 
    A refused start writes no run directory, no event and no store record. A request cancelled during these checks
    creates no run. The result is not cached between requests: a binary can be replaced or removed between runs. The
-   executor's own `Detect` before each node stays as the second check. These checks are composed in
+   executor's own `Detect` before each node stays as the second check. The workspace check reads the registered set
+   once, at start: revoking a repository later does not stop a run that already started in it. These checks are composed in
    `cmd/agentplane`, as `run` composes ADR-0058; adapters and runtime are unchanged.
 5. **Remedy text.** The `serve` remedy for an adapter that is not registered becomes "the engine was started without
    --<id>-bin; in the desktop, choose the <display> CLI in Settings, Agents". The `run` remedies are unchanged.
 6. **Changing an adapter restarts the sidecar.** The desktop applies a changed binary, option or adapter environment
-   (ADR-0061) by starting a new sidecar with the new flags. A restart closes the old sidecar's stdin and so cancels
+   (ADR-0062) by starting a new sidecar with the new flags. A restart closes the old sidecar's stdin and so cancels
    its active runs (ADR-0019). The desktop therefore restarts at once only when no run is active. Otherwise it
    keeps the change as "applies after restart" and offers the restart once no run is active. A restart drops the
    in-memory grants (ADR-0021) and the capability report. The desktop opens its graphs again and checks capabilities
    again.
 7. **What a token holder can do.** After this ADR a holder of the token can start an Agent run with any registered
-   adapter, in the workspace its graph names, with the permissions of ADR-0051 to ADR-0057 (Codex: ADR-0010).
+   adapter, in a workspace its graph names that Electron main registered (decision 4.2), with the permissions of ADR-0051 to ADR-0057 (Codex: ADR-0010).
    Before this ADR, the same holder could already run any Shell command, so the token is the unit of authority. It
    cannot choose which executable runs, add an adapter or read an environment value. The renderer is narrowed only
    by Electron main's allowlists, which this ADR does not widen. A compromised renderer can rewrite a granted graph
@@ -141,6 +165,8 @@ Rejected: a stale "available" after the binary changed. The cost is bounded and 
   and events of `run`.
 - A broken or missing adapter refuses the start with a remedy instead of leaving a failed run.
 - The sidecar's adapter set is fixed for its life. No API route can change it.
+- A served Agent run writes only into a repository that the person added through main's folder dialog, or a linked
+  worktree of one. A rewritten graph that names another folder is refused before a run exists.
 
 ### Negative / trade-offs
 
@@ -169,7 +195,10 @@ Planned in F2.14 against a fake adapter CLI (no real provider):
   adapter; the production table without a configuration boundary.
 - A served Agent graph emits the same event types and `node_evidence` fields as `run` on the same graph.
 - 422 with sorted names and no value for the ADR-0058 rule; 422 with the remedy for an unregistered adapter and for
-  a failing `Detect`; no run directory or event after any refusal; a request cancelled during `Detect` creates no
+  a failing `Detect`; 422 `workspace_not_registered` with the sorted node ids and no path for an unregistered
+  workspace, for a revoked one, for a subfolder of a registered root and for an empty set, and admission of a
+  registered root and (with `isolation: worktree`) of its linked worktree; no run directory or event after any
+  refusal; a request cancelled during `Detect` creates no
   run.
 - Closing the sidecar's stdin ends a served Agent run's process tree within the bounded shutdown.
 - No route changes adapter configuration (route table test). `internal/archtest` stays green.

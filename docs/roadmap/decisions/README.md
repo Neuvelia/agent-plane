@@ -25,7 +25,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | #202 (plan step 9) | Template rules S3/S7 admit the Claude Code adapter; `fix-issue-claude` template | [ADR-0052](../../adr/0052-template-rules-admit-claude-code.md) (accepted 2026-11-29) |
 | Q17 (#184, #185, #189) | Requested permissions UI, JSON field selection, Shell isolation (specs only) | [ADR-0039](../../adr/0039-requested-permissions-in-desktop.md), [ADR-0040](../../adr/0040-json-field-selection-in-bindings.md), [ADR-0041](../../adr/0041-shell-node-workspace-isolation.md) (proposed) |
 | F2.5c | Desktop light theme, theme and language preferences, profile menu (widens the non-goals of F2.5a and F2.5b) | [ADR-0047](../../adr/0047-desktop-light-theme-and-profile-menu.md) (accepted 2026-11-27) |
-| #283 (F2.14) | `serve` executes Agent nodes with adapters configured at sidecar start; provider keys from the app's login environment, redacted | [ADR-0060](../../adr/0060-serve-executes-agent-nodes-with-start-configured-adapters.md), [ADR-0061](../../adr/0061-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03, D2=A, D3=A) |
+| #283 (F2.14) | `serve` executes Agent nodes with adapters configured at sidecar start; provider keys from the app's login environment, redacted | [ADR-0060](../../adr/0060-serve-executes-agent-nodes-with-start-configured-adapters.md), [ADR-0062](../../adr/0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03, D2=A, D3=A) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

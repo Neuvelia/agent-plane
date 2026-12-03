@@ -2882,17 +2882,21 @@ features:
         text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
         status: open
         evidence: []
+      - id: F2.14-AC9
+        text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; a registered root (or, with isolation: worktree, its linked worktree) passes (F2.13 decision 2=A, ADR-0060 decision 4.2)."
+        status: open
+        evidence: []
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
-      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0061)."
+      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."
       - "Windows execution (F3.4a)."
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
       - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
-    decisions: ["ADR-0060", "ADR-0061"]
+    decisions: ["ADR-0060", "ADR-0062"]
     divergences: []
     tasks: [283, 188]
-    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); izolacja per run czeka na decyzję #210."
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future

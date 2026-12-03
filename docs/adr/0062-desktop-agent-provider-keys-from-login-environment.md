@@ -1,4 +1,4 @@
-# ADR-0061 - Provider keys for desktop-started agent runs come from the login environment
+# ADR-0062 - Provider keys for desktop-started agent runs come from the login environment
 
 **Status:** accepted (owner, 2026-12-03, #283 D2=A)
 **Date:** 2026-12-03
