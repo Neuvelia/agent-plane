@@ -134,7 +134,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false }: { onPaneChan
             <h1>{t('settings.title')}</h1>
             <GeneralGroup {...groupProps('general')} />
             <RecordingGroup recording={recording} {...groupProps('recording')} />
-            <ExecutionGroup {...groupProps('execution')} />
+            <ExecutionGroup view={engine.view} {...groupProps('execution')} />
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
           </div>
         )}

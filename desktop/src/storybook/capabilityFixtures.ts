@@ -25,3 +25,6 @@ export const windows = withRows(
 )
 export const detectionError = withRows(linux, { git: { status: 'error', version: '', reason: 'probe_timeout' }, codex: { status: 'error', reason: 'probe_failed' } })
 export const shellMissing = withRows(linux, { shell: { status: 'missing', version: '' } })
+
+/** A report whose engine states its max concurrency (ADR-0064). */
+export const withMaxConcurrency = withRows(linux, {}, { max_concurrency: { default: 4, limit: 4 } })

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
-import { allAvailable, codexFoundOnPath, codexUnsupportedVersion, detectionError, linux } from '../storybook/capabilityFixtures'
+import { allAvailable, codexFoundOnPath, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
 
 // F2.5f Settings. Preferences come from the in-memory bridge; the capability
@@ -65,6 +65,8 @@ export const RecordingDetailsOpen: S = story({}, async ({ canvasElement }: Ctx) 
   ;(await until<HTMLElement>(canvasElement, '.st-more summary')).click()
   await until(canvasElement, '.st-more[open]')
 })
+/** The engine reports its max concurrency: Execution shows it (read only). */
+export const ExecutionEngineConcurrency: S = story({ capabilities: { report: withMaxConcurrency } }, open('execution', '[data-testid="settings-concurrency"]'))
 export const JumpToEngine: S = story({}, open('engine', '[data-testid="settings-nav-engine"][aria-current="true"]'))
 export const EngineChecking: S = story({ capabilities: { getHangs: true } })
 export const EngineDisconnected: S = story({ unreachable: true })

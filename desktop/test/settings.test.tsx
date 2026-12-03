@@ -10,7 +10,7 @@ import { SECTIONS, Settings } from '../src/settings'
 import { AboutPane, diagnosticsText } from '../src/settings/about'
 import { translate } from '../src/i18n'
 import { AgentsPane, agentRows } from '../src/settings/agents'
-import { EngineGroup } from '../src/settings/groups'
+import { EngineGroup, ExecutionGroup } from '../src/settings/groups'
 import { draftAfterToggle, namesDirty, noticeOf, sessionKey } from '../src/settings/recording'
 import type { CapabilityView } from '../src/welcome'
 
@@ -203,5 +203,16 @@ describe('Settings screen-reader announcements (#239)', () => {
   it('has the check-all sentence in EN and PL', () => {
     expect(translate('en', 'settings.agents.checkAll')).toContain('Check again')
     expect(translate('pl', 'settings.agents.checkAll')).toContain('Sprawdź ponownie')
+  })
+})
+
+describe('Execution shows the engine max concurrency [#209]', () => {
+  const stepperValue = (view: CapabilityView) => />(\d+)<\/span>/.exec(/data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} ring={null} onRingEnd={noop} />))?.[0] ?? '')?.[1]
+  const loaded = (m: unknown): CapabilityView => ({ state: 'loaded', refreshing: false, report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
+  it('uses the engine default when the report has it', () => {
+    expect(stepperValue(loaded({ default: 5, limit: 8 }))).toBe('5')
+  })
+  it('falls back to the serve default when unknown or invalid', () => {
+    for (const v of [{ state: 'loading' }, { state: 'disconnected' }, { state: 'failed', status: 500 }, loaded(undefined), loaded({ default: 0, limit: 8 }), loaded({ default: '5', limit: 8 })] as CapabilityView[]) expect(stepperValue(v)).toBe('2')
   })
 })

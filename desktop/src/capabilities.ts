@@ -14,7 +14,8 @@ export interface CapabilityTool {
 export interface CapabilityReport {
   version: number
   checked_at: string
-  engine: { version: string; os: string; arch: string }
+  /** `max_concurrency` is additive in report version 1 (ADR-0064); a missing field means unknown. Read it through `engineMaxConcurrency`. */
+  engine: { version: string; os: string; arch: string; max_concurrency?: { default: number; limit: number } }
   tools: CapabilityTool[]
 }
 
@@ -139,6 +140,20 @@ export function rowText(t: CapabilityTool): RowText {
 export function reasonKey(reason: string): MessageKey | undefined {
   const k = `cap.reason.${reason}`
   return has(k) ? k : undefined
+}
+
+const positiveInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0
+
+/**
+ * The engine's max concurrency (ADR-0064) when the report carries a usable one.
+ * Anything but two positive integers is "unknown" (`null`): a bad value never
+ * fails the report or throws.
+ */
+export function engineMaxConcurrency(report: CapabilityReport | null | undefined): { default: number; limit: number } | null {
+  const m: unknown = report?.engine?.max_concurrency
+  if (!m || typeof m !== 'object') return null
+  const { default: d, limit } = m as Record<string, unknown>
+  return positiveInt(d) && positiveInt(limit) ? { default: d, limit } : null
 }
 
 /** The report row for a tool id; `undefined` means the report does not list it (or there is no report). */
