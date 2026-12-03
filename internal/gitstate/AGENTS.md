@@ -13,6 +13,7 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 | Workspace root and HEAD checks | `snapshot.go`: `git`, `CanonicalWorkspace` |
 | Index/working-file snapshots, ignored inventory and path confinement | `snapshot.go`: `snapshotAfter`, `ignoredInventory`, `ConfinedPath` |
 | Runtime-owned scope baseline including ignored files | `snapshot.go`: `Capture`, `Changed` |
+| Read-only working-tree counts (modified, untracked) for the validate preflight (ADR-0063) | `count.go`: `CountWorkingTree`, `CountError` |
 | Git control locations (Git dirs, config-named hooks, exclude/attribute/include files and program paths) for the Git guard | `control.go`: `GitControlPaths` |
 | Git control-file guard shared by every adapter whose agent can write files (ADR-0051 §4): fingerprints before and after a run | `guard.go`: `Guard`, `NewGuard`, `GuardError`; `guardprint.go`: what is hashed and skipped |
 | Adapter metadata snapshot excluding ignored contents | `snapshot.go`: `SnapshotNow`, `SnapshotAfter`, `IgnoredInventory`, `ChangedSnapshots` |
