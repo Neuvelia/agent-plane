@@ -21,14 +21,14 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
-| Shared controls, design and language | `ui/`, `design/`, `i18n/` |
-| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; capability report via `settings/useEngineReport.ts`) |
+| Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and language | `ui/`, `design/`, `i18n/` |
+| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; capability report via `settings/useEngineReport.ts`, also used by Welcome) |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
 | Local profile name (F2.5h): the `agentplane.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |
 | Recorded run values and "Show values from run" (F2.3 E5b.1) | `values.ts`, `valuePicker.ts`, `useRunValues.ts`, `ValuePickerView.tsx` |
 | Edge inspector: states, safe value text, Copy, session recording hint (F2.3 E5b.2) | `editor/edgeValue.ts`, `editor/EdgeInspector.tsx`, `editor/EdgeValueBox.tsx`, `editor/valueText.ts`, `useSessionRecording.ts` |
-| Welcome screen as four-step setup (F2.11, ADR-0048): screen and capability hook, pure step/card/verdict/timing rules, check step, step panels, icons, Create outcome, styles | `welcome.tsx`, `setup.ts`, `setupCheck.tsx`, `setupSteps.tsx`, `setupIcons.tsx`, `setupCreate.ts`, `setup.css`; capability report and first-run flag in `capabilities.ts` |
+| Welcome screen as four-step setup (F2.11, ADR-0048): screen and capability hook, pure step/card/verdict/timing rules, check step, step panels, icons, Create outcome, styles | `welcome.tsx`, `setup.ts`, `setupCheck.tsx`, `setupSteps.tsx`, `setupIcons.tsx`, `setupCreate.ts`, `setup.css`; capability report, the shared `CapabilityView` type, the one row-tone mapping `rowTone` (Welcome and Settings, #220) and first-run flag in `capabilities.ts` |
 | New graph picker, bundled templates, draft and notices (F2.12) | `editor/TemplatePicker.tsx`, `templates.ts` |
 | Command palette and global shortcuts, one listener for every app chord (F2.5d) | `palette.ts` (pure model), `ui/CommandPalette.tsx`, `useShortcuts.ts`, wiring in `App.tsx` |
 | Story fixtures and bridge substitute | `screens.stories.tsx`, `storybook/bridge.tsx`, `storybook/fixtures.ts` |
@@ -91,12 +91,12 @@ as implemented merely because the full spec describes it.
   schema-10 `value_recorded` streams leave run views unchanged:
   `desktop/test/schema10.test.ts`.
 - Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
-  Settings sections, Soon rows, save notices, Agents order and diagnostics (F2.5f):
+  Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
   `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`.
 - Run overview selectors and views (F2.6: waits, critical path, outcome, node filters, timeline segments): `desktop/test/overview.test.ts`, `desktop/test/overview.test.tsx`.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.
-- Welcome screen, capability text and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
+- Welcome screen, capability text, the shared row tone and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
 - Template picker, draft (only the `id` line changes), notices and EN/PL keys: `desktop/test/templates.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
 - Attempt compare model and view: `desktop/test/compare.test.tsx`.
 - Node detail (F2.7: facts, check scope, files and diff summary, activity and its bounds, attempt input, log cut marker, replay equality): `desktop/test/node-detail.test.tsx` (jsdom), `desktop/test/node-detail-model.test.ts`; fixture `test/fixtures/agent-progress.json` is recorded by `internal/runtime/desktop_progress_fixture_test.go`.
