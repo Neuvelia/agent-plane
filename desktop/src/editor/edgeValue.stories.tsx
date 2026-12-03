@@ -77,12 +77,14 @@ async function pick(root: Element, edge: Edge) {
 
 /** Opens the demo graph, selects an edge and waits for the state the inspector should reach. */
 const story = (runs: BridgeRun[], edge: Edge, state: string, more?: (root: Element) => Promise<void>, recording?: boolean): S => ({
-  parameters: { bridge: { runs, graph, recording: recording ? { enabled: true, redactEnv: [], active: true, missing: [] } : undefined } },
+  parameters: { bleed: true, bridge: { runs, graph, recording: recording ? { enabled: true, redactEnv: [], active: true, missing: [] } : undefined } },
   render: () => <Harness />,
   play: async ({ canvasElement }) => {
     await pick(canvasElement, edge)
     await until(canvasElement, `[data-testid="edge-value-state"][data-state="${state}"]`)
     await more?.(canvasElement)
+    // The inspector sits below the canvas; bring the state this story is about into view.
+    canvasElement.querySelector('[data-testid="edge-inspector"]')?.scrollIntoView({ block: 'start' })
     await wait(150)
   },
 })

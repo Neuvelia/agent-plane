@@ -15,6 +15,8 @@ export interface BridgeRun {
   ending: StreamEnding
   /** The run is listed but cannot be read (GET /runs/{id} answers 404), as for a run the store lost. */
   unreadable?: boolean
+  /** Recorded events the engine appends after a decision on this run (approval_decided onward); delivered to live subscribers. */
+  afterDecision?: ApEvent[]
 }
 
 /** What the graph document API answers in a story (ADR-0021). Responses are recorded from the real API. */
@@ -42,6 +44,8 @@ export interface BridgeData {
   graph?: GraphStory
   runs: BridgeRun[]
   approvals?: PendingApproval[]
+  /** After the first answer to GET /approvals, the list becomes this one (a new approval arriving). */
+  laterApprovals?: PendingApproval[]
   validate?: { status: string; diagnostics: unknown[] }
   /** File name the "Choose…" dialog picks on New run (answered as a grant). */
   pickedGraph?: string | null
@@ -53,13 +57,37 @@ export interface BridgeData {
   decisionFailure?: { status: number; message: string }
   /** The "Record run values" preference and engine session. Default: off. */
   recording?: RecordingSettings
+  /** Reading the recording preference fails as when the main process cannot answer. */
+  recordingLoadFails?: boolean
   /** Saving the recording preference fails as when user data cannot be written. */
   recordingSaveFails?: boolean
+  /** Saving the recording preference rejects, as when the main process does not answer. */
+  recordingSaveThrows?: boolean
   /** F2.11 capability routes: the report both routes answer, an HTTP failure, or a check that never answers. */
   capabilities?: { report?: unknown; status?: number; checkHangs?: boolean; getHangs?: boolean }
 }
 
-export function createBridge(data: BridgeData): Window['agentplane'] {
+export function createBridge(input: BridgeData): Window['agentplane'] {
+  // A decision or a saved setting changes this copy, never the story's own parameters, so a story
+  // looks the same each time it is rendered. Functions in `graph` are shared, data is copied.
+  const data: BridgeData = {
+    ...input,
+    runs: input.runs.map((r) => ({ ...r, events: [...r.events] })),
+    approvals: input.approvals && [...input.approvals],
+    recording: input.recording && structuredClone(input.recording),
+  }
+  let approvalReads = 0
+  // Live subscribers per run, so a decision can append the recorded events that follow it.
+  const listeners = new Map<string, Set<(e: ApEvent) => void>>()
+  const decided = (runId: string, nodeRunId: string) => {
+    data.approvals = (data.approvals ?? []).filter((a) => a.node_run_id !== nodeRunId)
+    const r = data.runs.find((x) => x.summary.run_id === runId)
+    if (!r?.afterDecision) return
+    const events = r.afterDecision
+    r.events = [...r.events, ...events]
+    r.afterDecision = undefined
+    queueMicrotask(() => listeners.get(runId)?.forEach((on) => events.forEach(on)))
+  }
   const respond = <T,>(status: number, body: T): ApiResponse<T> => ({ status, body })
   return {
     appVersion: '0.0.0-story',
@@ -104,24 +132,39 @@ export function createBridge(data: BridgeData): Window['agentplane'] {
         const r = data.runs.find((x) => x.summary.run_id === decodeURIComponent(run[1]!))
         return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph }) : respond(404, null)) as ApiResponse<T>
       }
-      if (method === 'GET' && path === '/approvals') return respond(200, { approvals: data.approvals ?? [] }) as ApiResponse<T>
+      if (method === 'GET' && path === '/approvals') {
+        approvalReads += 1
+        if (approvalReads > 1 && data.laterApprovals) {
+          data.approvals = data.laterApprovals
+          data.laterApprovals = undefined
+        }
+        return respond(200, { approvals: data.approvals ?? [] }) as ApiResponse<T>
+      }
       if (method === 'POST' && path === '/graphs/validate') return respond(200, data.validate ?? { status: 'valid', diagnostics: [] }) as ApiResponse<T>
       if (method === 'POST' && path === '/runs') return respond(202, { run_id: data.runs[0]?.summary.run_id ?? 'story' }) as ApiResponse<T>
       if (method === 'POST' && path.startsWith('/runs/') && data.decisionFailure) return respond(data.decisionFailure.status, { error: { message: data.decisionFailure.message } }) as ApiResponse<T>
+      const decision = /^\/runs\/([^/]+)\/decisions\/([^/]+)$/.exec(path)
+      if (method === 'POST' && decision) {
+        decided(decodeURIComponent(decision[1]!), decodeURIComponent(decision[2]!))
+        return respond(200, {}) as ApiResponse<T>
+      }
       if (method === 'POST' && path.startsWith('/runs/')) return respond(200, {}) as ApiResponse<T>
       return respond(404, null) as ApiResponse<T>
     },
     subscribe: (runId, onEvent, onEnd) => {
       let alive = true
       const r = data.runs.find((x) => x.summary.run_id === runId)
+      const live = (e: ApEvent) => alive && onEvent(e)
       queueMicrotask(() => {
         if (!alive || !r) return
         for (const e of r.events) onEvent(e)
         if (r.ending === 'end') onEnd('end')
         else if (r.ending === 'lost') onEnd('eof')
+        else listeners.set(runId, (listeners.get(runId) ?? new Set()).add(live))
       })
       return () => {
         alive = false
+        listeners.get(runId)?.delete(live)
       }
     },
     openGraph: async () => {
@@ -135,8 +178,12 @@ export function createBridge(data: BridgeData): Window['agentplane'] {
     openRecentGraph: async () => (data.graph?.opened ? { ok: true, grant: 'story-grant', label: data.graph.opened.label, exists: true } : { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }),
     touchRecent: async () => true,
     closeGraph: async () => true,
-    recordingSettings: async () => structuredClone(data.recording ?? { enabled: false, redactEnv: [], active: false, missing: [] }),
+    recordingSettings: async () => {
+      if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
+      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], active: false, missing: [] })
+    },
     setRecordingSettings: async (s) => {
+      if (data.recordingSaveThrows) throw new Error('the main process did not answer')
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }
       const bad = s.redactEnv.find((n) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n))
       if (bad !== undefined) return { ok: false, code: 'invalid', name: bad }

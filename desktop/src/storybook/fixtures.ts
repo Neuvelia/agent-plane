@@ -12,6 +12,8 @@ import standaloneGateYaml from '../../test/fixtures/standalone-gate-red.yaml?raw
 // Recorded from the engine runtime with the test fake Agent adapter (see the YAML header).
 import agentScope from '../../test/fixtures/agent-scope-retry.json'
 import agentScopeYaml from '../../test/fixtures/agent-scope-retry.yaml?raw'
+import agentProgressEvents from '../../test/fixtures/agent-progress.json'
+import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
 import type { ApEvent, GraphSummary, PendingApproval, RunSummary } from '../types'
 
@@ -24,6 +26,18 @@ export { standaloneGateYaml }
 export const agentScopeRetry = agentScope as unknown as ApEvent[]
 export const agentScopeGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }], edges: [] }
 export { agentScopeYaml }
+export const agentProgress = agentProgressEvents as unknown as ApEvent[]
+export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
+export { agentProgressYaml }
+// The engine emits progress_omitted only past its 4 MiB / 4096-item retention
+// bound (internal/app/trace); the same recording with that marker, in the
+// engine's payload shape, placed before run_finished as the collector does.
+const progressEnd = agentProgress[agentProgress.length - 1]!
+export const agentProgressOmitted: ApEvent[] = [
+  ...agentProgress.slice(0, -1),
+  { ...progressEnd, type: 'progress_omitted', payload: { retained_events: 12, retained_bytes: 4096, live_events: 3, live_bytes: 512, live_stopped: false } },
+  { ...progressEnd, sequence: progressEnd.sequence + 1 },
+]
 // The same run with attempt 2's check replaced by the payload the engine emits in
 // warn mode when Git inspection fails (internal/gate/changed_files.go
 // indeterminateChangedFiles): green, but the scope was not determined.
@@ -100,4 +114,9 @@ export function approvalsOf(events: ApEvent[]): PendingApproval[] {
   return pendingApprovals(run).flatMap((n) =>
     n.approval && n.nodeRunId && run.runId ? [{ run_id: run.runId, node_id: n.id, node_run_id: n.nodeRunId, prompt: n.approval.prompt, context: n.approval.context }] : [],
   )
+}
+
+/** The same recorded stream under another run ID, so one story can list two runs of the same recording. */
+export function asRun(events: ApEvent[], runId: string): ApEvent[] {
+  return events.map((e) => ({ ...e, run_id: runId }))
 }

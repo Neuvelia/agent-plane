@@ -1,0 +1,32 @@
+# Minimal Gemini CLI Agent node (F1.2c). NOT RUN against a real CLI: the protocol is an
+# unconfirmed assumption (docs/validation/F1.2c-gemini-cli-spike.md).
+# Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
+# repository root, then run
+#   agentplane run FILE --adapter gemini --gemini-bin /absolute/path/to/gemini \
+#     --redact-env GEMINI_API_KEY
+# Authentication is GEMINI_API_KEY, named in environment_refs (ADR-0054 D3). When it is set,
+# run refuses to start unless --redact-env names it (ADR-0058). Browser sign-in (Google account or Antigravity) does
+# not work: the adapter runs with a private HOME.
+# HOME is reserved by the adapter (a private HOME is always supplied) and must not be listed.
+# Shell and MCP are off in v1; only file tools are allowed. A workspace that holds
+# .gemini/settings.json, .gemini/extensions, .gemini/commands, .gemini/policies, .gemini/.env or a
+# .env file fails with gemini_workspace_config.
+schema_version: 0
+id: gemini-cli-agent-example
+inputs: {}
+nodes:
+  edit:
+    type: agent
+    config:
+      adapter: gemini
+      workspace: "__WORKSPACE__"
+      environment_refs: [GEMINI_API_KEY]
+      allowed_paths: [hello.txt]
+      task: >-
+        Write exactly after followed by one newline to hello.txt. Do not modify
+        other files. Finish with the JSON result object.
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+edges: []
+outputs: {}

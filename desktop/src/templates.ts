@@ -2,6 +2,7 @@ import agentScopedApproval from '../../.agents/templates/agent-scoped-approval.y
 import codeReview from '../../.agents/templates/code-review.yaml?raw'
 import dependencyUpdate from '../../.agents/templates/dependency-update.yaml?raw'
 import fixIssue from '../../.agents/templates/fix-issue.yaml?raw'
+import fixIssueClaude from '../../.agents/templates/fix-issue-claude.yaml?raw'
 import humanApproval from '../../.agents/templates/human-approval.yaml?raw'
 import index from '../../.agents/templates/index.json'
 import modifyTestApprove from '../../.agents/templates/modify-test-approve.yaml?raw'
@@ -23,8 +24,10 @@ export interface TemplateEntry {
   platforms: string[]
   /** Number of values the person must fill (the index's placeholders). */
   placeholders: number
-  /** Node types shown in the picker. test/templates.test.tsx checks them against the files. */
+  /** Distinct node types, shown in the picker. */
   nodeTypes: string[]
+  /** Every node's type in file order, drawn as the setup card's path. */
+  flow: string[]
 }
 
 const TEXT: Record<string, string> = {
@@ -37,21 +40,24 @@ const TEXT: Record<string, string> = {
   'code-review': codeReview,
   'dependency-update': dependencyUpdate,
   'repo-audit': repoAudit,
+  'fix-issue-claude': fixIssueClaude,
 }
-const NODE_TYPES: Record<string, string[]> = {
-  'parallel-shell': ['shell'],
+// Node types in file order (test/templates.test.tsx checks them against the files).
+const FLOW: Record<string, string[]> = {
+  'parallel-shell': ['shell', 'shell', 'shell'],
   'shell-check-loop': ['shell'],
-  'human-approval': ['shell', 'human'],
-  'modify-test-approve': ['shell', 'human'],
-  'agent-scoped-approval': ['human', 'agent', 'shell'],
-  'fix-issue': ['human', 'agent', 'shell'],
-  'code-review': ['human', 'agent', 'shell'],
-  'dependency-update': ['human', 'agent', 'shell'],
-  'repo-audit': ['human', 'agent', 'shell'],
+  'human-approval': ['shell', 'human', 'shell'],
+  'modify-test-approve': ['shell', 'shell', 'human', 'shell'],
+  'agent-scoped-approval': ['human', 'agent', 'human', 'shell'],
+  'fix-issue': ['human', 'agent', 'human', 'shell'],
+  'code-review': ['human', 'agent', 'human', 'shell'],
+  'dependency-update': ['human', 'agent', 'human', 'shell'],
+  'repo-audit': ['human', 'agent', 'human', 'shell'],
+  'fix-issue-claude': ['human', 'agent', 'human', 'shell'],
 }
 
 /** Picker order (F2.12 requirement 7); `parallel-shell` is the suggested first graph. */
-export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit'] as const
+export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'] as const
 export type TemplateId = (typeof TEMPLATE_ORDER)[number]
 export const SUGGESTED: TemplateId = 'parallel-shell'
 
@@ -59,7 +65,7 @@ type IndexEntry = { id: string; requires: string[]; platforms: string[]; placeho
 export const TEMPLATES: TemplateEntry[] = TEMPLATE_ORDER.flatMap((id) => {
   const e = (index.templates as IndexEntry[]).find((t) => t.id === id)
   const text = TEXT[id]
-  return e && text !== undefined ? [{ id, text, requires: [...e.requires], platforms: [...e.platforms], placeholders: e.placeholders.length, nodeTypes: NODE_TYPES[id] ?? [] }] : []
+  return e && text !== undefined ? [{ id, text, requires: [...e.requires], platforms: [...e.platforms], placeholders: e.placeholders.length, nodeTypes: [...new Set(FLOW[id] ?? [])], flow: [...(FLOW[id] ?? [])] }] : []
 })
 
 /**
@@ -77,6 +83,10 @@ export function templateDraft(t: Pick<TemplateEntry, 'id' | 'text'>, label: stri
   return lines.join('\n')
 }
 
+// Agent adapters that run only through `agentplane run` in this version (F2.14
+// moves them into the desktop); a template requiring one gets the cliOnly notice.
+const CLI_ONLY_AGENTS = new Set(['codex', 'claude'])
+
 export type Notice = { kind: 'platform' } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'cliOnly' }
 
 /** Notices for a template from the capability report (null when none is available). They inform; nothing is disabled. */
@@ -85,7 +95,7 @@ export function noticesFor(t: TemplateEntry, report: CapabilityReport | null): N
   if (report && !t.platforms.includes(report.engine.os)) out.push({ kind: 'platform' })
   for (const id of t.requires) {
     out.push({ kind: 'requires', id, tool: statusOf(report, id), checked: report !== null })
-    if (id === 'codex') out.push({ kind: 'cliOnly' })
+    if (CLI_ONLY_AGENTS.has(id)) out.push({ kind: 'cliOnly' })
   }
   return out
 }

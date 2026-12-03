@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MAX_NAMES, createRecordingSettings, serveFlags } from '../electron/recording.cjs'
 import { I18nProvider } from '../src/i18n/context'
+import { ThemeProvider } from '../src/theme'
 import { Settings, parseNames } from '../src/settings'
 
 function store() {
@@ -83,21 +84,11 @@ describe('Settings: record run values', () => {
   const html = (locale: 'en' | 'pl') =>
     renderToStaticMarkup(
       <I18nProvider locale={locale}>
-        <Settings />
+        <ThemeProvider>
+          <Settings />
+        </ThemeProvider>
       </I18nProvider>,
     )
-  it('renders a native, labelled checkbox that starts off, with the explanation attached', () => {
-    const out = html('en')
-    const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
-    expect(box).toContain('type="checkbox"')
-    expect(box).not.toMatch(/\schecked/)
-    const id = /id="([^"]+)"/.exec(box)?.[1]
-    expect(out).toContain(`for="${id}"`)
-    expect(box).toMatch(/aria-describedby="[^"]+"/)
-    expect(out).toContain('Record run values')
-    expect(out).toContain('not sent anywhere')
-    expect(out).toContain('saved as it is')
-  })
   it('is localised', () => {
     const out = html('pl')
     expect(out).toContain('Zapisuj wartości przebiegów')

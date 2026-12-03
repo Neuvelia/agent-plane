@@ -2,6 +2,9 @@
 
 **Status:** accepted (macOS native verification pending, #24)
 **Date:** 2026-11-16
+**Amended by:** [ADR-0060](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (2026-12-03): decision 4
+no longer holds as "detection only"; `serve --<id>-bin` also registers the adapter for execution. The report is
+unchanged.
 
 ## Context
 

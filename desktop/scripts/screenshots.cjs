@@ -11,16 +11,16 @@ const root = path.resolve(__dirname, '..', 'storybook-static')
 const out = path.resolve(process.argv[2] ?? path.join(__dirname, '..', '..', 'docs', 'validation', 'F2.5a-screenshots'))
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' }
 const SHOTS = {
-  'dashboard': 'screens--full-app-shell',
-  'dashboard-needs-attention': 'screens--dashboard-needs-attention',
+  'inbox': 'screens--full-app-shell',
+  'inbox-needs-attention': 'screens--inbox-needs-attention',
   'inspector-running': 'screens--inspector-running',
   'inspector-waiting-for-human': 'screens--inspector-waiting-for-human',
   'inspector-failed-after-retries': 'screens--inspector-failed-after-retries',
   'inspector-connection-lost': 'screens--inspector-connection-lost',
   'approvals': 'screens--approvals-one-pending',
-  'new-run-ready': 'screens--new-run-ready',
-  'new-run-blocked': 'screens--new-run-blocked',
-  'settings': 'screens--settings-language',
+  'new-run-ready': 'screens-new-run--agent-graph-ready',
+  'new-run-blocked': 'screens-new-run--blocked',
+  'settings': 'screens-settings--language',
   'engine-down': 'screens--full-app-shell-engine-down',
 }
 

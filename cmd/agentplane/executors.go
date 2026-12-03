@@ -23,34 +23,6 @@ func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string) 
 	return shell.Executor{}
 }
 
-// cliAgentRemedy is the remedy `run` gives for an unavailable adapter: the
-// flags that register it. Only the Codex adapter has such flags.
-func cliAgentRemedy(id agent.AdapterID) string {
-	if id != "codex" {
-		return ""
-	}
-	return "run with --adapter codex --codex-bin ABSOLUTE_PATH of the installed Codex CLI"
-}
-
-// registeredCodexRemedy is the remedy `run` gives once --adapter codex has
-// registered the adapter: repeating the flags the user already passed would
-// not help, so it points at the binary they named instead.
-func registeredCodexRemedy(id agent.AdapterID) string {
-	if id != "codex" {
-		return ""
-	}
-	return "check that the Codex CLI named by --codex-bin is installed and runs"
-}
-
-// serveAgentRemedy is the remedy `serve` (the desktop engine) gives: it runs no
-// Agent adapter, so an Agent node runs from the CLI.
-func serveAgentRemedy(id agent.AdapterID) string {
-	if id != "codex" {
-		return "the desktop engine runs no Agent adapter"
-	}
-	return "the desktop engine runs no Agent adapter; run this graph with `agentplane run --adapter codex --codex-bin ABSOLUTE_PATH`"
-}
-
 // needsNodeExecutor reports whether the graph needs the composed executor: a
 // node that is not Shell, a loop, or a node that is assigned secrets. Only the
 // composed executor hands runtime-owned values (a granted secret_env) to Shell.
