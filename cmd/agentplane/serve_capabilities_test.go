@@ -69,3 +69,30 @@ func TestServeExposesTheCapabilityReport(t *testing.T) {
 		t.Fatalf("POST /capabilities/check: %d", status)
 	}
 }
+
+// engine.max_concurrency carries the serve flag as both default and limit
+// (ADR-0064); a caller without the flag reports none.
+func TestServeCapabilityReportCarriesMaxConcurrency(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args []string
+		want int
+	}{"default": {nil, 2}, "set": {[]string{"--max-concurrency", "4"}, 4}} {
+		t.Run(name, func(t *testing.T) {
+			s := startServe(t, tc.args...)
+			status, body := s.call(t, "GET", "/capabilities", "")
+			if status != http.StatusOK {
+				t.Fatalf("GET /capabilities: %d %s", status, body)
+			}
+			var r capability.Report
+			if err := json.Unmarshal([]byte(body), &r); err != nil || r.Engine.MaxConcurrency == nil || *r.Engine.MaxConcurrency != (capability.MaxConcurrency{Default: tc.want, Limit: tc.want}) {
+				t.Fatalf("engine %s (%v)", body, err)
+			}
+		})
+	}
+	if r := capabilityDetector(nil, installedAdapters()).Detect(context.Background()); r.Engine.MaxConcurrency != nil {
+		t.Fatalf("a caller without the flag reports %+v", r.Engine.MaxConcurrency)
+	}
+	if r := serveCapabilityDetector(nil, installedAdapters(), 3).Detect(context.Background()); r.Engine.MaxConcurrency == nil || r.Engine.MaxConcurrency.Limit != 3 {
+		t.Fatalf("composed detector %+v", r.Engine)
+	}
+}

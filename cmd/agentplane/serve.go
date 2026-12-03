@@ -89,7 +89,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
 		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
-		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
+		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(bins, adapters, *concurrency).Detect},
 	}
 	if onServe != nil {
 		onServe(server)
@@ -253,6 +253,15 @@ func (b adapterBins) validate(table adapterTable) error {
 // the --<id>-bin flags (ADR-0025).
 func capabilityDetector(bins adapterBins, table adapterTable) capability.Detector {
 	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs}
+}
+
+// serveCapabilityDetector is the detector `serve` uses: the composition above
+// plus the engine's per-run concurrency, which equals --max-concurrency
+// (ADR-0064). Other callers have no such flag and report none.
+func serveCapabilityDetector(bins adapterBins, table adapterTable, maxConcurrency int) capability.Detector {
+	d := capabilityDetector(bins, table)
+	d.MaxConcurrency = maxConcurrency
+	return d
 }
 
 // onServe lets tests reach the running server (for example its Hub) without

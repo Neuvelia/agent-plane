@@ -218,3 +218,28 @@ func waitForJoiners(t *testing.T, svc *capability.Service, n int) {
 		goruntime.Gosched()
 	}
 }
+
+// engine.max_concurrency is additive within report version 1 and omitted, never
+// zero, when the composition has no value (ADR-0064).
+func TestCapabilitiesEngineMaxConcurrencyShape(t *testing.T) {
+	s, ts := newServer(t, nil)
+	report := fixedReport(1)
+	s.Capabilities = &capability.Service{Detect: func(context.Context) capability.Report { return report }}
+	_, body := do(t, ts, "GET", "/capabilities", "", true)
+	var raw struct {
+		Version int `json:"version"`
+		Engine  map[string]json.RawMessage
+	}
+	if err := json.Unmarshal([]byte(body), &raw); err != nil || raw.Version != 1 {
+		t.Fatalf("report %s (%v)", body, err)
+	}
+	if _, ok := raw.Engine["max_concurrency"]; ok {
+		t.Fatalf("absent value is serialized: %s", body)
+	}
+	report.Engine.MaxConcurrency = &capability.MaxConcurrency{Default: 2, Limit: 2}
+	s.Capabilities = &capability.Service{Detect: func(context.Context) capability.Report { return report }}
+	_, body = do(t, ts, "GET", "/capabilities", "", true)
+	if err := json.Unmarshal([]byte(body), &raw); err != nil || string(raw.Engine["max_concurrency"]) != `{"default":2,"limit":2}` {
+		t.Fatalf("report %s (%v)", body, err)
+	}
+}
