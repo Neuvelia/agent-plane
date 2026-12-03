@@ -165,6 +165,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
+	// Rows are identical except the policy; flags registered on the first table stay valid.
 	adapters = adaptersFor(configBoundary(ctx), term.policy())
 	adapterChoice.table = adapters
 	if _, err := isolation.policy(); err != nil {

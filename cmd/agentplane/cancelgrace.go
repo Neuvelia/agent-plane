@@ -16,7 +16,7 @@ const maxCancelGrace = 10 * time.Minute
 // cancelGraceFlag registers --cancel-grace on fs; the default is proctree's
 // (5 s, F3.4 Q2).
 func cancelGraceFlag(fs *flag.FlagSet) *time.Duration {
-	return fs.Duration("cancel-grace", proctree.DefaultGrace, "time a stopped process tree gets to exit after SIGTERM before it is killed (for example 5s)")
+	return fs.Duration("cancel-grace", proctree.DefaultGrace, "time a cancelled process tree gets to exit on its own before it is killed (Unix; for example 5s)")
 }
 
 // validateCancelGrace rejects a non-positive or absurd grace.

@@ -53,6 +53,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if err != nil {
 		return usageError("serve", err, false, stdout, stderr)
 	}
+	// Rows are identical except the policy; flags registered on the first table stay valid.
 	adapters = adaptersFor("", term.policy())
 	if err := bins.validate(adapters); err != nil {
 		return usageError("serve", err, false, stdout, stderr)

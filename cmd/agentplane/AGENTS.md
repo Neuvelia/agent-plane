@@ -44,7 +44,7 @@ graph semantics, scheduler transitions or event schemas.
   rest of the grace) and restores default signal handling so the third ends the
   process. `run` and `serve` take `--cancel-grace` (default 5s, at most 10m)
   and hand one `proctree.Policy` to every Shell, Gate and adapter row
-  (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s.
+  (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s. On Windows the grace has no effect until F3.4a (immediate kill).
   `serve` cancels its runs with the `interrupt` cause when it stops, never a
   bare cancel.
   `--json` emits one final `cli_schema_version: 1` document; it cannot be
