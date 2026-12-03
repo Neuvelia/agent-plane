@@ -1,11 +1,11 @@
 import { useId } from 'react'
+import type { CapabilityView } from '../capabilities'
 import { LOCALES } from '../i18n'
 import { useI18n, type LocaleChoice } from '../i18n/context'
 import { useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
-import { Button } from '../ui/primitives'
-import type { CapabilityView } from '../welcome'
-import { Group, Row, Segmented, Stepper } from './parts'
+import { Button, SegmentedControl } from '../ui/primitives'
+import { Group, Row, Stepper } from './parts'
 
 const NAME: Record<(typeof LOCALES)[number], string> = { en: 'English', pl: 'Polski' }
 
@@ -32,10 +32,10 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
     <Group id="general" title={t('settings.nav.general')} description={t('settings.general.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-application">
       <ProfileNameRow />
       <Row title={t('settings.language')} hint={t('settings.languageHint')}>
-        <Segmented label={t('settings.language')} value={languageChoice} options={languages} onChange={setLanguageChoice} />
+        <SegmentedControl label={t('settings.language')} value={languageChoice} segments={languages} onChange={setLanguageChoice} />
       </Row>
       <Row title={t('settings.appearance')} hint={t('settings.appearanceHint')}>
-        <Segmented label={t('settings.appearance')} value={themeChoice} options={themes} onChange={setThemeChoice} />
+        <SegmentedControl label={t('settings.appearance')} value={themeChoice} segments={themes} onChange={setThemeChoice} />
       </Row>
       {/* No folder preference exists and the renderer never sees paths. */}
       <Row title={t('settings.graphFolder')} hint={t('settings.graphFolderHint')} soon testId="settings-graph-folder">
@@ -90,11 +90,11 @@ export function ExecutionGroup({ ring, onRingEnd }: Ring) {
         </span>
       </Row>
       <Row title={t('settings.workspace')} hint={t('settings.workspaceHint')} soon>
-        <Segmented
+        <SegmentedControl
           label={t('settings.workspace')}
           value="shared"
           disabled
-          options={[
+          segments={[
             { value: 'shared', label: t('settings.workspace.shared') },
             { value: 'worktree', label: t('settings.workspace.worktree') },
           ]}

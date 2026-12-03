@@ -1,4 +1,4 @@
-import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
 
 export type Tone = 'n' | 'b' | 'p' | 'x' | 'w'
@@ -47,12 +47,46 @@ export interface Segment<T extends string> {
   disabled?: boolean
 }
 
-/** A pill-shaped single-choice control. Native buttons: Tab moves between segments, Enter/Space picks one. */
-export function SegmentedControl<T extends string>({ value, onChange, segments, label }: { value: T; onChange: (v: T) => void; segments: Segment<T>[]; label: string }) {
+/**
+ * A pill-shaped single-choice control with a thumb that slides to the picked
+ * segment. Native buttons: Tab moves between segments, Enter/Space picks one.
+ * The thumb is measured from the picked button after layout; until then (and
+ * without a DOM, or while the control is hidden) the picked button draws its own
+ * background, so the control never depends on the measurement. `disabled` turns
+ * off the whole control; a segment can also be disabled on its own. Reduced
+ * motion is handled by the global rule in styles.css.
+ */
+export function SegmentedControl<T extends string>({ value, onChange, segments, label, disabled = false }: { value: T; onChange?: (v: T) => void; segments: Segment<T>[]; label: string; disabled?: boolean }) {
+  const keys = segments.map((s) => s.value).join('|')
+  const group = useRef<HTMLDivElement>(null)
+  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null)
+  // Measured again when the value or the segments change, when a button resizes
+  // (a label that changes width) and once the bundled font has loaded.
+  useLayoutEffect(() => {
+    const el = group.current
+    if (!el) return
+    const measure = () => {
+      const picked = el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+      // A hidden control measures 0: keep what is drawn rather than collapse the thumb.
+      if (!picked || picked.offsetWidth === 0) return
+      const next = { left: picked.offsetLeft, width: picked.offsetWidth }
+      setThumb((t) => (t && t.left === next.left && t.width === next.width ? t : next))
+    }
+    measure()
+    let alive = true
+    void document.fonts?.ready.then(() => alive && measure())
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    el.querySelectorAll('button').forEach((b) => resize?.observe(b))
+    return () => {
+      alive = false
+      resize?.disconnect()
+    }
+  }, [value, keys])
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div ref={group} className={thumb ? 'seg measured' : 'seg'} role="group" aria-label={label}>
+      {thumb && <span className="seg-thumb" aria-hidden="true" style={{ transform: `translateX(${thumb.left}px)`, width: thumb.width }} />}
       {segments.map((s) => (
-        <button key={s.value} type="button" aria-pressed={s.value === value} onClick={() => onChange(s.value)} disabled={s.disabled} data-testid={s.testId}>
+        <button key={s.value} type="button" aria-pressed={s.value === value} onClick={() => onChange?.(s.value)} disabled={disabled || s.disabled} data-testid={s.testId}>
           {s.label}
         </button>
       ))}
