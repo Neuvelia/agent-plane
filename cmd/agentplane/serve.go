@@ -19,6 +19,7 @@ import (
 	"agentplane/internal/capability"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/store"
 	"agentplane/internal/version"
@@ -42,11 +43,18 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
 	isolation.register(fs)
+	grace := cancelGraceFlag(fs)
 	adapters := installedAdapters()
 	bins := serveBinFlags(fs, adapters)
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError("serve", err, false, stdout, stderr)
 	}
+	term, err := parseTermination(*grace, escalation(ctx))
+	if err != nil {
+		return usageError("serve", err, false, stdout, stderr)
+	}
+	// Rows are identical except the policy; flags registered on the first table stay valid.
+	adapters = adaptersFor("", term.policy())
 	if err := bins.validate(adapters); err != nil {
 		return usageError("serve", err, false, stdout, stderr)
 	}
@@ -76,19 +84,23 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return commandError("serve", "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
 	defer listener.Close()
-	serveCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	// Every way the server stops cancels its runs with the typed cause
+	// "interrupt" (ADR-0028), never a bare cancel, so their terminal reasons are
+	// typed. A signal already carries it through ctx.
+	serveCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	stdin := serveStdin // read once, before the announcement a parent waits for
 	go func() {
 		_, _ = io.Copy(io.Discard, stdin)
-		cancel()
+		cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	}()
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
-		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
+		Start:              starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
+		DrainBound:         term.drainBound(),
 		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
 	}
 	if onServe != nil {
@@ -116,7 +128,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		pruned <- err
 	}()
 	serveErr := server.Serve(serveCtx, listener)
-	cancel()
+	cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	pruneErr := <-pruned
 	if serveErr != nil {
 		return commandError("serve", "error", "internal", serveErr, nil, false, stdout, stderr, exitInternal)
@@ -145,6 +157,9 @@ func validateForAPI(path string) (string, []graph.Diagnostic, error) {
 // see it.
 // serveRunOptions is the per-server run configuration fixed at startup.
 type serveRunOptions struct {
+	// term is the --cancel-grace and second-interrupt channel every run's
+	// process trees are stopped by.
+	term         termination
 	concurrency  int
 	redactions   []string
 	recordValues bool
@@ -196,14 +211,14 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			}
 			return persist(e)
 		}
-		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath)}
+		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
 		configureAttemptDiffs(config.recordDiffs, def, &opts)
-		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.adapters), opts)
+		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.adapters, config.term.policy()), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr
 		}
@@ -265,6 +280,6 @@ var onRetentionApplied func()
 
 // serveExecutor mirrors `run` without an agent adapter: shell, gate and human
 // graphs are served; an agent node fails with the adapter's own error.
-func serveExecutor(def *graph.Definition, table adapterTable) runtime.Executor {
-	return selectExecutor(def, table.serveRemedy)
+func serveExecutor(def *graph.Definition, table adapterTable, policy proctree.Policy) runtime.Executor {
+	return selectExecutor(def, table.serveRemedy, policy)
 }

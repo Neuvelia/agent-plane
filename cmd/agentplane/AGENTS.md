@@ -9,7 +9,8 @@ graph semantics, scheduler transitions or event schemas.
 
 | Concern | Start here |
 | --- | --- |
-| Process entry, signals and broken pipes | `main.go` |
+| Process entry and broken pipes | `main.go` |
+| Signal counting (1st interrupt, 2nd escalate, 3rd default) and `--cancel-grace` | `signals.go`, `cancelgrace.go` |
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
@@ -36,8 +37,16 @@ graph semantics, scheduler transitions or event schemas.
   graph must not start a process.
 - Preserve exit codes 0 success, 1 internal or presentation failure, 2
   usage, 3 graph/preflight error, 4 started-run failure and 130 signal
-  cancellation. `main.go` turns SIGINT/SIGTERM into context cancellation
-  and ignores SIGPIPE so closed output pipes become reportable write errors.
+  cancellation. `main.go` ignores SIGPIPE so closed output pipes become reportable write
+  errors. `signals.go` counts SIGINT/SIGTERM: the first cancels the context
+  with the typed cause `interrupt` (ADR-0028) and starts the graceful stop, the
+  second closes the escalation channel (`proctree.Policy.Escalate`, skips the
+  rest of the grace) and restores default signal handling so the third ends the
+  process. `run` and `serve` take `--cancel-grace` (default 5s, at most 10m)
+  and hand one `proctree.Policy` to every Shell, Gate and adapter row
+  (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s. On Windows the grace has no effect until F3.4a (immediate kill).
+  `serve` cancels its runs with the `interrupt` cause when it stops, never a
+  bare cancel.
   `--json` emits one final `cli_schema_version: 1` document; it cannot be
   combined with `--watch`. Keep human text off JSON stdout, typed outputs
   explicit, and empty diagnostics/output collections stable. The renderer

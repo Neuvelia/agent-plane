@@ -68,6 +68,9 @@ type Server struct {
 	// Capabilities serves the read-only capability report (ADR-0025); nil
 	// answers 503.
 	Capabilities *capability.Service
+	// DrainBound is how long Serve waits for cancelled runs to record their
+	// terminal event once shutdown begins. Zero means defaultDrainBound.
+	DrainBound time.Duration
 
 	docs     docState // graph document grants (ADR-0021)
 	baseCtx  context.Context
@@ -94,6 +97,17 @@ func NewToken() (string, error) {
 // way to choose another address (ADR-0019).
 func Listen() (net.Listener, error) { return net.Listen("tcp4", "127.0.0.1:0") }
 
+// defaultDrainBound is the shutdown wait for cancelled runs when DrainBound is
+// unset.
+const defaultDrainBound = 5 * time.Second
+
+func (s *Server) drainBound() time.Duration {
+	if s.DrainBound <= 0 {
+		return defaultDrainBound
+	}
+	return s.DrainBound
+}
+
 // Serve blocks until ctx ends, then shuts down and returns. Runs started
 // through the API are cancelled with ctx.
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
@@ -117,7 +131,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		go func() { s.active.Wait(); close(drained) }()
 		select {
 		case <-drained:
-		case <-time.After(5 * time.Second):
+		case <-time.After(s.drainBound()):
 		}
 		return nil
 	case err := <-errc:
