@@ -71,6 +71,9 @@ type nodeInfoDTO struct {
 	Advanced      []advancedDTO `json:"advanced"`
 	LoopAdvanced  []advancedDTO `json:"loop_advanced,omitempty"`
 	IndependentOf []string      `json:"independent_of"`
+	// WorkspaceState is set only by a granted validation, for an Agent node
+	// that shares its working tree (ADR-0073).
+	WorkspaceState *workspaceStateDTO `json:"workspace_state,omitempty"`
 }
 
 func toNodeTypeDTO(t NodeType) nodeTypeDTO {

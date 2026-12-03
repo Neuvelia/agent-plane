@@ -68,6 +68,10 @@ type Server struct {
 	// Capabilities serves the read-only capability report (ADR-0025); nil
 	// answers 503.
 	Capabilities *capability.Service
+	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
+	// for a granted validation (ADR-0073), built by the composition root over
+	// internal/gitstate. Nil omits workspace_state.
+	WorkspaceCount WorkspaceCountFunc
 
 	docs     docState // graph document grants (ADR-0021)
 	baseCtx  context.Context
@@ -482,7 +486,9 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	out["diagnostics"] = withLines(text, diags)
 	out["definition"] = toDefinitionDTO(def)
 	out["node_types"] = s.nodeTypesFor(def, false)
-	out["node_info"] = s.nodeInfo(text, def)
+	info := s.nodeInfo(text, def)
+	s.addWorkspaceStates(r.Context(), info, def, body.Grant)
+	out["node_info"] = info
 	out["status"] = "valid"
 	for _, d := range diags {
 		if d.Severity == graph.SeverityError {

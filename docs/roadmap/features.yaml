@@ -2674,10 +2674,10 @@ features:
       - "desktop/e2e/demo.cjs"
     out_of_scope:
       - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
-    decisions: ["ADR-0049"]
+    decisions: ["ADR-0049", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them."
+    note: "Presentation only; Options are shown disabled until the API accepts them. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
