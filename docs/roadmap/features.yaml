@@ -2691,6 +2691,7 @@ features:
     acceptance:
       - id: F2.5f-AC1
         text: "The section list has the design's eight entries in order; Secrets and Policy are inert Soon entries."
+        # F2.13 decision 6=A (#286, 2026-12-03) adds Repositories after General: nine entries once F2.13 lands.
         status: met
         evidence:
           - "desktop/test/settings.test.tsx::F2.5f-AC1"
@@ -2717,11 +2718,11 @@ features:
           - "desktop/test/settings.test.tsx::F2.5f-AC5"
     out_of_scope:
       - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
-      - "Paths in the renderer; Secrets and Policy sections."
+      - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."
     decisions: ["ADR-0023", "ADR-0025"]
     divergences: []
     tasks: [220, 238, 239, 240, 241]
-    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference."
+    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived
@@ -2830,27 +2831,125 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: deferred
+    status: not_started
     owner_package: ui
-    depends_on: ["F2.11", "F2.12"]
-    out_of_scope: []
-    decisions: []
+    spec: docs/features/F2.13-repository-list.md
+    depends_on: ["F2.11", "F2.12", "F2.5e", "F2.5f"]
+    acceptance:
+      - id: F2.13-AC1
+        text: "Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path."
+        status: open
+        evidence: []
+      - id: F2.13-AC2
+        text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
+        status: open
+        evidence: []
+      - id: F2.13-AC3
+        text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC4
+        text: "Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC5
+        text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
+        status: open
+        evidence: []
+      - id: F2.13-AC6
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        status: open
+        evidence: []
+      - id: F2.13-AC7
+        text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
+        status: open
+        evidence: []
+      - id: F2.13-AC8
+        text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
+        status: open
+        evidence: []
+      - id: F2.13-AC9
+        text: "ap:request refuses POST /repositories/grants and DELETE /repositories/grants/{grant}; the routes need the bearer token and Host; a held root returns the same grant, a failed re-check drops it, the 51st root is too_many, bad bodies run no Git, a new server holds no grants (ADR-0063)."
+        status: open
+        evidence: []
+      - id: F2.13-AC10
+        text: "A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made."
+        status: open
+        evidence: []
+      - id: F2.13-AC11
+        text: "On New run a repository chosen from the list changes neither the file nor the document until Save to graph file; the save changes only that workspace value, the preflight re-validates, no run starts, a conflict writes nothing."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloning, remote repositories and disk scanning."
+      - "Multi-root workspaces."
+      - "Running Agent nodes from the desktop, adapters in serve, provider keys (F2.14)."
+      - "Per-run workspace or isolation override (#210), uncommitted-file count (#211)."
+      - "A portable workspace reference in the graph format."
+      - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
+    decisions: ["ADR-0063"]
     divergences: []
-    tasks: [188]
-    note: "Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca."
+    tasks: [188, 283]
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
     phase: null
     priority: P1
-    status: deferred
+    status: not_started
     owner_package: ui
-    depends_on: ["F2.11", "F2.13", "F1.2"]
-    out_of_scope: []
-    decisions: []
+    spec: docs/features/F2.14-agent-nodes-in-desktop.md
+    depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
+    acceptance:
+      - id: F2.14-AC1
+        text: "Settings → Agents sets, changes and clears an absolute binary path per adapter through main's native dialog (no path crosses the bridge), stores it in agents.json, and after a sidecar or app restart shows the adapter's own Detect status from GET /capabilities."
+        status: open
+        evidence: []
+      - id: F2.14-AC2
+        text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
+        status: open
+        evidence: []
+      - id: F2.14-AC3
+        text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
+        status: open
+        evidence: []
+      - id: F2.14-AC4
+        text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
+        status: open
+        evidence: []
+      - id: F2.14-AC5
+        text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
+        status: open
+        evidence: []
+        issue: 190
+        note: "wymaga anulowania przez API z F3.4 (#190)"
+      - id: F2.14-AC6
+        text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
+        status: open
+        evidence: []
+      - id: F2.14-AC7
+        text: "AGENTPLANE_CODEX_BIN is no longer required; for one release it is a read-only fallback when Settings has no Codex path, and a chosen path wins."
+        status: open
+        evidence: []
+      - id: F2.14-AC8
+        text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
+        status: open
+        evidence: []
+      - id: F2.14-AC9
+        text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
+      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."
+      - "Windows execution (F3.4a)."
+      - "Real-CLI smoke runs of the adapters (their own AC10)."
+      - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
+      - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
+    decisions: ["ADR-0060", "ADR-0062"]
     divergences: []
-    tasks: [188]
-    note: "Usuwa AGENTPLANE_CODEX_BIN i ręczny workspace; bez speca."
+    tasks: [283, 188]
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future
