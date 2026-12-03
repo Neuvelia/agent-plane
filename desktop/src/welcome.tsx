@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { checkCapabilities, getCapabilities, type CapabilityResult } from './capabilities'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConnectionReport } from './connection'
 import type { DraftMaker } from './editor/TemplatePicker'
 import { formatDateTime } from './i18n'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
-import { BLANK, SETUP_STEPS, setupCards, setupDraft, type CheckState, type SetupStep } from './setup'
+import { useEngineReport } from './settings/useEngineReport'
+import { BLANK, SETUP_STEPS, setupCards, setupDraft, type SetupStep } from './setup'
 import { CapabilityPanel } from './setupCheck'
 import { Arrow } from './setupIcons'
 import { AgentsStep, GraphStep, StepHead, WelcomeStep } from './setupSteps'
 import { SUGGESTED } from './templates'
 
-export { CapabilityPanel, type CapabilityView } from './setupCheck'
+export { CapabilityPanel } from './setupCheck'
 
 // F2.11 welcome screen as the four-step setup of the canvas "Setup, revised":
 // Welcome, Check this computer, Agent nodes, First graph. Skip is always in the
@@ -132,40 +132,16 @@ function appVersion(): string {
   return typeof window.agentplane?.appVersion === 'string' ? window.agentplane.appVersion : ''
 }
 
-/** Reads the capability report once on open; "Check again" asks the engine to detect again. */
+/**
+ * The capability report as Welcome uses it: the shared read-and-check hook, plus
+ * the announcement of the last finished check. The announcement is built from the
+ * raw time in render, so it follows the current language while a language change
+ * never re-reads the report; it is empty while a check runs or when none finished.
+ */
 function useCapabilities() {
   const { t, locale } = useI18n()
-  const [view, setView] = useState<CheckState>({ state: 'loading' })
-  // The raw time of the last finished check; the announcement is built from it in render, so it follows
-  // the current language while a language change never re-reads the report.
-  const [checkedAt, setCheckedAt] = useState('')
-  const seq = useRef(0)
+  const { view, check, reload } = useEngineReport()
   useConnectionReport('welcome', view.state === 'disconnected')
-
-  // Only the latest request may settle the view, so a slow first read cannot overwrite a newer check.
-  const settle = useCallback((result: CapabilityResult, mine: number) => {
-    if (mine !== seq.current) return
-    if (result.kind === 'ok') {
-      setView({ state: 'loaded', report: result.report, refreshing: false })
-      setCheckedAt(result.report.checked_at)
-    } else if (result.kind === 'failed') setView({ state: 'failed', status: result.status })
-    else setView({ state: 'disconnected' })
-  }, [])
-
-  const load = useCallback(() => {
-    const mine = ++seq.current
-    setView({ state: 'loading' })
-    void getCapabilities().then((r) => settle(r, mine))
-  }, [settle])
-  useEffect(load, [load])
-
-  const recheck = useCallback(() => {
-    const mine = ++seq.current
-    setView((v) => (v.state === 'loaded' ? { ...v, refreshing: true } : { state: 'loading' }))
-    setCheckedAt('')
-    void checkCapabilities().then((r) => settle(r, mine))
-  }, [settle])
-
-  const announce = checkedAt ? t('welcome.checkedAt', { time: formatDateTime(locale, checkedAt) }) : ''
-  return { view, announce, load, recheck }
+  const announce = view.state === 'loaded' && !view.refreshing ? t('welcome.checkedAt', { time: formatDateTime(locale, view.report.checked_at) }) : ''
+  return { view, announce, load: reload, recheck: check }
 }

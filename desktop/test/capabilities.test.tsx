@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
-import { checkCapabilities, getCapabilities, markWelcomeDone, reasonKey, rowText, welcomeDone, WELCOME_KEY, type CapabilityReport, type CapabilityTool } from '../src/capabilities'
+import { checkCapabilities, getCapabilities, markWelcomeDone, reasonKey, rowText, rowTone, welcomeDone, WELCOME_KEY, type CapabilityReport, type CapabilityTool, type CapabilityView } from '../src/capabilities'
 import { catalogues } from '../src/i18n'
 import { I18nProvider } from '../src/i18n/context'
-import { CapabilityPanel, type CapabilityView } from '../src/welcome'
+import { CapabilityPanel } from '../src/welcome'
 
 // The closed sets of internal/capability (F2.11 requirements 2 and 5).
 const STATUSES = ['available', 'missing', 'not_configured', 'unsupported_platform', 'unsupported_version', 'detected_no_adapter', 'error']
@@ -156,6 +156,19 @@ describe('capability panel states', () => {
     expect(out).toContain('aria-busy="true"')
     expect(out).toContain('data-testid="cap-git"')
     expect(out).toContain('Sprawdzanie…')
+  })
+})
+
+describe('capability row tone (shared by Welcome and Settings, #220 D1)', () => {
+  it('never treats an unknown status as available', () => {
+    expect(rowTone({ id: 'git', kind: 'tool', status: 'brand_new' })).toBe('off')
+  })
+  it('warns for a missing tool or agent adapter, but not for an agent CLI without adapter or the optional Docker [F2.5f-AC6]', () => {
+    expect(rowTone({ id: 'git', kind: 'tool', status: 'missing' })).toBe('warn')
+    expect(rowTone({ id: 'codex', kind: 'agent_adapter', status: 'missing' })).toBe('warn')
+    expect(rowTone({ id: 'claude', kind: 'agent_cli', status: 'missing' })).toBe('off')
+    expect(rowTone({ id: 'docker', kind: 'tool', status: 'missing' })).toBe('off')
+    expect(rowTone({ id: 'codex', kind: 'agent_adapter', status: 'error' })).toBe('bad')
   })
 })
 

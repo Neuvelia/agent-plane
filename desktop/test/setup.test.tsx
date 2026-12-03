@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
-import { BLANK, CLI_COMMAND, rowTone, scanDelay, setupCards, setupDraft, verdictDelay, verdictOf, type SetupStep } from '../src/setup'
+import { BLANK, CLI_COMMAND, scanDelay, setupCards, setupDraft, verdictDelay, verdictOf, type SetupStep } from '../src/setup'
 import { createOutcome } from '../src/setupCreate'
 import { windows } from '../src/storybook/capabilityFixtures'
 import { SUGGESTED, TEMPLATES, templateDraft } from '../src/templates'
@@ -29,18 +29,6 @@ describe('setup verdict', () => {
   it('is an error when the engine is gone or the check failed', () => {
     expect(verdictOf({ state: 'disconnected' })).toEqual({ tone: 'bad', key: 'setup.check.lost' })
     expect(verdictOf({ state: 'failed', status: 503 })).toEqual({ tone: 'bad', key: 'welcome.failed' })
-  })
-})
-
-describe('setup row tone', () => {
-  it('never treats an unknown status as available', () => {
-    expect(rowTone({ id: 'git', kind: 'tool', status: 'brand_new' })).toBe('off')
-  })
-  it('warns for a missing tool, but not for an agent CLI without adapter or the optional Docker', () => {
-    expect(rowTone({ id: 'git', kind: 'tool', status: 'missing' })).toBe('warn')
-    expect(rowTone({ id: 'claude', kind: 'agent_cli', status: 'missing' })).toBe('off')
-    expect(rowTone({ id: 'docker', kind: 'tool', status: 'missing' })).toBe('off')
-    expect(rowTone({ id: 'codex', kind: 'agent_adapter', status: 'error' })).toBe('bad')
   })
 })
 
