@@ -177,7 +177,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
-| F2.13 | Repository list and manual folder add | future |  | deferred | Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca. |
+| [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | not_started | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Implementation waits for the spec's Open decisions; decision 1 needs a new ADR (main-only sidecar route that takes a folder path). |
 | F2.14 | Agent nodes in the desktop engine | future |  | deferred | Usuwa AGENTPLANE_CODEX_BIN i ręczny workspace; bez speca. |
 | F2.15 | Desktop runner self-check | future |  | deferred | CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie. |
 | F2.16 | Desktop/engine version check | future |  | deferred | Bez speca. |

@@ -2830,14 +2830,61 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: deferred
+    status: not_started
     owner_package: ui
-    depends_on: ["F2.11", "F2.12"]
-    out_of_scope: []
+    spec: docs/features/F2.13-repository-list.md
+    depends_on: ["F2.11", "F2.12", "F2.5e", "F2.5f"]
+    acceptance:
+      - id: F2.13-AC1
+        text: "Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; no bridge method takes a path."
+        status: open
+        evidence: []
+      - id: F2.13-AC2
+        text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
+        status: open
+        evidence: []
+      - id: F2.13-AC3
+        text: "The list persists in user data (version 1, 0600, atomic write) across an app restart; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC4
+        text: "Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged."
+        status: open
+        evidence: []
+      - id: F2.13-AC5
+        text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
+        status: open
+        evidence: []
+      - id: F2.13-AC6
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        status: open
+        evidence: []
+      - id: F2.13-AC7
+        text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed, and (decision 3 A) writes the workspace only after Save to graph file."
+        status: open
+        evidence: []
+      - id: F2.13-AC8
+        text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
+        status: open
+        evidence: []
+      - id: F2.13-AC9
+        text: "The renderer cannot reach the new sidecar routes through ap:request; the routes keep bearer-token and Host checks; the registered set is bounded and process-local."
+        status: open
+        evidence: []
+      - id: F2.13-AC10
+        text: "A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "Cloning, remote repositories and disk scanning."
+      - "Multi-root workspaces."
+      - "Running Agent nodes from the desktop, adapters in serve, provider keys (F2.14)."
+      - "Per-run workspace or isolation override (#210), uncommitted-file count (#211)."
+      - "A portable workspace reference in the graph format."
     decisions: []
     divergences: []
-    tasks: [188]
-    note: "Dostarcza ścieżkę, której potrzebuje workspace szablonu; bez speca."
+    tasks: [188, 283]
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Implementation waits for the spec's Open decisions; decision 1 needs a new ADR (main-only sidecar route that takes a folder path)."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
