@@ -2,7 +2,7 @@ import { useId, useState, type CSSProperties, type ReactNode, type RefObject } f
 import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
 import { NoticeText } from './editor/TemplatePicker'
-import { PROFILE_NAME_MAX, useProfileNameField } from './profileName'
+import { useProfileNameField } from './profileName'
 import { CLI_COMMAND, type SetupCard } from './setup'
 import { Lock, Monitor, NodeGlyph, Prompt, StatusGlyph, Tick } from './setupIcons'
 
@@ -67,7 +67,7 @@ export function WelcomeStep({ headRef, onNext }: { headRef: HeadRef; onNext: () 
 
 /**
  * F2.5h: an optional row, not a numbered step. The name is saved as it is typed (the sidebar shows it
- * at once); Skip clears it and goes on, and so does Enter. Empty is the same as skipped.
+ * at once); Leaving it empty is skipping it; Enter goes on to the next step (not while an IME composes).
  */
 function NameRow({ onNext }: { onNext: () => void }) {
   const { t } = useI18n()
@@ -82,7 +82,7 @@ function NameRow({ onNext }: { onNext: () => void }) {
           id={id}
           type="text"
           value={field.text}
-          maxLength={PROFILE_NAME_MAX}
+          dir="auto"
           placeholder={t('setup.name.field')}
           autoComplete="off"
           spellCheck={false}
@@ -90,21 +90,10 @@ function NameRow({ onNext }: { onNext: () => void }) {
           onChange={field.onChange}
           onBlur={field.onBlur}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') onNext()
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) onNext()
           }}
           data-testid="setup-name-input"
         />
-        <button
-          type="button"
-          className="su-btn ghost"
-          onClick={() => {
-            field.clear()
-            onNext()
-          }}
-          data-testid="setup-name-skip"
-        >
-          {t('setup.name.skip')}
-        </button>
       </div>
       <p id={hint} className="su-name-hint">
         {t('setup.name.hint')}

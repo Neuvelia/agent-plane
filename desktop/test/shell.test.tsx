@@ -53,8 +53,8 @@ describe('Sidebar deferred entries', () => {
     expect(html('pl')).toMatch(/id="side-later">Później</)
   })
   it('shows the neutral local user with a person icon and an accessible name in the footer when no name is set [F2.5h-AC3]', () => {
-    expect(html('en')).toMatch(/role="img" aria-label="Profile: Local user"[^>]*><svg/)
-    expect(html('pl')).toContain('aria-label="Profil: Użytkownik lokalny"')
+    expect(html('en')).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profile: <\/span>Local user/)
+    expect(html('pl')).toContain('<span class="sr-only">Profil: </span>Użytkownik lokalny')
   })
   it('keeps Settings an enabled, real button', () => {
     expect(html('en')).toMatch(/<button[^>]*data-testid="nav-settings"/)

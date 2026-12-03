@@ -26,25 +26,25 @@ function clusters(text: string): string[] {
 export function normalizeProfileName(raw: string): string {
   if (typeof raw !== 'string') return ''
   const spaced = raw.replace(/[\t\n\r\v\f\u2028\u2029]/g, ' ')
-  const stripped = spaced.replace(/[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu, '')
+  const stripped = spaced.replace(/[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\u00AD\u180E\u200B\u2060-\u2064\u115F\u1160\u3164\uFFA0\uFEFF]/gu, '')
   const collapsed = stripped.replace(/\s+/gu, ' ').trim()
   const parts = clusters(collapsed)
   return parts.length > PROFILE_NAME_MAX ? parts.slice(0, PROFILE_NAME_MAX).join('').trim() : collapsed
 }
 
 /**
- * The initials drawn in the avatar: the first letter of each of the first two words,
- * upper-cased. Words that start with neither a letter nor a digit are skipped; a name
+ * The initials drawn in the avatar: the first letter or digit of each of the first two words
+ * that have one, upper-cased (punctuation before it is skipped); a name
  * with none (an emoji) uses its first cluster. Empty for an unset name.
  */
 export function profileInitials(name: string): string {
   const words = normalizeProfileName(name)
     .split(' ')
     .filter((w) => w !== '')
-  const lettered = words.filter((w) => /^[\p{L}\p{N}]/u.test(w))
-  const first = (w: string) => clusters(w)[0] ?? ''
-  const picked = lettered.length > 0 ? lettered.slice(0, 2) : words.slice(0, 1)
-  return picked.map((w) => first(w).toUpperCase()).join('')
+  const lead = (w: string) => clusters(w).find((c) => /^[\p{L}\p{N}]/u.test(c))
+  const picked = words.map(lead).filter((c): c is string => c !== undefined).slice(0, 2)
+  if (picked.length === 0) return clusters(words[0] ?? '')[0] ?? ''
+  return picked.map((c) => c.toUpperCase()).join('')
 }
 
 function safeStorage(): Storage | undefined {

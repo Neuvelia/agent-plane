@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { LOCALES } from '../i18n'
 import { useI18n, type LocaleChoice } from '../i18n/context'
-import { PROFILE_NAME_MAX, useProfileNameField } from '../profileName'
+import { useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
 import { Button } from '../ui/primitives'
 import type { CapabilityView } from '../welcome'
@@ -61,7 +61,7 @@ function ProfileNameRow() {
           className="st-text"
           type="text"
           value={field.text}
-          maxLength={PROFILE_NAME_MAX}
+          dir="auto"
           placeholder={t('profile.localUser')}
           autoComplete="off"
           spellCheck={false}

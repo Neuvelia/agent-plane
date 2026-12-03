@@ -88,10 +88,11 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
         ))}
         {profile ?? (
           <div className="side-me">
-            <span className="avatar" role="img" aria-label={`${t('topbar.profile')}: ${me.shown}`} data-testid="profile">
+            <span className="avatar" aria-hidden="true" data-testid="profile">
               <AvatarFace initials={me.initials} />
             </span>
-            <span className="side-me-name" title={me.shown}>
+            <span className="side-me-name" title={me.shown} dir="auto">
+              <span className="sr-only">{t('topbar.profile')}: </span>
               {me.shown}
             </span>
           </div>

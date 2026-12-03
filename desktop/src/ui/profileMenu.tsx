@@ -204,7 +204,7 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
       {menu.mounted && (
         <div className={`pm ${menu.phase}`} role="menu" id={menuId} aria-label={t('profile.menu')} ref={menuRef} onKeyDown={onMenuKey} style={place ?? undefined} data-testid="profile-menu">
           <div className="pm-who" role="none">
-            <b title={me.shown} data-testid="profile-menu-name">
+            <b title={me.shown} dir="auto" data-testid="profile-menu-name">
               {me.shown}
             </b>
             <span>{t('profile.stored')}</span>
@@ -241,7 +241,7 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
         <span className="av" aria-hidden="true">
           <AvatarFace initials={me.initials} />
         </span>
-        <span className="me-name" title={me.shown}>
+        <span className="me-name" title={me.shown} dir="auto">
           {me.shown}
         </span>
         <span className="me-local">{t('profile.local')}</span>

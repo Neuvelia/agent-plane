@@ -12,7 +12,7 @@ import { Welcome } from '../src/welcome'
 import recorded from './fixtures/capabilities-linux.json'
 
 // F2.5h in a DOM (jsdom, as setup-dom.test.tsx): typing on the welcome screen and in Settings updates
-// the sidebar row and the menu header in the same render, Skip and clearing return the neutral fallback,
+// the sidebar row and the menu header in the same render, an empty field and clearing return the neutral fallback,
 // and a new provider over the same storage is a reload.
 
 declare global {
@@ -77,7 +77,8 @@ describe('welcome name row (F2.5h)', () => {
     expect(q('welcome').dataset.step).toBe('welcome')
     expect(q('setup-step-welcome').contains(q('setup-name'))).toBe(true)
     expect(host.querySelectorAll('[data-testid^="setup-progress-"]').length).toBe(4)
-    expect((q('setup-name-input') as HTMLInputElement).maxLength).toBe(40)
+    expect(q('setup-name-input').getAttribute('dir')).toBe('auto')
+    expect(host.querySelector('[data-testid="setup-name-skip"]')).toBeNull()
     expect(q('setup-name').textContent).toContain('Stored on this computer only')
     expect(shown().header).toBe('Local user')
   })
@@ -101,14 +102,30 @@ describe('welcome name row (F2.5h)', () => {
     await act(async () => void q('setup-name-input').dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
     expect((q('setup-name-input') as HTMLInputElement).value).toBe('Ada Lovelace')
   })
-  it('Skip clears the name, goes to the next step and shows the neutral fallback [F2.5h-AC3]', async () => {
-    await mount({ welcome: true, initialName: 'Ada Lovelace' })
-    expect((q('setup-name-input') as HTMLInputElement).value).toBe('Ada Lovelace')
-    await click('setup-name-skip')
+  it('leaving the field empty and using Next or Skip setup keeps the neutral fallback [F2.5h-AC3]', async () => {
+    await mount({ welcome: true })
+    await click('setup-next')
     expect(q('welcome').dataset.step).toBe('check')
     expect(localStorage.getItem(KEY)).toBeNull()
     expect(shown().header).toBe('Local user')
     expect(q('profile').querySelector('.av svg')).not.toBeNull()
+    await click('welcome-skip')
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(shown().header).toBe('Local user')
+  })
+  it('reopening setup with a saved name and pressing Next keeps the name [F2.5h-AC2]', async () => {
+    localStorage.setItem(KEY, 'Ada Lovelace')
+    await mount({ welcome: true })
+    expect((q('setup-name-input') as HTMLInputElement).value).toBe('Ada Lovelace')
+    await click('setup-next')
+    expect(q('welcome').dataset.step).toBe('check')
+    expect(localStorage.getItem(KEY)).toBe('Ada Lovelace')
+    expect(shown().header).toBe('Ada Lovelace')
+  })
+  it('Enter during IME composition does not leave the step [F2.5h-AC4]', async () => {
+    await mount({ welcome: true })
+    await act(async () => void q('setup-name-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })))
+    expect(q('welcome').dataset.step).toBe('welcome')
   })
   it('Enter in the field goes on and keeps the name; leaving it empty keeps the profile unset [F2.5h-AC3]', async () => {
     await mount({ welcome: true })
@@ -128,7 +145,6 @@ describe('welcome name row (F2.5h)', () => {
     await mount({ welcome: true, locale: 'pl' })
     expect(shown().header).toBe('Użytkownik lokalny')
     expect(q('setup-name').textContent).toContain('Jak mamy się do Ciebie zwracać?')
-    expect(q('setup-name-skip').textContent).toBe('Pomiń na razie')
     await type('setup-name-input', 'Zoë Żółć')
     expect(shown().av).toBe('ZŻ')
     expect(shown().header).toBe('Zoë Żółć')
@@ -150,7 +166,7 @@ describe('Settings profile name (F2.5h)', () => {
     await mount({ settings: true, initialName: 'Ada Lovelace' })
     const input = q('settings-profile-name') as HTMLInputElement
     expect(input.value).toBe('Ada Lovelace')
-    expect(input.maxLength).toBe(40)
+    expect(input.getAttribute('dir')).toBe('auto')
     expect(input.placeholder).toBe('Local user')
     expect(host.querySelector(`label[for="${input.id}"]`)?.textContent).toBe('Profile name')
     await type('settings-profile-name', 'Grace Hopper')

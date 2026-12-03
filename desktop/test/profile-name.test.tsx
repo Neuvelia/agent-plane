@@ -55,11 +55,16 @@ describe('profile name normalisation (F2.5h)', () => {
     const accented = 'é'
     expect(normalizeProfileName(accented.repeat(41))).toBe(accented.repeat(40))
   })
+  it('removes invisible fillers inside a name and keeps ZWNJ [F2.5h-AC4]', () => {
+    expect(normalizeProfileName('A\u200Bda')).toBe('Ada')
+    expect(normalizeProfileName('A\u00ADd\u2060a')).toBe('Ada')
+    expect(normalizeProfileName('a\u200Cb')).toBe('a\u200Cb')
+  })
   it('trims again after cutting, so a name never ends in a space', () => {
     expect(normalizeProfileName(`${'a'.repeat(39)} bcd`)).toBe('a'.repeat(39))
   })
   it('treats a name that is empty after normalising as unset [F2.5h-AC4]', () => {
-    for (const raw of ['', '   ', '\n\t', '\u0000\u0007', '\u202E']) expect(normalizeProfileName(raw), JSON.stringify(raw)).toBe('')
+    for (const raw of ['', '   ', '\n\t', '\u0000\u0007', '\u202E', '\u200B\u00AD', '\u3164\uFFA0\u115F\u1160', '\u2060\u2064', '\u180E\uFEFF']) expect(normalizeProfileName(raw), JSON.stringify(raw)).toBe('')
   })
 })
 
@@ -116,6 +121,8 @@ describe('profile initials (F2.5h)', () => {
   })
   it('skips words that do not start with a letter or digit, and falls back to the first cluster of an emoji name [F2.5h-AC4]', () => {
     expect(profileInitials('Ana - Maria')).toBe('AM')
+    expect(profileInitials('(Ada) Lovelace')).toBe('AL')
+    expect(profileInitials('@grace')).toBe('G')
     expect(profileInitials('🙂 Ann')).toBe('A')
     expect(profileInitials('🙂')).toBe('🙂')
     expect(profileInitials(`${FAMILY} !!`)).toBe(FAMILY)
@@ -172,7 +179,7 @@ describe('sidebar row and menu header (F2.5h)', () => {
     const shown = normalizeProfileName('Maximilian-Alexander Featherstonehaugh the Third of Many')
     expect([...shown].length).toBe(40)
     const out = html('open', 'en', shown)
-    expect(out).toContain(`<span class="me-name" title="${shown}">${shown}</span>`)
+    expect(out).toContain(`<span class="me-name" title="${shown}" dir="auto">${shown}</span>`)
     expect(out).toContain(`<b title="${shown}"`)
     const css = readFileSync(fileURLToPath(new URL('../src/styles.css', import.meta.url)), 'utf8')
     for (const selector of ['.me-name', '.pm-who b', '.side-me-name']) {
@@ -192,8 +199,8 @@ describe('sidebar row and menu header (F2.5h)', () => {
           </ProfileNameProvider>
         </I18nProvider>,
       )
-    expect(bare('en', 'Grace Hopper')).toMatch(/aria-label="Profile: Grace Hopper"[^>]*>GH</)
-    expect(bare('pl')).toMatch(/aria-label="Profil: Użytkownik lokalny"[^>]*><svg/)
+    expect(bare('en', 'Grace Hopper')).toMatch(/class="avatar" aria-hidden="true"[^>]*>GH<.*<span class="sr-only">Profile: <\/span>Grace Hopper/)
+    expect(bare('pl')).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profil: <\/span>Użytkownik lokalny/)
   })
 })
 
