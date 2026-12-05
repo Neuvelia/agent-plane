@@ -108,3 +108,6 @@ F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-open
 F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository set](0063-main-process-repository-routes.md) (accepted 2026-12-03 by the owner, #286 decision 1=A; builds on ADR-0019 and ADR-0021 without amending them).
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
 [ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
+
+Development tooling (proposed):
+[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).

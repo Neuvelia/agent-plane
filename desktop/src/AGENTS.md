@@ -28,6 +28,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
 | Recorded run values and "Show values from run" (F2.3 E5b.1) | `values.ts`, `valuePicker.ts`, `useRunValues.ts`, `ValuePickerView.tsx` |
 | Edge inspector: states, safe value text, Copy, session recording hint (F2.3 E5b.2) | `editor/edgeValue.ts`, `editor/EdgeInspector.tsx`, `editor/EdgeValueBox.tsx`, `editor/valueText.ts`, `useSessionRecording.ts` |
+| JSON field select on bindings (F2.3b): the field for json sources, `set_edge_select`, the selected value on the target | `editor/selectable.ts`, `editor/SelectEditor.tsx`, `editor/AddBindingForm.tsx`, `selectedInputSlot` in `values.ts`; tests `desktop/test/select.test.tsx` |
 | Welcome screen as four-step setup (F2.11, ADR-0048): screen and capability hook, pure step/card/verdict/timing rules, check step, step panels, icons, Create outcome, styles | `welcome.tsx`, `setup.ts`, `setupCheck.tsx`, `setupSteps.tsx`, `setupIcons.tsx`, `setupCreate.ts`, `setup.css`; capability report and first-run flag in `capabilities.ts` |
 | New graph picker, bundled templates, draft and notices (F2.12) | `editor/TemplatePicker.tsx`, `templates.ts` |
 | Command palette and global shortcuts, one listener for every app chord (F2.5d) | `palette.ts` (pure model), `ui/CommandPalette.tsx`, `useShortcuts.ts`, wiring in `App.tsx` |

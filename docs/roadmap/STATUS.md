@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 5/9 (55%) +1 diverged | 1/3 (33%) +1 diverged | - | partial |
+| 2 | Local IDE | 5/9 (55%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
 | 3 | Local Production Ready | 1/9 (11%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -61,7 +61,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | --- | --- | --- | --- | --- | --- |
 | [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 2/2 |  |
 | [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | partial | 2/2 | #184 |
-| [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | partial | 2/2 | #180, #185 |
+| [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | diverged | 2/2 | #185 |
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
 | [F2.6](../../docs/features/F2.6-run-inspector-overview.md) | Run Inspector - Overview | P0 | done | 2/2 |  |
@@ -173,7 +173,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
 | F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
-| [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | not_started | Spec i ADR-0040 proposed; wymaga wyboru właściciela (pole w bindingu albo przyszły node Code). |
+| [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
@@ -219,7 +219,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.4 | Test command tylko jako Gate w pętli (test_command); samodzielny Gate zostaje read-only (diff). | ADR-0042 |  |  |
 | F1.5 | scope oznacza checked inputs; pełny output jako artifact odroczony. | ADR-0013 |  | F3.5 |
 | F2.2 | Brak sekcji permissions w inspectorze. |  | #184 | F3.9 |
-| F2.3 | Brak select pola z obiektu JSON. |  | #185 | F2.3b |
 | F2.3 | Wartość na edge'u tylko przy włączonym --record-values. | ADR-0023 |  |  |
 | F2.8 | Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy). |  |  | F2.8b |
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |

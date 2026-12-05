@@ -15,7 +15,7 @@ the CLI, local run store, loopback API and desktop client.
 | Attempt lifecycle and trace lookup | `attempt.go` |
 | Return Envelopes, accepted-unit scope and declared conflicts | `unit.go` |
 | Human approval facts and bounded text | `approval.go` |
-| Opt-in recorded run values (schema 10) and their bounds | `value.go` |
+| Opt-in recorded run values (schema 10; selected values, schema 16, ADR-0040) and their bounds | `value.go` |
 | Secret and execution-policy facts, closed vocabularies (schema 14) | `policy.go` |
 | Run provenance, `test_command` check kind and `executor_abandoned` (schema 15, ADR-0044) | `runcontext.go` |
 | Workspace isolation facts, closed reason vocabulary, path bounding | `workspace.go` |
@@ -30,7 +30,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 14 (`SchemaPolicy`). JSON readers accept schemas 1 through 14
+- New events use `SchemaVersion` 16 (`SchemaSelectedValue`). JSON readers accept schemas 1 through 16
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct
@@ -40,6 +40,9 @@ the CLI, local run store, loopback API and desktop client.
   text; `value` is omitted only with `truncated: true`, and an untruncated
   value must match its `size_bytes` and `sha256`. The runtime owns redaction,
   the per-run `MaxRunValueBytes` budget and whether recording is enabled.
+  From schema 16 (ADR-0040) a `value_recorded` with `select` is the member a
+  consumer input received through a selecting binding: it names the consumer
+  node run, no attempt, and the input as `port`.
 - `policy_evaluated` and `policy_violation` (schema 14, ADR-0029) describe a
   secret by name only and use closed vocabularies; a value, length, hash or
   prefix field needs a reviewed schema change. A permission with `applied: true`
