@@ -12,6 +12,9 @@ import standaloneGateYaml from '../../test/fixtures/standalone-gate-red.yaml?raw
 // Recorded from the engine runtime with the test fake Agent adapter (see the YAML header).
 import agentScope from '../../test/fixtures/agent-scope-retry.json'
 import agentScopeYaml from '../../test/fixtures/agent-scope-retry.yaml?raw'
+// The same Agent unit with attempt diff capture, feeding a human gate (F2.10; see the YAML header).
+import agentDiff from '../../test/fixtures/agent-diff-approval.json'
+import agentDiffYaml from '../../test/fixtures/agent-diff-approval.yaml?raw'
 import agentProgressEvents from '../../test/fixtures/agent-progress.json'
 import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
@@ -26,6 +29,9 @@ export { standaloneGateYaml }
 export const agentScopeRetry = agentScope as unknown as ApEvent[]
 export const agentScopeGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }], edges: [] }
 export { agentScopeYaml }
+export const agentDiffApproval = agentDiff as unknown as ApEvent[]
+export const agentDiffGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }, { id: 'approve', type: 'human' }], edges: [{ from: 'work', to: 'approve' }] }
+export { agentDiffYaml }
 export const agentProgress = agentProgressEvents as unknown as ApEvent[]
 export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
 export { agentProgressYaml }
@@ -86,6 +92,7 @@ export function until(events: ApEvent[], pred: (e: ApEvent) => boolean): ApEvent
 }
 
 export const waitingForHuman = until(demoApprove, (e) => e.type === 'approval_requested')
+export const agentDiffWaiting = until(agentDiffApproval, (e) => e.type === 'approval_requested')
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {

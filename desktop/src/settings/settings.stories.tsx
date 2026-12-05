@@ -44,8 +44,9 @@ function type(input: HTMLInputElement, text: string) {
 export const Language: S = story({})
 // "Record run values" (ADR-0023): on for this session, off because a
 // configured variable is not set, and the preference failing to load or save.
-export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], active: true, missing: [] } })
-export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], active: false, missing: ['NPM_TOKEN'] } })
+export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, active: true, diffsActive: false, missing: [] } })
+export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, active: false, diffsActive: false, missing: ['NPM_TOKEN'] } })
+export const RecordingDiffsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, active: false, diffsActive: true, missing: [] } })
 export const RecordingSaved: S = story({}, toggleThen('[data-testid="values-saved"]'))
 export const RecordingSaveFails: S = story({ recordingSaveFails: true }, toggleThen('[data-testid="values-save-failed"]'))
 export const RecordingSaveThrows: S = story({ recordingSaveThrows: true }, toggleThen('[data-testid="values-save-failed"]'))
@@ -55,7 +56,7 @@ export const RecordingInvalidName: S = story({}, async ({ canvasElement }: Ctx) 
   await until(canvasElement, '[data-testid="values-invalid"]')
 })
 // A typed, unsaved draft survives the switch saving.
-export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], active: false, missing: [] } }, async (ctx: Ctx) => {
+export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, active: false, diffsActive: false, missing: [] } }, async (ctx: Ctx) => {
   type(await until<HTMLInputElement>(ctx.canvasElement, '[data-testid="values-redact-env"]', enabled), 'GITHUB_TOKEN NPM_TOKEN')
   await toggleThen('[data-testid="values-saved"]')!(ctx)
   await until(ctx.canvasElement, '[data-testid="values-unsaved"]')
