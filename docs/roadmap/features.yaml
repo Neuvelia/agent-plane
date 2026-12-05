@@ -2978,7 +2978,7 @@ features:
     divergences: []
     tasks: [204]
     note: "Z analizy adopcji vs agent-control-plane; spec i ADR-0067 proposed."
-  - id: F3.9d
+  - id: F3.9f
     name: "Fail-closed confinement for test_command checks"
     kind: derived
     parent: F3.9
@@ -2986,30 +2986,30 @@ features:
     priority: P1
     status: not_started
     owner_package: workspace-manager
-    spec: docs/features/F3.9d-check-confinement.md
+    spec: docs/features/F3.9f-check-confinement.md
     depends_on: ["F1.4b"]
     acceptance:
-      - id: F3.9d-AC1
+      - id: F3.9f-AC1
         text: "Przy confinement: required check nie łączy się z listenerem loopback testu; przy none się łączy."
         status: open
         evidence: []
-      - id: F3.9d-AC2
+      - id: F3.9f-AC2
         text: "Zapis poza cwd się nie udaje i plik nie istnieje; zapis do cwd i TMPDIR działa."
         status: open
         evidence: []
-      - id: F3.9d-AC3
+      - id: F3.9f-AC3
         text: "Pliki z listy poświadczeń (np. HOME/.ssh, HOME/.netrc) są dla checka nieczytelne i pozostają niezmienione poza nim."
         status: open
         evidence: []
-      - id: F3.9d-AC4
+      - id: F3.9f-AC4
         text: "Brak user namespaces daje E_CONFINEMENT_UNAVAILABLE w preflight i komenda nie startuje."
         status: open
         evidence: []
-      - id: F3.9d-AC5
+      - id: F3.9f-AC5
         text: "Raport capabilities pokazuje check_confinement jako prevented po selftest albo unenforceable z powodem."
         status: open
         evidence: []
-      - id: F3.9d-AC6
+      - id: F3.9f-AC6
         text: "Grafy bez confinement zachowują zachowanie F1.4b i semantic hash."
         status: open
         evidence: []

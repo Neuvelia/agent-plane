@@ -99,7 +99,7 @@ F1.4c stays additive.
 
 - An extra check run per node, and a worktree per golden proof.
 - A `workspace_writes` check may change the workspace before attempt 1. That is
-  documented, not prevented (use F3.1 isolation or F3.9d confinement).
+  documented, not prevented (use F3.1 isolation or F3.9f confinement).
 
 ## Compatibility and migration
 

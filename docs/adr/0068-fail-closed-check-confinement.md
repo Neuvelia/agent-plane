@@ -2,7 +2,7 @@
 
 **Status:** proposed
 **Date:** 2026-11-27
-**Feature:** F3.9d (issue #205)
+**Feature:** F3.9f (issue #205)
 **Amends:** ADR-0029 / F3.9 v0 scope (adds read masking of a fixed credential list); ADR-0042 (an opt-in confined mode)
 
 ## Context
@@ -35,7 +35,7 @@ checks unconfined.
    - `PR_SET_NO_NEW_PRIVS`;
    - the environment rules of ADR-0042, unchanged.
 
-   The list is fixed in the F3.9d spec. Changing it requires amending this
+   The list is fixed in the F3.9f spec. Changing it requires amending this
    ADR.
 3. **Fail closed.** Preflight probes each element. Any element `unenforceable`
    on this machine means the node fails before `run_started`
@@ -127,6 +127,6 @@ confined checks gains a suffix.
 
 ## Validation
 
-F3.9d acceptance criteria on a Linux runner with user namespaces, and a
+F3.9f acceptance criteria on a Linux runner with user namespaces, and a
 recorded run on a distribution where they are restricted, showing the
 fail-closed preflight error.
