@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -56,7 +56,7 @@ const inspectorOf = (bridgeRun: BridgeRun, theme?: 'light' | 'dark'): S => ({
   parameters: { bridge: { runs: [bridgeRun] } satisfies BridgeData, bleed: true, ...(theme ? { theme } : {}) },
   render: () => (
     <Frame>
-      <RunInspector runId={rid(bridgeRun.events)} onBack={noop} onRunAgain={noop} onOpenEditor={noop} />
+      <RunInspector runId={rid(bridgeRun.events)} onBack={noop} onRunAgain={noop} onOpenEditor={noop} onOpenSettings={noop} />
     </Frame>
   ),
 })
@@ -146,6 +146,14 @@ export const InspectorAgentActivity: S = { ...inspectorOf(progress), play: openS
 export const InspectorShellNoEvidence: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openStep('fast', 'tab-facts') }
 // F2.7: attempt input summary and changed_files_scope policy of a retried Agent unit.
 export const InspectorAgentScopeAttempt: S = { ...inspectorOf(agentScope), play: openAttempt(1, 'tab-facts') }
+// F2.7 section D: the Data tab of a step, from the run's recorded values.
+const dataRun = (events: ApEvent[], graph = demoGraph, node = 'approve'): S => ({ ...inspectorOf(recorded(events, 'succeeded', graph, demoYaml)), play: openStep(node, 'tab-data') })
+export const InspectorDataValues: S = dataRun(demoApproveValues)
+export const InspectorDataNotRecorded: S = dataRun(demoValuesNotRecorded)
+export const InspectorDataOlderRun: S = dataRun(demoApprove)
+export const InspectorDataTruncatedRedacted: S = dataRun(demoValuesTruncatedRedacted, demoGraph, 'fast')
+export const InspectorDataAmbiguous: S = dataRun(demoValuesAmbiguous, demoGraph, 'fast')
+export const InspectorDataBindingsUnavailable: S = dataRun(demoApproveValues, demoGraphOlderEngine)
 export const InspectorRejectedByHuman: S = inspector(demoReject, 'failed', 'end')
 // F2.10: the waiting human gate shows its reason and the checks and changed files of the nodes it depends on.
 export const InspectorWaitingForHumanContext: S = { ...inspector(waitingForHuman, 'running', 'open'), play: openStep('approve') }

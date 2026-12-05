@@ -24,6 +24,8 @@ export interface RunInspectorProps {
   onRunAgain?: () => void
   /** Open graph in editor: opens the editor's file chooser (the run holds no grant to its file). */
   onOpenEditor?: () => void
+  /** Opens Settings at Recording, from the Data tab of a run without recorded values (F2.7). */
+  onOpenSettings?: () => void
 }
 
 function VerdictIcon({ tone }: { tone: Verdict['tone'] }) {
@@ -79,7 +81,7 @@ function CopyId({ id }: { id: string }) {
   )
 }
 
-export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor }: RunInspectorProps) {
+export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSettings }: RunInspectorProps) {
   const { t, locale } = useI18n()
   const { run, graph, yaml, following, notFound, unsupported, lost, reconnect } = useRunStream(runId)
   const [chosen, setChosen] = useState<Selection | null>(null)
@@ -196,8 +198,8 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor }: RunIns
           <div className="ri-swap" key={sel ? (sel.kind === 'overview' ? 'overview' : sel.kind === 'attempt' ? sel.attempt : sel.node) : 'none'}>
             {!sel && <p className="ri-p">{t('ri.noSteps')}</p>}
             {sel?.kind === 'overview' && <RunOverview run={run} graph={graph} yaml={yaml} lost={lost !== null} focus={null} onOpenNode={openNode} />}
-            {step && attempt && (attempt.outcome === undefined && run.status === 'running' ? <LiveAttempt run={run} step={step} attempt={attempt} kind={kindOf(step.id)} /> : <AttemptDetail run={run} step={step} attempt={attempt} kind={kindOf(step.id)} />)}
-            {step && !attempt && <StepDetail run={run} step={step} graph={graph} lost={lost !== null} onOpenNode={openNode} />}
+            {step && attempt && (attempt.outcome === undefined && run.status === 'running' ? <LiveAttempt run={run} step={step} attempt={attempt} kind={kindOf(step.id)} /> : <AttemptDetail run={run} step={step} attempt={attempt} kind={kindOf(step.id)} graph={graph} onOpenSettings={onOpenSettings} />)}
+            {step && !attempt && <StepDetail run={run} step={step} graph={graph} lost={lost !== null} onOpenNode={openNode} onOpenSettings={onOpenSettings} />}
           </div>
         </section>
       </div>

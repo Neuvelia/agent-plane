@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from '../nodeDetailView'
 import { ApprovalBox } from '../NodePanel'
+import { DataTab } from '../nodeDataView'
 import { nodeView, type Attempt, type CheckView, type NodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
 import { useRunValues } from '../useRunValues'
@@ -33,7 +34,7 @@ function FeedbackQuote({ check }: { check: CheckView }) {
 // The detail column (F2.5g): the selected attempt told in the order it
 // happened (changed, checked, told), a live attempt, or one step.
 
-type Tab = 'summary' | 'log' | 'values' | 'activity' | 'compare' | 'facts'
+type Tab = 'summary' | 'log' | 'data' | 'activity' | 'compare' | 'facts'
 
 function LogView({ node, attempt }: { node: NodeView; attempt?: Attempt }) {
   const { t } = useI18n()
@@ -53,12 +54,12 @@ function LogView({ node, attempt }: { node: NodeView; attempt?: Attempt }) {
 }
 
 /** Values recorded for this node (ADR-0023); read from their own stream only while shown. */
-function ValuesView({ runId, nodeId, attemptId }: { runId: string; nodeId: string; attemptId?: string }) {
+function ValuesView({ runId, nodeId }: { runId: string; nodeId: string }) {
   const { t } = useI18n()
   const { load, values } = useRunValues(runId)
   if (load === 'loading' || load === 'idle') return <div className="mu">{t('ri.values.loading')}</div>
   if (!values) return <div className="mu">{t('ri.values.unavailable')}</div>
-  const mine = Object.values(values.slots).flatMap((s) => (s.kind === 'value' && s.value.nodeId === nodeId && (!attemptId || !s.value.attemptId || s.value.attemptId === attemptId) ? [s.value] : []))
+  const mine = Object.values(values.slots).flatMap((s) => (s.kind === 'value' && s.value.nodeId === nodeId ? [s.value] : []))
   if (mine.length === 0) return <div className="mu" data-testid="ri-values-none">{t(values.valueEvents === 0 ? 'ri.values.notRecorded' : 'ri.values.none')}</div>
   return (
     <div className="ri-card" data-testid="ri-values">
@@ -79,12 +80,14 @@ function ValuesView({ runId, nodeId, attemptId }: { runId: string; nodeId: strin
   )
 }
 
-function useTabs(node: NodeView, withValues: boolean): TabSpec<Tab>[] {
+// The design's "Values" tab is the F2.7 Data tab: every declared input with the recorded value of
+// its source and every output with its accepted value (see F2.5g "Integration with F2.7").
+function useTabs(node: NodeView, withData: boolean): TabSpec<Tab>[] {
   const { t } = useI18n()
   return [
     { value: 'summary', label: t('ri.tab.summary'), testId: 'tab-summary' },
     { value: 'log', label: t('ri.tab.log'), testId: 'tab-log' },
-    ...(withValues ? [{ value: 'values' as const, label: t('ri.tab.values'), testId: 'tab-values' }] : []),
+    ...(withData ? [{ value: 'data' as const, label: t('data.tab'), testId: 'tab-data' }] : []),
     { value: 'activity', label: t('node.activity'), testId: 'tab-activity' },
     ...(canCompare(node) ? [{ value: 'compare' as const, label: t('compare.tab'), testId: 'tab-compare' }] : []),
     { value: 'facts', label: t('ri.tab.facts'), testId: 'tab-facts' },
@@ -135,7 +138,7 @@ function AttemptSummary({ run, node, attempt, kind, step }: { run: RunView; node
   )
 }
 
-export function AttemptDetail({ run, step, attempt, kind }: { run: RunView; step: Step; attempt: Attempt; kind?: string }) {
+export function AttemptDetail({ run, step, attempt, kind, graph, onOpenSettings }: { run: RunView; step: Step; attempt: Attempt; kind?: string; graph: GraphSummary | null; onOpenSettings?: () => void }) {
   const { t } = useI18n()
   const node = nodeView(run, step.id)
   const [tab, setTab] = useState<Tab>('summary')
@@ -157,7 +160,7 @@ export function AttemptDetail({ run, step, attempt, kind }: { run: RunView; step
       <div className="ri-panel" key={view}>
         {view === 'summary' && <AttemptSummary run={run} node={node} attempt={attempt} kind={kind} step={step} />}
         {view === 'log' && <LogView node={node} attempt={attempt} />}
-        {view === 'values' && run.runId && <ValuesView runId={run.runId} nodeId={step.id} attemptId={attempt.id} />}
+        {view === 'data' && <DataTab runId={run.runId} summary={graph ?? undefined} nodeId={step.id} kind={kind} onOpenSettings={onOpenSettings} />}
         {view === 'activity' && <ActivityView run={run} node={node} />}
         {view === 'compare' && compared && <AttemptCompare run={run} node={node} kind={kind} from={compared.from} to={compared.to} onChange={setPair} />}
         {view === 'facts' && (
@@ -240,12 +243,12 @@ const STATE_TAG: Record<string, { key: MessageKey; tone: string }> = {
 }
 
 /** One step that is not a loop attempt: what it did or why it did not run, then its output. */
-export function StepDetail({ run, step, graph, lost, onOpenNode }: { run: RunView; step: Step; graph: GraphSummary | null; lost: boolean; onOpenNode?: (id: string) => void }) {
+export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings }: { run: RunView; step: Step; graph: GraphSummary | null; lost: boolean; onOpenNode?: (id: string) => void; onOpenSettings?: () => void }) {
   const { t } = useI18n()
   const node = nodeView(run, step.id)
   const [tab, setTab] = useState<Tab>('summary')
   const started = node.startedAt !== undefined || node.log !== '' || node.approval !== undefined
-  const tabs = useTabs(node, false).filter((x) => x.value !== 'compare')
+  const tabs = useTabs(node, run.runId !== undefined).filter((x) => x.value !== 'compare')
   const view = started && tabs.some((x) => x.value === tab) ? tab : 'summary'
   const text = stepText(run, step, graph)
   const tag = STATE_TAG[step.status] ?? { key: 'ri.state.notStarted' as const, tone: 'mu' }
@@ -298,6 +301,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode }: { run: RunVie
           </>
         )}
         {view === 'log' && <LogView node={node} />}
+        {view === 'data' && <DataTab runId={run.runId} summary={graph ?? undefined} nodeId={step.id} kind={step.type} onOpenSettings={onOpenSettings} />}
         {view === 'activity' && <ActivityView run={run} node={node} />}
         {view === 'facts' && (
           <div className="ri-stack">
