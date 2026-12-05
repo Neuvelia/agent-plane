@@ -2826,6 +2826,20 @@ features:
     divergences: []
     tasks: [184]
     note: "Spec i ADR-0039 proposed; zablokowane przez F3.9."
+  - id: F3.9e
+    name: "Windows AppContainer / restricted-token confinement"
+    kind: derived
+    parent: F3.9
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: []
+    divergences: []
+    tasks: []
+    note: "ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future
