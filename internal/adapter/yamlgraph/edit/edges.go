@@ -39,8 +39,9 @@ func baselineWith(validate validation, before *graph.Definition) errorBaseline {
 }
 
 // connectionBaseline is the baseline for judging connections. A connection
-// changes only edges or graph input bindings, so only graph.ValidateDataflow's
-// passes can report a new error for it; every other pass reports the same
+// changes only edges or graph input bindings, and with a select also the schema
+// version (F2.3b), so only graph.ValidateDataflow's passes can report a new
+// error for it; every other pass reports the same
 // diagnostics before and after, under other codes. Skipping them keeps each
 // verdict the validator's while list_connections stays fast (issue #192).
 func connectionBaseline(before *graph.Definition) errorBaseline {
@@ -83,14 +84,18 @@ func parseGraphInputRef(ref string) bool {
 }
 
 // connectionAfter is the definition with from connected to to: an edge for a
-// node output, a graph input binding for inputs.NAME.
-func (s *session) connectionAfter(from, to string) *graph.Definition {
+// node output, a graph input binding for inputs.NAME. A select also makes the
+// definition schema v1, as the writer would (ADR-0040).
+func (s *session) connectionAfter(from, to, pointer string) *graph.Definition {
 	after := *s.want
+	if pointer != "" {
+		after.SchemaVersion = graph.SchemaVersionV1
+	}
 	if parseGraphInputRef(from) {
-		after.GraphInputBindings = append(append([]graph.GraphInputBindingDefinition(nil), s.want.GraphInputBindings...), graph.GraphInputBindingDefinition{From: graph.GraphInputReference(from), To: graph.NodeInputReference(to)})
+		after.GraphInputBindings = append(append([]graph.GraphInputBindingDefinition(nil), s.want.GraphInputBindings...), graph.GraphInputBindingDefinition{From: graph.GraphInputReference(from), To: graph.NodeInputReference(to), Select: pointer})
 		return &after
 	}
-	after.Edges = append(append([]graph.EdgeDefinition(nil), s.want.Edges...), graph.EdgeDefinition{From: graph.NodeOutputReference(from), To: graph.NodeInputReference(to)})
+	after.Edges = append(append([]graph.EdgeDefinition(nil), s.want.Edges...), graph.EdgeDefinition{From: graph.NodeOutputReference(from), To: graph.NodeInputReference(to), Select: pointer})
 	return &after
 }
 
@@ -101,20 +106,20 @@ func connectionVerdict(base errorBaseline, after *graph.Definition) *QueryResult
 	return &QueryResult{OK: true}
 }
 
-func (s *session) canConnect(from, to string) *QueryResult {
+func (s *session) canConnect(from, to, pointer string) *QueryResult {
 	if !parseRef(from, "outputs") && !parseGraphInputRef(from) {
 		return &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a node output reference (NODE.outputs.PORT) or a graph input reference (inputs.NAME)", from)}
 	}
 	if !parseRef(to, "inputs") {
 		return &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a node input reference (NODE.inputs.PORT)", to)}
 	}
-	return connectionVerdict(connectionBaseline(s.want), s.connectionAfter(from, to))
+	return connectionVerdict(connectionBaseline(s.want), s.connectionAfter(from, to, pointer))
 }
 
 func (s *session) addEdge(op Op) *Error {
 	var q *QueryResult
 	if parseRef(op.From, "outputs") {
-		q = s.canConnect(op.From, op.To)
+		q = s.canConnect(op.From, op.To, op.selectText())
 	} else {
 		q = &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a node output reference (NODE.outputs.PORT)", op.From)}
 	}
@@ -122,7 +127,7 @@ func (s *session) addEdge(op Op) *Error {
 		return &Error{Code: CodeCannotConnect, Message: q.Message, OpIndex: -1, Edge: edgeLabel(op.From, op.To), Suggestion: "the validator refused this edge (" + q.Code + "); check the port types and that the input has no other provider"}
 	}
 	// typed prediction
-	s.want.Edges = append(s.want.Edges, graph.EdgeDefinition{From: graph.NodeOutputReference(op.From), To: graph.NodeInputReference(op.To)})
+	s.want.Edges = append(s.want.Edges, graph.EdgeDefinition{From: graph.NodeOutputReference(op.From), To: graph.NodeInputReference(op.To), Select: op.selectText()})
 	// tree
 	edges, i := get(s.top, "edges")
 	if i < 0 {
@@ -137,7 +142,7 @@ func (s *session) addEdge(op Op) *Error {
 	if len(edges.Content) == 0 {
 		edges.Style &^= yaml.FlowStyle // an empty `edges: []` becomes a block list
 	}
-	edges.Content = append(edges.Content, mapNode(flow, str("from"), str(op.From), str("to"), str(op.To)))
+	edges.Content = append(edges.Content, bindingNode(flow, op))
 	return nil
 }
 

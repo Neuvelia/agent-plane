@@ -32,6 +32,10 @@ type resolvedBinding struct {
 	sourcePortID string
 	edgeIndex    int
 	bindingIndex int
+	// selector is the binding's parsed select; selectText is its graph
+	// spelling, empty when the whole value crosses the binding.
+	selector   Pointer
+	selectText string
 }
 
 // CompileBindings validates a definition once and compiles its explicit
@@ -73,14 +77,16 @@ func CompileBindings(definition *Definition) (*BindingPlan, ValidationResult) {
 		inputID, _ := parseGraphInputReference(string(binding.From))
 		target, _ := parseNodeInputReference(string(binding.To))
 		node := plan.nodes[target.nodeID]
-		node.bindings[target.portID] = resolvedBinding{graphInputID: inputID, bindingIndex: bindingIndex, edgeIndex: -1}
+		selector, _ := ParsePointer(binding.Select)
+		node.bindings[target.portID] = resolvedBinding{graphInputID: inputID, bindingIndex: bindingIndex, edgeIndex: -1, selector: selector, selectText: binding.Select}
 		plan.nodes[target.nodeID] = node
 	}
 	for edgeIndex, edge := range definition.Edges {
 		source, _ := parseNodeOutputReference(string(edge.From))
 		target, _ := parseNodeInputReference(string(edge.To))
 		node := plan.nodes[target.nodeID]
-		node.bindings[target.portID] = resolvedBinding{sourceNodeID: source.nodeID, sourcePortID: source.portID, edgeIndex: edgeIndex, bindingIndex: -1}
+		selector, _ := ParsePointer(edge.Select)
+		node.bindings[target.portID] = resolvedBinding{sourceNodeID: source.nodeID, sourcePortID: source.portID, edgeIndex: edgeIndex, bindingIndex: -1, selector: selector, selectText: edge.Select}
 		plan.nodes[target.nodeID] = node
 		plan.dependencies[target.nodeID] = append(plan.dependencies[target.nodeID], source.nodeID)
 	}
@@ -206,6 +212,14 @@ func (p *BindingPlan) ResolveNodeInputs(nodeID string, graphInputs map[string]Va
 		}
 		if !present {
 			continue
+		}
+		if binding.selectText != "" {
+			selected, diagnostic := p.selectValue(binding, value, input.Type, location)
+			if diagnostic != nil {
+				diagnostics = append(diagnostics, *diagnostic)
+				continue
+			}
+			value = selected
 		}
 		if value.Type() != input.Type {
 			diagnostics = append(diagnostics, p.diagnostic("E_BOUND_VALUE_TYPE_MISMATCH", fmt.Sprintf("node %q input %q expects %s but received %s", nodeID, inputID, input.Type, value.Type()), location, "provide a value with the declared type"))

@@ -49,7 +49,8 @@ The root `AGENTS.md` still applies. This file adds rules for
   fact exists. When on, supplied graph inputs are recorded directly after
   `run_started` and each accepted output port directly before the node's
   succeeded transition, never for failed, skipped, cancelled or rejected
-  work. Redact the whole text with the configured redactor before cutting,
+  work. A node input bound through a `select` (F2.3b, schema 16) is recorded
+  on the consumer's node run, after its inputs resolve and before `node_ready`. Redact the whole text with the configured redactor before cutting,
   hash the redacted text, cut at a rune boundary and charge the per-run
   budget on the coordinator only.
 - `Options.AttemptDiffs` is nil by default: no snapshot, Git call, file or

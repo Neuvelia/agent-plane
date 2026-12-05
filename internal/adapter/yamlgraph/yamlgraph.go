@@ -36,7 +36,7 @@ type UnsupportedSchemaVersionError struct {
 }
 
 func (e *UnsupportedSchemaVersionError) Error() string {
-	return fmt.Sprintf("unsupported graph schema_version %d (supported: %d)", e.Version, graph.SchemaVersionV0)
+	return fmt.Sprintf("unsupported graph schema_version %d (supported: %d, %d)", e.Version, graph.SchemaVersionV0, graph.SchemaVersionV1)
 }
 
 func (*UnsupportedSchemaVersionError) Unwrap() error {
@@ -83,7 +83,7 @@ func checkSchemaVersion(data []byte) error {
 	if err := version.Decode(&schemaVersion); err != nil {
 		return fmt.Errorf("parse graph definition: %w: %w", ErrInvalidSchemaVersion, err)
 	}
-	if schemaVersion != graph.SchemaVersionV0 {
+	if !supportedSchemaVersion(schemaVersion) {
 		return &UnsupportedSchemaVersionError{Version: schemaVersion}
 	}
 	return nil
@@ -198,7 +198,7 @@ func Marshal(definition *graph.Definition) ([]byte, error) {
 	if definition == nil {
 		return nil, errors.New("marshal graph definition: definition is nil")
 	}
-	if definition.SchemaVersion != graph.SchemaVersionV0 {
+	if !supportedSchemaVersion(definition.SchemaVersion) {
 		return nil, &UnsupportedSchemaVersionError{Version: definition.SchemaVersion}
 	}
 
@@ -207,6 +207,12 @@ func Marshal(definition *graph.Definition) ([]byte, error) {
 		return nil, fmt.Errorf("marshal graph definition: %w", err)
 	}
 	return data, nil
+}
+
+// supportedSchemaVersion accepts v0 and v1. v1 differs only by the optional
+// select on bindings (ADR-0040); the validator rejects a select in a v0 graph.
+func supportedSchemaVersion(version graph.SchemaVersion) bool {
+	return version == graph.SchemaVersionV0 || version == graph.SchemaVersionV1
 }
 
 func decodeOneDocument(data []byte, target any, knownFields bool) error {
