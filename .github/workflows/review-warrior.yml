@@ -340,6 +340,11 @@ jobs:
       # API key verbatim is never published: secret masking covers the log, not
       # a comment. An encoded copy is not detected. This step never fails: it reports
       # status and reason, and the gate below decides.
+      # `shell: bash` runs with -e, so the step turns it off: otherwise a
+      # non-zero exit of the CLI ends the step before its exit code and error
+      # are read. The CLI reports API and setup errors in its JSON on stdout,
+      # not on stderr, so a failure prints both, with the key and anything
+      # shaped like an Anthropic key redacted (log masking is a second layer).
       - name: Run the review
         id: review
         if: steps.base.outputs.ready == 'true'
@@ -348,11 +353,36 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           finish() {
             echo "status=$1" >> "$GITHUB_OUTPUT"
             echo "reason=$2" >> "$GITHUB_OUTPUT"
             exit 0
+          }
+          redact() {
+            local text
+            text=$(cat)
+            if [ -n "$ANTHROPIC_API_KEY" ]; then text=${text//"$ANTHROPIC_API_KEY"/[REDACTED]}; fi
+            printf '%s\n' "$text" | sed -E 's/sk-ant-[A-Za-z0-9_-]+/[REDACTED]/g'
+          }
+          # The log only: model text is bounded, and nothing here reaches the comment.
+          report() {
+            {
+              echo "The reviewer exited with code $1."
+              echo "stderr:"
+              head -c 4000 "$DATA/errors.txt"
+              echo "stdout:"
+              jq -r '"subtype: \(.subtype // "")", "terminal_reason: \(.terminal_reason // "")",
+                "errors: \((.errors // []) | map(tostring) | join("; "))",
+                "result: \((.result // "") | tostring | .[0:2000])"' "$DATA/result.json" 2>/dev/null ||
+                head -c 2000 "$DATA/result.json"
+            } | redact >&2
+          }
+          # A bare token such as `api_error`, safe for the public status and comment.
+          terminal_reason() {
+            local value
+            value=$(jq -r '.terminal_reason // ""' "$DATA/result.json" 2>/dev/null)
+            if [[ "$value" =~ ^[a-z_]{1,40}$ ]]; then printf ' (%s)' "$value"; fi
           }
           PATH="$GUARD_BIN:$PATH" timeout 900 claude --print --bare --restricted \
             --model "$MODEL" --effort "$EFFORT" \
@@ -364,11 +394,15 @@ jobs:
               'Bash(* /*)' "Bash(* '/*)" 'Bash(* "/*)' 'Bash(*=/*)' 'Bash(* ~*)' 'Bash(*=~*)' 'Bash(*../*)' 'Bash(*$*)' \
             < "$DATA/prompt.md" > "$DATA/result.json" 2> "$DATA/errors.txt"
           code=$?
-          head -c 4000 "$DATA/errors.txt" >&2
-          if [ "$code" -eq 124 ]; then finish failure "the reviewer timed out after 15 minutes"; fi
-          if [ "$code" -ne 0 ] || [ "$(jq -r '.is_error | tostring' "$DATA/result.json" 2>/dev/null)" != "false" ]; then
-            finish failure "the reviewer exited with code ${code}"
+          if [ "$code" -eq 124 ]; then
+            report "$code"
+            finish failure "the reviewer timed out after 15 minutes"
           fi
+          if [ "$code" -ne 0 ] || [ "$(jq -r '.is_error | tostring' "$DATA/result.json" 2>/dev/null)" != "false" ]; then
+            report "$code"
+            finish failure "the reviewer exited with code ${code}$(terminal_reason)"
+          fi
+          head -c 4000 "$DATA/errors.txt" | redact >&2
           jq -r '.result // ""' "$DATA/result.json" > "$DATA/review.md"
           if [ -n "$ANTHROPIC_API_KEY" ] && grep -qF -f <(printf '%s\n' "$ANTHROPIC_API_KEY") "$DATA/review.md"; then
             : > "$DATA/review.md"
