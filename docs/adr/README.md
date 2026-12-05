@@ -109,6 +109,9 @@ F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository s
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
 [ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
 
+Development tooling (proposed):
+[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
+
 Adoption analysis against `agent-control-plane` (2026-11-27; all proposed, none implemented):
 [ADR-0066 - Tool-less model adapter and tier ladder in the correction loop](0066-tool-less-model-adapter-and-tier-ladder.md) (F1.6b, #203),
 [ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),

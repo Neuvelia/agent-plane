@@ -1,4 +1,4 @@
-// Package yamlgraph reads and writes graph definitions as YAML (schema v0). It
+// Package yamlgraph reads and writes graph definitions as YAML (schemas v0 and v1). It
 // owns the on-disk spelling of the schema; the domain graph package stays free
 // of any serialization format.
 package yamlgraph
@@ -130,13 +130,15 @@ type portDTO struct {
 }
 
 type edgeDTO struct {
-	From graph.NodeOutputReference `yaml:"from"`
-	To   graph.NodeInputReference  `yaml:"to"`
+	From   graph.NodeOutputReference `yaml:"from"`
+	To     graph.NodeInputReference  `yaml:"to"`
+	Select string                    `yaml:"select,omitempty"`
 }
 
 type graphInputBindingDTO struct {
-	From graph.GraphInputReference `yaml:"from"`
-	To   graph.NodeInputReference  `yaml:"to"`
+	From   graph.GraphInputReference `yaml:"from"`
+	To     graph.NodeInputReference  `yaml:"to"`
+	Select string                    `yaml:"select,omitempty"`
 }
 
 type outputDTO struct {

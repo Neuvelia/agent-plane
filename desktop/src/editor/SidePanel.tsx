@@ -71,7 +71,7 @@ export function SidePanel({ g, doc, selection, picker, focusReq, readOnly, runIn
             {def && <Connections def={def} sel={sel} readOnly={readOnly} onRemove={(b) => void g.applyOps([removeOp(b)])} />}
           </>
         )}
-        {view === 'edge' && def && sel && sel.kind !== 'node' && <EdgeInspector def={def} edge={sel} picker={picker} />}
+        {view === 'edge' && def && sel && sel.kind !== 'node' && <EdgeInspector def={def} edge={sel} picker={picker} g={g} readOnly={readOnly} />}
         {view === 'graph' && def && hasInputs && (
           <section className="er-sec">
             <div className="er-f">

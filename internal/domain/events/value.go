@@ -4,14 +4,27 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
 
 // ValueRecorded exists from event schema 10 (ADR-0023). It is emitted only when
-// value recording is enabled for a run, once per supplied graph input and once
-// per accepted output port.
+// value recording is enabled for a run, once per supplied graph input, once
+// per accepted output port and, from SchemaSelectedValue, once per node input
+// that received a value selected by a binding's JSON Pointer.
 const ValueRecorded Type = "value_recorded"
+
+// SchemaSelectedValue is the first event schema (16, ADR-0040) whose
+// value_recorded may carry Select: the value a node input received through a
+// binding that selects one member of a json value (F2.3b). An older reader
+// rejects such a log as an unsupported schema instead of misreading it as an
+// output of the consumer node.
+const SchemaSelectedValue = 16
+
+// MaxSelectBytes bounds the JSON Pointer carried by a selected value; it
+// equals the graph contract's pointer limit (ADR-0040).
+const MaxSelectBytes = 1024
 
 // Value recording bounds are part of the contract (ADR-0023): at most
 // MaxValueBytes of text per event and MaxRunValueBytes of carried text per run.
@@ -35,6 +48,10 @@ type ValueRecordedPayload struct {
 	Truncated bool      `json:"truncated"`
 	Redacted  bool      `json:"redacted"`
 	Value     *string   `json:"value,omitempty"`
+	// Select is the JSON Pointer a binding applied (schema 16+). When set,
+	// the event names the consumer node, Port is that node's input and the
+	// value is the selected member the input received; it is never an output.
+	Select string `json:"select,omitempty"`
 }
 
 func (ValueRecordedPayload) eventPayload() {}
@@ -115,6 +132,9 @@ func validateValueRecorded(e Event, p ValueRecordedPayload) error {
 	if p.NodeRunID != e.NodeRunID || p.AttemptID != e.AttemptID {
 		return errors.New("recorded value identifiers do not match event")
 	}
+	if p.Select != "" {
+		return validateSelectedValue(e, p)
+	}
 	if strings.HasPrefix(p.Port, GraphInputPortPrefix) {
 		if e.NodeID != "" || e.NodeRunID != "" || e.AttemptID != "" || len(p.Port) == len(GraphInputPortPrefix) {
 			return errors.New("recorded graph input must not name a node")
@@ -123,6 +143,36 @@ func validateValueRecorded(e Event, p ValueRecordedPayload) error {
 		return errors.New("recorded output requires node and node run IDs")
 	}
 	return p.Validate()
+}
+
+// validateSelectedValue checks the schema-16 form: a consumer node input that
+// received a selected member, before any attempt of that node started.
+func validateSelectedValue(e Event, p ValueRecordedPayload) error {
+	if e.SchemaVersion != 0 && e.SchemaVersion < SchemaSelectedValue {
+		return fmt.Errorf("a selected recorded value requires event schema %d", SchemaSelectedValue)
+	}
+	if e.NodeID == "" || e.NodeRunID == "" || e.AttemptID != "" {
+		return errors.New("a selected recorded value names the consumer node run and no attempt")
+	}
+	if err := validateSelectedShape(p); err != nil {
+		return err
+	}
+	return p.Validate()
+}
+
+// validateSelectedShape checks the fields only a selected value has: the
+// consumer input as port, a bounded pointer and a type a JSON member can have.
+func validateSelectedShape(p ValueRecordedPayload) error {
+	if !validPortIdentifier(p.Port) {
+		return errors.New("a selected recorded value port must be the consumer input identifier")
+	}
+	if len(p.Select) > MaxSelectBytes || p.Select[0] != '/' || !utf8.ValidString(p.Select) {
+		return errors.New("a selected recorded value select must be a JSON Pointer")
+	}
+	if p.Type == "artifact_ref" {
+		return errors.New("a selected recorded value cannot be an artifact reference")
+	}
+	return nil
 }
 
 func cloneValueRecorded(p ValueRecordedPayload) ValueRecordedPayload {
