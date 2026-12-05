@@ -543,7 +543,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: partial
+    status: diverged
     owner_package: ui
     spec: docs/features/F2.3-edge-data-mapping-editor.md
     depends_on: ["F2.1", "F0.3"]
@@ -562,15 +562,12 @@ features:
           - "cmd/agentplane/edge_input_test.go::TestUnusedEdgeInputReachesTheEditorAPI"
     out_of_scope:
       - "Graficzne ETL nie jest celem; złożone transformacje trafiają do Code node."
-    decisions: ["ADR-0020", "ADR-0023"]
+    decisions: ["ADR-0020", "ADR-0023", "ADR-0040"]
     divergences:
-      - text: "Brak select pola z obiektu JSON."
-        issue: 185
-        deferred_to: F2.3b
       - text: "Wartość na edge'u tylko przy włączonym --record-values."
         adr: ADR-0023
-    tasks: [180, 185]
-    note: "#180: W_EDGE_INPUT_UNUSED (zob. F0.2)."
+    tasks: [185]
+    note: "Select pola z obiektu JSON zrealizowany jako F2.3b (ADR-0040, schemat grafu v1, event schema 16). #180 zamknięte (W_EDGE_INPUT_UNUSED, zob. F0.2). Status diverged: opt-in nagrywania wartości (ADR-0023) nie jest przyjęty w canonical-spec."
   - id: F2.4
     name: "Graph Validation UI"
     kind: roadmap
@@ -2831,15 +2828,78 @@ features:
     parent: F2.3
     phase: 2
     priority: P1
-    status: not_started
+    status: done
     owner_package: graph-schema
     spec: docs/features/F2.3b-json-field-selection.md
     depends_on: ["F2.3"]
-    out_of_scope: []
-    decisions: ["ADR-0040"]
+    acceptance:
+      - id: F2.3b-AC1
+        text: "Graf v0 bez select ma ten sam hash semantyczny i wynik CLI; eventy różnią się tylko numerem schematu (16)."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenLimitsAbsent"
+      - id: F2.3b-AC2
+        text: "Graf z select i schema_version: 0 nie przechodzi walidacji z nazwą pola i wymaganą wersją."
+        status: met
+        evidence:
+          - "internal/domain/graph/selection_test.go::TestSelectInSchemaV0FailsNamingTheFieldAndVersion"
+      - id: F2.3b-AC3
+        text: "Poprawny wskaźnik z wyjścia json do wejścia number dostarcza wybraną liczbę."
+        status: met
+        evidence:
+          - "internal/domain/graph/selection_test.go::TestSelectDeliversTheSelectedNumber"
+          - "cmd/agentplane/select_test.go::TestRunDeliversSelectedMembersAndRecordsThem"
+      - id: F2.3b-AC4
+        text: "Źródło inne niż json albo cel artifact_ref nie przechodzi walidacji z nazwą edge'a."
+        status: met
+        evidence:
+          - "internal/domain/graph/selection_test.go::TestSelectSourceAndTargetTypesAreChecked"
+      - id: F2.3b-AC5
+        text: "Brakująca ścieżka kończy konsumenta błędem przed startem, z edge'em i wskaźnikiem."
+        status: met
+        evidence:
+          - "internal/domain/graph/selection_test.go::TestSelectMissingPathIsABindingErrorNamingEdgeAndPointer"
+          - "cmd/agentplane/select_test.go::TestRunFailsTheConsumerBeforeItStartsWhenTheSelectedPathIsMissing"
+      - id: F2.3b-AC6
+        text: "Inny typ wybranej wartości niż typ celu daje błąd z typem zaobserwowanym i oczekiwanym; bez koercji."
+        status: met
+        evidence:
+          - "internal/domain/graph/selection_test.go::TestSelectTypeMismatchNamesObservedAndExpectedTypes"
+      - id: F2.3b-AC7
+        text: "Escape'y ~0 i ~1 wybierają właściwe klucze."
+        status: met
+        evidence:
+          - "internal/domain/graph/pointer_test.go::TestPointerEscapesSelectTheRightKeys"
+      - id: F2.3b-AC8
+        text: "Zmiana select zmienia hash semantyczny."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/select_test.go::TestChangingSelectChangesTheSemanticVersion"
+      - id: F2.3b-AC9
+        text: "Podgląd w stylu can_connect odrzuca błędne wybory; renderer nie parsuje wskaźników."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/edit/select_test.go::TestSelectPreviewRefusesInvalidChoices"
+          - "desktop/test/no-graph-rules.test.ts::F2.3b-AC9"
+      - id: F2.3b-AC10
+        text: "Nagrane wartości pokazują wybraną wartość razem ze wskaźnikiem."
+        status: met
+        evidence:
+          - "internal/domain/events/selected_value_test.go::TestSelectedValueRoundTripsInSchema16"
+          - "cmd/agentplane/select_test.go::TestRunDeliversSelectedMembersAndRecordsThem"
+          - "desktop/test/select.test.tsx::F2.3b-AC10"
+      - id: F2.3b-AC11
+        text: "go test -race przechodzi dla każdego zmienionego pakietu."
+        status: met
+        evidence:
+          - ".github/workflows/ci.yml"
+          - "cmd/agentplane/select_test.go::TestRunDeliversSelectedMembersAndRecordsThem"
+        note: "CI uruchamia go test -race ./...; lokalnie 2026-11-29 race przeszedł dla domain, adapter, runtime, api, store i cmd/agentplane."
+    out_of_scope: ["Select na wyjściach grafu (outputs.*.from)", "Wyrażenia, JSONPath, jq, koercja typów"]
+    decisions: ["ADR-0040", "ADR-0023"]
     divergences: []
     tasks: [185]
-    note: "Spec i ADR-0040 proposed; wymaga wyboru właściciela (pole w bindingu albo przyszły node Code)."
+    note: "Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16."
   - id: F3.1b
     name: "Downstream file visibility"
     kind: derived

@@ -369,6 +369,17 @@ instead of failing on an unknown field.
 - **`executor_abandoned` (F3.4).** Emitted when an executor ignored a timeout
   past the abandon bound. It precedes the node's terminal event.
 
+## Selected values (schema 16)
+
+Event schema 16 (ADR-0040, F2.3b) lets `value_recorded` carry `select`: the
+member of a `json` value that a node input received through a schema-v1
+binding with a JSON Pointer. The runtime resolves the pointer when the consumer's
+inputs resolve; a missing path or a member of another type is the consumer's
+`binding` failure before it starts, and nothing is converted. With recording on
+(ADR-0023) it records the selected member on the consumer's node run, with no
+attempt and the input's name as `port`, before `node_ready`. The source's whole
+value keeps its own event. A reader below schema 16 rejects such a log.
+
 ## Workspace isolation facts (F3.1)
 
 Event schema 11 adds five typed, bounded facts for isolated Agent units:

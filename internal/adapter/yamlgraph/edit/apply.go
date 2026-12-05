@@ -101,7 +101,11 @@ func ApplyWith(src []byte, ops []Op, fields ConfigFields) (*Result, error) {
 	presentation := true
 	for i, op := range ops {
 		res := OpResult{Index: i, Op: op.Op}
+		selected := usesSelect(s.want)
 		q, err := s.apply(op)
+		if err == nil {
+			err = s.syncSchemaVersion(selected)
+		}
 		if err != nil {
 			err.OpIndex = i
 			return nil, err
@@ -169,9 +173,11 @@ func (s *session) apply(op Op) (*QueryResult, *Error) {
 	case OpRemoveEdge:
 		return nil, s.removeEdge(op)
 	case OpCanConnect:
-		return s.canConnect(op.From, op.To), nil
+		return s.canConnect(op.From, op.To, op.selectText()), nil
 	case OpListConnections:
 		return s.listConnections(op), nil
+	case OpSetEdgeSelect:
+		return nil, s.setEdgeSelect(op)
 	case OpAddGraphInput:
 		return nil, s.addGraphInput(op)
 	case OpUpdateGraphInput:

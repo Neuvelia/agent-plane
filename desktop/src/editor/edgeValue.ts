@@ -1,4 +1,4 @@
-import { FIRST_VALUE_SCHEMA, graphInputSlot, outputSlot, valueNodeStatus, type RecordedValue, type ValueNodeStatus } from '../values'
+import { FIRST_SELECT_SCHEMA, FIRST_VALUE_SCHEMA, graphInputSlot, outputSlot, selectedInputSlot, valueNodeStatus, type RecordedValue, type RunValues, type ValueNodeStatus } from '../values'
 import type { PollStatus } from '../hooks'
 import type { PickerRun, ResolvedRun } from '../valuePicker'
 import type { RunValuesStream } from '../useRunValues'
@@ -16,8 +16,8 @@ export type EdgeValueView =
   | { state: 'no_run' }
   | { state: 'run_unavailable' }
   | { state: 'different_version'; chosen: boolean }
-  | { state: 'node_not_finished'; status: 'pending' | 'running' | 'waiting_human' }
-  | { state: 'node_failed_or_skipped'; status: Extract<ValueNodeStatus, 'failed' | 'skipped' | 'cancelled'> }
+  | { state: 'node_not_finished'; status: 'pending' | 'running' | 'waiting_human'; node?: string }
+  | { state: 'node_failed_or_skipped'; status: Extract<ValueNodeStatus, 'failed' | 'skipped' | 'cancelled'>; node?: string }
   | { state: 'older_run'; schemaVersion: number }
   | { state: 'not_recorded' }
   | { state: 'no_value_for_port' }
@@ -49,6 +49,10 @@ export interface EdgeValueInput {
   stream: RunValuesStream
   /** The source of the selected edge: `NODE.outputs.PORT` or `inputs.NAME`. */
   from: string
+  /** The target `NODE.inputs.PORT`; needed only with `select`. */
+  to?: string
+  /** F2.3b: the binding's JSON Pointer. Its value is the member the target received, recorded on the target. */
+  select?: string
 }
 
 const PENDING = new Set(['pending', 'running', 'waiting_human'])
@@ -63,11 +67,39 @@ function runView(input: EdgeValueInput): EdgeValueView | null {
   return null
 }
 
+const FINISHED_BADLY = new Set(['failed', 'skipped', 'cancelled'])
+
+/**
+ * The view of a selecting binding (F2.3b): the engine records the selected member
+ * on the target node before it starts. Without that event the source may not be
+ * done yet, or the target failed (a missing path is its binding error), or the
+ * run predates selected values.
+ */
+function selectedView(values: RunValues, from: string, to: string): EdgeValueView {
+  const target = parseRef(to)
+  const slot = target ? selectedInputSlot(values, target.node, target.port) : undefined
+  if (slot?.kind === 'ambiguous') return { state: 'ambiguous', sequences: slot.sequences }
+  if (slot) return slot.value.value === undefined ? { state: 'value_not_carried', value: slot.value } : { state: 'value', value: slot.value }
+  const output = isGraphInput(from) ? null : parseRef(from)
+  // The source first, then the target: a target that has not resolved its inputs yet (still
+  // pending behind another producer) has no selected value yet either.
+  for (const node of [output?.node, target?.node]) {
+    if (!node) continue
+    const status = valueNodeStatus(values, node)
+    if (status === 'pending') return { state: 'node_not_finished', status, node }
+    if (FINISHED_BADLY.has(status)) return { state: 'node_failed_or_skipped', status: status as 'failed' | 'skipped' | 'cancelled', node }
+    if (node === output?.node && PENDING.has(status)) return { state: 'node_not_finished', status: status as 'running' | 'waiting_human', node }
+  }
+  if (values.schemaVersion !== undefined && values.schemaVersion < FIRST_SELECT_SCHEMA) return { state: 'older_run', schemaVersion: values.schemaVersion }
+  return { state: values.valueEvents === 0 ? 'not_recorded' : 'no_value_for_port' }
+}
+
 /** edgeValueView chooses the one state the inspector shows for the source `from`. */
 export function edgeValueView(input: EdgeValueInput): EdgeValueView {
   const early = runView(input)
   if (early) return early
   const values = input.stream.values!
+  if (input.select && input.to) return selectedView(values, input.from, input.to)
   const fromInput = isGraphInput(input.from)
   const output = fromInput ? null : parseRef(input.from)
   const slot = fromInput ? graphInputSlot(values, input.from.slice('inputs.'.length)) : output ? outputSlot(values, output.node, output.port) : undefined

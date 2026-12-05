@@ -1,7 +1,10 @@
-# Graph Definition Schema v0
+# Graph Definition Schema v0 (and v1)
 
 This document defines the YAML authoring contract implemented by feature F0.1.
 Parsing produces typed Go structures but does not validate graph semantics.
+Schema v1 (F2.3b, ADR-0040) differs from v0 only by the optional `select` on
+edges and graph input bindings ("Selecting a JSON field" below); everything
+else in this document applies to both.
 
 ## Goals
 
@@ -517,13 +520,54 @@ Validation must reject:
 These checks belong to F0.2. F0.1 accepts structurally valid documents even
 when their references or graph topology are semantically invalid.
 
+### Selecting a JSON field (schema v1, F2.3b, ADR-0040)
+
+An edge or a graph input binding may carry `select`, an RFC 6901 JSON Pointer
+into a `json` source value. Only the selected member crosses the binding.
+
+```yaml
+schema_version: 1
+edges:
+  - from: producer.outputs.report       # declared json
+    to: consumer.inputs.count           # declared number
+    select: /result/count
+```
+
+- `select` requires `schema_version: 1` (`E_BINDING_SELECT_SCHEMA_VERSION`). A
+  graph that uses no select stays valid as v0 and keeps its semantic version;
+  the editor writes 1 only while a select exists.
+- The pointer is empty or `/`-separated reference tokens with `~0` for `~` and
+  `~1` for `/`; at most 1024 bytes and 32 tokens (`E_BINDING_SELECT_INVALID`).
+  An empty `select` means no select. An array index is `0` or a decimal number
+  without a leading zero; `-` never names an element.
+- The source must be declared `json` (`E_BINDING_SELECT_SOURCE_TYPE`); the
+  target must be `string`, `number`, `boolean` or `json`, never `artifact_ref`
+  (`E_BINDING_SELECT_TARGET_TYPE`). The usual equal-type rule does not apply
+  to a selecting binding; the selected member's own type is checked at run
+  time instead.
+- These are static diagnostics located at the edge (`edge_index`) or binding
+  (`graph_input_binding_index`) with the path `edges[i].select` or
+  `graph_input_bindings[i].select`. As with a type mismatch, a binding refused
+  for its types provides nothing, so a required target is also reported unbound.
+- At run time the pointer is applied to the accepted source value when the
+  consumer's inputs resolve. A missing path (`E_BINDING_SELECT_NOT_FOUND`) or a
+  selected member whose JSON type differs from the target's declared type
+  (`E_BINDING_SELECT_TYPE_MISMATCH`, naming the observed and expected types)
+  fails the consumer with a `binding` failure before it starts. Nothing is
+  converted: a JSON string `"42"` is not a number, objects, arrays and `null`
+  are `json`. No null or default is substituted.
+- The semantic version covers `select`.
+- Expressions, filters, JSONPath and jq are not supported; complex
+  transformation belongs in a node.
+
 ## Graph input binding
 
 Top-level graph inputs should be mapped explicitly to node inputs rather than becoming hidden globals.
 
 Schema v0 represents each mapping with `from: inputs.INPUT_NAME` and
 `to: NODE_ID.inputs.INPUT_NAME`. F0.3 resolves these references so node
-readiness can be derived from declared inputs and dependencies.
+readiness can be derived from declared inputs and dependencies. In schema v1 a
+binding from a `json` graph input may carry `select`, with the rules of edges.
 
 ## Binding resolution (F0.3)
 
@@ -532,7 +576,8 @@ from a declared node output to a declared node input. Each graph input binding
 transfers one supplied graph input value to a declared node input. Values do
 not come from node configuration, environment variables, hidden shared state,
 or other undeclared sources. Bindings do not evaluate expressions or transform
-values.
+values; the only exception is the schema-v1 `select`, which passes one member
+of a JSON value unchanged.
 
 `graph.CompileBindings` first runs semantic validation. A definition with
 errors yields no binding plan; warnings remain available and do not block the
@@ -562,7 +607,9 @@ validated JSON bytes, including objects and arrays. JSON bytes are copied at
 the API boundary. Artifact references are nonempty opaque handles passed
 through without reading artifact contents or validating artifact existence.
 Declared port types and supplied runtime value types must match exactly;
-there is no implicit coercion, including between JSON and scalar types.
+there is no implicit coercion, including between JSON and scalar types. A
+selected member keeps its JSON type (string, number, boolean, or `json` for an
+object, array or `null`), and that type must equal the target's.
 
 ## Graph outputs
 
@@ -609,15 +656,17 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
 ## Parsing and serialization
 
 - A graph definition is exactly one YAML document.
-- `schema_version` is required, must be a YAML integer, and schema v0 is the
-  only supported version.
+- `schema_version` is required, must be a YAML integer, and schemas 0 and 1
+  are supported. Any other version is rejected with the unsupported-version
+  error, which is also how an older build rejects a v1 graph.
 - Unknown fields fail at the graph, graph input, node, port, edge, graph input
   binding, and graph output levels.
 - Arbitrary keys are allowed only inside the explicit `metadata` and `config`
   extension mappings.
 - Malformed YAML, an unsupported version, an unknown typed field, or multiple
   YAML documents returns an error and no partial definition.
-- Serialization accepts only schema v0 definitions.
+- Serialization accepts only schema v0 and v1 definitions; `select` is written
+  only when present.
 - YAML formatting may be normalized during serialization.
 - JSON is an equivalent representation (owner decision D15). A `.json` graph is
   read by the same YAML parser, because YAML is a superset of JSON, and gets the
