@@ -51,15 +51,19 @@ var corpus = map[string]string{
 		"edges:\n  - {from: a.outputs.o, to: b.inputs.i}\n  - {from: c.outputs.o, to: b.inputs.i}\noutputs: {}\n",
 	"E_GRAPH_CYCLE": corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    inputs:\n      i: {type: string}\n    outputs:\n      o: {type: string}\n") + nodeShell("b", "    inputs:\n      i: {type: string}\n    outputs:\n      o: {type: string}\n") +
 		"edges:\n  - {from: a.outputs.o, to: b.inputs.i}\n  - {from: b.outputs.o, to: a.inputs.i}\noutputs: {}\n",
-	"W_EDGE_INPUT_UNUSED":      corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: string}\n") + nodeShell("b", "    inputs:\n      i: {type: string}\n") + "edges:\n  - {from: a.outputs.o, to: b.inputs.i}\noutputs: {}\n",
-	"W_DECLARED_OUTPUT_UNUSED": corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: string}\n") + "edges: []\noutputs: {}\n",
-	"E_UNIT_INVALID":           corpusHead + "inputs: {}\nunits: [a]\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
-	"E_HUMAN_INVALID":          corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\nedges: []\noutputs: {}\n",
-	"E_HUMAN_REJECT_UNROUTED":  corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {on_reject: continue}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
-	"E_GATE_KIND_LOOP_ONLY":    corpusHead + "inputs: {}\nnodes:\n  t:\n    type: gate\n    config: {check_id: tests, kind: test_command, command: /usr/bin/true, cwd: /tmp, side_effects: none, input: c}\n    inputs: {c: {type: string, required: true}}\nedges: []\noutputs: {}\n",
-	"E_LOOP_INVALID":           corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n    loop:\n      max_attempts: 2\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\nedges: []\noutputs: {}\n",
-	"E_NODE_CONFIG_INVALID":    corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: \"\"}\nedges: []\noutputs: {}\n",
-	"E_TIMEOUT_INVALID":        corpusHead + "inputs: {}\nlimits: {run_timeout_seconds: 0}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+	"W_EDGE_INPUT_UNUSED":             corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: string}\n") + nodeShell("b", "    inputs:\n      i: {type: string}\n") + "edges:\n  - {from: a.outputs.o, to: b.inputs.i}\noutputs: {}\n",
+	"W_DECLARED_OUTPUT_UNUSED":        corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: string}\n") + "edges: []\noutputs: {}\n",
+	"E_UNIT_INVALID":                  corpusHead + "inputs: {}\nunits: [a]\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+	"E_HUMAN_INVALID":                 corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\nedges: []\noutputs: {}\n",
+	"E_HUMAN_REJECT_UNROUTED":         corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {on_reject: continue}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
+	"E_GATE_KIND_LOOP_ONLY":           corpusHead + "inputs: {}\nnodes:\n  t:\n    type: gate\n    config: {check_id: tests, kind: test_command, command: /usr/bin/true, cwd: /tmp, side_effects: none, input: c}\n    inputs: {c: {type: string, required: true}}\nedges: []\noutputs: {}\n",
+	"E_LOOP_INVALID":                  corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n    loop:\n      max_attempts: 2\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\nedges: []\noutputs: {}\n",
+	"E_NODE_CONFIG_INVALID":           corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: \"\"}\nedges: []\noutputs: {}\n",
+	"E_TIMEOUT_INVALID":               corpusHead + "inputs: {}\nlimits: {run_timeout_seconds: 0}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+	"E_BINDING_SELECT_SCHEMA_VERSION": corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: json}\n") + nodeShell("b", "    inputs:\n      i: {type: number}\n") + "edges:\n  - {from: a.outputs.o, to: b.inputs.i, select: /n}\noutputs: {}\n",
+	"E_BINDING_SELECT_INVALID":        selectCorpus("json", "number", "n~2"),
+	"E_BINDING_SELECT_SOURCE_TYPE":    selectCorpus("string", "string", "/n"),
+	"E_BINDING_SELECT_TARGET_TYPE":    selectCorpus("json", "artifact_ref", "/n"),
 
 	"E_SECRET_NAME_INVALID":          secretsCorpus("  Bad-Name: {secret_ref: env/X}\n", nodeShell("a", "")),
 	"E_SECRET_ENTRY_INVALID":         secretsCorpus("  tok: {secret_ref: env/X, value: nope}\n", nodeShell("a", "")),
@@ -90,6 +94,13 @@ func secretNode(id, secretEnv string) string {
 	return "  " + id + ":\n    type: shell\n    config: {command: /usr/bin/true, secret_env: " + secretEnv + "}\n"
 }
 
+// selectCorpus is a schema-v1 graph whose one edge selects pointer from an
+// output of type from into an input of type to (F2.3b).
+func selectCorpus(from, to, pointer string) string {
+	return "schema_version: 1\nid: g\ninputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: "+from+"}\n") + nodeShell("b", "    inputs:\n      i: {type: "+to+"}\n") +
+		"edges:\n  - {from: a.outputs.o, to: b.inputs.i, select: \"" + pointer + "\"}\noutputs: {}\n"
+}
+
 // runtimeOnly are codes of the value phase (run start and resolution) or of
 // unreachable guards; static validation never produces them.
 var runtimeOnly = map[string]bool{
@@ -98,6 +109,7 @@ var runtimeOnly = map[string]bool{
 	"E_BOUND_OUTPUT_VALUE_MISSING": true, "E_BOUND_VALUE_TYPE_MISMATCH": true,
 	"E_GRAPH_OUTPUT_VALUE_MISSING": true, "E_GRAPH_OUTPUT_VALUE_TYPE_MISMATCH": true,
 	"E_CLI_INPUT_VALUE_INVALID": true, "E_HUMAN_NO_PROVIDER": true,
+	"E_BINDING_SELECT_NOT_FOUND": true, "E_BINDING_SELECT_TYPE_MISMATCH": true,
 }
 
 func TestEveryCorpusGraphProducesItsCodeAndTheAPIEqualsTheCLI(t *testing.T) {

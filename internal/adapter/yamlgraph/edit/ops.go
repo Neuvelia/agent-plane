@@ -65,6 +65,11 @@ const (
 	OpListConnections         = "list_connections"
 )
 
+// OpSetEdgeSelect is added by F2.3b (ADR-0040): it sets or clears the JSON
+// Pointer select of an existing edge or graph input binding, named by from and
+// to as can_connect names them. An empty select clears it.
+const OpSetEdgeSelect = "set_edge_select"
+
 // Port directions of the port operations.
 const (
 	DirectionInput  = "input"
@@ -97,6 +102,29 @@ type Op struct {
 	Gate        *LoopGate       `json:"gate,omitempty"`         // set_loop
 	Bindings    []LoopBinding   `json:"bindings,omitempty"`     // set_loop, set_loop_bindings
 	Units       []string        `json:"units,omitempty"`        // set_units; an empty list clears them
+
+	// Select is the F2.3b JSON Pointer of a binding: on add_edge,
+	// add_graph_input_binding, can_connect and list_connections it is the
+	// select of the connection asked about; on set_edge_select it is the new
+	// value, and empty clears it.
+	Select *string `json:"select,omitempty"`
+}
+
+// selectText is the operation's select, empty when absent.
+func (o Op) selectText() string {
+	if o.Select == nil {
+		return ""
+	}
+	return *o.Select
+}
+
+// takesSelect lists the operations that accept a select.
+func (o Op) takesSelect() bool {
+	switch o.Op {
+	case OpAddEdge, OpAddGraphInputBinding, OpCanConnect, OpListConnections, OpSetEdgeSelect:
+		return true
+	}
+	return false
 }
 
 // LoopGate is the embedded Gate of set_loop.
@@ -154,6 +182,9 @@ func (o Op) check() *Error {
 		}
 		return &Error{Code: CodeInvalidOp, Message: fmt.Sprintf("%s requires %s", o.Op, what), OpIndex: -1}
 	}
+	if o.Select != nil && !o.takesSelect() {
+		return &Error{Code: CodeInvalidOp, Message: fmt.Sprintf("%s does not take select", o.Op), OpIndex: -1, Suggestion: "select applies to add_edge, add_graph_input_binding, can_connect, list_connections and set_edge_select"}
+	}
 	switch o.Op {
 	case OpAddNode:
 		return firstErr(need(o.ID != "", "id"), need(o.Type != "", "type"))
@@ -207,6 +238,8 @@ func (o Op) check() *Error {
 		return firstErr(need(o.ID != "", "id"), need(o.From != "", "from"))
 	case OpListConnections:
 		return need((o.From != "") != (o.To != ""), "exactly one of from or to")
+	case OpSetEdgeSelect:
+		return firstErr(need(o.From != "", "from"), need(o.To != "", "to"), need(o.Select != nil, "select (use an empty string to clear it)"))
 	default:
 		return &Error{Code: CodeUnknownOp, Message: fmt.Sprintf("unknown operation %q", o.Op), OpIndex: -1, Suggestion: "operations of ops_version 1: " + strings.Join(opNames, ", ")}
 	}
@@ -217,7 +250,7 @@ var opNames = []string{OpAddNode, OpRemoveNode, OpRenameNode, OpSetName, OpSetLa
 	OpSetConfig, OpUnsetConfig, OpAddPort, OpUpdatePort, OpRemovePort, OpSetLoop, OpClearLoop, OpSetUnits,
 	OpSetLoopAttempts, OpSetLoopConfig, OpUnsetLoopConfig, OpSetLoopGateInput, OpRemoveLoopGateInput, OpSetLoopBindings,
 	OpAddGraphInput, OpUpdateGraphInput, OpRemoveGraphInput, OpAddGraphInputBinding, OpRemoveGraphInputBinding,
-	OpSetGraphOutput, OpRemoveGraphOutput, OpListConnections}
+	OpSetGraphOutput, OpRemoveGraphOutput, OpListConnections, OpSetEdgeSelect}
 
 func (o Op) portCheck(need func(bool, string) *Error) *Error {
 	return firstErr(need(o.Node != "", "node"), need(o.Direction == DirectionInput || o.Direction == DirectionOutput, "direction input or output"), need(o.Port != "", "port"))

@@ -141,6 +141,12 @@ function Row({ row, selected, readOnly, onSelect, onRemove }: { row: BindingRow;
         <button type="button" className="ed-binding-select" aria-pressed={selected} onClick={onSelect} data-testid="binding-select" data-from={row.from} data-to={row.to}>
           <span className="mono">{row.from}</span> <span aria-hidden="true">→</span>
           <span className="sr-only"> {t('editor.bindings.to')} </span> <span className="mono">{row.to}</span>
+          {row.select && (
+            <span className="mu" data-testid="binding-select-pointer">
+              {' '}
+              {t('editor.select.short', { pointer: row.select })}
+            </span>
+          )}
         </button>
       </th>
       <td className="mono">{row.type || '—'}</td>

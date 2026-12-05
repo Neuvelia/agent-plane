@@ -12,6 +12,7 @@ package edits a graph document in memory; it does not save a file.
 | Node, edge and layout operations | `nodes.go`, `edges.go`, `layout.go` |
 | Inspector operations: config, ports and their references, loop (whole and targeted), units (F2.2) | `config.go`, `ports.go`, `refs.go`, `loop.go`, `values.go` |
 | Graph inputs, graph input bindings, graph outputs and the `list_connections` query (F2.3 E5a.1) | `graphdata.go`, with `can_connect` in `edges.go` |
+| Binding `select`, `set_edge_select` and the schema_version raise/lower (F2.3b, ADR-0040) | `select.go` |
 | YAML tree helpers and read-only constructs | `tree.go` |
 | Config value text for the inspector's Advanced section (read-only) | `snippets.go` |
 | Blank lines, BOM, line endings and encoding | `envelope.go` |
@@ -20,8 +21,10 @@ package edits a graph document in memory; it does not save a file.
 
 ## Preserve these contracts
 
-- `ops.go` defines the current version-1 operation vocabulary (F2.1, F2.2 and
-  F2.3 E5a.1).
+- `ops.go` defines the current version-1 operation vocabulary (F2.1, F2.2,
+  F2.3 E5a.1 and F2.3b's `select` field and `set_edge_select`). An edit that adds
+  the first select raises `schema_version` to 1 and one that removes the last
+  select lowers it to 0; no other edit changes the version.
   A JSON value enters through `values.go`, which keeps object key order and
   writes numbers so YAML reads them as the same type; nested config mappings
   are `graph.NodeConfig` in the typed prediction, as `graph.Parse` reads them.
