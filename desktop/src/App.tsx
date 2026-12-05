@@ -16,7 +16,8 @@ import { AboutDialog, ShortcutsDialog } from './ui/dialogs'
 import { ProfileMenu } from './ui/profileMenu'
 import type { ChosenGraph } from './types'
 import { NewRun } from './NewRun'
-import { Approvals, RunInspector, RunsList } from './views'
+import { Approvals, RunsList } from './views'
+import { RunInspector } from './inspector/RunInspector'
 import { markWelcomeDone, welcomeDone } from './capabilities'
 import { useSetupCreate } from './setupCreate'
 import { Welcome } from './welcome'
@@ -163,8 +164,8 @@ function Shell({ lost }: { lost: boolean }) {
   // Setup is full-bleed: its own header, progress and footer replace the bar (canvas "Setup, revised").
   const setup = route.name === 'welcome'
   return (
-    // The graph editor is full-bleed (graph editor v2, F2.1b): its own header row replaces the global bar.
-    <div className={setup ? 'app setup-mode' : route.name === 'editor' ? 'app bleed' : 'app'}>
+    // The graph editor (F2.1b) and the run inspector (F2.5g) are full-bleed: their own header row replaces the global bar.
+    <div className={setup ? 'app setup-mode' : route.name === 'editor' ? 'app bleed' : route.name === 'run' ? 'app bleed-run' : 'app'}>
       <a
         className="skip-link"
         href="#content"
@@ -184,10 +185,10 @@ function Shell({ lost }: { lost: boolean }) {
         profile={<ProfileMenu appVersion={appVersion} onSettings={go('settings')} onShortcuts={() => setDialog('shortcuts')} onAbout={() => setDialog('about')} />}
       />
       <div className="col">
-        {!setup && route.name !== 'editor' && (
+        {!setup && route.name !== 'editor' && route.name !== 'run' && (
           <GlobalBar
             lost={lost}
-            crumbs={[crumb, ...(route.name === 'run' ? [route.id.slice(0, 8)] : []), ...(route.name === 'settings' && settingsPane !== 'main' ? [t(settingsPane === 'agents' ? 'settings.nav.agents' : 'settings.nav.about')] : [])]}
+            crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'main' ? [t(settingsPane === 'agents' ? 'settings.nav.agents' : 'settings.nav.about')] : [])]}
             search={{ onOpen: openPalette, keys: shortcutText(SHORTCUTS.palette, mac), ariaKeys: mac ? 'Meta+K' : 'Control+K' }}
           />
         )}
@@ -201,7 +202,7 @@ function Shell({ lost }: { lost: boolean }) {
             />
           )}
           {route.name === 'runs' && <RunsList onOpen={(id) => setRoute({ name: 'run', id })} />}
-          {route.name === 'run' && <RunInspector key={route.id} runId={route.id} onBack={go('runs')} onOpenSettings={openRecordingSettings} />}
+          {route.name === 'run' && <RunInspector key={route.id} runId={route.id} onBack={go('runs')} onRunAgain={go('new')} onOpenEditor={perform.openGraph} onOpenSettings={openRecordingSettings} />}
           {route.name === 'approvals' && <Approvals onOpen={(id) => setRoute({ name: 'run', id })} />}
           {route.name === 'settings' && <Settings visit={settingsVisit} lost={lost} onPaneChange={setSettingsPane} initialGroup={settingsGroup} />}
           {route.name === 'editor' && <EditorScreen g={editor} onRun={(id) => setRoute({ name: 'run', id })} />}

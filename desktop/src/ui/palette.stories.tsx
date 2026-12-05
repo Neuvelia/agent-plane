@@ -72,9 +72,9 @@ const open =
   }
 
 const story = (bridge: BridgeData, play: S['play']): S => ({
-  parameters: { bridge },
+  parameters: { bridge, bleed: true },
   render: () => (
-    <div style={{ height: '100vh' }}>
+    <div style={{ height: '100vh', flex: 1 }}>
       <App />
     </div>
   ),

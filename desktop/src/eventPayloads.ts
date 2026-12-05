@@ -1,4 +1,4 @@
-import type { AttemptInputView, ChangedFilesScopeView, CheckView, EvidenceReference } from './reducer'
+import type { AttemptDiffFile, AttemptDiffSummary, AttemptInputView, ChangedFilesScopeView, CheckView, EvidenceReference } from './reducer'
 
 // Typed views of event payloads the run view keeps (gate_check, attempt_input).
 // Payloads are untrusted JSON: every field is checked for its type and a missing
@@ -65,4 +65,27 @@ export function attemptInput(p: Record<string, unknown>): AttemptInputView {
     environmentRefsPresent: p.environment_refs_present === true,
     referencesOmitted: p.references_omitted === true,
   }
+}
+
+/** The engine bounds one attempt_diff event to 16 KiB; a longer patch here is cut, never trusted. */
+const MAX_PATCH_CHARS = 16 * 1024
+
+export function attemptDiffFile(p: Record<string, unknown>): AttemptDiffFile {
+  const patch = str(p.patch)
+  const cut = patch.length > MAX_PATCH_CHARS
+  return {
+    path: str(p.path),
+    change: str(p.change),
+    addedLines: num(p.added_lines),
+    deletedLines: num(p.deleted_lines),
+    binary: p.binary === true,
+    truncated: p.truncated === true || cut,
+    redacted: p.redacted === true,
+    patch: cut ? patch.slice(0, MAX_PATCH_CHARS) : patch,
+    omittedReason: str(p.omitted_reason) || undefined,
+  }
+}
+
+export function attemptDiffSummary(p: Record<string, unknown>): AttemptDiffSummary {
+  return { files: num(p.files), omittedFiles: num(p.omitted_files), addedLines: num(p.added_lines), deletedLines: num(p.deleted_lines), diagnosticCode: str(p.diagnostic_code) || undefined }
 }

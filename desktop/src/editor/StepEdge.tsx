@@ -24,7 +24,8 @@ export function StepEdge({ id, sourceX, sourceY, targetX, targetY, sourcePositio
     return x > n.position.x - 8 && x < n.position.x + w + 8 && y > n.position.y - 32 && y < n.position.y + h + 8
   })
   const room = Math.hypot(targetX - sourceX, targetY - sourceY) > 170 && !onCard
-  const shown = data && (room || selected || issue)
+  // A label over a card would hide the card's text; the card carries the issue badge itself.
+  const shown = data && !onCard && (room || selected || issue)
   return (
     <>
       <BaseEdge id={id} path={path} markerEnd={markerEnd} className={issue ? `v2-edge ${issue}` : 'v2-edge'} />
