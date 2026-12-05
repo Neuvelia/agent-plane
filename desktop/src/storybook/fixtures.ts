@@ -3,6 +3,7 @@
 // build node/run state by hand. Truncating a stream at an event gives the state
 // the engine was in at that moment.
 import approve from '../../test/fixtures/demo-approve.json'
+import approveValues from '../../test/fixtures/demo-approve-values.json'
 import reject from '../../test/fixtures/demo-reject.json'
 import exhausted from '../../test/fixtures/exhausted.json'
 import standaloneGate from '../../test/fixtures/standalone-gate-red.json'
@@ -61,19 +62,37 @@ export const agentScopeIndeterminate: ApEvent[] = agentScopeRetry.map((e) =>
     : e,
 )
 
+// The summary GET /runs/{id} returns for demo-vertical.yaml, ports and bindings included (F2.7 FR10).
+const port = (name: string, type: string) => ({ name, type, required: true })
 export const demoGraph: GraphSummary = {
   nodes: [
-    { id: 'fast', type: 'shell' },
-    { id: 'flaky', type: 'shell', max_attempts: 3 },
-    { id: 'approve', type: 'human' },
-    { id: 'apply', type: 'shell' },
+    { id: 'fast', type: 'shell', inputs: [], outputs: [port('stdout', 'string')] },
+    { id: 'flaky', type: 'shell', max_attempts: 3, inputs: [], outputs: [port('json', 'json')] },
+    { id: 'approve', type: 'human', inputs: [port('evidence', 'json'), port('summary', 'string')], outputs: [port('decision', 'string')] },
+    { id: 'apply', type: 'shell', inputs: [port('decision', 'string')], outputs: [] },
   ],
   edges: [
     { from: 'fast', to: 'approve' },
     { from: 'flaky', to: 'approve' },
     { from: 'approve', to: 'apply' },
   ],
+  bindings: [
+    { source: { node: 'approve', port: 'decision' }, target: { node: 'apply', input: 'decision' } },
+    { source: { node: 'flaky', port: 'json' }, target: { node: 'approve', input: 'evidence' } },
+    { source: { node: 'fast', port: 'stdout' }, target: { node: 'approve', input: 'summary' } },
+  ],
 }
+/** The same graph as an older engine reports it: no ports, no bindings. */
+export const demoGraphOlderEngine: GraphSummary = { nodes: demoGraph.nodes.map(({ id, type, max_attempts }) => ({ id, type, max_attempts })), edges: demoGraph.edges }
+// The demo run with value recording on (event schema 10), and variants of it
+// that change one value_recorded payload the way the engine would record it.
+export const demoApproveValues = approveValues as unknown as ApEvent[]
+const fastValue = demoApproveValues.find((e) => e.type === 'value_recorded' && e.node_id === 'fast')!
+const withFastValue = (payload: Record<string, unknown>, extra: ApEvent[] = []): ApEvent[] => [...demoApproveValues.map((e) => (e === fastValue ? { ...e, payload: { ...e.payload, ...payload } } : e)), ...extra]
+export const demoValuesNotRecorded = demoApproveValues.filter((e) => e.type !== 'value_recorded')
+export const demoValuesTruncatedRedacted = withFastValue({ truncated: true, redacted: true })
+const lastValueEvent = demoApproveValues[demoApproveValues.length - 1]!
+export const demoValuesAmbiguous = withFastValue({}, [{ ...fastValue, sequence: lastValueEvent.sequence + 1, payload: { ...fastValue.payload, node_run_id: 'another-node-run' } }])
 export const exhaustedGraph: GraphSummary = { nodes: [{ id: 'flaky', type: 'shell', max_attempts: 3 }], edges: [] }
 
 export { demoYaml, exhaustedYaml }

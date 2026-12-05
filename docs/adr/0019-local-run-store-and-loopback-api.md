@@ -109,9 +109,9 @@ F2.9 and F2.5 acceptance tests: roundtrip read in a fresh process, killed-run
 stored files, token/Host/401/421 behavior, mid-run stream no-gap/no-duplicate
 test, `make check` and race run.
 
-## Amendment (proposed, 2026-11-17): additive `graph_summary` fields
+## Amendment (accepted, 2026-11-29): additive `graph_summary` fields
 
-**Status:** proposed amendment; becomes accepted when the F2.7 implementation PR is merged. Proposed by the lead
+**Status:** accepted with the F2.7 implementation (part 2, 2026-11-29; `internal/api/graph_summary.go`); proposed 2026-11-17. Proposed by the lead
 on the product owner's delegation (decision 3 of `docs/features/F2.7-run-inspector-node-detail.md`); the team may
 revisit.
 
