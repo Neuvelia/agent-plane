@@ -651,7 +651,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.7-run-inspector-node-detail.md
     depends_on: ["F2.6", "F1.6"]
@@ -675,7 +675,7 @@ features:
     decisions: ["ADR-0019", "ADR-0023", "ADR-0026"]
     divergences: []
     tasks: []
-    note: "Zrobione (część 1): fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, zakładka Activity, podsumowanie wejścia próby i wiersz Task input w Compare, znacznik uciętego logu. Brakuje (część 2): pola bindings w graph_summary (poprawka ADR-0019) i zakładka Data z wartościami wejść/wyjść."
+    note: "Część 1: fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, Activity, podsumowanie wejścia próby i Task input w Compare, znacznik uciętego logu. Część 2: porty i bindings w graph_summary (poprawka ADR-0019 przyjęta) i zakładka Data ze stanami wartości."
   - id: F2.8
     name: "Attempt Compare"
     kind: roadmap
@@ -3060,6 +3060,20 @@ features:
     divergences: []
     tasks: [206]
     note: "Z analizy adopcji vs agent-control-plane; spec i ADR-0069 proposed."
+  - id: F3.9e
+    name: "Windows AppContainer / restricted-token confinement"
+    kind: derived
+    parent: F3.9
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: []
+    divergences: []
+    tasks: []
+    note: "ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future
