@@ -109,4 +109,6 @@ F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository s
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
 [ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
 
+Development tooling (proposed):
+[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).
