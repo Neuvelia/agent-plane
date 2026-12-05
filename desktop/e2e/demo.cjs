@@ -130,12 +130,20 @@ async function startDemo(app, page) {
     const engineVersion = require('node:child_process').execFileSync(env.AGENTPLANE_BIN, ['version'], { encoding: 'utf8' }).trim()
     assert.ok((await page.textContent('[data-testid="cap-engine-version"]')).includes(engineVersion.split(/\s+/).pop()), 'Engine row shows the sidecar version')
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cap-list"] > li')].map((li) => [li.dataset.testid, li.dataset.status]))
-    assert.deepEqual(rows.map((r) => r[0]), ['cap-engine', 'cap-git', 'cap-codex', 'cap-claude', 'cap-cursor-agent', 'cap-gemini', 'cap-shell', 'cap-docker'])
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(rows[1][1]), `git status ${rows[1][1]}`)
-    assert.equal(rows[2][1], 'not_configured')
-    for (const [, st] of rows.slice(3, 6)) assert.ok(['missing', 'detected_no_adapter'].includes(st), st)
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(rows[6][1]), `shell status ${rows[6][1]}`)
-    assert.ok(['available', 'missing'].includes(rows[7][1]), `docker status ${rows[7][1]}`)
+    // The engine's row order (cmd/agentplane TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs):
+    // git, the adapter rows sorted by id (adapters not in capability.AgentCLIs, so codex and copilot),
+    // the PATH-only agent CLIs in capability.AgentCLIs order, then the shell and Docker.
+    const adapters = ['codex', 'copilot']
+    const agentCLIs = ['claude', 'cursor-agent', 'gemini', 'grok', 'opencode']
+    const ids = ['engine', 'git', ...adapters, ...agentCLIs, 'shell', 'docker']
+    assert.deepEqual(rows.map((r) => r[0]), ids.map((id) => `cap-${id}`))
+    const statusOf = Object.fromEntries(rows.map(([id, st]) => [id.replace(/^cap-/, ''), st]))
+    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.git), `git status ${statusOf.git}`)
+    // The desktop engine is started without adapter binaries.
+    for (const id of adapters) assert.equal(statusOf[id], 'not_configured', `${id} status`)
+    for (const id of agentCLIs) assert.ok(['missing', 'detected_no_adapter'].includes(statusOf[id]), `${id} status ${statusOf[id]}`)
+    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.shell), `shell status ${statusOf.shell}`)
+    assert.ok(['available', 'missing'].includes(statusOf.docker), `docker status ${statusOf.docker}`)
     const firstCheck = await page.textContent('[data-testid="cap-announce"]')
     assert.match(firstCheck, /Check finished/)
     await page.keyboard.press('Tab')
@@ -562,7 +570,9 @@ async function startDemo(app, page) {
     await page.click('[data-testid="editor-save-run"]')
     await page.waitForSelector('[data-testid="run-status"]')
     await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
-    const exec = require('node:child_process').execFileSync
+    // A synchronous call blocks the event loop, so no Playwright timeout can fire while it runs:
+    // bound it, so an engine call that never returns fails with its command instead of hanging the demo.
+    const exec = (file, args, options = {}) => require('node:child_process').execFileSync(file, args, { timeout: 60000, killSignal: 'SIGKILL', ...options })
     const bin = engine
     exec(bin, ['graph', 'validate', path.join(graphDir, 'roundtrip.yaml')])
     exec(bin, ['run', path.join(graphDir, 'roundtrip.yaml'), '--store-dir', path.join(work, 'cli-runs')])
