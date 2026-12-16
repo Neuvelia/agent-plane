@@ -165,7 +165,7 @@ outputs: {}
 }
 
 func TestParseUnsupportedSchemaVersion(t *testing.T) {
-	for _, version := range []graph.SchemaVersion{-1, 1} {
+	for _, version := range []graph.SchemaVersion{-1, 2} {
 		t.Run(strconv.Itoa(int(version)), func(t *testing.T) {
 			definition, err := yamlgraph.Parse([]byte(`
 schema_version: ` + strconv.Itoa(int(version)) + `
@@ -577,7 +577,7 @@ func TestRoundTripPreservesDefinition(t *testing.T) {
 }
 
 func TestMarshalRejectsUnsupportedSchemaVersion(t *testing.T) {
-	definition := &graph.Definition{SchemaVersion: 1}
+	definition := &graph.Definition{SchemaVersion: 2}
 	data, err := yamlgraph.Marshal(definition)
 	if data != nil {
 		t.Fatalf("yamlgraph.Marshal() data = %q, want nil", data)
