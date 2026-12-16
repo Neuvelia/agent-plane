@@ -20,6 +20,11 @@ func closedWithin(t *testing.T, ch <-chan struct{}) bool {
 	}
 }
 
+// notClosed proves a negative, which no channel can signal, so it waits a
+// short bounded window. A wrong close would come from the counting goroutine
+// right after the cancel the test has already observed, so a regression shows
+// up well inside 50 ms; a slow machine can only make the test miss a
+// regression, never fail a correct implementation.
 func notClosed(ch <-chan struct{}) bool {
 	select {
 	case <-ch:
@@ -32,6 +37,7 @@ func notClosed(ch <-chan struct{}) bool {
 // The first signal cancels with the typed cause "interrupt" and nothing more;
 // the second escalates and restores the default signal behaviour; a closed
 // channel ends the counter without either (F3.4 task 2, ADR-0028).
+// roadmap: F3.4-AC1, F3.4-AC2
 func TestInterruptContextCountsSignals(t *testing.T) {
 	signals := make(chan os.Signal, 2)
 	reset := make(chan struct{})

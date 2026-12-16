@@ -220,7 +220,7 @@ func (s *session) removeGraphInput(op Op) *Error {
 func (s *session) addGraphInputBinding(op Op) *Error {
 	var q *QueryResult
 	if parseGraphInputRef(op.From) {
-		q = s.canConnect(op.From, op.To)
+		q = s.canConnect(op.From, op.To, op.selectText())
 	} else {
 		q = &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a graph input reference (inputs.NAME)", op.From)}
 	}
@@ -228,7 +228,7 @@ func (s *session) addGraphInputBinding(op Op) *Error {
 		return &Error{Code: CodeCannotConnect, Message: q.Message, OpIndex: -1, Edge: edgeLabel(op.From, op.To), Suggestion: "the validator refused this binding (" + q.Code + "); check the types and that the input has no other provider"}
 	}
 	// typed prediction
-	s.want.GraphInputBindings = append(s.want.GraphInputBindings, graph.GraphInputBindingDefinition{From: graph.GraphInputReference(op.From), To: graph.NodeInputReference(op.To)})
+	s.want.GraphInputBindings = append(s.want.GraphInputBindings, graph.GraphInputBindingDefinition{From: graph.GraphInputReference(op.From), To: graph.NodeInputReference(op.To), Select: op.selectText()})
 	// tree
 	seq, err := s.topSequence("graph_input_bindings")
 	if err != nil {
@@ -239,7 +239,7 @@ func (s *session) addGraphInputBinding(op Op) *Error {
 	if len(seq.Content) == 0 {
 		seq.Style &^= yaml.FlowStyle // an empty `graph_input_bindings: []` becomes a block list
 	}
-	seq.Content = append(seq.Content, mapNode(flow, str("from"), str(op.From), str("to"), str(op.To)))
+	seq.Content = append(seq.Content, bindingNode(flow, op))
 	return nil
 }
 
@@ -336,14 +336,14 @@ func splitRef(ref string) (node, port string, ok bool) {
 func (s *session) listConnections(op Op) *QueryResult {
 	base := connectionBaseline(s.want)
 	if op.From != "" {
-		return s.listTargets(base, op.From)
+		return s.listTargets(base, op.From, op.selectText())
 	}
-	return s.listSources(base, op.To)
+	return s.listSources(base, op.To, op.selectText())
 }
 
 func refused(code, message string) *QueryResult { return &QueryResult{Code: code, Message: message} }
 
-func (s *session) listTargets(base errorBaseline, from string) *QueryResult {
+func (s *session) listTargets(base errorBaseline, from, pointer string) *QueryResult {
 	switch {
 	case parseGraphInputRef(from):
 		if _, ok := s.want.Inputs[from[len("inputs."):]]; !ok {
@@ -366,13 +366,13 @@ func (s *session) listTargets(base errorBaseline, from string) *QueryResult {
 		n := s.want.Nodes[id]
 		for _, port := range sortedKeys(n.Inputs) {
 			ref := id + ".inputs." + port
-			cands = append(cands, candidate{ref: ref, port: n.Inputs[port], from: from, to: ref})
+			cands = append(cands, candidate{ref: ref, port: n.Inputs[port], from: from, to: ref, pointer: pointer})
 		}
 	}
 	return &QueryResult{OK: true, Options: s.judge(base, cands)}
 }
 
-func (s *session) listSources(base errorBaseline, to string) *QueryResult {
+func (s *session) listSources(base errorBaseline, to, pointer string) *QueryResult {
 	if !parseRef(to, "inputs") {
 		return refused(CodeInvalidOp, fmt.Sprintf("%q is not a node input reference (NODE.inputs.PORT)", to))
 	}
@@ -388,13 +388,13 @@ func (s *session) listSources(base errorBaseline, to string) *QueryResult {
 	for _, id := range sortedKeys(s.want.Inputs) {
 		in := s.want.Inputs[id]
 		ref := graphInputRef(id)
-		cands = append(cands, candidate{ref: ref, port: graph.PortDefinition(in), from: ref, to: to})
+		cands = append(cands, candidate{ref: ref, port: graph.PortDefinition(in), from: ref, to: to, pointer: pointer})
 	}
 	for _, id := range sortedKeys(s.want.Nodes) {
 		outs := s.want.Nodes[id].Outputs
 		for _, p := range sortedKeys(outs) {
 			ref := id + ".outputs." + p
-			cands = append(cands, candidate{ref: ref, port: outs[p], from: ref, to: to})
+			cands = append(cands, candidate{ref: ref, port: outs[p], from: ref, to: to, pointer: pointer})
 		}
 	}
 	return &QueryResult{OK: true, Options: s.judge(base, cands)}
@@ -405,6 +405,7 @@ type candidate struct {
 	ref      string
 	port     graph.PortDefinition
 	from, to string
+	pointer  string
 }
 
 // judge validates every candidate connection. The validations are independent
@@ -425,7 +426,7 @@ func (s *session) judge(base errorBaseline, cands []candidate) []ConnectionOptio
 					return
 				}
 				c := cands[i]
-				v := connectionVerdict(base, s.connectionAfter(c.from, c.to))
+				v := connectionVerdict(base, s.connectionAfter(c.from, c.to, c.pointer))
 				options[i] = ConnectionOption{Ref: c.ref, Type: string(c.port.Type), Required: c.port.Required, OK: v.OK, Code: v.Code, Message: v.Message}
 			}
 		}()

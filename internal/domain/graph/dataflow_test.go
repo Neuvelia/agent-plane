@@ -67,6 +67,17 @@ func dataflowCorpus() map[string]*Definition {
 			Edges:   []EdgeDefinition{{From: "holder.outputs.o", To: "relay.inputs.i"}},
 			Outputs: map[string]OutputDefinition{},
 		},
+		// F2.3b: json sources and targets of every type a select can meet,
+		// with one selecting edge already in place.
+		"json-select": {
+			ID: "select", SchemaVersion: SchemaVersionV1, Inputs: map[string]InputDefinition{"config": {Type: ValueTypeJSON}, "seed": {Type: ValueTypeString}},
+			Nodes: map[string]NodeDefinition{
+				"p": shellNode(nil, map[string]PortDefinition{"json": port(ValueTypeJSON), "o": str}),
+				"c": shellNode(map[string]PortDefinition{"n": num, "s": str, "whole": port(ValueTypeJSON), "ref": port(ValueTypeArtifactRef)}, nil),
+			},
+			Edges:   []EdgeDefinition{{From: "p.outputs.json", To: "c.inputs.n", Select: "/count"}},
+			Outputs: map[string]OutputDefinition{},
+		},
 		"no-edges-collection": {
 			ID: "bare", Inputs: map[string]InputDefinition{"seed": {Type: ValueTypeString}},
 			Nodes: map[string]NodeDefinition{
@@ -78,19 +89,39 @@ func dataflowCorpus() map[string]*Definition {
 	}
 }
 
+// selectVariants are the selects each connection is also tried with (F2.3b).
+// The editor raises the schema version with a select (edit.connectionAfter),
+// so a variant may change SchemaVersion as well as the bindings; the parity
+// below pins that no pass outside ValidateDataflow reads it.
+var selectVariants = []struct {
+	pointer string
+	version SchemaVersion
+}{{"", 0}, {"/count", 0}, {"/count", SchemaVersionV1}, {"count", SchemaVersionV1}}
+
 // connections lists every edge from a node output and every binding from a
-// graph input to a node input, plus references the validator must refuse.
+// graph input to a node input, plus references the validator must refuse, each
+// without and with a select.
 func connections(def *Definition) []*Definition {
 	var out []*Definition
+	withVersion := func(after Definition, version SchemaVersion) *Definition {
+		if version > after.SchemaVersion {
+			after.SchemaVersion = version
+		}
+		return &after
+	}
 	addEdge := func(from, to string) {
-		after := *def
-		after.Edges = append(append([]EdgeDefinition(nil), def.Edges...), EdgeDefinition{From: NodeOutputReference(from), To: NodeInputReference(to)})
-		out = append(out, &after)
+		for _, v := range selectVariants {
+			after := *def
+			after.Edges = append(append([]EdgeDefinition(nil), def.Edges...), EdgeDefinition{From: NodeOutputReference(from), To: NodeInputReference(to), Select: v.pointer})
+			out = append(out, withVersion(after, v.version))
+		}
 	}
 	addBinding := func(from, to string) {
-		after := *def
-		after.GraphInputBindings = append(append([]GraphInputBindingDefinition(nil), def.GraphInputBindings...), GraphInputBindingDefinition{From: GraphInputReference(from), To: NodeInputReference(to)})
-		out = append(out, &after)
+		for _, v := range selectVariants {
+			after := *def
+			after.GraphInputBindings = append(append([]GraphInputBindingDefinition(nil), def.GraphInputBindings...), GraphInputBindingDefinition{From: GraphInputReference(from), To: NodeInputReference(to), Select: v.pointer})
+			out = append(out, withVersion(after, v.version))
+		}
 	}
 	var targets []string
 	for _, id := range sortedNodeIDs(def.Nodes) {
@@ -162,7 +193,8 @@ func TestValidateDataflowMatchesValidateForConnectionEdits(t *testing.T) {
 	// The corpus must exercise every kind of error a connection can add.
 	for _, code := range []string{"E_BINDING_TYPE_MISMATCH", "E_INPUT_MULTIPLE_PROVIDERS", "E_GRAPH_CYCLE", "E_SECRET_FLOWS_TO_AGENT",
 		"E_EDGE_SOURCE_NODE_NOT_FOUND", "E_EDGE_TARGET_NODE_NOT_FOUND", "E_EDGE_TARGET_INPUT_NOT_FOUND", "E_EDGE_TARGET_REFERENCE_INVALID",
-		"E_GRAPH_INPUT_NOT_FOUND", "E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND", "E_GRAPH_INPUT_TARGET_REFERENCE_INVALID"} {
+		"E_GRAPH_INPUT_NOT_FOUND", "E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND", "E_GRAPH_INPUT_TARGET_REFERENCE_INVALID",
+		"E_BINDING_SELECT_SCHEMA_VERSION", "E_BINDING_SELECT_INVALID", "E_BINDING_SELECT_SOURCE_TYPE", "E_BINDING_SELECT_TARGET_TYPE"} {
 		if !seen[code] {
 			t.Errorf("no connection in the corpus adds %s", code)
 		}

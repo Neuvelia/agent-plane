@@ -33,7 +33,7 @@ Tarmind.
 ## Global Constraints
 
 - Implement F3.8 and F3.9 as specified. No keychain provider (F3.8b), no
-  Windows AppContainer or restricted tokens (F3.9b), no read confinement, no
+  Windows AppContainer or restricted tokens (F3.9e), no read confinement, no
   host or port network rules, no loopback route or desktop view for the
   report, no policy language, no macOS Shell enforcement.
 - A graph without `secrets` or `policy` keeps byte-identical semantic hash,

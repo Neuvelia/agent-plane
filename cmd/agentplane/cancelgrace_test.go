@@ -46,6 +46,7 @@ func TestRunAndServeRejectABadCancelGrace(t *testing.T) {
 // The grace and the escalation channel of the command reach the policy every
 // executor uses, and the abandon bound is the grace plus 2 s so a process is
 // killed before its executor is abandoned (ADR-0028).
+// roadmap: F3.4-AC1
 func TestTerminationCarriesGraceEscalationAndAbandonBound(t *testing.T) {
 	escalate := make(chan struct{})
 	term, err := parseTermination(1500*time.Millisecond, escalate)
@@ -66,6 +67,7 @@ func TestTerminationCarriesGraceEscalationAndAbandonBound(t *testing.T) {
 
 // Every adapter row, the Shell executor and the composed executor stop their
 // process trees by the command's policy.
+// roadmap: F3.4-AC1
 func TestPolicyReachesEveryExecutorAndAdapter(t *testing.T) {
 	policy := proctree.Policy{Grace: 1234 * time.Millisecond, Escalate: make(chan struct{})}
 	for _, row := range adaptersFor("", policy) {

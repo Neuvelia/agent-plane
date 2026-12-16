@@ -533,6 +533,7 @@ func (m *runMachine) promoteReady(ctx context.Context, plan *graph.BindingPlan, 
 			continue
 		}
 		m.resolved[id] = inputs
+		m.recordSelectedInputs(id, plan.SelectedInputs(id), inputs)
 		m.transitionNode(id, run.NodeReady)
 	}
 	return failures

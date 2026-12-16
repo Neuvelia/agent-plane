@@ -108,8 +108,14 @@ func validateAbandonReason(e Event, reason string) error {
 	if !ValidReason(reason) {
 		return fmt.Errorf("invalid executor_abandoned reason %q", reason)
 	}
-	if reason != ReasonNodeTimeout && reason != ReasonRunTimeout && e.SchemaVersion != 0 && e.SchemaVersion < SchemaAbandonAnyCause {
+	if !isTimeoutReason(reason) && e.SchemaVersion != 0 && e.SchemaVersion < SchemaAbandonAnyCause {
 		return fmt.Errorf("executor_abandoned reason %q requires schema %d", reason, SchemaAbandonAnyCause)
 	}
 	return nil
+}
+
+// isTimeoutReason reports whether reason is one of the two timeout reasons,
+// the only executor_abandoned reasons valid before schema 17.
+func isTimeoutReason(reason string) bool {
+	return reason == ReasonNodeTimeout || reason == ReasonRunTimeout
 }
