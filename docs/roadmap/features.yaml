@@ -2670,7 +2670,7 @@ features:
       - "desktop/test/recents.test.ts"
       - "desktop/e2e/demo.cjs"
     out_of_scope:
-      - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
+      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and the desktop stepper remain out of scope here; Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0064"]
     divergences: []
     tasks: [209, 210, 211, 212]
