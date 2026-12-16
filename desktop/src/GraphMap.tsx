@@ -2,6 +2,7 @@ import dagre from '@dagrejs/dagre'
 import { Background, Handle, Position, ReactFlow, useReactFlow, useStore, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, useContext, useEffect, useMemo } from 'react'
+import { useFlowAriaLabels } from './flowLabels'
 import { useI18n } from './i18n/context'
 import { displayStatus, nodeView, type RunView } from './reducer'
 import { NodePill } from './status'
@@ -84,6 +85,8 @@ function FitOnResize() {
 // the event reduction only. Neither is stored in this component.
 export function GraphMap({ graph, run, selected, onSelect, critical = NONE, dimmed = NONE }: { graph: GraphSummary; run: RunView; selected: string | null; onSelect: (id: string) => void; critical?: ReadonlySet<string>; dimmed?: ReadonlySet<string> }) {
   const theme = useResolvedTheme()
+  const { t } = useI18n()
+  const ariaLabels = useFlowAriaLabels()
   const positions = useMemo(() => {
     const g = new dagre.graphlib.Graph()
     g.setGraph({ rankdir: 'LR', ranksep: 70, nodesep: 28 })
@@ -116,15 +119,16 @@ export function GraphMap({ graph, run, selected, onSelect, critical = NONE, dimm
         const from = nodeView(run, e.from).status
         const to = displayStatus(nodeView(run, e.to))
         const flowing = from === 'succeeded' && (to === 'running' || to === 'retrying' || to === 'waiting_human')
-        return { id: `${e.from}->${e.to}`, source: e.from, target: e.to, animated: flowing, className: flowing ? 'flow' : '' }
+        return { id: `${e.from}->${e.to}`, source: e.from, target: e.to, animated: flowing, className: flowing ? 'flow' : '', ariaLabel: t('flow.edgeLabel', { from: e.from, to: e.to }) }
       }),
-    [graph, run],
+    [graph, run, t],
   )
 
   return (
     <div className="map" data-testid="graph-map">
       <StateCtx.Provider value={{ run, selected, critical, dimmed }}>
       <ReactFlow
+        ariaLabelConfig={ariaLabels}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}

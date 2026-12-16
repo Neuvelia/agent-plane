@@ -10,6 +10,7 @@
 //   - an axe-core accessibility violation (reduced motion; the screens-welcome stories also once with motion on),
 //   - a broken profile menu interaction (keyboard, focus, theme switch, motion).
 // AP_STORIES_THEMES=dark,light limits the themes (default: both).
+// AP_STORIES_FILTER=text renders only the stories whose id contains text (for a focused local run).
 const { chromium } = require('playwright')
 const axeSource = require('node:fs').readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 const http = require('node:http')
@@ -25,6 +26,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 const SETTLE_MS = 2000
 const WELCOME_SETTLE_MS = 4000
 
+// roadmap: F2.5g-AC6 (the revised run inspector stories are required and rendered like every other)
 const REQUIRED = [
   'ui-primitives--pills', 'ui-primitives--buttons', 'ui-primitives--card-with-header', 'ui-primitives--segmented', 'ui-primitives--kpis', 'ui-primitives--fields',
   'ui-data--outcomes', 'ui-data--events', 'ui-data--timeline', 'ui-data--yaml',
@@ -33,7 +35,7 @@ const REQUIRED = [
   'ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-menu-language', 'ui-shell--profile-menu-appearance', 'ui-shell--profile-menu-appearance-light', 'ui-shell--profile-menu-open-light',
   'ui-shell--keyboard-shortcuts', 'ui-shell--about-tarmind', 'ui-shell--about-engine-unreachable', 'ui-shell--about-tarmind-light',
   'screens--runs-list-empty', 'screens--runs-list-busy', 'screens--inbox-empty', 'screens--inbox-no-runs', 'screens--inbox-busy', 'screens--inbox-needs-attention', 'screens--inbox-failed-selected', 'screens--inbox-retries-used-up', 'screens--inbox-interrupted-selected', 'screens--inbox-running-selected', 'screens--inbox-filter-stopped', 'screens--inbox-filter-empty', 'screens--inbox-decided', 'screens--inbox-decided-here', 'screens--inbox-run-not-found', 'screens--inbox-stays-on-shown-item', 'screens--inbox-keyboard-focus', 'screens--inbox-decision-error', 'screens--inbox-connection-lost',
-  'screens--inspector-running', 'screens--inspector-waiting-for-human', 'screens--inspector-failed-after-retries', 'screens--inspector-succeeded', 'screens--inspector-yaml-view', 'screens--inspector-split-view', 'screens--inspector-first-attempt', 'screens--inspector-compare-shell-attempts', 'screens--inspector-compare-agent-scope', 'screens--inspector-compare-scope-indeterminate','screens--inspector-connection-lost', 'screens--inspector-run-not-found',
+  'screens--inspector-running', 'screens--inspector-waiting-for-human', 'screens--inspector-failed-after-retries', 'screens--inspector-succeeded', 'screens--inspector-yaml-view', 'screens--inspector-split-view', 'screens--inspector-first-attempt', 'screens--inspector-compare-shell-attempts', 'screens--inspector-compare-agent-scope', 'screens--inspector-compare-scope-indeterminate','screens--inspector-connection-lost', 'screens--inspector-run-not-found', 'screens--inspector-revised-failed', 'screens--inspector-revised-failed-light', 'screens--inspector-revised-running', 'screens--inspector-revised-running-light',
   'screens--approvals-empty', 'screens--approvals-one-pending', 'screens--approvals-many-pending', 'screens--approvals-decision-error',
   'screens-settings--language', 'screens-settings--recording-on', 'screens-settings--recording-missing-variable', 'screens-settings--recording-save-fails', 'screens-settings--recording-saved', 'screens-settings--recording-save-throws', 'screens-settings--recording-invalid-name', 'screens-settings--recording-unsaved-draft-kept', 'screens-settings--recording-load-fails', 'screens-settings--recording-details-open', 'screens-settings--jump-to-engine', 'screens-settings--engine-checking', 'screens-settings--engine-disconnected', 'screens-settings--agents-codex-available', 'screens-settings--agents-codex-not-configured', 'screens-settings--agents-codex-found-on-path', 'screens-settings--agents-codex-unsupported-version', 'screens-settings--agents-detection-error', 'screens-settings--agents-rechecking', 'screens-settings--agents-request-failed', 'screens-settings--agents-engine-disconnected', 'screens-settings--about', 'screens-settings--about-engine-disconnected',
   'screens-editor--empty', 'screens-editor--empty-no-recent', 'screens-editor--opened', 'screens-editor--opened-config-error', 'screens-editor--opened-parse-error', 'screens-editor--unsaved', 'screens-editor--yaml-error-while-typing', 'screens-editor--new-graph', 'screens-editor--save-conflict', 'screens-editor--file-gone', 'screens-editor--save-failed', 'screens-editor--leave-prompt', 'screens-editor--open-failed',
@@ -68,9 +70,10 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const origin = `http://127.0.0.1:${server.address().port}`
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'))
-  const ids = Object.values(index.entries).filter((e) => e.type === 'story').map((e) => e.id)
-  const missing = REQUIRED.filter((id) => !ids.includes(id))
+  const all = Object.values(index.entries).filter((e) => e.type === 'story').map((e) => e.id)
+  const missing = REQUIRED.filter((id) => !all.includes(id))
   assert.deepEqual(missing, [], `missing stories: ${missing.join(', ')}`)
+  const ids = process.env.AP_STORIES_FILTER ? all.filter((id) => id.includes(process.env.AP_STORIES_FILTER)) : all
 
   const browser = await chromium.launch(process.env.AP_CHROMIUM ? { executablePath: process.env.AP_CHROMIUM, args: ['--no-sandbox'] } : {}).catch((e) => {
     throw new Error(`${e.message}\nInstall the browser once with: npx playwright install chromium`)

@@ -166,7 +166,9 @@ function InputRow({ nodeId, port }: { nodeId: string; port: CardInput }) {
       ) : (
         <dd className={port.error ? 'bad' : undefined}>
           {port.error ? <ErrorMark size={12} /> : <Glyph name="arrowLeft" size={12} width={2.2} />}
-          {s.kind === 'node' ? t('editor.v2.fromNode', { node: s.node }) : t('editor.v2.fromGraphInput', { name: s.name })}
+          <span className="v2-src" title={s.kind === 'node' ? t('editor.v2.fromNode', { node: s.node }) : t('editor.v2.fromGraphInput', { name: s.name })}>
+            {s.kind === 'node' ? t('editor.v2.fromNode', { node: s.node }) : t('editor.v2.fromGraphInput', { name: s.name })}
+          </span>
         </dd>
       )}
     </div>

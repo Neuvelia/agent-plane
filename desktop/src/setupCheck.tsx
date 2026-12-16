@@ -97,7 +97,8 @@ function timing(index: number, rows: number) {
   const d = scanDelay(index, rows)
   return {
     row: { animationDelay: `${d.row}s` } as CSSProperties,
-    spin: { animation: `su-rot .7s linear infinite, su-gone ${(d.settle - d.row).toFixed(2)}s ${d.row}s both` } as CSSProperties,
+    // The spinner turns only until it is gone: a bounded count, not infinite (no hidden animation keeps running).
+    spin: { animation: `su-rot .7s linear ${Math.ceil(d.settle / 0.7) + 1}, su-gone ${(d.settle - d.row).toFixed(2)}s ${d.row}s both` } as CSSProperties,
     land: { animationDelay: `${d.settle}s` } as CSSProperties,
   }
 }

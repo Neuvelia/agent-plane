@@ -15,6 +15,9 @@ import agentScope from '../../test/fixtures/agent-scope-retry.json'
 import agentScopeYaml from '../../test/fixtures/agent-scope-retry.yaml?raw'
 import agentProgressEvents from '../../test/fixtures/agent-progress.json'
 import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
+// Recorded by cmd/agentplane/run_inspector_fixture_test.go: a fake Codex fails a real test script three times, with --record-diffs.
+import fixIssue from '../../test/fixtures/fix-issue-failed.json'
+import fixIssueYaml from '../../test/fixtures/fix-issue-failed.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
 import type { ApEvent, GraphSummary, PendingApproval, RunSummary } from '../types'
 
@@ -30,6 +33,22 @@ export { agentScopeYaml }
 export const agentProgress = agentProgressEvents as unknown as ApEvent[]
 export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
 export { agentProgressYaml }
+/** F2.5g: the design's "fix-issue" run: read-issue, an Agent loop failing its tests gate 3 of 3 times, review and open-pr never started. */
+export const fixIssueFailed = fixIssue as unknown as ApEvent[]
+export const fixIssueGraph: GraphSummary = {
+  nodes: [
+    { id: 'read-issue', type: 'shell' },
+    { id: 'implement', type: 'agent', max_attempts: 3 },
+    { id: 'review', type: 'human' },
+    { id: 'open-pr', type: 'shell' },
+  ],
+  edges: [
+    { from: 'read-issue', to: 'implement' },
+    { from: 'implement', to: 'review' },
+    { from: 'review', to: 'open-pr' },
+  ],
+}
+export { fixIssueYaml }
 // The engine emits progress_omitted only past its 4 MiB / 4096-item retention
 // bound (internal/app/trace); the same recording with that marker, in the
 // engine's payload shape, placed before run_finished as the collector does.
@@ -139,3 +158,6 @@ export function approvalsOf(events: ApEvent[]): PendingApproval[] {
 export function asRun(events: ApEvent[], runId: string): ApEvent[] {
   return events.map((e) => ({ ...e, run_id: runId }))
 }
+
+/** The same run while attempt 2 works on the feedback of attempt 1 (up to attempt 2's attempt_input). */
+export const fixIssueRunning = until(fixIssueFailed, (e) => e.type === 'attempt_input' && e.sequence > 10)

@@ -2,10 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
-import { Approvals, RunInspector, RunsList } from './views'
-import type { ApEvent } from './types'
+import { Approvals, RunsList } from './views'
+import { RunInspector } from './inspector/RunInspector'
+import { Sidebar, type NavEntry } from './ui/shell'
+import type { ReactNode } from 'react'
+import type { ApEvent, GraphSummary } from './types'
 
 const meta: Meta = { title: 'Screens' }
 
@@ -16,7 +19,7 @@ const returning = () => {
 }
 function ReturningUser() {
   return (
-    <div style={{ height: 'calc(100vh - 16px)' }}>
+    <div style={{ height: '100vh', flex: 1 }}>
       <App />
     </div>
   )
@@ -30,89 +33,121 @@ function run(events: ApEvent[], status: string, ending: StreamEnding, demo = tru
 const rid = (events: ApEvent[]) => events[0]!.run_id
 const noop = () => undefined
 
-const inspector = (events: ApEvent[], status: string, ending: StreamEnding, demo = true): S => ({
-  parameters: { bridge: { runs: [run(events, status, ending, demo)] } satisfies BridgeData },
-  render: () => <RunInspector runId={rid(events)} onBack={noop} />,
+// The run inspector (F2.5g) is full-bleed in the app, beside the sidebar; the stories draw that frame.
+function Frame({ children }: { children: ReactNode }) {
+  const entries: NavEntry[] = [
+    { id: 'inbox', icon: 'inbox', label: 'nav.inbox' },
+    { id: 'runs', icon: 'runs', label: 'nav.runs', active: true },
+    { id: 'approvals', icon: 'approvals', label: 'nav.approvals' },
+    { id: 'editor', icon: 'editor', label: 'nav.editor' },
+  ]
+  return (
+    <div className="app bleed-run" style={{ flex: 1, minHeight: 0 }}>
+      <Sidebar primary={{ id: 'new', icon: 'new', label: 'nav.new' }} entries={entries} deferred={[]} footer={[{ id: 'settings', icon: 'settings', label: 'nav.settings' }]} />
+      <div className="col">
+        <main id="content" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+    </div>
+  )
+}
+const inspectorOf = (bridgeRun: BridgeRun, theme?: 'light' | 'dark'): S => ({
+  parameters: { bridge: { runs: [bridgeRun] } satisfies BridgeData, bleed: true, ...(theme ? { theme } : {}) },
+  render: () => (
+    <Frame>
+      <RunInspector runId={rid(bridgeRun.events)} onBack={noop} onRunAgain={noop} onOpenEditor={noop} onOpenSettings={noop} />
+    </Frame>
+  ),
 })
+const inspector = (events: ApEvent[], status: string, ending: StreamEnding, demo = true): S => inspectorOf(run(events, status, ending, demo))
+const recorded = (events: ApEvent[], status: string, graph: GraphSummary, yaml: string, ending: StreamEnding = 'end'): BridgeRun => ({ summary: summaryOf(events, status), graph, yaml, events, ending })
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+async function untilSelector(root: Element, selector: string): Promise<Element> {
+  for (let i = 0; i < 60; i++) {
+    const el = root.querySelector(selector)
+    if (el) return el
+    await wait(50)
+  }
+  throw new Error(`story never showed ${selector}`)
+}
+const clickTestId = (id: string): S['play'] => async ({ canvasElement }) => {
+  ;((await untilSelector(canvasElement, `[data-testid="${id}"]`)) as HTMLElement).click()
+  await wait(150)
+}
+/** Selects a step of the timeline ("What happened"). */
+const openStep = (node: string, tab?: string): S['play'] => async (ctx) => {
+  ;((await untilSelector(ctx.canvasElement, `[data-testid="ri-step-${node}"] > button`)) as HTMLElement).click()
+  await wait(150)
+  if (tab) await clickTestId(tab)!(ctx)
+}
+const openAttempt = (n: number, tab?: string): S['play'] => async (ctx) => {
+  await clickTestId(`ri-attempt-${n}`)!(ctx)
+  if (tab) await clickTestId(tab)!(ctx)
+}
+const openOverview = (then?: string): S['play'] => async (ctx) => {
+  await clickTestId('ri-overview')!(ctx)
+  if (then) await clickTestId(then)!(ctx)
+}
+const expectText = async (root: Element, selector: string, text: RegExp) => {
+  await untilSelector(root, selector)
+  // The verdict re-mounts as events arrive: read the element afresh each time.
+  const read = () => root.querySelector(selector)?.textContent ?? ''
+  for (let i = 0; i < 60 && !text.test(read()); i++) await wait(50)
+  if (!text.test(read())) throw new Error(`${selector} says "${read()}", want ${text}`)
+}
+
+// F2.5g, canvas "Run inspector, revised": the recorded fix-issue run, failed (light and dark) and running.
+const fixIssue = recorded(fixIssueFailed, 'failed', fixIssueGraph, fixIssueYaml)
+export const InspectorRevisedFailed: S = {
+  ...inspectorOf(fixIssue),
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, '[data-testid="run-status"]', /implement/)
+    await untilSelector(canvasElement, '[data-testid="ri-stop"]')
+    await untilSelector(canvasElement, '[data-testid="ri-patch"]')
+  },
+}
+export const InspectorRevisedFailedLight: S = { ...inspectorOf(fixIssue, 'light'), play: InspectorRevisedFailed.play }
+const fixIssueLive = recorded(fixIssueRunning, 'running', fixIssueGraph, fixIssueYaml, 'open')
+export const InspectorRevisedRunning: S = {
+  ...inspectorOf(fixIssueLive),
+  play: async ({ canvasElement }) => {
+    await untilSelector(canvasElement, '[data-testid="attempt"][data-live="true"]')
+    await untilSelector(canvasElement, '[data-testid="ri-attempt-upcoming"]')
+  },
+}
+export const InspectorRevisedRunningLight: S = { ...inspectorOf(fixIssueLive, 'light'), play: InspectorRevisedRunning.play }
+export const InspectorRevisedFirstAttempt: S = { ...inspectorOf(fixIssue), play: openAttempt(1) }
+export const InspectorRevisedAttemptLog: S = { ...inspectorOf(fixIssue), play: openAttempt(3, 'tab-log') }
+export const InspectorRevisedNotStarted: S = { ...inspectorOf(fixIssue), play: openStep('review') }
+export const InspectorRevisedSucceededStep: S = { ...inspectorOf(fixIssue), play: openStep('read-issue') }
+export const InspectorRevisedCompare: S = { ...inspectorOf(fixIssue), play: openAttempt(3, 'tab-compare') }
 
 export const InspectorRunning: S = inspector(runningParallel, 'running', 'open')
 export const InspectorWaitingForHuman: S = inspector(waitingForHuman, 'running', 'open')
 export const InspectorSucceeded: S = inspector(demoApprove, 'succeeded', 'end')
-const clickTestId = (id: string): S['play'] => async ({ canvasElement }) => {
-  await new Promise((r) => setTimeout(r, 100))
-  canvasElement.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.click()
-  await new Promise((r) => setTimeout(r, 100))
-}
-export const InspectorYamlView: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: clickTestId('view-yaml') }
-export const InspectorSplitView: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: clickTestId('view-split') }
-export const InspectorFirstAttempt: S = {
-  ...inspector(demoApprove, 'succeeded', 'end'),
-  play: async (ctx) => {
-    await new Promise((r) => setTimeout(r, 300))
-    ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="node-flaky"]')?.click()
-    await new Promise((r) => setTimeout(r, 100))
-    await clickTestId('attempt-tab-1')!(ctx)
-  },
-}
+export const InspectorYamlView: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openOverview('view-yaml') }
+export const InspectorSplitView: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openOverview('view-split') }
+export const InspectorFirstAttempt: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openAttempt(1) }
 // F2.8a: compare two attempts of a loop node, from recorded events only.
-const openCompare = (node: string): S['play'] => async (ctx) => {
-  await new Promise((r) => setTimeout(r, 300))
-  ctx.canvasElement.querySelector<HTMLButtonElement>(`[data-testid="node-${node}"]`)?.click()
-  await new Promise((r) => setTimeout(r, 100))
-  await clickTestId('tab-compare')!(ctx)
-}
-export const InspectorCompareShellAttempts: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openCompare('flaky') }
-export const InspectorCompareAgentScope: S = {
-  parameters: { bridge: { runs: [{ summary: summaryOf(agentScopeRetry, 'succeeded'), graph: agentScopeGraph, yaml: agentScopeYaml, events: agentScopeRetry, ending: 'end' }] } satisfies BridgeData },
-  render: () => <RunInspector runId={rid(agentScopeRetry)} onBack={noop} />,
-  play: openCompare('work'),
-}
+export const InspectorCompareShellAttempts: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openAttempt(2, 'tab-compare') }
+const agentScope = recorded(agentScopeRetry, 'succeeded', agentScopeGraph, agentScopeYaml)
+export const InspectorCompareAgentScope: S = { ...inspectorOf(agentScope), play: openAttempt(2, 'tab-compare') }
 // Attempt 2's scope check could not inspect Git (warn mode): shown as undetermined, not clean.
-export const InspectorCompareScopeIndeterminate: S = {
-  parameters: { bridge: { runs: [{ summary: summaryOf(agentScopeIndeterminate, 'succeeded'), graph: agentScopeGraph, yaml: agentScopeYaml, events: agentScopeIndeterminate, ending: 'end' }] } satisfies BridgeData },
-  render: () => <RunInspector runId={rid(agentScopeIndeterminate)} onBack={noop} />,
-  play: openCompare('work'),
-}
-// A standalone Gate has no attempts: its red verdict, reason and evidence show in node detail.
-export const InspectorStandaloneGateRed: S = {
-  parameters: { bridge: { runs: [{ summary: summaryOf(standaloneGateRed, 'failed'), graph: standaloneGateGraph, yaml: standaloneGateYaml, events: standaloneGateRed, ending: 'end' }] } satisfies BridgeData },
-  render: () => <RunInspector runId={rid(standaloneGateRed)} onBack={noop} />,
-  play: async (ctx) => {
-    await new Promise((r) => setTimeout(r, 300))
-    ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="node-accept"]')?.click()
-    await new Promise((r) => setTimeout(r, 100))
-  },
-}
-// F2.7: node detail of a non-loop Agent node: facts, observed and reported files, and its activity.
-const progressRun = (play: S['play']): S => ({
-  parameters: { bridge: { runs: [{ summary: summaryOf(agentProgressOmitted, 'succeeded'), graph: agentProgressGraph, yaml: agentProgressYaml, events: agentProgressOmitted, ending: 'end' }] } satisfies BridgeData },
-  render: () => <RunInspector runId={rid(agentProgressOmitted)} onBack={noop} />,
-  play,
-})
-const openNode = (node: string, tab?: string): S['play'] => async (ctx) => {
-  await new Promise((r) => setTimeout(r, 300))
-  ctx.canvasElement.querySelector<HTMLButtonElement>(`[data-testid="node-${node}"]`)?.click()
-  await new Promise((r) => setTimeout(r, 100))
-  if (tab) await clickTestId(tab)!(ctx)
-}
-export const InspectorAgentNodeDetail: S = progressRun(openNode('work'))
-export const InspectorAgentActivity: S = progressRun(openNode('work', 'tab-activity'))
+export const InspectorCompareScopeIndeterminate: S = { ...inspectorOf(recorded(agentScopeIndeterminate, 'succeeded', agentScopeGraph, agentScopeYaml)), play: openAttempt(2, 'tab-compare') }
+// A standalone Gate has no attempts: its red verdict, reason and evidence show in the step detail.
+export const InspectorStandaloneGateRed: S = { ...inspectorOf(recorded(standaloneGateRed, 'failed', standaloneGateGraph, standaloneGateYaml)), play: openStep('accept') }
+// F2.7: detail of a non-loop Agent node: facts, observed and reported files, and its activity.
+const progress = recorded(agentProgressOmitted, 'succeeded', agentProgressGraph, agentProgressYaml)
+export const InspectorAgentNodeDetail: S = { ...inspectorOf(progress), play: openStep('work', 'tab-facts') }
+export const InspectorAgentActivity: S = { ...inspectorOf(progress), play: openStep('work', 'tab-activity') }
 // F2.7: a node with no progress events and no changed-file evidence says so.
-export const InspectorShellNoEvidence: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openNode('fast', 'tab-activity') }
+export const InspectorShellNoEvidence: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openStep('fast', 'tab-facts') }
 // F2.7: attempt input summary and changed_files_scope policy of a retried Agent unit.
-export const InspectorAgentScopeAttempt: S = {
-  ...InspectorCompareAgentScope,
-  play: async (ctx) => {
-    await openNode('work')!(ctx)
-    await clickTestId('attempt-tab-1')!(ctx)
-  },
-}
-// F2.7 section D: the Data tab of the human gate, from the run's recorded values.
-const dataRun = (events: ApEvent[], graph = demoGraph, node = 'approve'): S => ({
-  parameters: { bridge: { runs: [{ summary: summaryOf(events, 'succeeded'), graph, yaml: demoYaml, events, ending: 'end' }] } satisfies BridgeData },
-  render: () => <RunInspector runId={rid(events)} onBack={noop} onOpenSettings={noop} />,
-  play: openNode(node, 'tab-data'),
-})
+export const InspectorAgentScopeAttempt: S = { ...inspectorOf(agentScope), play: openAttempt(1, 'tab-facts') }
+// F2.7 section D: the Data tab of a step, from the run's recorded values.
+const dataRun = (events: ApEvent[], graph = demoGraph, node = 'approve'): S => ({ ...inspectorOf(recorded(events, 'succeeded', graph, demoYaml)), play: openStep(node, 'tab-data') })
 export const InspectorDataValues: S = dataRun(demoApproveValues)
 export const InspectorDataNotRecorded: S = dataRun(demoValuesNotRecorded)
 export const InspectorDataOlderRun: S = dataRun(demoApprove)
@@ -121,27 +156,24 @@ export const InspectorDataAmbiguous: S = dataRun(demoValuesAmbiguous, demoGraph,
 export const InspectorDataBindingsUnavailable: S = dataRun(demoApproveValues, demoGraphOlderEngine)
 export const InspectorRejectedByHuman: S = inspector(demoReject, 'failed', 'end')
 // F2.10: the waiting human gate shows its reason and the checks and changed files of the nodes it depends on.
-export const InspectorWaitingForHumanContext: S = {
-  ...inspector(waitingForHuman, 'running', 'open'),
-  play: async (ctx) => {
-    await new Promise((r) => setTimeout(r, 300))
-    ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="node-approve"]')?.click()
-    await new Promise((r) => setTimeout(r, 100))
-  },
-}
+export const InspectorWaitingForHumanContext: S = { ...inspector(waitingForHuman, 'running', 'open'), play: openStep('approve') }
 export const InspectorFailedAfterRetries: S = inspector(exhaustedRetries, 'failed', 'end', false)
 export const InspectorConnectionLost: S = inspector(waitingForHuman, 'running', 'lost')
-export const InspectorFailedEvents: S = { ...inspector(demoReject, 'failed', 'end'), play: clickTestId('events-failed') }
-// F2.6: node filters, critical path, waits and "what failed", from recorded streams.
-export const InspectorFilterRetried: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: clickTestId('nodes-retried') }
-export const InspectorFilterHuman: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: clickTestId('nodes-human') }
-export const InspectorFilterSlow: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: clickTestId('nodes-slow') }
-export const InspectorFilterFailed: S = { ...inspector(demoReject, 'failed', 'end'), play: clickTestId('nodes-failed') }
+export const InspectorFailedEvents: S = { ...inspector(demoReject, 'failed', 'end'), play: openOverview('events-failed') }
+// F2.6: node filters, critical path, waits and "what failed", from recorded streams (in "Graph, timeline and events").
+export const InspectorFilterRetried: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openOverview('nodes-retried') }
+export const InspectorFilterHuman: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openOverview('nodes-human') }
+export const InspectorFilterSlow: S = { ...inspector(demoApprove, 'succeeded', 'end'), play: openOverview('nodes-slow') }
+export const InspectorFilterFailed: S = { ...inspector(demoReject, 'failed', 'end'), play: openOverview('nodes-failed') }
 // Too few finished nodes: Slow is disabled and says why.
-export const InspectorSlowUnavailable: S = inspector(runningParallel, 'running', 'open')
+export const InspectorSlowUnavailable: S = { ...inspector(runningParallel, 'running', 'open'), play: openOverview() }
 export const InspectorRunNotFound: S = {
-  parameters: { bridge: { runs: [] } satisfies BridgeData },
-  render: () => <RunInspector runId="missing" onBack={noop} />,
+  parameters: { bridge: { runs: [] } satisfies BridgeData, bleed: true },
+  render: () => (
+    <Frame>
+      <RunInspector runId="missing" onBack={noop} />
+    </Frame>
+  ),
 }
 
 export const RunsListEmpty: S = { parameters: { bridge: { runs: [] } }, render: () => <RunsList onOpen={noop} /> }
@@ -321,7 +353,7 @@ export const InboxError: S = inbox(down)
 export const ApprovalsLoading: S = { parameters: { bridge: hang }, render: () => <Approvals onOpen={noop} /> }
 export const ApprovalsError: S = { parameters: { bridge: down }, render: () => <Approvals onOpen={noop} /> }
 export const FullAppShellEngineDown: S = {
-  parameters: { bridge: down },
+  parameters: { bridge: down, bleed: true },
   beforeEach: returning,
   render: () => <ReturningUser />,
 }
