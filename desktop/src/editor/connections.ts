@@ -6,7 +6,7 @@ import type { ApplyResult } from './useGraphDocument'
 // joined to and why not. The renderer reads `ok` and the message; it never
 // compares types or looks for a cycle.
 
-export type ConnectionAsk = { from: string } | { to: string }
+export type ConnectionAsk = { from: string; select?: string } | { to: string }
 
 export type ConnectionAnswer = { ok: true; options: ConnectionOption[] } | { ok: false; message: string }
 

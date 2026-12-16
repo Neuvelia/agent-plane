@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunInspector, RunsList } from './views'
 import type { ApEvent } from './types'
@@ -107,6 +107,18 @@ export const InspectorAgentScopeAttempt: S = {
     await clickTestId('attempt-tab-1')!(ctx)
   },
 }
+// F2.7 section D: the Data tab of the human gate, from the run's recorded values.
+const dataRun = (events: ApEvent[], graph = demoGraph, node = 'approve'): S => ({
+  parameters: { bridge: { runs: [{ summary: summaryOf(events, 'succeeded'), graph, yaml: demoYaml, events, ending: 'end' }] } satisfies BridgeData },
+  render: () => <RunInspector runId={rid(events)} onBack={noop} onOpenSettings={noop} />,
+  play: openNode(node, 'tab-data'),
+})
+export const InspectorDataValues: S = dataRun(demoApproveValues)
+export const InspectorDataNotRecorded: S = dataRun(demoValuesNotRecorded)
+export const InspectorDataOlderRun: S = dataRun(demoApprove)
+export const InspectorDataTruncatedRedacted: S = dataRun(demoValuesTruncatedRedacted, demoGraph, 'fast')
+export const InspectorDataAmbiguous: S = dataRun(demoValuesAmbiguous, demoGraph, 'fast')
+export const InspectorDataBindingsUnavailable: S = dataRun(demoApproveValues, demoGraphOlderEngine)
 export const InspectorRejectedByHuman: S = inspector(demoReject, 'failed', 'end')
 // F2.10: the waiting human gate shows its reason and the checks and changed files of the nodes it depends on.
 export const InspectorWaitingForHumanContext: S = {
