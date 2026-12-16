@@ -1013,6 +1013,11 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
     await page.click('[data-testid="tab-activity"]')
     assert.match(await page.textContent('[data-testid="activity-none"]'), /not recorded/)
+    // roadmap: F2.7 (Data tab, recording off): every value reads "not recorded" with one link to Settings.
+    await page.click('[data-testid="tab-data"]')
+    await page.waitForSelector('[data-testid="data-output"] [data-testid="data-state"][data-state="not_recorded"]')
+    assert.match(await page.textContent('[data-testid="data-output"]'), /json/)
+    assert.equal(await page.locator('[data-testid="data-open-settings"]').count(), 1)
     await page.click('[data-testid="tab-attempts"]')
     // View switch: YAML replaces the map, Split shows both.
     await page.click('[data-testid="view-yaml"]')

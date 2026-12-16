@@ -722,3 +722,6 @@ main:has(>.nr){padding:0}
 .activity-list { margin: 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 4px; }
 .activity-list > li > span:first-child { margin-right: 6px; }
 .activity-list pre.log { margin: 4px 0 0; }
+/* F2.7 Data tab: one block per declared port. */
+.data-port { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.data-value > summary { cursor: pointer; }

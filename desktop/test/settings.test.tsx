@@ -36,6 +36,9 @@ describe('Settings sections', () => {
     }
     expect(out).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-general"/)
   })
+  it('opened for the Recording group marks it as the current section (F2.7 Data tab link)', () => {
+    expect(render(<Settings initialGroup="recording" />)).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-recording"/)
+  })
   it('is localised', () => {
     const out = render(<Settings />, 'pl')
     expect(out).toContain('Ustawienia')

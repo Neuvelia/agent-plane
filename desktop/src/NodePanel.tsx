@@ -6,10 +6,12 @@ import { CheckResultView } from './check'
 import { canCompare, defaultPair } from './compare'
 import { DiffFiles } from './diffView'
 import { useI18n } from './i18n/context'
+import { DataTab } from './nodeDataView'
 import { attemptOutcome } from './nodeDetail'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from './nodeDetailView'
 import { displayStatus, nodeView, type RunView } from './reducer'
 import { ApprovalPill, NodePill, OutcomePill, outcomeText, VerdictPill } from './status'
+import type { GraphSummary } from './types'
 import { Button, Card, KeyValue, SegmentedControl, Tag } from './ui/primitives'
 
 /** Checks, changed files and recorded diffs of the nodes the gate depends on (F2.10), so the person decides with evidence at hand. */
@@ -127,17 +129,23 @@ export function NodePanel({
   kind,
   upstream,
   onOpenNode,
+  summary,
+  onOpenSettings,
 }: {
   run: RunView
   nodeId: string | null
   lost?: boolean
   kind?: string
+  /** The run's graph summary: declared ports and bindings for the Data tab (F2.7 FR10). */
+  summary?: GraphSummary
+  /** Opens Settings, where value recording is switched on. */
+  onOpenSettings?: () => void
   /** Direct dependencies of the node from the graph summary; the human gate context is built from them. */
   upstream?: readonly string[]
   onOpenNode?: (nodeId: string) => void
 }) {
   const { t } = useI18n()
-  const [tab, setTab] = useState<'attempts' | 'compare' | 'activity' | 'log'>('attempts')
+  const [tab, setTab] = useState<'attempts' | 'compare' | 'activity' | 'data' | 'log'>('attempts')
   const [chosen, setChosen] = useState<string | null>(null)
   // The compared pair is view state only. Until the person picks, it follows the default (FR2).
   const [pair, setPair] = useState<{ from: string; to: string } | null>(null)
@@ -186,6 +194,7 @@ export function NodePanel({
           { value: 'attempts', label: n.attempts.length ? t('node.attemptsCount', { count: n.attempts.length }) : t('node.attempts'), testId: 'tab-attempts' },
           ...(comparable ? [{ value: 'compare' as const, label: t('compare.tab'), testId: 'tab-compare' }] : []),
           { value: 'activity', label: t('node.activity'), testId: 'tab-activity' },
+          { value: 'data', label: t('data.tab'), testId: 'tab-data' },
           { value: 'log', label: t('node.log'), testId: 'tab-log' },
         ]}
       />
@@ -223,6 +232,7 @@ export function NodePanel({
           </>
         ))}
       {view === 'activity' && <ActivityView run={run} node={n} />}
+      {view === 'data' && <DataTab runId={run.runId} summary={summary} nodeId={n.id} kind={kind} onOpenSettings={onOpenSettings} />}
       {view === 'log' && (
         <>
           {n.logDroppedChars ? (
