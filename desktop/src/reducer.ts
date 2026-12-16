@@ -133,6 +133,8 @@ export interface AttemptDiffView {
   files: DiffFileView[]
   /** Absent until the summary event arrives (it is emitted last), or if the stream ended before it. */
   summary?: DiffSummaryView
+  /** Listed files the view did not keep because it already held MAX_DIFF_FILES. */
+  droppedFiles?: number
 }
 
 export interface ApprovalView {
@@ -242,7 +244,7 @@ function appendLog(n: NodeView, text: string): void {
 }
 
 // The engine lists at most 256 files per attempt (ADR-0026 Q3); the view never keeps more.
-const MAX_DIFF_FILES = 256
+export const MAX_DIFF_FILES = 256
 
 function diffEntry(a: Attempt, p: Record<string, unknown>): void {
   const diff = (a.diff ??= { files: [] })
@@ -256,7 +258,10 @@ function diffEntry(a: Attempt, p: Record<string, unknown>): void {
     }
     return
   }
-  if (diff.files.length >= MAX_DIFF_FILES) return
+  if (diff.files.length >= MAX_DIFF_FILES) {
+    diff.droppedFiles = (diff.droppedFiles ?? 0) + 1
+    return
+  }
   diff.files.push({
     path: str(p.path),
     change: str(p.change),
