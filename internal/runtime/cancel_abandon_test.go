@@ -114,7 +114,8 @@ func TestBareContextCancelIsNotAbandoned(t *testing.T) {
 	}()
 	<-started
 	cancel()
-	// The run must still be held well past the bound.
+	// The run must still be held well past the bound. A timer is acceptable here:
+	// proving that something does not happen has no channel to wait on.
 	select {
 	case <-done:
 		close(release)

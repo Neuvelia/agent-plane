@@ -18,9 +18,25 @@ export interface ApEvent {
   payload: Record<string, unknown>
 }
 
+/** A declared node input or output (F2.7, ADR-0019 amendment). */
+export interface GraphPortSummary {
+  name: string
+  type: string
+  required: boolean
+}
+
+/** Which source feeds a node input: a node output (`node`, `port`) or a graph input (`input`). */
+export interface GraphBindingSummary {
+  source: { node?: string; port?: string; input?: string }
+  target: { node: string; input: string }
+}
+
 export interface GraphSummary {
-  nodes: { id: string; type: string; max_attempts?: number }[]
+  /** `inputs` and `outputs` are absent from an older engine. */
+  nodes: { id: string; type: string; max_attempts?: number; inputs?: GraphPortSummary[]; outputs?: GraphPortSummary[] }[]
   edges: { from: string; to: string }[]
+  /** Absent from an older engine: bindings are then unavailable, never "none". */
+  bindings?: GraphBindingSummary[]
 }
 
 export interface RunSummary {
