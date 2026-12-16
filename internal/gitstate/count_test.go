@@ -26,6 +26,7 @@ func TestCountWorkingTreeCleanRepositoryIsZeroZero(t *testing.T) {
 	}
 }
 
+// roadmap: F2.5e-AC1
 func TestCountWorkingTreeCountsModifiedAndUntrackedNotIgnored(t *testing.T) {
 	dir := repo(t)
 	write(t, dir, "a.txt", "changed")    // modified, unstaged
@@ -62,6 +63,7 @@ func TestCountWorkingTreeWorksBeforeTheFirstCommit(t *testing.T) {
 	}
 }
 
+// roadmap: F2.5e-AC1
 func TestCountWorkingTreeUnknownReasons(t *testing.T) {
 	repoDir := repo(t)
 	notRepo := t.TempDir()
@@ -84,6 +86,7 @@ func TestCountWorkingTreeUnknownReasons(t *testing.T) {
 	}
 }
 
+// roadmap: F2.5e-AC1
 func TestCountWorkingTreeMapsGitFailuresWithoutLeakingText(t *testing.T) {
 	dir := repo(t)
 	script := filepath.Join(t.TempDir(), "git")
@@ -103,6 +106,26 @@ func TestCountWorkingTreeMapsGitFailuresWithoutLeakingText(t *testing.T) {
 	resolveGit = func() (string, error) { return "", errors.New("no git") }
 	if _, err = CountWorkingTree(context.Background(), dir); countReason(t, err) != CountGitUnavailable {
 		t.Fatalf("want git_unavailable, got %v", err)
+	}
+}
+
+// roadmap: F2.5e-AC1
+func TestCountWorkingTreeReportsTooLargeWhenStatusExceedsTheOutputBound(t *testing.T) {
+	dir := repo(t)
+	script := filepath.Join(t.TempDir(), "git")
+	body := "#!/bin/sh\ncase \"$*\" in *status*) head -c 5000000 /dev/zero; exit 0;; esac\nexec /usr/bin/git \"$@\"\n"
+	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	previous := resolveGit
+	resolveGit = func() (string, error) { return script, nil }
+	t.Cleanup(func() { resolveGit = previous })
+	got, err := CountWorkingTree(context.Background(), dir)
+	if reason := countReason(t, err); reason != CountTooLarge {
+		t.Fatalf("reason %q, want too_large", reason)
+	}
+	if got != (WorkingTreeCount{}) {
+		t.Fatalf("an unknown count must not carry numbers: %+v", got)
 	}
 }
 

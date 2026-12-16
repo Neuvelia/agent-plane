@@ -2669,6 +2669,15 @@ features:
       - "desktop/test/settled-pick.test.ts"
       - "desktop/test/recents.test.ts"
       - "desktop/e2e/demo.cjs"
+    acceptance:
+      - id: F2.5e-AC1
+        text: "A granted POST /graphs/validate reports node_info[id].workspace_state for each Agent node sharing its working tree: counted with modified and untracked counts, or unknown with a closed reason (invalid_workspace, missing, not_a_repository, git_unavailable, timeout, git_failed, filter_driver, too_large), never 0 when unknown; no path or Git text; absent for isolation: worktree, non-Agent nodes and path or text validation; no filter driver runs (ADR-0073)."
+        status: met
+        evidence:
+          - "internal/gitstate/count_test.go::F2.5e-AC1"
+          - "internal/gitstate/count_filter_test.go::F2.5e-AC1"
+          - "internal/api/workspace_state_test.go::F2.5e-AC1"
+          - "cmd/agentplane/workspacecount_test.go::F2.5e-AC1"
     out_of_scope:
       - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0073"]

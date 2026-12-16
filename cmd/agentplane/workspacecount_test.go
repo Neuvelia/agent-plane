@@ -8,6 +8,7 @@ import (
 	"agentplane/internal/api"
 )
 
+// roadmap: F2.5e-AC1
 func TestCountWorkspaceMapsFailuresToClosedReasons(t *testing.T) {
 	dir := t.TempDir()
 	cases := []struct{ name, path, want string }{
