@@ -138,6 +138,7 @@ func TestBareContextCancelIsNotAbandoned(t *testing.T) {
 
 // The abandon bound follows the grace: the process tree gets its SIGTERM grace
 // and the forced kill before the executor is given up on (ADR-0028).
+// roadmap: F3.4-AC1
 func TestAbandonBoundForIsGracePlusTwoSeconds(t *testing.T) {
 	for _, grace := range []time.Duration{time.Second, 5 * time.Second, 90 * time.Second} {
 		if got, want := AbandonBoundFor(grace), grace+2*time.Second; got != want {
