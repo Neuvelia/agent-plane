@@ -18,7 +18,7 @@ export { parseNames } from './recording'
 // schedules, retries or decides run state.
 
 export type SettingsPane = 'main' | 'agents' | 'about'
-type GroupId = 'general' | 'recording' | 'execution' | 'engine'
+export type GroupId = 'general' | 'recording' | 'execution' | 'engine'
 type SectionId = GroupId | 'agents' | 'about' | 'secrets' | 'policy'
 
 interface Section {
@@ -44,12 +44,14 @@ const reducedMotion = () => typeof window.matchMedia === 'function' && window.ma
 /**
  * `visit` changes when Settings is chosen again in the sidebar: the main pane
  * opens, without remounting, so a save in flight and a typed draft are kept.
+ * `initialGroup` scrolls a freshly opened Settings to that group.
  */
-export function Settings({ onPaneChange, visit = 0, lost = false }: { onPaneChange?: (pane: SettingsPane) => void; visit?: number; lost?: boolean }) {
+export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }: { onPaneChange?: (pane: SettingsPane) => void; visit?: number; lost?: boolean; initialGroup?: GroupId }) {
   const { t, locale } = useI18n()
   const [pane, setPane] = useState<SettingsPane>('main')
-  const [active, setActive] = useState<SectionId>('general')
-  const [target, setTarget] = useState<GroupId | null>(null)
+  // Opened for one group (e.g. Recording from the run inspector's Data tab): scroll to it once.
+  const [active, setActive] = useState<SectionId>(initialGroup ?? 'general')
+  const [target, setTarget] = useState<GroupId | null>(initialGroup ?? null)
   const [ring, setRing] = useState<{ id: GroupId; n: number } | null>(null)
   const engine = useEngineReport()
   const recording = useRecording()

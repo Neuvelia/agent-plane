@@ -81,7 +81,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **15**, ADR-0044), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **16**, ADR-0040), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -120,6 +120,11 @@ Schema 15 also adds two things to existing types (ADR-0044):
 
 A reader rejects each of them below schema 15.
 
+Schema 16 (ADR-0040, F2.3b) adds `select` to `value_recorded`: the JSON
+Pointer whose member a node input received through a selecting binding. Such an
+event names the consumer node run, no attempt, and the consumer's input as
+`port`. A reader rejects it below schema 16.
+
 The architecture plan's `ArtifactCreated` has no canonical event yet. It
 arrives with F3.5 (artifact store).
 
@@ -127,12 +132,15 @@ arrives with F3.5 (artifact store).
 
 `docs/graph-spec.md` is the full contract. The essentials:
 
-- **Fields:** `schema_version` (0), `id`, `name`, `metadata`, `inputs`, `nodes`,
+- **Fields:** `schema_version` (0, or 1 when a binding uses `select`; ADR-0040), `id`, `name`, `metadata`, `inputs`, `nodes`,
   `edges`, `graph_input_bindings`, `outputs`, plus optional `units`, `secrets`,
   `limits` and `layout`. Unknown fields are errors.
 - **Edges** bind a concrete source output to a concrete target input
   (`from: a.outputs.x`, `to: b.inputs.y`). No ordering-only edges, no
-  `depends_on`, no `foreach`, no `when`. `{{ }}` is never interpolated.
+  `depends_on`, no `foreach`, no `when`. `{{ }}` is never interpolated. In
+  schema v1 an edge or graph input binding from a `json` source may carry
+  `select`, an RFC 6901 JSON Pointer; only the selected member crosses it, with
+  no conversion (F2.3b, ADR-0040).
 - **Graph version** is the computed semantic hash `graph_version`. Layout
   metadata does not change it. There is no field for an author-written version.
 - **JSON** files are accepted through the YAML parser. A contract test

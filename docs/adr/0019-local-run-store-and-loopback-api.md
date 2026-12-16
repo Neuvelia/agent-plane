@@ -1,11 +1,11 @@
 # ADR-0019 - Local JSONL run store and loopback API
 
 **Status:** accepted
-**Amended by:** [ADR-0064](0064-per-run-max-concurrency.md): optional lower-only `max_concurrency` on `POST /runs` (later slice).
 **Date:** 2026-11-13
 **Amended by:** [ADR-0060](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (2026-12-03): `serve`
 executes Agent nodes with the adapters whose binaries were given at sidecar start; adapter configuration is never
 changed through this API.
+**Amended by:** [ADR-0064](0064-per-run-max-concurrency.md) (2026-12-03): optional lower-only `max_concurrency` on `POST /runs` (later slice).
 
 ## Context
 
@@ -110,9 +110,9 @@ F2.9 and F2.5 acceptance tests: roundtrip read in a fresh process, killed-run
 stored files, token/Host/401/421 behavior, mid-run stream no-gap/no-duplicate
 test, `make check` and race run.
 
-## Amendment (proposed, 2026-11-17): additive `graph_summary` fields
+## Amendment (accepted, 2026-11-29): additive `graph_summary` fields
 
-**Status:** proposed amendment; becomes accepted when the F2.7 implementation PR is merged. Proposed by the lead
+**Status:** accepted with the F2.7 implementation (part 2, 2026-11-29; `internal/api/graph_summary.go`); proposed 2026-11-17. Proposed by the lead
 on the product owner's delegation (decision 3 of `docs/features/F2.7-run-inspector-node-detail.md`); the team may
 revisit.
 

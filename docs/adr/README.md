@@ -109,3 +109,6 @@ F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository s
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
 [ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
 F2.5e: [ADR-0064 - Per-run max concurrency, lower-only](0064-per-run-max-concurrency.md) (accepted 2026-12-03: owner decision-maker took D1 = A and D2 = A on #209; slice A reports `engine.max_concurrency`, the `POST /runs` field and event schema 18 follow).
+
+Development tooling (proposed):
+[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).

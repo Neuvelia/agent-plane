@@ -1,6 +1,7 @@
 # ADR-0023 - Recorded run values for edge inspection
 
 **Status:** accepted (recording is opt-in, off by default: decided by the owner on 2026-11-15)
+**Extended by:** ADR-0040 decision 6 (event schema 16: `value_recorded` with `select`, the member a node input received through a selecting binding).
 **Date:** 2026-11-14
 **Implementation:** engine slice E6 implemented with the opt-in default
 (`docs/features/F2.3-E6-recorded-run-values.md`). Interpretations recorded in

@@ -1,7 +1,7 @@
 # ADR-0040 - JSON field selection in data bindings
 
-**Status:** proposed
-**Date:** 2026-11-26
+**Status:** accepted (owner, 2026-11-29: option B, the selected value recorded under a new event schema)
+**Date:** 2026-11-26, accepted 2026-11-29
 **Feature:** F2.3b (`docs/features/F2.3b-json-field-selection.md`); amends the F2.3 non-goal on transformations
 **Closes:** issue #185 (owner decision Q17: a gap until an ADR decides)
 
@@ -24,10 +24,10 @@ Facts that bind the decision (`docs/graph-spec.md`, ADR-0003):
 
 The decision therefore changes graph semantics and likely the schema version: an ADR trigger.
 
-## Decision (recommended; the owner chooses)
+## Decision
 
-Recommended option **B**: a minimal, declarative **JSON Pointer selector** on bindings, introduced as graph
-schema v1 and gated by the version; expressions and transformations stay out of scope.
+Option **B** (chosen by the owner on 2026-11-29): a minimal, declarative **JSON Pointer selector** on bindings,
+introduced as graph schema v1 and gated by the version; expressions and transformations stay out of scope.
 
 1. An edge and a graph-input binding may carry an optional `select: "<RFC 6901 JSON Pointer>"` (for example
    `/result/count`). Absent means today's 1:1 behavior.
@@ -38,8 +38,27 @@ schema v1 and gated by the version; expressions and transformations stay out of 
    naming edge, pointer and observed JSON type, before the consumer executes. It is never silently null.
 4. The schema version becomes 1 only for graphs that use `select`; a graph that does not use it stays valid as
    v0 and keeps a byte-identical semantic hash. The reader accepts 0 and 1. Writers emit 1 only when needed.
-5. The F2.3 Bindings panel offers a selector field only for `json` sources, validated by an engine operation
-   (`set_edge_select`, additive to the ADR-0020 vocabulary) so no pointer logic lives in TypeScript.
+5. The F2.3 Bindings panel offers a selector field only for `json` sources, validated by the engine so no
+   pointer logic lives in TypeScript. Additive to the ADR-0020 vocabulary (`ops_version` stays 1):
+   `add_edge`, `add_graph_input_binding`, `can_connect` and `list_connections` take an optional `select`, and
+   `set_edge_select` (`from`, `to`, `select`; empty clears) sets it on an existing edge or graph input binding,
+   named as `can_connect` names them. An edit that adds the first select raises `schema_version` to 1; one that
+   removes the last select returns it to 0, so the file and its semantic version are what they were. A
+   hand-written v1 graph without select keeps its version.
+6. **Recorded values (owner decision: a new event schema).** The selected member is recorded as its own
+   `value_recorded` event, from event schema **16** (`SchemaSelectedValue`; 15 is ADR-0044's): `select` carries
+   the pointer, the event names the consumer node and node run (no attempt) and `port` is the consumer's input.
+   It is emitted when the consumer's inputs resolve, before `node_ready`, and only when recording is on
+   (ADR-0023). The source's whole value keeps its existing event. A reader below 16 rejects such a log as an
+   unsupported schema instead of misreading the event as an output of the consumer. The alternative, an engine
+   endpoint that applies the pointer to the recorded whole value, was not chosen: it would show a value the
+   consumer may never have received (budget, truncation, redaction of the whole) and add a read path.
+7. **Codes.** Static: `E_BINDING_SELECT_SCHEMA_VERSION`, `E_BINDING_SELECT_INVALID`,
+   `E_BINDING_SELECT_SOURCE_TYPE`, `E_BINDING_SELECT_TARGET_TYPE` (location: the edge or binding index, path
+   `edges[i].select` or `graph_input_bindings[i].select`). Run time, as the consumer's `binding` failure:
+   `E_BINDING_SELECT_NOT_FOUND` and `E_BINDING_SELECT_TYPE_MISMATCH`. A pointer is at most 1024 bytes and 32
+   reference tokens. The array index grammar is RFC 6901's (`0` or no leading zero; `-` never names an
+   element). An empty `select` means no select.
 
 ## Alternatives considered
 
@@ -91,13 +110,15 @@ non-goal. Rejected.
 
 - v0 graphs are unchanged in meaning and hash. A v0 reader (older build) rejects a v1 graph with the existing
   unsupported-version error; this is the intended gate.
-- Events: edge values continue to carry the selected value; `schema_version`-independent. No event schema number
-  is consumed by this ADR; if the binding error needs a new typed event reason it would be additive within the
-  schema number owned by the wave that lands it (coordinate with the owner of the next event schema bump).
-- Run store and recorded values (ADR-0023): the value recorded for a selecting edge is the selected value; the
-  pointer is read from the graph.
+- Events: event schema 16 (decision 6). The binding errors need no new event: they travel in the existing
+  `binding` failure of the consumer (`node_finished` failed). Every run is stamped 16 from this change on; a
+  graph without select produces the same events as before apart from that stamp.
+- Run store and recorded values (ADR-0023, extended here): the value recorded for a selecting binding is the
+  selected value, on the consumer, with the pointer in the event. The store needs no change beyond reading
+  schema 16.
 
 ## Validation
 
-F2.3b acceptance criteria: validator and hash tests, a run that selects a nested number, missing-path and
-wrong-type failures, v0 byte-identical behavior. Not implemented by this ADR.
+F2.3b acceptance criteria (`docs/features/F2.3b-json-field-selection.md`): validator and hash tests, a run that
+selects nested members, missing-path and wrong-type failures, v0 semantic version unchanged, the edit operations
+and the renderer's architecture test. Implemented with F2.3b.

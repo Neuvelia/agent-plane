@@ -14,6 +14,8 @@ export interface Binding {
   kind: BindingKind
   from: string
   to: string
+  /** F2.3b: the binding's JSON Pointer, as the engine returned it. */
+  select?: string
 }
 
 export interface BindingRow extends Binding {
@@ -57,14 +59,21 @@ function countAt(diags: Diagnostic[], key: 'edge_index' | 'graph_input_binding_i
  */
 export function bindingRows(def: Definition, diags: Diagnostic[]): BindingRow[] {
   const rows: BindingRow[] = [
-    ...def.edges.map((e, index): BindingRow => ({ kind: 'edge', from: e.from, to: e.to, index, type: sourceType(def, e.from), ...countAt(diags, 'edge_index', index) })),
-    ...(def.graph_input_bindings ?? []).map((b, index): BindingRow => ({ kind: 'binding', from: b.from, to: b.to, index, type: sourceType(def, b.from), ...countAt(diags, 'graph_input_binding_index', index) })),
+    ...def.edges.map((e, index): BindingRow => ({ kind: 'edge', from: e.from, to: e.to, select: e.select, index, type: sourceType(def, e.from), ...countAt(diags, 'edge_index', index) })),
+    ...(def.graph_input_bindings ?? []).map((b, index): BindingRow => ({ kind: 'binding', from: b.from, to: b.to, select: b.select, index, type: sourceType(def, b.from), ...countAt(diags, 'graph_input_binding_index', index) })),
   ]
   const target = (r: BindingRow) => parseRef(r.to)
   return rows.sort((a, b) => before(target(a)?.node ?? a.to, target(b)?.node ?? b.to) || before(target(a)?.port ?? '', target(b)?.port ?? '') || before(a.from, b.from) || before(a.kind, b.kind))
 }
 
-export const addOp = (from: string, to: string): Op => (isGraphInput(from) ? { op: 'add_graph_input_binding', from, to } : { op: 'add_edge', from, to })
+/** The operation that adds a binding; an empty select is left out, so the file keeps its v0 shape. */
+export const addOp = (from: string, to: string, select = ''): Op => {
+  const pointer = select === '' ? {} : { select }
+  return isGraphInput(from) ? { op: 'add_graph_input_binding', from, to, ...pointer } : { op: 'add_edge', from, to, ...pointer }
+}
+
+/** The operation that sets, or with an empty select clears, the select of an existing binding. */
+export const setSelectOp = (b: Binding, select: string): Op => ({ op: 'set_edge_select', from: b.from, to: b.to, select })
 
 export const removeOp = (b: Binding): Op => (b.kind === 'binding' ? { op: 'remove_graph_input_binding', from: b.from, to: b.to } : { op: 'remove_edge', from: b.from, to: b.to })
 
@@ -79,9 +88,9 @@ export function providersOf(def: Definition, to: string): Binding[] {
  * connection is refused, so a failed replace keeps the old provider. Null when
  * nothing feeds the input (that is a plain add).
  */
-export function replaceOps(def: Definition, from: string, to: string): Op[] | null {
+export function replaceOps(def: Definition, from: string, to: string, select = ''): Op[] | null {
   const old = providersOf(def, to)
-  return old.length === 0 ? null : [...old.map(removeOp), addOp(from, to)]
+  return old.length === 0 ? null : [...old.map(removeOp), addOp(from, to, select)]
 }
 
 export interface SourceChoice {
