@@ -21,6 +21,8 @@ func limitsDefinition(seconds *int) *graph.Definition {
 
 // The cap only shortens: the effective limit is the shorter of the graph's
 // limit and the cap, and a cap alone sets one (F3.4 Q5).
+//
+// roadmap: F3.4-AC2
 func TestRunTimeoutCapOnlyShortens(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -48,7 +50,12 @@ func TestRunTimeoutCapOnlyShortens(t *testing.T) {
 
 func runWithCap(t *testing.T, seconds *int, limits TimeLimits) run.Result {
 	t.Helper()
-	result, err := Run(context.Background(), limitsDefinition(seconds), nil, executorFunc(waitForCtx), Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, TimeLimits: limits})
+	return runWithCapUnder(t, context.Background(), seconds, limits)
+}
+
+func runWithCapUnder(t *testing.T, ctx context.Context, seconds *int, limits TimeLimits) run.Result {
+	t.Helper()
+	result, err := Run(ctx, limitsDefinition(seconds), nil, executorFunc(waitForCtx), Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, TimeLimits: limits})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +64,8 @@ func runWithCap(t *testing.T, seconds *int, limits TimeLimits) run.Result {
 
 // A cap that shortens the run ends it exactly like a graph limit: cancelled
 // with reason run_timeout, so the override is visible in the recorded reason.
+//
+// roadmap: F3.4-AC2
 func TestRunTimeoutCapEndsTheRunWithRunTimeoutReason(t *testing.T) {
 	for name, seconds := range map[string]*int{"without a graph limit": nil, "shorter than the graph limit": intp(3600)} {
 		t.Run(name, func(t *testing.T) {
@@ -68,14 +77,17 @@ func TestRunTimeoutCapEndsTheRunWithRunTimeoutReason(t *testing.T) {
 	}
 }
 
-// A cap longer than the graph limit leaves the graph's limit in force.
+// A cap longer than the graph limit leaves the graph's limit in force. The
+// caller's context carries a backstop with a different typed reason, so a cap
+// that wrongly extended the limit ends the run with interrupt, not run_timeout,
+// instead of the test asserting on wall-clock time.
+//
+// roadmap: F3.4-AC2
 func TestRunTimeoutCapDoesNotExtendTheGraphLimit(t *testing.T) {
-	start := time.Now()
-	result := runWithCap(t, intp(1), TimeLimits{SecondUnit: 20 * time.Millisecond, RunTimeoutCap: time.Hour, AbandonBound: time.Second})
+	backstop, cancel := context.WithTimeoutCause(context.Background(), 30*time.Second, run.CancelCause{Reason: run.CancelInterrupt})
+	defer cancel()
+	result := runWithCapUnder(t, backstop, intp(1), TimeLimits{SecondUnit: 20 * time.Millisecond, RunTimeoutCap: time.Hour, AbandonBound: time.Second})
 	if result.State != run.RunCancelled || result.Reason != run.CancelRunTimeout {
-		t.Fatalf("run = %v reason %q", result.State, result.Reason)
-	}
-	if time.Since(start) > 30*time.Second {
-		t.Fatalf("the run outlived the graph limit: %s", time.Since(start))
+		t.Fatalf("run = %v reason %q; the graph limit did not end the run", result.State, result.Reason)
 	}
 }

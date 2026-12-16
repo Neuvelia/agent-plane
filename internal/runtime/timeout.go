@@ -51,15 +51,16 @@ type TimeLimits struct {
 }
 
 // runTimeout is the effective run limit of definition: the shorter of the
-// authored limit and RunTimeoutCap. ok is false when neither is set.
-func (l TimeLimits) runTimeout(definition *graph.Definition) (limit time.Duration, ok bool) {
-	if definition.Limits != nil && definition.Limits.RunTimeoutSeconds != nil {
-		limit, ok = l.seconds(*definition.Limits.RunTimeoutSeconds), true
+// authored limit and RunTimeoutCap. The bool is false when neither is set.
+func (l TimeLimits) runTimeout(definition *graph.Definition) (time.Duration, bool) {
+	if definition.Limits == nil || definition.Limits.RunTimeoutSeconds == nil {
+		return l.RunTimeoutCap, l.RunTimeoutCap > 0
 	}
-	if l.RunTimeoutCap > 0 && (!ok || l.RunTimeoutCap < limit) {
-		limit, ok = l.RunTimeoutCap, true
+	authored := l.seconds(*definition.Limits.RunTimeoutSeconds)
+	if l.RunTimeoutCap > 0 && l.RunTimeoutCap < authored {
+		return l.RunTimeoutCap, true
 	}
-	return limit, ok
+	return authored, true
 }
 
 func (l TimeLimits) seconds(n int) time.Duration {

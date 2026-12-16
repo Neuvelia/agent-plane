@@ -73,7 +73,7 @@ func TestHumanOutputShowsForcedAfterOnlyForForcedKills(t *testing.T) {
 		want   string
 	}{
 		{"forced", []events.Event{terminated(events.ProcessForced, 5042), cancelled}, "work cancelled (run_timeout), forced after 5.0s\n"},
-		{"forced by a second interrupt", []events.Event{terminated(events.ProcessForced, 300), cancelled}, "work cancelled (run_timeout), forced after 0.3s\n"},
+		{"forced after a short grace", []events.Event{terminated(events.ProcessForced, 300), cancelled}, "work cancelled (run_timeout), forced after 0.3s\n"},
 		{"graceful", []events.Event{terminated(events.ProcessGraceful, 40), cancelled}, "work cancelled (run_timeout)\n"},
 		{"already exited", []events.Event{terminated(events.ProcessAlreadyExited, 0), cancelled}, "work cancelled (run_timeout)\n"},
 		{"no process record", []events.Event{cancelled}, "work cancelled (run_timeout)\n"},
