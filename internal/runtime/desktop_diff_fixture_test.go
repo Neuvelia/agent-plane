@@ -67,6 +67,7 @@ func diffApprovalProducer(dir string) func(context.Context, agent.AgentExecution
 	}
 }
 
+// roadmap: F2.10-AC3
 func TestDesktopAgentDiffApprovalFixture(t *testing.T) {
 	dir := scopeRepo(t)
 	a := newLoopAdapter()

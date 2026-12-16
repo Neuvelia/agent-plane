@@ -23,7 +23,7 @@ export interface UpstreamContext {
 export interface UpstreamDiff {
   /** The first MAX_CONTEXT_FILES files in engine order (sorted paths). */
   files: DiffFileView[]
-  /** Listed files not shown here plus files the engine counted but did not list. */
+  /** Listed files not shown here (including any the view dropped at MAX_DIFF_FILES) plus files the engine counted but did not list. */
   moreFiles: number
   /** False until the attempt's summary event arrived: the list may still grow or be partial. */
   complete: boolean
@@ -36,7 +36,7 @@ function upstreamDiff(last: Attempt | undefined): UpstreamDiff | undefined {
   if (!diff) return undefined
   return {
     files: diff.files.slice(0, MAX_CONTEXT_FILES),
-    moreFiles: Math.max(0, diff.files.length - MAX_CONTEXT_FILES) + (diff.summary?.omittedFiles ?? 0),
+    moreFiles: Math.max(0, diff.files.length - MAX_CONTEXT_FILES) + (diff.droppedFiles ?? 0) + (diff.summary?.omittedFiles ?? 0),
     complete: diff.summary !== undefined,
     diagnosticCode: diff.summary?.diagnosticCode,
   }

@@ -8,7 +8,7 @@ import { NodePanel } from '../src/NodePanel'
 import { I18nProvider } from '../src/i18n/context'
 import { en } from '../src/i18n/en'
 import { pl } from '../src/i18n/pl'
-import { nodeView, reduceAll } from '../src/reducer'
+import { MAX_DIFF_FILES, nodeView, reduceAll } from '../src/reducer'
 import type { ApEvent } from '../src/types'
 
 // agent-diff-approval.json is engine output (internal/runtime/desktop_diff_fixture_test.go):
@@ -85,6 +85,18 @@ describe('attempt diff in the approval context', () => {
     const [u] = approvalContext(reduceAll(events), ['work'])
     expect(u!.diff!.files).toHaveLength(MAX_CONTEXT_FILES)
     expect(u!.diff!.moreFiles).toBe(3 + 4)
+  })
+
+  it('[F2.10-AC3] counts files beyond the view cap among the hidden files', () => {
+    const last = attemptIds[1]!
+    const listed = nodeView(reduceAll(withoutSummary(last)), 'work').attempts[1]!.diff!.files.length
+    const overflow = MAX_DIFF_FILES - listed + 5
+    const extra = Array.from({ length: overflow }, (_, i) => diffEvent(last, 2000 + i, { path: `src/y${String(i).padStart(4, '0')}.go`, change: 'added' }))
+    const summary = diffEvent(last, 9999, { files: listed + overflow + 2, omitted_files: 2 })
+    const events = [...withoutSummary(last).slice(0, -1), ...extra, summary, waiting[waiting.length - 1]!]
+    const run = reduceAll(events)
+    expect(nodeView(run, 'work').attempts[1]!.diff!.files).toHaveLength(MAX_DIFF_FILES)
+    expect(approvalContext(run, ['work'])[0]!.diff!.moreFiles).toBe(MAX_DIFF_FILES - MAX_CONTEXT_FILES + 5 + 2)
   })
 
   it('[F2.10-AC3] marks a diff without its summary as partial and carries a capture diagnostic', () => {
