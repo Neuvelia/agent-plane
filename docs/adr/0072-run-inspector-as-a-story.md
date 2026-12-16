@@ -26,7 +26,8 @@ happened (changed, checked, told).
    `--record-diffs`, else the Git-observed paths), its check with evidence, and the feedback the next
    attempt received (the check's reason and the tail of its output) or would have received.
 4. The desktop now reduces `attempt_diff` (event schema 12, ADR-0026) into the run view, per attempt,
-   on an exact attempt match only, bounded to the engine's 256 files and 16 KiB per patch. This is the
+   on an exact attempt match only, bounded to the engine's 256 files (patches arrive bounded by the
+   engine, ADR-0026). The view model (`Attempt.diff`, `DiffFileView`) is the one F2.10 uses. This is the
    first desktop view of F2.8b diffs; no API, event or store change.
 5. Nothing of F2.5/F2.6/F2.7/F2.8a is removed. The live graph with YAML/Split, the run summary,
    critical path, "what failed", node timeline and filters, and the event log move to one entry below
@@ -34,7 +35,8 @@ happened (changed, checked, told).
    are tabs of the selected attempt or step (Summary, Log, Values, Activity, Compare, Facts); the
    design draws Summary, Log and Values.
 6. Actions: "Run again…" opens New run (the run holds no grant to its file, so the person picks the
-   graph there); "Open graph in editor" opens the editor's file chooser for the same reason; "Stop
+   graph there); "Open a graph…" (drawn as "Open graph in editor" on the boards) opens the editor's
+   file chooser for the same reason and is labelled for what it does; "Stop
    run…" is drawn while a run is going but is disabled with "Soon": there is no cancel route
    (ADR-0019 has none, and the API never gains a command endpoint without its own ADR).
 7. View tabs are toggle buttons in a labelled group (`aria-pressed`), as the app's segmented controls,

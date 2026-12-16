@@ -1247,7 +1247,7 @@ export const pl: Record<MessageKey, string> = {
   'ri.copyIdLabel': "Kopiuj id uruchomienia {id}",
   'ri.copied': "Skopiowano id uruchomienia",
   'ri.copyFailed': "Nie udało się skopiować do schowka.",
-  'ri.openEditor': "Otwórz graf w edytorze",
+  'ri.openEditor': 'Otwórz graf…',
   'ri.runAgain': "Uruchom ponownie…",
   'ri.stop': "Zatrzymaj…",
   'ri.stopSoon': "Zatrzymywanie uruchomienia z aplikacji nie jest jeszcze dostępne.",

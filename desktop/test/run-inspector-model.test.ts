@@ -124,24 +124,30 @@ describe('attempt_diff in the run view', () => {
   it('keeps each attempt’s recorded file diffs and summary on that attempt only', () => {
     const run = reduceAll(fixIssue)
     const attempts = run.nodes.implement!.attempts
-    expect(attempts.map((a) => a.diffs?.files.map((f) => [f.path, f.change, f.addedLines, f.deletedLines]))).toEqual([
+    expect(attempts.map((a) => a.diff?.files.map((f) => [f.path, f.change, f.addedLines, f.deletedLines]))).toEqual([
       [['internal/graph/range.go', 'modified', 3, 1]],
       [['internal/graph/range.go', 'modified', 3, 1]],
       [['internal/graph/range.go', 'modified', 2, 3]],
     ])
-    expect(attempts[0]!.diffs!.files[0]!.patch).toContain('+\tif hi == "" { hi = lo } // TODO')
-    expect(attempts[2]!.diffs!.summary).toMatchObject({ files: 1, omittedFiles: 0 })
+    expect(attempts[0]!.diff!.files[0]!.patch).toContain('+\tif hi == "" { hi = lo } // TODO')
+    expect(attempts[2]!.diff!.summary).toMatchObject({ files: 1, omittedFiles: 0 })
   })
 
   it('ignores a diff naming an unknown attempt and is replay-safe', () => {
     const run = reduceAll(fixIssue)
     const diff = fixIssue.find((e) => e.type === 'attempt_diff')!
     const stray = reduce(run, { ...diff, sequence: run.lastSequence + 1, attempt_id: 'nobody' })
-    expect(stray.nodes.implement!.attempts.map((a) => a.diffs?.files.length)).toEqual([1, 1, 1])
+    expect(stray.nodes.implement!.attempts.map((a) => a.diff?.files.length)).toEqual([1, 1, 1])
     expect(reduce(run, diff)).toBe(run)
   })
 
+  it('never turns attempt_diff into an EventLog row', () => {
+    const run = reduceAll(fixIssue)
+    expect(fixIssue.some((e) => e.type === 'attempt_diff')).toBe(true)
+    expect(run.tail.some((row) => row.type === 'attempt_diff')).toBe(false)
+  })
+
   it('reads no diffs from a run recorded without --record-diffs', () => {
-    expect(reduceAll(approve).nodes.flaky!.attempts.every((a) => a.diffs === undefined)).toBe(true)
+    expect(reduceAll(approve).nodes.flaky!.attempts.every((a) => a.diff === undefined)).toBe(true)
   })
 })

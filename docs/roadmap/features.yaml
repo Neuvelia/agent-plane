@@ -2732,7 +2732,7 @@ features:
     depends_on: ["F2.5", "F2.6", "F2.7", "F2.8a"]
     acceptance:
       - id: F2.5g-AC1
-        text: "The verdict names the stopped node, its check and attempt count with the last reason, or the running attempt; Run again and Open graph in editor act."
+        text: "The verdict names the stopped node, its check and attempt count with the last reason, or the running attempt; Run again… and Open a graph… act."
         status: met
         evidence:
           - "desktop/test/run-inspector-model.test.ts::F2.5g-AC1"
@@ -2775,7 +2775,9 @@ features:
       - "Re-running with the same file and inputs in one click (the run holds no file grant)."
       - "Parsing test names or counts from check output."
     decisions: ["ADR-0072", "ADR-0026"]
-    divergences: []
+    divergences:
+      - text: "NodePanel is no longer mounted: the inspector (inspector/Detail.tsx) shows node detail instead, but the F2.6/F2.7/F2.8a evidence tests (node-detail, compare, standalone-gate, approval-context, abandoned-executor) still render NodePanel. The inspector reuses the same parts (NodeFacts, ChangedFiles, ActivityView, AttemptCompare, DataTab, ApprovalBox) but picks attempts on the timeline instead of attempt tabs (F2.7 FR4) and shows checks with CheckCard instead of CheckResultView; moving the tests, or accepting those differences, needs an owner decision."
+        deferred_to: F2.7
     tasks: []
     note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
   - id: F2.8a

@@ -22,7 +22,7 @@ export interface RunInspectorProps {
   onBack: () => void
   /** Run again…: opens New run, where the person picks the graph and inputs. */
   onRunAgain?: () => void
-  /** Open graph in editor: opens the editor's file chooser (the run holds no grant to its file). */
+  /** "Open a graph…": opens the editor's file chooser (the run holds no grant to its file). */
   onOpenEditor?: () => void
   /** Opens Settings at Recording, from the Data tab of a run without recorded values (F2.7). */
   onOpenSettings?: () => void

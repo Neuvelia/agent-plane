@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
 import { filesModel } from '../nodeDetail'
 import { NODE_NOT_OBSERVED, NOT_OBSERVED } from '../nodeDetailView'
-import type { Attempt, AttemptDiffFile, CheckView, NodeView, RunView } from '../reducer'
+import type { Attempt, DiffFileView, CheckView, NodeView, RunView } from '../reducer'
 import { Check, Cross } from './glyphs'
 
 // Building blocks of the detail column (F2.5g). Every value is untrusted run
@@ -59,7 +59,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
 const CHANGE_LETTER: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D', mode: 'M' }
 const MAX_PATCH_LINES = 400
 
-function Patch({ file }: { file: AttemptDiffFile }) {
+function Patch({ file }: { file: DiffFileView }) {
   const { t } = useI18n()
   if (!file.patch) return null
   const lines = file.patch.replace(/\n$/, '').split('\n')
@@ -76,7 +76,7 @@ function Patch({ file }: { file: AttemptDiffFile }) {
   )
 }
 
-function DiffFile({ file }: { file: AttemptDiffFile }) {
+function DiffFile({ file }: { file: DiffFileView }) {
   const { t } = useI18n()
   return (
     <>
@@ -98,7 +98,7 @@ function DiffFile({ file }: { file: AttemptDiffFile }) {
 /** What the attempt changed: recorded diffs when the run had them, else the Git-observed paths. */
 export function ChangedCard({ run, node, attempt, kind }: { run: RunView; node: NodeView; attempt?: Attempt; kind?: string }) {
   const { t } = useI18n()
-  const diffs = attempt?.diffs
+  const diffs = attempt?.diff
   if (diffs && diffs.files.length > 0)
     return (
       <div className="ri-card" data-testid="ri-changed">

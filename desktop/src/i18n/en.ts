@@ -1248,7 +1248,7 @@ export const en = {
   'ri.copyIdLabel': "Copy run id {id}",
   'ri.copied': "Run id copied",
   'ri.copyFailed': "Could not copy to the clipboard.",
-  'ri.openEditor': "Open graph in editor",
+  'ri.openEditor': 'Open a graph…',
   'ri.runAgain': "Run again…",
   'ri.stop': "Stop run…",
   'ri.stopSoon': "Stopping a run from the desktop is not available yet.",
