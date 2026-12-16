@@ -36,6 +36,8 @@ type portDTO struct {
 type edgeDTO struct {
 	From string `json:"from"`
 	To   string `json:"to"`
+	// Select is the binding's JSON Pointer (F2.3b); absent for a whole value.
+	Select string `json:"select,omitempty"`
 }
 
 type loopBindingDTO struct {
@@ -121,10 +123,10 @@ func toDefinitionDTO(d *graph.Definition) *definitionDTO {
 		out.Nodes[id] = node
 	}
 	for _, e := range d.Edges {
-		out.Edges = append(out.Edges, edgeDTO{From: string(e.From), To: string(e.To)})
+		out.Edges = append(out.Edges, edgeDTO{From: string(e.From), To: string(e.To), Select: e.Select})
 	}
 	for _, b := range d.GraphInputBindings {
-		out.GraphInputBindings = append(out.GraphInputBindings, edgeDTO{From: string(b.From), To: string(b.To)})
+		out.GraphInputBindings = append(out.GraphInputBindings, edgeDTO{From: string(b.From), To: string(b.To), Select: b.Select})
 	}
 	for k, v := range d.Outputs {
 		out.Outputs[k] = outputDTO{From: string(v.From)}
