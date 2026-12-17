@@ -2869,11 +2869,65 @@ features:
     owner_package: workspace-manager
     spec: docs/features/F3.4a-windows-process-tree-termination.md
     depends_on: ["F3.4"]
+    acceptance:
+      - id: F3.4a-AC1
+        text: "W1 tree kill: a Shell node starts a grandchild that writes a ready marker; cancel; both processes are gone within the bound."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateKillsTree"
+          - "internal/shell/executor_windows_test.go::TestExecuteCancellationKillsGrandchildOnWindows"
+        note: "Proven at the proctree level and through the Shell executor on Windows (Job Object). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC2
+        text: "W2 startup race: a child whose first action is spawning a grandchild is killed with its descendants, 200 iterations."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
+        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC3
+        text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
+        status: open
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateAfterExitIsIdempotent"
+          - "internal/shell/executor_test.go::TestExecuteCancelAfterExitIsNotAnExitFailure"
+        note: "proctree and Shell halves proven on Windows. Open: the CLI exit 130; TestBuiltBinaryInterruptCancelsRun skips on Windows because Process.Signal(os.Interrupt) is unsupported there, so it needs a CTRL_BREAK or console harness."
+      - id: F3.4a-AC4
+        text: "W4 runner crash: killing the runner closes the job and the child tree dies."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsRunnerCrashKillsTree"
+        note: "Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC5
+        text: "W5 no console: a runner started detached still force-terminates within grace plus the verify bound."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsDetachedRunnerForcesWithinGrace"
+        note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC6
+        text: "W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded)."
+        status: open
+        evidence: []
+        note: "Not in the first slice: internal/agent/codex/process_other.go still rejects Windows."
+      - id: F3.4a-AC7
+        text: "W7 nested job: W1-W3 also pass when the test process is first placed in a Job Object."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsNestedJob"
+        note: "Covers the proctree halves of W1-W3 (not the CLI exit 130 of W3). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC8
+        text: "W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI)."
+        status: open
+        evidence: []
+        note: "Waits for W6."
+      - id: F3.4a-AC9
+        text: "F3.4 timeout criteria of layer P pass on Windows."
+        status: open
+        evidence: []
+        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the interrupt and SIGTERM CLI tests still skip (see AC3), so the layer is not complete."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "proctree_windows.go istnieje, nigdy nie uruchomiony na Windows."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Open: Codex on Windows (W6, W8), the command Gate in-process compare, git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
