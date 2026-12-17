@@ -5,14 +5,8 @@
 schema_version: 1
 needs_decision:
   - id: F3.7-Q1
-    feature: F3.7
-    text: "Usage is observable only as a recorded usage value (--record-values), so F3.10-AC2 is conditional. Add a usage-bearing event (schema 17) or accept the limit? Recommendation: ship F3.7 v1 as specified, decide the event with F3.10."
-  - id: F3.7-Q2
-    feature: F3.7
-    text: "The owner-fixed CSV columns have usage_cost but no currency. Add usage_currency as a 13th column before T3? Recommendation: yes."
-  - id: F3.7-Q3
-    feature: F3.7
-    text: "Add a serve route and a Run Inspector export button after the CLI export (ADR-0075 defers both)? Recommendation: yes, as a follow-up once the format is accepted."
+    feature: F3.10
+    text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -1078,7 +1072,7 @@ features:
         text: "Eksport zawiera usage metadata."
         status: open
         evidence: []
-        note: "brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie dla runów z --record-values (docs/features/F3.7-export.md, ADR-0075; F3.7-Q1)."
+        note: "brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1."
     out_of_scope:
       - "Nie obiecywać identycznego modelu kosztu między providerami."
     decisions: ["ADR-0009"]

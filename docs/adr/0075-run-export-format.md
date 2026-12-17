@@ -29,8 +29,10 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    and opt-in.
 3. **CSV.** One row per attempt (a non-loop node is one row), fixed column order: `run_id, node_id,
    node_type, attempt, status, verdict, reason_code, duration_ms, human_decision, usage_input_tokens,
-   usage_output_tokens, usage_cost`. An empty cell means unknown, never 0 (F3.10-AC1). RFC 4180 quoting,
-   UTF-8 without BOM. Reason: these are the facts F3.7-AC2 lists.
+   usage_output_tokens, usage_cost, usage_currency`. An empty cell means unknown, never 0 (F3.10-AC1). RFC 4180
+   quoting, UTF-8 without BOM. Reason: these are the facts F3.7-AC2 lists. **Owner amendment of the planner's
+   column list:** `usage_currency` is column 13, because a cost without currency is ambiguous and the JSON
+   already has it.
 4. **Secrets.** The export is produced from already-redacted events and adds no new text source; a test
    plants a secret through the F3.8 env provider and asserts it is absent from both formats. Reason: this is
    the evidence F3.8-AC1 needs; a second redaction layer would hide bugs in the first.
@@ -40,8 +42,13 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
 6. **Artifact bundle manifest** (roadmap "opcjonalny") is out of v1 and deferred to a F3.7 follow-up after F3.5
    lands. Reason: F3.5 is not implemented.
 7. **Event schema.** No change. The export reads events of every schema version the store can read and
-   ignores unknown newer fields. Consequence: usage is exported only when the run recorded values (see
-   Consequences).
+   ignores unknown newer fields. Consequence: usage is exported only under the three conditions in
+   Consequences.
+8. **Placement.** The code lives in the adapter package `internal/adapter/runexport` (serialization is an
+   adapter concern; archtest classifies it by prefix). It imports only `internal/domain/events` and the
+   standard library; `cmd/agentplane` maps `store.Read` and `yamlgraph.Parse` results into its input. Reason:
+   an `internal/export` package would be unclassified, and a store-family package importing `yamlgraph` would
+   break layering rule R2.
 
 ## Alternatives considered
 
@@ -88,9 +95,12 @@ Cons:
 
 ### Negative / trade-offs
 
-- Usage is empty for runs without `--record-values` or without a wired `usage` port; F3.10-AC2 is then only
-  conditionally met until a usage event or always-on usage recording is decided (F3.7-Q1).
-- CSV has no currency column in the owner-fixed list; F3.7-Q2 proposes `usage_currency`.
+- Usage is exported only when (a) the run used `--record-values`, (b) the Agent node declares a `usage`
+  output, and (c) the adapter reports usage; no production adapter does today, and only the accepted
+  attempt's outputs are recorded, so failed nodes and red loop attempts have none. F3.10-AC2 is met only
+  conditionally until a usage-bearing event is decided with F3.10 (F3.7-Q1).
+- One check per attempt is not enough: node-level checks (Gate node, workspace secret-scan) have no attempt id
+  and are attached to the node's last attempt.
 - Node type needs `graph.yaml`; a missing or unparsable snapshot yields an empty `node_type`.
 - A second public contract (export format) to maintain next to the event schema.
 
@@ -104,4 +114,5 @@ coexist with v1 by `export_schema_version`; v1 output for a given run changes on
 
 Acceptance criteria 1-11 of `docs/features/F3.7-export.md`: an independent `encoding/json` reader test, a
 CSV reader test, goldens pinning the schema version and columns, and the secret and usage evidence tests
-(T5) that close the F3.8-AC1 and F3.10-AC2 notes.
+(T5) that close the F3.8-AC1 note and record the conditional F3.10-AC2 evidence, plus a read-only test (run
+directory unchanged by an export) and archtest without a baseline entry.
