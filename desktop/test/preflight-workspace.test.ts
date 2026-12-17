@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import fixIssueOpen from './fixtures/graph-open-fix-issue.json'
+import type { Definition } from '../src/editor/types'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
-import { workspaceCountChecks } from '../src/newRunModel'
+import { translate } from '../src/i18n'
+import { preflightChecks, workspaceCountChecks, type PreflightFacts } from '../src/newRunModel'
 import { canStart, preflightState } from '../src/preflight'
 import type { ValidationResult, WorkspaceState } from '../src/types'
 
@@ -11,7 +13,7 @@ const answer = (nodeInfo: Record<string, { workspace_state?: WorkspaceState }> |
 const counted = (modified: number, untracked: number): WorkspaceState => ({ status: 'counted', modified, untracked })
 const REASONS = ['invalid_workspace', 'missing', 'not_a_repository', 'git_unavailable', 'timeout', 'filter_driver', 'too_large', 'git_failed']
 
-describe('workspaceCountChecks [F2.5e-AC1]', () => {
+describe('workspaceCountChecks [F2.5e-AC2]', () => {
   it('counted files warn and say how many', () => {
     expect(workspaceCountChecks(answer({ fix: { workspace_state: counted(3, 2) } }))).toEqual([{ id: 'count:fix', tone: 'warn', title: 'newrun.check.count.counted', titleParams: { node: 'fix', modified: 3, untracked: 2 } }])
   })
@@ -46,7 +48,7 @@ describe('workspaceCountChecks [F2.5e-AC1]', () => {
   })
 })
 
-describe('advisory only [F2.5e-AC1]', () => {
+describe('advisory only [F2.5e-AC2]', () => {
   it('a count never changes whether a run may start', () => {
     const v = answer({ fix: { workspace_state: counted(40, 9) } })
     expect(preflightState(v)).toBe('ready')
@@ -55,8 +57,26 @@ describe('advisory only [F2.5e-AC1]', () => {
   })
 })
 
+describe('preflightChecks wiring [F2.5e-AC2]', () => {
+  const def = fixIssueOpen.definition as unknown as Definition
+  const facts = (over: Partial<PreflightFacts>): PreflightFacts => ({ chosen: true, validating: false, validation: answer({ fix: { workspace_state: counted(2, 1) } }), validationError: null, def, capabilities: null, values: {}, ...over })
+
+  it('puts the count row after the workspace row once the engine accepts the graph', () => {
+    const ids = preflightChecks(facts({})).map((c) => c.id)
+    expect(ids.at(-1)).toBe('count:fix')
+    expect(ids.at(-2)).toBe('workspace')
+  })
+
+  it('shows no count row for an invalid graph or while checking', () => {
+    expect(preflightChecks(facts({ validation: answer({ fix: { workspace_state: counted(2, 1) } }, 'invalid') })).map((c) => c.id)).not.toContain('count:fix')
+    expect(preflightChecks(facts({ validating: true })).map((c) => c.id)).toEqual(['graph'])
+  })
+})
+
 describe('copy', () => {
-  it('has every key in English and Polish', () => {
-    for (const k of Object.keys(en).filter((k) => k.startsWith('newrun.check.count.'))) expect(pl).toHaveProperty([k])
+  it('renders the counts as label and value, in Polish too', () => {
+    const params = { node: 'fix', modified: 2, untracked: 1 }
+    expect(translate('en', 'newrun.check.count.counted', params)).toBe('fix: uncommitted files the agent can change (2 modified, 1 untracked)')
+    expect(translate('pl', 'newrun.check.count.counted', params)).toBe('fix: niezacommitowane pliki, które agent może zmienić (zmodyfikowane: 2, nieśledzone: 1)')
   })
 })

@@ -2689,9 +2689,13 @@ features:
           - "internal/gitstate/count_filter_test.go::F2.5e-AC1"
           - "internal/api/workspace_state_test.go::F2.5e-AC1"
           - "cmd/agentplane/workspacecount_test.go::F2.5e-AC1"
-          - "desktop/test/preflight-workspace.test.ts::F2.5e-AC1"
-          - "desktop/test/new-run-session.test.ts::F2.5e-AC1"
-          - "desktop/test/api.test.ts::F2.5e-AC1"
+      - id: F2.5e-AC2
+        text: "New run shows node_info[id].workspace_state per shared Agent node: a warning row with the counts, a neutral row for a clean tree, a neutral could-not-count row with the reason for unknown (never a number), nothing when the field is absent; it never blocks Run and is replaced on every validation (#211)."
+        status: met
+        evidence:
+          - "desktop/test/preflight-workspace.test.ts::F2.5e-AC2"
+          - "desktop/test/new-run-session.test.ts::F2.5e-AC2"
+          - "desktop/test/api.test.ts::F2.5e-AC2"
     out_of_scope:
       - "Per-run max concurrency (#209) and Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0073"]

@@ -210,7 +210,7 @@ describe('New run session: checks', () => {
 })
 
 describe('New run session: uncommitted-file counts', () => {
-  it('checking again replaces the counts with the new answer, and an answer without them shows none [F2.5e-AC1]', async () => {
+  it('checking again replaces the counts with the new answer, and an answer without them shows none [F2.5e-AC2]', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
     await chosen(bridge, session, 'A')
