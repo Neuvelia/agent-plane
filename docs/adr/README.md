@@ -112,6 +112,8 @@ F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at side
 F2.5e: [ADR-0064 - Per-run max concurrency, lower-only](0064-per-run-max-concurrency.md) (accepted 2026-12-03: owner decision-maker took D1 = A and D2 = A on #209; slice A reports `engine.max_concurrency`, the `POST /runs` field and event schema 18 follow).
 F2.5e follow-up (#211): [ADR-0073 - Validate reports uncommitted-file counts for shared Agent workspaces](0073-validate-reports-uncommitted-workspace-counts.md) (accepted 2026-12-03: owner ticked D1 = A and D2 = A on #211; amends ADR-0021).
 
+F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact-store-in-the-run-directory.md) (proposed; #200 D1=A opt-in `--keep-shell-logs`, D2=A pruned with the run; extends ADR-0011, ADR-0019 and ADR-0027).
+
 Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).

@@ -958,6 +958,7 @@ features:
     priority: P0
     status: not_started
     owner_package: local-store
+    spec: docs/features/F3.5-artifact-store-local.md
     depends_on: ["F1.2", "F3.2"]
     acceptance:
       - id: F3.5-AC1
@@ -970,9 +971,9 @@ features:
         evidence: []
     out_of_scope:
       - "Cloud object storage dopiero F4.10."
-    decisions: []
+    decisions: ["ADR-0074"]
     divergences: []
-    tasks: []
+    tasks: [200]
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap
