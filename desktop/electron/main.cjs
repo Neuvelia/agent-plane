@@ -50,6 +50,7 @@ function startSidecar() {
     child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. Run "make build" first.`)))
     child.on('exit', (code) => {
       api = null
+      repositories.forgetGrants() // nothing is ready once the engine is gone
       fail(new Error(`agentplane serve exited with code ${code}`))
     })
     child.stderr.on('data', () => {}) // never forwarded: it may contain graph output

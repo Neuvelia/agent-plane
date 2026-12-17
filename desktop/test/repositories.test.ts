@@ -13,11 +13,13 @@ type Answer = { status: number; body: any }
 function engine(roots: Record<string, string> = {}, refuse: Record<string, string> = {}) {
   const calls: Call[] = []
   const grants = new Map<string, string>() // root -> grant
-  const state = { down: false, held: [] as string[] }
+  const state = { down: false, forced: {} as Record<string, number> }
   const request = async (method: string, path: string, body?: any): Promise<Answer> => {
     calls.push({ method, path, body })
     if (state.down) throw new Error('the agentplane sidecar is not running')
     if (method === 'POST' && path === '/repositories/grants') {
+      const forcedStatus = state.forced[body.path]
+      if (forcedStatus) return { status: forcedStatus, body: { error: { code: forcedStatus === 503 ? 'repositories_unavailable' : 'bad_request' } } }
       const code = refuse[body.path]
       if (code === 'too_many') return { status: 409, body: { error: { code } } }
       if (code) return { status: 422, body: { error: { code, message: code } } }
@@ -37,12 +39,12 @@ function engine(roots: Record<string, string> = {}, refuse: Record<string, strin
   return { request, calls, grants, state }
 }
 
-function setup(opts: { picks?: (string | null)[]; roots?: Record<string, string>; refuse?: Record<string, string>; fs?: any; file?: string } = {}) {
+function setup(opts: { picks?: (string | null)[]; roots?: Record<string, string>; refuse?: Record<string, string>; fs?: any; file?: string; idBase?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ap-repos-'))
   const file = opts.file ?? join(dir, 'sub', 'repositories.json')
   const eng = engine(opts.roots, opts.refuse)
   const picks = [...(opts.picks ?? [])]
-  let n = 0
+  let n = opts.idBase ?? 0
   const picked: string[] = []
   const deps: RepositoryDeps = {
     request: eng.request,
@@ -52,6 +54,7 @@ function setup(opts: { picks?: (string | null)[]; roots?: Record<string, string>
       return next ? { canceled: false, filePaths: [next] } : { canceled: true, filePaths: [] }
     },
     randomId: () => `id${++n}`,
+    now: () => Date.UTC(2026, 11, 3, 10, 0, 0),
     ...(opts.fs ? { fs: opts.fs } : {}),
   }
   const make = () => createRepositories(file, deps)
@@ -66,7 +69,7 @@ describe('repository list: add (main process)', () => {
     expect(await repos.add()).toEqual({ ok: true, entry: { id: 'id1', label: 'app', status: 'ready', path: '/work/app' } })
     expect(repos.list()).toEqual({ items: [{ id: 'id1', label: 'app', status: 'ready', path: '/work/app' }], notice: null })
     expect(eng.calls).toEqual([{ method: 'POST', path: '/repositories/grants', body: { path: '/work/app' } }])
-    expect(stored(file)).toEqual({ version: 1, items: [{ id: 'id1', path: '/work/app', label: 'app' }] })
+    expect(stored(file)).toEqual({ version: 1, items: [{ id: 'id1', path: '/work/app', label: 'app', addedAt: '2026-12-03T10:00:00.000Z' }] })
   })
 
   it('[F2.13-AC1] a cancelled dialog changes nothing and leaves the file untouched', async () => {
@@ -185,9 +188,9 @@ describe('repository list: persistence (main process)', () => {
     expect(stored(file)).toEqual({
       version: 1,
       items: [
-        { id: 'id1', path: '/w/b', label: 'b' },
-        { id: 'id2', path: '/w/a', label: 'a' },
-        { id: 'id3', path: '/w/c', label: 'c' },
+        { id: 'id1', path: '/w/b', label: 'b', addedAt: '2026-12-03T10:00:00.000Z' },
+        { id: 'id2', path: '/w/a', label: 'a', addedAt: '2026-12-03T10:00:00.000Z' },
+        { id: 'id3', path: '/w/c', label: 'c', addedAt: '2026-12-03T10:00:00.000Z' },
       ],
     })
     // Status is runtime only: a fresh instance has asked no engine yet.
@@ -269,6 +272,60 @@ describe('repository list: persistence (main process)', () => {
     expect(fresh.repos.rootOf('id1')).toBe('/w/a')
     expect(fresh.repos.rootOf('id2')).toBeUndefined()
     expect([...fresh.eng.grants.keys()]).toEqual(['/w/a', '/w/c'])
+  })
+
+  it('[F2.13-AC3] addedAt is kept by a later write, and a stored relative path never reaches the engine', async () => {
+    const { repos, file, eng } = setup({ picks: ['/w/a', '/w/b'] })
+    await repos.add()
+    realFs.writeFileSync(file, JSON.stringify({ version: 1, items: [{ id: 'id1', path: '/w/a', label: 'a', addedAt: 'old' }, { id: 'x', path: 'relative/dir', label: 'r' }] }))
+    const fresh = setup({ file, picks: ['/w/b'], idBase: 10 })
+    expect(fresh.repos.list().items.map((i) => i.id)).toEqual(['id1'])
+    await fresh.repos.add()
+    expect(stored(file).items).toEqual([
+      { id: 'id1', path: '/w/a', label: 'a', addedAt: 'old' },
+      { id: 'id11', path: '/w/b', label: 'b', addedAt: '2026-12-03T10:00:00.000Z' },
+    ])
+    expect(eng.calls.length).toBeGreaterThan(0)
+  })
+
+  it('[F2.13-AC3] one entry the engine answers 400 for does not stop the later entries at start-up', async () => {
+    const { repos, file } = setup({ picks: ['/w/a', '/w/bad', '/w/c'] })
+    await repos.add()
+    await repos.add()
+    await repos.add()
+    const fresh = setup({ file })
+    fresh.eng.state.forced['/w/bad'] = 400
+    const done = await fresh.repos.registerAll()
+    expect(done.items.map((i) => i.status)).toEqual(['ready', 'unknown', 'ready'])
+    expect(fresh.eng.calls.filter((c) => c.method === 'POST')).toHaveLength(3)
+  })
+
+  it('[F2.13-AC10] forgetGrants (sidecar exited) turns every entry unknown and drops the roots', async () => {
+    const { repos } = setup({ picks: ['/w/a'] })
+    await repos.add()
+    expect(repos.rootOf('id1')).toBe('/w/a')
+    repos.forgetGrants()
+    expect(repos.list().items.map((i) => i.status)).toEqual(['unknown'])
+    expect(repos.rootOf('id1')).toBeUndefined()
+  })
+
+  it('[F2.13-AC10] a 400 or 503 answer on add is reported as unknown and adds nothing', async () => {
+    const { repos, eng } = setup({ picks: ['/w/a', '/w/b'] })
+    eng.state.forced['/w/a'] = 400
+    eng.state.forced['/w/b'] = 503
+    expect(await repos.add()).toEqual({ ok: false, reason: 'unknown' })
+    expect(await repos.add()).toEqual({ ok: false, reason: 'unknown' })
+    expect(repos.list().items).toEqual([])
+  })
+
+  it('[F2.13-AC5] re-adding a listed folder that is no longer accessible refuses it and the entry stops being ready', async () => {
+    const refuse: Record<string, string> = {}
+    const { repos } = setup({ picks: ['/w/a', '/w/a'], refuse })
+    await repos.add()
+    refuse['/w/a'] = 'not_accessible'
+    expect(await repos.add()).toEqual({ ok: false, reason: 'not_accessible' })
+    expect(repos.list().items).toEqual([{ id: 'id1', label: 'a', status: 'not_accessible', path: '/w/a' }])
+    expect(repos.rootOf('id1')).toBeUndefined()
   })
 })
 

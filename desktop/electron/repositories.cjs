@@ -29,10 +29,10 @@ function readFile(file, io) {
     const seen = new Set()
     const items = []
     for (const i of data.items) {
-      if (!i || !isText(i.id) || !isText(i.path) || typeof i.label !== 'string') continue
+      if (!i || !isText(i.id) || !isText(i.path) || !path.isAbsolute(i.path) || typeof i.label !== 'string') continue
       if (seen.has(i.id) || items.some((k) => k.path === i.path)) continue
       seen.add(i.id)
-      items.push({ id: i.id, path: i.path, label: i.label })
+      items.push({ id: i.id, path: i.path, label: i.label, ...(typeof i.addedAt === 'string' ? { addedAt: i.addedAt } : {}) })
     }
     return { items: items.slice(0, MAX), notice: null }
   } catch {
@@ -80,9 +80,10 @@ function createRepositories(file, deps) {
   const pickFolder = deps.pickFolder
   const randomId = deps.randomId ?? (() => crypto.randomBytes(8).toString('hex'))
   const io = deps.fs ?? fs
+  const now = deps.now ?? Date.now
 
   const loaded = readFile(file, io)
-  let items = loaded.items // stored entries: { id, path, label }
+  let items = loaded.items // stored entries: { id, path, label, addedAt }
   let notice = loaded.notice // 'reset' until the next successful write
   let runtime = new Map() // id -> { status, grant? }; never persisted
   let queue = Promise.resolve()
@@ -95,6 +96,11 @@ function createRepositories(file, deps) {
     return run
   }
 
+  // The sidecar's grants die with its process: nothing is ready until it answers again.
+  function forgetGrants() {
+    runtime = new Map()
+  }
+
   const statusOf = (id) => runtime.get(id)?.status ?? 'unknown'
   const view = (i) => ({ id: i.id, label: i.label, status: statusOf(i.id), path: i.path })
   const snapshot = () => ({ items: items.map(view), notice })
@@ -103,7 +109,8 @@ function createRepositories(file, deps) {
     try {
       return outcomeOf(await request('POST', '/repositories/grants', { path: folder }))
     } catch {
-      return { kind: 'unknown' }
+      // thrown: the sidecar is down or the connection failed
+      return { kind: 'unknown', unreachable: true }
     }
   }
 
@@ -120,13 +127,14 @@ function createRepositories(file, deps) {
     else runtime.set(id, { status: outcome.kind === 'refused' && outcome.code !== 'too_many' ? outcome.code : 'unknown' })
   }
 
-  // Registers every stored entry in file order. After the engine fails to answer
-  // once, the rest are not asked: they stay unknown.
+  // Registers every stored entry in file order. After a request that throws (the
+  // engine is down) the rest are not asked and stay unknown; a bad answer for one
+  // entry does not stop the others.
   async function registerEach() {
     let reachable = true
     for (const item of items) {
       const outcome = reachable ? await register(item.path) : { kind: 'unknown' }
-      if (outcome.kind === 'unknown') reachable = false
+      if (outcome.unreachable) reachable = false
       record(item.id, outcome)
     }
   }
@@ -141,7 +149,12 @@ function createRepositories(file, deps) {
   async function addChosen(folder) {
     const outcome = await register(folder)
     if (outcome.kind === 'unknown') return { ok: false, reason: 'unknown' }
-    if (outcome.kind === 'refused') return { ok: false, reason: outcome.code }
+    if (outcome.kind === 'refused') {
+      // The engine drops a held root that fails validation: the listed entry is no longer ready.
+      const listed = items.find((i) => i.path === folder)
+      if (listed) record(listed.id, outcome)
+      return { ok: false, reason: outcome.code }
+    }
     const known = items.find((i) => i.path === outcome.root)
     if (known) {
       record(known.id, outcome)
@@ -151,7 +164,7 @@ function createRepositories(file, deps) {
       await revoke(outcome.grant)
       return { ok: false, reason: 'too_many' }
     }
-    const entry = { id: randomId(), path: outcome.root, label: outcome.label }
+    const entry = { id: randomId(), path: outcome.root, label: outcome.label, addedAt: new Date(now()).toISOString() }
     if (!save([...items, entry])) {
       await revoke(outcome.grant)
       return { ok: false, reason: 'not_saved' }
@@ -196,12 +209,15 @@ function createRepositories(file, deps) {
 
     /** After every sidecar start: its grants are gone, so nothing is ready until it answers. */
     registerAll() {
-      runtime = new Map()
+      forgetGrants()
       return serial(async () => {
         await registerEach()
         return snapshot()
       })
     },
+
+    /** The sidecar exited: every entry is unknown and no grant is held. */
+    forgetGrants,
 
     /** Main only (F2.14): the canonical root of a ready entry. Never expose this to the renderer. */
     rootOf(id) {
