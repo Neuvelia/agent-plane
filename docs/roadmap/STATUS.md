@@ -172,7 +172,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text. |
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
 | F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie. |
-| [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
+| [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Open: Codex on Windows (W6, W8), the command Gate in-process compare, git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64). |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
@@ -208,6 +208,10 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.2e-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Grok Build CLI or XAI_API_KEY; needs the spike docs/validation/F1.2e-grok-build-spike.md. |
 | F1.2f-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Copilot CLI or token; needs the spike docs/validation/F1.2f-copilot-cli-spike.md. |
 | F1.2g-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md. |
+| F3.4a-AC3 | W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130. |  | proctree and Shell halves proven on Windows. Open: the CLI exit 130; TestBuiltBinaryInterruptCancelsRun skips on Windows because Process.Signal(os.Interrupt) is unsupported there, so it needs a CTRL_BREAK or console harness. |
+| F3.4a-AC6 | W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded). |  | Not in the first slice: internal/agent/codex/process_other.go still rejects Windows. |
+| F3.4a-AC8 | W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI). |  | Waits for W6. |
+| F3.4a-AC9 | F3.4 timeout criteria of layer P pass on Windows. |  | TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the interrupt and SIGTERM CLI tests still skip (see AC3), so the layer is not complete. |
 
 ## Active divergences
 
