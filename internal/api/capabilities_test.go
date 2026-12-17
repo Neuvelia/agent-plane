@@ -221,6 +221,7 @@ func waitForJoiners(t *testing.T, svc *capability.Service, n int) {
 
 // engine.max_concurrency is additive within report version 1 and omitted, never
 // zero, when the composition has no value (ADR-0064).
+// roadmap: F2.5e-AC2
 func TestCapabilitiesEngineMaxConcurrencyShape(t *testing.T) {
 	s, ts := newServer(t, nil)
 	report := fixedReport(1)

@@ -72,6 +72,7 @@ func TestServeExposesTheCapabilityReport(t *testing.T) {
 
 // engine.max_concurrency carries the serve flag as both default and limit
 // (ADR-0064); a caller without the flag reports none.
+// roadmap: F2.5e-AC2
 func TestServeCapabilityReportCarriesMaxConcurrency(t *testing.T) {
 	for name, tc := range map[string]struct {
 		args []string

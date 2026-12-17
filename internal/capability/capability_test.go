@@ -687,6 +687,7 @@ func TestClaudeAdapterWithoutBinaryReportsFoundOnPath(t *testing.T) {
 	}
 }
 
+// roadmap: F2.5e-AC2
 func TestEngineMaxConcurrencyIsReportedOnlyWhenConfigured(t *testing.T) {
 	d := Detector{GitPath: absent, GOOS: "windows"}
 	if r := d.Detect(context.Background()); r.Engine.MaxConcurrency != nil {
