@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { checkCapabilities, getCapabilities, type CapabilityResult } from '../capabilities'
-import type { CapabilityView } from '../welcome'
+import { checkCapabilities, getCapabilities, type CapabilityResult, type CapabilityView } from '../capabilities'
 
 /**
  * The capability report behind the Engine, Agents and About sections (F2.11

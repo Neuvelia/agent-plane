@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/proctree"
 )
 
 // fakeCLIAdapter is a second adapter that exists only as a table row.
@@ -85,7 +86,7 @@ func TestTableRemediesReachRunAndServe(t *testing.T) {
 	if _, err := run.ExecuteNode(context.Background(), "work", def.Nodes["work"], nil); err == nil || !strings.Contains(err.Error(), "--fakecli-bin is installed and runs") {
 		t.Fatalf("run error = %v", err)
 	}
-	_, err := serveExecutor(def, table).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
+	_, err := serveExecutor(def, table, proctree.Policy{}).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
 	if err == nil || !strings.Contains(err.Error(), "agentplane run --adapter fakecli --fakecli-bin ABSOLUTE_PATH") {
 		t.Fatalf("serve error = %v", err)
 	}

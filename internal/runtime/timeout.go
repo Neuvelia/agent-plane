@@ -13,9 +13,24 @@ import (
 )
 
 // defaultAbandonBound is how long the scheduler waits for an executor that
-// ignores a timeout cancellation before it gives up on it: the default grace
-// plus the verification bound of proctree (F3.4, ADR-0028).
-const defaultAbandonBound = proctree.DefaultGrace + 2*time.Second
+// ignores a typed cancellation (interrupt, user cancel, either timeout) before
+// it gives up on it: the default grace plus the verification bound of proctree
+// (F3.4, ADR-0028).
+const defaultAbandonBound = proctree.DefaultGrace + abandonMargin
+
+// abandonMargin is the time beyond the grace that covers the forced kill and
+// proctree's bounded verification, so a process tree is killed before its
+// executor is abandoned.
+const abandonMargin = 2 * time.Second
+
+// AbandonBoundFor is the abandon bound for a termination grace: the grace plus
+// abandonMargin. A non-positive grace selects the default (ADR-0028).
+func AbandonBoundFor(grace time.Duration) time.Duration {
+	if grace <= 0 {
+		return defaultAbandonBound
+	}
+	return grace + abandonMargin
+}
 
 // TimeLimits tunes how the authored limits are applied. The zero value is the
 // production behaviour; tests shorten both through Options instead of package
@@ -24,9 +39,28 @@ type TimeLimits struct {
 	// SecondUnit is the duration of one authored second of timeout_seconds and
 	// limits.run_timeout_seconds. Zero means time.Second.
 	SecondUnit time.Duration
-	// AbandonBound is how long an executor that ignores a timeout cancellation
-	// is waited for before it is abandoned. Zero means defaultAbandonBound.
+	// AbandonBound is how long an executor that ignores a typed cancel cause is
+	// waited for before it is abandoned. Zero means defaultAbandonBound.
 	AbandonBound time.Duration
+	// RunTimeoutCap is an operator-supplied run limit (the --run-timeout flag).
+	// It can only shorten the run: the effective limit is the shorter of it and
+	// the graph's limits.run_timeout_seconds, and without a graph limit it sets
+	// one. Unlike SecondUnit it is an absolute duration. Zero means no cap. The
+	// run still ends cancelled with reason run_timeout (F3.4 Q5).
+	RunTimeoutCap time.Duration
+}
+
+// runTimeout is the effective run limit of definition: the shorter of the
+// authored limit and RunTimeoutCap. The bool is false when neither is set.
+func (l TimeLimits) runTimeout(definition *graph.Definition) (time.Duration, bool) {
+	if definition.Limits == nil || definition.Limits.RunTimeoutSeconds == nil {
+		return l.RunTimeoutCap, l.RunTimeoutCap > 0
+	}
+	authored := l.seconds(*definition.Limits.RunTimeoutSeconds)
+	if l.RunTimeoutCap > 0 && l.RunTimeoutCap < authored {
+		return l.RunTimeoutCap, true
+	}
+	return authored, true
 }
 
 func (l TimeLimits) seconds(n int) time.Duration {
@@ -52,17 +86,18 @@ type execOutcome struct {
 }
 
 // abandonedError reports an executor that did not return within abandonBound
-// after a timeout cancellation. The node ends failed with kind shutdown.
+// after a cancellation. The node ends failed with kind shutdown, or cancelled
+// when the run itself was cancelled.
 type abandonedError struct{}
 
 func (abandonedError) Error() string {
-	return "executor did not stop within the termination bound after a timeout"
+	return "executor did not stop within the termination bound after a cancellation"
 }
 
-// callBounded runs fn. When the execution context ends with a timeout cause and
-// fn still has not returned after bound, the call is abandoned: the goroutine
-// is left to finish on its own and its late result is discarded. The returned
-// reason is the ignored timeout cause, empty when fn returned.
+// callBounded runs fn. When the execution context ends with a typed cancel
+// cause and fn still has not returned after bound, the call is abandoned: the
+// goroutine is left to finish on its own and its late result is discarded. The
+// returned reason is the ignored cause, empty when fn returned.
 func callBounded(execCtx context.Context, bound time.Duration, fn func() execOutcome) (execOutcome, run.CancelReason) {
 	done := make(chan execOutcome, 1)
 	go func() { done <- fn() }()
@@ -72,7 +107,9 @@ func callBounded(execCtx context.Context, bound time.Duration, fn func() execOut
 	case <-execCtx.Done():
 	}
 	reason, _ := run.ReasonOf(context.Cause(execCtx))
-	if reason != run.CancelNodeTimeout && reason != run.CancelRunTimeout {
+	if reason == "" {
+		// A bare context.Canceled carries no typed cause, so there is no valid
+		// executor_abandoned reason to record: keep waiting for the executor.
 		return <-done, ""
 	}
 	timer := time.NewTimer(bound)
