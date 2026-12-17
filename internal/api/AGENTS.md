@@ -57,6 +57,16 @@ document or event contract.
   `internal/adapter/yamlgraph/edit/secrets.go`). `PUT /graphs/save` still writes
   any text (ADR-0021), so declarations stay editable as text; do not add a
   route that creates or edits secrets or returns their values.
+- No route takes a command. Every new route must be added to `routeInventory`
+  in `route_inventory_test.go` and its body must not carry a command, argv,
+  script or environment; list a new body type in `requestBodyTypes` there.
+  Commands enter only through graph files on disk (ADR-0019, ADR-0021).
+  Graph text (`PUT /graphs/save`) and edit operations (`POST /graphs/edit`) are
+  the ADR-0020/0021 document contract, not command fields; an open-typed body
+  field needs an entry in `openFields` with a reason. Query, form, header and
+  path-value keys read with a string literal must not be command-like either
+  (`TestNoRouteReadsACommandOutsideTheBody`); only `internal/api` is scanned,
+  as it is the only package that registers routes.
 - Human decisions are scoped to both run ID and node-run ID. The first
   accepted decision wins; a repeat for that run returns 409 with the original
   decision, while a different run gets 404. Cancellation must not discard a
