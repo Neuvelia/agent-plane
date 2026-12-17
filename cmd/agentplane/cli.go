@@ -137,6 +137,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	watch := fs.Bool("watch", false, "show events as they occur")
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes")
 	grace := cancelGraceFlag(fs)
+	runTimeout := runTimeoutFlagOn(fs)
 	var inputs inputFlags
 	var redactEnv inputFlags
 	var approveNodes, rejectNodes inputFlags
@@ -161,7 +162,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if *concurrency < 1 {
 		return usageError("run", errors.New("--max-concurrency must be at least 1"), *jsonMode, stdout, stderr)
 	}
-	term, err := parseTermination(*grace, escalation(ctx))
+	term, err := parseRunTermination(*grace, runTimeout, escalation(ctx))
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}

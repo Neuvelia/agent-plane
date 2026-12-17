@@ -232,5 +232,5 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |
 | F3.1 | Brak izolacji Shell nodes. |  | #189 | F3.1c |
 | F3.2 | Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
-| F3.4 | Brak flagi --run-timeout, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca. |  | #190 |  |
+| F3.4 | Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |

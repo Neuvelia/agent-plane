@@ -10,7 +10,7 @@ graph semantics, scheduler transitions or event schemas.
 | Concern | Start here |
 | --- | --- |
 | Process entry and broken pipes | `main.go` |
-| Signal counting (1st interrupt, 2nd escalate, 3rd default) and `--cancel-grace` | `signals.go`, `cancelgrace.go` |
+| Signal counting (1st interrupt, 2nd escalate, 3rd default), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
@@ -47,6 +47,14 @@ graph semantics, scheduler transitions or event schemas.
   (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s. On Windows the grace has no effect until F3.4a (immediate kill).
   `serve` cancels its runs with the `interrupt` cause when it stops, never a
   bare cancel.
+  `run` (not `serve`) takes `--run-timeout`, a cap that can only shorten the
+  graph's `limits.run_timeout_seconds` (`TimeLimits.RunTimeoutCap`, effective
+  limit = the shorter of the two; a longer flag has no effect; a non-positive
+  or malformed value is a usage error, exit 2). The graph file and its hash are
+  untouched; the run ends `cancelled` with reason `run_timeout`, exit 124, like
+  a graph limit. The human renderer adds `, forced after N.Ns` to a node's
+  terminal line when its `process_terminated` event has method `forced`
+  (N = `elapsed_ms`, request to verified empty); `--json` is unchanged.
   `--json` emits one final `cli_schema_version: 1` document; it cannot be
   combined with `--watch`. Keep human text off JSON stdout, typed outputs
   explicit, and empty diagnostics/output collections stable. The renderer

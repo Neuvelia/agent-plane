@@ -32,6 +32,8 @@ func validateCancelGrace(grace time.Duration) error {
 type termination struct {
 	grace    time.Duration
 	escalate <-chan struct{}
+	// runTimeout is the --run-timeout cap (run only); zero means none.
+	runTimeout time.Duration
 }
 
 func (t termination) policy() proctree.Policy {
@@ -40,9 +42,10 @@ func (t termination) policy() proctree.Policy {
 
 // limits sets the scheduler's abandon bound to the grace plus the margin that
 // covers the forced kill, so a process tree is killed before its executor is
-// abandoned.
+// abandoned. It also carries the --run-timeout cap, which only shortens the
+// graph's run limit.
 func (t termination) limits() runtime.TimeLimits {
-	return runtime.TimeLimits{AbandonBound: runtime.AbandonBoundFor(t.grace)}
+	return runtime.TimeLimits{AbandonBound: runtime.AbandonBoundFor(t.grace), RunTimeoutCap: t.runTimeout}
 }
 
 // drainBound is how long serve waits for cancelled runs on shutdown: the
