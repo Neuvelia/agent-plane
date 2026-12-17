@@ -88,7 +88,8 @@ func (e *StorageError) Unwrap() error { return e.Err }
 
 // StartFunc runs one graph to completion, calling persist for every retained
 // event and decisions for human nodes. It returns an error only if the run did
-// not start (a *StartError) or failed to persist.
+// not start (a *StartError) or failed to persist. It calls BeginRun before it
+// persists its first event.
 type StartFunc func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error
 
 // ValidateFunc validates a graph file for the preflight screen.
@@ -299,6 +300,18 @@ type startBody struct {
 	Inputs     []string `json:"inputs"`
 }
 
+// refusalBody is the error envelope of a refused start; Code overrides the
+// generic reason and Nodes is omitted when empty.
+func refusalBody(se *StartError) errorBody {
+	var b errorBody
+	b.Error.Code, b.Error.Message = "cannot_start", se.Message
+	if se.Code != "" {
+		b.Error.Code = se.Code
+	}
+	b.Nodes, b.Diagnostics = se.Nodes, se.Diagnostics
+	return b
+}
+
 func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	var body startBody
 	if !readJSON(w, r, &body) {
@@ -362,14 +375,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		var se *StartError
 		if errors.As(err, &se) {
-			var b errorBody
-			b.Error.Code, b.Error.Message = "cannot_start", se.Message
-			if se.Code != "" {
-				b.Error.Code = se.Code
-			}
-			b.Nodes = se.Nodes
-			b.Diagnostics = se.Diagnostics
-			writeJSON(w, se.Status, b)
+			writeJSON(w, se.Status, refusalBody(se))
 			return
 		}
 		if err != nil {

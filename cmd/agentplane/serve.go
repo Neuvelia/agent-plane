@@ -192,11 +192,8 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		// ADR-0060 decision 4: the Agent checks run here, before the store
 		// writer exists. 4.2 is implemented; 4.1 (ADR-0058 redaction), 4.3
 		// and 4.4 (adapter registration and Detect) join it in this seam.
-		if err := refuseUnregisteredWorkspaces(ctx, def, config.registered); err != nil {
+		if err := beginAgentStart(ctx, def, config.registered); err != nil {
 			return err
-		}
-		if err := api.BeginRun(ctx); err != nil {
-			return err // the client left: create nothing
 		}
 		writer := runStore.NewWriter(graphBytes)
 		runCtx, stop := context.WithCancel(ctx)
