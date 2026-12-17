@@ -7,6 +7,7 @@ import { AgentsPane } from './agents'
 import { EngineGroup, ExecutionGroup, GeneralGroup } from './groups'
 import { SoonTag } from './parts'
 import { RecordingGroup, useRecording } from './recording'
+import { RepositoriesGroup } from './repositories'
 import { useEngineReport } from './useEngineReport'
 
 export { parseNames } from './recording'
@@ -18,7 +19,7 @@ export { parseNames } from './recording'
 // schedules, retries or decides run state.
 
 export type SettingsPane = 'main' | 'agents' | 'about'
-export type GroupId = 'general' | 'recording' | 'execution' | 'engine'
+export type GroupId = 'general' | 'repositories' | 'recording' | 'execution' | 'engine'
 type SectionId = GroupId | 'agents' | 'about' | 'secrets' | 'policy'
 
 interface Section {
@@ -30,6 +31,7 @@ interface Section {
 /** The section list, in the design's order. A section without a pane is not built yet ("Soon"). */
 export const SECTIONS: readonly Section[] = [
   { id: 'general', label: 'settings.nav.general', pane: 'main' },
+  { id: 'repositories', label: 'settings.nav.repositories', pane: 'main' },
   { id: 'recording', label: 'settings.nav.recording', pane: 'main' },
   { id: 'execution', label: 'settings.nav.execution', pane: 'main' },
   { id: 'agents', label: 'settings.nav.agents', pane: 'agents' },
@@ -135,6 +137,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
           <div className="st-body">
             <h1>{t('settings.title')}</h1>
             <GeneralGroup {...groupProps('general')} />
+            <RepositoriesGroup {...groupProps('repositories')} lost={lost} />
             <RecordingGroup recording={recording} {...groupProps('recording')} />
             <ExecutionGroup view={engine.view} {...groupProps('execution')} />
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
