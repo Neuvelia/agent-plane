@@ -234,7 +234,7 @@ describe('Settings screen-reader announcements (#239)', () => {
   })
 })
 
-describe('Execution shows the engine max concurrency [#209]', () => {
+describe('Execution shows the engine max concurrency [#209] [F2.5e-AC3]', () => {
   const stepperValue = (view: CapabilityView) => />(\d+)<\/span>/.exec(/data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} ring={null} onRingEnd={noop} />))?.[0] ?? '')?.[1]
   const loaded = (m: unknown): CapabilityView => ({ state: 'loaded', refreshing: false, report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
   it('uses the engine default when the report has it', () => {

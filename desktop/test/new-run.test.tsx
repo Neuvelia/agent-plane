@@ -146,7 +146,7 @@ describe('preflight rows after the second review', () => {
   })
 })
 
-describe('Max concurrency stepper shows the engine value, read only [#209]', () => {
+describe('Max concurrency stepper shows the engine value, read only [#209] [F2.5e-AC3]', () => {
   const report = (m: unknown): CapabilityResult => ({ kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
   const options = (caps: CapabilityResult | 'loading' | null) =>
     renderToStaticMarkup(
@@ -197,7 +197,7 @@ describe('Max concurrency stepper shows the engine value, read only [#209]', () 
 })
 
 // The screen reads the capability report on start, so the stepper does not wait for an Agent graph.
-describe('New run shows the engine max concurrency with no graph or a Shell-only graph [#209]', () => {
+describe('New run shows the engine max concurrency with no graph or a Shell-only graph [#209] [F2.5e-AC3]', () => {
   const known: CapabilityResult = { kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: { default: 3, limit: 6 } } } }
   const flush = () => new Promise<void>((r) => setTimeout(r, 0))
   const session = (def: Definition) => {
