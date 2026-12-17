@@ -174,7 +174,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
-| F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
+| [F3.1b](../../docs/features/F3.1b-downstream-file-visibility.md) | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; pytanie wlasciciela F3.1b-Q1 (opt-in vs automatycznie). |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
 | F3.9e | Windows AppContainer / restricted-token confinement | derived | F3.9 | deferred | ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows. |
@@ -190,7 +190,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-None.
+- **F3.1b-Q1** (F3.1b): F3.1b: downstream file visibility opt-in per node (config.workspace_view: integrated, recommended) or automatic for every node downstream of isolated units? ADR-0077 (proposed).
+- **F3.1b-Q2** (F3.1b): F3.1b: should a Human node context also see files from the integrated view? Recommended: not in the first slice.
 
 ## Open criteria
 

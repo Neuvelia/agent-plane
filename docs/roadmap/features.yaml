@@ -3,7 +3,14 @@
 # Schema: docs/roadmap/README.md. Acceptance criteria are copied 1:1 from
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
-needs_decision: []
+needs_decision:
+  - id: F3.1b-Q1
+    feature: F3.1b
+    text: "F3.1b: downstream file visibility opt-in per node (config.workspace_view: integrated, recommended) or automatic for every node downstream of isolated units? ADR-0077 (proposed)."
+  - id: F3.1b-Q2
+    feature: F3.1b
+    text: "F3.1b: should a Human node context also see files from the integrated view? Recommended: not in the first slice."
+
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -2850,12 +2857,13 @@ features:
     priority: P1
     status: not_started
     owner_package: execution-core
+    spec: docs/features/F3.1b-downstream-file-visibility.md
     depends_on: ["F3.1"]
     out_of_scope: []
-    decisions: ["ADR-0024"]
+    decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: []
-    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca."
+    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; pytanie wlasciciela F3.1b-Q1 (opt-in vs automatycznie)."
   - id: F3.1c
     name: "Workspace isolation for Shell loop producers"
     kind: derived
