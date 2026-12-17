@@ -61,9 +61,11 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
    validation only. There is no runtime block and no automatic gating in v0
    (F5.9); a v0 Human gate approves a producer's result, not its side effects.
 5. **Dependency and fail-closed.** F3.9d depends on F3.9's permission model for
-   L3 inputs. Until that exists, v0 computes L1 and L2 from facts available today;
-   any input that is unknown or not recorded makes the level "at least L2", never
-   L1, so uncertainty goes to a human.
+   L3 inputs. Until that exists (T5), every Agent or Shell node is at least L2
+   (`permission_unknown` applies only to them); L1 comes from Human and read-only
+   Gate nodes, and for producers only once F3.9 data exists. Any input that is
+   unknown or not recorded makes the level "at least L2", never L1, so
+   uncertainty goes to a human.
 
 ## Alternatives considered
 
