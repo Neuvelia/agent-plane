@@ -112,7 +112,7 @@ coexist with v1 by `export_schema_version`; v1 output for a given run changes on
 
 ## Validation
 
-Acceptance criteria 1-11 of `docs/features/F3.7-export.md`: an independent `encoding/json` reader test, a
+Acceptance criteria 1-13 of `docs/features/F3.7-export.md`: an independent `encoding/json` reader test, a
 CSV reader test, goldens pinning the schema version and columns, and the secret and usage evidence tests
 (T5) that close the F3.8-AC1 note and record the conditional F3.10-AC2 evidence, plus a read-only test (run
 directory unchanged by an export) and archtest without a baseline entry.
