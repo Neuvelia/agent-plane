@@ -21,9 +21,11 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const cat = nodeTypes as unknown as Record<string, NodeTypeDescriptor>
 const ROOT_A = 'C:\\work\\alpha'
 const ROOT_B = 'C:\\work\\beta'
+const ROOT_C = 'C:\\work\\gamma'
 const entries: RepositoryEntry[] = [
   { id: 'r1', label: 'alpha', status: 'ready', path: ROOT_A },
   { id: 'r2', label: 'beta', status: 'missing', path: ROOT_B },
+  { id: 'r3', label: 'gamma', status: 'ready', path: ROOT_C },
 ]
 
 const def: Definition = {
@@ -31,6 +33,7 @@ const def: Definition = {
   nodes: {
     work: { type: 'agent', config: { adapter: 'codex', workspace: ROOT_A, task: 'do it' } },
     build: { type: 'shell', config: { command: 'make', cwd: ROOT_A } },
+    scope: { type: 'gate', inputs: { f: { type: 'json', required: true } }, config: { check_id: 's', kind: 'changed_files_scope', changed_files_scope: { workspace: ROOT_A, allowed_paths: ['src/'] } } },
   },
   edges: [],
   outputs: {},
@@ -88,10 +91,10 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
     await show('work')
     const s = select()!
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, ROOT_A)
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, ROOT_C)
       s.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    expect(sent).toEqual([[{ op: 'set_config', node: 'work', path: ['workspace'], value: ROOT_A }]])
+    expect(sent).toEqual([[{ op: 'set_config', node: 'work', path: ['workspace'], value: ROOT_C }]])
   })
 
   it('[F2.13-AC7] non-ready entries are listed disabled and ready ones are not', async () => {
@@ -100,15 +103,16 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
     expect(opts.map((o) => [o.value, o.disabled])).toEqual([
       [ROOT_A, false],
       [ROOT_B, true],
+      [ROOT_C, false],
     ])
-    expect(opts[1]!.textContent).toContain('missing')
+    expect(opts[1]!.textContent).toContain('Missing')
     expect(sent).toEqual([])
   })
 
   it('[F2.13-AC7] an empty list says so and offers no choice', async () => {
     await show('work', [])
     expect(select()).toBeNull()
-    expect(host.querySelector('[data-testid="workspace-picker-empty"]')!.textContent).toBe('No repositories yet')
+    expect(host.querySelector('[data-testid="workspace-picker-empty"]')!.textContent).toBe('No repositories yet. Add one in Settings → Repositories.')
   })
 
   it('[F2.13-AC7] shows the entry label when the value is a listed root, and not otherwise', async () => {
@@ -134,10 +138,28 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
     await show('build')
     expect(host.querySelector('[data-testid="workspace-picker"]')).toBeNull()
     await act(async () => root.render(<></>))
+    await show('scope')
+    expect(host.querySelector('[data-testid="workspace-picker"]')).toBeNull()
+    await act(async () => root.render(<></>))
     await show('work')
     const pickers = host.querySelectorAll('[data-testid="workspace-picker"]')
     expect(pickers).toHaveLength(1)
     expect(host.querySelector('[data-testid="field-agent.config.workspace"] [data-testid="workspace-picker"]')).not.toBeNull()
+  })
+
+  it('[F2.13-AC7] choosing the root the field already has sends no edit', async () => {
+    await show('work')
+    const s = select()!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, ROOT_A)
+      s.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(sent).toEqual([])
+  })
+
+  it('[F2.13-AC7] a value that is a non-ready listed root is shown with its status', async () => {
+    await show('work', [{ id: 'r1', label: 'alpha', status: 'missing', path: ROOT_A }])
+    expect(host.querySelector('[data-testid="workspace-picker-from"]')!.textContent).toBe('from your repository list: alpha (Missing)')
   })
 
   it('[F2.13-AC7] repositories() takes no argument', async () => {

@@ -2942,7 +2942,7 @@ features:
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: open
         evidence: []
-        note: "Inspector half covered by desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC7]: one set_config with the listed root, non-ready entries disabled, empty list, label when the value is listed, manual typing, absent on Shell cwd, repositories() without an argument); New run half is slice D3."
+        note: "Inspector half covered by desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC7]: one set_config with the listed root, non-ready entries disabled, empty list, label when the value is listed, manual typing, absent on Shell cwd and Gate, current root sends no edit, repositories() without an argument); New run half is slice D3."
       - id: F2.13-AC8
         text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
         status: open

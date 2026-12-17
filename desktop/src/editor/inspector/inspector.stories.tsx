@@ -82,13 +82,20 @@ export const AgentLoopChangedFilesScope: S = story(graph(loopsOpen), (root) => i
 export const AgentTaskFromInput: S = story(graph(typesOpen), (root) => inspect(root, 'agent'))
 export const StandaloneGate: S = story(graph(typesOpen), (root) => inspect(root, 'scope'))
 export const HumanNode: S = story(graph(typesOpen), (root) => inspect(root, 'approve'))
-const repos = (items: RepositoryEntry[]): S => ({ ...story(graph(typesOpen), (root) => inspect(root, 'agent')), parameters: { bridge: { runs: [], graph: graph(typesOpen), repositories: items }, bleed: true } })
+const repos = (items: RepositoryEntry[], marker: string): S => ({
+  parameters: { bridge: { runs: [], graph: graph(typesOpen), repositories: { items } }, bleed: true },
+  render: () => <Harness />,
+  play: async ({ canvasElement }) => {
+    await inspect(canvasElement, 'agent')
+    await until(canvasElement, `[data-testid="${marker}"]`)
+  },
+})
 export const AgentWorkspaceFromRepositoryList: S = repos([
   { id: 'r1', label: 'repo', status: 'ready', path: '/work/repo' },
   { id: 'r2', label: 'old-checkout', status: 'missing', path: '/work/old' },
-])
-export const AgentWorkspaceNoRepositories: S = repos([])
-export const AgentWorkspaceNotInTheList: S = repos([{ id: 'r3', label: 'other', status: 'ready', path: '/work/other' }])
+], 'workspace-picker-from')
+export const AgentWorkspaceNoRepositories: S = repos([], 'workspace-picker-empty')
+export const AgentWorkspaceNotInTheList: S = repos([{ id: 'r3', label: 'other', status: 'ready', path: '/work/other' }], 'workspace-picker-select')
 export const UnknownNodeType: S = story(graph(typesOpen), (root) => inspect(root, 'future'))
 export const FieldWithDiagnostic: S = story(graph(configErrorOpen), (root) => inspect(root, 'work'))
 export const LoopNeedsAnOutput: S = story(graph(shellOpen), async (root) => {

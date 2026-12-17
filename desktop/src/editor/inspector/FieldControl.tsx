@@ -85,7 +85,7 @@ export function FieldControl(p: FieldProps) {
         )}
       </div>
       {control}
-      {repoChoice && <WorkspacePicker value={p.value} id={`${uid}-repo`} disabled={p.readOnly} onChoose={(path) => p.onCommit(path)} />}
+      {repoChoice && <WorkspacePicker value={p.value} id={`${uid}-repo`} onChoose={(path) => p.onCommit(path)} />}
       {(text.help || f.requires || f.excludes) && (
         <p className="ins-help mu" id={helpId}>
           {text.help}
