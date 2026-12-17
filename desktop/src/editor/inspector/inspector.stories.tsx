@@ -10,6 +10,7 @@ import setCommand from '../../../test/fixtures/inspector-edit-set-command.json'
 import parseErrorValidate from '../../../test/fixtures/graph-validate-parse-error.json'
 import editRefused from '../../../test/fixtures/graph-edit-refused.json'
 import type { GraphStory } from '../../storybook/bridge'
+import type { RepositoryEntry } from '../../types'
 import { EditorScreen } from '../EditorScreen'
 import type { OpenResponse, ValidateResponse } from '../types'
 import { useGraphDocument } from '../useGraphDocument'
@@ -81,6 +82,13 @@ export const AgentLoopChangedFilesScope: S = story(graph(loopsOpen), (root) => i
 export const AgentTaskFromInput: S = story(graph(typesOpen), (root) => inspect(root, 'agent'))
 export const StandaloneGate: S = story(graph(typesOpen), (root) => inspect(root, 'scope'))
 export const HumanNode: S = story(graph(typesOpen), (root) => inspect(root, 'approve'))
+const repos = (items: RepositoryEntry[]): S => ({ ...story(graph(typesOpen), (root) => inspect(root, 'agent')), parameters: { bridge: { runs: [], graph: graph(typesOpen), repositories: items }, bleed: true } })
+export const AgentWorkspaceFromRepositoryList: S = repos([
+  { id: 'r1', label: 'repo', status: 'ready', path: '/work/repo' },
+  { id: 'r2', label: 'old-checkout', status: 'missing', path: '/work/old' },
+])
+export const AgentWorkspaceNoRepositories: S = repos([])
+export const AgentWorkspaceNotInTheList: S = repos([{ id: 'r3', label: 'other', status: 'ready', path: '/work/other' }])
 export const UnknownNodeType: S = story(graph(typesOpen), (root) => inspect(root, 'future'))
 export const FieldWithDiagnostic: S = story(graph(configErrorOpen), (root) => inspect(root, 'work'))
 export const LoopNeedsAnOutput: S = story(graph(shellOpen), async (root) => {
