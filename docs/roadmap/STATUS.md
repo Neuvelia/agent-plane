@@ -192,10 +192,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-- **F3.9d-Q1** (F3.9d): Name and place of the graph-level threshold that requires a human gate at or above a level (graph key or runner flag) and whether it bumps the graph schema (spec F3.9d, ADR-0078).
-- **F3.9d-Q2** (F3.9d): May network and irreversible side effects count as L3 before F3.9 declarations exist, or are they claimed only once F3.9 provides the facts (spec F3.9d, ADR-0078 decision 5)?
-- **F3.9d-Q3** (F3.9d): Is the level computed per approval request only (maximum over direct dependencies, proposed) or also per node for the live map?
-- **F3.9d-Q4** (F3.9d): Issue #205 title still says F3.9d for check confinement, which draft PR #208 renamed F3.9f because F3.9d is blast radius; the issue owner should correct the title.
+None.
 
 ## Open criteria
 

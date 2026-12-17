@@ -24,28 +24,42 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
 
 ## Decision
 
-1. **Three levels.**
-   - L1: read-only, or writes confined to the declared scope, and reversible.
-   - L2: writes in the workspace within the declared scope, reversible through Git.
-   - L3: anything outside the declared scope, network use, secrets, or
-     irreversible side effects.
-   The levels are ordered (L1 < L2 < L3) and the level of a request is the
-   maximum over the nodes it covers. The set is closed in v0.
-2. **Inputs are deterministic facts only.** Node type, the declared write scope,
-   isolation, secret references and environment references, F3.9 permission
-   declarations, observed `changed_files` and scope check results. Never a model's
-   own assessment of risk, confidence or impact.
+1. **Three levels, decided by a table.** Source: architecture section 10.2.
+   Rows are evaluated top-down per covered node; the first match wins. L3:
+   an observed changed path outside the declared scope, observed changes with
+   no declared scope, Shell `secret_env`, Agent `environment_refs`, and (from
+   F3.9 declarations) network, secrets or paths outside the workspace. L2:
+   observed in-scope changes in the shared workspace, and any missing fact
+   (Shell producers, `test_command` Gates, no F3.9 data). L1: observed in-scope
+   changes inside an unintegrated `isolation: worktree`, an observed empty
+   change list, Human and read-only Gate nodes. The declared scope is the
+   `changed_files_scope` check's `allowed_paths` when one covered the attempt,
+   otherwise the Agent's `allowed_paths`. Levels are ordered; the request level
+   is the maximum over every transitive upstream node of the Human node that is
+   not already behind an earlier Human node. It is computed per approval request
+   only (no per-node live-map level in v0). Deliberate differences from section
+   10.2: an out-of-scope but Git-reversible change is L3, not L2; "L1 auto-opens
+   after checks" is not adopted (a level never skips a gate; F5.9).
+2. **Inputs are deterministic facts only.** Node type, the declared scope,
+   isolation, Shell `secret_env` (F3.8) and Agent `environment_refs` (F1.1,
+   ADR-0058), F3.9 permission declarations, observed `changed_files` (only
+   `provenance: observed`; provider-reported entries are ignored) and scope check
+   results. Never a model's own assessment of risk, confidence or impact.
 3. **The engine computes the level.** A pure function in `internal/domain`, called
    from the application layer when it builds the approval request, and recorded
    as part of the approval request context. The desktop renders it and never
-   derives it (architecture rule R6). Recording it may need a new field on
-   `approval_requested`, which is an additive event schema bump to the next free
-   schema number at implementation time (17 is held by open PR #285; no number is
-   pinned here).
+   derives it (architecture rule R6). Recording it needs a new optional field on
+   `approval_requested` (the payload has no free-form slot), an additive event
+   schema bump to the next free schema number at implementation time (17 is held
+   by open PR #285; no number is pinned here). The same optional object is carried
+   by `run.ApprovalRequest` and `api.PendingApproval`, so `GET /approvals` serves
+   the Inbox. The function returns only valid, bounded values (at most 8 reasons).
 4. **Use in v0.** The level and the facts behind it are shown in the approval
-   panel and the Inbox. A graph-level policy may require a human gate at or above
-   a level. Automatic gating rules beyond "require approval at or above L" are out
-   of v0.
+   panel and the Inbox. A graph key under the F3.9 top-level `policy` mapping
+   (for example `policy.human_gate_at`, no graph schema bump) may require a Human
+   node downstream of every node whose static level is at or above L, checked by
+   validation only. There is no runtime block and no automatic gating in v0
+   (F5.9); a v0 Human gate approves a producer's result, not its side effects.
 5. **Dependency and fail-closed.** F3.9d depends on F3.9's permission model for
    L3 inputs. Until that exists, v0 computes L1 and L2 from facts available today;
    any input that is unknown or not recorded makes the level "at least L2", never
@@ -108,6 +122,9 @@ Cons:
 
 ### Negative / trade-offs
 
+- Agent `environment_refs` make the level L3, and provider keys travel through
+  them for most adapters (for example Gemini, Cursor, Copilot), so most such
+  agents read L3. This fails closed and is kept deliberately.
 - Without F3.9 data most runs read "at least L2"; the level is coarse until F3.9
   lands.
 - A possible event schema bump touches every consumer of `approval_requested`.
