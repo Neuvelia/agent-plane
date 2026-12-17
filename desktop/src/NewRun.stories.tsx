@@ -12,6 +12,7 @@ import type { OpenResponse } from './editor/types'
 import { NewRun } from './NewRun'
 import { allAvailable, linux } from './storybook/capabilityFixtures'
 import type { BridgeData } from './storybook/bridge'
+import type { WorkspaceState } from './types'
 
 // F2.5e: New run with preflight. Graph-document and validation answers are
 // recorded from the real engine (test/fixtures/graph-*.json); the capability
@@ -60,6 +61,22 @@ export const AgentGraphReady = story({ runs: [], graph: { opened: opened(fixIssu
 export const AgentGraphCodexNotConfigured = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: linux } }, choose)
 /** The capability check never answers. */
 export const AgentGraphCheckingCodex = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: allAvailable, getHangs: true } }, choose)
+// #211: the engine reports a working-tree state for the shared Agent node "fix" (ADR-0073); a count never blocks the run.
+const withState = (workspace_state: WorkspaceState) => story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: { ...fixIssueValidate, node_info: { fix: { workspace_state } } }, capabilities: { report: allAvailable } }, chooseAndType('#142 Range parser drops an open upper bound'))
+const unknown = (reason: string) => withState({ status: 'unknown', reason })
+/** Uncommitted files the agent can change: a warning, Run stays enabled. */
+export const UncommittedFiles = withState({ status: 'counted', modified: 3, untracked: 2 })
+/** A clean working tree: neutral. */
+export const WorkingTreeClean = withState({ status: 'counted', modified: 0, untracked: 0 })
+/** The engine could not count, for each of its closed reasons: neutral, never a 0. */
+export const CountUnknownInvalidWorkspace = unknown('invalid_workspace')
+export const CountUnknownMissing = unknown('missing')
+export const CountUnknownNotARepository = unknown('not_a_repository')
+export const CountUnknownGitUnavailable = unknown('git_unavailable')
+export const CountUnknownTimeout = unknown('timeout')
+export const CountUnknownFilterDriver = unknown('filter_driver')
+export const CountUnknownTooLarge = unknown('too_large')
+export const CountUnknownGitFailed = unknown('git_failed')
 /** A shell graph with no inputs: ready to run. */
 export const Ready = story({ runs: [], graph: { opened: opened(demoOpen) } }, choose)
 /** A required input, still empty: a warning, not a block (the engine decides when the run starts). */

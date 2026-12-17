@@ -73,6 +73,16 @@ export interface PendingApproval {
   context: { name: string; value: string; truncated?: boolean }[]
 }
 
+/** `node_info[id].workspace_state` of a granted validate (ADR-0073): counted, or unknown (never 0). No path or Git text. */
+export type WorkspaceState = { status: 'counted'; modified: number; untracked: number } | { status: 'unknown'; reason: string }
+
+/** The engine's answer to validating a granted graph; `node_info` is present only for Agent nodes sharing a working tree. */
+export interface ValidationResult {
+  status: string
+  diagnostics: Diagnostic[]
+  node_info?: Record<string, { workspace_state?: WorkspaceState; [other: string]: unknown }>
+}
+
 export interface Diagnostic {
   severity: string
   code: string

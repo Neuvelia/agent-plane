@@ -2,7 +2,7 @@ import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
 import type { Definition } from './editor/types'
 import { agentWorkspace, inputFields, inputLines } from './newRunModel'
-import type { ChosenGraph, Diagnostic, GraphGrantResult, RecentGraph } from './types'
+import type { ChosenGraph, GraphGrantResult, RecentGraph, ValidationResult } from './types'
 
 // F2.5e: the state behind New run, without React so its ordering rules are
 // testable. The graph is addressed by grant only; its path stays in the main
@@ -20,7 +20,7 @@ export interface NewRunPorts {
   openRecentGraph(id: string): Promise<GraphGrantResult>
   recentGraphs(): Promise<RecentGraph[]>
   closeGraph(grant: string): Promise<unknown>
-  validate(grant: string): Promise<{ status: string; diagnostics: Diagnostic[] } | ApiFailure>
+  validate(grant: string): Promise<ValidationResult | ApiFailure>
   /** The engine's definition of the granted file, or null when it cannot be read. */
   definition(grant: string): Promise<Definition | null>
   start(grant: string, inputs: string[]): Promise<{ runId: string } | ApiFailure>
@@ -36,7 +36,7 @@ export interface NewRunState {
   recent: RecentGraph[]
   def: Definition | null
   values: Readonly<Record<string, string>>
-  validation: { status: string; diagnostics: Diagnostic[] } | null
+  validation: ValidationResult | null
   validationError: string | null
   validating: boolean
   /** Choosing a graph failed (dialog or recent entry); not a refused start. */

@@ -5,15 +5,15 @@ import fixIssueValidate from './fixtures/graph-validate-fix-issue.json'
 import type { ApiFailure } from '../src/api'
 import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
 import type { Definition } from '../src/editor/types'
-import { preflightChecks } from '../src/newRunModel'
+import { preflightChecks, workspaceCountChecks } from '../src/newRunModel'
 import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
 import { attachSession } from '../src/useNewRun'
-import type { Diagnostic, GraphGrantResult } from '../src/types'
+import type { GraphGrantResult, ValidationResult } from '../src/types'
 
 // F2.5e requirement 2 and the failure behavior: ordering and grant rules of New run,
 // over a hand-written fake of the bridge whose answers the test releases one by one.
 
-type Validation = { status: string; diagnostics: Diagnostic[] } | ApiFailure
+type Validation = ValidationResult | ApiFailure
 
 function deferred<T>() {
   let resolve!: (v: T) => void
@@ -206,6 +206,28 @@ describe('New run session: checks', () => {
     bridge.validation('A').reject(new Error('the agentplane sidecar is not running'))
     await flush()
     expect(session.snapshot()).toMatchObject({ validation: null, validationError: 'the agentplane sidecar is not running', validating: false })
+  })
+})
+
+describe('New run session: uncommitted-file counts', () => {
+  it('checking again replaces the counts with the new answer, and an answer without them shows none [F2.5e-AC1]', async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve({ ...valid, node_info: { fix: { workspace_state: { status: 'counted', modified: 3, untracked: 1 } } } })
+    await flush()
+    const rows = () => workspaceCountChecks(session.snapshot().validation)
+    expect(rows()).toMatchObject([{ id: 'count:fix', tone: 'warn', titleParams: { modified: 3, untracked: 1 } }])
+    bridge.validations.delete('A')
+    session.recheck()
+    bridge.validation('A').resolve({ ...valid, node_info: { fix: { workspace_state: { status: 'counted', modified: 0, untracked: 0 } } } })
+    await flush()
+    expect(rows()).toMatchObject([{ tone: 'idle', title: 'newrun.check.count.clean' }])
+    bridge.validations.delete('A')
+    session.recheck()
+    bridge.validation('A').resolve(valid)
+    await flush()
+    expect(rows()).toEqual([])
   })
 })
 

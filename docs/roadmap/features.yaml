@@ -2676,6 +2676,7 @@ features:
       - "docs/features/F2.5e-new-run-preflight.md"
       - "desktop/test/new-run.test.tsx"
       - "desktop/test/new-run-session.test.ts"
+      - "desktop/test/preflight-workspace.test.ts"
       - "desktop/test/settled-pick.test.ts"
       - "desktop/test/recents.test.ts"
       - "desktop/e2e/demo.cjs"
@@ -2688,12 +2689,15 @@ features:
           - "internal/gitstate/count_filter_test.go::F2.5e-AC1"
           - "internal/api/workspace_state_test.go::F2.5e-AC1"
           - "cmd/agentplane/workspacecount_test.go::F2.5e-AC1"
+          - "desktop/test/preflight-workspace.test.ts::F2.5e-AC1"
+          - "desktop/test/new-run-session.test.ts::F2.5e-AC1"
+          - "desktop/test/api.test.ts::F2.5e-AC1"
     out_of_scope:
-      - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
+      - "Per-run max concurrency (#209) and Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
