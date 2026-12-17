@@ -697,7 +697,7 @@ export const en = {
   'settings.repositories.remedy.not_git_repository': 'There is no Git working tree here. Run git init and commit, or choose another folder.',
   'settings.repositories.remedy.not_repository_root': 'This folder is inside a working tree but is not its root. Choose the root folder.',
   'settings.repositories.remedy.no_commit': 'The repository has no commit yet. Make a first commit.',
-  'settings.repositories.remedy.git_unavailable': 'The engine cannot find Git. Install Git (see Setup).',
+  'settings.repositories.remedy.git_unavailable': 'The engine cannot find Git. Install Git, then check again (Welcome and setup in the sidebar).',
   'settings.repositories.remedy.unknown': 'The engine has not answered. Check again.',
   'settings.nav.recording': 'Recording',
   'settings.nav.execution': 'Execution',

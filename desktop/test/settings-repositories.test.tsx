@@ -38,11 +38,11 @@ afterEach(() => {
   host.remove()
 })
 
-const mount = async (locale: 'en' | 'pl' = 'en') => {
+const mount = async (locale: 'en' | 'pl' = 'en', lost = false) => {
   await act(async () =>
     root.render(
       <I18nProvider locale={locale}>
-        <RepositoriesGroup ring={null} onRingEnd={() => undefined} />
+        <RepositoriesGroup ring={null} onRingEnd={() => undefined} lost={lost} />
       </I18nProvider>,
     ),
   )
@@ -222,6 +222,46 @@ describe('Repositories section', () => {
     expect(bridge.addRepository.mock.calls.every((c) => c.length === 0)).toBe(true)
     expect(bridge.recheckRepositories.mock.calls.every((c) => c.length === 0)).toBe(true)
     expect(bridge.removeRepository.mock.calls).toEqual([['a']])
+  })
+
+  it('reads the list again after the engine reconnects (lost true to false) [F2.13-AC5]', async () => {
+    bridge.repositories.mockResolvedValueOnce({ items: [entry('a', 'ready')], notice: null }).mockResolvedValueOnce({ items: [entry('a', 'unknown')], notice: null })
+    await mount('en', false)
+    await mount('en', true)
+    expect(bridge.repositories).toHaveBeenCalledTimes(1)
+    await mount('en', false)
+    expect(bridge.repositories).toHaveBeenCalledTimes(2)
+    expect(q('repository-status')!.getAttribute('data-status')).toBe('unknown')
+  })
+
+  it('after a failed first read, a successful add reads the whole list from main, not one row [F2.13-AC1]', async () => {
+    bridge.repositories.mockRejectedValueOnce(new Error('no')).mockResolvedValueOnce({ items: [entry('a', 'ready'), entry('b', 'ready')], notice: null })
+    bridge.addRepository.mockResolvedValue({ ok: true, entry: entry('b', 'ready') })
+    await mount()
+    expect(q('repositories-load-failed')).not.toBeNull()
+    await click(q('repositories-add'))
+    expect(bridge.repositories).toHaveBeenCalledTimes(2)
+    expect(rows()).toHaveLength(2)
+    expect(q('repositories-load-failed')).toBeNull()
+  })
+
+  it('a remove that finds nothing re-reads the list and shows no failure [F2.13-AC4]', async () => {
+    bridge.repositories.mockResolvedValueOnce({ items: [entry('a', 'ready')], notice: null }).mockResolvedValueOnce({ items: [], notice: null })
+    bridge.removeRepository.mockResolvedValue({ ok: false, reason: 'not_found' })
+    await mount()
+    await click(q('repository-remove'))
+    expect(rows()).toHaveLength(0)
+    expect(q('repositories-failure')).toBeNull()
+  })
+
+  it('two clicks before a render run one action', async () => {
+    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'cancelled' })
+    await mount()
+    await act(async () => {
+      q('repositories-add')!.click()
+      q('repositories-add')!.click()
+    })
+    expect(bridge.addRepository).toHaveBeenCalledTimes(1)
   })
 
   it('shortens a long label for display and keeps the whole label in title [F2.13-AC1]', async () => {

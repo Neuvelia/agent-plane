@@ -87,13 +87,66 @@ async function attempt<T>(call: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export function useRepositories(): Repositories {
+/** The list with `entry` in it once: a folder that is already listed comes back as its existing entry. */
+export function upsert(all: RepositoryEntry[], entry: RepositoryEntry): RepositoryEntry[] {
+  return all.some((e) => e.id === entry.id) ? all.map((e) => (e.id === entry.id ? entry : e)) : [...all, entry]
+}
+
+interface Actions {
+  /** Reads the list from main. */
+  load: () => Promise<void>
+  show: (list: RepositoryList) => void
+  hasList: () => boolean
+  setItems: (update: (all: RepositoryEntry[]) => RepositoryEntry[]) => void
+  setNotice: (on: boolean) => void
+}
+
+/** The three actions, each answering with the failure to show or null. Every one goes through the id-only bridge. */
+function actions(a: Actions) {
+  return {
+    add: async (): Promise<Failure | null> => {
+      const result = await attempt(() => window.agentplane.addRepository())
+      if (!result) return 'failed'
+      if (!result.ok) return result.reason === 'cancelled' ? null : result.reason
+      // The first read failed: one row must not stand for a list main holds more of, so read it all.
+      if (a.hasList()) a.setItems((all) => upsert(all, result.entry))
+      else await a.load()
+      a.setNotice(false)
+      return null
+    },
+    remove: async (id: string): Promise<Failure | null> => {
+      const result = await attempt(() => window.agentplane.removeRepository(id))
+      if (result?.ok) {
+        a.setItems((all) => all.filter((e) => e.id !== id))
+        return null
+      }
+      if (!result) return 'remove_failed'
+      // Not found: the entry is gone already, so read the list again; that is not a failure.
+      if (result.reason === 'not_found') {
+        await a.load()
+        return null
+      }
+      return 'remove_failed'
+    },
+    check: async (): Promise<Failure | null> => {
+      const list = await attempt(() => window.agentplane.recheckRepositories())
+      if (!list) return 'check_failed'
+      a.show(list)
+      return null
+    },
+  }
+}
+
+export function useRepositories(lost = false): Repositories {
   const [items, setItems] = useState<RepositoryEntry[] | null>(null)
   const [notice, setNotice] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const alive = useRef(true)
+  const working = useRef(false)
+  const current = useRef<RepositoryEntry[] | null>(null)
+  current.current = items
 
   const show = useCallback((list: RepositoryList) => {
     setItems(list.items)
@@ -102,10 +155,8 @@ export function useRepositories(): Repositories {
   const load = useCallback(async () => {
     const list = await attempt(() => window.agentplane.repositories())
     if (!alive.current) return
-    if (list) {
-      setLoadFailed(false)
-      show(list)
-    } else setLoadFailed(true)
+    setLoadFailed(!list)
+    if (list) show(list)
   }, [show])
 
   useEffect(() => {
@@ -116,51 +167,32 @@ export function useRepositories(): Repositories {
     }
   }, [load])
 
-  // One action at a time; the buttons stay focusable (aria-disabled) while it runs.
+  // The engine came back after the app saw it lost: main registered every entry again, so read the list again.
+  const wasLost = useRef(lost)
+  useEffect(() => {
+    if (wasLost.current && !lost) void load()
+    wasLost.current = lost
+  }, [lost, load])
+
+  // One action at a time. The flag is a ref so two clicks before a render cannot both run; buttons stay focusable (aria-disabled).
   const run = async (action: () => Promise<Failure | null>) => {
-    if (busy) return
+    if (working.current) return
+    working.current = true
     setBusy(true)
     setFailure(null)
     const failed = await action()
+    working.current = false
     if (!alive.current) return
     setFailure(failed)
     setBusy(false)
   }
-  const add = () =>
-    void run(async () => {
-      const result = await attempt(() => window.agentplane.addRepository())
-      if (!result) return 'failed'
-      if (!result.ok) return result.reason === 'cancelled' ? null : result.reason
-      const entry = result.entry
-      // A folder already listed comes back as its existing entry: keep one row.
-      setItems((all) => (all ?? []).some((e) => e.id === entry.id) ? (all ?? []).map((e) => (e.id === entry.id ? entry : e)) : [...(all ?? []), entry])
-      setNotice(false)
-      return null
-    })
-  const remove = (id: string) =>
-    void run(async () => {
-      const result = await attempt(() => window.agentplane.removeRepository(id))
-      if (result?.ok) {
-        setItems((all) => (all ?? []).filter((e) => e.id !== id))
-        return null
-      }
-      // Not found: the entry is gone already, so read the list again instead of guessing.
-      if (result) await load()
-      return 'remove_failed'
-    })
-  const check = () =>
-    void run(async () => {
-      const list = await attempt(() => window.agentplane.recheckRepositories())
-      if (!list) return 'check_failed'
-      show(list)
-      return null
-    })
-  return { items, notice, loadFailed, busy, failure, add, remove, check, reload: () => void load() }
+  const act = actions({ load, show, hasList: () => current.current !== null, setItems: (u) => setItems((all) => u(all ?? [])), setNotice })
+  return { items, notice, loadFailed, busy, failure, add: () => void run(act.add), remove: (id) => void run(() => act.remove(id)), check: () => void run(act.check), reload: () => void load() }
 }
 
-export function RepositoriesGroup({ ring, onRingEnd }: { ring: number | null; onRingEnd: () => void }) {
+export function RepositoriesGroup({ ring, onRingEnd, lost = false }: { ring: number | null; onRingEnd: () => void; lost?: boolean }) {
   const { t } = useI18n()
-  const repos = useRepositories()
+  const repos = useRepositories(lost)
   const { items, busy } = repos
   return (
     <Group id="repositories" title={t('settings.nav.repositories')} description={t('settings.repositories.desc')} ring={ring} onRingEnd={onRingEnd} footer={<Footer repos={repos} />} testId="settings-repositories">
@@ -177,7 +209,7 @@ export function RepositoriesGroup({ ring, onRingEnd }: { ring: number | null; on
       {!repos.loadFailed && items === null && (
         <div className="st-row">
           <p className="mu" role="status" data-testid="repositories-loading">
-            {t('welcome.checking')}
+            {t('common.loading')}
           </p>
         </div>
       )}
@@ -232,7 +264,7 @@ function Footer({ repos }: { repos: Repositories }) {
   const { t } = useI18n()
   const { busy, items } = repos
   return (
-    <div className="st-agents" data-testid="repositories-actions">
+    <div className="st-foot" data-testid="repositories-actions">
       {repos.notice && (
         <p className="st-card-state bad" role="status" data-testid="repositories-reset">
           {t('settings.repositories.notice.reset')}
@@ -243,7 +275,7 @@ function Footer({ repos }: { repos: Repositories }) {
           {failureText(t, repos.failure)}
         </p>
       )}
-      <div className="st-agent-head">
+      <div className="st-actions">
         <Button size="sm" onClick={repos.add} aria-disabled={busy || undefined} data-testid="repositories-add">
           {t('settings.repositories.add')}
         </Button>

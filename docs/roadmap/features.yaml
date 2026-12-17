@@ -2719,7 +2719,7 @@ features:
     decisions: ["ADR-0023", "ADR-0025"]
     divergences: []
     tasks: [220, 238, 239, 240, 241]
-    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 is nine entries since F2.13 slice C) and repository paths shown as text."
+    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived

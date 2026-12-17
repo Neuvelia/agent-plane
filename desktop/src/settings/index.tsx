@@ -137,7 +137,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
           <div className="st-body">
             <h1>{t('settings.title')}</h1>
             <GeneralGroup {...groupProps('general')} />
-            <RepositoriesGroup {...groupProps('repositories')} />
+            <RepositoriesGroup {...groupProps('repositories')} lost={lost} />
             <RecordingGroup recording={recording} {...groupProps('recording')} />
             <ExecutionGroup {...groupProps('execution')} />
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
