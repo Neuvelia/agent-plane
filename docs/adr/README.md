@@ -109,7 +109,7 @@ F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository s
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
 [ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
 
-F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact-store-in-the-run-directory.md) (proposed; #200 D1=A opt-in `--keep-shell-logs`, D2=A pruned with the run; extends ADR-0019 and ADR-0027).
+F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact-store-in-the-run-directory.md) (proposed; #200 D1=A opt-in `--keep-shell-logs`, D2=A pruned with the run; extends ADR-0011, ADR-0019 and ADR-0027).
 
 Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
