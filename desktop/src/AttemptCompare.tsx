@@ -1,8 +1,10 @@
 import { useId, type ReactNode } from 'react'
 import { EvidenceList } from './check'
-import { compareModel, type CompareSide, type FileRow, type TaskInputComparison } from './compare'
+import { DiffFiles } from './diffView'
+import { compareModel, type BetweenAttempt, type CompareModel, type CompareSide, type FileRow, type TaskInputComparison } from './compare'
 import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
+import type { UpstreamDiff } from './approvalContext'
 import type { NodeView, RunView } from './reducer'
 import { OutcomePill, VerdictPill } from './status'
 import { Button, Field, Pill } from './ui/primitives'
@@ -69,6 +71,61 @@ function Scope({ side }: { side: CompareSide }) {
       </ul>
       {s.omitted > 0 && <span className="mu">{t('compare.scopeOmitted', { count: s.omitted })}</span>}
     </div>
+  )
+}
+
+function DiffAttempt({ title, diff, testId }: { title: string; diff?: UpstreamDiff; testId: string }) {
+  const { t } = useI18n()
+  return (
+    <section className="stack" data-testid={testId} aria-label={title}>
+      <div className="lb">{title}</div>
+      {diff ? (
+        <>
+          <DiffFiles diff={diff} />
+        </>
+      ) : (
+        <div className="mu" data-testid="cmp-diff-not-recorded">
+          {t('compare.diffNotRecorded')}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function DiffNote({ model }: { model: CompareModel }) {
+  const { t } = useI18n()
+  const [a, b] = [model.from.attempt, model.to.attempt]
+  return (
+    <>
+      <p className="mu fine">{t('compare.diffHelp')}</p>
+      {b.number === a.number + 1 && <p className="mu fine">{t('compare.diffConsecutive', { from: a.number, to: b.number })}</p>}
+      {model.between.length > 0 && <p className="mu fine">{t('compare.diffBetweenNote')}</p>}
+    </>
+  )
+}
+
+/** F2.8b FR17: each compared attempt's own recorded patch; "not recorded" is said, never an empty diff. */
+function DiffPanel({ model }: { model: CompareModel }) {
+  const { t } = useI18n()
+  const { from: a, to: b, between } = model
+  if (!a.diff && !b.diff && between.every((x) => !x.diff)) {
+    return (
+      <p className="cmp-contents mu" data-testid="cmp-no-contents">
+        {t('compare.noContents')}
+      </p>
+    )
+  }
+  const head = (n: number) => t('compare.attemptHead', { n })
+  return (
+    <section className="cmp-diff stack" data-testid="cmp-diff" aria-label={t('compare.diffTitle')}>
+      <div className="lb">{t('compare.diffTitle')}</div>
+      <DiffNote model={model} />
+      <DiffAttempt title={head(a.attempt.number)} diff={a.diff} testId="cmp-diff-from" />
+      {between.map((x: BetweenAttempt) => (
+        <DiffAttempt key={x.attempt.id} title={t('compare.diffBetween', { n: x.attempt.number })} diff={x.diff} testId="cmp-diff-between" />
+      ))}
+      <DiffAttempt title={head(b.attempt.number)} diff={b.diff} testId="cmp-diff-to" />
+    </section>
   )
 }
 
@@ -192,9 +249,7 @@ export function AttemptCompare({ run, node, kind, from, to, onChange }: { run: R
           <p className="mu fine">{t('compare.feedbackHelp')}</p>
         </section>
       )}
-      <p className="cmp-contents mu" data-testid="cmp-no-contents">
-        {t('compare.noContents')}
-      </p>
+      <DiffPanel model={model} />
     </div>
   )
 }

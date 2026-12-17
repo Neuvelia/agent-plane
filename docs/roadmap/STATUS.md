@@ -172,7 +172,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text. |
 | [F2.5h](../../docs/features/F2.5h-profile-name.md) | Local profile name (desktop) | derived | F2.5 | done | Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change. |
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
-| F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); panel diffu w Attempt Compare nie. |
+| [F2.8b](../../docs/features/F2.8-attempt-compare.md) | Attempt diff capture and display | derived | F2.8 | done | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare dostarcza ten slice. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
@@ -223,7 +223,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.5 | scope oznacza checked inputs; pełny output jako artifact odroczony. | ADR-0013 |  | F3.5 |
 | F2.2 | Brak sekcji permissions w inspectorze. |  | #184 | F3.9 |
 | F2.3 | Wartość na edge'u tylko przy włączonym --record-values. | ADR-0023 |  |  |
-| F2.8 | Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy). |  |  | F2.8b |
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej). | ADR-0043 |  |  |
 | F2.10 | Blast radius przeniesiony z F2.10 do F3.9d (ADR-0071). | ADR-0071 |  |  |
@@ -234,3 +233,5 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.2 | Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
 | F3.4 | Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |
+| F2.8b | F2.8 FR18: osobny komunikat „diffy niedostępne na tej platformie” nie jest renderowany; E_DIFF_GIT_UNAVAILABLE widać jako niepełny zapis z kodem (reguła no-graph-rules zabrania nazywania kodów E_ w komponentach). | ADR-0026 |  |  |
+| F2.8b | FR17 pokazuje patche prób jako osobne sekcje (From, pośrednie, To), nie w układzie plik po pliku obok siebie; renderer nie wylicza diffu między próbami. | ADR-0026 |  |  |

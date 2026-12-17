@@ -694,9 +694,7 @@ features:
     out_of_scope:
       - "Semantyczne porównanie LLM-em P2."
     decisions: ["ADR-0026"]
-    divergences:
-      - text: "Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy)."
-        deferred_to: F2.8b
+    divergences: []
     tasks: []
   - id: F2.9
     name: "Local Run History + SQLite"
@@ -763,7 +761,7 @@ features:
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
       - "Model blast radius: F3.9d (ADR-0071)."
-      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b."
+      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b (zrobione)."
     decisions: ["ADR-0017", "ADR-0026", "ADR-0036", "ADR-0043", "ADR-0071"]
     divergences:
       - text: "on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej)."
@@ -2814,14 +2812,38 @@ features:
     parent: F2.8
     phase: 2
     priority: P1
-    status: in_progress
+    status: done
     owner_package: execution-core
+    spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.8a"]
+    acceptance:
+      - id: F2.8b-AC1
+        text: "Attempt Compare pokazuje zapisany patch każdej z porównywanych prób (patch jako tekst), znacznik „not in attempt N” przy plikach i patche prób pośrednich bez składania; zamiana From/To zamienia diffy."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC1"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC2
+        text: "Próba bez attempt_diff (zapis wyłączony, schemat starszy niż 12, Shell lub węzeł bez pętli) jest opisana jako „nie zapisano”, nigdy jako pusty diff."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC2"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC3
+        text: "Diagnostyka zapisu (E_DIFF_*) jest pokazana jako niepełny zapis, a nieznany powód pominięcia dosłownie."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC3"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
-    divergences: []
+    divergences:
+      - text: "F2.8 FR18: osobny komunikat „diffy niedostępne na tej platformie” nie jest renderowany; E_DIFF_GIT_UNAVAILABLE widać jako niepełny zapis z kodem (reguła no-graph-rules zabrania nazywania kodów E_ w komponentach)."
+        adr: ADR-0026
+      - text: "FR17 pokazuje patche prób jako osobne sekcje (From, pośrednie, To), nie w układzie plik po pliku obok siebie; renderer nie wylicza diffu między próbami."
+        adr: ADR-0026
     tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); panel diffu w Attempt Compare nie."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare dostarcza ten slice."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
