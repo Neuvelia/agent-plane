@@ -3108,7 +3108,7 @@ features:
     decisions: ["ADR-0063"]
     divergences: []
     tasks: [188, 283]
-    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings."
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
