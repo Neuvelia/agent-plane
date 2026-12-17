@@ -269,7 +269,7 @@ features:
       - "Nie normalizować wszystkich różnic providerów na siłę; raw metadata pozostaje dostępne."
     decisions: ["ADR-0009", "ADR-0034"]
     divergences: []
-    tasks: []
+    tasks: [223]
   - id: F1.2
     name: "Pierwszy coding-agent adapter"
     kind: roadmap
