@@ -3,16 +3,7 @@
 # Schema: docs/roadmap/README.md. Acceptance criteria are copied 1:1 from
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
-needs_decision:
-  - id: ND-F3.11-1
-    feature: F3.11
-    text: "F3.11 Q1: confirm the command name `agentplane diagnostics` (vs `doctor`) and ADR-0076 (allowlisted single JSON file, local only). Recommended: `diagnostics`."
-  - id: ND-F3.11-2
-    feature: F3.11
-    text: "F3.11 Q2: where does `workspaces prune` land (F3.1 Q5 said with F3.11)? Recommended: follow-up of F3.1, not F3.11 v1."
-  - id: ND-F3.11-3
-    feature: F3.11
-    text: "F3.11 Q3: which run `reason` codes form a closed set that may appear in the bundle? Until inventoried only `failure_kind` is emitted."
+needs_decision: []
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"

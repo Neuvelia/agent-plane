@@ -17,8 +17,8 @@ Verified facts that bound the decision:
 - `agentplane self-check` exists (`cmd/agentplane/selfcheck.go:57`, F2.11a) and persists nothing.
 - The store is JSONL under `<store>/<run_id>/` with a `store.json` format marker (ADR-0027,
   `internal/store/format.go:28`). `store.Store.List` returns `Summary` values
-  (`internal/store/store.go:112`), and `Summary` carries fields that must not leave the machine
-  (`RepoName`, `RepoBranch`, `Error` text).
+  (`internal/store/store.go:118`), and `Summary` carries fields that must not leave the machine
+  (`GraphID`, `RepoName`, `RepoBranch`, `Error` text).
 - The desktop "Copy diagnostics" action copies versions and counts only
   (`desktop/src/ui/dialogs.tsx:157`).
 - There is no diagnostic bundle; F2.15 (desktop self-check) and F2.16 (version check) are deferred.
@@ -31,17 +31,16 @@ copied. The choice is durable because users will attach these files to public is
 1. **Command.** `agentplane diagnostics [--output FILE] [--store-dir DIR] [--json]` writes one JSON document.
    A "bundle" is a single file in v1, not an archive. Without `--output` the document goes to stdout.
    Reason: no archive dependency, and a person can read the whole file before sharing it.
-2. **Contents are an allowlist.** The document has a `diagnostics_version` and only these sections: runtime
-   version and build, OS and architecture, the capability report exactly as ADR-0025 shapes it, the
-   self-check result (pass or fail and a closed reason code), store health (run counts by status, interrupted
+2. **Contents are an allowlist.** The document has a `diagnostics_version` and only these sections: `generated_at`
+   (UTC), runtime version and build (`version.String()`, Go version, GOOS and GOARCH only), OS and architecture, the capability report exactly as ADR-0025 shapes it, the
+   self-check result (pass or fail and a closed reason code from `run_not_succeeded`, `retry_not_observed`, `internal`), store health (run counts by status, interrupted
    count, unreadable run count, total size in bytes, store format), the schema versions present in the store
-   (min and max), and the last N runs (default 20) reduced to run id, status, start and finish times,
-   duration, graph version hash and error **codes** (`failure_kind`, and `reason` only when it is a member of
-   a closed set). Nothing else is added. F3.11-AC1 holds by construction: a field that is not on the list
+   (min and max), and the last 20 runs (fixed in v1) reduced to run id, status, start and finish times,
+   duration, graph version hash and error **codes** (`failure_kind` when it is a known `run.FailureKind`, `reason` when `events.ValidReason` accepts it; otherwise omitted). Nothing else is added. F3.11-AC1 holds by construction: a field that is not on the list
    cannot be emitted.
 3. **Never included:** repository paths or names, file contents, graph files, event payload text, log
-   chunks, recorded values, diffs, environment values or names, usernames and home paths. `Summary.RepoName`,
-   `RepoBranch`, `RepoCommit` and `Error` are not copied. The ADR-0025 privacy rule extends to the bundle. A
+   chunks, recorded values, diffs, environment values or names, usernames and home paths, graph ids and repo ids. `Summary.GraphID`,
+   `RepoName`, `RepoID`, `RepoBranch`, `RepoCommit` and `Error` are not copied. The ADR-0025 privacy rule extends to the bundle. A
    test plants a marker in each of these places and asserts none appears in the output.
 4. **Local only.** The command writes a file or stdout. It performs no network call and uploads nothing.
 5. **Desktop.** "Copy diagnostics" stays as it is. A desktop "Save diagnostics bundle" is a later task under
@@ -49,7 +48,8 @@ copied. The choice is durable because users will attach these files to public is
 6. **`workspaces prune`** is not part of F3.11 v1. It is recorded as an open question (F3.1 Q5 mentions it
    "with F3.11"); there is no spec for worktree recovery yet.
 7. **No event schema change.** Diagnostics are not execution transitions; the command emits no run event and
-   writes nothing to the store.
+   writes nothing to the store. Because `Store.List` refreshes run snapshots, the command uses a read-only
+   listing mode of `store.Store` (no layout change).
 
 ## Alternatives considered
 
@@ -94,6 +94,9 @@ Cons:
 - AC1 is proved by an allowlist and a marker test rather than by review.
 - Reuses the capability report, self-check and store listing; no second detection path.
 - Works with no server running.
+- Placement follows the architecture test: report model and allowlist in `internal/app/diagnostics` (consumer-owned
+  ports, no `os`, no import of `store` or `capability`), read-only listing in `internal/store`, wiring and file
+  handling in `cmd/agentplane`. No `legacyLayers` entry is added.
 
 ### Negative / trade-offs
 
@@ -107,7 +110,7 @@ change. A store written by a newer build is read as the existing code reads it (
 
 ## Validation
 
-A privacy test plants markers (repo name, a file content string, an environment variable name and value, a
-home path, an event payload string, a log chunk, an `Error` text) in a fixture store and asserts the output
-contains none. A golden test pins the document shape. A test proves the command starts no process other than
-the existing self-check and opens no network connection.
+A privacy test plants the markers listed in the spec's acceptance criteria (F3.11-local-diagnostics.md) in a
+fixture store and asserts the output contains none. A golden test pins the document shape. A test proves the
+command starts no process other than the capability probes and the self-check, opens no network connection and
+leaves the store byte-identical.

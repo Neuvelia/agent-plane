@@ -190,9 +190,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-- **ND-F3.11-1** (F3.11): F3.11 Q1: confirm the command name `agentplane diagnostics` (vs `doctor`) and ADR-0076 (allowlisted single JSON file, local only). Recommended: `diagnostics`.
-- **ND-F3.11-2** (F3.11): F3.11 Q2: where does `workspaces prune` land (F3.1 Q5 said with F3.11)? Recommended: follow-up of F3.1, not F3.11 v1.
-- **ND-F3.11-3** (F3.11): F3.11 Q3: which run `reason` codes form a closed set that may appear in the bundle? Until inventoried only `failure_kind` is emitted.
+None.
 
 ## Open criteria
 
