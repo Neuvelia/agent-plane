@@ -31,22 +31,25 @@ copied. The choice is durable because users will attach these files to public is
 1. **Command.** `agentplane diagnostics [--output FILE] [--store-dir DIR] [--json]` writes one JSON document.
    A "bundle" is a single file in v1, not an archive. Without `--output` the document goes to stdout.
    Reason: no archive dependency, and a person can read the whole file before sharing it.
-2. **Contents are an allowlist.** The document has a `diagnostics_version` and only these sections: `generated_at`
-   (UTC), runtime version and build (`version.String()`, Go version, GOOS and GOARCH only), OS and architecture, the capability report exactly as ADR-0025 shapes it, the
-   self-check result (pass or fail and a closed reason code from `run_not_succeeded`, `retry_not_observed`, `internal`), store health (run counts by status, interrupted
-   count, unreadable run count, total size in bytes, store format), the schema versions present in the store
-   (min and max), and the last 20 runs (fixed in v1) reduced to run id, status, start and finish times,
-   duration, graph version hash and error **codes** (`failure_kind` when it is a known `run.FailureKind`, `reason` when `events.ValidReason` accepts it; otherwise omitted). Nothing else is added. F3.11-AC1 holds by construction: a field that is not on the list
-   cannot be emitted.
+2. **Contents are an allowlist.** The document has a `diagnostics_version` and only these sections:
+   `generated_at` (UTC), runtime version and build (`version.String()`, Go version, GOOS and GOARCH only), OS
+   and architecture, the capability report exactly as ADR-0025 shapes it, the self-check result (pass or fail
+   and a closed reason code from `run_not_succeeded`, `retry_not_observed`, `internal`), store health (run
+   counts by status, interrupted count, unreadable run count, total size in bytes, store format), the schema
+   versions present in the store (min and max), and the last 20 runs (fixed in v1) reduced to run id, status,
+   start and finish times, duration, graph version hash and error **codes** (`failure_kind` when it is a known
+   `run.FailureKind`, `reason` when `events.ValidReason` accepts it; otherwise omitted). Nothing else is
+   added. F3.11-AC1 holds by construction: a field that is not on the list cannot be emitted.
 3. **Never included:** repository paths or names, file contents, graph files, event payload text, log
-   chunks, recorded values, diffs, environment values or names, usernames and home paths, graph ids and repo ids. `Summary.GraphID`,
-   `RepoName`, `RepoID`, `RepoBranch`, `RepoCommit` and `Error` are not copied. The ADR-0025 privacy rule extends to the bundle. A
-   test plants a marker in each of these places and asserts none appears in the output.
+   chunks, recorded values, diffs, environment values or names, usernames and home paths, graph ids and repo
+   ids. `Summary.GraphID`, `RepoName`, `RepoID`, `RepoBranch`, `RepoCommit` and `Error` are not copied. The
+   ADR-0025 privacy rule extends to the bundle. A test plants a marker in each of these places and asserts
+   none appears in the output.
 4. **Local only.** The command writes a file or stdout. It performs no network call and uploads nothing.
 5. **Desktop.** "Copy diagnostics" stays as it is. A desktop "Save diagnostics bundle" is a later task under
    F2.15.
-6. **`workspaces prune`** is not part of F3.11 v1. It is recorded as an open question (F3.1 Q5 mentions it
-   "with F3.11"); there is no spec for worktree recovery yet.
+6. **`workspaces prune`** is not part of F3.11; it is a follow-up of F3.1 (worktree recovery), decided
+   2026-12-17. F3.1 Q5 carries a superseded line.
 7. **No event schema change.** Diagnostics are not execution transitions; the command emits no run event and
    writes nothing to the store. Because `Store.List` refreshes run snapshots, the command uses a read-only
    listing mode of `store.Store` (no layout change).
