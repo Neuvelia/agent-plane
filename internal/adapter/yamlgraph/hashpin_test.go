@@ -22,6 +22,7 @@ func pinnedDefinition() *graph.Definition {
 	}
 }
 
+// roadmap: F2.3b-AC1
 func TestSemanticVersionUnchangedWhenLimitsAbsent(t *testing.T) {
 	got, err := yamlgraph.SemanticVersion(pinnedDefinition())
 	if err != nil {

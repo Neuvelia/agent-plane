@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -68,6 +67,10 @@ type Server struct {
 	// Capabilities serves the read-only capability report (ADR-0025); nil
 	// answers 503.
 	Capabilities *capability.Service
+	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
+	// for a granted validation (ADR-0073), built by the composition root over
+	// internal/gitstate. Nil omits workspace_state.
+	WorkspaceCount WorkspaceCountFunc
 
 	docs     docState // graph document grants (ADR-0021)
 	baseCtx  context.Context
@@ -238,60 +241,6 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph)})
-}
-
-// GraphSummary is the part of a graph a map needs: nodes and data-dependency
-// edges. It is derived server-side so no client parses YAML.
-type GraphSummary struct {
-	Nodes []GraphNode `json:"nodes"`
-	Edges []GraphEdge `json:"edges"`
-}
-type GraphNode struct {
-	ID          string `json:"id"`
-	Type        string `json:"type"`
-	MaxAttempts int    `json:"max_attempts,omitempty"`
-}
-type GraphEdge struct {
-	From string `json:"from"`
-	To   string `json:"to"`
-}
-
-func summarizeGraph(source []byte) GraphSummary {
-	summary := GraphSummary{Nodes: []GraphNode{}, Edges: []GraphEdge{}}
-	def, err := yamlgraph.Parse(source)
-	if err != nil {
-		return summary
-	}
-	ids := make([]string, 0, len(def.Nodes))
-	for id := range def.Nodes {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		n := def.Nodes[id]
-		node := GraphNode{ID: id, Type: n.Type}
-		if n.Loop != nil {
-			node.MaxAttempts = n.Loop.Attempts()
-		}
-		summary.Nodes = append(summary.Nodes, node)
-	}
-	seen := map[GraphEdge]bool{}
-	for _, e := range def.Edges {
-		from, _, _ := strings.Cut(string(e.From), ".")
-		to, _, _ := strings.Cut(string(e.To), ".")
-		edge := GraphEdge{From: from, To: to}
-		if from != "" && to != "" && !seen[edge] {
-			seen[edge] = true
-			summary.Edges = append(summary.Edges, edge)
-		}
-	}
-	sort.Slice(summary.Edges, func(i, j int) bool {
-		if summary.Edges[i].From != summary.Edges[j].From {
-			return summary.Edges[i].From < summary.Edges[j].From
-		}
-		return summary.Edges[i].To < summary.Edges[j].To
-	})
-	return summary
 }
 
 type startBody struct {
@@ -482,7 +431,9 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	out["diagnostics"] = withLines(text, diags)
 	out["definition"] = toDefinitionDTO(def)
 	out["node_types"] = s.nodeTypesFor(def, false)
-	out["node_info"] = s.nodeInfo(text, def)
+	info := s.nodeInfo(text, def)
+	s.addWorkspaceStates(r.Context(), info, def, body.Grant)
+	out["node_info"] = info
 	out["status"] = "valid"
 	for _, d := range diags {
 		if d.Severity == graph.SeverityError {

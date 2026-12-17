@@ -3,6 +3,7 @@
 // build node/run state by hand. Truncating a stream at an event gives the state
 // the engine was in at that moment.
 import approve from '../../test/fixtures/demo-approve.json'
+import approveValues from '../../test/fixtures/demo-approve-values.json'
 import reject from '../../test/fixtures/demo-reject.json'
 import exhausted from '../../test/fixtures/exhausted.json'
 import standaloneGate from '../../test/fixtures/standalone-gate-red.json'
@@ -12,6 +13,9 @@ import standaloneGateYaml from '../../test/fixtures/standalone-gate-red.yaml?raw
 // Recorded from the engine runtime with the test fake Agent adapter (see the YAML header).
 import agentScope from '../../test/fixtures/agent-scope-retry.json'
 import agentScopeYaml from '../../test/fixtures/agent-scope-retry.yaml?raw'
+// The same Agent unit with attempt diff capture, feeding a human gate (F2.10; see the YAML header).
+import agentDiff from '../../test/fixtures/agent-diff-approval.json'
+import agentDiffYaml from '../../test/fixtures/agent-diff-approval.yaml?raw'
 import agentProgressEvents from '../../test/fixtures/agent-progress.json'
 import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
@@ -26,6 +30,9 @@ export { standaloneGateYaml }
 export const agentScopeRetry = agentScope as unknown as ApEvent[]
 export const agentScopeGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }], edges: [] }
 export { agentScopeYaml }
+export const agentDiffApproval = agentDiff as unknown as ApEvent[]
+export const agentDiffGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }, { id: 'approve', type: 'human' }], edges: [{ from: 'work', to: 'approve' }] }
+export { agentDiffYaml }
 export const agentProgress = agentProgressEvents as unknown as ApEvent[]
 export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
 export { agentProgressYaml }
@@ -61,19 +68,37 @@ export const agentScopeIndeterminate: ApEvent[] = agentScopeRetry.map((e) =>
     : e,
 )
 
+// The summary GET /runs/{id} returns for demo-vertical.yaml, ports and bindings included (F2.7 FR10).
+const port = (name: string, type: string) => ({ name, type, required: true })
 export const demoGraph: GraphSummary = {
   nodes: [
-    { id: 'fast', type: 'shell' },
-    { id: 'flaky', type: 'shell', max_attempts: 3 },
-    { id: 'approve', type: 'human' },
-    { id: 'apply', type: 'shell' },
+    { id: 'fast', type: 'shell', inputs: [], outputs: [port('stdout', 'string')] },
+    { id: 'flaky', type: 'shell', max_attempts: 3, inputs: [], outputs: [port('json', 'json')] },
+    { id: 'approve', type: 'human', inputs: [port('evidence', 'json'), port('summary', 'string')], outputs: [port('decision', 'string')] },
+    { id: 'apply', type: 'shell', inputs: [port('decision', 'string')], outputs: [] },
   ],
   edges: [
     { from: 'fast', to: 'approve' },
     { from: 'flaky', to: 'approve' },
     { from: 'approve', to: 'apply' },
   ],
+  bindings: [
+    { source: { node: 'approve', port: 'decision' }, target: { node: 'apply', input: 'decision' } },
+    { source: { node: 'flaky', port: 'json' }, target: { node: 'approve', input: 'evidence' } },
+    { source: { node: 'fast', port: 'stdout' }, target: { node: 'approve', input: 'summary' } },
+  ],
 }
+/** The same graph as an older engine reports it: no ports, no bindings. */
+export const demoGraphOlderEngine: GraphSummary = { nodes: demoGraph.nodes.map(({ id, type, max_attempts }) => ({ id, type, max_attempts })), edges: demoGraph.edges }
+// The demo run with value recording on (event schema 10), and variants of it
+// that change one value_recorded payload the way the engine would record it.
+export const demoApproveValues = approveValues as unknown as ApEvent[]
+const fastValue = demoApproveValues.find((e) => e.type === 'value_recorded' && e.node_id === 'fast')!
+const withFastValue = (payload: Record<string, unknown>, extra: ApEvent[] = []): ApEvent[] => [...demoApproveValues.map((e) => (e === fastValue ? { ...e, payload: { ...e.payload, ...payload } } : e)), ...extra]
+export const demoValuesNotRecorded = demoApproveValues.filter((e) => e.type !== 'value_recorded')
+export const demoValuesTruncatedRedacted = withFastValue({ truncated: true, redacted: true })
+const lastValueEvent = demoApproveValues[demoApproveValues.length - 1]!
+export const demoValuesAmbiguous = withFastValue({}, [{ ...fastValue, sequence: lastValueEvent.sequence + 1, payload: { ...fastValue.payload, node_run_id: 'another-node-run' } }])
 export const exhaustedGraph: GraphSummary = { nodes: [{ id: 'flaky', type: 'shell', max_attempts: 3 }], edges: [] }
 
 export { demoYaml, exhaustedYaml }
@@ -86,6 +111,7 @@ export function until(events: ApEvent[], pred: (e: ApEvent) => boolean): ApEvent
 }
 
 export const waitingForHuman = until(demoApprove, (e) => e.type === 'approval_requested')
+export const agentDiffWaiting = until(agentDiffApproval, (e) => e.type === 'approval_requested')
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {

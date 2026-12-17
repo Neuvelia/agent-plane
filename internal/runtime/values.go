@@ -172,3 +172,24 @@ func (m *runMachine) recordAcceptedOutputs(id string, attemptID events.AttemptID
 		m.appendEvent(events.Event{Type: events.ValueRecorded, NodeID: id, NodeRunID: node.NodeRunID, AttemptID: attemptID, Payload: m.values.payload(port.Name, port.Value, node.NodeRunID, attemptID)})
 	}
 }
+
+// recordSelectedInputs records, before the node becomes ready, the value each
+// of its inputs received through a selecting binding (F2.3b, event schema 16).
+// The source's whole value is already recorded as an output or graph input;
+// this is the member the consumer actually got. An unbound optional input has
+// no value and records nothing.
+func (m *runMachine) recordSelectedInputs(id string, selected []graph.SelectedInput, inputs map[string]graph.Value) {
+	if m.values == nil {
+		return
+	}
+	nodeRunID := m.nodes[id].NodeRunID
+	for _, input := range selected {
+		value, present := inputs[input.InputID]
+		if !present {
+			continue
+		}
+		payload := m.values.payload(input.InputID, value, nodeRunID, "")
+		payload.Select = input.Select
+		m.appendEvent(events.Event{Type: events.ValueRecorded, NodeID: id, NodeRunID: nodeRunID, Payload: payload})
+	}
+}

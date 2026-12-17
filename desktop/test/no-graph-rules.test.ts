@@ -59,6 +59,15 @@ describe('no graph rules in the renderer', () => {
     expect(hits).toEqual([])
   })
 
+  // F2.3b (ADR-0040): a JSON Pointer is the engine's to parse and resolve. No renderer file unescapes
+  // a pointer token or walks a value along one; the select files only send the text and show the answer.
+  it('[F2.3b-AC9] never parses or resolves a JSON Pointer', () => {
+    const hits = sources.filter((s) => /~0|~1|\.split\(\s*['"`]\/['"`]\s*\)|replace(All)?\(\s*\/?['"`]?~/.test(s.text.replace(/^\s*\/\/.*$/gm, ''))).map((s) => s.p)
+    expect(hits).toEqual([])
+    const select = sources.filter((s) => /[\\/]editor[\\/](selectable\.ts|SelectEditor\.tsx)$/.test(s.p))
+    expect(select.map((s) => s.p.split(/[\\/]/).pop()).sort()).toEqual(['SelectEditor.tsx', 'selectable.ts'])
+  })
+
   // F2.2: the inspector renders the sidecar's descriptors. It must not branch on
   // a node type or name a config key to decide what is valid.
   const inspector = sources.filter((s) => s.p.includes(join('editor', 'inspector')))
