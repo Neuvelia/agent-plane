@@ -1,14 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { reasonKey, rowText, type CapabilityReport, type CapabilityTool, type RowText } from './capabilities'
+import { reasonKey, rowText, rowTone, type CapabilityReport, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from './capabilities'
 import { useI18n } from './i18n/context'
-import { rowTone, scanDelay, verdictDelay, verdictOf, type CheckState, type RowTone } from './setup'
+import { scanDelay, verdictDelay, verdictOf } from './setup'
 import { StatusGlyph, Tick } from './setupIcons'
 
 // Step 2 of setup: the engine's capability report (F2.11) as a scan. Rows land
 // one by one (spinner to glyph), then the verdict. Every row keeps its status
 // word, meaning and guidance; the order and wording come from the report.
-
-export type CapabilityView = CheckState
 
 type T = ReturnType<typeof useI18n>['t']
 const TONE_TEXT: Record<RowTone, string> = { ok: 'su-ok', warn: 'su-wn', off: 'su-mu', bad: 'su-bd' }
