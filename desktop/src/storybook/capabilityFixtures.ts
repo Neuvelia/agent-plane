@@ -18,6 +18,8 @@ export const gitMissing = withRows(linux, { git: { status: 'missing', version: '
 export const codexFoundOnPath = withRows(linux, { codex: { reason: 'found_on_path' } })
 export const clisFound = withRows(linux, { claude: { status: 'detected_no_adapter' }, gemini: { status: 'detected_no_adapter' } })
 export const codexUnsupportedVersion = withRows(linux, { codex: { status: 'unsupported_version', reason: 'missing_required_flags' } })
+// An adapter whose binary is gone (a warning), next to an agent CLI that is missing (neutral): #220 D1.
+export const codexMissing = withRows(linux, { codex: { status: 'missing', reason: 'not_executable' }, claude: { status: 'missing' } })
 export const windows = withRows(
   linux,
   { git: { status: 'unsupported_platform', version: '', reason: 'platform_not_supported' }, codex: { status: 'unsupported_platform', reason: 'platform_not_supported' }, shell: { status: 'unsupported_platform', reason: 'platform_not_supported' }, claude: { status: 'detected_no_adapter' } },
