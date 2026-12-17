@@ -3,7 +3,16 @@
 # Schema: docs/roadmap/README.md. Acceptance criteria are copied 1:1 from
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
-needs_decision: []
+needs_decision:
+  - id: F3.7-Q1
+    feature: F3.7
+    text: "Usage is observable only as a recorded usage value (--record-values), so F3.10-AC2 is conditional. Add a usage-bearing event (schema 17) or accept the limit? Recommendation: ship F3.7 v1 as specified, decide the event with F3.10."
+  - id: F3.7-Q2
+    feature: F3.7
+    text: "The owner-fixed CSV columns have usage_cost but no currency. Add usage_currency as a 13th column before T3? Recommendation: yes."
+  - id: F3.7-Q3
+    feature: F3.7
+    text: "Add a serve route and a Run Inspector export button after the CLI export (ADR-0075 defers both)? Recommendation: yes, as a follow-up once the format is accepted."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -984,6 +993,7 @@ features:
     priority: P0
     status: not_started
     owner_package: local-store
+    spec: docs/features/F3.7-export.md
     depends_on: ["F3.2", "F3.5"]
     acceptance:
       - id: F3.7-AC1
@@ -996,7 +1006,7 @@ features:
         evidence: []
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
-    decisions: []
+    decisions: ["ADR-0075"]
     divergences: []
     tasks: []
   - id: F3.8
@@ -1013,7 +1023,7 @@ features:
         text: "Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie."
         status: open
         evidence: []
-        note: "brak eksportu; nie da się sprawdzić w całości"
+        note: "brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
         status: met
@@ -1068,7 +1078,7 @@ features:
         text: "Eksport zawiera usage metadata."
         status: open
         evidence: []
-        note: "brak eksportu"
+        note: "brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie dla runów z --record-values (docs/features/F3.7-export.md, ADR-0075; F3.7-Q1)."
     out_of_scope:
       - "Nie obiecywać identycznego modelu kosztu między providerami."
     decisions: ["ADR-0009"]

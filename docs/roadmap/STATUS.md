@@ -86,7 +86,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
 | F3.5 | Artifact Store Local | P0 | not_started | 0/2 |  |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | partial | 1/2 | #186 |
-| F3.7 | Export JSON/CSV | P0 | not_started | 0/2 |  |
+| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | not_started | 0/2 |  |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
@@ -190,7 +190,9 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-None.
+- **F3.7-Q1** (F3.7): Usage is observable only as a recorded usage value (--record-values), so F3.10-AC2 is conditional. Add a usage-bearing event (schema 17) or accept the limit? Recommendation: ship F3.7 v1 as specified, decide the event with F3.10.
+- **F3.7-Q2** (F3.7): The owner-fixed CSV columns have usage_cost but no currency. Add usage_currency as a 13th column before T3? Recommendation: yes.
+- **F3.7-Q3** (F3.7): Add a serve route and a Run Inspector export button after the CLI export (ADR-0075 defers both)? Recommendation: yes, as a follow-up once the format is accepted.
 
 ## Open criteria
 
@@ -199,8 +201,8 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
 | F3.6-AC1 | Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku. |  | snapshot graph.yaml w store, brak testu zmiany pliku po runie |
-| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
-| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
+| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075). |
+| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie dla runów z --record-values (docs/features/F3.7-export.md, ADR-0075; F3.7-Q1). |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
