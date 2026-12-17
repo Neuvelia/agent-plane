@@ -179,6 +179,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
 | F3.9d | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR. |
 | F3.9e | Windows AppContainer / restricted-token confinement | derived | F3.9 | deferred | ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows. |
+| F3.7b | Run export: artifact bundle and content export | derived | F3.7 | not_started | Bez speca. Opcjonalny bundle manifest artifactów (roadmap F3.7), opt-in eksport treści (artifacty, logi, wartości, diffy) oraz komenda runs artifact odroczona przez F3.5 / ADR-0074 D5 (ADR-0075 decyzja 6). |
+| F3.7c | Run export in the API and Run Inspector | derived | F3.7 | not_started | Bez speca. Trasa serve i przycisk eksportu w Run Inspectorze dla formatu eksportu v1 (ADR-0075 decyzja 6), po przyjęciu formatu v1. |
 | [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | not_started | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. |
 | [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | not_started | Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. |
 | F2.15 | Desktop runner self-check | future |  | deferred | CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie. |
@@ -192,6 +194,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 ## Open decisions (`needs_decision`)
 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
+- **F3.7-Q2** (F3.7): Confirm the 13th CSV column usage_currency proposed in ADR-0075 decision 3 (a cost without a currency is ambiguous). Without it v1 has 12 columns; adding it later is allowed only as an appended column.
 
 ## Open criteria
 

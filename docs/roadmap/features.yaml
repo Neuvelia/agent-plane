@@ -7,6 +7,9 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
+  - id: F3.7-Q2
+    feature: F3.7
+    text: "Confirm the 13th CSV column usage_currency proposed in ADR-0075 decision 3 (a cost without a currency is ambiguous). Without it v1 has 12 columns; adding it later is allowed only as an appended column."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -998,7 +1001,7 @@ features:
     status: not_started
     owner_package: local-store
     spec: docs/features/F3.7-export.md
-    depends_on: ["F3.2", "F3.5"]
+    depends_on: ["F3.2"]
     acceptance:
       - id: F3.7-AC1
         text: "Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite."
@@ -2937,6 +2940,34 @@ features:
     divergences: []
     tasks: []
     note: "ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows."
+  - id: F3.7b
+    name: "Run export: artifact bundle and content export"
+    kind: derived
+    parent: F3.7
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: local-store
+    depends_on: ["F3.5", "F3.7"]
+    out_of_scope: []
+    decisions: ["ADR-0075"]
+    divergences: []
+    tasks: []
+    note: "Bez speca. Opcjonalny bundle manifest artifactów (roadmap F3.7), opt-in eksport treści (artifacty, logi, wartości, diffy) oraz komenda runs artifact odroczona przez F3.5 / ADR-0074 D5 (ADR-0075 decyzja 6)."
+  - id: F3.7c
+    name: "Run export in the API and Run Inspector"
+    kind: derived
+    parent: F3.7
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: local-store
+    depends_on: ["F3.7"]
+    out_of_scope: []
+    decisions: ["ADR-0075"]
+    divergences: []
+    tasks: []
+    note: "Bez speca. Trasa serve i przycisk eksportu w Run Inspectorze dla formatu eksportu v1 (ADR-0075 decyzja 6), po przyjęciu formatu v1."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future

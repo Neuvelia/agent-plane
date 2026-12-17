@@ -30,17 +30,23 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
 3. **CSV.** One row per attempt (a non-loop node is one row), fixed column order: `run_id, node_id,
    node_type, attempt, status, verdict, reason_code, duration_ms, human_decision, usage_input_tokens,
    usage_output_tokens, usage_cost, usage_currency`. An empty cell means unknown, never 0 (F3.10-AC1). RFC 4180
-   quoting, UTF-8 without BOM. Reason: these are the facts F3.7-AC2 lists. **Owner amendment of the planner's
-   column list:** `usage_currency` is column 13, because a cost without currency is ambiguous and the JSON
-   already has it.
+   quoting, UTF-8 without BOM. Reason: these are the facts F3.7-AC2 lists. `usage_currency` as column 13 is
+   **proposed; owner to confirm** (F3.7-Q2), because a cost without currency is ambiguous and the JSON already
+   has it. Every text value that reaches a cell is either validated (`usage_cost` a non-negative plain
+   decimal, `usage_currency` `^[A-Za-z]{3,8}$`, token counts non-negative integers, otherwise unknown) or, for
+   the free-text `reason_code`, prefixed with `'` when it starts with a CSV formula trigger.
 4. **Secrets.** The export is produced from already-redacted events and adds no new text source; a test
    plants a secret through the F3.8 env provider and asserts it is absent from both formats. Reason: this is
    the evidence F3.8-AC1 needs; a second redaction layer would hide bugs in the first.
-5. **Stability.** `export_schema_version` is a separate contract from the event schema. Additive fields
-   are documented as minor changes without a version bump; removing or renaming a field or column bumps the
-   version. Reason: consumers are external scripts that must not break on event schema bumps.
-6. **Artifact bundle manifest** (roadmap "opcjonalny") is out of v1 and deferred to a F3.7 follow-up after F3.5
-   lands. Reason: F3.5 is not implemented.
+5. **Stability.** `export_schema_version` is a separate contract from the event schema. Additive JSON
+   fields are documented as minor changes without a version bump. A new CSV column may only be appended after
+   the last existing column; inserting, reordering, removing or renaming a column, or removing or renaming a
+   JSON field, bumps the version. Reason: consumers are external scripts that must not break on event schema bumps.
+6. **Artifact bundle manifest** (roadmap "opcjonalny") and every export of artifact or other content are
+   out of v1 and deferred to the derived feature **F3.7b** (registered `not_started`, depends on F3.5 and
+   F3.7). F3.7b also owns the `runs artifact` command that ADR-0074 (decision D5) defers to "F3.7". The `serve`
+   route and the Run Inspector export button are deferred to **F3.7c**. Reason: F3.5 is not implemented, and
+   one public surface is frozen at a time.
 7. **Event schema.** No change. The export reads events of every schema version the store can read and
    ignores unknown newer fields. Consequence: usage is exported only under the three conditions in
    Consequences.
@@ -49,6 +55,11 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    standard library; `cmd/agentplane` maps `store.Read` and `yamlgraph.Parse` results into its input. Reason:
    an `internal/export` package would be unclassified, and a store-family package importing `yamlgraph` would
    break layering rule R2.
+9. **Dependencies.** F3.7 depends on F3.2 only; `depends_on: ["F3.5"]` is removed from the registry entry and
+   from the proposed dependencies in `docs/roadmap.md`. The roadmap source lists no dependencies for F3.7; the
+   F3.5 edge was a planning proposal for the optional bundle manifest, which moves to F3.7b together with the
+   dependency. Reason: v1 reads only the event log and `graph.yaml`, and keeping the edge would block a P0
+   export on an unrelated store.
 
 ## Alternatives considered
 
@@ -112,7 +123,8 @@ coexist with v1 by `export_schema_version`; v1 output for a given run changes on
 
 ## Validation
 
-Acceptance criteria 1-13 of `docs/features/F3.7-export.md`: an independent `encoding/json` reader test, a
-CSV reader test, goldens pinning the schema version and columns, and the secret and usage evidence tests
+Acceptance criteria 1-14 of `docs/features/F3.7-export.md`: an independent `encoding/json` reader test, a
+CSV reader test, goldens pinning the schema version and columns, the CSV formula-injection and usage
+validation cases, and the secret and usage evidence tests
 (T5) that close the F3.8-AC1 note and record the conditional F3.10-AC2 evidence, plus a read-only test (run
 directory unchanged by an export) and archtest without a baseline entry.

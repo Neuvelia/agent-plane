@@ -86,7 +86,7 @@ feature contract.
 
 ## Later phases
 
-F3.3, F3.5, F3.6, F3.7, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
+F3.3, F3.5, F3.6, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
 IDs and priorities are tracked in `docs/roadmap.md`; implementation specs are
 created when a feature becomes active.
 
