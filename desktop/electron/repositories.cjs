@@ -127,6 +127,14 @@ function createRepositories(file, deps) {
     else runtime.set(id, { status: outcome.kind === 'refused' && outcome.code !== 'too_many' ? outcome.code : 'unknown' })
   }
 
+  // A stored root that now resolves elsewhere (say, replaced by a symlink to
+  // another repository) is no longer itself a root: the entry stops being ready
+  // rather than silently pointing at a different repository.
+  function sameRoot(item, outcome) {
+    if (outcome.kind !== 'ready' || outcome.root === item.path) return outcome
+    return { kind: 'refused', code: 'not_repository_root' }
+  }
+
   // Registers every stored entry in file order. After a request that throws (the
   // engine is down) the rest are not asked and stay unknown; a bad answer for one
   // entry does not stop the others.
@@ -135,7 +143,7 @@ function createRepositories(file, deps) {
     for (const item of items) {
       const outcome = reachable ? await register(item.path) : { kind: 'unknown' }
       if (outcome.unreachable) reachable = false
-      record(item.id, outcome)
+      record(item.id, sameRoot(item, outcome))
     }
   }
 
