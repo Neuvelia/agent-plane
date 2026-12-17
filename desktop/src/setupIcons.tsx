@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { RowTone } from './setup'
+import type { RowTone } from './capabilities'
 
 // Stroke glyphs of the setup screens, drawn as on the canvas. All are
 // decorative: the node kind or status is always written next to them.

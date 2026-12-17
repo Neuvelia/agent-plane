@@ -34,7 +34,10 @@ func (t *Tree) attach(cmd *exec.Cmd) error {
 	return nil
 }
 
-func (t *Tree) started() { t.pgid = t.cmd.Process.Pid }
+func (t *Tree) started() error {
+	t.pgid = t.cmd.Process.Pid
+	return nil
+}
 
 func (t *Tree) groupEmpty() bool {
 	if t.gone {

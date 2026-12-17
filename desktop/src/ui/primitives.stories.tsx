@@ -47,6 +47,15 @@ export const CardWithHeader: S = {
   ),
 }
 
+// #220 D2: the whole control disabled (Settings uses it for the engine's workspace mode).
+export const SegmentedDisabled: S = {
+  render: () => (
+    <div style={{ padding: 16 }}>
+      <SegmentedControl label="Workspace" value="shared" disabled segments={[{ value: 'shared', label: 'Shared' }, { value: 'worktree', label: 'Worktree' }]} />
+    </div>
+  ),
+}
+
 export const Segmented: S = {
   render: () => {
     const [v, setV] = useState('map')
