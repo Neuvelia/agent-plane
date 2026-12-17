@@ -25,8 +25,8 @@ const render = (node: ReactNode, locale: Locale = 'en') =>
 const noop = () => undefined
 
 describe('Settings sections', () => {
-  it('lists the eight design sections in order, with Secrets and Policy inert [F2.5f-AC1]', () => {
-    expect(SECTIONS.map((s) => s.id)).toEqual(['general', 'recording', 'execution', 'agents', 'engine', 'secrets', 'policy', 'about'])
+  it('lists the nine sections in order (Repositories second), with Secrets and Policy inert [F2.5f-AC1]', () => {
+    expect(SECTIONS.map((s) => s.id)).toEqual(['general', 'repositories', 'recording', 'execution', 'agents', 'engine', 'secrets', 'policy', 'about'])
     const out = render(<Settings />)
     for (const id of ['secrets', 'policy']) {
       const entry = new RegExp(`<(\\w+)[^>]*data-testid="settings-nav-${id}"[^>]*>`).exec(out)
