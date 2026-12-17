@@ -549,7 +549,6 @@ func TestShortWriteStopsTheRunAndLeavesAReadablePrefix(t *testing.T) {
 	}
 }
 
-// roadmap: F3.6-AC1
 func TestReadOfARunWhoseGraphSnapshotIsGoneReportsItWithoutPanicking(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	write(t, s, runA, started(runA, time.Now().UTC()))

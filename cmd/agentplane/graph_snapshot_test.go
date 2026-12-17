@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"agentplane/internal/adapter/yamlgraph"
@@ -91,6 +93,9 @@ func TestStoredRunKeepsItsGraphSnapshotAfterTheFileChanges(t *testing.T) {
 	if wantVersion == changedVersion {
 		t.Fatal("the edit did not change the semantic version; the test proves nothing")
 	}
+	if len(record.Events) == 0 {
+		t.Fatal("no events stored")
+	}
 	started := record.Events[0]
 	if started.Type != events.RunStarted || started.GraphVersion != wantVersion {
 		t.Fatalf("run_started graph_version = %q, want the original file's %q", started.GraphVersion, wantVersion)
@@ -113,5 +118,55 @@ func TestStoredRunKeepsItsGraphSnapshotAfterTheFileChanges(t *testing.T) {
 		if e.GraphVersion != wantVersion {
 			t.Fatalf("event %d carries graph_version %q, want %q", e.Sequence, e.GraphVersion, wantVersion)
 		}
+	}
+}
+
+// roadmap: F3.6-AC1
+func TestServedRunKeepsItsGraphSnapshotAfterTheFileChanges(t *testing.T) {
+	testenv.RequireExecutable(t, "/usr/bin/printf")
+	path := filepath.Join(t.TempDir(), "graph.yaml")
+	if err := os.WriteFile(path, []byte(snapshotGraphOriginal), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := startServe(t)
+	code, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(path)+`}`)
+	if code != http.StatusAccepted {
+		t.Fatalf("%d %s", code, body)
+	}
+	var started struct {
+		RunID string `json:"run_id"`
+	}
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("start response: %v %s", err, body)
+	}
+	// The event stream ends once the run has finished.
+	if _, stream := s.call(t, "GET", "/runs/"+started.RunID+"/events", ""); !strings.Contains(stream, "run_finished") || !strings.Contains(stream, "event: end") {
+		t.Fatalf("run did not finish: %s", stream)
+	}
+
+	if err := os.WriteFile(path, []byte(snapshotGraphChanged), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	code, body = s.call(t, "GET", "/runs/"+started.RunID, "")
+	if code != http.StatusOK {
+		t.Fatalf("%d %s", code, body)
+	}
+	var detail struct {
+		Graph   string `json:"graph"`
+		Summary struct {
+			Nodes []struct {
+				ID string `json:"id"`
+			} `json:"nodes"`
+		} `json:"graph_summary"`
+	}
+	if err := json.Unmarshal([]byte(body), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Graph != snapshotGraphOriginal {
+		t.Fatalf("graph is not the original bytes:\n%s", detail.Graph)
+	}
+	if len(detail.Summary.Nodes) != 1 || detail.Summary.Nodes[0].ID != "say" {
+		t.Fatalf("graph_summary is not the original graph's: %+v", detail.Summary)
 	}
 }
