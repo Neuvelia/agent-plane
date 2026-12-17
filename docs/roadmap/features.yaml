@@ -3,7 +3,19 @@
 # Schema: docs/roadmap/README.md. Acceptance criteria are copied 1:1 from
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
-needs_decision: []
+needs_decision:
+  - id: F3.9d-Q1
+    feature: F3.9d
+    text: "Name and place of the graph-level threshold that requires a human gate at or above a level (graph key or runner flag) and whether it bumps the graph schema (spec F3.9d, ADR-0078)."
+  - id: F3.9d-Q2
+    feature: F3.9d
+    text: "May network and irreversible side effects count as L3 before F3.9 declarations exist, or are they claimed only once F3.9 provides the facts (spec F3.9d, ADR-0078 decision 5)?"
+  - id: F3.9d-Q3
+    feature: F3.9d
+    text: "Is the level computed per approval request only (maximum over direct dependencies, proposed) or also per node for the live map?"
+  - id: F3.9d-Q4
+    feature: F3.9d
+    text: "Issue #205 title still says F3.9d for check confinement, which draft PR #208 renamed F3.9f because F3.9d is blast radius; the issue owner should correct the title."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -2968,8 +2980,9 @@ features:
     status: not_started
     owner_package: workspace-manager
     depends_on: ["F3.9", "F2.10"]
+    spec: docs/features/F3.9d-blast-radius-v0.md
     out_of_scope: []
-    decisions: ["ADR-0071"]
+    decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187]
     note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR."

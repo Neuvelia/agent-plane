@@ -113,3 +113,4 @@ F2.5e follow-up (#211): [ADR-0073 - Validate reports uncommitted-file counts for
 Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).
+F3.9d: [ADR-0078 - Blast radius levels v0](0078-blast-radius-levels-v0.md) (proposed 2026-12-17; builds on ADR-0071).

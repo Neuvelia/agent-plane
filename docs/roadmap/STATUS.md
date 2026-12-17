@@ -178,7 +178,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
-| F3.9d | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR. |
+| [F3.9d](../../docs/features/F3.9d-blast-radius-v0.md) | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR. |
 | F3.9e | Windows AppContainer / restricted-token confinement | derived | F3.9 | deferred | ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows. |
 | [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | not_started | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. |
 | [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | not_started | Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. |
@@ -192,7 +192,10 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-None.
+- **F3.9d-Q1** (F3.9d): Name and place of the graph-level threshold that requires a human gate at or above a level (graph key or runner flag) and whether it bumps the graph schema (spec F3.9d, ADR-0078).
+- **F3.9d-Q2** (F3.9d): May network and irreversible side effects count as L3 before F3.9 declarations exist, or are they claimed only once F3.9 provides the facts (spec F3.9d, ADR-0078 decision 5)?
+- **F3.9d-Q3** (F3.9d): Is the level computed per approval request only (maximum over direct dependencies, proposed) or also per node for the live map?
+- **F3.9d-Q4** (F3.9d): Issue #205 title still says F3.9d for check confinement, which draft PR #208 renamed F3.9f because F3.9d is blast radius; the issue owner should correct the title.
 
 ## Open criteria
 
