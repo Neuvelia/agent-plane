@@ -136,6 +136,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	adapterChoice.register(fs, adapters)
 	watch := fs.Bool("watch", false, "show events as they occur")
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes")
+	grace := cancelGraceFlag(fs)
 	var inputs inputFlags
 	var redactEnv inputFlags
 	var approveNodes, rejectNodes inputFlags
@@ -160,6 +161,13 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if *concurrency < 1 {
 		return usageError("run", errors.New("--max-concurrency must be at least 1"), *jsonMode, stdout, stderr)
 	}
+	term, err := parseTermination(*grace, escalation(ctx))
+	if err != nil {
+		return usageError("run", err, *jsonMode, stdout, stderr)
+	}
+	// Rows are identical except the policy; flags registered on the first table stay valid.
+	adapters = adaptersFor(configBoundary(ctx), term.policy())
+	adapterChoice.table = adapters
 	if _, err := isolation.policy(); err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
@@ -206,7 +214,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
-	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: *concurrency, LogRedactions: redactions, Decisions: decisions, RecordValues: *recordValues, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(path)}
+	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: *concurrency, LogRedactions: redactions, Decisions: decisions, RecordValues: *recordValues, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(path), TimeLimits: term.limits()}
 	configureSecretScan(&opts)
 	opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 	if err := isolation.configure(def, &opts); err != nil {
@@ -246,9 +254,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return awaitWatchOutput(ctx, done, watchOutputGrace)
 		}
 	}
-	executor := selectExecutor(def, adapters.cliRemedy)
+	executor := selectExecutor(def, adapters.cliRemedy, term.policy())
 	if adapters := adapterChoice.adapters(); adapters != nil {
-		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}}
+		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy()}
 	}
 	result, err := runtime.Run(runCtx, def, values, executor, opts)
 	if writer != nil {

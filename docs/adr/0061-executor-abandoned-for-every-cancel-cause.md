@@ -33,6 +33,8 @@ kind `test_command` needed schema 15 for the same reason.
    executor cause. `user_cancel` delivery from the API and desktop is pending
    (`serve.go` still uses a bare `stop()`, which keeps waiting); it arrives with
    F3.4b / task 2.
+   Update (#190 task 2): `serve` now cancels with `interrupt` on shutdown and
+   stdin close; API/desktop `user_cancel` stays pending (F3.4b).
 2. Event schema 17 widens `executor_abandoned.reason` to every value of the
    closed cancel vocabulary. A reader rejects the three new reasons
    (`interrupt`, `user_cancel`, `sibling_failed`) on a record stamped below 17;

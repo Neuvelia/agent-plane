@@ -16,7 +16,21 @@ import (
 // ignores a typed cancellation (interrupt, user cancel, either timeout) before
 // it gives up on it: the default grace plus the verification bound of proctree
 // (F3.4, ADR-0028).
-const defaultAbandonBound = proctree.DefaultGrace + 2*time.Second
+const defaultAbandonBound = proctree.DefaultGrace + abandonMargin
+
+// abandonMargin is the time beyond the grace that covers the forced kill and
+// proctree's bounded verification, so a process tree is killed before its
+// executor is abandoned.
+const abandonMargin = 2 * time.Second
+
+// AbandonBoundFor is the abandon bound for a termination grace: the grace plus
+// abandonMargin. A non-positive grace selects the default (ADR-0028).
+func AbandonBoundFor(grace time.Duration) time.Duration {
+	if grace <= 0 {
+		return defaultAbandonBound
+	}
+	return grace + abandonMargin
+}
 
 // TimeLimits tunes how the authored limits are applied. The zero value is the
 // production behaviour; tests shorten both through Options instead of package

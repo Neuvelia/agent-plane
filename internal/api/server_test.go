@@ -477,3 +477,33 @@ func TestNoNewRunIsAdmittedOnceShutdownBegan(t *testing.T) {
 		t.Fatalf("%d %s started=%v", resp.StatusCode, body, started)
 	}
 }
+
+// Shutdown waits for cancelled runs only as long as DrainBound, so a run that
+// never returns cannot hold serve past the bound the CLI derives from
+// --cancel-grace (F3.4 task 2).
+func TestServeStopsWaitingForRunsAfterTheDrainBound(t *testing.T) {
+	s := &Server{Token: token, Store: store.Store{Dir: t.TempDir()}, Hub: NewHub(), DrainBound: 50 * time.Millisecond}
+	s.active.Add(1) // a run that never records its terminal event
+	t.Cleanup(s.active.Done)
+	l, err := Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	begun := time.Now()
+	if err := s.Serve(ctx, l); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(begun); elapsed < s.DrainBound || elapsed >= defaultDrainBound {
+		t.Fatalf("Serve returned after %s, want the drain bound %s, not the default %s", elapsed, s.DrainBound, defaultDrainBound)
+	}
+}
+
+func TestUnsetDrainBoundFallsBackToTheDefault(t *testing.T) {
+	for _, bound := range []time.Duration{0, -time.Second} {
+		if got := (&Server{DrainBound: bound}).drainBound(); got != defaultDrainBound {
+			t.Errorf("DrainBound %s: drainBound() = %s, want %s", bound, got, defaultDrainBound)
+		}
+	}
+}
