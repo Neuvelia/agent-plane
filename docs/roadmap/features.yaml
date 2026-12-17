@@ -269,7 +269,7 @@ features:
       - "Nie normalizować wszystkich różnic providerów na siłę; raw metadata pozostaje dostępne."
     decisions: ["ADR-0009", "ADR-0034"]
     divergences: []
-    tasks: []
+    tasks: [223]
   - id: F1.2
     name: "Pierwszy coding-agent adapter"
     kind: roadmap
@@ -919,6 +919,10 @@ features:
           - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"
           - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
           - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
+          - "cmd/agentplane/signals_test.go::TestInterruptContextCountsSignals"
+          - "cmd/agentplane/cancelgrace_test.go::TestTerminationCarriesGraceEscalationAndAbandonBound"
+          - "cmd/agentplane/cancelgrace_test.go::TestPolicyReachesEveryExecutorAndAdapter"
+          - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
         note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
@@ -927,17 +931,24 @@ features:
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFailsOnlyThatNodeWithTimeoutReason"
           - "internal/runtime/timeout_test.go::TestRunDeadlineCancelsWithRunTimeoutReason"
           - "internal/runtime/timeout_test.go::TestAbandonedExecutorUnderRunTimeoutIsCancelledAndRecordedAsAbandoned"
+          - "internal/runtime/cancel_abandon_test.go::TestAbandonedExecutorUnderTypedRunCancelIsCancelledAndRecordedAsAbandoned"
           - "internal/runtime/cancel_order_test.go::TestCancelRequestedPrecedesNodesCancelledByTheRunCause"
           - "internal/runtime/timeout_loop_test.go::TestUnitTimedOutAttemptIsRetriedWithoutAnEnvelope"
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFiringAfterTheCallReturnedChangesNothing"
           - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
           - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
+          - "cmd/agentplane/signals_test.go::TestInterruptContextCountsSignals"
+          - "cmd/agentplane/serve_test.go::TestServeStopCancelsRunsWithTheInterruptCause"
+          - "cmd/agentplane/runtimeout_test.go::TestBuiltBinaryRunTimeoutFlagShortensAndShowsForcedKill"
+          - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapOnlyShortens"
+          - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapEndsTheRunWithRunTimeoutReason"
+          - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapDoesNotExtendTheGraphLimit"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
-      - text: "Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
+      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
         issue: 190
     tasks: [190, 278]
   - id: F3.5
@@ -967,15 +978,17 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: local-store
     depends_on: ["F0.6", "F3.2"]
     acceptance:
       - id: F3.6-AC1
         text: "Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku."
-        status: open
-        evidence: []
-        note: "snapshot graph.yaml w store, brak testu zmiany pliku po runie"
+        status: met
+        evidence:
+          - "cmd/agentplane/graph_snapshot_test.go::TestStoredRunKeepsItsGraphSnapshotAfterTheFileChanges"
+          - "cmd/agentplane/graph_snapshot_test.go::TestServedRunKeepsItsGraphSnapshotAfterTheFileChanges"
+        note: "graph.yaml zapisany raz na starcie runa; zmiana pliku po runie nie zmienia snapshotu ani graph_version (CLI i serve). Wspierająco: brak snapshotu daje błąd odczytu (internal/store/store_test.go::TestReadOfARunWhoseGraphSnapshotIsGoneReportsItWithoutPanicking)."
       - id: F3.6-AC2
         text: "Dwa runy z różnymi graphami mają różne wersje."
         status: met
@@ -986,7 +999,7 @@ features:
     decisions: ["ADR-0044"]
     divergences:
     tasks: [186]
-    note: "#186: run_started zapisuje repo_name, repo_id, branch, commit i runtime_version (schema 15, ADR-0044)."
+    note: "#186: run_started zapisuje repo_name, repo_id, branch, commit i runtime_version (schema 15, ADR-0044). #186 pozostaje otwarte tylko dla zakresu F2.9 (lista runów per repo/graph); część F3.6 jest dostarczona."
   - id: F3.7
     name: "Export JSON/CSV"
     kind: roadmap
@@ -2688,12 +2701,25 @@ features:
           - "internal/gitstate/count_filter_test.go::F2.5e-AC1"
           - "internal/api/workspace_state_test.go::F2.5e-AC1"
           - "cmd/agentplane/workspacecount_test.go::F2.5e-AC1"
+      - id: F2.5e-AC2
+        text: "GET /capabilities reports engine.max_concurrency {default, limit} equal to the value the run scheduler uses, absent (not 0) when unset, additive within report version 1 (ADR-0064)."
+        status: met
+        evidence:
+          - "internal/capability/capability_test.go::F2.5e-AC2"
+          - "internal/api/capabilities_test.go::F2.5e-AC2"
+          - "cmd/agentplane/serve_capabilities_test.go::F2.5e-AC2"
+      - id: F2.5e-AC3
+        text: "New run shows the engine's max concurrency default from the capability report in the disabled stepper, '—' when the report is missing, failed or its engine.max_concurrency is absent or not two positive integers with default <= limit; Settings > Execution shows the same default and keeps the serve default when unknown (ADR-0064, read only)."
+        status: met
+        evidence:
+          - "desktop/test/new-run.test.tsx::F2.5e-AC3"
+          - "desktop/test/settings.test.tsx::F2.5e-AC3"
     out_of_scope:
-      - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
-    decisions: ["ADR-0049", "ADR-0073"]
+      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+    decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
@@ -2706,8 +2732,8 @@ features:
     depends_on: ["F2.5a", "F2.5c", "F2.3-E6", "F2.11"]
     acceptance:
       - id: F2.5f-AC1
-        text: "The section list has the design's eight entries in order; Secrets and Policy are inert Soon entries."
-        # F2.13 decision 6=A (#286, 2026-12-03) adds Repositories after General: nine entries once F2.13 lands.
+        text: "The section list has nine entries in order (the design's eight with Repositories directly after General); Secrets and Policy are inert Soon entries."
+        # F2.13 decision 6=A (#286, 2026-12-03) added Repositories after General (F2.13 slice C).
         status: met
         evidence:
           - "desktop/test/settings.test.tsx::F2.5f-AC1"
@@ -2732,13 +2758,24 @@ features:
         status: met
         evidence:
           - "desktop/test/settings.test.tsx::F2.5f-AC5"
+      - id: F2.5f-AC6
+        text: "Welcome and Settings draw a missing agent adapter as a warning and a missing agent CLI as neutral, and Welcome draws a missing Docker as neutral (the Settings Agents pane never shows Docker), all from one mapping."
+        status: met
+        evidence:
+          - "desktop/test/capabilities.test.tsx::F2.5f-AC6"
+          - "desktop/test/settings.test.tsx::F2.5f-AC6"
+      - id: F2.5f-AC7
+        text: "Settings uses the shared ui/primitives SegmentedControl, whose disabled prop disables every segment and whose sliding thumb is measured from the picked button."
+        status: met
+        evidence:
+          - "desktop/test/segmented-control.test.tsx::F2.5f-AC7"
     out_of_scope:
       - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
       - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."
     decisions: ["ADR-0023", "ADR-0025"]
     divergences: []
     tasks: [220, 238, 239, 240, 241]
-    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
+    note: "#220, owner decisions of 2026-12-03: D1 = A (missing is a warning for an agent adapter, neutral for an agent CLI without adapter and for Docker, one mapping rowTone in capabilities.ts for Welcome and Settings) and D2 = A (ui/primitives SegmentedControl has the sliding thumb and a disabled prop, Settings uses it; editor/HeaderBar.tsx's own thumb is a follow-up). Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
   - id: F2.5h
     name: "Local profile name (desktop)"
     kind: derived
@@ -3045,7 +3082,7 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: ui
     spec: docs/features/F2.13-repository-list.md
     depends_on: ["F2.11", "F2.12", "F2.5e", "F2.5f"]
@@ -3054,22 +3091,32 @@ features:
         text: "Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path."
         status: open
         evidence: []
+        note: "Main/bridge half covered by desktop/test/repositories.test.ts ([F2.13-AC1]: dialog add, cancel, id-only bridge); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC1]: Add calls addRepository() with no argument, cancel changes nothing, no bridge call takes a path); e2e is slice D."
       - id: F2.13-AC2
         text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
         status: open
-        evidence: []
+        evidence:
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationRefusesWithTypedCodesAndHoldsNothing"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationUnreadableFolderIsNotAccessible"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationReportsUnavailableGit"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationResolvesASymlinkToTheCanonicalRoot"
+          - "internal/gitstate/workspace_kind_test.go::TestCanonicalWorkspaceClassifiesEveryRefusal"
+        note: "Engine half done in slice A (typed gitstate kinds and POST /repositories/grants); stays open until the desktop and vitest half (slices B/C) lands."
       - id: F2.13-AC3
         text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC3]: file shape, 0600, atomic write, registerAll order, corrupt and version 2 files, failed write); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC3]: reset notice shown once, not_saved reported in place)."
       - id: F2.13-AC4
         text: "Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC4]: grant revoked, entry and file line removed); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC4]: removeRepository(id), row goes only on ok); graph-file part is slice D (e2e)."
       - id: F2.13-AC5
         text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); Go half is slice A."
       - id: F2.13-AC6
         text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
         status: open
@@ -3082,14 +3129,31 @@ features:
         text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC8]: same root, symlink root, 51st add is too_many); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC8]: too_many message, nothing added); engine half is slice A."
       - id: F2.13-AC9
         text: "ap:request refuses POST /repositories/grants and DELETE /repositories/grants/{grant}; the routes need the bearer token and Host; a held root returns the same grant, a failed re-check drops it, the 51st root is too_many, bad bodies run no Git, a new server holds no grants (ADR-0063)."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/api/repositories_test.go::TestRepositoryRoutesRequireTokenAndHost"
+          - "internal/api/repositories_test.go::TestRepositoryReregistrationReturnsTheSameGrant"
+          - "internal/api/repositories_test.go::TestRepositoryReregistrationThroughASymlinkReturnsTheSameGrant"
+          - "internal/api/repositories_test.go::TestRepositoryMovedRootLeavesNoStaleKey"
+          - "internal/api/repositories_test.go::TestRepositorySlowValidationDoesNotBlockTheSet"
+          - "internal/api/repositories_test.go::TestRepositoryFailedRecheckDropsTheRoot"
+          - "internal/api/repositories_test.go::TestRepositoryRevokeIsOnceOnly"
+          - "internal/api/repositories_test.go::TestRepositoryFiftyFirstDistinctRootIsTooMany"
+          - "internal/api/repositories_test.go::TestRepositoryBadBodiesAreRefusedBeforeAnyGitRuns"
+          - "internal/api/repositories_test.go::TestFreshServerHoldsNoRepositories"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationWithoutAValidatorIsUnavailable"
+          - "internal/api/repositories_test.go::TestRepositoryConcurrentRegistrationsYieldOneGrant"
+          - "internal/api/repositories_test.go::TestRepositoryPathAppearsOnlyAsTheRootOfASuccess"
+          - "desktop/test/allowlist.test.ts::F2.13-AC9"
+        note: "Engine half in slice A (token and Host guard, same grant, drop on failed re-check, 51st root too_many, bad bodies run no Git, fresh server holds none); ap:request allowlist half in slice B (desktop/test/allowlist.test.ts)."
       - id: F2.13-AC10
         text: "A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC10]: engine down is unknown, path only in the display field); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC10]: all-unknown rows never show ready, the section makes no request); the rest is slice A and D."
       - id: F2.13-AC11
         text: "On New run a repository chosen from the list changes neither the file nor the document until Save to graph file; the save changes only that workspace value, the preflight re-validates, no run starts, a conflict writes nothing."
         status: open
@@ -3102,9 +3166,12 @@ features:
       - "A portable workspace reference in the graph format."
       - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
     decisions: ["ADR-0063"]
-    divergences: []
+    divergences:
+      - text: "Status not_repository_root w Ustawieniach pokazuje tylko słowo statusu i stałą wskazówkę: most nie przekazuje nazwy folderu głównego ani komunikatu silnika, więc wymaganie 3 specyfikacji (nazwa folderu głównego i komunikat silnika „as received”) nie jest spełnione; uzupełnienie w slice D."
+        issue: 188
+        deferred_to: F2.13
     tasks: [188, 283]
-    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings."
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future

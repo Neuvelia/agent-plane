@@ -1,6 +1,7 @@
 # ADR-0049 - New run with a live preflight replaces the stepped New run form
 
 **Status:** proposed
+**Amended by:** [ADR-0064](0064-per-run-max-concurrency.md): decision 3 for max concurrency (the engine takes a lower-only per-run value; default and limit come from `GET /capabilities`).
 **Date:** 2026-11-27
 **Amends:** F2.5a requirement 17 (New run)
 **Feature:** F2.5e (`docs/features/F2.5e-new-run-preflight.md`)
