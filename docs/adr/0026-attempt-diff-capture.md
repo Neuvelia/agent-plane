@@ -2,7 +2,8 @@
 
 **Status:** accepted 2026-11-19 for the F2.8b engine capture (implemented behind `--record-diffs`; owner decisions
 recorded 2026-11-15 and 2026-11-18, see "Owner decisions"); the Option C part (F2.8a) is implemented. The desktop
-diff panel and setting, and a real-Codex validation run (`docs/validation/F2.8b-codex-diff-demo.md`), are follow-ups
+setting and the diff in the human approval panel are implemented by F2.10 (ADR-0071, 2026-11-29). The Compare diff
+panel (FR17) and a real-Codex validation run (`docs/validation/F2.8b-codex-diff-demo.md`) are follow-ups
 **Date:** 2026-11-15
 
 ## Context
@@ -154,7 +155,7 @@ Decided by the owner on 2026-11-15. They match the recommendation above. The F2.
   - Q7 capture runs only when the producer returned without error.
   - Q8 `git cat-file blob <id>` per changed clean tracked file; `--batch` only if profiling asks.
   - Q9 the summary is emitted last with `files`, `omitted_files`, `added_lines`, `deleted_lines`, `patch_bytes` and, when capture was incomplete, `diagnostic_code` from the closed set `E_DIFF_GIT_UNAVAILABLE`, `E_DIFF_GIT_FAILED`, `E_DIFF_TIMEOUT`, `E_DIFF_SCRATCH`, `E_DIFF_IGNORED_LIMIT`, `E_DIFF_UNSUPPORTED_ENTRY` plus `omitted_reason: unreadable`.
-  - Q10 the Compare diff panel (FR17) and the desktop setting are a follow-up issue.
+  - Q10 the Compare diff panel (FR17) and the desktop setting are a follow-up issue. The setting (and the approval panel diff) shipped with F2.10, ADR-0071.
 - **Schema number:** ADR-0023's `value_recorded` is schema 10 and F3.1 workspace isolation took schema 11, so `attempt_diff` is schema 12 (confirmed by the owner 2026-11-18; an earlier decision said 11).
 
 ## Consequences
