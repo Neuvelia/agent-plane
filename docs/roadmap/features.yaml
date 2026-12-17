@@ -2688,12 +2688,19 @@ features:
           - "internal/gitstate/count_filter_test.go::F2.5e-AC1"
           - "internal/api/workspace_state_test.go::F2.5e-AC1"
           - "cmd/agentplane/workspacecount_test.go::F2.5e-AC1"
+      - id: F2.5e-AC2
+        text: "GET /capabilities reports engine.max_concurrency {default, limit} equal to the value the run scheduler uses, absent (not 0) when unset, additive within report version 1 (ADR-0064)."
+        status: met
+        evidence:
+          - "internal/capability/capability_test.go::F2.5e-AC2"
+          - "internal/api/capabilities_test.go::F2.5e-AC2"
+          - "cmd/agentplane/serve_capabilities_test.go::F2.5e-AC2"
     out_of_scope:
-      - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
-    decisions: ["ADR-0049", "ADR-0073"]
+      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and the desktop stepper remain out of scope here; Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+    decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the POST /runs field (event schema 18) and the desktop stepper are later slices. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
