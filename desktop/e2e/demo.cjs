@@ -131,7 +131,7 @@ async function startDemo(app, page) {
     assert.ok((await page.textContent('[data-testid="cap-engine-version"]')).includes(engineVersion.split(/\s+/).pop()), 'Engine row shows the sidecar version')
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cap-list"] > li')].map((li) => [li.dataset.testid, li.dataset.status]))
     // The engine's row order (cmd/agentplane TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs):
-    // git, the adapter rows sorted by id (adapters not in capability.AgentCLIs, so codex and copilot),
+    // git, the adapter rows in adapter-table order (adapters not in capability.AgentCLIs, so codex and copilot),
     // the PATH-only agent CLIs in capability.AgentCLIs order, then the shell and Docker.
     const adapters = ['codex', 'copilot']
     const agentCLIs = ['claude', 'cursor-agent', 'gemini', 'grok', 'opencode']
