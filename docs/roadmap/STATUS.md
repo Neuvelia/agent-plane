@@ -90,7 +90,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
-| F3.11 | Local Diagnostics | P1 | in_progress | 0/1 |  |
+| [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | in_progress | 0/1 |  |
 
 ## Phase 4 - Connected Control Plane (v0.5)
 
@@ -190,7 +190,9 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-None.
+- **ND-F3.11-1** (F3.11): F3.11 Q1: confirm the command name `agentplane diagnostics` (vs `doctor`) and ADR-0076 (allowlisted single JSON file, local only). Recommended: `diagnostics`.
+- **ND-F3.11-2** (F3.11): F3.11 Q2: where does `workspaces prune` land (F3.1 Q5 said with F3.11)? Recommended: follow-up of F3.1, not F3.11 v1.
+- **ND-F3.11-3** (F3.11): F3.11 Q3: which run `reason` codes form a closed set that may appear in the bundle? Until inventoried only `failure_kind` is emitted.
 
 ## Open criteria
 
@@ -201,7 +203,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.6-AC1 | Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku. |  | snapshot graph.yaml w store, brak testu zmiany pliku po runie |
 | F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
-| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
+| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
 | F1.2d-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Cursor CLI or API key; needs the spike docs/validation/F1.2d-cursor-cli-spike.md. |

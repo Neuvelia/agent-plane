@@ -111,3 +111,5 @@ F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at side
 
 Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
+
+F3.11: [ADR-0076 - Local diagnostics bundle: an allowlisted JSON file written by a CLI command](0076-local-diagnostics-bundle.md) (proposed; builds on ADR-0025 and ADR-0027).
