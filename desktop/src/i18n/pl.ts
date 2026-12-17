@@ -571,7 +571,7 @@ export const pl: Record<MessageKey, string> = {
   'compare.feedbackHelp': 'Typowana i ograniczona: poprzedni wynik sprawdzenia, przekazany producentowi jako dane.',
   'compare.accepted': 'to zaakceptowany wynik tego węzła w tym uruchomieniu.',
   'compare.persistNote': 'Zmienione pliki są podane dla każdej próby osobno: co dotknęło dane wywołanie. Zmiany zostają między próbami, więc to nie jest łączny stan przestrzeni roboczej.',
-  'compare.noContents': 'Zawartość plików nie została zapisana dla tego uruchomienia, więc prób nie można porównać wiersz po wierszu. Włącz „Record file diffs” w Ustawieniach, żeby zapisywać ją w nowych uruchomieniach.',
+  'compare.noContents': 'Zawartość plików nie została zapisana dla tego uruchomienia, więc prób nie można porównać wiersz po wierszu. Włącz „Zapisuj zmiany plików” w Ustawieniach, żeby zapisywać ją w nowych uruchomieniach.',
   'compare.diffTitle': 'Zapisane zmiany',
   'compare.diffHelp': 'Każdy wpis pokazuje zmiany jednej próby względem stanu przestrzeni roboczej sprzed tej próby. Zmiany są pokazane tak, jak je zapisano; nic nie jest tu wyliczane między próbami.',
   'compare.diffConsecutive': 'Próba {to} uruchomiła się zaraz po próbie {from}, więc jej zmiany liczą się od wyniku próby {from}.',
