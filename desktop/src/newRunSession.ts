@@ -72,11 +72,13 @@ export class NewRunSession {
     return () => this.listeners.delete(listener)
   }
 
-  /** Reads the recent list and checks a graph passed in (Inbox "Open graph"). Runs once. */
+  /** Reads the recent list and the capability report, and checks a graph passed in (Inbox "Open graph"). Runs once. */
   start(): void {
     if (this.started) return
     this.started = true
     void this.refreshRecent()
+    // The report carries the engine's max concurrency (ADR-0064) shown with or without a graph.
+    void this.readCapabilities()
     if (this.initial) void this.inspect(this.initial, false)
   }
 
@@ -172,11 +174,12 @@ export class NewRunSession {
     // Another graph was chosen meanwhile, the screen was left, or a newer check of this graph is under way.
     if (!this.isCurrent(g) || inspection !== this.inspection) return
     this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def })
-    if (agentWorkspace(def).agents > 0 && this.state.capabilities === null) void this.readCapabilities()
+    if (agentWorkspace(def).agents > 0) void this.readCapabilities()
   }
 
-  // Read once, and only for a graph with an Agent node.
+  // Read once per session: on start, or for an Agent graph inspected before it.
   private async readCapabilities(): Promise<void> {
+    if (this.state.capabilities !== null || this.disposed) return
     this.set({ capabilities: 'loading' })
     const r = await this.ports.capabilities().catch((): CapabilityResult => ({ kind: 'unreachable' }))
     if (!this.disposed) this.set({ capabilities: r })
