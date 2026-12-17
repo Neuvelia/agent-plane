@@ -2876,13 +2876,13 @@ features:
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateKillsTree"
           - "internal/shell/executor_windows_test.go::TestExecuteCancellationKillsGrandchildOnWindows"
-        note: "Proven at the proctree level and through the Shell executor on Windows (Job Object)."
+        note: "Proven at the proctree level and through the Shell executor on Windows (Job Object). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC2
         text: "W2 startup race: a child whose first action is spawning a grandchild is killed with its descendants, 200 iterations."
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
-        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant)."
+        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
         status: open
@@ -2895,12 +2895,13 @@ features:
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsRunnerCrashKillsTree"
+        note: "Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC5
         text: "W5 no console: a runner started detached still force-terminates within grace plus the verify bound."
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsDetachedRunnerForcesWithinGrace"
-        note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service."
+        note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC6
         text: "W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded)."
         status: open
@@ -2911,7 +2912,7 @@ features:
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsNestedJob"
-        note: "Covers the proctree halves of W1-W3 (not the CLI exit 130 of W3)."
+        note: "Covers the proctree halves of W1-W3 (not the CLI exit 130 of W3). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC8
         text: "W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI)."
         status: open
