@@ -3,7 +3,7 @@
 **Status:** proposed
 **Date:** 2026-12-17
 **Features:** F3.5 (#200); keeps the F0.5 deferral of ADR-0045 (full Shell log as an artifact)
-**Extends:** ADR-0019 (local run store), ADR-0027 (durable run state and retention)
+**Extends:** ADR-0011 (adds `artifact_recorded` to the facts outside the progress retention), ADR-0019 (local run store), ADR-0027 (durable run state and retention)
 
 ## Context
 
@@ -20,7 +20,9 @@ explicit-list only (ADR-0029, ADR-0058); the loopback API is token- and Host-che
 (ADR-0019); `runs prune` is the one retention mechanism (ADR-0027).
 
 Owner decisions for #200: D1 = A (opt-in per run), D2 = A (pruned with the run),
-D3 = A (write the spec now).
+D3 = A (write the spec now), D4 (a write failure continues the node and is recorded in the trace as
+`failure: write_failed`), D5 (no `runs artifact` command in v1; F3.7), D6 (declared Shell ports are not
+satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner on 2026-12-17.
 
 ## Decision
 
@@ -34,8 +36,9 @@ D3 = A (write the spec now).
 3. **Event reference.** Each stored artifact is announced by a new event
    `artifact_recorded` carrying metadata only (artifact id, type, media type, size,
    sha256, stream, truncated, omitted bytes, redactions applied; the producer is the
-   event envelope). It never carries content. It is a fact (synced, outside the progress
-   retention). This is an event schema bump; the number is the next free one at
+   event envelope; an optional `failure` code `write_failed`). It never carries content. It is a fact
+   (synced), which ADR-0011 does not yet name: it joins the lifecycle and `node_evidence` events whose
+   retention is independent of the progress caps (ADR-0011). This is an event schema bump; the number is the next free one at
    implementation time and is not fixed here (17 is taken by open PR #285).
 4. **Types.** The metadata `type` enum covers log, diff, json, report, patch and
    test_output. v1 produces only `log`. `attempt_diff` (ADR-0026) and `value_recorded`
@@ -44,7 +47,8 @@ D3 = A (write the spec now).
    bytes as the `log_chunk` events (F3.8 secret values, `--redact-env`). A secret
    split across chunk boundaries is handled by the redactor's held tail and the final
    flush; the artifact is finalized after the flush. Only configured secrets are masked.
-6. **Opt-in (D1).** The full Shell log is kept only with `--keep-shell-logs` on `run` and
+6. **Opt-in (D1), Shell nodes only.** The runtime creates an artifact writer only for `shell` nodes; other
+   executors that share the observer (Agent adapters) never produce artifacts in v1. The full Shell log is kept only with `--keep-shell-logs` on `run` and
    `serve`, and with the desktop Settings -> Recording switch (off by default; applies at
    the next app start, as in ADR-0023). A notice is printed once per run or server start.
 7. **No store, no flag.** `run --keep-shell-logs` without `--store-dir` is a usage error
@@ -54,14 +58,22 @@ D3 = A (write the spec now).
    a strict pattern; the client never supplies a path. The body is `text/plain;
    charset=utf-8` (logs) or `application/octet-stream`, `Content-Disposition:
    attachment`, `nosniff`, never HTML. `GET /runs/{id}` lists artifacts additively with a
-   state `available`, `missing` or `corrupt`. A missing or damaged file is shown as such
-   and never crashes the inspector.
+   state `available`, `missing` or `corrupt`. The server Lstat-checks `artifacts/` and the file, compares
+   `os.SameFile` after opening, and hashes the whole file before sending any header (409 `corrupt` on
+   mismatch), then serves the range from the same handle. A missing or damaged file is shown as such and
+   never crashes the inspector. The desktop reads through a dedicated main-process IPC handler, not the
+   generic `ap:request` bridge, which cannot carry text bodies or `Range`. There is no `runs artifact`
+   command in v1 (D5).
 9. **Retention (D2).** An artifact is pruned together with its run by `runs prune`
    (ADR-0027). There is no separate age or size retention. `expired` is reserved for a
    future artifact-only policy; with this decision a deleted artifact reads `missing`.
-10. **Bounds.** Proposal: 64 MiB per artifact and 256 MiB per run; over a cap the artifact is
-    truncated and `truncated: true` is recorded, never dropped silently. The implementer
+10. **Bounds.** Proposal: 64 MiB per artifact and 256 MiB per run, reserved under a lock; over a cap
+    the artifact is truncated and `truncated: true` is recorded, never dropped silently. The implementer
     may tune the values with a reason.
+11. **Write failure (D4).** A failed artifact write never decides the node's result. The temp file is
+    discarded and `artifact_recorded` is still appended with `size_bytes: 0`, `truncated: true`,
+    `omitted_bytes` and `failure: "write_failed"` (fixed code, no OS text or path); a stderr warning is also
+    printed. If the append itself fails, the store-failure path applies.
 
 ## Alternatives considered
 
@@ -103,19 +115,22 @@ for existing users. Rejected (D1).
 
 ### Negative / trade-offs
 
-- A run can be much larger on disk (bounded by the caps).
+- A run can be much larger on disk (bounded by the caps). Across runs, disk use is bounded only by `store.json`
+  retention (`max_total_bytes`, off by default, ADR-0027); the run store grows until `runs prune` with
+  retention.
 - Stored output may hold an unconfigured or transformed secret; mitigated by opt-in and
   the notice, not removed.
-- An event schema bump: an older build lists such a run as `unsupported`.
+- An event schema bump: every run written by the new binary, flagged or not, is `unsupported` in an
+  older build.
 - A crash can leave an orphan file with no event; inert and removed with the run.
 - Artifacts cannot outlive a run (no artifact-only retention).
 
 ## Compatibility and migration
 
 Existing runs and graphs are unchanged. Without `--keep-shell-logs` no file and no event
-is written. A binary that predates this ADR scans run directories for `events.jsonl`
-only and ignores `artifacts/` (ADR-0027); it marks a run written with the new schema
-`unsupported` and never modifies it. `store_format` is unchanged. The F0.5 capture
+is written (events differ only in `event_schema_version`). A binary that predates this ADR scans run
+directories for `events.jsonl` only and ignores `artifacts/` (ADR-0027); every run written after the bump,
+flagged or not, is `unsupported` for it (as with any schema bump) and is never modified. `store_format` is unchanged. The F0.5 capture
 limit and ADR-0045 (declared ports fail on truncation) are unchanged.
 
 ## Validation

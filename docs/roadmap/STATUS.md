@@ -190,9 +190,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-- **F3.5-Q1** (F3.5): Artifact write failure (disk full, permission): continue the node with a stderr warning and no artifact_recorded event (proposed), or fail the node? Continuing risks a silently absent log in the trace; failing breaks a node whose own result was fine.
-- **F3.5-Q2** (F3.5): Is there a `runs artifact RUN_ID ARTIFACT_ID` CLI command that prints the content, or is `runs show` metadata plus the loopback route enough for v1? Proposed: metadata only in v1.
-- **F3.5-Q3** (F3.5): May a declared stdout/stderr Shell port over 1 MiB be satisfied by an artifact reference instead of failing (ADR-0045 says this requires the artifact store)? Proposed: no in v1, ADR-0045 unchanged; it would need a reference value type on edges.
+None.
 
 ## Open criteria
 
