@@ -927,6 +927,7 @@ features:
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFailsOnlyThatNodeWithTimeoutReason"
           - "internal/runtime/timeout_test.go::TestRunDeadlineCancelsWithRunTimeoutReason"
           - "internal/runtime/timeout_test.go::TestAbandonedExecutorUnderRunTimeoutIsCancelledAndRecordedAsAbandoned"
+          - "internal/runtime/cancel_abandon_test.go::TestAbandonedExecutorUnderTypedRunCancelIsCancelledAndRecordedAsAbandoned"
           - "internal/runtime/cancel_order_test.go::TestCancelRequestedPrecedesNodesCancelledByTheRunCause"
           - "internal/runtime/timeout_loop_test.go::TestUnitTimedOutAttemptIsRetriedWithoutAnEnvelope"
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFiringAfterTheCallReturnedChangesNothing"
@@ -935,7 +936,7 @@ features:
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
       - text: "Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
         issue: 190
