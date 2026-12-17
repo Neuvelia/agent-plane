@@ -6,44 +6,49 @@
 
 ## Context
 
-ADR-0024 integrates accepted isolated Agent units onto `refs/agentplane/<run_id>/integrated`
-and never touches the user's branch, index or working tree. Its decision 4 starts every isolated
-node from the run base, and decision 5 leaves Gate, Shell and Human nodes in the source
-checkout. The result is that no downstream node, isolated or not, can read the files its
-isolated upstream produced. A "workers, then run the tests" pipeline cannot be built in one run.
-ADR-0024 defers the fix to F3.1b (`base = run base + accepted upstream units`), and ADR-0041
-alternative C names the same need.
+ADR-0024 integrates accepted isolated Agent units onto `refs/agentplane/<run_id>/integrated` and never
+touches the user's branch, index or working tree. Its decision 4 starts every isolated node from the
+run base, and decision 5 leaves Gate, Shell and Human nodes in the source checkout. No downstream node,
+isolated or not, can read the files its isolated upstream produced, so a "workers, then run the tests"
+pipeline cannot be built in one run. ADR-0024 defers the fix to F3.1b (`base = run base + accepted
+upstream units`); ADR-0041 alternative C names the same need.
 
-This decision changes workspace isolation, event semantics and which parts of the user's
-repository the runtime writes to (refs and worktree metadata only). Those are `AGENTS.md` ADR
-triggers. F3.1c (#189) is stopped because Shell loop producers cannot be enrolled in `units`
-(ADR-0015 / F1.7 `validateUnits` accepts Agent only); this ADR does not depend on it and changes
-no unit enrollment.
+This decision changes workspace isolation, event semantics and what the runtime writes into the user's
+repository (refs and worktree metadata only): `AGENTS.md` ADR triggers. F3.1c (#189) is stopped because
+Shell loop producers cannot be enrolled in `units` (ADR-0015 / F1.7 `validateUnits` accepts Agent only);
+this ADR does not depend on it and changes no unit enrollment.
+
+**This ADR amends ADR-0024 decisions 3, 4 and 5 for nodes with `workspace_view: integrated` only.**
+ADR-0024 is unchanged for every other node. Decision 3 changes because the unit commit's parent and
+merge base become the node's view commit; decision 4 because the node no longer starts from the run base;
+decision 5 because a standalone `command` Gate or non-loop Shell gets an ephemeral worktree instead of the
+source checkout. ADR-0024 gets a follow-up note pointing here when this ADR is accepted.
 
 ## Decision
 
-1. **Base of a downstream node.** The base is the run base commit plus the accepted and
-   integrated isolated units the node depends on through edges, transitively, merged in the
-   ADR-0024 acceptance order restricted to that set. The result is a *view commit* stored at
-   `refs/agentplane/<run_id>/views/<ref-safe node>`; the integrated ref does not move. Edges are
-   data dependencies (AGENTS.md rule 4), so unrelated isolated siblings are not visible.
-2. **Who gets the view, opt-in.** (a) An isolated Agent starts its worktree from the view commit;
-   at acceptance its unit commit's parent and the integration merge base are the view commit so a
-   sequential edit of a file an upstream unit also changed does not conflict. (b) A standalone
-   Gate or Shell node gets an ephemeral worktree at the view commit for its execution, removed
-   afterwards, read-only by convention. Both are selected by `config.workspace_view: integrated`;
-   absent means today's behaviour. Opt-in keeps existing graphs unchanged because the graph is the
-   contract. Whether the opt-in form is right is an open owner question (`needs_decision`
-   F3.1b-Q1); this ADR stays `proposed` until it is answered.
-3. **Conflicts.** If the upstream units cannot be merged for a view, the downstream node does not
-   start and the run ends `needs_intervention` with sorted, bounded paths: one conflict model,
-   shared with ADR-0024.
-4. **Events.** Reuse the ADR-0024 isolation events. New optional fields are needed (view commit,
-   upstream units, a view marker on prepared, conflict and released facts). They are additive
-   under the next free event schema number at implementation time (17 is held by open PR #285);
+1. **Base of a downstream node.** The run base commit plus the accepted and integrated isolated units the
+   node depends on through edges, transitively. The view commit is built by merging those units in the
+   ADR-0024 acceptance order restricted to that set, each unit onto the view tip against **its own
+   recorded merge base**: the run base for a unit created at the run base, its view commit for a unit
+   created from a view. The runtime records that base with the unit. The result is stored at
+   `refs/agentplane/<run_id>/views/<ref-safe node>`; the integrated ref does not move. Edges are data
+   dependencies (AGENTS.md rule 4), so unrelated isolated siblings are not visible.
+2. **Who gets the view, opt-in** via `config.workspace_view: integrated` (decided opt-in by the owner,
+   2026-12-17; absent means today's behaviour). (a) An isolated Agent starts its worktree from the view
+   commit; its unit commit's parent and integration merge base are the view commit. (b) A standalone
+   `command` Gate or a Shell without `loop` gets an ephemeral worktree at the view commit, removed
+   afterwards, read-only by convention; it must set an absolute `cwd` inside the source repository, which
+   is remapped into the view. A loop-enabled Shell is rejected in preflight (F3.1c). Human nodes get no
+   view (decided: not in F3.1b).
+3. **Conflicts.** A conflict between two upstream writers is reported at the second writer's integration
+   (ADR-0024). A conflict while building a view is a defensive path: the node does not start, no view ref
+   is created, and the run ends `needs_intervention` with sorted, bounded paths. One conflict model.
+4. **Events.** Reuse the ADR-0024 isolation events with new optional fields (view commit, upstream units,
+   view marker on prepared, conflict and released facts, and a `view_completed` release reason). They are
+   additive under the next free event schema number at implementation time (17 is held by open PR #285);
    this ADR pins none.
-5. **Platform and limits.** Linux and macOS only, like F3.1. A view is not a sandbox: writes into
-   it are discarded and never integrated, and confinement stays with F3.9.
+5. **Platform and limits.** Linux and macOS only, like F3.1. A view is not a sandbox: writes into it are
+   discarded and never integrated; confinement stays with F3.9.
 
 ## Alternatives considered
 
@@ -55,9 +60,8 @@ Pros:
 
 Cons:
 
-- Mutates the user's tree and conflicts with uncommitted edits; hard to reverse; a conflict
-  mid-run leaves a half-applied tree. This is ADR-0024 alternative C, rejected for the same
-  reasons.
+- Mutates the user's tree and conflicts with uncommitted edits; hard to reverse; a conflict mid-run leaves
+  a half-applied tree. This is ADR-0024 alternative C, rejected for the same reasons.
 
 ### Alternative B: give downstream nodes only the integration ref path
 
@@ -67,9 +71,8 @@ Pros:
 
 Cons:
 
-- Moves the isolation work onto every graph author and every command, runs Git (with hooks and
-  filters) in an environment the runtime does not control, and makes the per-node view depend on
-  the global tip instead of the node's dependencies.
+- Moves isolation work onto every graph author, runs Git (with hooks and filters) in an environment the
+  runtime does not control, and makes the view depend on the global tip instead of the node's dependencies.
 
 ### Alternative C: automatic view for all downstream nodes
 
@@ -79,39 +82,40 @@ Pros:
 
 Cons:
 
-- Silently changes which files existing graphs read and so their output; breaks the rule that
-  the graph is the contract and that a graph without a new key is byte-identical. Possible later
-  as a default flip with its own migration decision.
+- Silently changes which files existing graphs read and so their output; breaks "the graph is the
+  contract" and byte-identity of existing graphs. A later default flip needs its own migration ADR.
 
 ## Consequences
 
 ### Positive
 
-- "Workers then verify" pipelines work inside one run, with deterministic, conflict-explicit
-  views and the user's tree untouched.
+- "Workers then verify" pipelines work inside one run, with deterministic, conflict-explicit views and the
+  user's tree untouched.
 - Reuses ADR-0024 mechanisms (`merge-tree`, refs, controlled Git, retention).
 - Existing graphs, hashes and event streams are unchanged.
 
 ### Negative / trade-offs
 
-- More refs under `refs/agentplane/<run_id>/views/` and more worktrees; disk grows with
-  consumers.
-- An extra merge step before a node starts, and a new failure point before downstream execution.
-- Read-only is a convention only; a Shell command can write into the view and the write is
-  silently discarded.
-- Integration needs an explicit merge-base argument.
+- More refs under `refs/agentplane/<run_id>/views/` and more worktrees; disk grows with consumers.
+- Fresh worktrees lack untracked and ignored inputs such as `node_modules` (ADR-0024 trade-off), which
+  directly affects a Shell running tests in a view.
+- An extra merge step before a node starts and a new failure point before downstream execution.
+- Read-only is a convention only; a Shell write into the view is silently discarded.
+- Code impact: the ref pattern gains `views/`, integration takes an explicit merge base (a missing tip
+  still starts at the run base), and retention gains a release reason for succeeded views.
 
 ## Compatibility and migration
 
-`workspace_view` is optional and additive, schema version unchanged, and enters the semantic hash
-only when present. Event additions are optional fields and values under a new schema number;
-older schemas stay readable and consumers ignoring unknown fields keep working. CLI envelope
-version stays 1 with an optional `views` list. The desktop needs no change.
+`workspace_view` is optional and additive, schema version unchanged, and enters the semantic hash only when
+present. Event additions are optional fields and values under a new schema number; older schemas stay
+readable and consumers ignoring unknown fields keep working. CLI envelope version stays 1 with an optional
+`views` list. The desktop needs no change.
 
 ## Validation
 
-Temporary Git repositories with a fake adapter and explicit barriers: a Gate downstream of two
-isolated writers sees both changes; same-file conflict gives exit 4; sequential same-file edit by
-a downstream isolated Agent integrates cleanly; non-ancestor sibling excluded; retry sees the same
-view; determinism over 20 runs; a graph without the key is byte-identical; `go test -race ./...`
-and `make check`.
+Temporary Git repositories with a fake adapter and explicit barriers: a Shell downstream of two isolated
+writers sees both changes; conflicting writers give exit 4 at the second writer and the downstream node
+never starts; chain A -> D -> N where D edits a line A changed builds without conflict; a defensive view
+conflict is covered by a unit test on crafted commits; non-ancestor sibling excluded; determinism over 20
+runs; a graph without the key is byte-identical; `go test -race ./...` and `make check`. The ADR stays
+`proposed` until implementation and validation.

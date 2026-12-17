@@ -65,7 +65,7 @@ Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):
 [ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),
 [ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c).
 
-F3.1b downstream file visibility (proposed, owner question F3.1b-Q1 open):
+F3.1b downstream file visibility (proposed, opt-in decided):
 [ADR-0077 - Downstream view of integrated units](0077-downstream-view-of-integrated-units.md).
 
 F2.10: [ADR-0043 - Human reject routing and approval context](0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27).
