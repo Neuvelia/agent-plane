@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -475,5 +476,45 @@ func TestNoNewRunIsAdmittedOnceShutdownBegan(t *testing.T) {
 	s.mu.Unlock()
 	if resp, body := do(t, ts, "POST", "/runs", `{"graph_path":"/x"}`, true); resp.StatusCode != http.StatusServiceUnavailable || started {
 		t.Fatalf("%d %s started=%v", resp.StatusCode, body, started)
+	}
+}
+
+// roadmap: F3.6-AC1
+func TestRunDetailServesTheSnapshotNotTheCurrentFile(t *testing.T) {
+	s, ts := newServer(t, nil)
+	original := "schema_version: 0\nid: g\ninputs: {}\nnodes:\n  a: {type: shell}\nedges: []\noutputs: {}\n"
+	path := filepath.Join(t.TempDir(), "graph.yaml")
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := s.Store.NewWriter(snapshot)
+	w.Append(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
+	w.Close()
+
+	changed := "schema_version: 0\nid: g\ninputs: {}\nnodes:\n  a: {type: shell}\n  b: {type: shell}\n  c: {type: shell}\nedges: []\noutputs: {}\n"
+	if err := os.WriteFile(path, []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, body := do(t, ts, "GET", "/runs/"+runID, "", true)
+	if resp.StatusCode != 200 {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+	var detail struct {
+		Graph   string       `json:"graph"`
+		Summary GraphSummary `json:"graph_summary"`
+	}
+	if err := json.Unmarshal([]byte(body), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Graph != original {
+		t.Fatalf("graph is not the original bytes:\n%s", detail.Graph)
+	}
+	if len(detail.Summary.Nodes) != 1 || detail.Summary.Nodes[0].ID != "a" {
+		t.Fatalf("graph_summary is not the original graph's: %+v", detail.Summary)
 	}
 }

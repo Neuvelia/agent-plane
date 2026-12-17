@@ -957,15 +957,18 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: local-store
     depends_on: ["F0.6", "F3.2"]
     acceptance:
       - id: F3.6-AC1
         text: "Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku."
-        status: open
-        evidence: []
-        note: "snapshot graph.yaml w store, brak testu zmiany pliku po runie"
+        status: met
+        evidence:
+          - "cmd/agentplane/graph_snapshot_test.go::TestStoredRunKeepsItsGraphSnapshotAfterTheFileChanges"
+          - "internal/api/server_test.go::TestRunDetailServesTheSnapshotNotTheCurrentFile"
+          - "internal/store/store_test.go::TestReadOfARunWhoseGraphSnapshotIsGoneReportsItWithoutPanicking"
+        note: "graph.yaml zapisany raz na starcie runa; zmiana pliku po runie nie zmienia snapshotu ani graph_version."
       - id: F3.6-AC2
         text: "Dwa runy z różnymi graphami mają różne wersje."
         status: met

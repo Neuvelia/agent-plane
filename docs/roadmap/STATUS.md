@@ -15,7 +15,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
 | 2 | Local IDE | 5/9 (55%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
-| 3 | Local Production Ready | 1/9 (11%) | 0/2 (0%) | - | not_met |
+| 3 | Local Production Ready | 2/9 (22%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -85,7 +85,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F3.3 | Resume / Recovery | P0 | not_started | 0/2 |  |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
 | F3.5 | Artifact Store Local | P0 | not_started | 0/2 |  |
-| F3.6 | Graph Versioning i Run Reproducibility | P0 | partial | 1/2 | #186 |
+| F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | F3.7 | Export JSON/CSV | P0 | not_started | 0/2 |  |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
@@ -198,7 +198,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F3.6-AC1 | Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku. |  | snapshot graph.yaml w store, brak testu zmiany pliku po runie |
 | F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |

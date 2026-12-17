@@ -22,7 +22,6 @@ func checkResult(kind CheckKind) GateCheckPayload {
 		Evidence: []GateEvidence{{Kind: EvidenceKind(kind), Source: EvidenceSource(kind), ExitCode: &exit}}}
 }
 
-// roadmap: F3.6-AC1
 func TestRunContextFactsRequireSchema15(t *testing.T) {
 	gate := runContextEvent(SchemaRunContext, checkResult(CheckTestCommand), GateCheck)
 	gate.AttemptID = "att"
