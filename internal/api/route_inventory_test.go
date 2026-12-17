@@ -199,7 +199,7 @@ func isBodyDecodeCall(call *ast.CallExpr) bool {
 		return false
 	}
 	pkg, isIdent := sel.X.(*ast.Ident)
-	return !(isIdent && pkg.Name == "edit")
+	return !isIdent || pkg.Name != "edit"
 }
 
 func TestRequestBodiesAreDecodedOnlyByTheHelpers(t *testing.T) {
