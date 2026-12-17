@@ -17,7 +17,6 @@ import (
 
 const (
 	stillActive         = 259
-	synchronize         = 0x00100000
 	processQueryLimited = 0x1000
 	detachedProcess     = 0x00000008 // DETACHED_PROCESS: no console
 )
@@ -53,73 +52,81 @@ func init() {
 			panic(err)
 		}
 	}
-	// hold-deaf handles every console control event and carries on, so only the
-	// job can end it. (signal.Ignore does not stop CTRL_BREAK from ending a Go
-	// process.)
-	extraModes["hold-deaf"] = func([]string) {
-		handler := syscall.NewCallback(func(uint32) uintptr { return 1 })
-		if r, _, err := kernel32.NewProc("SetConsoleCtrlHandler").Call(handler, 1); r == 0 {
-			fmt.Printf("handler: %v\n", err)
-			os.Exit(95)
-		}
-		fmt.Printf("ready %d\n", os.Getpid())
+	extraModes["hold-deaf"] = holdDeafMode
+	extraModes["spawn-first"] = spawnFirstMode
+	extraModes["orphan"] = orphanMode
+	extraModes["runner"] = runnerMode
+}
+
+// holdDeafMode handles every console control event and carries on, so only the
+// job can end it. (signal.Ignore does not stop CTRL_BREAK from ending a Go
+// process.)
+func holdDeafMode([]string) {
+	handler := syscall.NewCallback(func(uint32) uintptr { return 1 })
+	if r, _, err := kernel32.NewProc("SetConsoleCtrlHandler").Call(handler, 1); r == 0 {
+		fmt.Printf("handler: %v\n", err)
+		os.Exit(95)
+	}
+	fmt.Printf("ready %d\n", os.Getpid())
+	block()
+}
+
+// spawnFirstMode: the very first action is starting a descendant, which is the
+// startup race an owner must win (W2). The descendant ignores CTRL_BREAK, so a
+// descendant outside the job cannot be ended by the graceful request either.
+// Prints "pids <leader> <descendant>" once the descendant is ready.
+func spawnFirstMode([]string) {
+	child := helperCmd("hold-deaf")
+	out, err := child.StdoutPipe()
+	if err != nil {
+		os.Exit(91)
+	}
+	if err := child.Start(); err != nil {
+		os.Exit(92)
+	}
+	if _, err := bufio.NewReader(out).ReadString('\n'); err != nil {
+		os.Exit(93)
+	}
+	fmt.Printf("pids %d %d\n", os.Getpid(), child.Process.Pid)
+	block()
+}
+
+// orphanMode starts a descendant, reports both pids, then exits and leaves the
+// descendant running.
+func orphanMode([]string) {
+	child := helperCmd("hold")
+	if err := child.Start(); err != nil {
+		os.Exit(92)
+	}
+	fmt.Printf("pids %d %d\n", os.Getpid(), child.Process.Pid)
+	os.Exit(0)
+}
+
+// runnerMode is a stand-in for the runner process. It owns a "spawn-first" tree
+// through proctree, reports the pids, then either blocks (so the test can kill
+// the runner) or, given an argument, terminates the tree itself and reports how
+// it ended.
+func runnerMode(args []string) {
+	cmd := helperCmd("spawn-first")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		os.Exit(91)
+	}
+	tree, err := Start(cmd)
+	if err != nil {
+		os.Exit(92)
+	}
+	line, err := bufio.NewReader(out).ReadString('\n')
+	if err != nil {
+		os.Exit(93)
+	}
+	fmt.Print(line)
+	if len(args) == 0 {
 		block()
 	}
-	// spawn-first: the very first action is starting a descendant, which is the
-	// startup race an owner must win (W2). The descendant ignores CTRL_BREAK, so a
-	// descendant outside the job cannot be ended by the graceful request either.
-	// Prints "pids <leader> <descendant>" once the descendant is ready.
-	extraModes["spawn-first"] = func([]string) {
-		child := helperCmd("hold-deaf")
-		out, err := child.StdoutPipe()
-		if err != nil {
-			os.Exit(91)
-		}
-		if err := child.Start(); err != nil {
-			os.Exit(92)
-		}
-		if _, err := bufio.NewReader(out).ReadString('\n'); err != nil {
-			os.Exit(93)
-		}
-		fmt.Printf("pids %d %d\n", os.Getpid(), child.Process.Pid)
-		block()
-	}
-	// orphan: start a descendant, report both pids, then exit and leave the
-	// descendant running.
-	extraModes["orphan"] = func([]string) {
-		child := helperCmd("hold")
-		if err := child.Start(); err != nil {
-			os.Exit(92)
-		}
-		fmt.Printf("pids %d %d\n", os.Getpid(), child.Process.Pid)
-		os.Exit(0)
-	}
-	// runner [terminate]: a stand-in for the runner process. It owns a
-	// "spawn-first" tree through proctree, reports the pids, then either blocks
-	// (so the test can kill the runner) or terminates the tree itself and
-	// reports how it ended.
-	extraModes["runner"] = func(args []string) {
-		cmd := helperCmd("spawn-first")
-		out, err := cmd.StdoutPipe()
-		if err != nil {
-			os.Exit(91)
-		}
-		tree, err := Start(cmd)
-		if err != nil {
-			os.Exit(92)
-		}
-		line, err := bufio.NewReader(out).ReadString('\n')
-		if err != nil {
-			os.Exit(93)
-		}
-		fmt.Print(line)
-		if len(args) == 0 {
-			block()
-		}
-		outcome, err := tree.Terminate(context.Background(), Policy{Grace: runnerGrace})
-		fmt.Printf("terminated %s %d %d %v\n", outcome.Method, outcome.Elapsed.Milliseconds(), outcome.Leaked, err)
-		os.Exit(0)
-	}
+	outcome, err := tree.Terminate(context.Background(), Policy{Grace: runnerGrace})
+	fmt.Printf("terminated %s %d %d %v\n", outcome.Method, outcome.Elapsed.Milliseconds(), outcome.Leaked, err)
+	os.Exit(0)
 }
 
 const runnerGrace = 5 * time.Second
@@ -164,6 +171,11 @@ func TestWindowsStartRaceKillsDescendants(t *testing.T) {
 	if testing.Short() {
 		iterations = 20
 	}
+	// The child gets a head start the owner must not let it use: without the
+	// suspended start the descendant is spawned before the job owns the leader,
+	// escapes it, and survives (the descendant ignores CTRL_BREAK).
+	beforeAdopt = func() { time.Sleep(50 * time.Millisecond) }
+	t.Cleanup(func() { beforeAdopt = nil })
 	for i := 0; i < iterations; i++ {
 		killFirstActionTree(t, i)
 	}
@@ -278,7 +290,9 @@ func TestWindowsDetachedRunnerForcesWithinGrace(t *testing.T) {
 	if method != string(MethodForced) || leaked != 0 || errText != "<nil>" {
 		t.Fatalf("runner result: method=%s leaked=%d err=%s; want forced, 0, <nil>", method, leaked, errText)
 	}
-	if bound := runnerGrace + verifyBound; time.Duration(elapsedMS)*time.Millisecond > bound {
+	// Tighter than the spec's grace plus verify bound: it proves the 500 ms
+	// fallback (Q3), not a full grace wait, when no CTRL_BREAK can be sent.
+	if bound := unavailableGraceful + verifyBound; time.Duration(elapsedMS)*time.Millisecond > bound {
 		t.Fatalf("forced after %d ms, want within %v", elapsedMS, bound)
 	}
 	requireExited(t, "leader", leaderH, verifyBound)
@@ -317,11 +331,9 @@ func TestWindowsNestedJob(t *testing.T) {
 	if os.Getenv(inJobEnv) == "1" {
 		t.Skip("already the nested run")
 	}
-	args := []string{"-test.v", "-test.count=1",
+	// -test.short: nesting is what W7 needs, not 200 iterations.
+	args := []string{"-test.v", "-test.count=1", "-test.short",
 		"-test.run=^TestWindows(InsideJob|TerminateKillsTree|StartRaceKillsDescendants|TerminateAfterExitIsIdempotent|TerminateKillsDescendantOfExitedLeader)$"}
-	if testing.Short() {
-		args = append(args, "-test.short")
-	}
 	cmd := exec.Command(os.Args[0], args...)
 	cmd.Env = append(os.Environ(), inJobEnv+"=1")
 	out, err := cmd.CombinedOutput()
@@ -332,5 +344,22 @@ func TestWindowsNestedJob(t *testing.T) {
 		if !strings.Contains(string(out), "--- PASS: "+name) {
 			t.Errorf("nested run did not pass %s:\n%s", name, out)
 		}
+	}
+}
+
+// The kernel32 structs are laid out for 64-bit Windows only; a wrong size would
+// make SetInformationJobObject fail every Start.
+func TestWindowsStructSizes(t *testing.T) {
+	if unsafe.Sizeof(uintptr(0)) != 8 {
+		t.Skip("windows/386 is unsupported")
+	}
+	if got := unsafe.Sizeof(extendedLimit{}); got != 144 {
+		t.Errorf("extendedLimit = %d bytes, want 144", got)
+	}
+	if got := unsafe.Sizeof(basicAccounting{}); got != 48 {
+		t.Errorf("basicAccounting = %d bytes, want 48", got)
+	}
+	if got := unsafe.Sizeof(threadEntry{}); got != 28 {
+		t.Errorf("threadEntry = %d bytes, want 28", got)
 	}
 }

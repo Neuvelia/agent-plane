@@ -36,6 +36,7 @@ const (
 	jobLimitKillOnJobClose = 0x00002000 // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
 	jobInfoBasicAccounting = 1          // JobObjectBasicAccountingInformation
 	jobInfoExtendedLimit   = 9          // JobObjectExtendedLimitInformation
+	synchronize            = 0x00100000
 	processSetQuota        = 0x0100
 	processTerminate       = 0x0001
 	threadSuspendResume    = 0x0002
@@ -45,7 +46,8 @@ const (
 	forcedExitCode         = 0xF34A // never read back: classification uses our own record
 )
 
-// extendedLimit mirrors JOBOBJECT_EXTENDED_LIMIT_INFORMATION.
+// extendedLimit mirrors JOBOBJECT_EXTENDED_LIMIT_INFORMATION. The layout is
+// right for 64-bit Windows only (amd64, arm64); windows/386 is unsupported.
 type extendedLimit struct {
 	PerProcessUserTimeLimit int64
 	PerJobUserTimeLimit     int64
@@ -87,6 +89,11 @@ type threadEntry struct {
 }
 
 // call wraps a kernel32 call that reports failure with a zero result.
+// uintptrescapes keeps pointer arguments converted at the call site alive and
+// unmoved, as LazyProc.Call does; without it a stack copy would leave the
+// kernel with a dangling address.
+//
+//go:uintptrescapes
 func call(p *syscall.LazyProc, args ...uintptr) (uintptr, error) {
 	r, _, err := p.Call(args...)
 	if r == 0 {
@@ -151,8 +158,8 @@ func assignPID(job syscall.Handle, pid int) error {
 // os/exec exposes no primary-thread handle, so the threads of the new process
 // are found with a snapshot; a suspended process has exactly one.
 func resumePID(pid int) error {
-	snap, err := call(pCreateToolhelp32Snapshot, th32csSnapThread, 0)
-	if err != nil || syscall.Handle(snap) == syscall.InvalidHandle {
+	snap, _, err := pCreateToolhelp32Snapshot.Call(th32csSnapThread, 0)
+	if syscall.Handle(snap) == syscall.InvalidHandle {
 		return fmt.Errorf("CreateToolhelp32Snapshot: %w", err)
 	}
 	defer syscall.CloseHandle(syscall.Handle(snap))

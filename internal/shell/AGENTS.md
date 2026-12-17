@@ -50,8 +50,9 @@ runtime owns scheduling, accepted node values, loops and event emission.
   `FailureCanceled` when termination succeeded, `FailureShutdown` when the tree
   could not be emptied; `ExecutionError.ProcessTermination()` returns the
   outcome. `Executor.Policy` tunes the grace. A descendant that left the group
-  is out of scope; Windows terminates only the direct process until Job
-  Objects land. It does not sandbox filesystem access. `WaitDelay` bounds the
+  is out of scope. On Windows the tree is a Job Object: a descendant
+  that outlives its leader without a cancel is killed when the runner exits
+  (a deliberate difference; on Unix it survives the runner). It does not sandbox filesystem access. `WaitDelay` bounds the
   drain of inherited stdout/stderr pipes to one second. An otherwise
   successful child with pipes still open yields an output failure with partial
   evidence; a nonzero direct-child exit remains an exit failure. Preserve the

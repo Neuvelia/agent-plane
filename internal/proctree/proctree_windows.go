@@ -24,7 +24,14 @@ const pollInterval = 5 * time.Millisecond
 type owner struct {
 	jobMu sync.Mutex
 	job   syscall.Handle // zero once closed
+	// leader is a SYNCHRONIZE handle to the leader, so exit is observable before
+	// the leader is reaped; closed with the job.
+	leader syscall.Handle
 }
+
+// beforeAdopt is a test seam: it runs after cmd.Start and before the child is
+// owned. It is nil in production.
+var beforeAdopt func()
 
 // attach asks for a new process group, so CTRL_BREAK reaches only our tree, and
 // for a suspended start, so the child cannot spawn before it is in the job.
@@ -39,9 +46,11 @@ func (t *Tree) attach(cmd *exec.Cmd) error {
 // started runs with the child suspended. It creates the job, assigns the
 // child, then resumes it. Any failure kills the child and fails the start.
 func (t *Tree) started() error {
+	if beforeAdopt != nil {
+		beforeAdopt()
+	}
 	if err := t.adopt(); err != nil {
-		t.abort()
-		return fmt.Errorf("owning process tree: %w", err)
+		return fmt.Errorf("owning process tree: %w", errors.Join(err, t.abort()))
 	}
 	go func() { // owned: ends when the leader has been reaped
 		<-t.done
@@ -59,23 +68,41 @@ func (t *Tree) adopt() error {
 	if err := assignPID(job, t.cmd.Process.Pid); err != nil {
 		return err
 	}
+	leader, err := syscall.OpenProcess(synchronize, false, uint32(t.cmd.Process.Pid))
+	if err != nil {
+		return fmt.Errorf("OpenProcess: %w", err)
+	}
+	t.leader = leader
 	return resumePID(t.cmd.Process.Pid)
 }
 
 // abort kills a child that could not be owned and releases the job. The child
-// is suspended or in the job, so nothing it started can survive.
-func (t *Tree) abort() {
-	t.cmd.Process.Kill()
+// is suspended or in the job, so nothing it started can survive. It only waits
+// for the child after a successful kill, so a failed kill cannot hang Start.
+func (t *Tree) abort() error {
+	defer t.closeJob()
+	if err := t.cmd.Process.Kill(); err != nil {
+		return fmt.Errorf("killing unowned child: %w", err)
+	}
 	t.cmd.Wait()
-	t.closeJob()
+	return nil
 }
 
 func (t *Tree) closeJob() {
 	t.jobMu.Lock()
 	defer t.jobMu.Unlock()
+	t.releaseLocked()
+}
+
+// releaseLocked closes the job and leader handles; jobMu must be held.
+func (t *Tree) releaseLocked() {
 	if t.job != 0 {
 		syscall.CloseHandle(t.job)
 		t.job = 0
+	}
+	if t.leader != 0 {
+		syscall.CloseHandle(t.leader)
+		t.leader = 0
 	}
 }
 
@@ -103,8 +130,7 @@ func (t *Tree) closeJobIfEmpty() {
 		return
 	}
 	if n, err := activeProcesses(t.job); err == nil && n == 0 {
-		syscall.CloseHandle(t.job)
-		t.job = 0
+		t.releaseLocked()
 	}
 }
 
@@ -123,14 +149,24 @@ func (t *Tree) forceJob() error {
 // requestExit sends CTRL_BREAK to our own process group. It reports whether the
 // request could be sent: without a console (service, detached runner) it cannot,
 // and the caller falls back to a short wait before forcing. The group id is the
-// leader's pid, so nothing is sent once the leader has been reaped.
+// leader's pid, so nothing is sent once the leader has exited: if every
+// remaining member started its own group, no process owns that id and the
+// console could fall back to a wider audience, including the runner.
 func (t *Tree) requestExit() bool {
-	select {
-	case <-t.done:
+	if t.leaderExited() {
 		return false
-	default:
 	}
 	return requestBreak(t.cmd.Process.Pid) == nil
+}
+
+func (t *Tree) leaderExited() bool {
+	t.jobMu.Lock()
+	defer t.jobMu.Unlock()
+	if t.leader == 0 {
+		return true
+	}
+	ev, err := syscall.WaitForSingleObject(t.leader, 0)
+	return err != nil || ev != syscall.WAIT_TIMEOUT
 }
 
 // waitEmpty polls until the job is empty, limit passes, ctx ends or escalate

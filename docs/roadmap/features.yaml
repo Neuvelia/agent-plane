@@ -2772,7 +2772,7 @@ features:
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
-        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test goes red with the suspended start removed and a delay before the assignment."
+        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant)."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
         status: open
