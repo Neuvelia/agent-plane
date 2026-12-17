@@ -424,9 +424,11 @@ function summarize(event: ApEvent): EventSummary | null {
 }
 
 // reduceAll replays events over `from` with a single clone, so a replay is
-// linear in the event count. Same result as events.reduce(reduce, from); the
-// returned state shares nothing with `from`; events are only read.
+// linear in the event count. Same result as events.reduce(reduce, from),
+// including identity: `from` itself comes back when no event is newer (a stale
+// or empty batch), otherwise a state that shares nothing with `from`.
 export function reduceAll(events: ApEvent[], from: RunView = initialRun()): RunView {
+  if (!events.some((e) => e.sequence > from.lastSequence)) return from
   const state: RunView = structuredClone(from)
   for (const event of events) {
     if (event.sequence > state.lastSequence) apply(state, event)
