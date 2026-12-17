@@ -92,6 +92,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
 		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
+		WorkspaceCount:     countWorkspace,
 	}
 	if onServe != nil {
 		onServe(server)

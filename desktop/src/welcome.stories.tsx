@@ -28,6 +28,8 @@ const settled = async (root: HTMLElement, selector: string) => {
 }
 
 export const StepWelcome: S = story({ report: linux }, {}, 'welcome')
+// F2.5h: the optional name row of step 1, empty (above) and filled.
+export const StepWelcomeNameEntered: S = { ...story({ report: linux }, {}, 'welcome'), parameters: { profileName: 'Ada Lovelace', bridge: { runs: [], capabilities: { report: linux } } satisfies BridgeData } }
 export const StepAgents: S = story({ report: linux }, {}, 'agents')
 export const StepFirstGraph: S = story({ report: linux }, {}, 'graph')
 // The F2.12 notices: commands that need Linux or macOS, and each tool a template needs.

@@ -94,7 +94,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
       </p>
       {/* Keyed by step: a new step mounts fresh, so its entrance plays from the start. */}
       <div className="su-stage" key={name}>
-        {name === 'welcome' && <WelcomeStep headRef={stepHead} />}
+        {name === 'welcome' && <WelcomeStep headRef={stepHead} onNext={() => go(1)} />}
         {name === 'check' && (
           <div className="su-col" data-testid="setup-step-check">
             <StepHead n={2} title={t('setup.check.title')} headRef={stepHead} />
