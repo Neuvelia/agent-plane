@@ -92,6 +92,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
 	}
+	// Start is set after the literal because it captures server.RegisteredRepositories.
 	server.Start = starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters, registered: server.RegisteredRepositories})
 	if onServe != nil {
 		onServe(server)
@@ -193,6 +194,9 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		// and 4.4 (adapter registration and Detect) join it in this seam.
 		if err := refuseUnregisteredWorkspaces(ctx, def, config.registered); err != nil {
 			return err
+		}
+		if err := api.BeginRun(ctx); err != nil {
+			return err // the client left: create nothing
 		}
 		writer := runStore.NewWriter(graphBytes)
 		runCtx, stop := context.WithCancel(ctx)

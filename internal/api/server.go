@@ -37,6 +37,47 @@ type StartError struct {
 
 func (e *StartError) Error() string { return e.Message }
 
+// startGate decides once whether a start is abandoned by its client or has
+// begun. Whichever comes first wins, so a run that began is never cancelled by
+// the request that started it, and an abandoned start never begins.
+type startGate struct {
+	mu               sync.Mutex
+	begun, abandoned bool
+	cancel           context.CancelFunc
+}
+
+type startGateKey struct{}
+
+func (g *startGate) abandon() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.begun {
+		g.abandoned = true
+		g.cancel()
+	}
+}
+
+func (g *startGate) begin() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.abandoned {
+		return context.Canceled
+	}
+	g.begun = true
+	return nil
+}
+
+// BeginRun marks the start as begun: a StartFunc calls it right before it
+// creates the run. It returns context.Canceled when the client already left,
+// in which case the StartFunc must create nothing. A context that did not come
+// from POST /runs has no gate and always begins.
+func BeginRun(ctx context.Context) error {
+	if g, ok := ctx.Value(startGateKey{}).(*startGate); ok {
+		return g.begin()
+	}
+	return nil
+}
+
 // StorageError wraps a failure to persist a run's events. Only this kind of
 // error marks a started run as "could not be stored"; any other failure after a
 // run began is an ordinary internal error.
@@ -294,11 +335,14 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	// A client that leaves before the run began abandons the start: the checks
 	// the StartFunc still runs see a cancelled context and no run is created.
-	// Once the run began it outlives the request.
-	startCtx, abandon := context.WithCancel(s.baseCtx)
+	// The StartFunc calls BeginRun right before it creates the run; from then
+	// on the run outlives the request, and the latch decides that exactly once.
+	baseCtx, release := context.WithCancel(s.baseCtx)
+	gate := &startGate{cancel: release}
+	startCtx := context.WithValue(baseCtx, startGateKey{}, gate)
 	go func() {
 		defer s.active.Done()
-		defer abandon()
+		defer release()
 		err := s.Start(startCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
@@ -334,11 +378,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, "internal", "run ended without events")
 	case <-r.Context().Done():
-		select {
-		case <-slot.Started:
-		default:
-			abandon()
-		}
+		gate.abandon()
 	}
 }
 

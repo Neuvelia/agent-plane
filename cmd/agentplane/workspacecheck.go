@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 
 	"agentplane/internal/api"
 	"agentplane/internal/domain/graph"
@@ -59,7 +60,17 @@ func refuseUnregisteredWorkspaces(ctx context.Context, def *graph.Definition, he
 // refusal of the folder (missing, not a Git root, no commit) means it is not
 // registered; only a cancelled context is returned as an error.
 func workspaceRegistered(ctx context.Context, workspace string, roots map[string]struct{}) (bool, error) {
-	if len(roots) == 0 {
+	if len(roots) == 0 || !filepath.IsAbs(workspace) {
+		return false, ctx.Err()
+	}
+	// CanonicalWorkspace returns the symlink-resolved path on success, so a
+	// folder whose resolved path is no registered root can never match: no Git
+	// runs in an unregistered folder.
+	resolved, err := filepath.EvalSymlinks(workspace)
+	if err != nil {
+		return false, ctx.Err()
+	}
+	if _, ok := roots[resolved]; !ok {
 		return false, ctx.Err()
 	}
 	root, err := gitstate.CanonicalWorkspace(ctx, workspace)

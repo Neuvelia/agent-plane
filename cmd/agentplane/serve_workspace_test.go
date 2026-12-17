@@ -56,10 +56,16 @@ func wsRepo(t *testing.T, name string) string {
 // given order, plus a shell node when withShell is set.
 func agentGraph(t *testing.T, withShell bool, pairs ...string) string {
 	t.Helper()
+	return agentGraphWith(t, withShell, "", pairs...)
+}
+
+// agentGraphWith adds extra (already indented config lines) to every Agent node.
+func agentGraphWith(t *testing.T, withShell bool, extra string, pairs ...string) string {
+	t.Helper()
 	var doc strings.Builder
 	doc.WriteString("schema_version: 0\nid: ws-check\ninputs: {}\nnodes:\n")
 	for i := 0; i+1 < len(pairs); i += 2 {
-		doc.WriteString("  " + pairs[i] + ":\n    type: agent\n    config:\n      adapter: codex\n      workspace: " + quote(pairs[i+1]) + "\n      task: edit\n    outputs:\n      summary: {type: string}\n")
+		doc.WriteString("  " + pairs[i] + ":\n    type: agent\n    config:\n      adapter: codex\n      workspace: " + quote(pairs[i+1]) + "\n      task: edit\n" + extra + "    outputs:\n      summary: {type: string}\n")
 	}
 	if withShell {
 		doc.WriteString("  sh:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [x]\n    outputs:\n      stdout: {type: string}\n")
@@ -72,11 +78,15 @@ func agentGraph(t *testing.T, withShell bool, pairs ...string) string {
 	return path
 }
 
-func (s *servedAPI) register(t *testing.T, path string) {
+// register holds path and returns its grant id.
+func (s *servedAPI) register(t *testing.T, path string) string {
 	t.Helper()
-	if code, body := s.call(t, "POST", "/repositories/grants", `{"path":`+quote(path)+`}`); code != http.StatusOK {
+	code, body := s.call(t, "POST", "/repositories/grants", `{"path":`+quote(path)+`}`)
+	var reply struct{ Grant string }
+	if err := json.Unmarshal([]byte(body), &reply); code != http.StatusOK || err != nil {
 		t.Fatalf("register %d %s", code, body)
 	}
+	return reply.Grant
 }
 
 type refusal struct {
@@ -159,15 +169,37 @@ func TestServeAdmitsAWorkspaceGivenThroughASymlink(t *testing.T) {
 
 // roadmap: F2.14-AC9
 func TestServeRefusesAHandMadeLinkedWorktreeUnlessItIsRegistered(t *testing.T) {
+	isolated := "      isolation: worktree\n      allowed_paths: [\"./\"]\n"
+	for name, extra := range map[string]string{"shared": "", "isolated": isolated} {
+		t.Run(name, func(t *testing.T) {
+			repo := wsRepo(t, "repo")
+			linked := filepath.Join(filepath.Dir(repo), pathMarker+"-linked")
+			wsGit(t, repo, "worktree", "add", "-q", "-b", "side", linked)
+			s := startServe(t, "--worktree-root", filepath.Join(t.TempDir(), "wt"))
+			s.register(t, repo)
+			requireRefused(t, s, agentGraphWith(t, false, extra, "a", linked), "a")
+			s.register(t, linked)
+			if code, r, body := s.start(t, agentGraphWith(t, false, extra, "a", linked)); r.Error.Code == "workspace_not_registered" {
+				t.Fatalf("registered linked worktree refused: %d %s", code, body)
+			}
+		})
+	}
+}
+
+// roadmap: F2.14-AC9
+func TestServeRefusesARevokedWorkspace(t *testing.T) {
 	repo := wsRepo(t, "repo")
-	linked := filepath.Join(filepath.Dir(repo), pathMarker+"-linked")
-	wsGit(t, repo, "worktree", "add", "-q", "-b", "side", linked)
 	s := startServe(t)
-	s.register(t, repo)
-	requireRefused(t, s, agentGraph(t, false, "a", linked), "a")
-	s.register(t, linked)
-	if code, r, body := s.start(t, agentGraph(t, false, "a", linked)); r.Error.Code == "workspace_not_registered" {
-		t.Fatalf("registered linked worktree refused: %d %s", code, body)
+	grant := s.register(t, repo)
+	if _, r, body := s.start(t, agentGraph(t, false, "a", repo)); r.Error.Code == "workspace_not_registered" {
+		t.Fatalf("registered workspace refused: %s", body)
+	}
+	if code, body := s.call(t, "DELETE", "/repositories/grants/"+grant, ""); code != http.StatusNoContent {
+		t.Fatalf("revoke %d %s", code, body)
+	}
+	code, r, body := s.start(t, agentGraph(t, false, "a", repo))
+	if code != http.StatusUnprocessableEntity || r.Error.Code != "workspace_not_registered" || strings.Contains(body, pathMarker) {
+		t.Fatalf("revoked workspace: %d %s", code, body)
 	}
 }
 

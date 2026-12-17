@@ -3038,6 +3038,7 @@ features:
           - "cmd/agentplane/serve_workspace_test.go::TestServeListsOnlyTheUnregisteredAgentNodes"
           - "cmd/agentplane/serve_workspace_test.go::TestServeAdmitsAWorkspaceGivenThroughASymlink"
           - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAHandMadeLinkedWorktreeUnlessItIsRegistered"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesARevokedWorkspace"
           - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAnInvalidWorkspaceWithoutNamingIt"
           - "cmd/agentplane/serve_workspace_test.go::TestServeShellOnlyGraphIgnoresTheRepositorySet"
           - "cmd/agentplane/serve_workspace_test.go::TestStarterRefusesWithoutACreatedRunWhenTheContextIsCancelled"
@@ -3045,6 +3046,7 @@ features:
           - "internal/api/start_refusal_test.go::TestStartRefusalCarriesItsCodeAndNodeIDsAndNothingElse"
           - "internal/api/start_refusal_test.go::TestRequestCancelledBeforeTheRunBeganCancelsTheStartContext"
           - "internal/api/start_refusal_test.go::TestRegisteredRepositoriesIsASnapshotOfTheSet"
+          - "internal/api/start_refusal_test.go::TestBeginRunAndAbandonDecideOnce"
         note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set; stays open until the New run vitest half (desktop slice) lands."
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."

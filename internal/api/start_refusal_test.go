@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -68,7 +69,7 @@ func TestRequestCancelledBeforeTheRunBeganCancelsTheStartContext(t *testing.T) {
 	<-entered
 	cancel()
 	<-done
-	if err := <-cancelled; err != context.Canceled {
+	if err := <-cancelled; !errors.Is(err, context.Canceled) {
 		t.Fatalf("start context error %v", err)
 	}
 }
@@ -84,5 +85,29 @@ func TestRegisteredRepositoriesIsASnapshotOfTheSet(t *testing.T) {
 	delete(s.repos.roots, "/r")
 	if _, ok := snapshot["/r"]; !ok || len(s.RegisteredRepositories()) != 0 {
 		t.Fatalf("snapshot %v", snapshot)
+	}
+}
+
+// roadmap: F2.14-AC9
+func TestBeginRunAndAbandonDecideOnce(t *testing.T) {
+	if err := BeginRun(context.Background()); err != nil {
+		t.Fatalf("a context without a gate must begin: %v", err)
+	}
+	for _, abandonFirst := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(context.Background())
+		g := &startGate{cancel: cancel}
+		gated := context.WithValue(ctx, startGateKey{}, g)
+		var err error
+		if abandonFirst {
+			g.abandon()
+			err = BeginRun(gated)
+		} else {
+			err = BeginRun(gated)
+			g.abandon()
+		}
+		if abandonFirst != errors.Is(err, context.Canceled) || abandonFirst != (ctx.Err() != nil) {
+			t.Fatalf("abandonFirst=%v: begin error %v, context error %v", abandonFirst, err, ctx.Err())
+		}
+		cancel()
 	}
 }
