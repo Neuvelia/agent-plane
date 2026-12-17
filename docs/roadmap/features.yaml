@@ -3,7 +3,16 @@
 # Schema: docs/roadmap/README.md. Acceptance criteria are copied 1:1 from
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
-needs_decision: []
+needs_decision:
+  - id: F3.5-Q1
+    feature: F3.5
+    text: "Artifact write failure (disk full, permission): continue the node with a stderr warning and no artifact_recorded event (proposed), or fail the node? Continuing risks a silently absent log in the trace; failing breaks a node whose own result was fine."
+  - id: F3.5-Q2
+    feature: F3.5
+    text: "Is there a `runs artifact RUN_ID ARTIFACT_ID` CLI command that prints the content, or is `runs show` metadata plus the loopback route enough for v1? Proposed: metadata only in v1."
+  - id: F3.5-Q3
+    feature: F3.5
+    text: "May a declared stdout/stderr Shell port over 1 MiB be satisfied by an artifact reference instead of failing (ADR-0045 says this requires the artifact store)? Proposed: no in v1, ADR-0045 unchanged; it would need a reference value type on edges."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -937,6 +946,7 @@ features:
     priority: P0
     status: not_started
     owner_package: local-store
+    spec: docs/features/F3.5-artifact-store-local.md
     depends_on: ["F1.2", "F3.2"]
     acceptance:
       - id: F3.5-AC1
@@ -949,9 +959,9 @@ features:
         evidence: []
     out_of_scope:
       - "Cloud object storage dopiero F4.10."
-    decisions: []
+    decisions: ["ADR-0074"]
     divergences: []
-    tasks: []
+    tasks: [200]
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap
