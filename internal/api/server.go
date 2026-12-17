@@ -67,8 +67,20 @@ type Server struct {
 	// Capabilities serves the read-only capability report (ADR-0025); nil
 	// answers 503.
 	Capabilities *capability.Service
+	// ValidateRepository canonicalises and checks a Git working-tree root for
+	// POST /repositories/grants (ADR-0063); nil answers 503. The composition
+	// root injects gitstate.CanonicalWorkspace so delivery imports no adapter.
+	ValidateRepository RepositoryValidator
+	// DrainBound is how long Serve waits for cancelled runs to record their
+	// terminal event once shutdown begins. Zero means defaultDrainBound.
+	DrainBound time.Duration
+	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
+	// for a granted validation (ADR-0073), built by the composition root over
+	// internal/gitstate. Nil omits workspace_state.
+	WorkspaceCount WorkspaceCountFunc
 
-	docs     docState // graph document grants (ADR-0021)
+	docs     docState  // graph document grants (ADR-0021)
+	repos    repoState // repository grants (ADR-0063)
 	baseCtx  context.Context
 	addr     string
 	active   sync.WaitGroup // runs started through the API and not yet returned
@@ -93,6 +105,17 @@ func NewToken() (string, error) {
 // way to choose another address (ADR-0019).
 func Listen() (net.Listener, error) { return net.Listen("tcp4", "127.0.0.1:0") }
 
+// defaultDrainBound is the shutdown wait for cancelled runs when DrainBound is
+// unset.
+const defaultDrainBound = 5 * time.Second
+
+func (s *Server) drainBound() time.Duration {
+	if s.DrainBound <= 0 {
+		return defaultDrainBound
+	}
+	return s.DrainBound
+}
+
 // Serve blocks until ctx ends, then shuts down and returns. Runs started
 // through the API are cancelled with ctx.
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
@@ -116,7 +139,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		go func() { s.active.Wait(); close(drained) }()
 		select {
 		case <-drained:
-		case <-time.After(5 * time.Second):
+		case <-time.After(s.drainBound()):
 		}
 		return nil
 	case err := <-errc:
@@ -139,6 +162,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /graphs/validate", s.validate)
 	mux.HandleFunc("POST /graphs/grants", s.grants)
 	mux.HandleFunc("DELETE /graphs/grants/{id}", s.revokeGrant)
+	mux.HandleFunc("POST /repositories/grants", s.registerRepository)
+	mux.HandleFunc("DELETE /repositories/grants/{grant}", s.revokeRepository)
 	mux.HandleFunc("POST /graphs/open", s.openDoc)
 	mux.HandleFunc("POST /graphs/stat", s.statDoc)
 	mux.HandleFunc("POST /graphs/edit", s.editDoc)
@@ -427,7 +452,9 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	out["diagnostics"] = withLines(text, diags)
 	out["definition"] = toDefinitionDTO(def)
 	out["node_types"] = s.nodeTypesFor(def, false)
-	out["node_info"] = s.nodeInfo(text, def)
+	info := s.nodeInfo(text, def)
+	s.addWorkspaceStates(r.Context(), info, def, body.Grant)
+	out["node_info"] = info
 	out["status"] = "valid"
 	for _, d := range diags {
 		if d.Severity == graph.SeverityError {
