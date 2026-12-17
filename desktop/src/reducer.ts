@@ -220,7 +220,12 @@ function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undef
 // replay-then-follow (and reconnects) idempotent.
 export function reduce(previous: RunView, event: ApEvent): RunView {
   if (event.sequence <= previous.lastSequence) return previous
-  const state: RunView = structuredClone(previous)
+  return apply(structuredClone(previous), event)
+}
+
+// apply folds one event into `state` in place and returns it. Callers own
+// `state` (a fresh clone); only reduce and reduceAll call it.
+function apply(state: RunView, event: ApEvent): RunView {
   state.lastSequence = event.sequence
   state.eventCount += 1
   state.runId = event.run_id
@@ -418,8 +423,15 @@ function summarize(event: ApEvent): EventSummary | null {
   return row
 }
 
+// reduceAll replays events over `from` with a single clone, so a replay is
+// linear in the event count. Same result as events.reduce(reduce, from); the
+// returned state shares nothing with `from`; events are only read.
 export function reduceAll(events: ApEvent[], from: RunView = initialRun()): RunView {
-  return events.reduce(reduce, from)
+  const state: RunView = structuredClone(from)
+  for (const event of events) {
+    if (event.sequence > state.lastSequence) apply(state, event)
+  }
+  return state
 }
 
 // nodeView is how the UI reads a node: a node that no event has mentioned yet
