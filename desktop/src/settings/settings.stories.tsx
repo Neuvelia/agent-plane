@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
-import { allAvailable, codexFoundOnPath, codexUnsupportedVersion, detectionError, linux } from '../storybook/capabilityFixtures'
+import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
 
 // F2.5f Settings. Preferences come from the in-memory bridge; the capability
@@ -68,6 +68,8 @@ export const RecordingDetailsOpen: S = story({}, async ({ canvasElement }: Ctx) 
   ;(await until<HTMLElement>(canvasElement, '.st-more summary')).click()
   await until(canvasElement, '.st-more[open]')
 })
+/** The engine reports its max concurrency: Execution shows it (read only). */
+export const ExecutionEngineConcurrency: S = story({ capabilities: { report: withMaxConcurrency } }, open('execution', '[data-testid="settings-concurrency"]'))
 export const JumpToEngine: S = story({}, open('engine', '[data-testid="settings-nav-engine"][aria-current="true"]'))
 export const EngineChecking: S = story({ capabilities: { getHangs: true } })
 export const EngineDisconnected: S = story({ unreachable: true })
@@ -75,6 +77,8 @@ const agent = (id: string) => `[data-testid="agent-${id}"]`
 export const AgentsCodexAvailable: S = story({ capabilities: { report: allAvailable } }, open('agents', agent('codex')))
 export const AgentsCodexNotConfigured: S = story({}, open('agents', agent('codex')))
 export const AgentsCodexFoundOnPath: S = story({ capabilities: { report: codexFoundOnPath } }, open('agents', agent('codex')))
+// #220 D1: the missing adapter (Codex) is a warning pill, the missing agent CLI (Claude Code) a neutral one.
+export const AgentsCodexMissing: S = story({ capabilities: { report: codexMissing } }, open('agents', agent('codex')))
 export const AgentsCodexUnsupportedVersion: S = story({ capabilities: { report: codexUnsupportedVersion } }, open('agents', agent('codex')))
 export const AgentsDetectionError: S = story({ capabilities: { report: detectionError } }, open('agents', agent('codex')))
 export const AgentsRechecking: S = story({ capabilities: { report: allAvailable, checkHangs: true } }, async (ctx: Ctx) => {
