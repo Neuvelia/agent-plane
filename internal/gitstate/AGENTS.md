@@ -84,6 +84,7 @@ requires one.
 
 ## Choose regression tests
 
+- `CanonicalWorkspace` refusals (except a non-absolute path) are `*WorkspaceError` with a `WorkspaceKind` compared via `errors.As`, never by message: `workspace_kind_test.go`.
 - Workspace/HEAD failures, tracked/staged/untracked/ignored/deleted changes,
   dirty baselines, rename ordering and unsafe paths: `snapshot_test.go`.
 - Whole-tree termination on timeout and cancellation: `run_tree_test.go`.
