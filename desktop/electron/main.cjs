@@ -24,7 +24,7 @@ const streams = new Map() // subId -> { controller, sender }
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
-let session = { recording: false, missing: [] }
+let session = { recording: false, diffs: false, missing: [] }
 
 function startSidecar() {
   return new Promise((resolve, reject) => {
@@ -33,7 +33,7 @@ function startSidecar() {
       return
     }
     const flags = serveFlags(recordingSettings.load(), process.env)
-    session = { recording: flags.recording, missing: flags.missing }
+    session = { recording: flags.recording, diffs: flags.diffs, missing: flags.missing }
     // --codex-bin only for an absolute AGENTPLANE_CODEX_BIN, used by capability
     // detection alone (F2.11); the value is never logged.
     const child = spawn(binary, ['serve', '--store-dir', storeDir, ...flags.args, ...codexBinFlags(process.env)], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -152,7 +152,7 @@ ipcMain.handle('ap:touchRecent', (_e, grant) => graphs.touchRecent(grant))
 ipcMain.handle('ap:closeGraph', (_e, grant) => graphs.closeGraph(grant))
 // The renderer reads and changes only the preference; it learns whether this
 // session records and which configured names are unset, never their values.
-const recordingView = (settings) => ({ ...settings, active: session.recording, missing: [...session.missing] })
+const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, missing: [...session.missing] })
 ipcMain.handle('ap:recordingSettings', () => recordingView(recordingSettings.load()))
 ipcMain.handle('ap:setRecordingSettings', (_e, input) => {
   const result = recordingSettings.save(input)
