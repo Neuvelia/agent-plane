@@ -62,6 +62,20 @@ func (s *Server) repositoryHeld(root string) bool {
 	return ok
 }
 
+// RegisteredRepositories returns a copy of the registered canonical roots, so
+// the composition root can enforce the set (ADR-0060 decision 4.2) with one
+// read per run start. The copy keeps a later revoke from changing a decision
+// already taken.
+func (s *Server) RegisteredRepositories() map[string]struct{} {
+	s.repos.mu.Lock()
+	defer s.repos.mu.Unlock()
+	roots := make(map[string]struct{}, len(s.repos.roots))
+	for root := range s.repos.roots {
+		roots[root] = struct{}{}
+	}
+	return roots
+}
+
 // registerRepository validates a Git working-tree root and holds it. The
 // desktop's main process calls it; the renderer cannot reach it (ADR-0063).
 // Responses carry the canonical root only on success, never in a refusal.

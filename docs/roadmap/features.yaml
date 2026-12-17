@@ -2990,7 +2990,7 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: ui
     spec: docs/features/F2.14-agent-nodes-in-desktop.md
     depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
@@ -3032,7 +3032,20 @@ features:
       - id: F2.14-AC9
         text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAnAgentWorkspaceTheSidecarDoesNotHold"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeAdmitsARegisteredAgentWorkspace"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeListsOnlyTheUnregisteredAgentNodes"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeAdmitsAWorkspaceGivenThroughASymlink"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAHandMadeLinkedWorktreeUnlessItIsRegistered"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAnInvalidWorkspaceWithoutNamingIt"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeShellOnlyGraphIgnoresTheRepositorySet"
+          - "cmd/agentplane/serve_workspace_test.go::TestStarterRefusesWithoutACreatedRunWhenTheContextIsCancelled"
+          - "cmd/agentplane/serve_workspace_test.go::TestRefuseUnregisteredWorkspacesNeedsNoSetForANonAgentGraph"
+          - "internal/api/start_refusal_test.go::TestStartRefusalCarriesItsCodeAndNodeIDsAndNothingElse"
+          - "internal/api/start_refusal_test.go::TestRequestCancelledBeforeTheRunBeganCancelsTheStartContext"
+          - "internal/api/start_refusal_test.go::TestRegisteredRepositoriesIsASnapshotOfTheSet"
+        note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set; stays open until the New run vitest half (desktop slice) lands."
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."

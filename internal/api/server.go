@@ -26,8 +26,12 @@ import (
 
 // StartError carries a client-facing reason for a run that could not start.
 type StartError struct {
-	Status      int
-	Message     string
+	Status  int
+	Message string
+	// Code replaces the generic "cannot_start" reason code when set, and Nodes
+	// names the graph nodes a refusal is about. Neither may carry a path.
+	Code        string
+	Nodes       []string
 	Diagnostics []graph.Diagnostic
 }
 
@@ -180,6 +184,8 @@ type errorBody struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Diagnostics []graph.Diagnostic `json:"diagnostics,omitempty"`
+	// Nodes lists the ids of the graph nodes a refused start is about.
+	Nodes []string `json:"nodes,omitempty"`
 	// Detail carries the structured editing error; CurrentHash the hash a stale
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
@@ -286,9 +292,14 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	}
 	s.active.Add(1)
 	s.mu.Unlock()
+	// A client that leaves before the run began abandons the start: the checks
+	// the StartFunc still runs see a cancelled context and no run is created.
+	// Once the run began it outlives the request.
+	startCtx, abandon := context.WithCancel(s.baseCtx)
 	go func() {
 		defer s.active.Done()
-		err := s.Start(s.baseCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
+		defer abandon()
+		err := s.Start(startCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged
@@ -309,6 +320,10 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &se) {
 			var b errorBody
 			b.Error.Code, b.Error.Message = "cannot_start", se.Message
+			if se.Code != "" {
+				b.Error.Code = se.Code
+			}
+			b.Nodes = se.Nodes
 			b.Diagnostics = se.Diagnostics
 			writeJSON(w, se.Status, b)
 			return
@@ -319,6 +334,11 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, "internal", "run ended without events")
 	case <-r.Context().Done():
+		select {
+		case <-slot.Started:
+		default:
+			abandon()
+		}
 	}
 }
 
