@@ -23,7 +23,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Event-derived run insight | `insight.ts` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
 | Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and language | `ui/`, `design/`, `i18n/` |
-| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; capability report via `settings/useEngineReport.ts`, also used by Welcome) |
+| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, is also shown read only in New run) |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
 | Local profile name (F2.5h): the `agentplane.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |

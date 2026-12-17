@@ -2695,12 +2695,18 @@ features:
           - "internal/capability/capability_test.go::F2.5e-AC2"
           - "internal/api/capabilities_test.go::F2.5e-AC2"
           - "cmd/agentplane/serve_capabilities_test.go::F2.5e-AC2"
+      - id: F2.5e-AC3
+        text: "New run shows the engine's max concurrency default from the capability report in the disabled stepper, '—' when the report is missing, failed or its engine.max_concurrency is absent or not two positive integers with default <= limit; Settings > Execution shows the same default and keeps the serve default when unknown (ADR-0064, read only)."
+        status: met
+        evidence:
+          - "desktop/test/new-run.test.tsx::F2.5e-AC3"
+          - "desktop/test/settings.test.tsx::F2.5e-AC3"
     out_of_scope:
-      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and the desktop stepper remain out of scope here; Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the POST /runs field (event schema 18) and the desktop stepper are later slices. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
