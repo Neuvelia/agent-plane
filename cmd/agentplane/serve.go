@@ -19,6 +19,7 @@ import (
 	"agentplane/internal/capability"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/gitstate"
 	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/store"
@@ -102,6 +103,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Start:              starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
 		DrainBound:         term.drainBound(),
 		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(bins, adapters, *concurrency).Detect},
+		ValidateRepository: gitstate.CanonicalWorkspace,
 		WorkspaceCount:     countWorkspace,
 	}
 	if onServe != nil {

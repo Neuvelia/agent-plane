@@ -67,6 +67,10 @@ type Server struct {
 	// Capabilities serves the read-only capability report (ADR-0025); nil
 	// answers 503.
 	Capabilities *capability.Service
+	// ValidateRepository canonicalises and checks a Git working-tree root for
+	// POST /repositories/grants (ADR-0063); nil answers 503. The composition
+	// root injects gitstate.CanonicalWorkspace so delivery imports no adapter.
+	ValidateRepository RepositoryValidator
 	// DrainBound is how long Serve waits for cancelled runs to record their
 	// terminal event once shutdown begins. Zero means defaultDrainBound.
 	DrainBound time.Duration
@@ -75,7 +79,8 @@ type Server struct {
 	// internal/gitstate. Nil omits workspace_state.
 	WorkspaceCount WorkspaceCountFunc
 
-	docs     docState // graph document grants (ADR-0021)
+	docs     docState  // graph document grants (ADR-0021)
+	repos    repoState // repository grants (ADR-0063)
 	baseCtx  context.Context
 	addr     string
 	active   sync.WaitGroup // runs started through the API and not yet returned
@@ -157,6 +162,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /graphs/validate", s.validate)
 	mux.HandleFunc("POST /graphs/grants", s.grants)
 	mux.HandleFunc("DELETE /graphs/grants/{id}", s.revokeGrant)
+	mux.HandleFunc("POST /repositories/grants", s.registerRepository)
+	mux.HandleFunc("DELETE /repositories/grants/{grant}", s.revokeRepository)
 	mux.HandleFunc("POST /graphs/open", s.openDoc)
 	mux.HandleFunc("POST /graphs/stat", s.statDoc)
 	mux.HandleFunc("POST /graphs/edit", s.editDoc)
