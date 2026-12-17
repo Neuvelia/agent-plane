@@ -90,6 +90,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		NodeTypes:          nodeCatalogue(),
 		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
 		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
+		WorkspaceCount:     countWorkspace,
 	}
 	if onServe != nil {
 		onServe(server)
