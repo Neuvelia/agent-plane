@@ -42,6 +42,7 @@ import (
 // (see TestNoRouteAcceptsACommand).
 var routeInventory = []string{
 	"DELETE /graphs/grants/{id}",
+	"DELETE /repositories/grants/{grant}",
 	"GET /approvals",
 	"GET /capabilities",
 	"GET /runs",
@@ -53,6 +54,7 @@ var routeInventory = []string{
 	"POST /graphs/open",
 	"POST /graphs/stat",
 	"POST /graphs/validate",
+	"POST /repositories/grants",
 	"POST /runs",
 	"POST /runs/{id}/decisions/{nodeRun}",
 	"PUT /graphs/save",
@@ -69,6 +71,7 @@ var requestBodyTypes = []reflect.Type{
 	reflect.TypeOf(openBody{}),
 	reflect.TypeOf(editBody{}),
 	reflect.TypeOf(saveBody{}),
+	reflect.TypeOf(repositoryBody{}),
 }
 
 // forbiddenFields are JSON field names that would carry something to execute.
