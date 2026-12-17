@@ -21,7 +21,7 @@ explicit-list only (ADR-0029, ADR-0058); the loopback API is token- and Host-che
 
 Owner decisions for #200: D1 = A (opt-in per run), D2 = A (pruned with the run),
 D3 = A (write the spec now), D4 (a write failure continues the node and is recorded in the trace as
-`failure: write_failed`), D5 (no `runs artifact` command in v1; F3.7), D6 (declared Shell ports are not
+`failure: write_failed`), D5 (no `runs artifact` command in v1; deferred to F3.7b, introduced by the F3.7 spec), D6 (declared Shell ports are not
 satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner on 2026-12-17.
 
 ## Decision
