@@ -56,7 +56,7 @@ func TestExecuteCancellationKillsGrandchildOnWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenProcess(%d): %v", pid, err)
 	}
-	defer syscall.CloseHandle(grandchild)
+	defer func() { _ = syscall.CloseHandle(grandchild) }()
 	cancel()
 	select {
 	case err := <-done:

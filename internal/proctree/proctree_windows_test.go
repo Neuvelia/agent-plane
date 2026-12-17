@@ -26,7 +26,7 @@ func alive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	defer syscall.CloseHandle(h)
+	defer closeHandle(h)
 	var code uint32
 	if err := syscall.GetExitCodeProcess(h, &code); err != nil {
 		return false
@@ -135,11 +135,17 @@ const runnerGrace = 5 * time.Second
 // never be mistaken for the original (the check is by handle, not by name).
 func processHandle(t *testing.T, pid int) syscall.Handle {
 	t.Helper()
-	h, err := syscall.OpenProcess(synchronize|processQueryLimited, false, uint32(pid))
+	h, err := syscall.OpenProcess(synchronize|processQueryLimited|processTerminate, false, uint32(pid))
 	if err != nil {
 		t.Fatalf("OpenProcess(%d): %v", pid, err)
 	}
-	t.Cleanup(func() { syscall.CloseHandle(h) })
+	t.Cleanup(func() {
+		// A failing run must not leave a survivor (a deaf descendant) behind.
+		if ev, _ := syscall.WaitForSingleObject(h, 0); ev == syscall.WAIT_TIMEOUT {
+			_ = syscall.TerminateProcess(h, 1)
+		}
+		closeHandle(h)
+	})
 	return h
 }
 

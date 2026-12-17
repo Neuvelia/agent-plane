@@ -35,7 +35,7 @@ var beforeAdopt func()
 
 // attach asks for a new process group, so CTRL_BREAK reaches only our tree, and
 // for a suspended start, so the child cannot spawn before it is in the job.
-func (t *Tree) attach(cmd *exec.Cmd) error {
+func (*Tree) attach(cmd *exec.Cmd) error {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
@@ -84,7 +84,7 @@ func (t *Tree) abort() error {
 	if err := t.cmd.Process.Kill(); err != nil {
 		return fmt.Errorf("killing unowned child: %w", err)
 	}
-	t.cmd.Wait()
+	_ = t.cmd.Wait() // the child was killed; its exit status is not the error
 	return nil
 }
 
@@ -97,11 +97,11 @@ func (t *Tree) closeJob() {
 // releaseLocked closes the job and leader handles; jobMu must be held.
 func (t *Tree) releaseLocked() {
 	if t.job != 0 {
-		syscall.CloseHandle(t.job)
+		closeHandle(t.job)
 		t.job = 0
 	}
 	if t.leader != 0 {
-		syscall.CloseHandle(t.leader)
+		closeHandle(t.leader)
 		t.leader = 0
 	}
 }

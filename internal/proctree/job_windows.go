@@ -114,7 +114,7 @@ func newKillOnCloseJob() (syscall.Handle, error) {
 	info := extendedLimit{LimitFlags: jobLimitKillOnJobClose}
 	if _, err := call(pSetInformationJobObject, h, jobInfoExtendedLimit,
 		uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info)); err != nil {
-		syscall.CloseHandle(job)
+		closeHandle(job)
 		return 0, err
 	}
 	return job, nil
@@ -149,7 +149,7 @@ func assignPID(job syscall.Handle, pid int) error {
 	if err != nil {
 		return fmt.Errorf("OpenProcess: %w", err)
 	}
-	defer syscall.CloseHandle(proc)
+	defer closeHandle(proc)
 	_, err = call(pAssignProcessToJobObject, uintptr(job), uintptr(proc))
 	return err
 }
@@ -162,7 +162,7 @@ func resumePID(pid int) error {
 	if syscall.Handle(snap) == syscall.InvalidHandle {
 		return fmt.Errorf("CreateToolhelp32Snapshot: %w", err)
 	}
-	defer syscall.CloseHandle(syscall.Handle(snap))
+	defer closeHandle(syscall.Handle(snap))
 	entry := threadEntry{Size: uint32(unsafe.Sizeof(threadEntry{}))}
 	resumed := 0
 	next := pThread32First
@@ -190,9 +190,12 @@ func resumeThread(id uint32) error {
 	if err != nil {
 		return err
 	}
-	defer syscall.CloseHandle(syscall.Handle(h))
+	defer closeHandle(syscall.Handle(h))
 	if n, _, err := pResumeThread.Call(h); n == resumeFailed {
 		return fmt.Errorf("ResumeThread: %w", err)
 	}
 	return nil
 }
+
+// closeHandle releases a handle we own; a failure leaves nothing to recover.
+func closeHandle(h syscall.Handle) { _ = syscall.CloseHandle(h) }
