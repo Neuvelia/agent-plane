@@ -205,9 +205,15 @@ func (v *definitionValidator) validateGraphInputBindings() {
 
 		toPort, targetValid := v.resolveNodeInputForBinding(to, toValid, bindingIndex, toPath)
 		if sourceValid && targetValid && supportedValueType(input.Type) && supportedValueType(toPort.Type) {
-			if input.Type != toPort.Type {
+			selectPath := fmt.Sprintf("graph_input_bindings[%d].select", bindingIndex)
+			switch {
+			case binding.Select != "":
+				if v.validateSelect(selectedBinding{pointer: binding.Select, path: selectPath, location: bindingLocation(bindingIndex, selectPath), fromType: input.Type, toType: toPort.Type}) {
+					v.addProvider(to.nodeID, to.portID, bindingLocation(bindingIndex, toPath))
+				}
+			case input.Type != toPort.Type:
 				v.error("E_BINDING_TYPE_MISMATCH", fmt.Sprintf("graph input binding binds %q (%s) to %q (%s)", binding.From, input.Type, binding.To, toPort.Type), bindingLocation(bindingIndex, fmt.Sprintf("graph_input_bindings[%d]", bindingIndex)), "bind ports with the same declared type")
-			} else {
+			default:
 				v.addProvider(to.nodeID, to.portID, bindingLocation(bindingIndex, toPath))
 			}
 		}

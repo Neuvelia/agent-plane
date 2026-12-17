@@ -187,6 +187,12 @@ table.runs{width:100%;border-collapse:collapse}
 .approval p{margin:0}
 .approval-context{border-top:1px solid var(--hairline);padding-top:var(--space-8)}
 .approval-context ul{margin:4px 0 0;padding-left:18px;word-break:break-all}
+.diff-file summary{cursor:pointer;word-break:break-all}
+.diff-file>.log.diff{max-height:240px;margin:var(--space-4) 0 0}
+.diff-add{display:block;background:var(--ok-soft)}
+.diff-del{display:block;background:var(--bad-soft)}
+.diff-hunk{display:block;color:var(--muted)}
+.diff-ctx{display:block}
 .err{color:var(--bad-text);font-size:13px}
 .decision{font-size:13px}
 .config{max-width:720px;display:flex;flex-direction:column;gap:10px}
@@ -723,3 +729,6 @@ main:has(>.nr){padding:0}
 .activity-list { margin: 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 4px; }
 .activity-list > li > span:first-child { margin-right: 6px; }
 .activity-list pre.log { margin: 4px 0 0; }
+/* F2.7 Data tab: one block per declared port. */
+.data-port { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.data-value > summary { cursor: pointer; }

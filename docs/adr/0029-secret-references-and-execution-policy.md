@@ -47,7 +47,7 @@ kernel and the OS.
    Agent: network and workspace confinement delegated to the Codex sandbox (pinned explicitly), path scope
    `contained` by F3.1 integration refusal and `detected` by F1.8; enforce requires `isolation: worktree` for
    Agent `paths.write`. Windows: launcher enforcement and full secret model; `paths` and `network` are
-   `unenforceable`/`unobserved` (AppContainer or restricted tokens deferred to F3.9b). Both Landlock and Codex
+   `unenforceable`/`unobserved` (AppContainer or restricted tokens deferred to F3.9e). Both Landlock and Codex
    pinning are gated by spikes recorded under `docs/validation/` before implementation.
 9. **Violation handling.** Blocked node fails with kind `policy_blocked`, a typed `policy_violation` fact and a
    red `execution_policy` Check Result; not retried by a correction loop; accepted siblings untouched. New

@@ -1,3 +1,15 @@
+## E_BINDING_SELECT_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_INVALID","message":"edges[0].select is not a JSON Pointer (RFC 6901, at most 1024 bytes and 32 tokens)","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"start with \"/\", separate keys with \"/\", and write \"~0\" for \"~\" and \"~1\" for \"/\""}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_SCHEMA_VERSION exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_SCHEMA_VERSION","message":"edges[0].select requires schema_version 1","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"set schema_version: 1 or remove the select"}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_SOURCE_TYPE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_SOURCE_TYPE","message":"edges[0].select selects from a source of type string; only json values can be selected from","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"bind a json source or remove the select"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_TARGET_TYPE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_TARGET_TYPE","message":"edges[0].select binds a selected value to an input of type artifact_ref","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"bind the selected value to a string, number, boolean or json input"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
 ## E_BINDING_TYPE_MISMATCH exit=3 stderr=""
 {"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_TYPE_MISMATCH","message":"edge binds \"a.outputs.o\" (string) to \"b.inputs.i\" (number)","graph_id":"g","location":{"edge_index":0,"path":"edges[0]"},"suggestion":"bind ports with the same declared type"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
 

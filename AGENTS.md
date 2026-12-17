@@ -79,7 +79,7 @@ lock that separates `running` from `interrupted` (derived, no new event), a
 rebuildable `summary.json`, `store.json` and explicit `runs prune` retention.
 Implemented on Linux; the Windows tests have not been run.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
-nodes as `attempt_diff` events (event schema 12, ADR-0026); the desktop diff panel is not implemented.
+nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, while the Attempt Compare diff panel is not implemented. Blast radius is the derived entry F3.9d.
 A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded
 loop to Shell nodes (ADR-0018), F2.10 adds the `human` node and local approval
 events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, and
@@ -103,6 +103,11 @@ versioned operations (ADR-0020, ADR-0021) served by `POST /graphs/open`, `/graph
 descriptors owned by the validators (`internal/fields`). F2.11 adds the read-only
 capability report (`GET /capabilities`, `POST /capabilities/check`, ADR-0025) and the
 desktop welcome screen; F2.12 adds bundled graph templates and the template picker.
+F2.3b (ADR-0040, graph schema v1, event schema 16) adds an optional RFC 6901 JSON
+Pointer `select` on edges and graph input bindings from a `json` source: only the
+selected member crosses the binding, with no conversion; a missing path or another
+type fails the consumer before it starts; with `--record-values` the member is
+recorded on the consumer. Graphs without `select` stay v0 with an unchanged hash.
 F3.8 (event schema 14, ADR-0029) adds graph-declared secret references with
 the `env` provider for Shell nodes: per-node environment delivery, redaction of
 resolved values and an after-the-fact workspace scan. It is not a sandbox, does not

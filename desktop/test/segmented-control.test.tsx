@@ -66,7 +66,7 @@ const show = (value: string, props: { disabled?: boolean; onChange?: (v: string)
 const thumb = () => host.querySelector<HTMLElement>('.seg-thumb')
 
 describe('SegmentedControl disabled', () => {
-  it('disables every button when the whole control is disabled, and none otherwise', () => {
+  it('disables every button when the whole control is disabled, and none otherwise [F2.5f-AC7]', () => {
     show('a', { disabled: true })
     expect([...host.querySelectorAll('button')].every((b) => b.disabled)).toBe(true)
     show('a')
@@ -85,7 +85,7 @@ describe('SegmentedControl disabled', () => {
 })
 
 describe('SegmentedControl thumb', () => {
-  it('measures the picked button after layout and moves with the value', () => {
+  it('measures the picked button after layout and moves with the value [F2.5f-AC7]', () => {
     show('a')
     expect(thumb()?.style.width).toBe('30px')
     expect(thumb()?.style.transform).toBe('translateX(0px)')
