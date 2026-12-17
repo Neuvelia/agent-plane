@@ -28,6 +28,13 @@ import (
 // not a command field. POST /graphs/edit applies ADR-0020 operations
 // (set_config can change a Shell node's command) to in-memory text only; it
 // never writes the file or starts a run.
+//
+// Only the sources of internal/api are scanned: it is the only package that
+// registers HTTP routes (cmd/agentplane builds no mux of its own today).
+// Request input outside bodies (query, form, header and path values) is
+// checked by TestNoRouteReadsACommandOutsideTheBody for string-literal keys
+// read through Get, Values, FormValue, PostFormValue and PathValue; direct
+// indexing of r.Form, r.URL.Query() or r.Header is not scanned.
 
 // routeInventory is every pattern registered on the router. A new route fails
 // TestRouteInventoryIsPinned until it is added here, which is the moment to
@@ -142,28 +149,91 @@ func TestRouteInventoryIsPinned(t *testing.T) {
 	if !reflect.DeepEqual(patterns, want) {
 		t.Fatalf("the registered routes differ from routeInventory in route_inventory_test.go.\n"+
 			"registered: %v\ninventory:  %v\n"+
-			"Add or remove the route in routeInventory only after checking that its request takes no command, argv, script or environment; commands enter only through graph files on disk (ADR-0019, ADR-0021).",
+			"Edit routeInventory in internal/api/route_inventory_test.go, and add the route's body type to requestBodyTypes there, only after checking that its request (body, query, headers, path values) takes no command, argv, script or environment; commands enter only through graph files on disk (ADR-0019, ADR-0021).",
 			patterns, want)
 	}
 }
 
-// countBodyDecodeSites counts calls to readJSON and readJSONLimit, the helpers
-// that decode a request body into a struct.
-func countBodyDecodeSites(files []*ast.File) int {
-	n := 0
+// bodyDecodeTypes returns the sorted, de-duplicated type names of the
+// `&body` argument at every readJSON/readJSONLimit call site, resolved from the
+// variable's declaration in the enclosing function. A site whose argument
+// cannot be resolved is reported as "<unresolved ...>" so the comparison fails.
+func bodyDecodeTypes(files []*ast.File) []string {
+	set := map[string]bool{}
 	for _, f := range files {
-		ast.Inspect(f, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			ast.Inspect(fn.Body, func(node ast.Node) bool {
+				if call, ok := node.(*ast.CallExpr); ok && isBodyReadCall(call) {
+					set[decodedTypeName(fn, call.Args[2])] = true
+				}
 				return true
-			}
-			if id, ok := call.Fun.(*ast.Ident); ok && (id.Name == "readJSON" || id.Name == "readJSONLimit") {
-				n++
-			}
-			return true
-		})
+			})
+		}
 	}
-	return n
+	return sortedKeys(set)
+}
+
+func isBodyReadCall(call *ast.CallExpr) bool {
+	id, ok := call.Fun.(*ast.Ident)
+	return ok && (id.Name == "readJSON" || id.Name == "readJSONLimit") && len(call.Args) >= 3
+}
+
+// decodedTypeName resolves `&name` to the type of `var name T` or
+// `name := T{}` inside fn.
+func decodedTypeName(fn *ast.FuncDecl, arg ast.Expr) string {
+	unary, ok := arg.(*ast.UnaryExpr)
+	if !ok || unary.Op != gotoken.AND {
+		return "<unresolved non-&var argument>"
+	}
+	id, ok := unary.X.(*ast.Ident)
+	if !ok {
+		return "<unresolved non-&var argument>"
+	}
+	name := "<unresolved " + id.Name + ">"
+	ast.Inspect(fn.Body, func(node ast.Node) bool {
+		if typ := declaredTypeName(node, id.Name); typ != "" {
+			name = typ
+		}
+		return true
+	})
+	return name
+}
+
+// declaredTypeName returns T if node is `var name T` or `name := T{}`.
+func declaredTypeName(node ast.Node, name string) string {
+	switch decl := node.(type) {
+	case *ast.ValueSpec:
+		typ, ok := decl.Type.(*ast.Ident)
+		if ok && len(decl.Names) == 1 && decl.Names[0].Name == name {
+			return typ.Name
+		}
+	case *ast.AssignStmt:
+		if decl.Tok != gotoken.DEFINE || len(decl.Lhs) != 1 || len(decl.Rhs) != 1 {
+			return ""
+		}
+		lhs, ok := decl.Lhs[0].(*ast.Ident)
+		lit, isLit := decl.Rhs[0].(*ast.CompositeLit)
+		if !ok || !isLit || lhs.Name != name {
+			return ""
+		}
+		if typ, ok := lit.Type.(*ast.Ident); ok {
+			return typ.Name
+		}
+	}
+	return ""
+}
+
+func sortedKeys(set map[string]bool) []string {
+	names := make([]string, 0, len(set))
+	for name := range set {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // decodingFunctions returns the sorted names of the functions that call a
@@ -185,12 +255,7 @@ func decodingFunctions(files []*ast.File) []string {
 			})
 		}
 	}
-	var names []string
-	for name := range set {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
+	return sortedKeys(set)
 }
 
 func isBodyDecodeCall(call *ast.CallExpr) bool {
@@ -211,14 +276,22 @@ func TestRequestBodiesAreDecodedOnlyByTheHelpers(t *testing.T) {
 	}
 }
 
-// TestEveryBodyDecodeSiteIsListed keeps requestBodyTypes complete: it counts
-// the readJSON/readJSONLimit call sites (one per body-taking handler, each
-// decoding its own type) and requires one listed type per site.
+// TestEveryBodyDecodeSiteIsListed keeps requestBodyTypes complete: the set of
+// types decoded at the readJSON/readJSONLimit call sites must equal the set of
+// listed types, so swapping a body type for a new one fails here too.
 // TestRequestBodiesAreDecodedOnlyByTheHelpers keeps other decode paths out.
 func TestEveryBodyDecodeSiteIsListed(t *testing.T) {
-	sites := countBodyDecodeSites(parsePackageSources(t))
-	if sites != len(requestBodyTypes) {
-		t.Fatalf("%d request-body decode sites but %d types in requestBodyTypes; list the new body type there so its fields are checked", sites, len(requestBodyTypes))
+	got := bodyDecodeTypes(parsePackageSources(t))
+	set := map[string]bool{}
+	for _, typ := range requestBodyTypes {
+		set[typ.Name()] = true
+	}
+	want := sortedKeys(set)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("types decoded from request bodies: %v\nrequestBodyTypes:             %v\n"+
+			"Edit requestBodyTypes in internal/api/route_inventory_test.go to match: add reflect.TypeOf(yourBody{}) for a new body type "+
+			"(and its route to routeInventory), remove a type no handler decodes; then check that the new body has no command, argv, script or environment field (TestNoRouteAcceptsACommand).",
+			got, want)
 	}
 }
 
@@ -321,6 +394,48 @@ func TestNoRouteAcceptsACommand(t *testing.T) {
 			if _, ok := openFields[field]; !ok {
 				t.Errorf("request body field %s has an open type that could carry a command; add it to openFields with a reason, or give it a closed type", field)
 			}
+		}
+	}
+}
+
+// requestValueReaders are the methods that read a named query, form, header
+// or path value from a request.
+var requestValueReaders = map[string]bool{
+	"Get": true, "Values": true, "FormValue": true, "PostFormValue": true, "PathValue": true,
+}
+
+// requestValueKeys returns the string-literal keys passed to
+// requestValueReaders in files.
+func requestValueKeys(files []*ast.File) []string {
+	var keys []string
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) != 1 {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			lit, isLit := call.Args[0].(*ast.BasicLit)
+			if ok && isLit && lit.Kind == gotoken.STRING && requestValueReaders[sel.Sel.Name] {
+				key, _ := strconv.Unquote(lit.Value)
+				keys = append(keys, key)
+			}
+			return true
+		})
+	}
+	return keys
+}
+
+func TestNoRouteReadsACommandOutsideTheBody(t *testing.T) {
+	keys := requestValueKeys(parsePackageSources(t))
+	for _, pattern := range routeInventory {
+		for _, placeholder := range pathPlaceholder.FindAllString(pattern, -1) {
+			keys = append(keys, strings.Trim(placeholder, "{}."))
+		}
+	}
+	for _, key := range keys {
+		if isForbiddenName(key) {
+			t.Errorf("a handler reads the query, form, header or path value %q, which could carry a command; commands may only come from graph files on disk (ADR-0019, ADR-0021)", key)
 		}
 	}
 }
