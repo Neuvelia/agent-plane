@@ -127,15 +127,18 @@ func (r *repoState) hold(requested, root string) (string, error) {
 // drop forgets the root a failed re-check named. The root may no longer
 // resolve, so the cleaned path and its resolved parent are tried too.
 func (r *repoState) drop(path string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	clean := filepath.Clean(path)
-	delete(r.roots, clean)
+	keys := []string{clean}
 	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
-		delete(r.roots, resolved)
+		keys = append(keys, resolved)
 	}
 	if parent, err := filepath.EvalSymlinks(filepath.Dir(clean)); err == nil {
-		delete(r.roots, filepath.Join(parent, filepath.Base(clean)))
+		keys = append(keys, filepath.Join(parent, filepath.Base(clean)))
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, k := range keys {
+		delete(r.roots, k)
 	}
 }
 
