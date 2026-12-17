@@ -54,7 +54,7 @@ func resolveWorkspaceRoot(workspace string) (string, error) {
 	if err != nil {
 		return "", refuse(fsKind(err), "workspace must exist and be accessible", err)
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }() // read-only: a close failure loses nothing
 	info, err := dir.Stat()
 	if err != nil || !info.IsDir() {
 		return "", refuse(WorkspaceNotGit, "workspace must be a non-bare Git worktree root", err)

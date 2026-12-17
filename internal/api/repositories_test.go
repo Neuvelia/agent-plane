@@ -291,31 +291,40 @@ func TestRepositoryMovedRootLeavesNoStaleKey(t *testing.T) {
 // roadmap: F2.13-AC9
 func TestRepositorySlowValidationDoesNotBlockTheSet(t *testing.T) {
 	s, ts := newServer(t, nil)
+	base := t.TempDir() // the validator is fake: the paths need only be absolute on every OS
+	fast, slow, other := filepath.Join(base, "fast"), filepath.Join(base, "slow"), filepath.Join(base, "other")
 	entered, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) }) // runs before ts.Close: never leaves the handler blocked
 	s.ValidateRepository = func(_ context.Context, path string) (string, error) {
-		if path == "/slow" {
+		if path == slow {
 			close(entered)
 			<-release
 		}
 		return path, nil
 	}
-	_, held, _ := register(t, ts, "/fast")
-	done := make(chan struct{})
+	_, held, _ := register(t, ts, fast)
+	done, status := make(chan struct{}), make(chan int, 1)
 	go func() {
 		defer close(done)
-		_, _, _, _ = tryRegister(ts, "/slow")
+		code, _, _, _ := tryRegister(ts, slow)
+		status <- code
 	}()
-	<-entered // the slow validation is running and must hold no lock
-	if !s.repositoryHeld("/fast") {
+	select {
+	case <-entered: // the slow validation is running and must hold no lock
+	case <-done:
+		t.Fatalf("slow registration answered %d without validating", <-status)
+	}
+	if !s.repositoryHeld(fast) {
 		t.Fatal("repositoryHeld blocked or lost the root")
 	}
 	if resp, _ := do(t, ts, "DELETE", "/repositories/grants/"+held.Grant, "", true); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete while another validation runs: %d", resp.StatusCode)
 	}
-	if status, _, _ := register(t, ts, "/other"); status != 200 {
-		t.Fatalf("registration while another validation runs: %d", status)
+	if code, _, _ := register(t, ts, other); code != 200 {
+		t.Fatalf("registration while another validation runs: %d", code)
 	}
-	close(release)
+	releaseOnce.Do(func() { close(release) })
 	<-done
 }
 
@@ -507,7 +516,7 @@ func TestRepositoryPathAppearsOnlyAsTheRootOfASuccess(t *testing.T) {
 // roadmap: F2.13-AC9
 func TestRepositoryRegistrationWithoutAValidatorIsUnavailable(t *testing.T) {
 	_, ts := newServer(t, nil)
-	status, reply, _ := register(t, ts, "/x")
+	status, reply, _ := register(t, ts, filepath.Join(t.TempDir(), "x"))
 	if status != http.StatusServiceUnavailable || reply.Code != "repositories_unavailable" {
 		t.Fatalf("status %d code %q", status, reply.Code)
 	}
