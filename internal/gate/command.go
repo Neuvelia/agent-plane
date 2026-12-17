@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"agentplane/internal/domain/events"
@@ -65,32 +64,19 @@ func openCompared(cwd, relative string) (*os.File, error) {
 }
 func (e Executor) command(ctx context.Context, c config, in map[string]graph.Value, o rt.ExecutionObservation) (events.GateCheckPayload, error) {
 	var p events.GateCheckPayload
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		return p, errors.New("read-only diff unsupported on this platform")
-	}
 	left, right, err := openOperands(c, in)
 	if err != nil {
 		return p, err
 	}
 	defer left.Close()
 	defer right.Close()
-	capture := o.NewCheckCapture
-	if capture == nil {
-		capture = rt.NewCheckCapture
-	}
-	stdout, stderr := capture(), capture()
 	bound := e.EvidenceBound
 	if bound <= 0 {
 		bound = commandEvidenceBound
 	}
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	cmd := e.diffCommand(c.Cwd, left, right)
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	exit, err := runDiffTree(bounded, cmd, e.Termination)
-	out, no := stdout.Finish()
-	errs, ne := stderr.Finish()
+	ev, err := e.compareFiles(bounded, c, left, right, o)
 	if err != nil {
 		if ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
 			// A timeout is not evidence about the candidate; never a verdict.
@@ -98,8 +84,8 @@ func (e Executor) command(ctx context.Context, c config, in map[string]graph.Val
 		}
 		return p, err
 	}
-	p = events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green", Reason: "files match", Evidence: []events.GateEvidence{{Source: "command", ExitCode: &exit, Stdout: out, Stderr: errs, StdoutOmitted: no, StderrOmitted: ne}}}
-	if exit == 1 {
+	p = events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green", Reason: "files match", Evidence: []events.GateEvidence{ev}}
+	if *ev.ExitCode == 1 {
 		p.Verdict = "red"
 		p.Reason = "files differ"
 	}
@@ -125,22 +111,6 @@ func openOperands(c config, in map[string]graph.Value) (left, right *os.File, er
 		return nil, nil, err
 	}
 	return left, right, nil
-}
-
-// diffCommand builds the only process this Gate starts: fixed operands and
-// preopened descriptors, a controlled environment, and no context, because
-// proctree owns termination of the whole tree.
-func (e Executor) diffCommand(cwd string, left, right *os.File) *exec.Cmd {
-	binary := "/usr/bin/diff"
-	if e.diffPath != "" {
-		binary = e.diffPath
-	}
-	cmd := exec.Command(binary, "/dev/fd/3", "/dev/fd/4")
-	cmd.Dir = cwd
-	cmd.Env = []string{"LC_ALL=C"}
-	cmd.ExtraFiles = []*os.File{left, right}
-	cmd.WaitDelay = time.Second
-	return cmd
 }
 
 func runDiff(ctx context.Context, cmd *exec.Cmd) (int, error) {
