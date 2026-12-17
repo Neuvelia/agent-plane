@@ -113,6 +113,9 @@ authentication mechanism.
   `cmd/agentplane/validation_test.go`.
 - Capability routes, single flight and body rules: `capabilities_test.go`;
   detection itself: `internal/capability/capability_test.go`.
+  `engine.max_concurrency` (`{default, limit}`, both the `serve --max-concurrency`
+  value, absent rather than zero without one) is additive within report
+  version 1 (ADR-0064).
 - Renderer route exposure: `desktop/test/allowlist.test.ts`.
 - Repository grant routes (`POST /repositories/grants`, `DELETE /repositories/grants/{grant}`, ADR-0063) are main-only, hold an in-memory set of at most 50 canonical roots and never put a path in a refusal, log or event: `repositories_test.go`.
 
