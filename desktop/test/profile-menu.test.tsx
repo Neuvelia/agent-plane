@@ -6,8 +6,8 @@ import { clearLocale, loadLocale, saveLocale } from '../src/i18n'
 import { THEME_FADE_MS, ThemeProvider, crossFade, loadThemeChoice, resolveTheme, saveThemeChoice, type ThemeChoice } from '../src/theme'
 import { closesSubmenu, modifierLabel, moveFocus, openFromButton } from '../src/ui/menuKeys'
 import { IDLE, matchShortcut } from '../src/palette'
-import { PROFILE_NAME, ProfileMenu, type ProfileMenuState } from '../src/ui/profileMenu'
-import { PROFILE_INITIALS, Sidebar } from '../src/ui/shell'
+import { ProfileMenu, type ProfileMenuState } from '../src/ui/profileMenu'
+import { Sidebar } from '../src/ui/shell'
 
 const noop = () => undefined
 
@@ -40,8 +40,9 @@ describe('profile row (F2.5c)', () => {
     expect(button).toContain('aria-haspopup="menu"')
     expect(button).toContain('aria-expanded="false"')
     expect(out).toMatch(/class="side-foot"[\s\S]*data-testid="profile"/)
-    expect(out).toContain(`>${PROFILE_INITIALS}<`)
-    expect(out).toContain(`>${PROFILE_NAME}<`)
+    // No name is set here (F2.5h): the neutral fallback with a person icon, no initials.
+    expect(out).toContain('>Local user<')
+    expect(out).toMatch(/class="av"[^>]*><svg/)
     expect(out).toContain('>Local<')
     expect(out).not.toContain('role="menu"')
   })
