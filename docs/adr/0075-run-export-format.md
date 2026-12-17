@@ -44,7 +44,7 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    JSON field, bumps the version. Reason: consumers are external scripts that must not break on event schema bumps.
 6. **Artifact bundle manifest** (roadmap "opcjonalny") and every export of artifact or other content are
    out of v1 and deferred to the derived feature **F3.7b** (registered `not_started`, depends on F3.5 and
-   F3.7). F3.7b also owns the `runs artifact` command that ADR-0074 (decision D5) defers to "F3.7". The `serve`
+   F3.7). F3.7b also owns the `runs artifact` command and the artifact content export that ADR-0074 (decision D5) defers to F3.7b. The `serve`
    route and the Run Inspector export button are deferred to **F3.7c**. Reason: F3.5 is not implemented, and
    one public surface is frozen at a time.
 7. **Event schema.** No change. The export reads events of every schema version the store can read and
