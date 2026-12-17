@@ -178,6 +178,11 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     openRecentGraph: async () => (data.graph?.opened ? { ok: true, grant: 'story-grant', label: data.graph.opened.label, exists: true } : { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }),
     touchRecent: async () => true,
     closeGraph: async () => true,
+    // Repository list (F2.13): inert until the Settings section (slice C) gives stories data for it.
+    repositories: async () => ({ items: [], notice: null }),
+    addRepository: async () => ({ ok: false, reason: 'cancelled' }),
+    removeRepository: async () => ({ ok: false, reason: 'not_found' }),
+    recheckRepositories: async () => ({ items: [], notice: null }),
     recordingSettings: async () => {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
       return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
