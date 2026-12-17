@@ -38,17 +38,17 @@ func openCompared(cwd, relative string) (*os.File, error) {
 	if err != nil || !root.IsDir() {
 		return nil, errors.New("cwd must be an existing directory")
 	}
+	if err = rejectReparseCwd(cwd); err != nil {
+		return nil, err
+	}
 	candidate := filepath.Join(cwd, filepath.FromSlash(q))
 	for cur := candidate; cur != cwd; cur = filepath.Dir(cur) {
 		s, e := os.Lstat(cur)
 		if e != nil {
 			return nil, fmt.Errorf("inspect comparison path: %w", pathCause(e))
 		}
-		if s.Mode()&os.ModeSymlink != 0 {
-			return nil, errors.New("comparison path must not contain symlinks")
-		}
-		if cur == candidate && !s.Mode().IsRegular() {
-			return nil, errors.New("comparison input must be a regular file")
+		if err = checkComponent(s, cur == candidate); err != nil {
+			return nil, err
 		}
 	}
 	f, err := os.Open(candidate)
@@ -62,6 +62,40 @@ func openCompared(cwd, relative string) (*os.File, error) {
 	}
 	return f, nil
 }
+
+// checkComponent rejects symlinks and other reparse points (an NTFS junction
+// reports ModeIrregular, not ModeSymlink), requires intermediate components to
+// be directories and the leaf to be a regular file.
+func checkComponent(s os.FileInfo, leaf bool) error {
+	if s.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		return errors.New("comparison path must not contain symlinks or reparse points")
+	}
+	if leaf && !s.Mode().IsRegular() {
+		return errors.New("comparison input must be a regular file")
+	}
+	if !leaf && !s.IsDir() {
+		return errors.New("comparison path component must be a directory")
+	}
+	return nil
+}
+
+// rejectReparseCwd applies the same rule to every component of cwd, because
+// filepath.EvalSymlinks does not resolve NTFS junctions.
+func rejectReparseCwd(cwd string) error {
+	for cur := cwd; ; cur = filepath.Dir(cur) {
+		s, err := os.Lstat(cur)
+		if err != nil {
+			return fmt.Errorf("inspect cwd: %w", pathCause(err))
+		}
+		if s.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return errors.New("cwd must not contain symlinks or reparse points")
+		}
+		if parent := filepath.Dir(cur); parent == cur {
+			return nil
+		}
+	}
+}
+
 func (e Executor) command(ctx context.Context, c config, in map[string]graph.Value, o rt.ExecutionObservation) (events.GateCheckPayload, error) {
 	var p events.GateCheckPayload
 	left, right, err := openOperands(c, in)

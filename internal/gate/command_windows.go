@@ -5,6 +5,7 @@ package gate
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -67,7 +68,9 @@ func compareChunks(l, r io.Reader, lb, rb []byte) (same, done bool, err error) {
 	return same, isEnd(lerr), nil
 }
 
-func isEnd(err error) bool { return err == io.EOF || err == io.ErrUnexpectedEOF }
+func isEnd(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
 
 // sizeOf reports the size of an opened file, or -1 when unknown.
 func sizeOf(r io.Reader) int64 {

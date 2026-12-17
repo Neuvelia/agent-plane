@@ -8,8 +8,11 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"agentplane/internal/domain/graph"
 )
 
 func TestWindowsCommandGateComparesInProcess(t *testing.T) {
@@ -100,3 +103,48 @@ func TestWindowsCompareReadFailureIsError(t *testing.T) {
 type errReader struct{ err error }
 
 func (e errReader) Read([]byte) (int, error) { return 0, e.err }
+
+// makeJunction creates an NTFS junction (no privilege needed) and removes the
+// link itself, never its target, when the test ends.
+func makeJunction(t *testing.T, link, target string) {
+	t.Helper()
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+		t.Skipf("cannot create junction: %v: %s", err, out)
+	}
+	t.Cleanup(func() { _ = os.Remove(link) })
+}
+
+func TestWindowsCommandGateRejectsJunctionOperand(t *testing.T) {
+	n := diffNode(t)
+	cwd := n.Config["cwd"].(string)
+	outside := t.TempDir()
+	for _, name := range []string{"f", "right"} {
+		if err := os.WriteFile(filepath.Join(outside, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(cwd, "right"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	makeJunction(t, filepath.Join(cwd, "j"), outside)
+	in := map[string]graph.Value{"left": graph.NewStringValue("j/f"), "right": graph.NewStringValue("right")}
+	if p, err := evaluate(t, n, in); err == nil || p != nil {
+		t.Fatalf("%+v %v", p, err)
+	}
+}
+
+func TestWindowsCommandGateRejectsJunctionCwd(t *testing.T) {
+	n := diffNode(t)
+	real := t.TempDir()
+	for _, name := range []string{"left", "right"} {
+		if err := os.WriteFile(filepath.Join(real, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(t.TempDir(), "cwdlink")
+	makeJunction(t, link, real)
+	n.Config["cwd"] = link
+	if p, err := evaluate(t, n, paths()); err == nil || p != nil {
+		t.Fatalf("%+v %v", p, err)
+	}
+}

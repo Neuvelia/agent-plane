@@ -52,7 +52,9 @@ node state, retry and event emission.
   the semantics) compares the two opened files in process, bounded by the same
   evidence bound and checked between 64 KiB chunks: exit 0 green, 1 red, no
   stdout/stderr, no diff text. Other platforms fail closed. Platform choice is
-  by build tag (`compareFiles`), never `runtime.GOOS`.
+  by build tag (`compareFiles`), never `runtime.GOOS`. Junctions and other
+  reparse points (`ModeIrregular`) are rejected like symlinks, in the operand
+  path and in every component of `cwd`.
   Capture/redact bounded stdout and stderr with omitted-byte counts. Path
   preflight does not protect against hostile concurrent filesystem mutation
   and is not a general process sandbox.

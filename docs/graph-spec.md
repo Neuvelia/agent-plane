@@ -852,7 +852,7 @@ and bounded with an omitted count; it does not assert Git verification.
 Command checks support Darwin/Linux trusted `/usr/bin/diff`; `command: /usr/bin/diff` is the only accepted value on every platform and on Windows it names the semantics, where the Gate compares the two opened files in process (exit 0 match, 1 differ, no diff text). No args,
 options, alternate binary, scripts, shell or caller environment may be supplied.
 Both files must be regular and confined under a symlink-free explicit cwd.
-The implementation preopens them read-only and supplies only `/dev/fd/3` and
+On Darwin/Linux the implementation preopens them read-only and supplies only `/dev/fd/3` and
 `/dev/fd/4` operands, `LC_ALL=C`, context termination and a one-second pipe-drain
 limit. Exit 0 is green, 1 red; other exits/start/cancellation are errors.
 This is a restricted read-only operation trusting OS binary integrity, not a

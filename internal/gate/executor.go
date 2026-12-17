@@ -31,7 +31,7 @@ type Executor struct {
 	Termination proctree.Policy
 	// diffPath replaces the fixed diff binary in tests only; it never comes
 	// from graph configuration.
-	diffPath string
+	diffPath string //nolint:unused // read only by command_unix.go (darwin || linux); test seam
 }
 
 type RedError struct{}
