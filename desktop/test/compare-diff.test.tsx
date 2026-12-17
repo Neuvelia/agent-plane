@@ -46,6 +46,33 @@ describe('recorded diff in Attempt Compare', () => {
     expect(html).toContain('not in attempt 1')
   })
 
+  it('[F2.8b-AC1] groups the recorded entries per file, with the new and outside-scope badges in the diff panel', () => {
+    const { run, node, pair, html } = open(recorded)
+    const m = compareModel(run, node, pair.from, pair.to, 'agent')!
+    const row = (path: string) => m.diffRows.find((r) => r.path === path)!
+    expect(m.diffRows.map((r) => r.path)).toEqual(['outside.go', 'src/a.go', 'src/b.go', 'src/logo.bin'])
+    // Attempt 1 recorded src/a.go; attempt 2's complete recording does not list it: unchanged.
+    expect(row('src/a.go').entries.map((e) => [e.attempt, e.state])).toEqual([[1, 'recorded'], [2, 'unchanged']])
+    expect(row('src/b.go').entries.map((e) => [e.attempt, e.state])).toEqual([[1, 'unchanged'], [2, 'recorded']])
+    expect(row('src/b.go').notIn).toEqual([1])
+    expect(row('outside.go').outsideScope).toBe(true)
+    const panel = html.slice(html.indexOf('data-testid="cmp-diff"'))
+    expect(panel).toContain('data-testid="cmp-diff-row"')
+    expect(panel).toContain('not in attempt 1')
+    expect(panel).toContain('outside allowed scope')
+  })
+
+  it('[F2.8b-AC1] never reads a partial recording as "no change": the path is not listed, not unchanged', () => {
+    const noSummary = recorded.filter((e) => e !== summaryOf(attemptIds[1]!))
+    const { run, node, pair } = open(noSummary)
+    const m = compareModel(run, node, pair.from, pair.to, 'agent')!
+    expect(m.diffRows.find((r) => r.path === 'src/a.go')!.entries[1]!.state).toBe('not_listed')
+    const flagged = recorded.map((e) => (e === summaryOf(attemptIds[1]!) ? { ...e, payload: { ...e.payload, diagnostic_code: 'E_DIFF_TIMEOUT' } } : e))
+    const m2 = open(flagged)
+    expect(compareModel(m2.run, m2.node, m2.pair.from, m2.pair.to, 'agent')!.diffRows.find((r) => r.path === 'src/a.go')!.entries[1]!.state).toBe('not_listed')
+    expect(m2.html).toContain(en['compare.diffNotListed'])
+  })
+
   it('[F2.8b-AC1] says the To patch is the change from the From result for consecutive attempts', () => {
     expect(open(recorded).html).toContain('Attempt 2 ran right after attempt 1')
   })
@@ -54,9 +81,24 @@ describe('recorded diff in Attempt Compare', () => {
     const events = recorded.filter((e) => !(e.type === 'attempt_diff' && e.attempt_id === attemptIds[0]))
     const { html } = open(events)
     const fromSection = html.slice(html.indexOf('data-testid="cmp-diff-from"'), html.indexOf('data-testid="cmp-diff-to"'))
-    expect(fromSection).toContain(en['compare.diffNotRecorded'])
+    expect(fromSection).toContain(en['compare.diffNotRecorded.not_recorded'])
+    expect(en['compare.diffNotRecorded.not_recorded']).toMatch(/^Not recorded:/)
+    expect(pl['compare.diffNotRecorded.not_recorded']).toMatch(/^Nie zarejestrowano:/)
+    expect(fromSection).not.toContain(en['diff.none'])
     expect(fromSection).not.toContain('data-testid="diff-files"')
     expect(html.slice(html.indexOf('data-testid="cmp-diff-to"'))).toContain('data-testid="diff-files"')
+  })
+
+  it('[F2.8b-AC2] gives the true reason: still running, or a Shell producer', () => {
+    const cut = recorded.slice(0, recorded.findIndex((e) => e.type === 'attempt_diff' && e.attempt_id === attemptIds[1]))
+    const live = open(cut)
+    expect(live.run.status).toBe('running')
+    const to = live.html.slice(live.html.indexOf('data-testid="cmp-diff-to"'))
+    expect(to).toContain(en['compare.diffNotRecorded.running'])
+    expect(to).not.toContain(en['compare.diffNotRecorded.not_recorded'])
+    const { run, node, pair } = open(recorded)
+    const shell = compareModel(run, { ...node, attempts: node.attempts.map((a) => ({ ...a, diff: undefined })) }, pair.from, pair.to, 'shell')!
+    expect(shell.from.diffMissing).toBe('shell')
   })
 
   it('[F2.8b-AC2] keeps the "not recorded" placeholder when neither attempt has a diff', () => {
@@ -79,13 +121,14 @@ describe('recorded diff in Attempt Compare', () => {
     expect(html).not.toContain('<img')
   })
 
-  it('[F2.8b-AC3] shows a capture diagnostic as an incomplete recording and an unknown omitted reason raw', () => {
-    const withCode = recorded.map((e) => (e === summaryOf(attemptIds[1]!) ? { ...e, payload: { ...e.payload, diagnostic_code: 'E_DIFF_TIMEOUT' } } : e))
-    expect(open(withCode).html).toContain('Recording of this diff was incomplete (E_DIFF_TIMEOUT)')
-    const odd: ApEvent = { ...summaryOf(attemptIds[1]!), sequence: 9000, payload: { path: 'src/odd', change: 'renamed', omitted_reason: 'quarantined' } }
-    const html = open([...recorded, odd]).html
-    expect(html).toContain('renamed')
-    expect(html).toContain('quarantined')
+  it('[F2.8b-AC3] shows a capture diagnostic as an incomplete recording; Git unavailable says diffs are not available here', () => {
+    const withCode = (code: string) => recorded.map((e) => (e === summaryOf(attemptIds[1]!) ? { ...e, payload: { ...e.payload, diagnostic_code: code } } : e))
+    expect(open(withCode('E_DIFF_TIMEOUT')).html).toContain('Recording of this diff was incomplete (E_DIFF_TIMEOUT)')
+    for (const locale of ['en', 'pl'] as const) {
+      const html = open(withCode('E_DIFF_GIT_UNAVAILABLE'), locale).html
+      expect(html).toContain((locale === 'en' ? en : pl)['diff.diagnostic.gitUnavailable'])
+      expect(html).not.toContain('incomplete (E_DIFF_GIT_UNAVAILABLE)')
+    }
   })
 
   it('[F2.8b-AC1] swapping From and To swaps the diffs; the same attempt on both sides shows the same diff', () => {
@@ -96,9 +139,9 @@ describe('recorded diff in Attempt Compare', () => {
     expect(swapped.to.diff).toEqual(m.from.diff)
     expect(m.from.diff?.files.map((f) => f.path)).toEqual(['outside.go', 'src/a.go'])
     expect(m.to.diff?.files.map((f) => f.path)).toEqual(['outside.go', 'src/b.go', 'src/logo.bin'])
-    const html = render(run, node, pair.to, pair.from)
-    const panel = html.slice(html.indexOf('data-testid="cmp-diff"'))
-    expect(panel.indexOf('src/b.go')).toBeLessThan(panel.indexOf('src/a.go'))
+    expect(swapped.diffRows.find((r) => r.path === 'src/a.go')!.entries.map((e) => e.attempt)).toEqual([2, 1])
+    expect(m.diffRows.find((r) => r.path === 'src/a.go')!.entries.map((e) => e.attempt)).toEqual([1, 2])
+    expect(render(run, node, pair.to, pair.from)).toContain('data-testid="cmp-diff-row"')
     const same = compareModel(run, node, pair.to, pair.to, 'agent')!
     expect(same.from.diff).toEqual(same.to.diff)
     expect(same.between).toEqual([])

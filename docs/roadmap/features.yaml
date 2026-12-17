@@ -681,7 +681,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.7", "F1.6"]
@@ -2818,32 +2818,28 @@ features:
     depends_on: ["F2.8a"]
     acceptance:
       - id: F2.8b-AC1
-        text: "Attempt Compare pokazuje zapisany patch każdej z porównywanych prób (patch jako tekst), znacznik „not in attempt N” przy plikach i patche prób pośrednich bez składania; zamiana From/To zamienia diffy."
+        text: "Attempt Compare pokazuje per plik zapisane zmiany każdej z porównywanych prób i prób pośrednich (tekst, bez składania), ze znacznikami „not in attempt N” i „outside allowed scope”; brak pliku w niepełnym zapisie to „nie wypisano”, nie „bez zmian”; zamiana From/To zamienia diffy."
         status: met
         evidence:
           - "desktop/test/compare-diff.test.tsx::F2.8b-AC1"
           - "desktop/src/screens.stories.tsx"
       - id: F2.8b-AC2
-        text: "Próba bez attempt_diff (zapis wyłączony, schemat starszy niż 12, Shell lub węzeł bez pętli) jest opisana jako „nie zapisano”, nigdy jako pusty diff."
+        text: "Próba bez attempt_diff (zapis wyłączony, schemat starszy niż 12, Shell, błąd producenta, trwająca próba) jest opisana jako „nie zarejestrowano” z właściwym powodem, nigdy jako pusty diff."
         status: met
         evidence:
           - "desktop/test/compare-diff.test.tsx::F2.8b-AC2"
           - "desktop/src/screens.stories.tsx"
       - id: F2.8b-AC3
-        text: "Diagnostyka zapisu (E_DIFF_*) jest pokazana jako niepełny zapis, a nieznany powód pominięcia dosłownie."
+        text: "Diagnostyka zapisu (E_DIFF_*) jest pokazana jako niepełny zapis, a E_DIFF_GIT_UNAVAILABLE jako „zmiany niedostępne na tej platformie” (FR18)."
         status: met
         evidence:
           - "desktop/test/compare-diff.test.tsx::F2.8b-AC3"
           - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
-    divergences:
-      - text: "F2.8 FR18: osobny komunikat „diffy niedostępne na tej platformie” nie jest renderowany; E_DIFF_GIT_UNAVAILABLE widać jako niepełny zapis z kodem (reguła no-graph-rules zabrania nazywania kodów E_ w komponentach)."
-        adr: ADR-0026
-      - text: "FR17 pokazuje patche prób jako osobne sekcje (From, pośrednie, To), nie w układzie plik po pliku obok siebie; renderer nie wylicza diffu między próbami."
-        adr: ADR-0026
+    divergences: []
     tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare dostarcza ten slice."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived

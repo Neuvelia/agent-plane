@@ -74,19 +74,19 @@ export const InspectorCompareScopeIndeterminate: S = {
   play: openCompare('work'),
 }
 // F2.8b: Attempt Compare shows each attempt's recorded diff; one without a recording says so, and a capture problem is said.
-const compareDiff = (events: ApEvent[], files: number[]): S => ({
+const compareDiff = (events: ApEvent[], recordedFiles: number): S => ({
   parameters: { bridge: { runs: [{ summary: summaryOf(events, 'succeeded'), graph: agentDiffGraph, yaml: agentDiffYaml, events, ending: 'end' }] } satisfies BridgeData },
   render: () => <RunInspector runId={rid(events)} onBack={noop} />,
   play: async (ctx) => {
     await openCompare('work')!(ctx)
     const panel = await waitFor(ctx.canvasElement, '[data-testid="cmp-diff"]')
-    check([...panel.querySelectorAll('[data-testid="cmp-diff-from"], [data-testid="cmp-diff-to"]')].map((x) => x.querySelectorAll('[data-testid="diff-file"]').length).join() === files.join(), 'each attempt lists its recorded files')
+    check(panel.querySelectorAll('[data-testid="cmp-diff-row"] [data-testid="diff-file"]').length === recordedFiles, 'each recorded file of each attempt is listed under its path')
   },
 })
-export const InspectorCompareRecordedDiff: S = compareDiff(agentDiffApproval, [2, 3])
-export const InspectorCompareDiffNotRecorded: S = compareDiff(agentDiffFirstNotRecorded, [0, 3])
-export const InspectorCompareDiffIncomplete: S = compareDiff(agentDiffIncomplete, [2, 3])
-export const InspectorCompareDiffTruncatedRedacted: S = compareDiff(agentDiffTruncatedRedacted, [2, 3])
+export const InspectorCompareRecordedDiff: S = compareDiff(agentDiffApproval, 5)
+export const InspectorCompareDiffNotRecorded: S = compareDiff(agentDiffFirstNotRecorded, 3)
+export const InspectorCompareDiffIncomplete: S = compareDiff(agentDiffIncomplete, 5)
+export const InspectorCompareDiffTruncatedRedacted: S = compareDiff(agentDiffTruncatedRedacted, 5)
 // A standalone Gate has no attempts: its red verdict, reason and evidence show in node detail.
 export const InspectorStandaloneGateRed: S = {
   parameters: { bridge: { runs: [{ summary: summaryOf(standaloneGateRed, 'failed'), graph: standaloneGateGraph, yaml: standaloneGateYaml, events: standaloneGateRed, ending: 'end' }] } satisfies BridgeData },

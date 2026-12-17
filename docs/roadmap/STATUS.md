@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
+| 2 | Local IDE | 6/9 (66%) +2 diverged | 2/3 (66%) +1 diverged | - | partial |
 | 3 | Local Production Ready | 1/9 (11%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -55,7 +55,7 @@ Note: Spełnione z gate'em typu diff, nie testem; test command jako check to F1.
 
 **Exit criterion (partial):** Developer projektuje graph, uruchamia go, obserwuje live execution, analizuje reason/evidence, obsługuje human gate i wraca do starszego runa bez używania terminala poza uruchomieniem aplikacji.
 
-Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output/diff (F2.7, F2.8).
+Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output (F2.7).
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
 | [F2.6](../../docs/features/F2.6-run-inspector-overview.md) | Run Inspector - Overview | P0 | done | 2/2 |  |
 | [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | done | 2/2 |  |
-| [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | partial | 1/1 |  |
+| [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | done | 1/1 |  |
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | diverged | 1/1 | #188, #85 |
@@ -146,7 +146,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | --- | --- | --- | --- | --- |
 | A | Graph naprawdę ma znaczenie | met | F0.3, F0.4, F2.6 |  |
 | B | Loop naprawia unit, nie batch | partial | F1.4, F1.5, F1.6, F1.7, F1.4b | Odrzucenie przez gate typu diff, nie test (F1.4b, #183). |
-| C | Debugger zamiast terminali | partial | F2.6, F2.7, F2.8, F2.10 | Brak input/output/diff w node detail (F2.7, F2.8b). |
+| C | Debugger zamiast terminali | partial | F2.6, F2.7, F2.8, F2.10 | Brak input/output w node detail (F2.7). |
 | D | Produkcyjność lokalna | not_met | F3.2, F3.3 | Trwałość trace jest (F3.2), resume nie (F3.3). |
 | E | Cloud nie musi mieć repo | not_met | F4.3, F4.4, F4.6, F4.7, F4.8 |  |
 
@@ -172,7 +172,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text. |
 | [F2.5h](../../docs/features/F2.5h-profile-name.md) | Local profile name (desktop) | derived | F2.5 | done | Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change. |
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
-| [F2.8b](../../docs/features/F2.8-attempt-compare.md) | Attempt diff capture and display | derived | F2.8 | done | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare dostarcza ten slice. |
+| [F2.8b](../../docs/features/F2.8-attempt-compare.md) | Attempt diff capture and display | derived | F2.8 | done | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. |
 | [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
 | F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
@@ -233,5 +233,3 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.2 | Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
 | F3.4 | Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |
-| F2.8b | F2.8 FR18: osobny komunikat „diffy niedostępne na tej platformie” nie jest renderowany; E_DIFF_GIT_UNAVAILABLE widać jako niepełny zapis z kodem (reguła no-graph-rules zabrania nazywania kodów E_ w komponentach). | ADR-0026 |  |  |
-| F2.8b | FR17 pokazuje patche prób jako osobne sekcje (From, pośrednie, To), nie w układzie plik po pliku obok siebie; renderer nie wylicza diffu między próbami. | ADR-0026 |  |  |

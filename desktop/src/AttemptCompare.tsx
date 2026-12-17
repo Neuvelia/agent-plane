@@ -1,10 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import { EvidenceList } from './check'
-import { DiffFiles } from './diffView'
-import { compareModel, type BetweenAttempt, type CompareModel, type CompareSide, type FileRow, type TaskInputComparison } from './compare'
+import { DiffFile, DiffFiles } from './diffView'
+import { compareModel, type BetweenAttempt, type CompareModel, type CompareSide, type DiffEntry, type FileDiffRow, type FileRow, type TaskInputComparison } from './compare'
 import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
-import type { UpstreamDiff } from './approvalContext'
 import type { NodeView, RunView } from './reducer'
 import { OutcomePill, VerdictPill } from './status'
 import { Button, Field, Pill } from './ui/primitives'
@@ -74,21 +73,64 @@ function Scope({ side }: { side: CompareSide }) {
   )
 }
 
-function DiffAttempt({ title, diff, testId }: { title: string; diff?: UpstreamDiff; testId: string }) {
+const DIFF_MISSING: Record<NonNullable<CompareSide['notObserved']>, MessageKey> = {
+  shell: 'compare.diffNotRecorded.shell',
+  failed: 'compare.diffNotRecorded.failed',
+  running: 'compare.diffNotRecorded.running',
+  not_recorded: 'compare.diffNotRecorded.not_recorded',
+}
+
+/** One attempt's recording status: why it is not recorded, or its diagnostic and unlisted-file lines. */
+function DiffAttempt({ title, view, testId }: { title: string; view: BetweenAttempt; testId: string }) {
   const { t } = useI18n()
+  const titleId = useId()
   return (
-    <section className="stack" data-testid={testId} aria-label={title}>
-      <div className="lb">{title}</div>
-      {diff ? (
-        <>
-          <DiffFiles diff={diff} />
-        </>
+    <section className="stack" data-testid={testId} aria-labelledby={titleId}>
+      <div className="lb" id={titleId}>
+        {title}
+      </div>
+      {view.diff ? (
+        <DiffFiles diff={view.diff} files={false} />
       ) : (
         <div className="mu" data-testid="cmp-diff-not-recorded">
-          {t('compare.diffNotRecorded')}
+          {t(DIFF_MISSING[view.diffMissing ?? 'not_recorded'])}
         </div>
       )}
     </section>
+  )
+}
+
+const ENTRY_NOTE: Record<Exclude<DiffEntry['state'], 'recorded'>, MessageKey> = {
+  unchanged: 'compare.diffUnchanged',
+  not_listed: 'compare.diffNotListed',
+  not_recorded: 'compare.diffEntryNotRecorded',
+}
+
+/** One file across the compared attempts: each attempt's own recorded change, or why there is none. */
+function DiffRow({ row }: { row: FileDiffRow }) {
+  const { t } = useI18n()
+  return (
+    <div className="stack" data-testid="cmp-diff-row">
+      <div>
+        <span className="mono">{row.path}</span>
+        {row.notIn.map((n) => (
+          <Pill key={n} tone="w" small testId="badge-new">
+            {t('compare.newFile', { n })}
+          </Pill>
+        ))}
+        {row.outsideScope && (
+          <Pill tone="x" small testId="badge-outside">
+            {t('compare.outsideScope')}
+          </Pill>
+        )}
+      </div>
+      {row.entries.map((e, i) => (
+        <div key={i} className="stack" data-testid="cmp-diff-entry">
+          <span className="lb">{t('compare.attemptHead', { n: e.attempt })}</span>
+          {e.file ? <DiffFile file={e.file} /> : <span className="mu">{t(ENTRY_NOTE[e.state as keyof typeof ENTRY_NOTE])}</span>}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -107,8 +149,7 @@ function DiffNote({ model }: { model: CompareModel }) {
 /** F2.8b FR17: each compared attempt's own recorded patch; "not recorded" is said, never an empty diff. */
 function DiffPanel({ model }: { model: CompareModel }) {
   const { t } = useI18n()
-  const { from: a, to: b, between } = model
-  if (!a.diff && !b.diff && between.every((x) => !x.diff)) {
+  if (model.diffAttempts.every((x) => !x.diff)) {
     return (
       <p className="cmp-contents mu" data-testid="cmp-no-contents">
         {t('compare.noContents')}
@@ -120,11 +161,13 @@ function DiffPanel({ model }: { model: CompareModel }) {
     <section className="cmp-diff stack" data-testid="cmp-diff" aria-label={t('compare.diffTitle')}>
       <div className="lb">{t('compare.diffTitle')}</div>
       <DiffNote model={model} />
-      <DiffAttempt title={head(a.attempt.number)} diff={a.diff} testId="cmp-diff-from" />
-      {between.map((x: BetweenAttempt) => (
-        <DiffAttempt key={x.attempt.id} title={t('compare.diffBetween', { n: x.attempt.number })} diff={x.diff} testId="cmp-diff-between" />
+      {model.diffAttempts.map((v, i) => {
+        const where = i === 0 ? 'from' : i === model.diffAttempts.length - 1 ? 'to' : 'between'
+        return <DiffAttempt key={i} title={where === 'between' ? t('compare.diffBetween', { n: v.attempt.number }) : head(v.attempt.number)} view={v} testId={`cmp-diff-${where}`} />
+      })}
+      {model.diffRows.map((row) => (
+        <DiffRow key={row.path} row={row} />
       ))}
-      <DiffAttempt title={head(b.attempt.number)} diff={b.diff} testId="cmp-diff-to" />
     </section>
   )
 }

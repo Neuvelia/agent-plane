@@ -1,5 +1,5 @@
-import type { UpstreamDiff } from './approvalContext'
-import type { Attempt, CheckView, NodeView, RunView } from './reducer'
+import { attemptDiff, type UpstreamDiff } from './diffModel'
+import type { Attempt, CheckView, DiffFileView, NodeView, RunView } from './reducer'
 
 // F2.8a Attempt Compare: a pure view over two attempts that the reducer already
 // holds. Nothing here is recorded or decided by the UI. Unknown stays unknown:
@@ -40,12 +40,34 @@ export interface CompareSide {
   accepted: boolean
   /** What this attempt changed, as the engine recorded it (attempt_diff, ADR-0026). Undefined: not recorded. */
   diff?: UpstreamDiff
+  /** Why there is no recorded diff (same vocabulary as the changed-file list); set only when `diff` is undefined. */
+  diffMissing?: NotObserved
 }
 
-/** An attempt between the compared ones, listed with its own recorded diff instead of a composed one (F2.8 FR17). */
+/** An attempt of the diff panel with its own recorded diff, never a composed one (F2.8 FR17). */
 export interface BetweenAttempt {
   attempt: Attempt
   diff?: UpstreamDiff
+  diffMissing?: NotObserved
+}
+
+/** What one attempt says about one file: its recorded change, none, a partial list, or no recording at all. */
+export type DiffEntryState = 'recorded' | 'unchanged' | 'not_listed' | 'not_recorded'
+
+export interface DiffEntry {
+  /** Attempt number. */
+  attempt: number
+  state: DiffEntryState
+  file?: DiffFileView
+}
+
+/** One file of the diff panel across From, the attempts in between and To, regrouped from recorded entries. */
+export interface FileDiffRow {
+  path: string
+  /** Numbers of the compared attempts this file is not in (FR5), from the facts table's changed-file lists. */
+  notIn: number[]
+  outsideScope: boolean
+  entries: DiffEntry[]
 }
 
 export interface FeedbackView {
@@ -67,6 +89,10 @@ export interface CompareModel {
   feedback?: FeedbackView
   /** Attempts strictly between From and To by number, nearest to From first. Empty for consecutive attempts. */
   between: BetweenAttempt[]
+  /** The diff panel's attempts in display order: From, the attempts in between, To. */
+  diffAttempts: BetweenAttempt[]
+  /** The diff panel's files, one row per path over those attempts. */
+  diffRows: FileDiffRow[]
 }
 
 export const canCompare = (n: NodeView): boolean => n.attempts.length >= 2
@@ -105,24 +131,17 @@ export function notObserved(a: Attempt, kind: string | undefined, runActive: boo
   return 'not_recorded'
 }
 
-/** One attempt's recorded diff, all listed files; the renderer never derives a diff between attempts. */
-export function attemptDiff(a: Attempt): UpstreamDiff | undefined {
-  const d = a.diff
-  if (!d) return undefined
-  return {
-    files: d.files,
-    moreFiles: (d.droppedFiles ?? 0) + (d.summary?.omittedFiles ?? 0),
-    complete: d.summary !== undefined,
-    diagnosticCode: d.summary?.diagnosticCode,
-  }
+const recordedDiff = (a: Attempt, kind: string | undefined, runActive: boolean): BetweenAttempt => {
+  const diff = attemptDiff(a)
+  return { attempt: a, diff, diffMissing: diff ? undefined : notObserved(a, kind, runActive) }
 }
 
-function betweenAttempts(n: NodeView, a: Attempt, b: Attempt): BetweenAttempt[] {
+function betweenAttempts(n: NodeView, a: Attempt, b: Attempt, kind: string | undefined, runActive: boolean): BetweenAttempt[] {
   const lo = Math.min(a.number, b.number)
   const hi = Math.max(a.number, b.number)
   const mid = n.attempts.filter((x) => x.number > lo && x.number < hi).sort((x, y) => x.number - y.number)
   if (a.number > b.number) mid.reverse()
-  return mid.map((x) => ({ attempt: x, diff: attemptDiff(x) }))
+  return mid.map((x) => recordedDiff(x, kind, runActive))
 }
 
 function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: string | undefined): CompareSide {
@@ -130,6 +149,7 @@ function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: strin
   const start = ms(a.startedAt)
   const end = ms(a.finishedAt)
   const scope = scopeOf(a.check)
+  const recorded = recordedDiff(a, kind, runActive)
   const outside = new Set(scope.kind === 'checked' ? scope.paths : [])
   const otherFiles = other.changedFiles ? new Set(other.changedFiles) : undefined
   const s: CompareSide = {
@@ -139,7 +159,8 @@ function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: strin
     check: a.check,
     scope,
     accepted: a.outcome === 'accepted' && n.status === 'succeeded',
-    diff: attemptDiff(a),
+    diff: recorded.diff,
+    diffMissing: recorded.diffMissing,
   }
   if (a.changedFiles) s.files = a.changedFiles.map((path) => ({ path, isNew: otherFiles !== undefined && !otherFiles.has(path), outsideScope: outside.has(path) }))
   else s.notObserved = notObserved(a, kind, runActive)
@@ -155,12 +176,44 @@ export function taskInput(a: Attempt, b: Attempt): TaskInputComparison {
   return x === y ? 'same' : 'different'
 }
 
+const diffOf = (s: CompareSide): BetweenAttempt => ({ attempt: s.attempt, diff: s.diff, diffMissing: s.diffMissing })
+
+/** A recording is complete when its summary arrived, no diagnostic was set and no file was left unlisted. */
+const isComplete = (d: UpstreamDiff): boolean => d.complete && !d.diagnosticCode && d.moreFiles === 0
+
+function entryFor(v: BetweenAttempt, path: string): DiffEntry {
+  const file = v.diff?.files.find((f) => f.path === path)
+  if (file) return { attempt: v.attempt.number, state: 'recorded', file }
+  // Absence is "no change" only for a complete recording (FR14): never for a partial or missing one.
+  const state = !v.diff ? 'not_recorded' : isComplete(v.diff) ? 'unchanged' : 'not_listed'
+  return { attempt: v.attempt.number, state }
+}
+
+/** Regroups the recorded entries by path; it never computes a diff. Badges come from the facts table's lists. */
+function diffRows(from: CompareSide, to: CompareSide, attempts: BetweenAttempt[]): FileDiffRow[] {
+  const paths = [...new Set(attempts.flatMap((v) => v.diff?.files.map((f) => f.path) ?? []))].sort()
+  return paths.map((path) => {
+    const f = from.files?.find((x) => x.path === path)
+    const t = to.files?.find((x) => x.path === path)
+    return {
+      path,
+      notIn: [...(f?.isNew ? [to.attempt.number] : []), ...(t?.isNew ? [from.attempt.number] : [])],
+      outsideScope: Boolean(f?.outsideScope || t?.outsideScope),
+      entries: attempts.map((v) => entryFor(v, path)),
+    }
+  })
+}
+
 /** The compare model for two attempts of a node, or undefined when either ID is unknown. */
 export function compareModel(run: RunView, n: NodeView, fromId: string, toId: string, kind?: string): CompareModel | undefined {
   const a = n.attempts.find((x) => x.id === fromId)
   const b = n.attempts.find((x) => x.id === toId)
   if (!a || !b) return undefined
-  const model: CompareModel = { from: side(run, n, a, b, kind), to: side(run, n, b, a, kind), taskInput: taskInput(a, b), between: betweenAttempts(n, a, b) }
+  const from = side(run, n, a, b, kind)
+  const to = side(run, n, b, a, kind)
+  const between = betweenAttempts(n, a, b, kind, run.status === 'running')
+  const diffAttempts = [diffOf(from), ...between, diffOf(to)]
+  const model: CompareModel = { from, to, taskInput: taskInput(a, b), between, diffAttempts, diffRows: diffRows(from, to, diffAttempts) }
   if (b.previousAttemptId) {
     const prev = n.attempts.find((x) => x.id === b.previousAttemptId)
     const check = prev?.check && prev.check.checkId === b.previousCheckId ? prev.check : undefined
