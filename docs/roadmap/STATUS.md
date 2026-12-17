@@ -86,7 +86,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | not_started | 0/2 | #200 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
-| F3.7 | Export JSON/CSV | P0 | not_started | 0/2 |  |
+| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | not_started | 0/2 |  |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
@@ -180,6 +180,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
 | F3.9d | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR. |
 | F3.9e | Windows AppContainer / restricted-token confinement | derived | F3.9 | deferred | ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows. |
+| F3.7b | Run export: artifact bundle and content export | derived | F3.7 | not_started | Bez speca. Opcjonalny bundle manifest artifactów (roadmap F3.7), opt-in eksport treści (artifacty, logi, wartości, diffy) oraz komenda runs artifact; komenda i eksport treści artifactów odroczone przez F3.5 / ADR-0074 D5 do F3.7b (ADR-0075 decyzja 6). |
+| F3.7c | Run export in the API and Run Inspector | derived | F3.7 | not_started | Bez speca. Trasa serve i przycisk eksportu w Run Inspectorze dla formatu eksportu v1 (ADR-0075 decyzja 6), po przyjęciu formatu v1. |
 | [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | in_progress | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence. |
 | [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | not_started | Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. |
 | F2.15 | Desktop runner self-check | future |  | deferred | CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie. |
@@ -192,7 +194,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-None.
+- **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
+- **F3.7-Q2** (F3.7): Confirm the 13th CSV column usage_currency proposed in ADR-0075 decision 3 (a cost without a currency is ambiguous). Without it v1 has 12 columns; adding it later is allowed only as an appended column.
 
 ## Open criteria
 
@@ -200,8 +203,8 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
-| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
+| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075). |
+| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |

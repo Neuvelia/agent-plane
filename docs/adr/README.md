@@ -61,6 +61,9 @@ amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 1
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
 
+F3.7 run export JSON/CSV (proposed):
+[ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
+
 Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):
 [ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c),
 [ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),

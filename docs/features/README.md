@@ -71,6 +71,7 @@ feature contract.
 | `F3.2-durable-run-state.md` | Implemented on Linux (Windows tests not run); ADR-0027 accepted (JSONL, no SQLite) |
 | `F3.4-cancellation-and-timeouts.md` (+ `F3.4a-windows-process-tree-termination.md`) | In progress: tasks 1-6 merged (process-tree termination on Unix, cancel/timeout event types, `timeout_seconds` parsed); runtime enforcement and cancel/timeout events not emitted yet; ADR-0028 proposed |
 | `F3.5-artifact-store-local.md` | Draft; ADR-0074 proposed; opt-in full Shell log as a run-directory artifact (#200); no code yet |
+| `F3.7-export.md` | Draft; spec only, no code (`runs export` JSON/CSV, export schema v1); ADR-0075 proposed; no issue yet; evidence source for F3.8-AC1 and F3.10-AC2 |
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
 | `F3.9-execution-policy-v0.md` | Draft; event types `policy_evaluated`/`policy_violation` (schema 14) exist but are not emitted; ADR-0029 accepted (shared with F3.8) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
@@ -86,7 +87,7 @@ feature contract.
 
 ## Later phases
 
-F3.3, F3.6, F3.7, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
+F3.3, F3.6, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
 IDs and priorities are tracked in `docs/roadmap.md`; implementation specs are
 created when a feature becomes active.
 
