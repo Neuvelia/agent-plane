@@ -158,7 +158,6 @@ export function useRepositories(lost = false): Repositories {
     setLoadFailed(!list)
     if (list) show(list)
   }, [show])
-
   useEffect(() => {
     alive.current = true
     void load()
@@ -166,14 +165,12 @@ export function useRepositories(lost = false): Repositories {
       alive.current = false
     }
   }, [load])
-
   // The engine came back after the app saw it lost: main registered every entry again, so read the list again.
   const wasLost = useRef(lost)
   useEffect(() => {
     if (wasLost.current && !lost) void load()
     wasLost.current = lost
   }, [lost, load])
-
   // One action at a time. The flag is a ref so two clicks before a render cannot both run; buttons stay focusable (aria-disabled).
   const run = async (action: () => Promise<Failure | null>) => {
     if (working.current) return
