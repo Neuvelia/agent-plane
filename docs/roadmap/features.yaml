@@ -2953,7 +2953,10 @@ features:
         status: open
         evidence:
           - "internal/api/repositories_test.go::TestRepositoryRoutesRequireTokenAndHost"
-          - "internal/api/repositories_test.go::TestRepositoryReregistrationReturnsTheSameGrantDirectOrThroughASymlink"
+          - "internal/api/repositories_test.go::TestRepositoryReregistrationReturnsTheSameGrant"
+          - "internal/api/repositories_test.go::TestRepositoryReregistrationThroughASymlinkReturnsTheSameGrant"
+          - "internal/api/repositories_test.go::TestRepositoryMovedRootLeavesNoStaleKey"
+          - "internal/api/repositories_test.go::TestRepositorySlowValidationDoesNotBlockTheSet"
           - "internal/api/repositories_test.go::TestRepositoryFailedRecheckDropsTheRoot"
           - "internal/api/repositories_test.go::TestRepositoryRevokeIsOnceOnly"
           - "internal/api/repositories_test.go::TestRepositoryFiftyFirstDistinctRootIsTooMany"

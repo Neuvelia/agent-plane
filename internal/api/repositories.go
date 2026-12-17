@@ -13,16 +13,18 @@ import (
 )
 
 const (
-	// MaxRepositories bounds the repository roots one server process holds.
-	MaxRepositories = 50
+	// maxRepositories bounds the repository roots one server process holds.
+	maxRepositories = 50
 	// maxRepositoryPathBytes bounds the path of a registration request.
 	maxRepositoryPathBytes = 4096
 )
 
 // repoState is the sidecar's in-memory repository set (ADR-0063): canonical
 // root to grant id. It is never persisted and never written to an event, the
-// store, the capability report or a log. mu is held across validation so two
-// registrations of one root end with exactly one grant.
+// store, the capability report or a log. mu guards only the map, never
+// validation (which touches the filesystem and Git), so a slow folder cannot
+// block other registrations, revokes or repositoryHeld; the insert-if-absent
+// under mu keeps one grant per root.
 type repoState struct {
 	mu    sync.Mutex
 	roots map[string]string // canonical root -> grant id
@@ -44,7 +46,8 @@ type repositoryBody struct {
 }
 
 // validRepositoryPath rejects a path before any Git runs. JSON decoding turns
-// invalid UTF-8 into U+FFFD, so that rune is refused too.
+// invalid UTF-8 into U+FFFD, so the U+FFFD check is the effective one; the
+// utf8.ValidString check stays as defence in depth.
 func validRepositoryPath(path string) bool {
 	return path != "" && len(path) <= maxRepositoryPathBytes && utf8.ValidString(path) &&
 		!strings.ContainsRune(path, 0) && !strings.ContainsRune(path, utf8.RuneError) && filepath.IsAbs(path)
@@ -72,47 +75,67 @@ func (s *Server) registerRepository(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.ValidateRepository == nil {
-		writeError(w, http.StatusServiceUnavailable, "unavailable", "repository validation is not configured")
+		writeError(w, http.StatusServiceUnavailable, "repositories_unavailable", "repository validation is not configured")
 		return
 	}
-	s.repos.mu.Lock()
-	defer s.repos.mu.Unlock()
 	root, err := s.ValidateRepository(r.Context(), body.Path)
 	if err != nil {
-		s.dropRepository(body.Path)
+		s.repos.drop(body.Path)
 		code, message := repositoryRefusal(err)
 		writeError(w, http.StatusUnprocessableEntity, code, message)
 		return
 	}
-	id, held := s.repos.roots[root]
-	if !held {
-		if len(s.repos.roots) >= MaxRepositories {
-			writeError(w, http.StatusConflict, "too_many", "too many repositories are held")
-			return
-		}
-		if id, err = newGrantID(); err != nil {
-			writeError(w, http.StatusInternalServerError, "internal", "cannot create a grant")
-			return
-		}
-		if s.repos.roots == nil {
-			s.repos.roots = map[string]string{}
-		}
-		s.repos.roots[root] = id
+	id, err := s.repos.hold(body.Path, root)
+	switch {
+	case errors.Is(err, errTooManyRepositories):
+		writeError(w, http.StatusConflict, "too_many", "too many repositories are held")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal", "cannot create a grant")
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"grant": id, "status": "ready", "root": root, "label": filepath.Base(root)})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"grant": id, "status": "ready", "root": root, "label": filepath.Base(root)})
 }
 
-// dropRepository forgets the root a failed re-check named. The root may no
-// longer resolve, so the cleaned path and its resolved parent are tried too.
-// Callers hold s.repos.mu.
-func (s *Server) dropRepository(path string) {
+var errTooManyRepositories = errors.New("too many repositories")
+
+// hold records the canonical root and returns its grant, reusing the grant of
+// an already held root. A request spelled differently from its canonical root
+// forgets the old spelling, so a moved root leaves no stale key behind.
+func (r *repoState) hold(requested, root string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if clean := filepath.Clean(requested); clean != root {
+		delete(r.roots, clean)
+	}
+	if id, ok := r.roots[root]; ok {
+		return id, nil
+	}
+	if len(r.roots) >= maxRepositories {
+		return "", errTooManyRepositories
+	}
+	id, err := newGrantID()
+	if err != nil {
+		return "", err
+	}
+	if r.roots == nil {
+		r.roots = map[string]string{}
+	}
+	r.roots[root] = id
+	return id, nil
+}
+
+// drop forgets the root a failed re-check named. The root may no longer
+// resolve, so the cleaned path and its resolved parent are tried too.
+func (r *repoState) drop(path string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	clean := filepath.Clean(path)
-	delete(s.repos.roots, clean)
+	delete(r.roots, clean)
 	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
-		delete(s.repos.roots, resolved)
+		delete(r.roots, resolved)
 	}
 	if parent, err := filepath.EvalSymlinks(filepath.Dir(clean)); err == nil {
-		delete(s.repos.roots, filepath.Join(parent, filepath.Base(clean)))
+		delete(r.roots, filepath.Join(parent, filepath.Base(clean)))
 	}
 }
 

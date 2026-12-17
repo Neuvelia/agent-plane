@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -84,13 +86,37 @@ type repoReply struct {
 
 func register(t *testing.T, ts *httptest.Server, path string) (int, repoReply, string) {
 	t.Helper()
-	resp, body := do(t, ts, "POST", "/repositories/grants", pathBody(path), true)
-	var raw struct {
+	status, reply, body, err := tryRegister(ts, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return status, reply, body
+}
+
+// tryRegister reports a transport failure as an error, so it is safe to call
+// from goroutines other than the test's.
+func tryRegister(ts *httptest.Server, path string) (int, repoReply, string, error) {
+	req, err := http.NewRequest("POST", ts.URL+"/repositories/grants", strings.NewReader(pathBody(path)))
+	if err != nil {
+		return 0, repoReply{}, "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return 0, repoReply{}, "", err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return 0, repoReply{}, "", err
+	}
+	body := string(raw)
+	var parsed struct {
 		Grant, Status, Root, Label string
 		Error                      struct{ Code string }
 	}
-	_ = json.Unmarshal([]byte(body), &raw)
-	return resp.StatusCode, repoReply{raw.Grant, raw.Status, raw.Root, raw.Label, raw.Error.Code}, body
+	_ = json.Unmarshal(raw, &parsed)
+	return resp.StatusCode, repoReply{parsed.Grant, parsed.Status, parsed.Root, parsed.Label, parsed.Error.Code}, body, nil
 }
 
 func heldCount(s *Server) int {
@@ -212,23 +238,85 @@ func TestRepositoryRoutesRequireTokenAndHost(t *testing.T) {
 }
 
 // roadmap: F2.13-AC9
-func TestRepositoryReregistrationReturnsTheSameGrantDirectOrThroughASymlink(t *testing.T) {
+func TestRepositoryReregistrationReturnsTheSameGrant(t *testing.T) {
 	gitForTests(t)
-	parent := canonicalTemp(t)
-	root := newRepo(t, parent, "repo")
-	link := filepath.Join(parent, "link")
-	linked := os.Symlink(root, link) == nil
+	root := newRepo(t, canonicalTemp(t), "repo")
 	_, ts := newRepoServer(t)
 	_, first, _ := register(t, ts, root)
 	_, again, _ := register(t, ts, root)
 	if first.Grant == "" || again.Grant != first.Grant {
 		t.Fatalf("grants %q then %q", first.Grant, again.Grant)
 	}
-	if linked {
-		if _, viaLink, _ := register(t, ts, link); viaLink.Grant != first.Grant {
-			t.Fatalf("symlink grant %q, want %q", viaLink.Grant, first.Grant)
-		}
+}
+
+// roadmap: F2.13-AC9
+func TestRepositoryReregistrationThroughASymlinkReturnsTheSameGrant(t *testing.T) {
+	gitForTests(t)
+	parent := canonicalTemp(t)
+	root := newRepo(t, parent, "repo")
+	link := filepath.Join(parent, "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Skipf("symlinks are unavailable here: %v", err)
 	}
+	_, ts := newRepoServer(t)
+	_, first, _ := register(t, ts, root)
+	if _, viaLink, _ := register(t, ts, link); first.Grant == "" || viaLink.Grant != first.Grant {
+		t.Fatalf("symlink grant %q, want %q", viaLink.Grant, first.Grant)
+	}
+}
+
+// roadmap: F2.13-AC9
+func TestRepositoryMovedRootLeavesNoStaleKey(t *testing.T) {
+	gitForTests(t)
+	parent := canonicalTemp(t)
+	old := newRepo(t, parent, "repo")
+	moved := filepath.Join(parent, "moved")
+	s, ts := newRepoServer(t)
+	_, first, _ := register(t, ts, old)
+	if err := os.Rename(old, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(moved, old); err != nil {
+		t.Skipf("symlinks are unavailable here: %v", err)
+	}
+	status, again, _ := register(t, ts, old)
+	if status != 200 || again.Root != moved || again.Grant == first.Grant {
+		t.Fatalf("status %d reply %+v", status, again)
+	}
+	if s.repositoryHeld(old) || !s.repositoryHeld(moved) || heldCount(s) != 1 {
+		t.Fatalf("held: old=%v moved=%v count=%d", s.repositoryHeld(old), s.repositoryHeld(moved), heldCount(s))
+	}
+}
+
+// roadmap: F2.13-AC9
+func TestRepositorySlowValidationDoesNotBlockTheSet(t *testing.T) {
+	s, ts := newServer(t, nil)
+	entered, release := make(chan struct{}), make(chan struct{})
+	s.ValidateRepository = func(_ context.Context, path string) (string, error) {
+		if path == "/slow" {
+			close(entered)
+			<-release
+		}
+		return path, nil
+	}
+	_, held, _ := register(t, ts, "/fast")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _, _, _ = tryRegister(ts, "/slow")
+	}()
+	<-entered // the slow validation is running and must hold no lock
+	if !s.repositoryHeld("/fast") {
+		t.Fatal("repositoryHeld blocked or lost the root")
+	}
+	if resp, _ := do(t, ts, "DELETE", "/repositories/grants/"+held.Grant, "", true); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete while another validation runs: %d", resp.StatusCode)
+	}
+	if status, _, _ := register(t, ts, "/other"); status != 200 {
+		t.Fatalf("registration while another validation runs: %d", status)
+	}
+	close(release)
+	<-done
 }
 
 // roadmap: F2.13-AC9
@@ -283,19 +371,19 @@ func TestRepositoryFiftyFirstDistinctRootIsTooMany(t *testing.T) {
 	parent := canonicalTemp(t)
 	s, ts := newRepoServer(t)
 	var roots []string
-	for i := 0; i <= MaxRepositories; i++ {
+	for i := 0; i <= maxRepositories; i++ {
 		roots = append(roots, newRepo(t, parent, "r"+strconv.Itoa(i)))
 	}
-	for _, root := range roots[:MaxRepositories] {
+	for _, root := range roots[:maxRepositories] {
 		if status, _, _ := register(t, ts, root); status != 200 {
 			t.Fatalf("register %d", status)
 		}
 	}
-	status, reply, _ := register(t, ts, roots[MaxRepositories])
+	status, reply, _ := register(t, ts, roots[maxRepositories])
 	if status != http.StatusConflict || reply.Code != "too_many" {
 		t.Fatalf("status %d code %q", status, reply.Code)
 	}
-	if heldCount(s) != MaxRepositories || s.repositoryHeld(roots[MaxRepositories]) {
+	if heldCount(s) != maxRepositories || s.repositoryHeld(roots[maxRepositories]) {
 		t.Fatal("the refused root is held or the set changed")
 	}
 	if status, _, _ := register(t, ts, roots[0]); status != 200 {
@@ -352,6 +440,7 @@ func TestRepositoryConcurrentRegistrationsYieldOneGrant(t *testing.T) {
 	var ready, done sync.WaitGroup
 	start := make(chan struct{})
 	grants := make([]string, workers)
+	errs := make([]error, workers)
 	ready.Add(workers)
 	done.Add(workers)
 	for i := 0; i < workers; i++ {
@@ -359,14 +448,17 @@ func TestRepositoryConcurrentRegistrationsYieldOneGrant(t *testing.T) {
 			defer done.Done()
 			ready.Done()
 			<-start
-			_, reply, _ := register(t, ts, root)
-			grants[i] = reply.Grant
+			_, reply, _, err := tryRegister(ts, root)
+			grants[i], errs[i] = reply.Grant, err
 		}()
 	}
 	ready.Wait()
 	close(start)
 	done.Wait()
-	for _, g := range grants {
+	for i, g := range grants {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
 		if g == "" || g != grants[0] {
 			t.Fatalf("grants differ: %v", grants)
 		}
@@ -415,7 +507,8 @@ func TestRepositoryPathAppearsOnlyAsTheRootOfASuccess(t *testing.T) {
 // roadmap: F2.13-AC9
 func TestRepositoryRegistrationWithoutAValidatorIsUnavailable(t *testing.T) {
 	_, ts := newServer(t, nil)
-	if resp, _ := do(t, ts, "POST", "/repositories/grants", pathBody("/x"), true); resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("status %d", resp.StatusCode)
+	status, reply, _ := register(t, ts, "/x")
+	if status != http.StatusServiceUnavailable || reply.Code != "repositories_unavailable" {
+		t.Fatalf("status %d code %q", status, reply.Code)
 	}
 }
