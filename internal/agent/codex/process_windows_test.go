@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,12 +25,21 @@ import (
 
 const fakeCLIEnv = "AGENTPLANE_CODEX_FAKE_CLI"
 
+// forceGrace is short because the fake CLI ignores the graceful request.
+const forceGrace = 200 * time.Millisecond
+
 // TestFakeCLIHelper is the re-executed test binary that stands in for the Codex
 // CLI. Without the environment variable it is an ordinary no-op test.
 func TestFakeCLIHelper(_ *testing.T) {
-	switch os.Getenv(fakeCLIEnv) {
-	case "":
+	mode := os.Getenv(fakeCLIEnv)
+	if mode == "" {
 		return
+	}
+	// Handle Ctrl+Break and carry on, so the graceful request cannot end the
+	// tree and only the Job Object kill can (signal.Ignore is not enough on
+	// Windows: the default handler would still exit the process).
+	signal.Notify(make(chan os.Signal, 1), os.Interrupt)
+	switch mode {
 	case "leader-holds":
 		os.Exit(runFakeLeader(false))
 	case "leader-exits":
@@ -114,13 +124,21 @@ func requireGone(t *testing.T, pid int) {
 	}
 }
 
+// requireForced fails unless the Job Object kill ended the tree after the grace.
+func requireForced(t *testing.T, typed *agent.ExecutionError) {
+	t.Helper()
+	if o := typed.Termination; o == nil || o.Method != proctree.MethodForced || o.Grace != forceGrace {
+		t.Fatalf("termination=%+v, want forced after %v", o, forceGrace)
+	}
+}
+
 // runCancelled runs the holding fake CLI, ends the context with end (when not nil) once the grandchild
 // is ready, and returns the error and the grandchild PID.
 func runCancelled(ctx context.Context, t *testing.T, end context.CancelFunc) (int, error) {
 	t.Helper()
 	out := newPIDWatcher()
 	done := make(chan error, 1)
-	go func() { done <- runProcess(ctx, fakeSpec("leader-holds", out, proctree.Policy{})) }()
+	go func() { done <- runProcess(ctx, fakeSpec("leader-holds", out, proctree.Policy{Grace: forceGrace})) }()
 	pid := awaitPID(t, out)
 	if end != nil {
 		end()
@@ -143,12 +161,11 @@ func TestWindowsCodexFakeCLINoProcessLeftAfterCancel(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || !errors.As(err, &typed) || typed.DiagnosticCode() != "codex_cancelled" {
 		t.Fatalf("want typed codex_cancelled, got %v", err)
 	}
-	if typed.Termination == nil || typed.Termination.Method == proctree.MethodAlreadyExited {
-		t.Fatalf("termination=%+v", typed.Termination)
-	}
+	requireForced(t, typed)
 	requireGone(t, pid)
 }
 
+// roadmap: F3.4a-AC6
 func TestWindowsCodexTimeoutLeavesNoProcess(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -157,9 +174,11 @@ func TestWindowsCodexTimeoutLeavesNoProcess(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) || !errors.As(err, &typed) || typed.DiagnosticCode() != "codex_cancelled" {
 		t.Fatalf("want typed codex_cancelled for the deadline, got %v", err)
 	}
+	requireForced(t, typed)
 	requireGone(t, pid)
 }
 
+// roadmap: F3.4a-AC6
 func TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded(t *testing.T) {
 	out := newPIDWatcher()
 	started := time.Now()
