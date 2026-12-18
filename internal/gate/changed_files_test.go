@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"agentplane/internal/domain/events"
+	scoperules "agentplane/internal/domain/scope"
 	"agentplane/internal/gitstate"
 	"agentplane/internal/testenv"
 )
@@ -225,6 +226,36 @@ func TestChangedFilesLongPathKeepsWarnNonblocking(t *testing.T) {
 		}
 		if mode == "warn" && p.Verdict != events.CheckGreen || mode == "deny" && p.Verdict != events.CheckRed {
 			t.Fatalf("%s: %+v", mode, p)
+		}
+	}
+}
+
+func TestChangedFilesScopeMatchesDomainMatcher(t *testing.T) {
+	dir := gitScopeRepo(t)
+	b := captureScope(t, dir)
+	for _, p := range []string{"src/a.go", "src2/c.go", "z-untracked"} {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("edited"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, rules := range [][]string{{"src/**"}, {"./src/**", "src/", "src/a.go"}, {"."}, {}, {"src2/c.go"}} {
+		domain, err := scoperules.Normalize(rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := checkScope(t, b, rules, "deny")
+		var want []string
+		for _, path := range []string{"src/a.go", "src2/c.go", "z-untracked"} {
+			if !domain.Allows(path) {
+				want = append(want, path)
+			}
+		}
+		if got := pathsOf(p); !reflect.DeepEqual(got, want) && (len(got) != 0 || len(want) != 0) {
+			t.Errorf("rules %v: gate %v, domain %v", rules, got, want)
 		}
 	}
 }

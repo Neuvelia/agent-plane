@@ -1080,6 +1080,7 @@ features:
     decisions: ["ADR-0029", "ADR-0036"]
     divergences: []
     tasks: [184, 187]
+    note: "F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope and is shared by the Gate and policy."
   - id: F3.10
     name: "Cost/Usage Metadata"
     kind: roadmap

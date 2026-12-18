@@ -1,0 +1,77 @@
+package scope
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"agentplane/internal/domain/events"
+)
+
+// Rules is a sorted, deduplicated list of normalized scope rules.
+type Rules []string
+
+// Normalize validates scope rules with the F1.8 grammar and returns them in
+// canonical form: exact paths, directory prefixes ending in "/" (a trailing
+// "/**" is folded into "/"), or "./" for the whole workspace.
+func Normalize(allowed []string) (Rules, error) {
+	normalized, err := events.NormalizeUnitScope(allowed)
+	if err != nil {
+		return nil, err
+	}
+	for i, rule := range normalized {
+		if strings.HasSuffix(rule, "/**") {
+			rule = strings.TrimSuffix(rule, "**")
+		}
+		if strings.ContainsAny(rule, "*?[]") {
+			return nil, fmt.Errorf("unsupported scope pattern %q", allowed[i])
+		}
+		normalized[i] = rule
+	}
+	sort.Strings(normalized)
+	unique := normalized[:0]
+	for _, rule := range normalized {
+		if len(unique) == 0 || unique[len(unique)-1] != rule {
+			unique = append(unique, rule)
+		}
+	}
+	return unique, nil
+}
+
+// Allows reports whether path is inside the rules.
+func (r Rules) Allows(path string) bool {
+	for _, rule := range r {
+		if rule == "./" || path == rule || strings.HasSuffix(rule, "/") && strings.HasPrefix(path, rule) {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidatePattern rejects every path form that could escape the workspace:
+// empty or non-UTF-8 text, NUL, backslashes (Windows separators and UNC),
+// absolute POSIX paths, drive letters, ".." segments and NTFS alternate data
+// streams ("name:stream"). It applies to policy patterns only; Normalize keeps
+// the F1.8 grammar unchanged.
+func ValidatePattern(pattern string) error {
+	if pattern == "" || !utf8.ValidString(pattern) {
+		return errors.New("scope pattern must be nonempty UTF-8")
+	}
+	if strings.ContainsAny(pattern, "\\\x00") {
+		return errors.New("scope pattern must not contain backslash or NUL")
+	}
+	if strings.HasPrefix(pattern, "/") {
+		return errors.New("scope pattern must be relative")
+	}
+	for _, segment := range strings.Split(pattern, "/") {
+		if segment == ".." {
+			return errors.New("scope pattern forbids parent traversal")
+		}
+		if strings.Contains(segment, ":") {
+			return errors.New("scope pattern forbids drive letters and alternate data streams")
+		}
+	}
+	return nil
+}
