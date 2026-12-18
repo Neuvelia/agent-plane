@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"agentplane/internal/domain/graph"
@@ -128,7 +129,7 @@ func TestWindowsCommandGateRejectsJunctionOperand(t *testing.T) {
 	}
 	makeJunction(t, filepath.Join(cwd, "j"), outside)
 	in := map[string]graph.Value{"left": graph.NewStringValue("j/f"), "right": graph.NewStringValue("right")}
-	if p, err := evaluate(t, n, in); err == nil || p != nil {
+	if p, err := evaluate(t, n, in); err == nil || p != nil || !strings.Contains(err.Error(), "reparse points") {
 		t.Fatalf("%+v %v", p, err)
 	}
 }
@@ -141,10 +142,15 @@ func TestWindowsCommandGateRejectsJunctionCwd(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	link := filepath.Join(t.TempDir(), "cwdlink")
+	// A canonical parent isolates the junction as the only reason to reject.
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(parent, "cwdlink")
 	makeJunction(t, link, real)
 	n.Config["cwd"] = link
-	if p, err := evaluate(t, n, paths()); err == nil || p != nil {
+	if p, err := evaluate(t, n, paths()); err == nil || p != nil || !strings.Contains(err.Error(), "reparse points") {
 		t.Fatalf("%+v %v", p, err)
 	}
 }
