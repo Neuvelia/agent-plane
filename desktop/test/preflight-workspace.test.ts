@@ -13,7 +13,7 @@ const answer = (nodeInfo: Record<string, { workspace_state?: WorkspaceState }> |
 const counted = (modified: number, untracked: number): WorkspaceState => ({ status: 'counted', modified, untracked })
 const REASONS = ['invalid_workspace', 'missing', 'not_a_repository', 'git_unavailable', 'timeout', 'filter_driver', 'too_large', 'git_failed']
 
-describe('workspaceCountChecks [F2.5e-AC2]', () => {
+describe('workspaceCountChecks [F2.5e-AC4]', () => {
   it('counted files warn and say how many', () => {
     expect(workspaceCountChecks(answer({ fix: { workspace_state: counted(3, 2) } }))).toEqual([{ id: 'count:fix', tone: 'warn', title: 'newrun.check.count.counted', titleParams: { node: 'fix', modified: 3, untracked: 2 } }])
   })
@@ -48,7 +48,7 @@ describe('workspaceCountChecks [F2.5e-AC2]', () => {
   })
 })
 
-describe('advisory only [F2.5e-AC2]', () => {
+describe('advisory only [F2.5e-AC4]', () => {
   it('a count never changes whether a run may start', () => {
     const v = answer({ fix: { workspace_state: counted(40, 9) } })
     expect(preflightState(v)).toBe('ready')
@@ -57,7 +57,7 @@ describe('advisory only [F2.5e-AC2]', () => {
   })
 })
 
-describe('preflightChecks wiring [F2.5e-AC2]', () => {
+describe('preflightChecks wiring [F2.5e-AC4]', () => {
   const def = fixIssueOpen.definition as unknown as Definition
   const facts = (over: Partial<PreflightFacts>): PreflightFacts => ({ chosen: true, validating: false, validation: answer({ fix: { workspace_state: counted(2, 1) } }), validationError: null, def, capabilities: null, values: {}, ...over })
 

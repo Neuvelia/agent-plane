@@ -1,5 +1,5 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
-import type { ApEvent, ApiResponse, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RunSummary } from '../types'
+import type { ApEvent, ApiResponse, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunSummary } from '../types'
 
 // In-memory stand-in for the Electron preload bridge (window.agentplane).
 // It replays recorded fixtures: no sidecar, no network, no filesystem.
@@ -65,6 +65,8 @@ export interface BridgeData {
   recordingSaveThrows?: boolean
   /** F2.11 capability routes: the report both routes answer, an HTTP failure, or a check that never answers. */
   capabilities?: { report?: unknown; status?: number; checkHangs?: boolean; getHangs?: boolean }
+  /** F2.13 repository list: the stored entries, the one-time "reset" notice, what the folder dialog answers and what "Check again" returns. */
+  repositories?: { items?: RepositoryEntry[]; notice?: 'reset'; add?: RepositoryAddResult; recheck?: RepositoryEntry[] }
 }
 
 export function createBridge(input: BridgeData): Window['agentplane'] {
@@ -77,6 +79,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     recording: input.recording && structuredClone(input.recording),
   }
   let approvalReads = 0
+  const repos: { items: RepositoryEntry[]; notice: 'reset' | null } = { items: structuredClone(input.repositories?.items ?? []), notice: input.repositories?.notice ?? null }
   // Live subscribers per run, so a decision can append the recorded events that follow it.
   const listeners = new Map<string, Set<(e: ApEvent) => void>>()
   const decided = (runId: string, nodeRunId: string) => {
@@ -178,6 +181,23 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     openRecentGraph: async () => (data.graph?.opened ? { ok: true, grant: 'story-grant', label: data.graph.opened.label, exists: true } : { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }),
     touchRecent: async () => true,
     closeGraph: async () => true,
+    // Repository list (F2.13): a copy of the story's entries; add and remove change it, never the story's parameters.
+    repositories: async () => ({ items: structuredClone(repos.items), notice: repos.notice }),
+    addRepository: async () => {
+      const result = data.repositories?.add ?? { ok: false, reason: 'cancelled' }
+      if (result.ok && !repos.items.some((e) => e.id === result.entry.id)) repos.items.push(structuredClone(result.entry))
+      if (result.ok) repos.notice = null
+      return structuredClone(result)
+    },
+    removeRepository: async (id) => {
+      const before = repos.items.length
+      repos.items = repos.items.filter((e) => e.id !== id)
+      return repos.items.length < before ? { ok: true } : { ok: false, reason: 'not_found' }
+    },
+    recheckRepositories: async () => {
+      if (data.repositories?.recheck) repos.items = structuredClone(data.repositories.recheck)
+      return { items: structuredClone(repos.items), notice: repos.notice }
+    },
     recordingSettings: async () => {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
       return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
