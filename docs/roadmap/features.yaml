@@ -1012,7 +1012,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: local-store
     spec: docs/features/F3.7-export.md
     depends_on: ["F3.2"]
@@ -1030,6 +1030,7 @@ features:
     decisions: ["ADR-0075"]
     divergences: []
     tasks: []
+    note: "T1 (export model, internal/adapter/runexport, pure Build from events) implemented; no public contract yet (writers T2/T3, CLI T4, evidence T5). ADR-0075 stays proposed."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap

@@ -1,0 +1,115 @@
+package runexport
+
+import (
+	"errors"
+	"sort"
+
+	"agentplane/internal/domain/events"
+)
+
+const (
+	statusInterrupted = "interrupted"
+	statusRunning     = "running"
+	statusReady       = "ready"
+)
+
+// ErrNoEvents is returned when Input has no events to derive a run from.
+var ErrNoEvents = errors.New("runexport: run has no events")
+
+// ErrRunning is returned for a run that is still being written; it is not
+// exportable until it finishes (F3.7 requirement 2).
+var ErrRunning = errors.New("runexport: run is still running")
+
+// Build derives the export model from the events of one run. It is
+// deterministic: nodes follow the sequence of their first event and attempts
+// their number. Events of unknown type and fields it does not read are ignored.
+func Build(in Input) (Run, error) {
+	if len(in.Events) == 0 {
+		return Run{}, ErrNoEvents
+	}
+	if in.Status == statusRunning {
+		return Run{}, ErrRunning
+	}
+	b := newBuilder(in)
+	for _, e := range in.Events {
+		b.add(e)
+	}
+	return b.run(), nil
+}
+
+type builder struct {
+	in    Input
+	run0  Run
+	nodes map[string]*nodeAcc
+	order []*nodeAcc
+}
+
+func newBuilder(in Input) *builder {
+	return &builder{in: in, nodes: map[string]*nodeAcc{}}
+}
+
+func (b *builder) add(e events.Event) {
+	b.noteEnvelope(e)
+	switch p := e.Payload.(type) {
+	case events.RunStartedPayload:
+		b.runStarted(e, p)
+	case events.RunFinishedPayload:
+		b.runFinished(e, p)
+	}
+	if e.NodeID == "" {
+		return
+	}
+	b.node(e).apply(e)
+}
+
+func (b *builder) noteEnvelope(e events.Event) {
+	r := &b.run0
+	if r.RunID == "" {
+		r.RunID, r.GraphID, r.GraphVersion = string(e.RunID), e.GraphID, e.GraphVersion
+	}
+	if e.SchemaVersion > 0 && (r.EventSchema.Min == 0 || e.SchemaVersion < r.EventSchema.Min) {
+		r.EventSchema.Min = e.SchemaVersion
+	}
+	if e.SchemaVersion > r.EventSchema.Max {
+		r.EventSchema.Max = e.SchemaVersion
+	}
+}
+
+func (b *builder) runStarted(e events.Event, p events.RunStartedPayload) {
+	t := e.Timestamp
+	b.run0.StartedAt = &t
+	b.run0.RuntimeVersion = p.RuntimeVersion
+	b.run0.Repo = Repo{Name: p.RepoName, ID: p.RepoID, Branch: p.RepoBranch, Commit: p.RepoCommit}
+}
+
+func (b *builder) runFinished(e events.Event, p events.RunFinishedPayload) {
+	t, d := e.Timestamp, p.DurationMS
+	b.run0.FinishedAt, b.run0.DurationMS, b.run0.Status = &t, &d, p.Status
+}
+
+func (b *builder) node(e events.Event) *nodeAcc {
+	n, ok := b.nodes[e.NodeID]
+	if !ok {
+		n = newNodeAcc(e.NodeID, e.Sequence, b.in.NodeTypes[e.NodeID])
+		b.nodes[e.NodeID] = n
+		b.order = append(b.order, n)
+	}
+	return n
+}
+
+func (b *builder) run() Run {
+	r := b.run0
+	if r.Status == "" {
+		r.Status = b.in.Status
+	}
+	if r.Status == "" {
+		r.Status = statusInterrupted
+	}
+	r.Truncated = b.in.Truncated
+	sort.SliceStable(b.order, func(i, j int) bool { return b.order[i].firstSeq < b.order[j].firstSeq })
+	r.Nodes = make([]Node, 0, len(b.order))
+	for _, n := range b.order {
+		r.Nodes = append(r.Nodes, n.finish())
+	}
+	return r
+}
