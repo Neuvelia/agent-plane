@@ -97,7 +97,7 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
     expect(sent).toEqual([[{ op: 'set_config', node: 'work', path: ['workspace'], value: ROOT_C }]])
   })
 
-  it('[F2.13-AC7] non-ready entries are listed disabled and ready ones are not', async () => {
+  it('[F2.13-AC7] [F2.13-AC5] non-ready entries are listed disabled and ready ones are not', async () => {
     await show('work')
     const opts = [...select()!.querySelectorAll('option')].filter((o) => o.value)
     expect(opts.map((o) => [o.value, o.disabled])).toEqual([
@@ -166,5 +166,40 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
     await show('work')
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every((a) => a.length === 0)).toBe(true)
+  })
+
+  it('[F2.13-AC7] window focus re-reads the list', async () => {
+    await show('work', [])
+    expect(select()).toBeNull()
+    setBridge(entries)
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(select()).not.toBeNull()
+  })
+
+  it('[F2.13-AC7] a failed reload keeps the last good list', async () => {
+    await show('work')
+    ;(window as unknown as { agentplane: unknown }).agentplane = { repositories: async () => Promise.reject(new Error('engine down')) }
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect([...select()!.querySelectorAll('option')].filter((o) => o.value)).toHaveLength(3)
+  })
+
+  it('[F2.13-AC7] an answer overtaken by a later reload is dropped', async () => {
+    await show('work')
+    let releaseStale: (v: { items: RepositoryEntry[]; notice: null }) => void = () => undefined
+    const answers = [
+      new Promise<{ items: RepositoryEntry[]; notice: null }>((r) => (releaseStale = r)),
+      Promise.resolve({ items: [entries[2]!], notice: null }),
+    ]
+    ;(window as unknown as { agentplane: unknown }).agentplane = { repositories: () => answers.shift()! }
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    await act(async () => releaseStale({ items: [], notice: null }))
+    expect([...select()!.querySelectorAll('option')].filter((o) => o.value).map((o) => o.value)).toEqual([ROOT_C])
   })
 })
