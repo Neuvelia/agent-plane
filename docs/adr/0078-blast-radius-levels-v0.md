@@ -50,8 +50,9 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
    as part of the approval request context. The desktop renders it and never
    derives it (architecture rule R6). Recording it needs a new optional field on
    `approval_requested` (the payload has no free-form slot), an additive event
-   schema bump to the next free schema number at implementation time (17 is held
-   by open PR #285; no number is pinned here). The same optional object is carried
+   schema bump to the next free schema number at implementation time (17 is taken
+   by #285; the number is the next free schema version after 17 and is not
+   pinned here). The same optional object is carried
    by `run.ApprovalRequest` and `api.PendingApproval`, so `GET /approvals` serves
    the Inbox. The function returns only valid, bounded values (at most 8 reasons).
 4. **Use in v0.** The level and the facts behind it are shown in the approval
