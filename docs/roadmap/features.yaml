@@ -2893,11 +2893,13 @@ features:
         note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
-        status: open
+        status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateAfterExitIsIdempotent"
           - "internal/shell/executor_test.go::TestExecuteCancelAfterExitIsNotAnExitFailure"
-        note: "proctree and Shell halves proven on Windows. Open: the CLI exit 130; TestBuiltBinaryInterruptCancelsRun skips on Windows because Process.Signal(os.Interrupt) is unsupported there, so it needs a CTRL_BREAK or console harness."
+          - "cmd/agentplane/integration_test.go::TestBuiltBinaryInterruptCancelsRun"
+          - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
+        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. Windows-only evidence: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI; the tests skip with 'no console attached' when the test process has no console."
       - id: F3.4a-AC4
         text: "W4 runner crash: killing the runner closes the job and the child tree dies."
         status: met
@@ -2930,12 +2932,12 @@ features:
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
         evidence: []
-        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the interrupt and SIGTERM CLI tests still skip (see AC3), so the layer is not complete."
+        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM is never delivered on Windows, so the layer is not complete."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. Open: Codex on Windows (W6, W8), git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Open: Codex on Windows (W6, W8), git path resolution, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived

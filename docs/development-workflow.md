@@ -180,9 +180,12 @@ for an owner decision on native Windows support:
   tests) skip on Windows; the Windows compare has its own tests.
 - Shell process trees are owned by a Job Object (F3.4a, `internal/proctree`):
   cancelling a tree, a runner crash and an already exited child are tested on
-  Windows. Still open there: the CLI Ctrl+C exit 130 (`TestBuiltBinaryInterruptCancelsRun`,
-  `TestBuiltBinarySIGTERMCancelsRun` and the broken-pipe tests skip because they
-  use Unix signals), Codex (above), and the race detector,
+  Windows. The CLI exit 130 on Ctrl+Break is tested natively
+  (`TestBuiltBinaryInterruptCancelsRun`, `TestBuiltBinaryInterruptReportsInterruptReasonInJSON`);
+  they skip with "no console attached" when the test process has no console.
+  Still open there: `TestBuiltBinarySIGTERMCancelsRun` skips because SIGTERM is
+  never delivered on Windows, the broken-pipe tests skip because they use Unix
+  signals, Codex (above), and the race detector,
   which needs cgo and a C toolchain (see F3.4a open question 2).
 - Shell-node fixtures and `.agents/graphs/demo-vertical.yaml` start
   `/usr/bin/printf`, `/usr/bin/printenv` and `/bin/sh`.
