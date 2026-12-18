@@ -150,9 +150,12 @@ function DiffNote({ model }: { model: CompareModel }) {
 function DiffPanel({ model }: { model: CompareModel }) {
   const { t } = useI18n()
   if (model.diffAttempts.every((x) => !x.diff)) {
+    // The pointer to the setting only when recording was off: it cannot help a Shell producer, a failed or a running attempt.
+    const settingHelps = model.diffAttempts.every((x) => x.diffMissing === 'not_recorded')
     return (
       <p className="cmp-contents mu" data-testid="cmp-no-contents">
         {t('compare.noContents')}
+        {settingHelps && <> {t('compare.noContentsSetting')}</>}
       </p>
     )
   }

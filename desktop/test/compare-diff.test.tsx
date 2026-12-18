@@ -114,6 +114,20 @@ describe('recorded diff in Attempt Compare', () => {
     }
   })
 
+  it('[F2.8b-AC2] points to the recording setting only when recording was off, not for a Shell node', () => {
+    const run = reduceAll(older)
+    const node = nodeView(run, 'flaky')
+    const pair = defaultPair(node)!
+    const shell = renderToStaticMarkup(
+      <I18nProvider locale="en">
+        <AttemptCompare run={run} node={node} kind="shell" from={pair.from} to={pair.to} onChange={() => undefined} />
+      </I18nProvider>,
+    )
+    expect(shell).toContain(en['compare.noContents'])
+    expect(shell).not.toContain(en['compare.noContentsSetting'])
+    expect(render(run, node, pair.from, pair.to)).toContain(en['compare.noContentsSetting'])
+  })
+
   it('[F2.8b-AC1] renders a patch as text, never as markup', () => {
     const hostile: ApEvent = { ...summaryOf(attemptIds[1]!), sequence: 9000, payload: { path: 'x.html', change: 'added', patch: '+<img src=x onerror=alert(1)>\n', added_lines: 1 } }
     const { html } = open([...recorded, hostile])
