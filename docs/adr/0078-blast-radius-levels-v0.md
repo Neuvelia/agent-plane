@@ -1,7 +1,7 @@
 # ADR-0078 - Blast radius levels v0
 
-**Status:** proposed
-**Date:** 2026-12-17
+**Status:** accepted
+**Date:** 2026-12-18
 
 ## Context
 
@@ -24,8 +24,8 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
 
 ## Decision
 
-All decisions below are proposed; the owner has not confirmed them yet (spec
-section "Open questions (proposed; owner to confirm)").
+The owner accepted all decisions below on 2026-12-18 (spec section "Owner
+decisions").
 
 1. **Three levels, decided by a table.** Source: architecture section 10.2.
    Rows are evaluated top-down per covered node; the first match wins. L3:

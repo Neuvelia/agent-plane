@@ -75,7 +75,7 @@ feature contract.
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
 | `F3.9-execution-policy-v0.md` | Draft; event types `policy_evaluated`/`policy_violation` (schema 14) exist but are not emitted; ADR-0029 accepted (shared with F3.8) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
-| `F3.9d-blast-radius-v0.md` | Draft; ADR-0078 proposed (decisions proposed, owner to confirm); consequence levels L1-L3 computed by the engine, shown in the approval panel and Inbox; depends on F3.9 for L3 inputs (#187) |
+| `F3.9d-blast-radius-v0.md` | Draft; ADR-0078 accepted (owner decisions 2026-12-18); consequence levels L1-L3 computed by the engine, shown in the approval panel and Inbox; depends on F3.9 for L3 inputs (#187) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
 | `F3.1c-shell-workspace-isolation.md` | Draft; ADR-0041 proposed; extends ADR-0024 to loop Shell producers (#189) |
 | `F2.3b-json-field-selection.md` | Draft; ADR-0040 proposed (needs owner choice vs. future Code node; #185) |
