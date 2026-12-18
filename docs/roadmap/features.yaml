@@ -687,7 +687,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.7", "F1.6"]
@@ -700,9 +700,7 @@ features:
     out_of_scope:
       - "Semantyczne porównanie LLM-em P2."
     decisions: ["ADR-0026"]
-    divergences:
-      - text: "Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy)."
-        deferred_to: F2.8b
+    divergences: []
     tasks: []
   - id: F2.9
     name: "Local Run History + SQLite"
@@ -769,7 +767,7 @@ features:
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
       - "Model blast radius: F3.9d (ADR-0071)."
-      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b."
+      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b (zrobione)."
     decisions: ["ADR-0017", "ADR-0026", "ADR-0036", "ADR-0043", "ADR-0071"]
     divergences:
       - text: "on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej)."
@@ -2867,14 +2865,34 @@ features:
     parent: F2.8
     phase: 2
     priority: P1
-    status: in_progress
+    status: done
     owner_package: execution-core
+    spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.8a"]
+    acceptance:
+      - id: F2.8b-AC1
+        text: "Attempt Compare pokazuje per plik zapisane zmiany każdej z porównywanych prób i prób pośrednich (tekst, bez składania), ze znacznikami „not in attempt N” i „outside allowed scope”; brak pliku w niepełnym zapisie to „nie wypisano”, nie „bez zmian”; zamiana From/To zamienia diffy."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC1"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC2
+        text: "Próba bez attempt_diff (zapis wyłączony, schemat starszy niż 12, Shell, błąd producenta, trwająca próba) jest opisana jako „nie zarejestrowano” z właściwym powodem, nigdy jako pusty diff."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC2"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC3
+        text: "Diagnostyka zapisu (E_DIFF_*) jest pokazana jako niepełny zapis, a E_DIFF_GIT_UNAVAILABLE jako „zmiany niedostępne na tej platformie” (FR18)."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC3"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
     divergences: []
     tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); panel diffu w Attempt Compare nie."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
