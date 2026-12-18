@@ -59,9 +59,6 @@ func exitCodeOf(t *testing.T, err error) int {
 //
 // roadmap: F3.4-AC2
 func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the wait helper is terminated with Unix process-tree semantics")
-	}
 	binary := builtCLI(t)
 	graph := strings.Replace(oneNode, `"echo"]`, `"wait"]`, 1)
 	graph = strings.Replace(graph, "inputs: {}\n", "inputs: {}\nlimits: {run_timeout_seconds: 1}\n", 1)

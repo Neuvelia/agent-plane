@@ -30,6 +30,26 @@ describe('renderer route allowlist (ADR-0021)', () => {
     ] as [string, string][]) expect(isAllowed(m, p), `${m} ${p}`).toBe(false)
   })
 
+  it('[F2.13-AC9] never lets the renderer reach the repository grant routes, whatever the spelling', () => {
+    for (const [m, p] of [
+      ['POST', '/repositories/grants'],
+      ['DELETE', '/repositories/grants/abc'],
+      ['GET', '/repositories/grants'],
+      ['PUT', '/repositories/grants'],
+      ['POST', '/repositories/grants/abc'],
+      ['POST', '/repositories/grants/'],
+      ['POST', '/Repositories/Grants'],
+      ['POST', '/REPOSITORIES/GRANTS'],
+      ['DELETE', '/repositories/grants/abc/'],
+      ['DELETE', '/Repositories/grants/abc'],
+      ['DELETE', '/repositories/grants/..'],
+      ['POST', '/repositories/grants?x=1'],
+      ['POST', '//repositories/grants'],
+      ['GET', '/repositories'],
+      ['POST', '/repositories'],
+    ] as [string, string][]) expect(isAllowed(m, p), `${m} ${p}`).toBe(false)
+  })
+
   it('refuses a wrong method for an allowed path', () => {
     for (const [m, p] of [
       ['GET', '/graphs/open'],

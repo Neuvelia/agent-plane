@@ -8,6 +8,7 @@ import (
 
 	"agentplane/internal/adapter/yamlgraph"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/proctree"
 	"agentplane/internal/shell"
 	"agentplane/internal/testenv"
 )
@@ -109,19 +110,19 @@ func TestRunWithUnresolvedSecretFailsBeforeAnyRunIsStored(t *testing.T) {
 
 func TestExecutorSelectionUsesNodeExecutorOnlyWhenNeeded(t *testing.T) {
 	plain := parseGraphText(t, corpusHead+"inputs: {}\nnodes:\n"+nodeShell("a", "")+"edges: []\noutputs: {}\n")
-	if _, ok := selectExecutor(plain, installedAdapters().cliRemedy).(shell.Executor); !ok {
-		t.Errorf("a plain shell graph must keep the bare shell executor, got %T", selectExecutor(plain, installedAdapters().cliRemedy))
+	if _, ok := selectExecutor(plain, installedAdapters().cliRemedy, proctree.Policy{}).(shell.Executor); !ok {
+		t.Errorf("a plain shell graph must keep the bare shell executor, got %T", selectExecutor(plain, installedAdapters().cliRemedy, proctree.Policy{}))
 	}
 	assigned := parseGraphText(t, secretGraphText(dumpEnvNode("a", "GH_TOKEN: tok", "/tmp/never")))
-	if _, ok := selectExecutor(assigned, installedAdapters().cliRemedy).(nodeExecutor); !ok {
-		t.Errorf("a shell graph with secret_env needs the node executor, got %T", selectExecutor(assigned, installedAdapters().cliRemedy))
+	if _, ok := selectExecutor(assigned, installedAdapters().cliRemedy, proctree.Policy{}).(nodeExecutor); !ok {
+		t.Errorf("a shell graph with secret_env needs the node executor, got %T", selectExecutor(assigned, installedAdapters().cliRemedy, proctree.Policy{}))
 	}
 }
 
 func TestExecutorSelectionIgnoresEmptySecretEnv(t *testing.T) {
 	empty := parseGraphText(t, corpusHead+"inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, secret_env: {}}\nedges: []\noutputs: {}\n")
-	if _, ok := selectExecutor(empty, installedAdapters().cliRemedy).(shell.Executor); !ok {
-		t.Errorf("an empty secret_env assigns nothing and must keep the bare shell executor, got %T", selectExecutor(empty, installedAdapters().cliRemedy))
+	if _, ok := selectExecutor(empty, installedAdapters().cliRemedy, proctree.Policy{}).(shell.Executor); !ok {
+		t.Errorf("an empty secret_env assigns nothing and must keep the bare shell executor, got %T", selectExecutor(empty, installedAdapters().cliRemedy, proctree.Policy{}))
 	}
 }
 

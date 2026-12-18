@@ -129,6 +129,29 @@ export interface RecordingPreference {
 
 export type RecordingSaveResult = { ok: true; settings: RecordingSettings } | { ok: false; code: 'invalid' | 'save_failed'; name?: string }
 
+/** Repository list (F2.13, ADR-0063). `unknown`: the engine has not answered; never shown as ready. */
+export type RepositoryStatus = 'ready' | 'missing' | 'not_accessible' | 'not_git_repository' | 'not_repository_root' | 'no_commit' | 'git_unavailable' | 'unknown'
+
+export interface RepositoryEntry {
+  id: string
+  label: string
+  status: RepositoryStatus
+  /** The canonical root, display text only: no bridge method takes a path. */
+  path: string
+}
+
+export interface RepositoryList {
+  items: RepositoryEntry[]
+  /** `reset`: the stored file was unreadable or corrupt and loaded as empty; cleared by the next successful write. */
+  notice: 'reset' | null
+}
+
+export type RepositoryAddResult =
+  | { ok: true; entry: RepositoryEntry }
+  | { ok: false; reason: 'cancelled' | 'unknown' | 'too_many' | 'not_saved' | Exclude<RepositoryStatus, 'ready' | 'unknown'> }
+
+export type RepositoryRemoveResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_saved' }
+
 declare global {
   interface Window {
     agentplane: {
@@ -142,6 +165,10 @@ declare global {
       openRecentGraph: (id: string) => Promise<GraphGrantResult>
       touchRecent: (grant: string) => Promise<boolean>
       closeGraph: (grant: string) => Promise<boolean>
+      repositories: () => Promise<RepositoryList>
+      addRepository: () => Promise<RepositoryAddResult>
+      removeRepository: (id: string) => Promise<RepositoryRemoveResult>
+      recheckRepositories: () => Promise<RepositoryList>
       recordingSettings: () => Promise<RecordingSettings>
       setRecordingSettings: (settings: RecordingPreference) => Promise<RecordingSaveResult>
     }
