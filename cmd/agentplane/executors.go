@@ -19,8 +19,14 @@ const shellNodeType = "shell"
 // run and serve share it so both entry points deliver secrets alike. Every
 // process tree an executor owns is stopped by policy.
 func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string, policy proctree.Policy) runtime.Executor {
+	return selectAgentExecutor(def, agent.Executor{Remedy: remedy}, policy)
+}
+
+// selectAgentExecutor is selectExecutor with the Agent executor given whole,
+// so `serve` can hand it the adapters it registered at start.
+func selectAgentExecutor(def *graph.Definition, agents agent.Executor, policy proctree.Policy) runtime.Executor {
 	if needsNodeExecutor(def) {
-		return nodeExecutor{agents: agent.Executor{Remedy: remedy}, policy: policy}
+		return nodeExecutor{agents: agents, policy: policy}
 	}
 	return shell.Executor{Policy: policy}
 }
