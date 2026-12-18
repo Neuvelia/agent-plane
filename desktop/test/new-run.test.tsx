@@ -208,7 +208,10 @@ describe('New run shows the engine max concurrency with no graph or a Shell-only
       recentGraphs: async () => [],
       closeGraph: async () => true,
       validate: async () => ({ status: 'valid', diagnostics: [] }),
-      definition: async () => def,
+      document: async () => ({ text: 'x', hash: 'h0', definition: def }),
+      repositories: async () => [],
+      edit: async () => ({ ok: false, code: 'x', message: 'x' }),
+      save: async () => ({ kind: 'failed', code: 'x', message: 'x' }),
       start: async () => ({ runId: 'run-1' }),
       capabilities: async () => {
         reads.capabilities += 1

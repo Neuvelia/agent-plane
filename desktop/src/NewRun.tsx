@@ -7,6 +7,7 @@ import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
 import { Glyph, type GlyphKind } from './ui/glyphs'
 import type { GraphSource } from './newRunSession'
 import { SettledPick } from './settledPick'
+import { RepositoryRows } from './NewRunRepositories'
 import { useNewRun } from './useNewRun'
 import type { Definition } from './editor/types'
 
@@ -192,7 +193,7 @@ export function OptionsGroup({ def, capabilities }: { def: Definition | null; ca
   )
 }
 
-function CheckRow({ tone, title, detail, mono, testId }: { tone: Tone; title: ReactNode; detail?: ReactNode; mono?: boolean; testId?: string }) {
+export function CheckRow({ tone, title, detail, mono, testId }: { tone: Tone; title: ReactNode; detail?: ReactNode; mono?: boolean; testId?: string }) {
   return (
     <li className="nr-chk" data-tone={tone} data-testid={testId}>
       <span className="nr-chk-glyph">
@@ -258,6 +259,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
         {checks.slice(1).map((c) => (
           <CheckRow key={c.id} tone={c.tone} title={t(c.title, c.titleParams)} detail={checkDetail(t, c)} mono={!!c.detail && 'raw' in c.detail && c.detail.mono} testId={`check-${c.id}`} />
         ))}
+        <RepositoryRows s={s} />
         {s.startError && <CheckRow tone="bad" title={t('newrun.check.start.failed')} detail={s.startError.message} testId="start-error" />}
         {s.startError?.diagnostics.map((d, i) => (
           <DiagnosticRow key={`start-${i}`} d={d} />
@@ -265,7 +267,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
       </ul>
       <div className="nr-go">
         <span className="nr-sum mu">{s.graph && !s.validating ? summary : ''}</span>
-        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy} onClick={() => void s.run()}>
+        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || Object.keys(s.pending).length > 0} onClick={() => void s.run()}>
           {t('newrun.run')}
         </button>
       </div>

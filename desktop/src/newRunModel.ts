@@ -1,8 +1,8 @@
 import { rowText, statusOf, type CapabilityResult, type CapabilityTool } from './capabilities'
-import type { Definition } from './editor/types'
+import type { Definition, Op } from './editor/types'
 import type { MessageKey } from './i18n'
 import type { PreflightState } from './preflight'
-import type { Diagnostic, ValidationResult, WorkspaceState } from './types'
+import type { Diagnostic, RepositoryEntry, ValidationResult, WorkspaceState } from './types'
 
 // F2.5e: New run with preflight. Pure views of what the engine answered: the
 // graph document (its declared inputs, node kinds and the Agent `isolation`
@@ -182,4 +182,52 @@ export function headline(state: PreflightState, f: Pick<PreflightFacts, 'chosen'
   if (!f.validation) return { key: 'newrun.head.unchecked' }
   if (state === 'blocked') return errors > 0 ? { key: 'newrun.head.blockedBy', params: { count: errors } } : { key: 'newrun.head.blocked' }
   return warnings > 0 ? { key: 'newrun.head.warnings', params: { count: warnings } } : { key: 'newrun.head.ready' }
+}
+
+// F2.13 slice D3: the Agent workspace of each node against the repository list, and the
+// one-line changes a person has picked but not saved. Pure: nothing here reads or writes a
+// file. A workspace is compared with a listed canonical root by exact string equality; the
+// renderer never normalises or derives a path.
+
+/** One Agent node: its `workspace` string as written ('' when empty or not a string) and the listed entry whose root equals it. */
+export interface AgentRepoRow {
+  node: string
+  workspace: string
+  listed: RepositoryEntry | null
+}
+
+export function agentRepoRows(def: Definition | null, repos: readonly RepositoryEntry[]): AgentRepoRow[] {
+  return Object.entries(def?.nodes ?? {})
+    .filter(([, n]) => n.type === 'agent')
+    .map(([node, n]) => {
+      const workspace = typeof n.config?.workspace === 'string' ? n.config.workspace : ''
+      return { node, workspace, listed: workspace === '' ? null : (repos.find((r) => r.path === workspace) ?? null) }
+    })
+}
+
+/** Only entries that are ready can be chosen (as the inspector does). */
+export const pickableRepositories = (repos: readonly RepositoryEntry[]): RepositoryEntry[] => repos.filter((r) => r.status === 'ready')
+
+/** A pending change: `nodes.<node>.config.workspace` from `from` to the canonical root `to`. */
+export interface PendingChange {
+  node: string
+  from: string
+  to: string
+}
+
+/** The pending picks that still apply to the document, in node order. A pick for a node that is gone, or already equal, is dropped. */
+export function pendingChanges(rows: readonly AgentRepoRow[], pending: Readonly<Record<string, string>>): PendingChange[] {
+  return rows.flatMap((r) => {
+    const to = pending[r.node]
+    return to === undefined || to === r.workspace ? [] : [{ node: r.node, from: r.workspace, to }]
+  })
+}
+
+/** Exactly one `set_config` per pending node. */
+export const pendingOps = (changes: readonly PendingChange[]): Op[] => changes.map((c) => ({ op: 'set_config', node: c.node, path: ['workspace'], value: c.to }))
+
+/** Keeps the picks whose node is still an Agent node of the document. */
+export function prunePending(def: Definition | null, pending: Readonly<Record<string, string>>): Record<string, string> {
+  const agents = new Set(agentRepoRows(def, []).map((r) => r.node))
+  return Object.fromEntries(Object.entries(pending).filter(([node]) => agents.has(node)))
 }

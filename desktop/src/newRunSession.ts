@@ -1,8 +1,9 @@
 import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
-import type { Definition } from './editor/types'
-import { agentWorkspace, inputFields, inputLines } from './newRunModel'
-import type { ChosenGraph, GraphGrantResult, RecentGraph, ValidationResult } from './types'
+import type { EditOutcome } from './editor/api'
+import type { Definition, Op, SaveOutcome } from './editor/types'
+import { agentRepoRows, agentWorkspace, inputFields, inputLines, pendingChanges, pendingOps, prunePending } from './newRunModel'
+import type { ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, ValidationResult } from './types'
 
 // F2.5e: the state behind New run, without React so its ordering rules are
 // testable. The graph is addressed by grant only; its path stays in the main
@@ -12,7 +13,9 @@ import type { ChosenGraph, GraphGrantResult, RecentGraph, ValidationResult } fro
 // - answers for a graph that is no longer chosen are dropped;
 // - the previous graph's grant is released when another is adopted, and the
 //   chosen one when the screen is left;
-// - the graph cannot change while a run is being started.
+// - the graph cannot change while a run is being started;
+// - a repository picked for an Agent node is only pending: the file is written by
+//   savePending alone, with the hash last seen, and Run waits while any is pending.
 
 /** What the session needs from the engine and the main process. */
 export interface NewRunPorts {
@@ -21,11 +24,27 @@ export interface NewRunPorts {
   recentGraphs(): Promise<RecentGraph[]>
   closeGraph(grant: string): Promise<unknown>
   validate(grant: string): Promise<ValidationResult | ApiFailure>
-  /** The engine's definition of the granted file, or null when it cannot be read. */
-  definition(grant: string): Promise<Definition | null>
+  /** The granted file as the engine reads it (text, hash, definition), or null when it cannot be read. */
+  document(grant: string): Promise<GraphDocument | null>
+  /** The listed repositories (F2.13); empty when the list cannot be read. */
+  repositories(): Promise<RepositoryEntry[] | null>
+  /** Applies operations to text; never writes the file. */
+  edit(grant: string, text: string, ops: Op[]): Promise<EditOutcome>
+  /** Writes the file if it still has `baseHash`. */
+  save(grant: string, baseHash: string, text: string): Promise<SaveOutcome>
   start(grant: string, inputs: string[]): Promise<{ runId: string } | ApiFailure>
   capabilities(): Promise<CapabilityResult>
 }
+
+/** The text and hash of the granted file when it was last read, and its parsed definition. */
+export interface GraphDocument {
+  text: string
+  hash: string
+  definition: Definition | null
+}
+
+/** Why a save of the pending changes did not happen. Nothing was written in any of these cases. */
+export type SaveProblem = { kind: 'conflict' } | { kind: 'gone' } | { kind: 'failed'; message: string }
 
 /** Which option of the graph list is chosen: a recent graph by id, or a file chosen with the dialog. */
 export type GraphSource = { kind: 'recent'; id: string } | { kind: 'file' }
@@ -44,6 +63,12 @@ export interface NewRunState {
   startError: ApiFailure | null
   busy: boolean
   capabilities: CapabilityResult | 'loading' | null
+  /** The listed repositories; null until read or when they could not be read (never shown as a match). */
+  repositories: RepositoryEntry[] | null
+  /** Repository roots picked per Agent node, not yet saved. The file and `def` are unchanged. */
+  pending: Readonly<Record<string, string>>
+  saving: boolean
+  saveProblem: SaveProblem | null
 }
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
@@ -56,13 +81,14 @@ export class NewRunSession {
   private inspection = 0
   private disposed = false
   private started = false
+  private document: { text: string; hash: string } | null = null
 
   constructor(
     private readonly ports: NewRunPorts,
     private readonly initial?: ChosenGraph,
   ) {
     // A graph passed in is checked as soon as the screen starts: its first frame already says so.
-    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null }
+    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, repositories: null, pending: {}, saving: false, saveProblem: null }
   }
 
   readonly snapshot = (): NewRunState => this.state
@@ -79,6 +105,7 @@ export class NewRunSession {
     void this.refreshRecent()
     // The report carries the engine's max concurrency (ADR-0064) shown with or without a graph.
     void this.readCapabilities()
+    void this.refreshRepositories()
     if (this.initial) void this.inspect(this.initial, false)
   }
 
@@ -93,6 +120,31 @@ export class NewRunSession {
     this.set({ values: { ...this.state.values, [name]: value } })
   }
 
+  /** Picks a listed root for an Agent node. Changes nothing on disk and nothing in the open document. */
+  pickRepository(node: string, root: string): void {
+    if (this.state.saving || this.state.busy || this.disposed) return
+    this.set({ pending: { ...this.state.pending, [node]: root }, saveProblem: null })
+  }
+
+  /** Discards every pending change. */
+  cancelPending(): void {
+    if (!this.state.saving) this.set({ pending: {}, saveProblem: null })
+  }
+
+  /** The one place a pending change is applied: one edit batch, then one save with the last-seen hash. */
+  async savePending(): Promise<void> {
+    const g = this.state.graph
+    const doc = this.document
+    const rows = agentRepoRows(this.state.def, this.state.repositories ?? [])
+    const changes = pendingChanges(rows, this.state.pending)
+    if (!g || !doc || changes.length === 0 || this.state.saving || this.state.busy || this.disposed) return
+    this.set({ saving: true, saveProblem: null })
+    const problem = await this.writePending(g, doc, pendingOps(changes))
+    if (!this.isCurrent(g)) return
+    this.set(problem ? { saving: false, saveProblem: problem } : { saving: false, pending: {} })
+    if (!problem) void this.inspect(g, false)
+  }
+
   chooseFile(): Promise<void> {
     return this.choose(() => this.ports.openGraph(), () => ({ kind: 'file' }))
   }
@@ -103,13 +155,14 @@ export class NewRunSession {
 
   /** Checks the chosen graph again (the file may have been saved meanwhile), keeping what is on screen until the answer arrives. */
   recheck(): void {
+    void this.refreshRepositories()
     const g = this.state.graph
     if (g && !this.state.validating && !this.state.busy && !this.disposed) void this.inspect(g, true)
   }
 
   async run(onStarted: (runId: string) => void): Promise<void> {
     const g = this.state.graph
-    if (!g || this.state.busy) return
+    if (!g || this.state.busy || this.state.saving || Object.keys(this.state.pending).length > 0) return
     this.set({ busy: true, startError: null })
     const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values)).catch(unreachable)
     if (this.disposed) return
@@ -129,6 +182,29 @@ export class NewRunSession {
 
   private isCurrent(g: ChosenGraph): boolean {
     return !this.disposed && this.state.graph?.grant === g.grant
+  }
+
+  private async writePending(g: ChosenGraph, doc: { text: string; hash: string }, ops: Op[]): Promise<SaveProblem | null> {
+    const edited = await this.ports.edit(g.grant, doc.text, ops).catch((e): EditOutcome => ({ ok: false, code: 'unavailable', message: message(e, 'the engine could not be reached') }))
+    if (!edited.ok) return { kind: 'failed', message: edited.message }
+    const saved = await this.ports.save(g.grant, doc.hash, edited.doc.text).catch((e): SaveOutcome => ({ kind: 'failed', code: 'unavailable', message: message(e, 'the engine could not be reached') }))
+    switch (saved.kind) {
+      case 'saved':
+        return null
+      case 'conflict':
+        return { kind: 'conflict' }
+      case 'gone':
+        return { kind: 'gone' }
+      case 'exists':
+        return { kind: 'failed', message: 'the file already exists' }
+      default:
+        return { kind: 'failed', message: saved.message }
+    }
+  }
+
+  private async refreshRepositories(): Promise<void> {
+    const repositories = await this.ports.repositories().catch(() => null)
+    if (!this.disposed) this.set({ repositories })
   }
 
   private async refreshRecent(): Promise<void> {
@@ -162,7 +238,8 @@ export class NewRunSession {
 
   private adopt(chosen: ChosenGraph, source: GraphSource): void {
     const previous = this.state.graph
-    this.set({ graph: chosen, source, values: {}, pickError: null })
+    this.document = null
+    this.set({ graph: chosen, source, values: {}, pickError: null, pending: {}, saveProblem: null, saving: false })
     if (previous && previous.grant !== chosen.grant) this.release(previous.grant)
     void this.inspect(chosen, false)
   }
@@ -170,10 +247,12 @@ export class NewRunSession {
   private async inspect(g: ChosenGraph, quiet: boolean): Promise<void> {
     const inspection = ++this.inspection
     if (!quiet) this.set({ validation: null, validationError: null, startError: null, def: null, validating: true })
-    const [checked, def] = await Promise.all([this.ports.validate(g.grant).catch(unreachable), this.ports.definition(g.grant).catch(() => null)])
+    const [checked, doc] = await Promise.all([this.ports.validate(g.grant).catch(unreachable), this.ports.document(g.grant).catch(() => null)])
+    const def = doc?.definition ?? null
     // Another graph was chosen meanwhile, the screen was left, or a newer check of this graph is under way.
     if (!this.isCurrent(g) || inspection !== this.inspection) return
-    this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def })
+    this.document = doc ? { text: doc.text, hash: doc.hash } : null
+    this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, pending: prunePending(def, this.state.pending) })
     if (agentWorkspace(def).agents > 0) void this.readCapabilities()
   }
 

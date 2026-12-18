@@ -49,7 +49,10 @@ class FakeBridge implements NewRunPorts {
     return true
   }
   validate = (grant: string) => this.validation(grant).promise
-  definition = async () => fixIssue
+  document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue })
+  repositories = async () => []
+  edit = async () => ({ ok: false as const, code: 'x', message: 'x' })
+  save = async () => ({ kind: 'failed' as const, code: 'x', message: 'x' })
   start = async (grant: string, inputs: string[]) => {
     this.started.push({ grant, inputs })
     return this.startAnswer
