@@ -962,7 +962,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: local-store
     spec: docs/features/F3.5-artifact-store-local.md
     depends_on: ["F1.2", "F3.2"]
@@ -980,6 +980,7 @@ features:
     decisions: ["ADR-0074"]
     divergences: []
     tasks: [200]
+    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6."
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap
