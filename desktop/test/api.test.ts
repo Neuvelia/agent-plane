@@ -42,6 +42,11 @@ describe('New run addresses a graph by grant only', () => {
     expect(await validateGraph('grant-1')).toEqual({ status: 'valid', diagnostics: [] })
     expect(sent).toEqual([{ method: 'POST', path: '/graphs/validate', body: { grant: 'grant-1' } }])
   })
+  it('passes the workspace_state of a shared Agent node through, and adds nothing when absent [F2.5e-AC4]', async () => {
+    const node_info = { fix: { workspace_state: { status: 'counted', modified: 2, untracked: 1 } } }
+    bridge({ status: 200, body: { status: 'valid', diagnostics: [], node_info } })
+    expect(await validateGraph('grant-1')).toEqual({ status: 'valid', diagnostics: [], node_info })
+  })
   it('starts the run with graph_grant and the inputs, never graph_path', async () => {
     bridge({ status: 202, body: { run_id: 'r1' } })
     expect(await startRun('grant-1', ['a=b'])).toEqual({ runId: 'r1' })
