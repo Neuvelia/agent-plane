@@ -139,7 +139,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
             <GeneralGroup {...groupProps('general')} />
             <RepositoriesGroup {...groupProps('repositories')} lost={lost} />
             <RecordingGroup recording={recording} {...groupProps('recording')} />
-            <ExecutionGroup {...groupProps('execution')} />
+            <ExecutionGroup view={engine.view} {...groupProps('execution')} />
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
           </div>
         )}

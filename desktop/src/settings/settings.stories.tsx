@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
-import { allAvailable, codexFoundOnPath, codexUnsupportedVersion, detectionError, linux } from '../storybook/capabilityFixtures'
+import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
 import type { RepositoryAddResult, RepositoryEntry } from '../types'
 
@@ -43,10 +43,13 @@ function type(input: HTMLInputElement, text: string) {
 }
 
 export const Language: S = story({})
+// F2.5h: the profile name field in General, with a name set (Language above has none: placeholder "Local user").
+export const ProfileNameSet: S = { ...story({}), parameters: { profileName: 'Ada Lovelace', bridge: { runs: [], capabilities: { report: linux } } satisfies BridgeData } }
 // "Record run values" (ADR-0023): on for this session, off because a
 // configured variable is not set, and the preference failing to load or save.
-export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], active: true, missing: [] } })
-export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], active: false, missing: ['NPM_TOKEN'] } })
+export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, active: true, diffsActive: false, missing: [] } })
+export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, active: false, diffsActive: false, missing: ['NPM_TOKEN'] } })
+export const RecordingDiffsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, active: false, diffsActive: true, missing: [] } })
 export const RecordingSaved: S = story({}, toggleThen('[data-testid="values-saved"]'))
 export const RecordingSaveFails: S = story({ recordingSaveFails: true }, toggleThen('[data-testid="values-save-failed"]'))
 export const RecordingSaveThrows: S = story({ recordingSaveThrows: true }, toggleThen('[data-testid="values-save-failed"]'))
@@ -56,7 +59,7 @@ export const RecordingInvalidName: S = story({}, async ({ canvasElement }: Ctx) 
   await until(canvasElement, '[data-testid="values-invalid"]')
 })
 // A typed, unsaved draft survives the switch saving.
-export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], active: false, missing: [] } }, async (ctx: Ctx) => {
+export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, active: false, diffsActive: false, missing: [] } }, async (ctx: Ctx) => {
   type(await until<HTMLInputElement>(ctx.canvasElement, '[data-testid="values-redact-env"]', enabled), 'GITHUB_TOKEN NPM_TOKEN')
   await toggleThen('[data-testid="values-saved"]')!(ctx)
   await until(ctx.canvasElement, '[data-testid="values-unsaved"]')
@@ -66,6 +69,8 @@ export const RecordingDetailsOpen: S = story({}, async ({ canvasElement }: Ctx) 
   ;(await until<HTMLElement>(canvasElement, '.st-more summary')).click()
   await until(canvasElement, '.st-more[open]')
 })
+/** The engine reports its max concurrency: Execution shows it (read only). */
+export const ExecutionEngineConcurrency: S = story({ capabilities: { report: withMaxConcurrency } }, open('execution', '[data-testid="settings-concurrency"]'))
 export const JumpToEngine: S = story({}, open('engine', '[data-testid="settings-nav-engine"][aria-current="true"]'))
 export const EngineChecking: S = story({ capabilities: { getHangs: true } })
 export const EngineDisconnected: S = story({ unreachable: true })
@@ -73,6 +78,8 @@ const agent = (id: string) => `[data-testid="agent-${id}"]`
 export const AgentsCodexAvailable: S = story({ capabilities: { report: allAvailable } }, open('agents', agent('codex')))
 export const AgentsCodexNotConfigured: S = story({}, open('agents', agent('codex')))
 export const AgentsCodexFoundOnPath: S = story({ capabilities: { report: codexFoundOnPath } }, open('agents', agent('codex')))
+// #220 D1: the missing adapter (Codex) is a warning pill, the missing agent CLI (Claude Code) a neutral one.
+export const AgentsCodexMissing: S = story({ capabilities: { report: codexMissing } }, open('agents', agent('codex')))
 export const AgentsCodexUnsupportedVersion: S = story({ capabilities: { report: codexUnsupportedVersion } }, open('agents', agent('codex')))
 export const AgentsDetectionError: S = story({ capabilities: { report: detectionError } }, open('agents', agent('codex')))
 export const AgentsRechecking: S = story({ capabilities: { report: allAvailable, checkHangs: true } }, async (ctx: Ctx) => {

@@ -378,6 +378,19 @@ describe('repository list: remove and re-check (main process)', () => {
     expect(eng.calls.filter((c) => c.method === 'POST').map((c) => c.body.path)).toEqual(['/w/a', '/w/b', '/w/a', '/w/b', '/w/a', '/w/b'])
   })
 
+  it('[F2.13-AC5] a stored root that now resolves to another repository stops being ready', async () => {
+    const roots: Record<string, string> = {}
+    const { repos } = setup({ picks: ['/w/a'], roots })
+    await repos.add()
+    roots['/w/a'] = '/w/other'
+    const checked = await repos.recheck()
+    expect(checked.items).toEqual([{ id: 'id1', label: 'a', status: 'not_repository_root', path: '/w/a' }])
+    expect(repos.rootOf('id1')).toBeUndefined()
+    expect((await repos.registerAll()).items.map((i) => i.status)).toEqual(['not_repository_root'])
+    delete roots['/w/a']
+    expect((await repos.recheck()).items.map((i) => i.status)).toEqual(['ready'])
+  })
+
   it('[F2.13-AC10] with the sidecar unreachable every entry is unknown, never ready', async () => {
     const { repos, eng } = setup({ picks: ['/w/a', '/w/b'] })
     await repos.add()

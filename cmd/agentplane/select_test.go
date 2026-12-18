@@ -87,7 +87,7 @@ func TestRunDeliversSelectedMembersAndRecordsThem(t *testing.T) {
 	selected := map[string]events.ValueRecordedPayload{}
 	for _, e := range run.Events {
 		if p, ok := e.Payload.(events.ValueRecordedPayload); ok && p.Select != "" {
-			if e.NodeID != "consume" || e.AttemptID != "" || e.SchemaVersion != events.SchemaSelectedValue {
+			if e.NodeID != "consume" || e.AttemptID != "" || e.SchemaVersion != events.SchemaVersion {
 				t.Fatalf("selected value event = %+v", e)
 			}
 			selected[p.Port] = p
