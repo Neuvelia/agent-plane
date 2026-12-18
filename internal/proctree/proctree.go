@@ -47,7 +47,9 @@ func StartWith(cmd *exec.Cmd, prepare Prepare) (*Tree, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	t.started()
+	if err := t.started(); err != nil {
+		return nil, err
+	}
 	go func() {
 		t.waitErr = cmd.Wait()
 		close(t.done)

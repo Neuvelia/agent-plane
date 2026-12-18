@@ -8,6 +8,7 @@ import (
 	"agentplane/internal/agent/gemini"
 	"agentplane/internal/agent/grok"
 	"agentplane/internal/agent/opencode"
+	"agentplane/internal/proctree"
 )
 
 // The constructors below build the installed CLI adapters of the adapter
@@ -55,14 +56,16 @@ func newOpenCodeAdapter(binary, model, boundary string, guard gitGuardFactory) o
 
 // opencodeModelOption is the --opencode-model flag of `run` (ADR-0057 D2: one
 // model per run, no graph schema change); its adapter's configuration walk
-// stops at boundary as in adaptersWithin.
-func opencodeModelOption(boundary string) *adapterOption {
+// stops at boundary as in adaptersWithin, and its process tree stops by policy.
+func opencodeModelOption(boundary string, policy proctree.Policy) *adapterOption {
 	return &adapterOption{
 		flag:        "opencode-model",
 		placeholder: "PROVIDER/MODEL",
 		validate:    opencode.ValidateModel,
 		build: func(binary, model string, guard gitGuardFactory) agent.AgentAdapter {
-			return newOpenCodeAdapter(binary, model, boundary, guard)
+			adapter := newOpenCodeAdapter(binary, model, boundary, guard)
+			adapter.Termination = policy
+			return adapter
 		},
 	}
 }

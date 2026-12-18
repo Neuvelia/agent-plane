@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n'
 import { useI18n } from '../i18n/context'
-import type { RecordingSaveResult, RecordingSettings } from '../types'
+import type { RecordingPreference, RecordingSaveResult, RecordingSettings } from '../types'
 import { Button } from '../ui/primitives'
 import { Group, Row, Switch } from './parts'
 
@@ -22,7 +22,14 @@ export function noticeOf(result: RecordingSaveResult | null): Notice {
 /** The session line: the running engine keeps its flags until the app restarts (ADR-0023). */
 export function sessionKey(s: RecordingSettings): MessageKey {
   if (s.active) return 'settings.values.sessionOn'
-  return s.missing.length > 0 ? 'settings.values.sessionMissing' : 'settings.values.sessionOff'
+  // `missing` is also reported for the diffs switch, so it explains run values only when they are enabled.
+  return s.enabled && s.missing.length > 0 ? 'settings.values.sessionMissing' : 'settings.values.sessionOff'
+}
+
+/** The session line of "Record file diffs" (ADR-0026): same restart rule and same names as run values. */
+export function diffsSessionKey(s: RecordingSettings): MessageKey {
+  if (s.diffsActive) return 'settings.diffs.sessionOn'
+  return s.diffs && s.missing.length > 0 ? 'settings.diffs.sessionMissing' : 'settings.diffs.sessionOff'
 }
 
 /** True when the names typed differ from the saved list (order and spacing aside from parsing). */
@@ -39,24 +46,28 @@ export function draftAfterToggle(draft: string, before: readonly string[], saved
 export interface Recording {
   current: RecordingSettings | null
   loadFailed: boolean
-  /** The switch position while its save is in flight. */
+  /** The switch positions while their save is in flight. */
   pending: boolean | null
+  pendingDiffs: boolean | null
   names: string
   setNames: (text: string) => void
   busy: boolean
   notice: Notice | null
   toggle: (enabled: boolean) => void
+  toggleDiffs: (diffs: boolean) => void
   saveNames: () => void
 }
 
-// F2.3 E6 "Record run values" (ADR-0023), held by the main process. The switch
-// saves at once with the saved names and leaves an unsaved names draft as typed;
+// F2.3 E6 "Record run values" (ADR-0023) and F2.10 "Record file diffs"
+// (ADR-0026), held by the main process. Each switch saves at once with the other
+// switch and the saved names, and leaves an unsaved names draft as typed;
 // the names row saves the draft with the saved switch. The state lives above
 // the Settings panes, so a save in flight and a draft survive switching panes.
 export function useRecording(): Recording {
   const [current, setCurrent] = useState<RecordingSettings | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [pending, setPending] = useState<boolean | null>(null)
+  const [pendingDiffs, setPendingDiffs] = useState<boolean | null>(null)
   const [names, setNames] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -77,7 +88,7 @@ export function useRecording(): Recording {
     }
   }, [])
 
-  const save = async (next: { enabled: boolean; redactEnv: string[] }, onSaved: (saved: string[]) => void) => {
+  const save = async (next: RecordingPreference, onSaved: (saved: string[]) => void) => {
     setBusy(true)
     setNotice(null)
     const result = await window.agentplane.setRecordingSettings(next).catch(() => null)
@@ -88,6 +99,7 @@ export function useRecording(): Recording {
     }
     setNotice(noticeOf(result))
     setPending(null)
+    setPendingDiffs(null)
     setBusy(false)
   }
 
@@ -95,13 +107,19 @@ export function useRecording(): Recording {
     if (!current || busy) return
     const before = current.redactEnv
     setPending(enabled)
-    void save({ enabled, redactEnv: before }, (saved) => setNames((draft) => draftAfterToggle(draft, before, saved)))
+    void save({ enabled, redactEnv: before, diffs: current.diffs }, (saved) => setNames((draft) => draftAfterToggle(draft, before, saved)))
+  }
+  const toggleDiffs = (diffs: boolean) => {
+    if (!current || busy) return
+    const before = current.redactEnv
+    setPendingDiffs(diffs)
+    void save({ enabled: current.enabled, redactEnv: before, diffs }, (saved) => setNames((draft) => draftAfterToggle(draft, before, saved)))
   }
   const saveNames = () => {
     if (!current || busy) return
-    void save({ enabled: current.enabled, redactEnv: parseNames(names) }, (saved) => setNames(saved.join(' ')))
+    void save({ enabled: current.enabled, redactEnv: parseNames(names), diffs: current.diffs }, (saved) => setNames(saved.join(' ')))
   }
-  return { current, loadFailed, pending, names, setNames, busy, notice, toggle, saveNames }
+  return { current, loadFailed, pending, pendingDiffs, names, setNames, busy, notice, toggle, toggleDiffs, saveNames }
 }
 
 // ADR-0023: what is and is not hidden is stated next to the switch and is part
@@ -114,8 +132,12 @@ export function RecordingGroup({ recording, ring, onRingEnd }: { recording: Reco
   const warningId = useId()
   const namesId = useId()
   const namesHintId = useId()
+  const diffsId = useId()
+  const diffsHintId = useId()
+  const diffsWarningId = useId()
   const { current, busy, names } = recording
   const checked = recording.pending ?? current?.enabled ?? false
+  const diffsChecked = recording.pendingDiffs ?? current?.diffs ?? false
   const dirty = current ? namesDirty(names, current.redactEnv) : false
   return (
     <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} ring={ring} onRingEnd={onRingEnd} footer={<RecordingFoot current={current} notice={recording.notice} />} testId="settings-values">
@@ -143,8 +165,8 @@ export function RecordingGroup({ recording, ring, onRingEnd }: { recording: Reco
               </span>
             )}
           </Row>
-          <Row title={t('settings.diffs.record')} hint={t('settings.diffs.recordHint')} soon testId="settings-diffs">
-            <Switch checked={false} disabled aria-label={t('settings.diffs.record')} />
+          <Row title={<label htmlFor={diffsId}>{t('settings.diffs.record')}</label>} hint={t('settings.diffs.recordHint')} hintId={diffsHintId} warning={t('settings.diffs.warning')} warningId={diffsWarningId} testId="settings-diffs">
+            <Switch id={diffsId} checked={diffsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleDiffs(e.target.checked)} aria-describedby={`${diffsHintId} ${diffsWarningId}`} data-testid="diffs-record" />
           </Row>
         </>
       )}
@@ -157,9 +179,14 @@ function RecordingFoot({ current, notice }: { current: RecordingSettings | null;
   return (
     <div className="st-foot">
       {current && (
-        <p role="status" data-testid="values-session">
-          {t(sessionKey(current), { names: current.missing.join(', ') })}
-        </p>
+        <>
+          <p role="status" data-testid="values-session">
+            {t(sessionKey(current), { names: current.missing.join(', ') })}
+          </p>
+          <p role="status" data-testid="diffs-session">
+            {t(diffsSessionKey(current), { names: current.missing.join(', ') })}
+          </p>
+        </>
       )}
       {notice?.kind === 'saved' && (
         <p className="st-notice" role="status" data-testid="values-saved">

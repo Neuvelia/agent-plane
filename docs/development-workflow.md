@@ -176,9 +176,12 @@ for an owner decision on native Windows support:
   (`internal/agent/codex/adapter.go:75`).
 - The command Gate requires `/usr/bin/diff` and `/dev/fd/3`
   (`internal/gate/config.go:62`, `internal/gate/command.go:63,90`).
-- Cancelling a shell child that already exited fails with "TerminateProcess:
-  Access is denied", which `internal/shell/executor.go` (around line 136)
-  reports as an exit failure instead of cancellation.
+- Shell process trees are owned by a Job Object (F3.4a, `internal/proctree`):
+  cancelling a tree, a runner crash and an already exited child are tested on
+  Windows. Still open there: the CLI Ctrl+C exit 130 (`TestBuiltBinaryInterruptCancelsRun`,
+  `TestBuiltBinarySIGTERMCancelsRun` and the broken-pipe tests skip because they
+  use Unix signals), Codex and the command Gate (above), and the race detector,
+  which needs cgo and a C toolchain (see F3.4a open question 2).
 - Shell-node fixtures and `.agents/graphs/demo-vertical.yaml` start
   `/usr/bin/printf`, `/usr/bin/printenv` and `/bin/sh`.
 

@@ -13,8 +13,9 @@ spec before changing an IPC or API boundary.
 | The narrow `window.agentplane` bridge and subscriptions | `preload.cjs` |
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |
 | Recent graph paths held in main-process user data | `recents.cjs` |
+| Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
-| "Record run values" preference and `serve` flags (ADR-0023) | `recording.cjs` |
+| "Record run values" and "Record file diffs" preferences and `serve` flags (ADR-0023, ADR-0071) | `recording.cjs` |
 | `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11) | `capabilities.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
 | Go API routes, grant checks and run decisions | `internal/api/AGENTS.md` |
@@ -41,6 +42,17 @@ spec before changing an IPC or API boundary.
   labels. `touchRecent` accepts only grants main issued; `closeGraph` requests
   revocation and reports whether it succeeded. Recents are a convenience:
   read/write failure must not block editing.
+- The repository list (F2.13, ADR-0063) obeys the same rule for folders: a path
+  comes only from main's native folder dialog or from main's own
+  `repositories.json` (version 1, 0600, atomic write; the only durable copy).
+  The renderer addresses entries by id and receives `{id, label, status, path}`
+  where `path` is the engine's canonical root as display text; no bridge method
+  or IPC handler takes a path, and `POST /repositories/grants` and
+  `DELETE /repositories/grants/{grant}` are main-only, never on the allowlist.
+  Main registers every stored entry again, in file order, after each sidecar
+  start; an entry is `unknown` until the engine answers and never `ready`
+  without an answer. Grants are held in memory only. `rootOf(id)` is for main
+  (F2.14) and is not exposed. Paths do not go to logs.
 - New run chooses its graph with `openGraph()` and holds only the grant;
   there is no bridge call that returns a path. `isBodyAllowed` (in
   `allowlist.cjs`) forwards `POST /runs` and `POST /graphs/validate` only with
@@ -57,9 +69,11 @@ spec before changing an IPC or API boundary.
   grants and runs would be lost). Main validates the shape strictly (a
   boolean and at most 16 plain variable names) and passes `--redact-env`
   only for names set in its environment, plus `--record-values` only when
-  enabled and no configured name is unset, so `serve` always starts. The
-  renderer gets the preference, whether this session records and the unset
-  names, never environment values; it uses the dedicated
+  enabled and no configured name is unset, so `serve` always starts.
+  "Record file diffs" (ADR-0071) is a second boolean `diffs` in the same file
+  (absent reads as off) and adds `--record-diffs` under the same rule. The
+  renderer gets the preference, whether this session records values and diffs
+  and the unset names, never environment values; it uses the dedicated
   `ap:recordingSettings`/`ap:setRecordingSettings` IPC, not `ap:request`.
 - Keep the sidecar's stdin connected for shutdown, cancel streams before
   quit, and retain the bounded forced-kill fallback. Sidecar/API failures
@@ -78,6 +92,7 @@ requirements, when describing implemented behavior.
 - Generic route exposure, path escapes and refused path bodies: `desktop/test/allowlist.test.ts`.
 - Graph dialogs, grants and revocation: `desktop/test/graphs-handlers.test.ts`.
 - Recent-list privacy, ordering and failure: `desktop/test/recents.test.ts`.
+- Repository list, persistence, re-registration, id-only bridge: `desktop/test/repositories.test.ts`.
 - Recording preference, validation and `serve` flags: `desktop/test/recording.test.tsx`.
 - Capability routes and `--codex-bin`: `desktop/test/allowlist.test.ts`,
   `desktop/test/capabilities-flags.test.ts`.
