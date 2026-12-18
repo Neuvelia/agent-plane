@@ -2961,7 +2961,7 @@ features:
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Open: Codex on Windows (W6, W8), the command Gate in-process compare, git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. Open: Codex on Windows (W6, W8), git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived

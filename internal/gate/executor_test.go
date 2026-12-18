@@ -440,7 +440,6 @@ func TestEveryGateKindTypedTraceAndDownstream(t *testing.T) {
 				in := map[string]graph.Value{"data": jsonValue(t, fmt.Sprintf(`{"result":%t}`, green))}
 				switch kind {
 				case "command":
-					testenv.RequireDarwinOrLinux(t, "the command Gate")
 					n = diffNode(t)
 					in = paths()
 					cwd := n.Config["cwd"].(string)
