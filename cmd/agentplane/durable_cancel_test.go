@@ -36,7 +36,6 @@ type wireEvent struct {
 		FailureKind string `json:"failure_kind"`
 		Reason      string `json:"reason"`
 		Leaked      int    `json:"leaked"`
-		Scope       string `json:"scope"`
 	} `json:"payload"`
 }
 
@@ -51,8 +50,7 @@ type durableFacts struct {
 	Types                []string
 }
 
-func reduceDurable(t *testing.T, wire []wireEvent) durableFacts {
-	t.Helper()
+func reduceDurable(wire []wireEvent) durableFacts {
 	facts := durableFacts{Nodes: map[string]nodeFact{}}
 	for _, e := range wire {
 		facts.Types = append(facts.Types, e.Type)
@@ -151,7 +149,7 @@ func showFresh(t *testing.T, binary, dir, runID string) durableFacts {
 	if err := json.Unmarshal(out, &doc); err != nil {
 		t.Fatalf("runs show output: %v %q", err, out)
 	}
-	facts := reduceDurable(t, doc.Events)
+	facts := reduceDurable(doc.Events)
 	if doc.Status != facts.RunStatus {
 		t.Fatalf("runs show status %q, run_finished status %q", doc.Status, facts.RunStatus)
 	}
@@ -194,6 +192,7 @@ func startDurableRun(t *testing.T, binary, dir string, tc durableCase) liveDoc {
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = command.Process.Kill() })
 	if tc.interrupt {
 		awaitFile(ctx, t, ready)
 		if err := command.Process.Signal(os.Interrupt); err != nil {
@@ -235,7 +234,7 @@ func TestCancelAndTerminationFactsRebuildFromTheStoreAlone(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fromStore := reduceDurable(t, wireOfTyped(t, record.Events))
+			fromStore := reduceDurable(wireOfTyped(t, record.Events))
 			sameState(t, live, fromStore)
 			if fromCLI.Leaked != 0 || fromStore.Leaked != 0 || !reflect.DeepEqual(fromCLI.Types, fromStore.Types) {
 				t.Fatalf("leaked %d/%d, events %v vs %v", fromCLI.Leaked, fromStore.Leaked, fromCLI.Types, fromStore.Types)
@@ -275,13 +274,13 @@ func persistedRun(t *testing.T, def *graph.Definition, in durableRun) (run.Resul
 	if err != nil {
 		t.Fatal(err)
 	}
-	return result, reduceDurable(t, wireOfTyped(t, record.Events))
+	return result, reduceDurable(wireOfTyped(t, record.Events))
 }
 
 // liveFacts reduces the live result in the same shape the store is reduced to.
 func liveFacts(t *testing.T, result run.Result) durableFacts {
 	t.Helper()
-	facts := reduceDurable(t, wireOfTyped(t, result.Events))
+	facts := reduceDurable(wireOfTyped(t, result.Events))
 	live := durableFacts{RunStatus: string(result.State), RunReason: string(result.Reason), Nodes: map[string]nodeFact{}}
 	for _, n := range result.Nodes {
 		fact := nodeFact{Status: string(n.State), Reason: string(n.Reason)}
@@ -323,6 +322,7 @@ func TestLeakedCountAndAbandonedExecutorRebuildFromTheStore(t *testing.T) {
 	})
 	t.Run("abandoned executor", func(t *testing.T) {
 		started, release := make(chan struct{}), make(chan struct{})
+		t.Cleanup(func() { close(release) })
 		executor := execFunc(func(context.Context) error {
 			close(started)
 			<-release
@@ -332,7 +332,6 @@ func TestLeakedCountAndAbandonedExecutorRebuildFromTheStore(t *testing.T) {
 		defer cancel(nil)
 		go func() { <-started; cancel(run.CancelCause{Reason: run.CancelInterrupt}) }()
 		result, stored := persistedRun(t, def, durableRun{executor, ctx, limits})
-		close(release)
 		live := liveFacts(t, result)
 		if !reflect.DeepEqual(stored.Abandoned, []string{"work"}) || stored.RunStatus != "cancelled" || stored.RunReason != "interrupt" || stored.Nodes["work"].Status != "cancelled" {
 			t.Fatalf("stored facts = %+v", stored)
