@@ -60,6 +60,8 @@ func TestCLIHelperProcess(t *testing.T) {
 		for {
 			time.Sleep(time.Hour)
 		}
+	case "ignore-term-wait":
+		waitIgnoringTerm()
 	case "write-wait":
 		if len(args) != 2 || os.WriteFile(args[1], []byte(strconv.Itoa(os.Getpid())), 0600) != nil {
 			os.Exit(96)

@@ -118,7 +118,9 @@ func TestServeRunsTheDemoThroughTheAPIAndPersistsIt(t *testing.T) {
 	var started struct {
 		RunID string `json:"run_id"`
 	}
-	json.Unmarshal([]byte(body), &started)
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("POST /runs answered %q (%v)", body, err)
+	}
 	waitForApproval(t, s.hub)
 	var approval struct {
 		Approvals []struct {
@@ -213,7 +215,9 @@ func TestServeStopWhileWaitingForApprovalCancelsAndFinishesTheRun(t *testing.T) 
 	var started struct {
 		RunID string `json:"run_id"`
 	}
-	json.Unmarshal([]byte(body), &started)
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("POST /runs answered %q (%v)", body, err)
+	}
 	waitForApproval(t, s.hub)
 	// While it waits, the run is reported as running.
 	if _, b := s.call(t, "GET", "/runs", ""); !strings.Contains(b, `"status":"running"`) {
@@ -342,5 +346,42 @@ func TestServeEditsAndSavesAGraphThroughGrants(t *testing.T) {
 	}
 	if got := decode(body)["graph"].(string); got != edited["text"].(string) {
 		t.Errorf("the run executed %q, not the saved file", got)
+	}
+}
+
+// Stopping the server cancels its runs with the typed cause "interrupt", so the
+// stored run_finished carries that reason rather than a bare cancel (F3.4
+// task 2, ADR-0028).
+// roadmap: F3.4-AC2
+func TestServeStopCancelsRunsWithTheInterruptCause(t *testing.T) {
+	requireDemoTools(t)
+	s := startServe(t)
+	graphPath, _ := filepath.Abs(filepath.Join("..", "..", ".agents", "graphs", "demo-vertical.yaml"))
+	_, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(graphPath)+`}`)
+	var started struct {
+		RunID string `json:"run_id"`
+	}
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("POST /runs answered %q (%v)", body, err)
+	}
+	waitForApproval(t, s.hub)
+	s.closeStdin()
+	select {
+	case <-s.exit:
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not exit")
+	}
+	log, err := os.ReadFile(filepath.Join(s.dir, started.RunID, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := ""
+	for _, line := range strings.Split(string(log), "\n") {
+		if strings.Contains(line, `"type":"run_finished"`) {
+			finished = line
+		}
+	}
+	if !strings.Contains(finished, `"reason":"interrupt"`) {
+		t.Fatalf("run_finished must carry reason interrupt: %q", finished)
 	}
 }

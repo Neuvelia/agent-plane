@@ -1,8 +1,10 @@
 # Process tree guidance
 
 The root `AGENTS.md` applies here. `internal/proctree` is a neutral layer: it
-imports only the standard library (and later `x/sys/windows`) and no project
-package. Adapters that run children (Shell, Codex, Gate, `gitstate.Run`, the
+imports only the standard library and no project package. The Windows files use
+`syscall` and kernel32 through `LazyDLL`, not `golang.org/x/sys/windows`, which
+imports `net` (`internal/capability` forbids `net` in its dependency closure on
+every OS). Adapters that run children (Shell, Codex, Gate, `gitstate.Run`, the
 capability probe) adopt it in separate changes; `internal/runtime` never imports
 it and reaches Git only through `gitstate.Run`.
 
@@ -14,8 +16,9 @@ it and reaches Git only through `gitstate.Run`.
 | `Policy`, `Outcome`, `Method`, `LeakError` | `policy.go` |
 | Unix process group, request, grace, force, verify | `proctree_unix.go` |
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
-| Interim Windows stub (direct process only) | `proctree_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go` |
+| Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
+| Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `proctree_windows_test.go` |
 
 ## Preserve these contracts
 
@@ -41,3 +44,21 @@ it and reaches Git only through `gitstate.Run`.
 - Tests synchronize on a readiness line from the child, never on sleeps. The
   `exit-main-thread` helper must run from `init`, the only Go code guaranteed to
   run on the main thread.
+- Windows ownership is a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`
+  and no breakaway (F3.4a). It controls lifetime only, not confinement. The child
+  starts `CREATE_SUSPENDED | CREATE_NEW_PROCESS_GROUP`, is assigned to the job and
+  then resumed, so it cannot spawn before it is owned; any failure in that
+  sequence kills the child and fails `Start` (the hook `started` returns an
+  error). The job handle is the only termination authority: `TerminateJobObject`
+  after a bounded grace, `ActiveProcesses == 0` is "empty". The one PID use is
+  `OpenProcess` on our own just-created child, whose pid cannot be recycled while
+  `os.Process` holds its handle.
+- Graceful on Windows is `CTRL_BREAK_EVENT` to our own group (the leader's pid),
+  never sent after the leader was reaped. Without a console it cannot be sent;
+  Terminate then waits `unavailableGraceful` (500 ms, at most the grace) and
+  forces. A descendant that outlives its leader keeps the job open so a later
+  Terminate still ends it; the handle is closed once the job is empty (leader
+  reaped, or Terminate verified), and the OS closes it with the process.
+- Windows tests: a Go child dies on CTRL_BREAK, so any test that must prove "only
+  the job ended it" uses the `hold-deaf` helper, which handles every console
+  event. Hold process handles, not pids, when asserting a process is gone.

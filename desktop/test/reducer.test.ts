@@ -90,6 +90,14 @@ describe('demo run reduced from events', () => {
     expect(state.tail[state.tail.length - 1]).toMatchObject({ type: 'executor_abandoned', detail: 'node_timeout', kind: 'failed', node: 'fast' })
   })
 
+  it('records an abandoned executor under an interrupt like one under a timeout (ADR-0061)', () => {
+    const base = approve.find((e) => e.type === 'node_started' && e.node_id === 'fast')!
+    const abandoned: ApEvent = { ...base, sequence: 1000, type: 'executor_abandoned', payload: { reason: 'interrupt', bound_ms: 7000 } }
+    const state = reduce(reduceAll(approve), abandoned)
+    expect(state.nodes.fast!.abandoned).toBe('interrupt')
+    expect(state.tail[state.tail.length - 1]).toMatchObject({ type: 'executor_abandoned', detail: 'interrupt', kind: 'failed', node: 'fast' })
+  })
+
   it('derives "retrying" from the second attempt, not from stored state', () => {
     const i = firstIndex(approve, (e) => e.type === 'attempt_started' && e.payload.number === 2)
     const state = reduceAll(approve.slice(0, i + 1))
