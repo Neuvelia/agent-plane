@@ -12,7 +12,7 @@ contents nor secrets by default.
 Verified facts that bound the decision:
 
 - The capability report already exists (ADR-0025, `internal/capability/capability.go`, `GET /capabilities`
-  in `internal/api/server.go:150`). Its DTO never contains a path, an environment value, error text or raw
+  in `internal/api/server.go:171`). Its DTO never contains a path, an environment value, error text or raw
   probe output.
 - `agentplane self-check` exists (`cmd/agentplane/selfcheck.go:57`, F2.11a) and persists nothing.
 - The store is JSONL under `<store>/<run_id>/` with a `store.json` format marker (ADR-0027,
