@@ -56,7 +56,7 @@ func exitCodeOf(t *testing.T, err error) int {
 // A run deadline ends the built CLI with exit 124 and reason run_timeout in
 // --json and in the human output (F3.4 C criterion).
 //
-// roadmap: F3.4-AC2, F3.4a-AC3
+// roadmap: F3.4-AC2
 func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
 	binary := builtCLI(t)
 	graph := strings.Replace(oneNode, `"echo"]`, `"wait"]`, 1)
@@ -88,7 +88,7 @@ func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
 
 // An interrupt (SIGINT, or CTRL_BREAK on Windows) during a --json run exits 130 with reason interrupt in the document.
 //
-// roadmap: F3.4-AC2
+// roadmap: F3.4-AC2, F3.4a-AC3
 func TestBuiltBinaryInterruptReportsInterruptReasonInJSON(t *testing.T) {
 	binary := builtCLI(t)
 	ready := filepath.Join(t.TempDir(), "ready")
