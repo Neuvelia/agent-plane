@@ -3129,11 +3129,17 @@ features:
     status: not_started
     owner_package: workspace-manager
     depends_on: ["F3.9", "F2.10"]
-    out_of_scope: []
-    decisions: ["ADR-0071"]
+    spec: docs/features/F3.9d-blast-radius-v0.md
+    out_of_scope:
+      - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
+      - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
+      - "Blokada w runtime i automatyczne bramkowanie według poziomu, zatwierdzanie przed uruchomieniem producenta (F5.9); poziom nigdy nie pomija bramki."
+      - "Ocena ryzyka lub pewność zgłoszona przez model jako wejście; poziom liczony w desktopie (R6, ADR-0071)."
+      - "Semantyczny blast radius z analizy AST / grafu wywołań; więcej niż trzy poziomy lub wynik liczbowy; poziom per węzeł na mapie live."
+    decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187]
-    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR."
+    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
