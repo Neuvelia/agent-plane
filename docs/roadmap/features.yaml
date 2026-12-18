@@ -3022,12 +3022,66 @@ features:
     priority: P1
     status: not_started
     owner_package: execution-core
+    spec: docs/features/F3.1b-downstream-file-visibility.md
     depends_on: ["F3.1"]
-    out_of_scope: []
-    decisions: ["ADR-0024"]
+    acceptance:
+      - id: F3.1b-AC1
+        text: "Shell (albo Gate command) z workspace_view: integrated za dwoma izolowanymi writerami zmieniającymi różne pliki widzi obie zmiany w swoim cwd."
+        status: open
+        evidence: []
+      - id: F3.1b-AC2
+        text: "Dwa konfliktujące writery upstream: workspace_conflict drugiego writera (etap ADR-0024), run kończy się needs_intervention (exit 4), node downstream nie startuje i nie powstaje ref widoku."
+        status: open
+        evidence: []
+      - id: F3.1b-AC3
+        text: "Łańcuch A -> D -> Shell N, gdzie D edytuje linię zmienioną przez A: widok N buduje się bez konfliktu i zawiera edycję D; unit D integruje się czysto."
+        status: open
+        evidence: []
+      - id: F3.1b-AC4
+        text: "Izolowany Agent za izolowanym writerem startuje z plikami writera, a jego unit integruje się czysto nawet przy edycji tego samego pliku."
+        status: open
+        evidence: []
+      - id: F3.1b-AC5
+        text: "Node widzi tylko unity, od których zależy przez edge'e: izolowany sibling spoza przodków nigdy nie trafia do jego widoku."
+        status: open
+        evidence: []
+      - id: F3.1b-AC6
+        text: "Graf bez workspace_view ma ten sam hash semantyczny oraz ten sam strumień eventów i wynik CLI po znormalizowaniu ID runów/node'ów/attemptów i timestampów."
+        status: open
+        evidence: []
+      - id: F3.1b-AC7
+        text: "Gałąź źródłowa, index i working tree są niezmienione po runie; jedyne nowe zapisy to refy i metadane worktree."
+        status: open
+        evidence: []
+      - id: F3.1b-AC8
+        text: "Widok jest materializowany raz na node run; zapis Shella do widoku jest odrzucany i nie jest integrowany."
+        status: open
+        evidence: []
+      - id: F3.1b-AC9
+        text: "Worktree widoku jest usuwany po udanym node'zie przy never i failed (powód view_completed), zachowany przy always; widok nieudanego node'a zostaje przy failed."
+        status: open
+        evidence: []
+      - id: F3.1b-AC10
+        text: "Determinizm: drzewo widoku jest identyczne w 20 runach tego samego grafu."
+        status: open
+        evidence: []
+      - id: F3.1b-AC11
+        text: "Defensywny konflikt widoku (spreparowane commity, test jednostkowy internal/worktree) nie tworzy refa i daje payload stage: view."
+        status: open
+        evidence: []
+      - id: F3.1b-AC12
+        text: "Preflight odrzuca: niepoprawną wartość, klucz na nieuprawnionym node'zie (Human, Shell z loop z nazwą F3.1c, Gate test_command), pusty zbiór upstream, brak cwd, cwd poza repozytorium źródłowym."
+        status: open
+        evidence: []
+      - id: F3.1b-AC13
+        text: "Tylko Linux i macOS; na Windows preflight kończy się istniejącym komunikatem platformy."
+        status: open
+        evidence: []
+    out_of_scope: ["Izolacja i rejestracja w units producentów Shell z loop (F3.1c)", "Sandbox i egzekwowanie read-only widoku, polityka (F3.9)", "Windows (F3.4a)", "Sprzątanie worktree i refów widoków po crashu oraz runs prune refów (F3.3 / F3.11)", "Widoki plików dla node'ów Human (propozycja, do potwierdzenia przez właściciela)", "Nakładanie wyniku na gałąź lub working tree użytkownika"]
+    decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: []
-    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca."
+    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; proponowany opt-in `workspace_view` i brak widoków dla Human, do potwierdzenia przez właściciela."
   - id: F3.1c
     name: "Workspace isolation for Shell loop producers"
     kind: derived
