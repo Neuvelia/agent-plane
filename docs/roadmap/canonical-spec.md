@@ -81,7 +81,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **17**, ADR-0061), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **18**, ADR-0074), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
