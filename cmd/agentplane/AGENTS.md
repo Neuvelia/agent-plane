@@ -24,6 +24,7 @@ graph semantics, scheduler transitions or event schemas.
 | `runs list/show` and stored-run replay | `runs.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
+| `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
 
 ## Preserve these contracts
 
