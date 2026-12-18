@@ -24,6 +24,9 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
 
 ## Decision
 
+All decisions below are proposed; the owner has not confirmed them yet (spec
+section "Open questions (proposed; owner to confirm)").
+
 1. **Three levels, decided by a table.** Source: architecture section 10.2.
    Rows are evaluated top-down per covered node; the first match wins. L3:
    an observed changed path outside the declared scope, observed changes with
@@ -31,7 +34,9 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
    F3.9 declarations) network, secrets or paths outside the workspace. L2:
    observed in-scope changes in the shared workspace, and any missing fact
    (Shell producers, `test_command` Gates, no F3.9 data). L1: observed in-scope
-   changes inside an unintegrated `isolation: worktree`, an observed empty
+   changes inside `isolation: worktree` (integrated only onto the run's
+   `refs/agentplane/<run_id>/integrated` ref, never the source workspace;
+   ADR-0024), an observed empty
    change list, Human and read-only Gate nodes. The declared scope is the
    `changed_files_scope` check's `allowed_paths` when one covered the attempt,
    otherwise the Agent's `allowed_paths`. Levels are ordered; the request level
@@ -50,9 +55,8 @@ Spec: `docs/features/F3.9d-blast-radius-v0.md`.
    as part of the approval request context. The desktop renders it and never
    derives it (architecture rule R6). Recording it needs a new optional field on
    `approval_requested` (the payload has no free-form slot), an additive event
-   schema bump to the next free schema number at implementation time (17 is taken
-   by #285; the number is the next free schema version after 17 and is not
-   pinned here). The same optional object is carried
+   schema bump to the next free schema number at implementation time (main is at
+   schema 17; the number is not pinned here). The same optional object is carried
    by `run.ApprovalRequest` and `api.PendingApproval`, so `GET /approvals` serves
    the Inbox. The function returns only valid, bounded values (at most 8 reasons).
 4. **Use in v0.** The level and the facts behind it are shown in the approval
@@ -136,8 +140,9 @@ Cons:
 
 Documentation only in this change. At implementation time the field is optional
 and additive: streams recorded before it show "not computed", never a guessed
-level, and the graph schema is unchanged unless the graph-level threshold needs
-a key (decided in the spec's task split).
+level. The threshold key lives under F3.9's optional top-level `policy` mapping,
+so the graph schema version is unchanged (decision 4); a graph without the key
+hashes as before. An engine without F3.9d rejects the key as an unknown field.
 
 ## Validation
 
