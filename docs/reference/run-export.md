@@ -29,7 +29,7 @@ row order.
 
 ## JSON
 
-UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps are RFC 3339 in UTC.
+UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps are RFC 3339 in UTC with fractional seconds only when non-zero (up to nanoseconds, trailing zeros trimmed).
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -89,13 +89,13 @@ this order:
 | 4 | `attempt` | |
 | 5 | `status` | as the JSON attempt `status` |
 | 6 | `verdict` | verdict of the check named by `attempt_finished.check_id`; otherwise `red` if any attached check is red, else `green` if any is attached, else empty |
-| 7 | `reason_code` | reason of that check, else the node `failure_kind`, else empty; empty when the check is green and the node succeeded; cut at 256 bytes on a UTF-8 boundary |
+| 7 | `reason_code` | reason of that check, else the node `failure_kind`, else empty; empty when the check is green and the node succeeded; cut at 256 bytes on a UTF-8 boundary, including the guard's leading `'` |
 | 8 | `duration_ms` | empty when unknown |
 | 9 | `human_decision` | `approved`, `rejected` or empty |
 | 10 | `usage_input_tokens` | empty when unknown |
 | 11 | `usage_output_tokens` | empty when unknown |
 | 12 | `usage_cost` | empty when unknown |
-| 13 | `usage_currency` | proposed in ADR-0075 decision 3, owner confirmation pending (F3.7-Q2) |
+| 13 | `usage_currency` | currency code (`^[A-Za-z]{3,8}$`), empty when unknown; column proposed in ADR-0075 decision 3, owner confirmation pending (F3.7-Q2) |
 
 `model_name` has no CSV column.
 

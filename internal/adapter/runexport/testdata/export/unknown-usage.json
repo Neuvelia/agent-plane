@@ -3,10 +3,10 @@
   "run_id": "11111111-1111-4111-8111-111111111111",
   "graph_id": "g",
   "graph_version": "v",
-  "status": "failed",
+  "status": "succeeded",
   "started_at": "2026-11-01T09:00:01Z",
   "finished_at": "2026-11-01T09:00:06Z",
-  "duration_ms": 5,
+  "duration_ms": 5000,
   "event_schema": {
     "min": 17,
     "max": 17
@@ -16,11 +16,12 @@
     {
       "node_id": "ag",
       "node_type": "agent",
-      "status": "failed",
+      "status": "succeeded",
+      "duration_ms": 3000,
       "attempts": [
         {
           "attempt": 1,
-          "status": "execution_error",
+          "status": "accepted",
           "duration_ms": 1000,
           "checks": []
         }

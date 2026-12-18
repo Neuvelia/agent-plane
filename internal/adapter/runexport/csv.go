@@ -68,7 +68,8 @@ func guardFormula(s string) string {
 	}
 	switch s[0] {
 	case '=', '+', '-', '@', '\t', '\r':
-		return "'" + s
+		// Keep the cell within MaxReasonCodeBytes including the quote.
+		return "'" + cutUTF8(s, MaxReasonCodeBytes-1)
 	}
 	return s
 }

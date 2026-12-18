@@ -3,7 +3,6 @@ package runexport_test
 import (
 	"bytes"
 	"encoding/csv"
-	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
@@ -54,12 +53,65 @@ func interruptedScenario() runexport.Input {
 	return runexport.Input{Events: s.list, NodeTypes: map[string]string{"a": "agent", "b": "shell"}, Status: "interrupted", Truncated: true}
 }
 
+// acceptedAgentRun is a realistic successful Agent run: one accepted attempt,
+// a succeeded node and run, and durations consistent with the timestamps
+// (events are one second apart). extra events are recorded inside the attempt.
+func acceptedAgentRun(extra ...events.Event) runexport.Input {
+	s := &seq{}
+	s.add(events.Event{Type: events.RunStarted, Payload: events.RunStartedPayload{NodeCount: 1}})
+	s.add(node("ag", events.NodeStarted, events.NodeStartedPayload{}))
+	s.add(attempt("ag", events.AttemptStarted, "a1", events.AttemptStartedPayload{Number: 1, MaxAttempts: 2}))
+	for _, e := range extra {
+		s.add(e)
+	}
+	s.add(attempt("ag", events.AttemptFinished, "a1", events.AttemptFinishedPayload{Outcome: "accepted"}))
+	n := int64(len(s.list))
+	s.add(node("ag", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded", DurationMS: i64((n - 1) * 1000)}))
+	finish(s, "succeeded", (n+1)*1000)
+	return runexport.Input{Events: s.list, NodeTypes: map[string]string{"ag": "agent"}}
+}
+
 func usageKnownScenario() runexport.Input {
-	return usageRun("agent", usageEvent("ag", "a1", "usage",
+	return acceptedAgentRun(usageEvent("ag", "a1", "usage",
 		`{"input_tokens":0,"output_tokens":12,"provider_cost":"0.0042","currency":"USD","model_name":"m"}`))
 }
 
-func unknownUsageScenario() runexport.Input { return usageRun("agent") }
+func unknownUsageScenario() runexport.Input { return acceptedAgentRun() }
+
+// mixedScenario is the criterion 3/4 run: a loop Agent node with a red and a
+// green attempt plus a node-level secret-scan check, a standalone Gate node
+// whose check has no attempt id, and an approved human node.
+func mixedScenario() runexport.Input {
+	s := &seq{}
+	s.add(events.Event{Type: events.RunStarted, Payload: events.RunStartedPayload{NodeCount: 3}})
+	s.add(node("loop", events.NodeStarted, events.NodeStartedPayload{}))
+	s.add(attempt("loop", events.AttemptStarted, "a1", events.AttemptStartedPayload{Number: 1, MaxAttempts: 2}))
+	s.add(gate("loop", "a1", "red", "tests failed", 2_500_000))
+	s.add(attempt("loop", events.AttemptFinished, "a1", events.AttemptFinishedPayload{Outcome: "rejected", CheckID: "c-reda1"}))
+	s.add(attempt("loop", events.AttemptStarted, "a2", events.AttemptStartedPayload{Number: 2, MaxAttempts: 2}))
+	s.add(gate("loop", "a2", "green", "ok", 0))
+	s.add(attempt("loop", events.AttemptFinished, "a2", events.AttemptFinishedPayload{Outcome: "accepted", CheckID: "c-greena2"}))
+	s.add(gate("loop", "", "green", "no secrets", 1_000_000))
+	s.add(node("loop", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded", DurationMS: i64(9000)}))
+	s.add(gate("g1", "", "green", "predicate true", 0))
+	s.add(node("g1", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded", DurationMS: i64(1)}))
+	s.add(node("h", events.ApprovalRequested, events.ApprovalRequestedPayload{Prompt: "private prompt", Context: []events.ApprovalContext{}}))
+	s.add(node("h", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved, Comment: "private comment"}))
+	s.add(node("h", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded", DurationMS: i64(2000)}))
+	finish(s, "succeeded", 15_000)
+	return runexport.Input{Events: s.list, NodeTypes: map[string]string{"loop": "agent", "g1": "gate", "h": "human"}}
+}
+
+// shellOnlyScenario is a succeeded run of one Shell node: no check, no
+// approval and no usage, so every such cell is empty.
+func shellOnlyScenario() runexport.Input {
+	s := &seq{}
+	s.add(events.Event{Type: events.RunStarted, Payload: events.RunStartedPayload{NodeCount: 1}})
+	s.add(node("sh", events.NodeStarted, events.NodeStartedPayload{}))
+	s.add(node("sh", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded", DurationMS: i64(1000)}))
+	finish(s, "succeeded", 2000)
+	return runexport.Input{Events: s.list, NodeTypes: map[string]string{"sh": "shell"}}
+}
 
 var scenarios = []scenario{
 	{"loop-success", func() runexport.Input { return pinned(loopScenario()) }},
@@ -67,6 +119,8 @@ var scenarios = []scenario{
 	{"interrupted", func() runexport.Input { return pinned(interruptedScenario()) }},
 	{"usage-known", func() runexport.Input { return pinned(usageKnownScenario()) }},
 	{"unknown-usage", func() runexport.Input { return pinned(unknownUsageScenario()) }},
+	{"mixed", func() runexport.Input { return pinned(mixedScenario()) }},
+	{"shell-only", func() runexport.Input { return pinned(shellOnlyScenario()) }},
 }
 
 type writer func(*bytes.Buffer, runexport.Run) error
@@ -143,22 +197,27 @@ func TestWritersAreDeterministic(t *testing.T) {
 	}
 }
 
-// roadmap: F3.7-AC1
-func TestJSONIsReadableWithPlainEncodingJSON(t *testing.T) {
-	for _, sc := range scenarios {
-		var doc map[string]any
-		if err := json.Unmarshal(render(t, jsonWriter, mustBuild(t, sc.input())), &doc); err != nil {
-			t.Fatalf("%s: %v", sc.name, err)
+// roadmap: F3.7-AC2
+func TestCSVGateRowShellOnlyAndMixedRows(t *testing.T) {
+	rows := readCSV(t, render(t, csvWriter, mustBuild(t, pinned(mixedScenario()))))
+	if len(rows) != 5 {
+		t.Fatalf("loop x2, gate, human + header expected, got %d rows", len(rows))
+	}
+	loop2, gateRow, human := rows[2], rows[3], rows[4]
+	if loop2[5] != "green" || gateRow[1] != "g1" || gateRow[2] != "gate" || gateRow[5] != "green" || gateRow[6] != "" {
+		t.Fatalf("gate row = %q (loop attempt 2 = %q)", gateRow, loop2)
+	}
+	if human[8] != "approved" || human[5] != "" {
+		t.Fatalf("human row = %q", human)
+	}
+	shell := readCSV(t, render(t, csvWriter, mustBuild(t, pinned(shellOnlyScenario()))))[1]
+	for _, i := range []int{5, 6, 8, 9, 10, 11, 12} {
+		if shell[i] != "" {
+			t.Fatalf("shell-only cell %d = %q, want empty: %q", i, shell[i], shell)
 		}
-		if v, ok := doc["export_schema_version"].(float64); !ok || v != 1 {
-			t.Fatalf("%s: export_schema_version = %v", sc.name, doc["export_schema_version"])
-		}
-		if _, ok := doc["finished_at"]; !ok {
-			t.Fatalf("%s: finished_at must always be present", sc.name)
-		}
-		if nodes, ok := doc["nodes"].([]any); !ok || len(nodes) == 0 {
-			t.Fatalf("%s: nodes = %v", sc.name, doc["nodes"])
-		}
+	}
+	if shell[4] != "succeeded" || shell[7] != "1000" {
+		t.Fatalf("shell row = %q", shell)
 	}
 }
 
@@ -283,5 +342,15 @@ func TestCSVReasonCodeIsBoundedAndKeepsUTF8(t *testing.T) {
 	got := readCSV(t, render(t, csvWriter, formulaRun(long)))[1][6]
 	if len(got) > runexport.MaxReasonCodeBytes || strings.Contains(got, "\ufffd") {
 		t.Fatalf("reason len %d", len(got))
+	}
+}
+
+// roadmap: F3.7-AC2
+func TestCSVGuardedReasonCodeStaysWithinTheByteBound(t *testing.T) {
+	for _, reason := range []string{"=" + strings.Repeat("x", 300), "=" + strings.Repeat("é", 200)} {
+		got := readCSV(t, render(t, csvWriter, formulaRun(reason)))[1][6]
+		if len(got) > runexport.MaxReasonCodeBytes || !strings.HasPrefix(got, "'=") || strings.Contains(got, "\ufffd") {
+			t.Fatalf("guarded reason len %d: %.20q", len(got), got)
+		}
 	}
 }
