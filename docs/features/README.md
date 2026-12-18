@@ -76,6 +76,7 @@ feature contract.
 | `F3.9-execution-policy-v0.md` | Draft; event types `policy_evaluated`/`policy_violation` (schema 14) exist but are not emitted; ADR-0029 accepted (shared with F3.8) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
+| `F3.11-local-diagnostics.md` | Draft; ADR-0076 proposed; allowlisted local diagnostics file, no code yet |
 | `F3.1c-shell-workspace-isolation.md` | Draft; ADR-0041 proposed; extends ADR-0024 to loop Shell producers (#189) |
 | `F2.3b-json-field-selection.md` | Draft; ADR-0040 proposed (needs owner choice vs. future Code node; #185) |
 
@@ -88,7 +89,7 @@ feature contract.
 
 ## Later phases
 
-F3.3, F3.6, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
+F3.3, F3.6, F3.10 and all of F4-F6 have no spec yet. Their
 IDs and priorities are tracked in `docs/roadmap.md`; implementation specs are
 created when a feature becomes active.
 

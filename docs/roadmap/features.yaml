@@ -1111,6 +1111,7 @@ features:
     phase: 3
     priority: P1
     status: in_progress
+    spec: docs/features/F3.11-local-diagnostics.md
     owner_package: runner-daemon
     depends_on: ["F3.2", "F3.4"]
     acceptance:
@@ -1118,10 +1119,10 @@ features:
         text: "Bundle nie zawiera repo contents ani sekretów domyślnie."
         status: open
         evidence: []
-        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego"
+        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON"
     out_of_scope:
       - "Remote support tooling później."
-    decisions: ["ADR-0025"]
+    decisions: ["ADR-0025", "ADR-0076"]
     divergences: []
     tasks: []
   - id: F4.1
