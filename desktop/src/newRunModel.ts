@@ -226,8 +226,11 @@ export function pendingChanges(rows: readonly AgentRepoRow[], pending: Readonly<
 /** Exactly one `set_config` per pending node. */
 export const pendingOps = (changes: readonly PendingChange[]): Op[] => changes.map((c) => ({ op: 'set_config', node: c.node, path: ['workspace'], value: c.to }))
 
-/** Keeps the picks whose node is still an Agent node of the document. */
+/** Keeps the picks that still change an Agent node of the document: a node that is gone, or whose workspace already equals the pick, drops it. */
 export function prunePending(def: Definition | null, pending: Readonly<Record<string, string>>): Record<string, string> {
-  const agents = new Set(agentRepoRows(def, []).map((r) => r.node))
-  return Object.fromEntries(Object.entries(pending).filter(([node]) => agents.has(node)))
+  const current = new Map(agentRepoRows(def, []).map((r) => [r.node, r.workspace]))
+  return Object.fromEntries(Object.entries(pending).filter(([node, to]) => current.has(node) && current.get(node) !== to))
 }
+
+/** The one question behind both "Run is disabled" and the pending block: does any pick still change the document? */
+export const hasPending = (def: Definition | null, pending: Readonly<Record<string, string>>): boolean => pendingChanges(agentRepoRows(def, []), pending).length > 0

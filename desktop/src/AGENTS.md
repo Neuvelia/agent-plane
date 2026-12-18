@@ -17,7 +17,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
 | Runs, inspector and approvals screens | `views.tsx`, `GraphMap.tsx`, `NodePanel.tsx` |
-| New run with preflight (F2.5e): view, state, pure preflight model | `NewRun.tsx`, `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
+| New run with preflight (F2.5e): view, state, pure preflight model | `NewRun.tsx`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |

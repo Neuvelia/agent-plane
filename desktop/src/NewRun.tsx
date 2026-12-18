@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { engineMaxConcurrency, type CapabilityResult } from './capabilities'
 import { useI18n } from './i18n/context'
-import { agentWorkspace, graphShape, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
+import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
 import { Glyph, type GlyphKind } from './ui/glyphs'
 import type { GraphSource } from './newRunSession'
 import { SettledPick } from './settledPick'
+import { CheckRow } from './newRunCheckRow'
 import { RepositoryRows } from './NewRunRepositories'
 import { useNewRun } from './useNewRun'
 import type { Definition } from './editor/types'
@@ -15,7 +16,6 @@ import type { Definition } from './editor/types'
 // Left: the graph, its declared inputs and the run options. Right: the preflight,
 // which reacts to every choice on the left, and the one primary action.
 
-const TONE_GLYPH: Record<Tone, GlyphKind> = { ok: 'ok', warn: 'warn', bad: 'bad', pending: 'running', idle: 'idle' }
 const SEVERITY_GLYPH: Record<string, GlyphKind> = { error: 'bad', warning: 'warn' }
 
 export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string) => void; initialGraph?: ChosenGraph }) {
@@ -193,20 +193,6 @@ export function OptionsGroup({ def, capabilities }: { def: Definition | null; ca
   )
 }
 
-export function CheckRow({ tone, title, detail, mono, testId }: { tone: Tone; title: ReactNode; detail?: ReactNode; mono?: boolean; testId?: string }) {
-  return (
-    <li className="nr-chk" data-tone={tone} data-testid={testId}>
-      <span className="nr-chk-glyph">
-        <Glyph kind={TONE_GLYPH[tone]} />
-      </span>
-      <div>
-        <b>{title}</b>
-        {detail !== undefined && detail !== '' && <span className={mono ? 'nr-chk-d mono' : 'nr-chk-d'}>{detail}</span>}
-      </div>
-    </li>
-  )
-}
-
 function DiagnosticRow({ d }: { d: Diagnostic }) {
   const { t } = useI18n()
   const word = d.severity === 'error' || d.severity === 'warning' ? t(`config.severity.${d.severity}`) : t('config.severity.info')
@@ -243,6 +229,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
   const head = headline(state, facts, counts.warnings, diagnostics.filter((d) => d.severity === 'error').length)
   const summary = [t('newrun.summary.passed', { count: counts.passed }), ...(counts.warnings ? [t('newrun.summary.warnings', { count: counts.warnings })] : []), ...(counts.failed ? [t('newrun.summary.failed', { count: counts.failed })] : [])].join(', ')
   const graphCheck = checks[0]!
+  const pending = hasPending(s.def, s.pending)
   return (
     <aside className="nr-pre" aria-label={t('newrun.preflight')} data-testid="preflight-card">
       <div>
@@ -267,7 +254,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
       </ul>
       <div className="nr-go">
         <span className="nr-sum mu">{s.graph && !s.validating ? summary : ''}</span>
-        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || Object.keys(s.pending).length > 0} onClick={() => void s.run()}>
+        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending} aria-describedby={pending ? 'nr-repo-pending' : undefined} onClick={() => void s.run()}>
           {t('newrun.run')}
         </button>
       </div>

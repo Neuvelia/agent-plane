@@ -32,7 +32,7 @@ const definitionOf = (text: string): Definition => {
 function makeBridge(initial: string, repositories: RepositoryEntry[] = REPOS) {
   const disk = { text: initial }
   const calls: { method: string; path: string; body?: Record<string, unknown> }[] = []
-  const request = vi.fn(async (method: string, path: string, body?: Record<string, unknown>) => {
+  const request = vi.fn(async (method: string, path: string, body?: Record<string, unknown>): Promise<{ status: number; body: unknown }> => {
     calls.push({ method, path, body })
     if (path === '/graphs/open') return { status: 200, body: { text: disk.text, hash: await sha(disk.text), definition: definitionOf(disk.text), diagnostics: [] } }
     if (path === '/graphs/validate') return { status: 200, body: { status: /workspace: \S/.test(disk.text) ? 'valid' : 'invalid', diagnostics: [] } }
@@ -104,13 +104,14 @@ describe('[F2.13-AC7] New run names the listed repository of an Agent node', () 
     expect(q('repo-pick-fix')).toBeNull()
   })
 
-  it('warns, neutrally, when the workspace is not listed, and offers only ready entries', async () => {
+  it('warns, neutrally, when the workspace is not listed, and offers ready entries and shows the others disabled', async () => {
     await mount(makeBridge(fileText('/work/repo')))
     const row = q('repo-row-fix')!
     expect(row.textContent).toContain('not in your repository list')
     expect(row.dataset.tone).toBe('idle')
     const options = [...(q('repo-pick-fix') as HTMLSelectElement).options].map((o) => o.textContent)
-    expect(options).toEqual(['Use a repository from your list', 'alpha', 'beta'])
+    expect(options).toEqual(['Use a repository from your list', 'alpha', 'beta', 'gone (Missing)'])
+    expect([...(q('repo-pick-fix') as HTMLSelectElement).options].filter((o) => o.disabled).map((o) => o.value)).toEqual(['/srv/gone'])
   })
 
   it('compares by exact string: a trailing slash is not the listed root', async () => {
@@ -190,6 +191,78 @@ describe('[F2.13-AC11] pending change and Save to graph file', () => {
     expect(q('repo-change')).not.toBeNull()
     expect(runDisabled()).toBe(true)
     expect(started).not.toHaveBeenCalled()
+  })
+})
+
+describe('[F2.13-AC11] recovery', () => {
+  it('a second Save after a conflict succeeds with the fresh hash and keeps the outside edit', async () => {
+    const b = makeBridge(fileText('/work/repo'))
+    await mount(b)
+    await pick('fix', '/srv/beta')
+    b.disk.text = fileText('/work/repo') + '# edited elsewhere\n'
+    await click('repo-save')
+    expect(q('repo-problem')!.dataset.kind).toBe('conflict')
+    expect(q('repo-problem')!.textContent).toContain('save again')
+    await click('repo-save')
+    expect(q('repo-problem')).toBeNull()
+    expect(q('repo-pending')).toBeNull()
+    expect(b.disk.text).toContain('# edited elsewhere')
+    expect(b.disk.text).toContain('workspace: /srv/beta')
+    expect(writes(b, '/runs')).toHaveLength(0)
+  })
+
+  it('a vanished file is reported, nothing is written and the pick is kept', async () => {
+    const b = makeBridge(fileText('/work/repo'))
+    await mount(b)
+    await pick('fix', '/srv/beta')
+    const before = b.disk.text
+    const inner = b.request.getMockImplementation()!
+    b.request.mockImplementation(async (m, p, body) => (p === '/graphs/save' ? { status: 409, body: { error: { code: 'gone', message: 'gone' } } } : inner(m, p, body)))
+    await click('repo-save')
+    expect(q('repo-problem')!.dataset.kind).toBe('gone')
+    expect(b.disk.text).toBe(before)
+    expect(q('repo-change')).not.toBeNull()
+  })
+
+  it('Run is not stuck when the file already holds the picked value after the window regains focus', async () => {
+    const b = makeBridge(fileText('/work/repo'))
+    await mount(b)
+    await pick('fix', '/srv/beta')
+    expect(runDisabled()).toBe(true)
+    b.disk.text = fileText('/srv/beta')
+    await act(async () => void window.dispatchEvent(new Event('focus')))
+    await flush()
+    expect(q('repo-pending')).toBeNull()
+    expect(runDisabled()).toBe(false)
+  })
+
+  it('the pending change stays visible, with Cancel, when the list cannot be read any more', async () => {
+    const b = makeBridge(fileText('/work/repo'))
+    await mount(b)
+    await pick('fix', '/srv/beta')
+    b.agentplane.repositories = async () => {
+      throw new Error('down')
+    }
+    await act(async () => void window.dispatchEvent(new Event('focus')))
+    await flush()
+    expect(runDisabled()).toBe(true)
+    expect(q('repo-pending')).not.toBeNull()
+    await click('repo-cancel')
+    expect(runDisabled()).toBe(false)
+  })
+
+  it('Run points at the pending change, and non-ready entries are shown disabled with the Settings word', async () => {
+    const b = makeBridge(fileText('/work/repo'))
+    await mount(b)
+    const missing = [...(q('repo-pick-fix') as HTMLSelectElement).options].find((o) => o.disabled)!
+    expect(missing.textContent).toBe('gone (Missing)')
+    await pick('fix', '/srv/beta')
+    expect(q('run')!.getAttribute('aria-describedby')).toBe(q('repo-pending')!.id)
+  })
+
+  it('an empty list says where to add a repository', async () => {
+    await mount(makeBridge(fileText('/work/repo'), []))
+    expect(q('repo-row-fix')!.textContent).toContain('Add one in Settings')
   })
 })
 

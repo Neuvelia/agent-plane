@@ -2,7 +2,7 @@ import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
 import type { EditOutcome } from './editor/api'
 import type { Definition, Op, SaveOutcome } from './editor/types'
-import { agentRepoRows, agentWorkspace, inputFields, inputLines, pendingChanges, pendingOps, prunePending } from './newRunModel'
+import { agentRepoRows, agentWorkspace, hasPending, inputFields, inputLines, pendingChanges, pendingOps, prunePending } from './newRunModel'
 import type { ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, ValidationResult } from './types'
 
 // F2.5e: the state behind New run, without React so its ordering rules are
@@ -26,7 +26,7 @@ export interface NewRunPorts {
   validate(grant: string): Promise<ValidationResult | ApiFailure>
   /** The granted file as the engine reads it (text, hash, definition), or null when it cannot be read. */
   document(grant: string): Promise<GraphDocument | null>
-  /** The listed repositories (F2.13); empty when the list cannot be read. */
+  /** The listed repositories (F2.13); null when the list cannot be read. */
   repositories(): Promise<RepositoryEntry[] | null>
   /** Applies operations to text; never writes the file. */
   edit(grant: string, text: string, ops: Op[]): Promise<EditOutcome>
@@ -142,7 +142,9 @@ export class NewRunSession {
     const problem = await this.writePending(g, doc, pendingOps(changes))
     if (!this.isCurrent(g)) return
     this.set(problem ? { saving: false, saveProblem: problem } : { saving: false, pending: {} })
+    // Not written: after a conflict the file is read again, quietly, so the next Save uses its fresh hash and the pick stays.
     if (!problem) void this.inspect(g, false)
+    else if (problem.kind === 'conflict') void this.inspect(g, true)
   }
 
   chooseFile(): Promise<void> {
@@ -162,7 +164,7 @@ export class NewRunSession {
 
   async run(onStarted: (runId: string) => void): Promise<void> {
     const g = this.state.graph
-    if (!g || this.state.busy || this.state.saving || Object.keys(this.state.pending).length > 0) return
+    if (!g || this.state.busy || this.state.saving || hasPending(this.state.def, this.state.pending)) return
     this.set({ busy: true, startError: null })
     const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values)).catch(unreachable)
     if (this.disposed) return
@@ -196,7 +198,7 @@ export class NewRunSession {
       case 'gone':
         return { kind: 'gone' }
       case 'exists':
-        return { kind: 'failed', message: 'the file already exists' }
+        return { kind: 'failed', message: '' }
       default:
         return { kind: 'failed', message: saved.message }
     }

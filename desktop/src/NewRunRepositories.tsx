@@ -1,6 +1,7 @@
-import { agentRepoRows, pendingChanges, pickableRepositories, type AgentRepoRow, type PendingChange } from './newRunModel'
+import type { MessageKey } from './i18n'
+import { agentRepoRows, pendingChanges, type AgentRepoRow, type PendingChange } from './newRunModel'
 import { useI18n } from './i18n/context'
-import { CheckRow } from './NewRun'
+import { CheckRow } from './newRunCheckRow'
 import type { useNewRun } from './useNewRun'
 import type { RepositoryEntry } from './types'
 
@@ -10,14 +11,26 @@ import type { RepositoryEntry } from './types'
 
 type Screen = ReturnType<typeof useNewRun>
 
+// The Settings words for a status, so both screens name it the same way.
+const STATUS_WORD: Record<RepositoryEntry['status'], MessageKey> = {
+  ready: 'settings.repositories.status.ready',
+  missing: 'settings.repositories.status.missing',
+  not_accessible: 'settings.repositories.status.not_accessible',
+  not_git_repository: 'settings.repositories.status.not_git_repository',
+  not_repository_root: 'settings.repositories.status.not_repository_root',
+  no_commit: 'settings.repositories.status.no_commit',
+  git_unavailable: 'settings.repositories.status.git_unavailable',
+  unknown: 'settings.repositories.status.unknown',
+}
+
 function Picker({ row, options, s }: { row: AgentRepoRow; options: RepositoryEntry[]; s: Screen }) {
   const { t } = useI18n()
   return (
     <select aria-label={t('newrun.repo.pickFor', { node: row.node })} value={s.pending[row.node] ?? ''} disabled={s.saving} data-testid={`repo-pick-${row.node}`} onChange={(e) => e.target.value !== '' && s.pickRepository(row.node, e.target.value)}>
       <option value="">{t('newrun.repo.pick')}</option>
       {options.map((r) => (
-        <option key={r.id} value={r.path}>
-          {r.label}
+        <option key={r.id} value={r.path} disabled={r.status !== 'ready'}>
+          {r.status === 'ready' ? r.label : t('newrun.repo.optionNotReady', { label: r.label, status: t(STATUS_WORD[r.status] ?? STATUS_WORD.unknown) })}
         </option>
       ))}
     </select>
@@ -26,11 +39,14 @@ function Picker({ row, options, s }: { row: AgentRepoRow; options: RepositoryEnt
 
 function RepoRow({ row, options, s }: { row: AgentRepoRow; options: RepositoryEntry[]; s: Screen }) {
   const { t } = useI18n()
-  if (row.listed) return <CheckRow tone="idle" title={t('newrun.repo.listed', { node: row.node, label: row.listed.label })} testId={`repo-row-${row.node}`} />
+  if (row.listed) {
+    const label = row.listed.status === 'ready' ? row.listed.label : t('newrun.repo.optionNotReady', { label: row.listed.label, status: t(STATUS_WORD[row.listed.status] ?? STATUS_WORD.unknown) })
+    return <CheckRow tone="idle" title={t('newrun.repo.listed', { node: row.node, label })} testId={`repo-row-${row.node}`} />
+  }
   const detail = (
     <>
-      {row.workspace === '' ? t('newrun.repo.empty') : row.workspace}
-      {options.length > 0 && <Picker row={row} options={options} s={s} />}
+      {row.workspace === '' ? t('newrun.repo.empty') : <span className="mono">{row.workspace}</span>}{' '}
+      {options.length > 0 ? <Picker row={row} options={options} s={s} /> : <span>{t('newrun.repo.none')}</span>}
     </>
   )
   return <CheckRow tone="idle" title={t('newrun.repo.notListed', { node: row.node })} detail={detail} testId={`repo-row-${row.node}`} />
@@ -40,7 +56,7 @@ function ProblemText({ s }: { s: Screen }) {
   const { t } = useI18n()
   const p = s.saveProblem
   if (!p) return null
-  const text = p.kind === 'conflict' ? t('newrun.repo.conflict') : p.kind === 'gone' ? t('newrun.repo.gone') : t('newrun.repo.saveFailed', { message: p.message })
+  const text = p.kind === 'conflict' ? t('newrun.repo.conflict') : p.kind === 'gone' ? t('newrun.repo.gone') : (p.message === '' ? t('newrun.repo.saveFailedPlain') : t('newrun.repo.saveFailed', { message: p.message }))
   return (
     <span className="nr-err" role="alert" data-testid="repo-problem" data-kind={p.kind}>
       {text}
@@ -51,7 +67,7 @@ function ProblemText({ s }: { s: Screen }) {
 function PendingBlock({ changes, s }: { changes: PendingChange[]; s: Screen }) {
   const { t } = useI18n()
   return (
-    <li className="nr-chk" data-tone="warn" data-testid="repo-pending">
+    <li className="nr-chk" id="nr-repo-pending" data-tone="warn" data-testid="repo-pending">
       <div>
         <b>{t('newrun.repo.pending')}</b>
         {changes.map((c) => (
@@ -75,10 +91,13 @@ function PendingBlock({ changes, s }: { changes: PendingChange[]; s: Screen }) {
 
 /** Rows for the preflight list: one per Agent node, then the pending change when there is one. */
 export function RepositoryRows({ s }: { s: Screen }) {
-  if (!s.def || s.validating || s.repositories === null) return null
-  const rows = agentRepoRows(s.def, s.repositories)
+  if (!s.def || s.validating) return null
+  const repos = s.repositories ?? []
+  const rows = agentRepoRows(s.def, repos)
   const changes = pendingChanges(rows, s.pending)
-  const options = pickableRepositories(s.repositories)
+  // Without the list there is nothing to name or offer, but a pending change is still shown: Run waits for it.
+  if (s.repositories === null) return changes.length > 0 ? <PendingBlock changes={changes} s={s} /> : null
+  const options = repos
   return (
     <>
       {rows.map((r) => (

@@ -51,8 +51,8 @@ class FakeBridge implements NewRunPorts {
   validate = (grant: string) => this.validation(grant).promise
   document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue })
   repositories = async () => []
-  edit = async () => ({ ok: false as const, code: 'x', message: 'x' })
-  save = async () => ({ kind: 'failed' as const, code: 'x', message: 'x' })
+  edit: NewRunPorts['edit'] = async () => ({ ok: false as const, code: 'x', message: 'x' })
+  save: NewRunPorts['save'] = async () => ({ kind: 'failed' as const, code: 'x', message: 'x' })
   start = async (grant: string, inputs: string[]) => {
     this.started.push({ grant, inputs })
     return this.startAnswer
@@ -324,5 +324,51 @@ describe('New run session: first frame', () => {
     const s = new NewRunSession(new FakeBridge(), { grant: 'A', label: 'a.yaml' }).snapshot()
     expect(s).toMatchObject({ validating: true, validation: null, validationError: null })
     expect(preflightChecks({ chosen: true, validating: s.validating, validation: s.validation, validationError: s.validationError, def: s.def, capabilities: s.capabilities, values: s.values })[0]).toMatchObject({ tone: 'pending' })
+  })
+})
+
+describe('[F2.13-AC11] New run session: Run waits for a pending repository pick', () => {
+  const ready = async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    return { bridge, session }
+  }
+
+  it('run() starts nothing while a pick is pending, and starts again once it is cancelled', async () => {
+    const { bridge, session } = await ready()
+    session.pickRepository('fix', '/srv/beta')
+    await session.run(() => undefined)
+    expect(bridge.started).toEqual([])
+    session.cancelPending()
+    await session.run(() => undefined)
+    expect(bridge.started).toHaveLength(1)
+  })
+
+  it('run() starts nothing while a save is in progress', async () => {
+    const { bridge, session } = await ready()
+    const held = deferred<{ ok: false; code: string; message: string }>()
+    bridge.edit = () => held.promise
+    session.pickRepository('fix', '/srv/beta')
+    const saving = session.savePending()
+    await flush()
+    expect(session.snapshot().saving).toBe(true)
+    await session.run(() => undefined)
+    expect(bridge.started).toEqual([])
+    held.resolve({ ok: false, code: 'x', message: 'refused' })
+    await saving
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'failed', message: 'refused' } })
+  })
+
+  it('a pick equal to the file\'s workspace is dropped when the file is read again, so Run is not stuck', async () => {
+    const { bridge, session } = await ready()
+    session.pickRepository('fix', '/work/repo')
+    session.recheck()
+    await flush()
+    expect(session.snapshot().pending).toEqual({})
+    await session.run(() => undefined)
+    expect(bridge.started).toHaveLength(1)
   })
 })
