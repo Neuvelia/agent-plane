@@ -111,6 +111,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
 | `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (defined, not yet emitted) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
+| `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -129,8 +130,15 @@ Schema 17 widens `executor_abandoned.reason` to every cancel reason
 (ADR-0061); readers reject the new reasons (`interrupt`, `user_cancel`,
 `sibling_failed`) below 17.
 
-The architecture plan's `ArtifactCreated` has no canonical event yet. It
-arrives with F3.5 (artifact store).
+Schema 18 (ADR-0074, F3.5) adds `artifact_recorded`: metadata of one stored
+run artifact (artifact id `sha256-<hex>`, `type`, `media_type`, `size_bytes`,
+`sha256`, `stream`, `truncated`, `omitted_bytes`, `redactions_applied` and an
+optional `failure` code `write_failed`), never content. The producer is the
+event envelope (`node_id`, `node_run_id`, `attempt_id`). The type exists and is
+validated from schema 18; nothing emits it until the Shell producer (F3.5 T3).
+A reader rejects it below schema 18, and a build older than 18 reports a newer
+run as unsupported. It is the canonical counterpart of the architecture plan's
+`ArtifactCreated`.
 
 ## 4. Graph format (ADR-0033)
 
