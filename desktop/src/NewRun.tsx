@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { engineMaxConcurrency, type CapabilityResult } from './capabilities'
 import { useI18n } from './i18n/context'
 import { agentWorkspace, graphShape, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
@@ -25,7 +26,7 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
         <h1>{t('config.title')}</h1>
         <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={s.busy} pickError={s.pickError} onRecent={s.chooseRecent} onFile={s.chooseFile} />
         <InputsGroup chosen={!!s.graph} loading={s.validating} def={s.def} values={s.values} onChange={s.setValue} />
-        <OptionsGroup def={s.def} />
+        <OptionsGroup def={s.def} capabilities={s.capabilities} />
       </section>
       <Preflight s={s} />
     </div>
@@ -143,8 +144,10 @@ function InputsGroup({ chosen, loading, def, values, onChange }: { chosen: boole
 
 // The engine has no per-run setting for either option yet (issues linked from the F2.5e spec):
 // both are shown as they will be, disabled, with where the value comes from today.
-function OptionsGroup({ def }: { def: Definition | null }) {
+export function OptionsGroup({ def, capabilities }: { def: Definition | null; capabilities: CapabilityResult | 'loading' | null }) {
   const { t } = useI18n()
+  // The engine's value (ADR-0064), read only until the per-run request field exists; unknown stays a dash.
+  const concurrency = capabilities && capabilities !== 'loading' && capabilities.kind === 'ok' ? engineMaxConcurrency(capabilities.report) : null
   const { agents, isolated } = agentWorkspace(def)
   const worktree = agents > 0 && isolated === agents
   return (
@@ -160,7 +163,9 @@ function OptionsGroup({ def }: { def: Definition | null }) {
               −
             </button>
             <span className="mono">
-              <span aria-hidden="true">—</span>
+              <span aria-hidden={concurrency ? undefined : 'true'} data-testid="nr-conc-value">
+                {concurrency ? concurrency.default : '—'}
+              </span>
               <span className="sr-only">{t('newrun.options.engineValue')}</span>
             </span>
             <button type="button" aria-label={t('newrun.options.increase')} disabled>
