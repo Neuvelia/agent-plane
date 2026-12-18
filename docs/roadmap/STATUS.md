@@ -14,8 +14,8 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 5/9 (55%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
-| 3 | Local Production Ready | 1/9 (11%) | 0/2 (0%) | - | not_met |
+| 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
+| 3 | Local Production Ready | 2/9 (22%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -42,7 +42,7 @@ Note: Spełnione z gate'em typu diff, nie testem; test command jako check to F1.
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F1.1](../../docs/features/F1.1-agent-adapter-contract.md) | Agent Adapter Contract | P0 | done | 2/2 |  |
+| [F1.1](../../docs/features/F1.1-agent-adapter-contract.md) | Agent Adapter Contract | P0 | done | 2/2 | #223 |
 | [F1.2](../../docs/features/F1.2-first-coding-agent-adapter.md) | Pierwszy coding-agent adapter | P0 | done | 3/3 | #182, #253 |
 | [F1.3](../../docs/features/F1.3-unified-streaming.md) | Unified Streaming | P0 | diverged | 3/3 |  |
 | [F1.4](../../docs/features/F1.4-gate-node.md) | Gate Node | P0 | diverged | 3/3 | #183 |
@@ -68,7 +68,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | done | 2/2 |  |
 | [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | partial | 1/1 |  |
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
-| [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | partial | 2/2 | #187 |
+| [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | diverged | 1/1 | #188, #85 |
 | [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 1/1 |  |
 
@@ -84,9 +84,9 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | F3.3 | Resume / Recovery | P0 | not_started | 0/2 |  |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
-| F3.5 | Artifact Store Local | P0 | not_started | 0/2 |  |
-| F3.6 | Graph Versioning i Run Reproducibility | P0 | partial | 1/2 | #186 |
-| F3.7 | Export JSON/CSV | P0 | not_started | 0/2 |  |
+| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | not_started | 0/2 | #200 |
+| F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
+| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | not_started | 0/2 |  |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
@@ -168,17 +168,21 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F2.5b](../../docs/features/F2.5b-inbox-redesign.md) | Inbox: triage queue (desktop redesign, step 1) | derived | F2.5 | done | Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. F2.10 is partial only for its own panel gaps (no blast radius or diff content, #187; on_reject continue limits); the Inbox uses the F2.10 decision rules and approval context that are met and inherits those gaps, it adds none. ADR-0046 awaits owner acceptance. |
 | [F2.5c](../../docs/features/F2.5c-profile-menu-and-light-theme.md) | Profile menu, light theme, Keyboard shortcuts and About (desktop) | derived | F2.5 | done | Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon. |
 | [F2.5d](../../docs/features/F2.5d-command-palette.md) | Command palette and global shortcuts (desktop) | derived | F2.5 | done | Prezentacja (jak F2.5a): bez zmian API, zdarzeń i store; dodaje dev-zależność jsdom do testów DOM palety. |
-| [F2.5e](../../docs/features/F2.5e-new-run-preflight.md) | New run with preflight (desktop redesign) | derived | F2.5 | done | Presentation only; Options are shown disabled until the API accepts them. |
-| [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text. |
+| [F2.5e](../../docs/features/F2.5e-new-run-preflight.md) | New run with preflight (desktop redesign) | derived | F2.5 | done | Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet. |
+| [F2.5f](../../docs/features/F2.5f-settings-redesign.md) | Settings redesign (design canvas) | derived | F2.5 | done | #220, owner decisions of 2026-12-03: D1 = A (missing is a warning for an agent adapter, neutral for an agent CLI without adapter and for Docker, one mapping rowTone in capabilities.ts for Welcome and Settings) and D2 = A (ui/primitives SegmentedControl has the sliding thumb and a disabled prop, Settings uses it; editor/HeaderBar.tsx's own thumb is a follow-up). Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text. |
+| [F2.5h](../../docs/features/F2.5h-profile-name.md) | Local profile name (desktop) | derived | F2.5 | done | Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change. |
 | F2.8a | Attempt compare (desktop) | derived | F2.8 | done |  |
-| F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie. |
-| [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | proctree_windows.go istnieje, nigdy nie uruchomiony na Windows. |
+| F2.8b | Attempt diff capture and display | derived | F2.8 | in_progress | Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); panel diffu w Attempt Compare nie. |
+| [F3.4a](../../docs/features/F3.4a-windows-process-tree-termination.md) | Windows process-tree termination | derived | F3.4 | in_progress | First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Open: Codex on Windows (W6, W8), the command Gate in-process compare, git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64). |
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
-| F3.1b | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca. |
+| [F3.1b](../../docs/features/F3.1b-downstream-file-visibility.md) | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; proponowany opt-in `workspace_view` i brak widoków dla Human, do potwierdzenia przez właściciela. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
+| F3.9d | Blast radius v0 | derived | F3.9 | not_started | Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR. |
 | F3.9e | Windows AppContainer / restricted-token confinement | derived | F3.9 | deferred | ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows. |
-| [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | in_progress | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. |
+| F3.7b | Run export: artifact bundle and content export | derived | F3.7 | not_started | Bez speca. Opcjonalny bundle manifest artifactów (roadmap F3.7), opt-in eksport treści (artifacty, logi, wartości, diffy) oraz komenda runs artifact; komenda i eksport treści artifactów odroczone przez F3.5 / ADR-0074 D5 do F3.7b (ADR-0075 decyzja 6). |
+| F3.7c | Run export in the API and Run Inspector | derived | F3.7 | not_started | Bez speca. Trasa serve i przycisk eksportu w Run Inspectorze dla formatu eksportu v1 (ADR-0075 decyzja 6), po przyjęciu formatu v1. |
+| [F2.13](../../docs/features/F2.13-repository-list.md) | Repository list and manual folder add | future |  | in_progress | Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence. |
 | [F2.14](../../docs/features/F2.14-agent-nodes-in-desktop.md) | Agent nodes in the desktop engine | future |  | in_progress | Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. |
 | F2.15 | Desktop runner self-check | future |  | deferred | CLI agentplane self-check istnieje; brak trasy i przycisku w desktopie. |
 | F2.16 | Desktop/engine version check | future |  | deferred | Bez speca. |
@@ -190,7 +194,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-None.
+- **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
+- **F3.7-Q2** (F3.7): Confirm the 13th CSV column usage_currency proposed in ADR-0075 decision 3 (a cost without a currency is ambiguous). Without it v1 has 12 columns; adding it later is allowed only as an appended column.
 
 ## Open criteria
 
@@ -198,9 +203,8 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F3.6-AC1 | Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku. |  | snapshot graph.yaml w store, brak testu zmiany pliku po runie |
-| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości |
-| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu |
+| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075). |
+| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
@@ -208,16 +212,19 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.2e-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Grok Build CLI or XAI_API_KEY; needs the spike docs/validation/F1.2e-grok-build-spike.md. |
 | F1.2f-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Copilot CLI or token; needs the spike docs/validation/F1.2f-copilot-cli-spike.md. |
 | F1.2g-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md. |
-| F2.13-AC1 | Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path. |  |  |
+| F3.4a-AC3 | W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130. |  | proctree and Shell halves proven on Windows. Open: the CLI exit 130; TestBuiltBinaryInterruptCancelsRun skips on Windows because Process.Signal(os.Interrupt) is unsupported there, so it needs a CTRL_BREAK or console harness. |
+| F3.4a-AC6 | W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded). |  | Not in the first slice: internal/agent/codex/process_other.go still rejects Windows. |
+| F3.4a-AC8 | W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI). |  | Waits for W6. |
+| F3.4a-AC9 | F3.4 timeout criteria of layer P pass on Windows. |  | TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the interrupt and SIGTERM CLI tests still skip (see AC3), so the layer is not complete. |
+| F2.13-AC1 | Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path. |  | Main/bridge half covered by desktop/test/repositories.test.ts ([F2.13-AC1]: dialog add, cancel, id-only bridge); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC1]: Add calls addRepository() with no argument, cancel changes nothing, no bridge call takes a path); e2e is slice D. |
 | F2.13-AC2 | The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal. |  | Engine half done in slice A (typed gitstate kinds and POST /repositories/grants); stays open until the desktop and vitest half (slices B/C) lands. |
-| F2.13-AC3 | The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged. |  |  |
-| F2.13-AC4 | Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged. |  |  |
-| F2.13-AC5 | A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace. |  |  |
+| F2.13-AC3 | The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged. |  | Main half covered by desktop/test/repositories.test.ts ([F2.13-AC3]: file shape, 0600, atomic write, registerAll order, corrupt and version 2 files, failed write); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC3]: reset notice shown once, not_saved reported in place). |
+| F2.13-AC4 | Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged. |  | Main half covered by desktop/test/repositories.test.ts ([F2.13-AC4]: grant revoked, entry and file line removed); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC4]: removeRepository(id), row goes only on ok); graph-file part is slice D (e2e). |
+| F2.13-AC5 | A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace. |  | Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); Go half is slice A. |
 | F2.13-AC6 | Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical. |  |  |
 | F2.13-AC7 | The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed. |  |  |
-| F2.13-AC8 | The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many. |  |  |
-| F2.13-AC9 | ap:request refuses POST /repositories/grants and DELETE /repositories/grants/{grant}; the routes need the bearer token and Host; a held root returns the same grant, a failed re-check drops it, the 51st root is too_many, bad bodies run no Git, a new server holds no grants (ADR-0063). |  | Engine half done in slice A (token and Host guard, same grant, drop on failed re-check, 51st root too_many, bad bodies run no Git, fresh server holds none); stays open until the ap:request allowlist half (slice B) lands. |
-| F2.13-AC10 | A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made. |  |  |
+| F2.13-AC8 | The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many. |  | Main half covered by desktop/test/repositories.test.ts ([F2.13-AC8]: same root, symlink root, 51st add is too_many); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC8]: too_many message, nothing added); engine half is slice A. |
+| F2.13-AC10 | A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made. |  | Main half covered by desktop/test/repositories.test.ts ([F2.13-AC10]: engine down is unknown, path only in the display field); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC10]: all-unknown rows never show ready, the section makes no request); the rest is slice A and D. |
 | F2.13-AC11 | On New run a repository chosen from the list changes neither the file nor the document until Save to graph file; the save changes only that workspace value, the preflight re-validates, no run starts, a conflict writes nothing. |  |  |
 | F2.14-AC1 | Settings → Agents sets, changes and clears an absolute binary path per adapter through main's native dialog (no path crosses the bridge), stores it in agents.json, and after a sidecar or app restart shows the adapter's own Detect status from GET /capabilities. |  |  |
 | F2.14-AC2 | An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change. |  |  |
@@ -243,12 +250,13 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F2.3 | Wartość na edge'u tylko przy włączonym --record-values. | ADR-0023 |  |  |
 | F2.8 | Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy). |  |  | F2.8b |
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |
-| F2.10 | Panel bez blast radius i bez treści diffu (checki i changed files są). |  | #187 | F3.9 |
 | F2.10 | on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej). | ADR-0043 |  |  |
+| F2.10 | Blast radius przeniesiony z F2.10 do F3.9d (ADR-0071). | ADR-0071 |  |  |
 | F2.11 | Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace. |  | #188 | F2.13 |
 | F2.11 | Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie. |  |  | F2.15 |
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |
 | F3.1 | Brak izolacji Shell nodes. |  | #189 | F3.1c |
 | F3.2 | Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
-| F3.4 | Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca. |  | #190 |  |
+| F3.4 | Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |
+| F2.13 | Status not_repository_root w Ustawieniach pokazuje tylko słowo statusu i stałą wskazówkę: most nie przekazuje nazwy folderu głównego ani komunikatu silnika, więc wymaganie 3 specyfikacji (nazwa folderu głównego i komunikat silnika „as received”) nie jest spełnione; uzupełnienie w slice D. |  | #188 | F2.13 |

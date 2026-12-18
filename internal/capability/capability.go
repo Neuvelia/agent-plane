@@ -64,6 +64,17 @@ type Engine struct {
 	Version string `json:"version"`
 	OS      string `json:"os"`
 	Arch    string `json:"arch"`
+	// MaxConcurrency is the engine's per-run node concurrency (ADR-0064). It is
+	// absent, never zero, where no `serve --max-concurrency` value exists.
+	MaxConcurrency *MaxConcurrency `json:"max_concurrency,omitempty"`
+}
+
+// MaxConcurrency is the default and the limit of concurrent nodes in one run.
+// Both equal the serve flag today; they are separate fields so a later change
+// to either does not break clients (ADR-0064).
+type MaxConcurrency struct {
+	Default int `json:"default"`
+	Limit   int `json:"limit"`
 }
 
 type Tool struct {
@@ -111,11 +122,14 @@ var AgentCLIs = []CLI{
 // Detector holds everything detection depends on, so tests substitute fakes.
 type Detector struct {
 	EngineVersion string
-	GOOS, GOARCH  string // default: the running platform
-	GitPath       string // default: git resolved from PATH
-	Agents        []Agent
-	Timeout       time.Duration // per Git probe; default 10s
-	Now           func() time.Time
+	// MaxConcurrency is the `serve --max-concurrency` value. Zero or negative
+	// means unset, and the report then omits engine.max_concurrency.
+	MaxConcurrency int
+	GOOS, GOARCH   string // default: the running platform
+	GitPath        string // default: git resolved from PATH
+	Agents         []Agent
+	Timeout        time.Duration // per Git probe; default 10s
+	Now            func() time.Time
 	// Stat and Readlink inspect the filesystem without executing anything, so
 	// the macOS developer-tools decision is testable on any OS. Defaults:
 	// os.Stat and os.Readlink.
@@ -220,9 +234,18 @@ func (d Detector) Detect(ctx context.Context) Report {
 	return Report{
 		Version:   ReportVersion,
 		CheckedAt: now().UTC().Truncate(time.Millisecond),
-		Engine:    Engine{Version: d.EngineVersion, OS: goos, Arch: goarch},
+		Engine:    Engine{Version: d.EngineVersion, OS: goos, Arch: goarch, MaxConcurrency: concurrencyReport(d.MaxConcurrency)},
 		Tools:     tools,
 	}
+}
+
+// concurrencyReport turns the configured value into the report field; a value
+// below 1 is unset, so the report never carries a zero.
+func concurrencyReport(n int) *MaxConcurrency {
+	if n < 1 {
+		return nil
+	}
+	return &MaxConcurrency{Default: n, Limit: n}
 }
 
 // unadaptedCLIs drops the CLIs whose id an adapter row already reports, so one
