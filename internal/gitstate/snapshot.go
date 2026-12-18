@@ -66,27 +66,6 @@ func git(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	}
 	return result.Stdout, nil
 }
-func CanonicalWorkspace(ctx context.Context, workspace string) (string, error) {
-	if !filepath.IsAbs(workspace) {
-		return "", fail("workspace", "workspace must be absolute", nil)
-	}
-	root, err := filepath.EvalSymlinks(workspace)
-	if err != nil {
-		return "", fail("workspace", "workspace must exist and be accessible", err)
-	}
-	top, err := git(ctx, root, "rev-parse", "--show-toplevel")
-	if err != nil {
-		return "", fail("workspace", "workspace must be a non-bare Git worktree root", err)
-	}
-	canonical, err := filepath.EvalSymlinks(strings.TrimSuffix(string(top), "\n"))
-	if err != nil || canonical != root {
-		return "", fail("workspace", "workspace must equal the Git worktree root", err)
-	}
-	if _, err = git(ctx, root, "rev-parse", "--verify", "HEAD"); err != nil {
-		return "", fail("workspace", "workspace requires a committed HEAD", err)
-	}
-	return root, nil
-}
 func snapshot(ctx context.Context, dir string) (gitSnapshot, error) {
 	return snapshotAfter(ctx, dir, nil, nil, false)
 }

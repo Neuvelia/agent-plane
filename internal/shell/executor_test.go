@@ -779,6 +779,7 @@ func TestReservedAttemptVariableIsRejectedEverywhereInAnyCase(t *testing.T) {
 	}
 }
 
+// roadmap: F3.4a-AC3
 func TestExecuteCancelAfterExitIsNotAnExitFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
