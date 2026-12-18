@@ -109,7 +109,7 @@ func (n *nodeAcc) attemptFinished(e events.Event, p events.AttemptFinishedPayloa
 	if !ok {
 		return
 	}
-	a.attempt.Status = p.Outcome
+	a.attempt.Status, a.attempt.CheckID = p.Outcome, p.CheckID
 	a.finished, a.hasEnd = e.Timestamp, true
 }
 
@@ -156,9 +156,7 @@ func (n *nodeAcc) value(e events.Event, p events.ValueRecordedPayload) {
 // finish returns the node with its attempts resolved and ordered.
 func (n *nodeAcc) finish() Node {
 	node := n.node
-	if node.Status == "" || (node.Status == statusReady && n.started) {
-		node.Status = statusRunning
-	}
+	node.Status = n.lastObservedStatus(node.Status)
 	if len(n.attempts) == 0 {
 		n.attempts = []*attemptAcc{{attempt: Attempt{Number: 1, Status: node.Status, DurationMS: node.DurationMS}}}
 	}
@@ -170,6 +168,19 @@ func (n *nodeAcc) finish() Node {
 		node.Attempts = append(node.Attempts, a.resolve())
 	}
 	return node
+}
+
+// lastObservedStatus names the state of a node without a terminal event.
+func (n *nodeAcc) lastObservedStatus(status string) string {
+	switch {
+	case status != "" && status != statusReady:
+		return status
+	case n.started:
+		return statusRunning
+	case status == "":
+		return statusPending
+	}
+	return status
 }
 
 func (n *nodeAcc) attachNodeLevel(last *attemptAcc) {

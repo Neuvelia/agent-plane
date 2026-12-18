@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"agentplane/internal/adapter/runexport"
 	"agentplane/internal/domain/events"
@@ -160,6 +161,9 @@ func TestBuildAttemptsOutcomeDurationAndChecks(t *testing.T) {
 	if a1.Number != 1 || a1.Status != "rejected" || a1.DurationMS == nil || *a1.DurationMS != 2000 {
 		t.Fatalf("attempt 1 = %+v", a1)
 	}
+	if a1.CheckID != "c-reda1" || a2.CheckID != "c-greena2" {
+		t.Fatalf("check ids = %q, %q", a1.CheckID, a2.CheckID)
+	}
 	if len(a1.Checks) != 1 || a1.Checks[0].Verdict != "red" || a1.Checks[0].Reason != "tests failed" || *a1.Checks[0].DurationMS != 2 {
 		t.Fatalf("attempt 1 checks = %+v", a1.Checks)
 	}
@@ -246,7 +250,6 @@ func TestBuildUsageReportedZeroIsDistinctFromUnknown(t *testing.T) {
 // roadmap: F3.10-AC2
 func TestBuildUsageSelectionExclusions(t *testing.T) {
 	valid := `{"input_tokens":5}`
-	truncated := events.ValueRecordedPayload{Port: "usage", Type: "json", Truncated: true}
 	for _, tc := range []struct {
 		name     string
 		nodeType string
@@ -263,11 +266,10 @@ func TestBuildUsageSelectionExclusions(t *testing.T) {
 			e.Payload = p
 			return e
 		}()},
-		{"nil value", "agent", attempt("ag", events.ValueRecorded, "a1", events.ValueRecordedPayload{Port: "usage", Type: "json", Truncated: true})},
+		{"nil value", "agent", attempt("ag", events.ValueRecorded, "a1", events.ValueRecordedPayload{Port: "usage", Type: "json"})},
 		{"truncated value", "agent", attempt("ag", events.ValueRecorded, "a1", func() events.ValueRecordedPayload {
 			v := valid
-			truncated.Value = &v
-			return truncated
+			return events.ValueRecordedPayload{Port: "usage", Type: "json", Truncated: true, Value: &v}
 		}())},
 		{"not json", "agent", usageEvent("ag", "a1", "usage", `not json`)},
 		{"json array", "agent", usageEvent("ag", "a1", "usage", `[1]`)},
@@ -337,7 +339,11 @@ func TestBuildInterruptedRunHasNoFinishFacts(t *testing.T) {
 	s.add(node("a", events.NodeStarted, events.NodeStartedPayload{}))
 	s.add(node("b", events.NodeReady, events.NodeReadyPayload{}))
 	s.add(attempt("a", events.AttemptStarted, "a1", events.AttemptStartedPayload{Number: 1, MaxAttempts: 1}))
+	s.add(usageEvent("c", "", "usage", `{"output_tokens":1}`))
 	run := mustBuild(t, runexport.Input{Events: s.list, Status: "interrupted", Truncated: true})
+	if c := nodeByID(t, run, "c"); c.Status != "pending" {
+		t.Fatalf("node with only pre-ready facts = %q, want pending", c.Status)
+	}
 	if run.Status != "interrupted" || !run.Truncated || run.FinishedAt != nil || run.DurationMS != nil {
 		t.Fatalf("run = %+v", run)
 	}
@@ -360,6 +366,7 @@ func TestBuildRefusesRunningAndEmptyInput(t *testing.T) {
 	}
 }
 
+// roadmap: F3.7-AC2
 func TestBuildIgnoresUnknownEventTypes(t *testing.T) {
 	s := loopRun()
 	finish(s, "succeeded", 1)
@@ -396,7 +403,7 @@ func TestBuildOrdersNodesByFirstEventAndAttemptsByNumber(t *testing.T) {
 	}
 }
 
-// roadmap: F3.7-AC1
+// roadmap: F3.7-AC2
 func TestBuildAcceptsEverySchemaVersionFixture(t *testing.T) {
 	for v := 1; v <= events.SchemaVersion; v++ {
 		t.Run(fmt.Sprintf("v%d", v), func(t *testing.T) {
@@ -436,4 +443,54 @@ func readFixture(t *testing.T, path string) runexport.Input {
 		t.Fatal(err)
 	}
 	return in
+}
+
+// roadmap: F3.7-AC2
+func TestBuildLegacyGateCheckAndCancelledRun(t *testing.T) {
+	s := &seq{}
+	s.add(events.Event{Type: events.RunStarted, Payload: events.RunStartedPayload{NodeCount: 1}})
+	s.add(node("g1", events.GateCheck, events.LegacyGateCheckPayload{CheckID: "c", Kind: "command", Verdict: "red", Reason: "r"}))
+	s.list[1].SchemaVersion = 4
+	s.add(node("g1", events.NodeFinished, events.NodeFinishedPayload{Status: "cancelled"}))
+	finish(s, "cancelled", 3)
+	run := mustBuild(t, runexport.Input{Events: s.list})
+	n := nodeByID(t, run, "g1")
+	if run.Status != "cancelled" || n.Status != "cancelled" || run.EventSchema.Min != 4 {
+		t.Fatalf("run = %+v", run)
+	}
+	c := n.Attempts[0].Checks
+	if len(c) != 1 || c[0].Verdict != "red" || c[0].DurationMS != nil {
+		t.Fatalf("checks = %+v", c)
+	}
+}
+
+// roadmap: F3.7-AC2
+func TestVerdictAndReasonCodeFollowTheNamedCheck(t *testing.T) {
+	green := runexport.Check{CheckID: "g", Verdict: "green", Reason: "ok"}
+	red := runexport.Check{CheckID: "r", Verdict: "red", Reason: "secret in workspace"}
+	long := string(bytes.Repeat([]byte("é"), 200))
+	for _, tc := range []struct {
+		name            string
+		node            runexport.Node
+		attempt         runexport.Attempt
+		verdict, reason string
+	}{
+		{"named green wins over a red node-level check", runexport.Node{Status: "succeeded"}, runexport.Attempt{CheckID: "g", Checks: []runexport.Check{green, red}}, "green", ""},
+		{"named red gives its reason", runexport.Node{Status: "failed", FailureKind: "gate"}, runexport.Attempt{CheckID: "r", Checks: []runexport.Check{green, red}}, "red", "secret in workspace"},
+		{"no named check, any red", runexport.Node{Status: "failed", FailureKind: "gate"}, runexport.Attempt{Checks: []runexport.Check{green, red}}, "red", "gate"},
+		{"no named check, only green", runexport.Node{Status: "succeeded"}, runexport.Attempt{Checks: []runexport.Check{green}}, "green", ""},
+		{"no checks", runexport.Node{Status: "failed", FailureKind: "exit_code"}, runexport.Attempt{}, "", "exit_code"},
+		{"named check missing", runexport.Node{Status: "succeeded"}, runexport.Attempt{CheckID: "x", Checks: []runexport.Check{green}}, "green", ""},
+		{"reason cut on a rune boundary", runexport.Node{Status: "failed"}, runexport.Attempt{CheckID: "r", Checks: []runexport.Check{{CheckID: "r", Verdict: "red", Reason: long}}}, "red", long[:256]},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.attempt.Verdict(); got != tc.verdict {
+				t.Fatalf("verdict = %q, want %q", got, tc.verdict)
+			}
+			got := tc.node.ReasonCode(tc.attempt)
+			if got != tc.reason || len(got) > runexport.MaxReasonCodeBytes || !utf8.ValidString(got) {
+				t.Fatalf("reason = %q, want %q", got, tc.reason)
+			}
+		})
+	}
 }

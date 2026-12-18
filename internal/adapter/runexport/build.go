@@ -11,6 +11,7 @@ const (
 	statusInterrupted = "interrupted"
 	statusRunning     = "running"
 	statusReady       = "ready"
+	statusPending     = "pending"
 )
 
 // ErrNoEvents is returned when Input has no events to derive a run from.

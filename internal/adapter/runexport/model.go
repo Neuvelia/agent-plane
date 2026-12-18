@@ -68,8 +68,10 @@ type Node struct {
 // Attempt is one produce/check cycle, or the synthetic attempt 1 of a node
 // without attempt events.
 type Attempt struct {
-	Number     int
-	Status     string
+	Number int
+	Status string
+	// CheckID is the check named by attempt_finished.check_id; empty when none.
+	CheckID    string
 	DurationMS *int64
 	Checks     []Check
 	// HumanDecision is "approved" or "rejected", empty when none.
