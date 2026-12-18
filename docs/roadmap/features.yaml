@@ -2899,7 +2899,7 @@ features:
           - "internal/shell/executor_test.go::TestExecuteCancelAfterExitIsNotAnExitFailure"
           - "cmd/agentplane/integration_test.go::TestBuiltBinaryInterruptCancelsRun"
           - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
-        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. Windows-only evidence: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI; the tests skip with 'no console attached' when the test process has no console."
+        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. Windows-only evidence: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI; they skip only when the test process has no console at all and fail on CI in that case."
       - id: F3.4a-AC4
         text: "W4 runner crash: killing the runner closes the job and the child tree dies."
         status: met
@@ -2932,7 +2932,7 @@ features:
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
         evidence: []
-        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM is never delivered on Windows, so the layer is not complete."
+        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []

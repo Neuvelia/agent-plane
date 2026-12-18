@@ -497,6 +497,7 @@ outputs:
 	}
 }
 
+// roadmap: F3.4a-AC3
 func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "agentplane"+executableSuffix())
 	build := exec.Command("go", "build", "-o", binary, ".")
@@ -581,7 +582,7 @@ func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 
 func TestBuiltBinarySIGTERMCancelsRun(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("SIGTERM is never delivered on Windows (F3.4a)")
+		t.Skip("SIGTERM cannot be sent to a process on Windows; Go raises it only for console close, logoff and shutdown (F3.4a)")
 	}
 	binary := filepath.Join(t.TempDir(), "agentplane"+executableSuffix())
 	build := exec.Command("go", "build", "-o", binary, ".")
