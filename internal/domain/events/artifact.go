@@ -23,6 +23,7 @@ const ArtifactRecorded Type = "artifact_recorded"
 // store produces only ArtifactLog; the others are reserved by ADR-0074.
 type ArtifactType string
 
+// The artifact types ADR-0074 names.
 const (
 	ArtifactLog        ArtifactType = "log"
 	ArtifactDiff       ArtifactType = "diff"
