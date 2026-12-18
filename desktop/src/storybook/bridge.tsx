@@ -46,7 +46,7 @@ export interface BridgeData {
   approvals?: PendingApproval[]
   /** After the first answer to GET /approvals, the list becomes this one (a new approval arriving). */
   laterApprovals?: PendingApproval[]
-  validate?: { status: string; diagnostics: unknown[] }
+  validate?: { status: string; diagnostics: unknown[]; node_info?: unknown }
   /** File name the "Choose…" dialog picks on New run (answered as a grant). */
   pickedGraph?: string | null
   /** Every request rejects, as when the sidecar is not running. */

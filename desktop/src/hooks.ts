@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getRun, lookupRun } from './api'
 import { watchLiveElsewhere } from './liveElsewhere'
-import { classifyEnd, initialRun, presentRun, reduce, streamLost, type RunView } from './reducer'
+import { classifyEnd, initialRun, presentRun, reduceAll, streamLost, type RunView } from './reducer'
 import type { ApEvent, GraphSummary } from './types'
 
 export type PollStatus = 'loading' | 'ready' | 'error'
@@ -79,7 +79,7 @@ export function useRunStream(runId: string): RunStream {
       timer = undefined
       const batch = pending
       pending = []
-      if (batch.length) setRun((r) => batch.reduce(reduce, r))
+      if (batch.length) setRun((r) => reduceAll(batch, r))
     }
     lookupRun(runId).then((d) => {
       if (d.kind === 'unsupported') return setUnsupported(true)
