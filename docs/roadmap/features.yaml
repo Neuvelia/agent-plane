@@ -949,12 +949,14 @@ features:
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapOnlyShortens"
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapEndsTheRunWithRunTimeoutReason"
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapDoesNotExtendTheGraphLimit"
+          - "cmd/agentplane/durable_cancel_test.go::TestCancelAndTerminationFactsRebuildFromTheStoreAlone"
+          - "cmd/agentplane/durable_cancel_test.go::TestLeakedCountAndAbandonedExecutorRebuildFromTheStore"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
-      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
+      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem)."
         issue: 190
     tasks: [190, 278]
   - id: F3.5
