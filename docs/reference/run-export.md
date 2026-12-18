@@ -1,0 +1,112 @@
+# Run export format v1
+
+This is the schema of the run export (F3.7, [ADR-0075](../adr/0075-run-export-format.md), proposed). One run is
+exported as a JSON document or a CSV table. Both are derived from the run's retained events and the node types
+of its graph snapshot. They contain metadata only: no log text, no recorded values (except the validated usage
+members below), no diffs, no approval prompts or comments, no artifact content.
+
+The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adapter/runexport`. The
+`runs export` command that exposes them is a later task (F3.7 T4).
+
+## Versioning
+
+`export_schema_version` is `1`. It is independent of the event schema and is the only version a consumer needs
+to branch on. Adding a JSON member or appending a CSV column keeps the version. Removing, renaming or
+reordering a JSON field, or inserting, removing, renaming or reordering a CSV column, bumps it. Consumers
+must ignore JSON members they do not know. Goldens in `internal/adapter/runexport/testdata/export/` pin the
+field list and the CSV header.
+
+## Unknown is never zero
+
+A value that was not recorded, or failed validation, is never written as `0` or `""`. In JSON the run fields
+`finished_at` and `duration_ms` are always present and `null` when unknown; every other unknown member is
+omitted. In CSV an unknown value is an empty cell. A provider-reported `input_tokens` of `0` is written as `0`.
+
+## Determinism
+
+The same run produces byte-identical output: no export timestamp, no map in the output, fixed key order and
+row order.
+
+## JSON
+
+UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps are RFC 3339 in UTC.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `export_schema_version` | integer | always first; `1` |
+| `run_id`, `graph_id`, `graph_version` | string | |
+| `status` | string | `succeeded`, `failed`, `cancelled` or `interrupted` |
+| `started_at` | string | omitted when unknown |
+| `finished_at` | string or null | always present |
+| `duration_ms` | integer or null | from `run_finished`; always present |
+| `runtime_version` | string | omitted when not recorded |
+| `repo` | object | `name`, `id`, `branch`, `commit`, each omitted when not recorded; the object is omitted when none is |
+| `event_schema` | object | `min` and `max` event schema seen in the log |
+| `truncated` | boolean | the log ended with a torn line |
+| `nodes` | array | nodes with at least one event, ordered by first event |
+
+`nodes[]`:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `node_id` | string | |
+| `node_type` | string | from the graph snapshot; omitted when unknown |
+| `status` | string | the last observed state in an interrupted run (`pending`, `ready`, `running`) |
+| `failure_kind`, `diagnostic_codes` | string, array | omitted when empty |
+| `duration_ms` | integer | omitted when unknown |
+| `attempts` | array | never empty; a node without attempt events has one synthetic attempt `1` |
+
+`attempts[]`:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `attempt` | integer | |
+| `status` | string | `attempt_finished.outcome`, or the node status for the synthetic attempt |
+| `duration_ms` | integer | omitted when unknown |
+| `checks` | array | always present, possibly empty |
+| `human_decision` | string | `approved` or `rejected`; omitted when none |
+| `usage` | object | omitted when nothing is known |
+
+`checks[]`: `check_id`, `kind`, `verdict` (`green` or `red`), `reason` (omitted when empty), `duration_ms`
+(omitted when unknown).
+
+`usage`: `input_tokens`, `output_tokens` (non-negative integers), `provider_cost` (non-negative plain decimal
+string), `currency` (3 to 8 ASCII letters), `model_name` (at most 128 bytes). Each member is validated on its
+own; a failing member is omitted and the others are kept. Usage is available only when the run recorded values,
+the Agent node declares a `usage` output and the adapter reports usage (no production adapter does today).
+
+## CSV
+
+UTF-8 without BOM, RFC 4180 quoting through `encoding/csv` (a field is quoted only when needed), `\n` line
+endings. One header row and one row per attempt, ordered by node first event then attempt number. Columns, in
+this order:
+
+| # | Column | Content |
+| --- | --- | --- |
+| 1 | `run_id` | |
+| 2 | `node_id` | |
+| 3 | `node_type` | empty when unknown |
+| 4 | `attempt` | |
+| 5 | `status` | as the JSON attempt `status` |
+| 6 | `verdict` | verdict of the check named by `attempt_finished.check_id`; otherwise `red` if any attached check is red, else `green` if any is attached, else empty |
+| 7 | `reason_code` | reason of that check, else the node `failure_kind`, else empty; empty when the check is green and the node succeeded; cut at 256 bytes on a UTF-8 boundary |
+| 8 | `duration_ms` | empty when unknown |
+| 9 | `human_decision` | `approved`, `rejected` or empty |
+| 10 | `usage_input_tokens` | empty when unknown |
+| 11 | `usage_output_tokens` | empty when unknown |
+| 12 | `usage_cost` | empty when unknown |
+| 13 | `usage_currency` | proposed in ADR-0075 decision 3, owner confirmation pending (F3.7-Q2) |
+
+`model_name` has no CSV column.
+
+### Formula guard
+
+`reason_code` is the only free-text column. A value starting with `=`, `+`, `-`, `@`, a tab or a carriage return
+is written with a leading `'` so a spreadsheet does not read it as a formula. Every other column holds
+validated values (enums, identifiers, non-negative integers, plain decimals, letter-only currency codes) that
+cannot start with those characters.
+
+## Limits
+
+Redaction is best effort (F3.8): a secret the redactor did not know about is in the event log and could appear
+in the few free-text fields (`reason`, `reason_code`, `failure_kind`). The export adds no new source of text.

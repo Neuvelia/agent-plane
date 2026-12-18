@@ -1,0 +1,2 @@
+run_id,node_id,node_type,attempt,status,verdict,reason_code,duration_ms,human_decision,usage_input_tokens,usage_output_tokens,usage_cost,usage_currency
+11111111-1111-4111-8111-111111111111,ag,agent,1,execution_error,,,1000,,,,,

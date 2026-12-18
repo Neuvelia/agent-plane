@@ -1,0 +1,66 @@
+{
+  "export_schema_version": 1,
+  "run_id": "11111111-1111-4111-8111-111111111111",
+  "graph_id": "g",
+  "graph_version": "v",
+  "status": "succeeded",
+  "started_at": "2026-11-01T09:00:01Z",
+  "finished_at": "2026-11-01T09:00:11Z",
+  "duration_ms": 10000,
+  "runtime_version": "test",
+  "repo": {
+    "name": "demo",
+    "id": "0123456789abcdef",
+    "branch": "main",
+    "commit": "abc123"
+  },
+  "event_schema": {
+    "min": 17,
+    "max": 17
+  },
+  "truncated": false,
+  "nodes": [
+    {
+      "node_id": "loop",
+      "node_type": "agent",
+      "status": "succeeded",
+      "duration_ms": 9000,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "rejected",
+          "duration_ms": 2000,
+          "checks": [
+            {
+              "check_id": "c-reda1",
+              "kind": "command",
+              "verdict": "red",
+              "reason": "tests failed",
+              "duration_ms": 2
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "status": "accepted",
+          "duration_ms": 2000,
+          "checks": [
+            {
+              "check_id": "c-greena2",
+              "kind": "command",
+              "verdict": "green",
+              "reason": "ok"
+            },
+            {
+              "check_id": "c-green",
+              "kind": "command",
+              "verdict": "green",
+              "reason": "no secrets",
+              "duration_ms": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
