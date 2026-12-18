@@ -14,7 +14,7 @@ node state, retry and event emission.
 | Restricted read-only `/usr/bin/diff` comparison | `command.go` |
 | Test command loop check and its side-effect policy | `test_command.go` |
 | Git-observed changed-file scope, warn/deny and evidence budget | `changed_files.go` |
-| Scope rule grammar and path matching (shared with policy) | `internal/domain/scope` |
+| `changed_files_scope` rule grammar and path matching (F1.8, shared with policy) | `internal/domain/scope` |
 | Shared Git baseline capture and path observation | `internal/gitstate/AGENTS.md` |
 | Check Result schema and legacy decoding | `internal/events/AGENTS.md` |
 | Observation validation, trace order and loop feedback | `internal/runtime/AGENTS.md` |

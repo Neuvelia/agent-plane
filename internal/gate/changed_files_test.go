@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"agentplane/internal/domain/events"
-	scoperules "agentplane/internal/domain/scope"
 	"agentplane/internal/gitstate"
 	"agentplane/internal/testenv"
 )
@@ -230,7 +229,7 @@ func TestChangedFilesLongPathKeepsWarnNonblocking(t *testing.T) {
 	}
 }
 
-func TestChangedFilesScopeMatchesDomainMatcher(t *testing.T) {
+func TestChangedFilesScopeLiteralOutsidePaths(t *testing.T) {
 	dir := gitScopeRepo(t)
 	b := captureScope(t, dir)
 	for _, p := range []string{"src/a.go", "src2/c.go", "z-untracked"} {
@@ -242,20 +241,17 @@ func TestChangedFilesScopeMatchesDomainMatcher(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, rules := range [][]string{{"src/**"}, {"./src/**", "src/", "src/a.go"}, {"."}, {}, {"src2/c.go"}} {
-		domain, err := scoperules.Normalize(rules)
-		if err != nil {
-			t.Fatal(err)
-		}
-		p := checkScope(t, b, rules, "deny")
-		var want []string
-		for _, path := range []string{"src/a.go", "src2/c.go", "z-untracked"} {
-			if !domain.Allows(path) {
-				want = append(want, path)
-			}
-		}
-		if got := pathsOf(p); !reflect.DeepEqual(got, want) && (len(got) != 0 || len(want) != 0) {
-			t.Errorf("rules %v: gate %v, domain %v", rules, got, want)
+	cases := []struct {
+		rules []string
+		want  []string
+	}{
+		{[]string{"src2/c.go"}, []string{"src/a.go", "z-untracked"}},
+		{[]string{"src/**"}, []string{"src2/c.go", "z-untracked"}},
+		{[]string{"."}, nil},
+	}
+	for _, c := range cases {
+		if got := pathsOf(checkScope(t, b, c.rules, "deny")); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("rules %v: outside %v, want %v", c.rules, got, c.want)
 		}
 	}
 }

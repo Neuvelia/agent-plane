@@ -53,8 +53,8 @@ func (r Rules) Allows(path string) bool {
 // ValidatePattern rejects every path form that could escape the workspace:
 // empty or non-UTF-8 text, NUL, backslashes (Windows separators and UNC),
 // absolute POSIX paths, drive letters, ".." segments and NTFS alternate data
-// streams ("name:stream"). It applies to policy patterns only; Normalize keeps
-// the F1.8 grammar unchanged.
+// streams ("name:stream"). It is a necessary, not sufficient, check: policy
+// uses NormalizePolicy. Normalize keeps the F1.8 grammar unchanged.
 func ValidatePattern(pattern string) error {
 	if pattern == "" || !utf8.ValidString(pattern) {
 		return errors.New("scope pattern must be nonempty UTF-8")
@@ -74,4 +74,19 @@ func ValidatePattern(pattern string) error {
 		}
 	}
 	return nil
+}
+
+// NormalizePolicy validates policy paths.write patterns: every pattern must
+// pass ValidatePattern and the F1.8 grammar. Errors never quote the pattern.
+func NormalizePolicy(patterns []string) (Rules, error) {
+	for _, p := range patterns {
+		if err := ValidatePattern(p); err != nil {
+			return nil, err
+		}
+	}
+	rules, err := Normalize(patterns)
+	if err != nil {
+		return nil, errors.New("scope pattern is outside the F1.8 grammar")
+	}
+	return rules, nil
 }
