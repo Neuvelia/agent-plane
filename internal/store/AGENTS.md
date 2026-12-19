@@ -66,8 +66,9 @@ it does not execute graphs or define event payloads.
   first event. Older schema logs stay readable and simply have no values.
 - Artifacts (F3.5 T1) live in `<run>/artifacts/<sha256-hex>`: the directory is
   created lazily (0700), files are 0600, written to `.tmp-*`, synced, then
-  renamed under the writer's lock; a duplicate in the run is discarded, not
-  renamed over. Caps (64 MiB per artifact, 256 MiB per run) truncate and
+  renamed under the writer's lock, then the directory is synced (a failed sync
+  removes the file and fails the stream; creating `artifacts/` syncs the run
+  directory); a duplicate in the run is discarded, not renamed over. Caps (64 MiB per artifact, 256 MiB per run) truncate and
   report `Omitted`; no event is emitted here and the runtime never imports this
   writer (T3 wires it through a consumer-owned port). `.tmp-*` orphans are never
   listed. Readers use Lstat on both levels, `os.SameFile` after open and hash the

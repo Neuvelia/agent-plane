@@ -125,10 +125,8 @@ describe('timeline', () => {
 
 describe('event tail', () => {
   it('keeps at most MAX_EVENT_ROWS rows, the newest, for a 10,000-event run', () => {
-    let run = initialRun()
-    for (let i = 1; i <= 10000; i++) {
-      run = reduce(run, { event_schema_version: 9, type: 'gate_check', timestamp: '2026-01-01T00:00:00Z', sequence: i, run_id: 'r', graph_id: 'g', graph_version: 'v', node_id: 'n', payload: { verdict: 'red' } })
-    }
+    const events = Array.from({ length: 10000 }, (_, i) => ({ event_schema_version: 9, type: 'gate_check', timestamp: '2026-01-01T00:00:00Z', sequence: i + 1, run_id: 'r', graph_id: 'g', graph_version: 'v', node_id: 'n', payload: { verdict: 'red' } }))
+    const run = reduceAll(events)
     expect(run.eventCount).toBe(10000)
     expect(run.tail).toHaveLength(MAX_EVENT_ROWS)
     expect(run.tail[0]!.sequence).toBe(10000 - MAX_EVENT_ROWS + 1)

@@ -197,6 +197,49 @@ func TestWriteFailureDiscardsTheTempFileAndIsReported(t *testing.T) {
 	}
 }
 
+func TestFailedDirectorySyncAfterRenameRemovesTheFileAndReportsIt(t *testing.T) {
+	s, a, run := newArtifacts(t, 0, 0)
+	syncErr := errors.New("injected directory sync failure")
+	a.syncDir = func(path string) error {
+		if path == artifactDir(s, run) {
+			return syncErr
+		}
+		return nil
+	}
+	st := a.Begin()
+	if _, err := st.Write([]byte("abc")); err != nil {
+		t.Fatal(err)
+	}
+	res, err := st.Finish()
+	if !errors.Is(err, syncErr) || res.Stored || !res.Truncated || res.Omitted != 3 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if got := dirNames(t, artifactDir(s, run)); len(got) != 0 {
+		t.Fatalf("a file whose rename was not made durable is left: %v", got)
+	}
+	if a.reserved != 0 {
+		t.Fatalf("reserved %d after failure", a.reserved)
+	}
+}
+
+func TestFailedRunDirectorySyncFailsTheFirstWrite(t *testing.T) {
+	s, a, run := newArtifacts(t, 0, 0)
+	syncErr := errors.New("injected directory sync failure")
+	a.syncDir = func(path string) error {
+		if path == filepath.Join(s.Dir, run) {
+			return syncErr
+		}
+		return nil
+	}
+	st := a.Begin()
+	if _, err := st.Write([]byte("abc")); !errors.Is(err, syncErr) {
+		t.Fatalf("write error %v, want the sync failure", err)
+	}
+	if _, err := st.Finish(); !errors.Is(err, syncErr) || a.reserved != 0 {
+		t.Fatalf("finish %v, reserved %d", err, a.reserved)
+	}
+}
+
 func TestOrphanTempFilesAreNeverListed(t *testing.T) {
 	s, a, run := newArtifacts(t, 0, 0)
 	res := store1(t, a, "kept")
