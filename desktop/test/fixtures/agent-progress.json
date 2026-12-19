@@ -1,6 +1,6 @@
 [
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "run_started",
   "timestamp": "2026-12-16T19:29:56.428048533Z",
   "sequence": 1,
@@ -12,7 +12,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "node_ready",
   "timestamp": "2026-12-16T19:29:56.428083979Z",
   "sequence": 2,
@@ -24,7 +24,7 @@
   "payload": {}
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "node_started",
   "timestamp": "2026-12-16T19:29:56.428095982Z",
   "sequence": 3,
@@ -36,7 +36,7 @@
   "payload": {}
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "status",
   "timestamp": "2026-12-16T19:29:56.428225101Z",
   "sequence": 4,
@@ -50,7 +50,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "text_delta",
   "timestamp": "2026-12-16T19:29:56.428237052Z",
   "sequence": 5,
@@ -65,7 +65,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "tool_call_started",
   "timestamp": "2026-12-16T19:29:56.428267589Z",
   "sequence": 6,
@@ -81,7 +81,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "tool_call_finished",
   "timestamp": "2026-12-16T19:29:56.428277446Z",
   "sequence": 7,
@@ -97,7 +97,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "text_delta",
   "timestamp": "2026-12-16T19:29:56.428306033Z",
   "sequence": 8,
@@ -112,7 +112,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "command_started",
   "timestamp": "2026-12-16T19:29:56.428325996Z",
   "sequence": 9,
@@ -127,7 +127,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "command_finished",
   "timestamp": "2026-12-16T19:29:56.428336692Z",
   "sequence": 10,
@@ -143,7 +143,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "file_changed",
   "timestamp": "2026-12-16T19:29:56.42835408Z",
   "sequence": 11,
@@ -159,7 +159,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "file_changed",
   "timestamp": "2026-12-16T19:29:56.428399043Z",
   "sequence": 12,
@@ -175,7 +175,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "text_delta",
   "timestamp": "2026-12-16T19:29:56.428408246Z",
   "sequence": 13,
@@ -190,7 +190,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "status",
   "timestamp": "2026-12-16T19:29:56.428417992Z",
   "sequence": 14,
@@ -204,7 +204,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "node_evidence",
   "timestamp": "2026-12-16T19:29:56.428566231Z",
   "sequence": 15,
@@ -225,7 +225,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "node_finished",
   "timestamp": "2026-12-16T19:29:56.428585007Z",
   "sequence": 16,
@@ -240,7 +240,7 @@
   }
  },
  {
-  "event_schema_version": 17,
+  "event_schema_version": 18,
   "type": "run_finished",
   "timestamp": "2026-12-16T19:29:56.42860236Z",
   "sequence": 17,

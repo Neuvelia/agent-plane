@@ -98,6 +98,16 @@ describe('demo run reduced from events', () => {
     expect(state.tail[state.tail.length - 1]).toMatchObject({ type: 'executor_abandoned', detail: 'interrupt', kind: 'failed', node: 'fast' })
   })
 
+  it('tolerates a schema-18 artifact_recorded event: only a tail row and the schema version change', () => {
+    const base = approve.find((e) => e.type === 'node_started' && e.node_id === 'fast')!
+    const hash = 'ab'.repeat(32)
+    const recorded: ApEvent = { ...base, sequence: 1000, event_schema_version: 18, attempt_id: 'att', type: 'artifact_recorded', payload: { artifact_id: `sha256-${hash}`, type: 'log', media_type: 'text/plain; charset=utf-8', size_bytes: 6, sha256: hash, stream: 'stdout', truncated: false, omitted_bytes: 0, redactions_applied: false } }
+    const before = reduceAll(approve)
+    const after = reduce(before, recorded)
+    expect(after.nodes).toEqual(before.nodes)
+    expect(after.tail[after.tail.length - 1]).toMatchObject({ type: 'artifact_recorded', node: 'fast' })
+  })
+
   it('derives "retrying" from the second attempt, not from stored state', () => {
     const i = firstIndex(approve, (e) => e.type === 'attempt_started' && e.payload.number === 2)
     const state = reduceAll(approve.slice(0, i + 1))
