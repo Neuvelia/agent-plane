@@ -12,6 +12,7 @@ durable contract.
 | `internal/domain/graph` | Graph definition types, semantic validation, bindings, value types and graph versioning | `definition.go`, `validation.go`, `bindings.go` |
 | `internal/domain/events` | Typed event payloads, schema compatibility, ordering and delivery | `event.go`, `delivery.go` |
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
+| `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
 | `internal/adapter/envsecrets` | The `env` secret provider: reads the runner environment behind `runtime.SecretResolver`; imported only by `cmd/agentplane` (F3.8) | `provider.go` |
 | `internal/adapter/secretscan` | File-only scan of named workspace files for granted secret values (F3.8 requirement 13): never follows symlinks, bounded, reports paths and secret names only; unix only; imported only by `cmd/agentplane`, which joins it with `internal/gitstate` in `secretscan.go` (C4.7b) | `scan_unix.go`, `confine_unix.go` |
@@ -57,6 +58,7 @@ packages only):
 | `fields`, `gitlocate`, `version` | none |
 | `domain/graph` | `fields` |
 | `domain/secrets` | none |
+| `domain/scope` | `domain/events` |
 | `adapter/envsecrets` | `domain/secrets` |
 | `adapter/secretscan` | `domain/secrets` |
 | `domain/run` | `domain/events`, `domain/graph` |
@@ -78,7 +80,7 @@ packages only):
 | `agent/opencode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
 | `agent/cliproc` | `agent`, `proctree` (tests also import `domain/run`) |
 | `shell` | `domain/graph`, `domain/secrets`, `fields` |
-| `gate` | `domain/events`, `domain/graph`, `fields`, `gitstate`, `runtime` |
+| `gate` | `domain/events`, `domain/graph`, `domain/scope`, `fields`, `gitstate`, `runtime` |
 | `api` | `adapter/yamlgraph`, `adapter/yamlgraph/edit`, `capability`, `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime`, `store` |
 | `cmd/agentplane` | composition of the Go packages above |
 
