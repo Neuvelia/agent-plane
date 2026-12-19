@@ -3,6 +3,7 @@ package runexport_test
 import (
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"flag"
 	"os"
 	"path/filepath"
@@ -310,14 +311,49 @@ func TestCSVFormulaGuardPrefixesTriggerCharacters(t *testing.T) {
 
 // roadmap: F3.7-AC2
 func TestCSVNoGoldenCellStartsWithATriggerCharacter(t *testing.T) {
-	for _, sc := range scenarios {
-		for _, row := range readCSV(t, render(t, csvWriter, mustBuild(t, sc.input())))[1:] {
+	for _, f := range goldenFiles(t, "*.csv") {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range readCSV(t, raw)[1:] {
 			for i, cell := range row {
-				if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) && i != 6 {
-					t.Fatalf("%s: cell %d %q starts with a trigger character", sc.name, i, cell)
+				if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) {
+					t.Fatalf("%s: cell %d %q starts with a trigger character", f, i, cell)
 				}
 			}
 		}
+	}
+}
+
+// roadmap: F3.7-AC2
+func TestCSVFormulaGuardCoversCellsFromAnUntrustedLog(t *testing.T) {
+	run := runexport.Run{RunID: "r", Nodes: []runexport.Node{{
+		NodeID: "-n", NodeType: "@type", Status: "failed",
+		Attempts: []runexport.Attempt{{Number: 1, Status: "=status", DurationMS: i64(-5), HumanDecision: "+x"}},
+	}}}
+	row := readCSV(t, render(t, csvWriter, run))[1]
+	want := map[int]string{1: "'-n", 2: "'@type", 4: "'=status", 7: "'-5", 8: "'+x"}
+	for i, cell := range want {
+		if row[i] != cell {
+			t.Fatalf("cell %d = %q, want %q (row %q)", i, row[i], cell, row)
+		}
+	}
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errWrite }
+
+var errWrite = errors.New("disk full")
+
+func TestWritersReturnTheWriterError(t *testing.T) {
+	run := mustBuild(t, pinned(mixedScenario()))
+	if err := runexport.WriteJSON(failingWriter{}, run); !errors.Is(err, errWrite) {
+		t.Fatalf("WriteJSON error = %v, want %v", err, errWrite)
+	}
+	if err := runexport.WriteCSV(failingWriter{}, run); !errors.Is(err, errWrite) {
+		t.Fatalf("WriteCSV error = %v, want %v", err, errWrite)
 	}
 }
 

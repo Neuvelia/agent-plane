@@ -101,10 +101,11 @@ this order:
 
 ### Formula guard
 
-`reason_code` is the only free-text column. A value starting with `=`, `+`, `-`, `@`, a tab or a carriage return
-is written with a leading `'` so a spreadsheet does not read it as a formula. Every other column holds
+A cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'` so a
+spreadsheet does not read it as a formula. `reason_code` is the only free-text column. Every other column holds
 validated values (enums, identifiers, non-negative integers, plain decimals, letter-only currency codes) that
-cannot start with those characters.
+cannot start with those characters in a log the engine wrote; the writer guards them too, because the event log
+and the graph snapshot are read as untrusted data (a hand-edited log could carry such a status or node id).
 
 ## Limits
 

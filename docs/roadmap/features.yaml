@@ -1018,11 +1018,20 @@ features:
       - id: F3.7-AC1
         text: "Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/runexport/reader_test.go::TestIndependentReaderDecodesJSONGoldens"
+          - "internal/adapter/runexport/reader_test.go::TestIndependentReaderReadsCSVGoldens"
+          - "internal/adapter/runexport/write_test.go::TestGoldenJSON"
+        note: "Writer level only (T2/T3): a standard-library reader of the goldens. Stays open until the CLI end-to-end export (T4, spec criterion 2)."
       - id: F3.7-AC2
         text: "CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/runexport/write_test.go::TestGoldenCSV"
+          - "internal/adapter/runexport/write_test.go::TestCSVHeaderAndRowsReadWithEncodingCSV"
+          - "internal/adapter/runexport/write_test.go::TestCSVGateRowShellOnlyAndMixedRows"
+          - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
+        note: "Writer level only (T3) on hand-built event fixtures. Stays open until the CLI (T4) and the runtime-level usage and secret tests (T5)."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
     decisions: ["ADR-0075"]
