@@ -112,7 +112,7 @@ func TestGrokRemediesNameTheEntryPointFlags(t *testing.T) {
 	if got := installedAdapters().registeredRemedy("grok"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--grok-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := installedAdapters().serveRemedy("grok"); !strings.Contains(got, "agentplane run --adapter grok --grok-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("grok"); !strings.Contains(got, "started without --grok-bin; in the desktop") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }

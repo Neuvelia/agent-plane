@@ -426,6 +426,22 @@ func (c *capped) Write(p []byte) (int, error) {
 	return n, nil
 }
 
+// CheckAgent reports one adapter the way Detect's adapter row does: the same
+// status and closed reason code, no error text, and unsupported_platform
+// without probing where adapters cannot run. A nil Adapter is not_configured.
+// `serve` uses it to refuse a start before a run exists (ADR-0060 decision 4.4).
+func CheckAgent(ctx context.Context, a Agent) (t Tool) {
+	defer func() {
+		if recover() != nil {
+			t = Tool{ID: a.ID, Kind: "agent_adapter", Status: StatusError, Reason: ReasonProbeFailed}
+		}
+	}()
+	if !posix(goruntime.GOOS) {
+		return Tool{ID: a.ID, Kind: "agent_adapter", Status: StatusUnsupportedPlatform, Reason: ReasonPlatformNotSupported}
+	}
+	return adapterTool(ctx, a)
+}
+
 // adapterTool maps an adapter's existing Detect result (ADR-0009) onto the
 // report. Error text is never copied; only the error kind selects a reason.
 func adapterTool(ctx context.Context, a Agent) Tool {

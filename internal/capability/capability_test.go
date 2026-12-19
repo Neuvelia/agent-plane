@@ -713,3 +713,41 @@ func TestEngineMaxConcurrencyIsReportedOnlyWhenConfigured(t *testing.T) {
 		t.Fatalf("engine JSON %s", b)
 	}
 }
+
+type scriptedAdapter struct {
+	report agent.CapabilityReport
+	err    error
+	panics bool
+}
+
+func (scriptedAdapter) ID() agent.AdapterID { return "scripted" }
+func (s scriptedAdapter) Detect(context.Context) (agent.CapabilityReport, error) {
+	if s.panics {
+		panic("detect panicked")
+	}
+	return s.report, s.err
+}
+func (scriptedAdapter) Execute(context.Context, agent.AgentExecutionInput) (agent.AgentExecutionOutput, error) {
+	return agent.AgentExecutionOutput{}, nil
+}
+
+func TestCheckAgentMapsDetectWithoutErrorTextAndSurvivesAPanic(t *testing.T) {
+	requirePOSIX(t)
+	version := "1.2.3"
+	for name, tc := range map[string]struct {
+		adapter agent.AgentAdapter
+		status  Status
+		reason  string
+	}{
+		"nil adapter":  {nil, StatusNotConfigured, ReasonNoBinaryConfigured},
+		"detect error": {scriptedAdapter{err: errors.New("secret detail /opt/bin")}, StatusError, ReasonProbeFailed},
+		"detect panic": {scriptedAdapter{panics: true}, StatusError, ReasonProbeFailed},
+		"unavailable":  {scriptedAdapter{}, StatusMissing, ""},
+		"available":    {scriptedAdapter{report: agent.CapabilityReport{Available: true, Version: &version}}, StatusAvailable, ""},
+	} {
+		tool := CheckAgent(context.Background(), Agent{ID: "scripted", Adapter: tc.adapter})
+		if tool.Status != tc.status || tool.Reason != tc.reason || tool.ID != "scripted" || strings.Contains(tool.Reason+string(tool.Status), "secret") {
+			t.Errorf("%s: %+v", name, tool)
+		}
+	}
+}
