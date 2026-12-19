@@ -687,7 +687,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.7", "F1.6"]
@@ -700,9 +700,7 @@ features:
     out_of_scope:
       - "Semantyczne porównanie LLM-em P2."
     decisions: ["ADR-0026"]
-    divergences:
-      - text: "Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy)."
-        deferred_to: F2.8b
+    divergences: []
     tasks: []
   - id: F2.9
     name: "Local Run History + SQLite"
@@ -769,7 +767,7 @@ features:
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
       - "Model blast radius: F3.9d (ADR-0071)."
-      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b."
+      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b (zrobione)."
     decisions: ["ADR-0017", "ADR-0026", "ADR-0036", "ADR-0043", "ADR-0071"]
     divergences:
       - text: "on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej)."
@@ -2697,6 +2695,7 @@ features:
       - "docs/features/F2.5e-new-run-preflight.md"
       - "desktop/test/new-run.test.tsx"
       - "desktop/test/new-run-session.test.ts"
+      - "desktop/test/preflight-workspace.test.ts"
       - "desktop/test/settled-pick.test.ts"
       - "desktop/test/recents.test.ts"
       - "desktop/e2e/demo.cjs"
@@ -2722,12 +2721,19 @@ features:
         evidence:
           - "desktop/test/new-run.test.tsx::F2.5e-AC3"
           - "desktop/test/settings.test.tsx::F2.5e-AC3"
+      - id: F2.5e-AC4
+        text: "New run shows node_info[id].workspace_state per shared Agent node: a warning row with the counts, a neutral row for a clean tree, a neutral could-not-count row with the reason for unknown (never a number), nothing when the field is absent; it never blocks Run and is replaced on every validation (#211)."
+        status: met
+        evidence:
+          - "desktop/test/preflight-workspace.test.ts::F2.5e-AC4"
+          - "desktop/test/new-run-session.test.ts::F2.5e-AC4"
+          - "desktop/test/api.test.ts::F2.5e-AC4"
     out_of_scope:
       - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285. The engine side of #211 (granted POST /graphs/validate returns node_info.workspace_state, ADR-0073) is implemented; the desktop does not show the count yet."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
@@ -2859,14 +2865,34 @@ features:
     parent: F2.8
     phase: 2
     priority: P1
-    status: in_progress
+    status: done
     owner_package: execution-core
+    spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.8a"]
+    acceptance:
+      - id: F2.8b-AC1
+        text: "Attempt Compare pokazuje per plik zapisane zmiany każdej z porównywanych prób i prób pośrednich (tekst, bez składania), ze znacznikami „not in attempt N” i „outside allowed scope”; brak pliku w niepełnym zapisie to „nie wypisano”, nie „bez zmian”; zamiana From/To zamienia diffy."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC1"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC2
+        text: "Próba bez attempt_diff (zapis wyłączony, schemat starszy niż 12, Shell, błąd producenta, trwająca próba) jest opisana jako „nie zarejestrowano” z właściwym powodem, nigdy jako pusty diff."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC2"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC3
+        text: "Diagnostyka zapisu (E_DIFF_*) jest pokazana jako niepełny zapis, a E_DIFF_GIT_UNAVAILABLE jako „zmiany niedostępne na tej platformie” (FR18)."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC3"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
     divergences: []
     tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); panel diffu w Attempt Compare nie."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
@@ -2935,7 +2961,7 @@ features:
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Open: Codex on Windows (W6, W8), the command Gate in-process compare, git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. Open: Codex on Windows (W6, W8), git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
@@ -3121,11 +3147,17 @@ features:
     status: not_started
     owner_package: workspace-manager
     depends_on: ["F3.9", "F2.10"]
-    out_of_scope: []
-    decisions: ["ADR-0071"]
+    spec: docs/features/F3.9d-blast-radius-v0.md
+    out_of_scope:
+      - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
+      - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
+      - "Blokada w runtime i automatyczne bramkowanie według poziomu, zatwierdzanie przed uruchomieniem producenta (F5.9); poziom nigdy nie pomija bramki."
+      - "Ocena ryzyka lub pewność zgłoszona przez model jako wejście; poziom liczony w desktopie (R6, ADR-0071)."
+      - "Semantyczny blast radius z analizy AST / grafu wywołań; więcej niż trzy poziomy lub wynik liczbowy; poziom per węzeł na mapie live."
+    decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187]
-    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071); wymaga własnego speca i ADR."
+    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
@@ -3207,7 +3239,7 @@ features:
         text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
         status: open
         evidence: []
-        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); Go half is slice A."
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); inspector half in desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC5]: non-ready entries are listed disabled, not offered as a workspace); Go half is slice A."
       - id: F2.13-AC6
         text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
         status: open
@@ -3216,6 +3248,7 @@ features:
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: open
         evidence: []
+        note: "Inspector half covered by desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC7]: one set_config with the listed root, non-ready entries disabled, empty list, label when the value is listed, manual typing, absent on Shell cwd and Gate, current root sends no edit, repositories() without an argument, re-read on window focus, a failed reload keeps the last list, a stale answer is dropped); New run half is slice D3."
       - id: F2.13-AC8
         text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
         status: open

@@ -46,6 +46,15 @@ document or event contract.
   are fixed per server by `serve --record-values` and `--redact-env`; the
   `serve` starter refuses a graph that holds a configured secret before a run
   exists. Run summaries carry `graph_version` from the store.
+- `POST /runs` start latch (`startGate`, `BeginRun`; ADR-0060 decision 4): a
+  client that disconnects before its run began cancels the start context, and
+  the `StartFunc` then creates no run, for every graph (Shell-only included),
+  not only for one refused by the Agent checks. A `StartFunc` calls
+  `BeginRun` right before it creates the store writer; once it has, the run
+  outlives the request and only shutdown stops it. A
+  refused start's body is the error envelope with an optional reason `code`
+  (`workspace_not_registered`) and a top-level `nodes` list of node ids, never
+  paths; `nodes` is omitted from every other refusal.
 - `GET /runs/{id}` returns `graph_summary` (`graph_summary.go`), derived on read
   from the run's stored graph snapshot: nodes with declared `inputs`/`outputs`
   (name, type, required; sorted by name), node-level `edges`, and port-level
