@@ -84,7 +84,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | F3.3 | Resume / Recovery | P0 | not_started | 0/2 |  |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
-| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | not_started | 0/2 | #200 |
+| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | in_progress | 0/2 | #200 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | in_progress | 0/2 |  |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
@@ -202,6 +202,8 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
+| F3.5-AC1 | Run inspector otwiera artifact po restarcie. |  |  |
+| F3.5-AC2 | Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha. |  |  |
 | F3.7-AC1 | Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite. |  | Writer level only (T2/T3): a standard-library reader of the goldens. Stays open until the CLI end-to-end export (T4, spec criterion 2). |
 | F3.7-AC2 | CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne. |  | Writer level only (T3) on hand-built event fixtures. Stays open until the CLI (T4) and the runtime-level usage and secret tests (T5). |
 | F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075). |
