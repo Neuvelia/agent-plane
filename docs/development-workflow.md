@@ -172,17 +172,23 @@ for an owner decision on native Windows support:
 
 - Production code resolves Git from `PATH` (`gitlocate.ResolveGit`), but test helpers still start
   `/usr/bin/git`, so git-evidence and changed-files tests skip.
-- The Codex adapter accepts only Darwin and Linux
-  (`internal/agent/codex/adapter.go:75`).
+- The CLI adapters (Codex and the others) still accept only Darwin and Linux
+  (`internal/agent/codex/adapter.go`). The shared process helper owns trees on
+  Windows (F3.4a W6, fake CLI); the guard goes after the real Codex smoke (W8).
 - The command Gate compares the two files in process on Windows (F3.4a), with
   no diff text. Tests that assert diff output or start `/usr/bin/diff`
   (`TestRealReadOnlyDiffDescriptorGreenRedAndBounded`, the diff lifecycle
   tests) skip on Windows; the Windows compare has its own tests.
 - Shell process trees are owned by a Job Object (F3.4a, `internal/proctree`):
   cancelling a tree, a runner crash and an already exited child are tested on
-  Windows. Still open there: the CLI Ctrl+C exit 130 (`TestBuiltBinaryInterruptCancelsRun`,
-  `TestBuiltBinarySIGTERMCancelsRun` and the broken-pipe tests skip because they
-  use Unix signals), Codex (above), and the race detector,
+  Windows. The CLI exit 130 on Ctrl+Break is tested natively
+  (`TestBuiltBinaryInterruptCancelsRun`, `TestBuiltBinaryInterruptReportsInterruptReasonInJSON`);
+  they skip with "no console attached" only when the test process has no console
+  at all, and fail on CI in that case.
+  Still open there: `TestBuiltBinarySIGTERMCancelsRun` skips because SIGTERM
+  cannot be sent to a process on Windows (Go raises it only on console close,
+  logoff and shutdown), the broken-pipe tests skip because they use Unix
+  signals, the Codex smoke on Windows (above), and the race detector,
   which needs cgo and a C toolchain (see F3.4a open question 2).
 - Shell-node fixtures and `.agents/graphs/demo-vertical.yaml` start
   `/usr/bin/printf`, `/usr/bin/printenv` and `/bin/sh`.

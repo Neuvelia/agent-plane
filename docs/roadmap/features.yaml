@@ -947,12 +947,14 @@ features:
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapOnlyShortens"
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapEndsTheRunWithRunTimeoutReason"
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapDoesNotExtendTheGraphLimit"
+          - "cmd/agentplane/durable_cancel_test.go::TestCancelAndTerminationFactsRebuildFromTheStoreAlone"
+          - "cmd/agentplane/durable_cancel_test.go::TestLeakedCountAndAbandonedExecutorRebuildFromTheStore"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
-      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
+      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem)."
         issue: 190
     tasks: [190, 278]
   - id: F3.5
@@ -2920,11 +2922,13 @@ features:
         note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
-        status: open
+        status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateAfterExitIsIdempotent"
           - "internal/shell/executor_test.go::TestExecuteCancelAfterExitIsNotAnExitFailure"
-        note: "proctree and Shell halves proven on Windows. Open: the CLI exit 130; TestBuiltBinaryInterruptCancelsRun skips on Windows because Process.Signal(os.Interrupt) is unsupported there, so it needs a CTRL_BREAK or console harness."
+          - "cmd/agentplane/integration_test.go::TestBuiltBinaryInterruptCancelsRun"
+          - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
+        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. Windows-only evidence: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI; they skip only when the test process has no console at all and fail on CI in that case."
       - id: F3.4a-AC4
         text: "W4 runner crash: killing the runner closes the job and the child tree dies."
         status: met
@@ -2939,9 +2943,12 @@ features:
         note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC6
         text: "W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded)."
-        status: open
-        evidence: []
-        note: "Not in the first slice: internal/agent/codex/process_other.go still rejects Windows."
+        status: met
+        evidence:
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexFakeCLINoProcessLeftAfterCancel"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded"
+        note: "Proven at the shared process helper (internal/agent/cliproc, used by every CLI adapter) through Codex's runProcess with a fake CLI built from the test binary. The adapters' unsupported_platform guard stays on Windows until W8. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC7
         text: "W7 nested job: W1-W3 also pass when the test process is first placed in a Job Object."
         status: met
@@ -2952,17 +2959,17 @@ features:
         text: "W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI)."
         status: open
         evidence: []
-        note: "Waits for W6."
+        note: "W6 is met; this needs the real Codex CLI on a Windows host and the owner. The adapter guard is removed only after it."
       - id: F3.4a-AC9
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
         evidence: []
-        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the interrupt and SIGTERM CLI tests still skip (see AC3), so the layer is not complete."
+        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1, W2, W4, W5, W7 and the proctree half of W3). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. Open: Codex on Windows (W6, W8), git path resolution, the CLI Ctrl+C exit 130, and removing experimental from check (windows-x64)."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); open: the real Codex smoke (W8) and removing the adapter guard, git path resolution, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
