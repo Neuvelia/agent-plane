@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"agentplane/internal/domain/events"
@@ -39,17 +38,17 @@ func openCompared(cwd, relative string) (*os.File, error) {
 	if err != nil || !root.IsDir() {
 		return nil, errors.New("cwd must be an existing directory")
 	}
+	if err = rejectReparseCwd(cwd); err != nil {
+		return nil, err
+	}
 	candidate := filepath.Join(cwd, filepath.FromSlash(q))
 	for cur := candidate; cur != cwd; cur = filepath.Dir(cur) {
 		s, e := os.Lstat(cur)
 		if e != nil {
 			return nil, fmt.Errorf("inspect comparison path: %w", pathCause(e))
 		}
-		if s.Mode()&os.ModeSymlink != 0 {
-			return nil, errors.New("comparison path must not contain symlinks")
-		}
-		if cur == candidate && !s.Mode().IsRegular() {
-			return nil, errors.New("comparison input must be a regular file")
+		if err = checkComponent(s, cur == candidate); err != nil {
+			return nil, err
 		}
 	}
 	f, err := os.Open(candidate)
@@ -63,34 +62,55 @@ func openCompared(cwd, relative string) (*os.File, error) {
 	}
 	return f, nil
 }
+
+// checkComponent rejects symlinks and other reparse points (an NTFS junction
+// reports ModeIrregular, not ModeSymlink), requires intermediate components to
+// be directories and the leaf to be a regular file.
+func checkComponent(s os.FileInfo, leaf bool) error {
+	if s.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		return errors.New("comparison path must not contain symlinks or reparse points")
+	}
+	if leaf && !s.Mode().IsRegular() {
+		return errors.New("comparison input must be a regular file")
+	}
+	if !leaf && !s.IsDir() {
+		return errors.New("comparison path component must be a directory")
+	}
+	return nil
+}
+
+// rejectReparseCwd applies the same rule to every component of cwd, because
+// filepath.EvalSymlinks does not resolve NTFS junctions.
+func rejectReparseCwd(cwd string) error {
+	for cur := cwd; ; cur = filepath.Dir(cur) {
+		s, err := os.Lstat(cur)
+		if err != nil {
+			return fmt.Errorf("inspect cwd: %w", pathCause(err))
+		}
+		if s.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return errors.New("cwd must not contain symlinks or reparse points")
+		}
+		if parent := filepath.Dir(cur); parent == cur {
+			return nil
+		}
+	}
+}
+
 func (e Executor) command(ctx context.Context, c config, in map[string]graph.Value, o rt.ExecutionObservation) (events.GateCheckPayload, error) {
 	var p events.GateCheckPayload
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		return p, errors.New("read-only diff unsupported on this platform")
-	}
 	left, right, err := openOperands(c, in)
 	if err != nil {
 		return p, err
 	}
 	defer left.Close()
 	defer right.Close()
-	capture := o.NewCheckCapture
-	if capture == nil {
-		capture = rt.NewCheckCapture
-	}
-	stdout, stderr := capture(), capture()
 	bound := e.EvidenceBound
 	if bound <= 0 {
 		bound = commandEvidenceBound
 	}
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	cmd := e.diffCommand(c.Cwd, left, right)
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	exit, err := runDiffTree(bounded, cmd, e.Termination)
-	out, no := stdout.Finish()
-	errs, ne := stderr.Finish()
+	ev, err := e.compareFiles(bounded, c, left, right, o)
 	if err != nil {
 		if ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
 			// A timeout is not evidence about the candidate; never a verdict.
@@ -98,8 +118,8 @@ func (e Executor) command(ctx context.Context, c config, in map[string]graph.Val
 		}
 		return p, err
 	}
-	p = events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green", Reason: "files match", Evidence: []events.GateEvidence{{Source: "command", ExitCode: &exit, Stdout: out, Stderr: errs, StdoutOmitted: no, StderrOmitted: ne}}}
-	if exit == 1 {
+	p = events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green", Reason: "files match", Evidence: []events.GateEvidence{ev}}
+	if *ev.ExitCode == 1 {
 		p.Verdict = "red"
 		p.Reason = "files differ"
 	}
@@ -125,22 +145,6 @@ func openOperands(c config, in map[string]graph.Value) (left, right *os.File, er
 		return nil, nil, err
 	}
 	return left, right, nil
-}
-
-// diffCommand builds the only process this Gate starts: fixed operands and
-// preopened descriptors, a controlled environment, and no context, because
-// proctree owns termination of the whole tree.
-func (e Executor) diffCommand(cwd string, left, right *os.File) *exec.Cmd {
-	binary := "/usr/bin/diff"
-	if e.diffPath != "" {
-		binary = e.diffPath
-	}
-	cmd := exec.Command(binary, "/dev/fd/3", "/dev/fd/4")
-	cmd.Dir = cwd
-	cmd.Env = []string{"LC_ALL=C"}
-	cmd.ExtraFiles = []*os.File{left, right}
-	cmd.WaitDelay = time.Second
-	return cmd
 }
 
 func runDiff(ctx context.Context, cmd *exec.Cmd) (int, error) {

@@ -2,7 +2,7 @@ import { rowText, statusOf, type CapabilityResult, type CapabilityTool } from '.
 import type { Definition } from './editor/types'
 import type { MessageKey } from './i18n'
 import type { PreflightState } from './preflight'
-import type { Diagnostic } from './types'
+import type { Diagnostic, ValidationResult, WorkspaceState } from './types'
 
 // F2.5e: New run with preflight. Pure views of what the engine answered: the
 // graph document (its declared inputs, node kinds and the Agent `isolation`
@@ -65,17 +65,17 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'pending' | 'idle'
 
 /** One preflight row: a glyph tone, a title and a one-line detail (both message keys with parameters, or raw text). */
 export interface Check {
-  id: 'graph' | 'agent' | 'inputs' | 'workspace'
+  id: 'graph' | 'agent' | 'inputs' | 'workspace' | `count:${string}`
   tone: Tone
   title: MessageKey
-  titleParams?: Record<string, number>
+  titleParams?: Record<string, string | number>
   detail?: { key: MessageKey; params?: Record<string, string | number> } | { raw: string; mono?: boolean }
 }
 
 export interface PreflightFacts {
   chosen: boolean
   validating: boolean
-  validation: { status: string; diagnostics: Diagnostic[] } | null
+  validation: ValidationResult | null
   /** The validation request itself failed (engine unreachable, grant gone). */
   validationError: string | null
   def: Definition | null
@@ -124,14 +124,46 @@ function workspaceCheck(def: Definition, valid: boolean): Check | null {
   return { id: 'workspace', tone: 'warn', title: 'newrun.check.ws.shared', detail: { key: 'newrun.check.ws.sharedDetail' } }
 }
 
-/** The preflight rows, in the artboard's order: graph, agent CLI, inputs, workspace. */
+const UNKNOWN_REASONS = new Map<string, MessageKey>(Object.entries({
+  invalid_workspace: 'newrun.check.count.reason.invalid_workspace',
+  missing: 'newrun.check.count.reason.missing',
+  not_a_repository: 'newrun.check.count.reason.not_a_repository',
+  git_unavailable: 'newrun.check.count.reason.git_unavailable',
+  timeout: 'newrun.check.count.reason.timeout',
+  filter_driver: 'newrun.check.count.reason.filter_driver',
+  too_large: 'newrun.check.count.reason.too_large',
+  git_failed: 'newrun.check.count.reason.git_failed',
+} satisfies Record<string, MessageKey>))
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0
+
+function countRow(node: string, s: WorkspaceState | undefined): Check | null {
+  if (!s) return null
+  const id = `count:${node}` as const
+  const titleParams = { node }
+  if (s.status === 'counted' && isCount(s.modified) && isCount(s.untracked)) {
+    if (s.modified === 0 && s.untracked === 0) return { id, tone: 'idle', title: 'newrun.check.count.clean', titleParams }
+    return { id, tone: 'warn', title: 'newrun.check.count.counted', titleParams: { node, modified: s.modified, untracked: s.untracked } }
+  }
+  // Unknown is never shown as a number; a state or reason this version does not know is shown as unknown too.
+  const reason = s.status === 'unknown' ? UNKNOWN_REASONS.get(s.reason) : undefined
+  return { id, tone: 'idle', title: 'newrun.check.count.unknown', titleParams, detail: { key: reason ?? 'newrun.check.count.reason.other' } }
+}
+
+/** One row per node the engine reports a working-tree state for (advisory, never blocks a run, ADR-0073); nothing when absent. */
+export function workspaceCountChecks(validation: PreflightFacts['validation']): Check[] {
+  if (!validation) return []
+  return Object.entries(validation.node_info ?? {}).flatMap(([node, info]) => countRow(node, info?.workspace_state) ?? [])
+}
+
+/** The preflight rows, in the artboard's order: graph, agent CLI, inputs, workspace, uncommitted-file counts. */
 export function preflightChecks(f: PreflightFacts): Check[] {
   const graph = graphCheck(f)
   if (!f.chosen || f.validating) return [graph]
   // Accepted by the engine, but its document could not be read: the inputs, node kinds and Agent rows are unknown, never "fine".
   if (!f.def) return f.validation?.status === 'valid' ? [graph, { id: 'inputs', tone: 'warn', title: 'newrun.check.inputs.unreadable', detail: { key: 'newrun.check.inputs.unreadableDetail' } }] : [graph]
   const agents = agentWorkspace(f.def).agents > 0
-  return [graph, agents ? agentCheck(f.capabilities) : null, inputsCheck(f.def, f.values), workspaceCheck(f.def, f.validation?.status === 'valid')].filter((c): c is Check => c !== null)
+  return [graph, agents ? agentCheck(f.capabilities) : null, inputsCheck(f.def, f.values), workspaceCheck(f.def, f.validation?.status === 'valid')].filter((c): c is Check => c !== null).concat(f.validation?.status === 'valid' ? workspaceCountChecks(f.validation) : [])
 }
 
 /** Three separate groups: rows that passed, warnings (rows and engine warnings) and rows that failed. Neutral and pending rows count in none. */
