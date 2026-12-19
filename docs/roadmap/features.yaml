@@ -978,7 +978,7 @@ features:
     decisions: ["ADR-0074"]
     divergences: []
     tasks: [200]
-    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6."
+    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet."
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap

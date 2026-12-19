@@ -216,6 +216,11 @@ func (e Event) Validate() error {
 		if err := validateExecutorAbandoned(e, p); err != nil {
 			return err
 		}
+	case ArtifactRecordedPayload:
+		payloadType = ArtifactRecorded
+		if err := validateArtifactRecorded(e, p); err != nil {
+			return err
+		}
 	case NodeReadyPayload:
 		payloadType = NodeReady
 	case NodeStartedPayload:

@@ -370,6 +370,10 @@ instead of failing on an unknown field.
   cancellation past the abandon bound. It precedes the node's terminal event.
   Schema 17 (ADR-0061) allows every cancel reason; schema 15 allowed only the
   two timeouts, and readers reject the new reasons below 17.
+- **`artifact_recorded` (F3.5, schema 18, ADR-0074).** Metadata of one stored
+  run artifact (id, type, media type, size, hash, stream, truncation,
+  redaction flag, optional `write_failed`), never content. Readers reject it
+  below 18; nothing emits it before the Shell producer lands (T3).
 
 ## Selected values (schema 16)
 

@@ -39,9 +39,10 @@ satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner 
    event envelope; an optional `failure` code `write_failed`). It never carries content. It is a fact
    (synced), which ADR-0011 does not yet name: it joins the lifecycle and `node_evidence` events whose
    retention is independent of the progress caps (ADR-0011). This is an event schema bump; the number is the next free one at
-   implementation time and is not fixed here (17 is taken by open PR #285).
+   implementation time: it is event schema 18 (17 went to ADR-0061, #285).
 4. **Types.** The metadata `type` enum covers log, diff, json, report, patch and
-   test_output. v1 produces only `log`. `attempt_diff` (ADR-0026) and `value_recorded`
+   test_output. The list is closed: event validation rejects any other value, and a new type is an
+   event schema bump. v1 produces only `log`. `attempt_diff` (ADR-0026) and `value_recorded`
    (ADR-0023) stay events; Agent `artifact_ref` values stay opaque (F1.1).
 5. **Redaction before disk.** The stored log is fed from the redactor's output, the same
    bytes as the `log_chunk` events (F3.8 secret values, `--redact-env`). A secret
