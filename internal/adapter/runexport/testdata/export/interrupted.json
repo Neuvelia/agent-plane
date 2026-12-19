@@ -1,0 +1,41 @@
+{
+  "export_schema_version": 1,
+  "run_id": "11111111-1111-4111-8111-111111111111",
+  "graph_id": "g",
+  "graph_version": "v",
+  "status": "interrupted",
+  "started_at": "2026-11-01T09:00:01Z",
+  "finished_at": null,
+  "duration_ms": null,
+  "event_schema": {
+    "min": 17,
+    "max": 17
+  },
+  "truncated": true,
+  "nodes": [
+    {
+      "node_id": "a",
+      "node_type": "agent",
+      "status": "running",
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "running",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "node_id": "b",
+      "node_type": "shell",
+      "status": "ready",
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "ready",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

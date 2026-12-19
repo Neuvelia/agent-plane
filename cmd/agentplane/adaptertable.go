@@ -66,10 +66,13 @@ type adapterRow struct {
 	// Empty means it must (ADR-0051 §4: every adapter whose agent has
 	// file-write tools).
 	unguarded string
-	// option is an extra flag `run` requires next to the binary (the OpenCode
-	// model, ADR-0057 D2); nil for most adapters. `serve` never registers it:
-	// detection needs no option, so serve builds the row with build.
+	// option is an extra flag `run` and `serve` require next to the binary (the
+	// OpenCode model, ADR-0057 D2, ADR-0060 decision 1); nil for most adapters.
+	// Detection needs no option, so a binary without it only feeds detection.
 	option *adapterOption
+	// providerEnv names the authentication variables the adapter's ADR
+	// documents (ADR-0062 decision 2). Names only: no value is ever read.
+	providerEnv []string
 }
 
 // adapterOption is one extra required `run` flag of an adapter row.
@@ -92,7 +95,7 @@ func (r adapterRow) optionUsage() string {
 	return " --" + r.option.flag + " " + r.option.placeholder
 }
 
-// adapterTable lists the adapters `run` can register and `serve` can detect.
+// adapterTable lists the adapters `run` and `serve` can register.
 // It is built per command, never stored globally (R8); tests build their own.
 type adapterTable []adapterRow
 
@@ -127,7 +130,7 @@ func codexAndClaudeRows(policy proctree.Policy) adapterTable {
 			unguarded: "Codex runs inside its own workspace-write OS sandbox (ADR-0010), not under file-tool permissions; whether it also needs the guard is outside F1.2b",
 		},
 		{
-			id: claudeAdapterID, display: "Claude Code",
+			id: claudeAdapterID, display: "Claude Code", providerEnv: []string{"ANTHROPIC_API_KEY"},
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
 				adapter := newClaudeAdapter(binary, guard)
 				adapter.Termination = policy
@@ -141,7 +144,7 @@ func codexAndClaudeRows(policy proctree.Policy) adapterTable {
 func otherCLIRows(boundary string, policy proctree.Policy) adapterTable {
 	return adapterTable{
 		{
-			id: cursorAdapterID, display: "Cursor CLI",
+			id: cursorAdapterID, display: "Cursor CLI", providerEnv: []string{"CURSOR_API_KEY"},
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
 				adapter := newCursorAdapter(binary, boundary, guard)
 				adapter.Termination = policy
@@ -149,7 +152,7 @@ func otherCLIRows(boundary string, policy proctree.Policy) adapterTable {
 			},
 		},
 		{
-			id: geminiAdapterID, display: "Gemini CLI",
+			id: geminiAdapterID, display: "Gemini CLI", providerEnv: []string{"GEMINI_API_KEY"},
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
 				adapter := newGeminiAdapter(binary, boundary, guard)
 				adapter.Termination = policy
@@ -157,7 +160,7 @@ func otherCLIRows(boundary string, policy proctree.Policy) adapterTable {
 			},
 		},
 		{
-			id: grokAdapterID, display: "Grok Build",
+			id: grokAdapterID, display: "Grok Build", providerEnv: []string{"XAI_API_KEY"},
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
 				adapter := newGrokAdapter(binary, boundary, guard)
 				adapter.Termination = policy
@@ -165,7 +168,7 @@ func otherCLIRows(boundary string, policy proctree.Policy) adapterTable {
 			},
 		},
 		{
-			id: copilotAdapterID, display: "GitHub Copilot",
+			id: copilotAdapterID, display: "GitHub Copilot", providerEnv: []string{"COPILOT_GITHUB_TOKEN", "GH_TOKEN"},
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
 				adapter := newCopilotAdapter(binary, boundary, guard)
 				adapter.Termination = policy
@@ -253,15 +256,14 @@ func (t adapterTable) registeredRemedy(id agent.AdapterID) string {
 	return "check that the " + row.display + " CLI named by --" + row.binFlag() + " is installed and runs"
 }
 
-// serveRemedy is the remedy `serve` (the desktop engine) gives: it runs no
-// Agent adapter, so an Agent node runs from the CLI.
+// serveRemedy is the remedy `serve` (the desktop engine) gives for an adapter
+// it was started without (ADR-0060 decision 5).
 func (t adapterTable) serveRemedy(id agent.AdapterID) string {
-	const prefix = "the desktop engine runs no Agent adapter"
 	row, ok := t.row(id)
 	if !ok {
-		return prefix
+		return "the desktop engine has no such Agent adapter"
 	}
-	return prefix + "; run this graph with `agentplane run --adapter " + string(id) + " --" + row.binFlag() + " ABSOLUTE_PATH" + row.optionUsage() + "`"
+	return "the engine was started without --" + row.binFlag() + "; in the desktop, choose the " + row.display + " CLI in Settings, Agents"
 }
 
 // adapterBins maps an adapter ID to the absolute binary path its flag named.

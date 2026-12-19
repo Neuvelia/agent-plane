@@ -114,7 +114,7 @@ func TestCopilotRemediesNameTheEntryPointFlags(t *testing.T) {
 	if got := installedAdapters().registeredRemedy("copilot"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--copilot-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := installedAdapters().serveRemedy("copilot"); !strings.Contains(got, "agentplane run --adapter copilot --copilot-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("copilot"); !strings.Contains(got, "started without --copilot-bin; in the desktop") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }

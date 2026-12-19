@@ -19,21 +19,11 @@ const (
 // (ADR-0063), read once per start and never cached between starts.
 type registeredRoots func() map[string]struct{}
 
-// beginAgentStart runs the ADR-0060 decision 4 checks in order and then marks
-// the start as begun; 4.1, 4.3 and 4.4 join here.
-func beginAgentStart(ctx context.Context, def *graph.Definition, held registeredRoots) error {
-	if err := refuseUnregisteredWorkspaces(ctx, def, held); err != nil {
-		return err
-	}
-	return api.BeginRun(ctx) // the client left: create nothing
-}
-
 // refuseUnregisteredWorkspaces is ADR-0060 decision 4.2: every Agent node's
 // workspace, canonicalised as the Agent contract does, must equal a registered
 // root, whatever the node's isolation. It runs before any run exists, so a
 // refusal leaves no directory, event or store record. The error names nodes,
-// never paths. The ADR-0060 checks 4.1, 4.3 and 4.4 belong before and after
-// this call in the starter.
+// never paths. It is check 4.2 of beginAgentStart (agentchecks.go).
 func refuseUnregisteredWorkspaces(ctx context.Context, def *graph.Definition, held registeredRoots) error {
 	agents := agentNodeIDs(def)
 	if len(agents) == 0 {

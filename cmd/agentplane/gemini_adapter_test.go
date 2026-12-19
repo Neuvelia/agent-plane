@@ -115,7 +115,7 @@ func TestGeminiRemediesNameTheEntryPointFlags(t *testing.T) {
 	if got := installedAdapters().registeredRemedy("gemini"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--gemini-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := installedAdapters().serveRemedy("gemini"); !strings.Contains(got, "agentplane run --adapter gemini --gemini-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("gemini"); !strings.Contains(got, "started without --gemini-bin; in the desktop") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
