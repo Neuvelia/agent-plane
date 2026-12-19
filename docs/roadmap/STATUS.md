@@ -86,7 +86,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | not_started | 0/2 | #200 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
-| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | not_started | 0/2 |  |
+| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | in_progress | 0/2 |  |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
@@ -203,6 +203,8 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
+| F3.7-AC1 | Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite. |  | Writer level only (T2/T3): a standard-library reader of the goldens. Stays open until the CLI end-to-end export (T4, spec criterion 2). |
+| F3.7-AC2 | CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne. |  | Writer level only (T3) on hand-built event fixtures. Stays open until the CLI (T4) and the runtime-level usage and secret tests (T5). |
 | F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075). |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
