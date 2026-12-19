@@ -7,14 +7,13 @@ import (
 	"agentplane/internal/domain/events"
 )
 
-// nodeAcc accumulates the events of one node.
-type nodeAcc struct {
+// nodeAccumulator accumulates the events of one node.
+type nodeAccumulator struct {
 	node      Node
 	firstSeq  uint64
 	started   bool
-	finished  bool
-	attempts  []*attemptAcc
-	byID      map[events.AttemptID]*attemptAcc
+	attempts  []*attemptAccumulator
+	byID      map[events.AttemptID]*attemptAccumulator
 	nodeLevel nodeLevel
 }
 
@@ -26,7 +25,7 @@ type nodeLevel struct {
 	usage    *Usage
 }
 
-type attemptAcc struct {
+type attemptAccumulator struct {
 	attempt  Attempt
 	started  time.Time
 	finished time.Time
@@ -34,15 +33,15 @@ type attemptAcc struct {
 	hasEnd   bool
 }
 
-func newNodeAcc(id string, seq uint64, nodeType string) *nodeAcc {
-	return &nodeAcc{
+func newNodeAccumulator(id string, seq uint64, nodeType string) *nodeAccumulator {
+	return &nodeAccumulator{
 		node:     Node{NodeID: id, NodeType: nodeType},
 		firstSeq: seq,
-		byID:     map[events.AttemptID]*attemptAcc{},
+		byID:     map[events.AttemptID]*attemptAccumulator{},
 	}
 }
 
-func (n *nodeAcc) apply(e events.Event) {
+func (n *nodeAccumulator) apply(e events.Event) {
 	switch p := e.Payload.(type) {
 	case events.NodeReadyPayload:
 		n.ready()
@@ -62,7 +61,7 @@ func (n *nodeAcc) apply(e events.Event) {
 }
 
 // applyFact handles the events that attach to an attempt.
-func (n *nodeAcc) applyFact(e events.Event) {
+func (n *nodeAccumulator) applyFact(e events.Event) {
 	switch p := e.Payload.(type) {
 	case events.GateCheckPayload:
 		n.gateCheck(e.AttemptID, checkOf(p.CheckID, string(p.Kind), string(p.Verdict), p.Reason, p.DurationNS))
@@ -75,14 +74,13 @@ func (n *nodeAcc) applyFact(e events.Event) {
 	}
 }
 
-func (n *nodeAcc) ready() {
+func (n *nodeAccumulator) ready() {
 	if n.node.Status == "" {
 		n.node.Status = statusReady
 	}
 }
 
-func (n *nodeAcc) nodeFinished(p events.NodeFinishedPayload) {
-	n.finished = true
+func (n *nodeAccumulator) nodeFinished(p events.NodeFinishedPayload) {
 	n.node.Status, n.node.FailureKind = p.Status, p.FailureKind
 	n.node.DiagnosticCodes = append([]string(nil), p.DiagnosticCodes...)
 	if p.DurationMS != nil {
@@ -91,20 +89,19 @@ func (n *nodeAcc) nodeFinished(p events.NodeFinishedPayload) {
 	}
 }
 
-func (n *nodeAcc) nodeTerminated(p events.NodeTerminatedPayload) {
-	n.finished = true
+func (n *nodeAccumulator) nodeTerminated(p events.NodeTerminatedPayload) {
 	n.node.Status, n.node.FailureKind = p.Status, p.FailureKind
 	n.node.DiagnosticCodes = append([]string(nil), p.DiagnosticCodes...)
 }
 
-func (n *nodeAcc) attemptStarted(e events.Event, p events.AttemptStartedPayload) {
-	a := &attemptAcc{started: e.Timestamp, hasStart: true}
+func (n *nodeAccumulator) attemptStarted(e events.Event, p events.AttemptStartedPayload) {
+	a := &attemptAccumulator{started: e.Timestamp, hasStart: true}
 	a.attempt.Number = p.Number
 	n.attempts = append(n.attempts, a)
 	n.byID[e.AttemptID] = a
 }
 
-func (n *nodeAcc) attemptFinished(e events.Event, p events.AttemptFinishedPayload) {
+func (n *nodeAccumulator) attemptFinished(e events.Event, p events.AttemptFinishedPayload) {
 	a, ok := n.byID[e.AttemptID]
 	if !ok {
 		return
@@ -121,7 +118,7 @@ func checkOf(id, kind, verdict, reason string, durationNS int64) Check {
 	return c
 }
 
-func (n *nodeAcc) gateCheck(id events.AttemptID, c Check) {
+func (n *nodeAccumulator) gateCheck(id events.AttemptID, c Check) {
 	if a, ok := n.byID[id]; ok {
 		a.attempt.Checks = append(a.attempt.Checks, c)
 		return
@@ -129,7 +126,7 @@ func (n *nodeAcc) gateCheck(id events.AttemptID, c Check) {
 	n.nodeLevel.checks = append(n.nodeLevel.checks, c)
 }
 
-func (n *nodeAcc) decision(id events.AttemptID, decision string) {
+func (n *nodeAccumulator) decision(id events.AttemptID, decision string) {
 	if a, ok := n.byID[id]; ok {
 		a.attempt.HumanDecision = decision
 		return
@@ -137,7 +134,7 @@ func (n *nodeAcc) decision(id events.AttemptID, decision string) {
 	n.nodeLevel.decision = decision
 }
 
-func (n *nodeAcc) value(e events.Event, p events.ValueRecordedPayload) {
+func (n *nodeAccumulator) value(e events.Event, p events.ValueRecordedPayload) {
 	u := usageFromValue(p, n.node.NodeType)
 	if u == nil {
 		return
@@ -154,11 +151,11 @@ func (n *nodeAcc) value(e events.Event, p events.ValueRecordedPayload) {
 }
 
 // finish returns the node with its attempts resolved and ordered.
-func (n *nodeAcc) finish() Node {
+func (n *nodeAccumulator) finish() Node {
 	node := n.node
 	node.Status = n.lastObservedStatus(node.Status)
 	if len(n.attempts) == 0 {
-		n.attempts = []*attemptAcc{{attempt: Attempt{Number: 1, Status: node.Status, DurationMS: node.DurationMS}}}
+		n.attempts = []*attemptAccumulator{{attempt: Attempt{Number: 1, Status: node.Status, DurationMS: node.DurationMS}}}
 	}
 	sort.SliceStable(n.attempts, func(i, j int) bool { return n.attempts[i].attempt.Number < n.attempts[j].attempt.Number })
 	last := n.attempts[len(n.attempts)-1]
@@ -171,7 +168,7 @@ func (n *nodeAcc) finish() Node {
 }
 
 // lastObservedStatus names the state of a node without a terminal event.
-func (n *nodeAcc) lastObservedStatus(status string) string {
+func (n *nodeAccumulator) lastObservedStatus(status string) string {
 	switch {
 	case status != "" && status != statusReady:
 		return status
@@ -183,7 +180,7 @@ func (n *nodeAcc) lastObservedStatus(status string) string {
 	return status
 }
 
-func (n *nodeAcc) attachNodeLevel(last *attemptAcc) {
+func (n *nodeAccumulator) attachNodeLevel(last *attemptAccumulator) {
 	last.attempt.Checks = append(last.attempt.Checks, n.nodeLevel.checks...)
 	if n.nodeLevel.decision != "" {
 		last.attempt.HumanDecision = n.nodeLevel.decision
@@ -193,7 +190,7 @@ func (n *nodeAcc) attachNodeLevel(last *attemptAcc) {
 	}
 }
 
-func (a *attemptAcc) resolve() Attempt {
+func (a *attemptAccumulator) resolve() Attempt {
 	out := a.attempt
 	if a.hasStart && a.hasEnd {
 		if ms := a.finished.Sub(a.started).Milliseconds(); ms >= 0 {
