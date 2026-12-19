@@ -41,9 +41,12 @@ func TestFakeCLIHelper(_ *testing.T) {
 	signal.Notify(make(chan os.Signal, 1), os.Interrupt)
 	switch mode {
 	case "leader-holds":
-		os.Exit(runFakeLeader(false))
+		if code := startGrandchild(); code != 0 {
+			os.Exit(code)
+		}
+		time.Sleep(time.Hour) // held until the tree is killed
 	case "leader-exits":
-		os.Exit(runFakeLeader(true))
+		os.Exit(startGrandchild()) // a successful leader with an inherited pipe
 	case "grandchild":
 		fmt.Printf("grandchild %d\n", os.Getpid())
 		fmt.Fprintln(os.Stderr, "ready")
@@ -52,9 +55,9 @@ func TestFakeCLIHelper(_ *testing.T) {
 	os.Exit(2)
 }
 
-// runFakeLeader starts a grandchild that inherits stdout, waits until it is
-// ready, then either exits (a successful leader with an inherited pipe) or holds.
-func runFakeLeader(exit bool) int {
+// startGrandchild starts a grandchild that inherits stdout and waits until it
+// is ready; it returns the fake CLI's exit code (0 when the grandchild runs).
+func startGrandchild() int {
 	child := exec.Command(os.Args[0], "-test.run=^TestFakeCLIHelper$")
 	child.Env = append(os.Environ(), fakeCLIEnv+"=grandchild")
 	child.Stdout = os.Stdout
@@ -65,10 +68,6 @@ func runFakeLeader(exit bool) int {
 	if _, err := bufio.NewReader(ready).ReadString('\n'); err != nil {
 		return 4
 	}
-	if exit {
-		return 0
-	}
-	time.Sleep(time.Hour) // held until the tree is killed
 	return 0
 }
 
