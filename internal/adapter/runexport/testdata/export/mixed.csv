@@ -1,0 +1,5 @@
+run_id,node_id,node_type,attempt,status,verdict,reason_code,duration_ms,human_decision,usage_input_tokens,usage_output_tokens,usage_cost
+11111111-1111-4111-8111-111111111111,loop,agent,1,rejected,red,tests failed,2000,,,,
+11111111-1111-4111-8111-111111111111,loop,agent,2,accepted,green,,2000,,,,
+11111111-1111-4111-8111-111111111111,g1,gate,1,succeeded,green,,1,,,,
+11111111-1111-4111-8111-111111111111,h,human,1,succeeded,,,2000,approved,,,

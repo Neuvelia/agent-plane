@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { startRun, validateGraph } from './api'
 import { getCapabilities } from './capabilities'
-import { openDocument, recentGraphs } from './editor/api'
+import { editDocument, openDocument, recentGraphs, saveDocument } from './editor/api'
 import { NewRunSession, type NewRunPorts } from './newRunSession'
 import type { ChosenGraph } from './types'
 
@@ -14,10 +14,13 @@ const bridgePorts = (): NewRunPorts => ({
   recentGraphs,
   closeGraph: (grant) => window.agentplane.closeGraph(grant),
   validate: validateGraph,
-  definition: async (grant) => {
+  document: async (grant) => {
     const r = await openDocument(grant)
-    return r.ok ? (r.doc.definition ?? null) : null
+    return r.ok ? { text: r.doc.text, hash: r.doc.hash, definition: r.doc.definition ?? null } : null
   },
+  repositories: async () => (await window.agentplane.repositories()).items,
+  edit: editDocument,
+  save: saveDocument,
   start: startRun,
   capabilities: getCapabilities,
 })
@@ -58,6 +61,9 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
     setValue: (name: string, value: string) => session.setValue(name, value),
     chooseFile: () => void session.chooseFile(),
     chooseRecent: (r: Parameters<NewRunSession['chooseRecent']>[0]) => void session.chooseRecent(r),
+    pickRepository: (node: string, root: string) => session.pickRepository(node, root),
+    cancelPending: () => session.cancelPending(),
+    savePending: () => void session.savePending(),
     run: () => void session.run(onStarted),
   }
 }

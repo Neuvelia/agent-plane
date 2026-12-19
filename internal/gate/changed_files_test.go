@@ -228,3 +228,30 @@ func TestChangedFilesLongPathKeepsWarnNonblocking(t *testing.T) {
 		}
 	}
 }
+
+func TestChangedFilesScopeLiteralOutsidePaths(t *testing.T) {
+	dir := gitScopeRepo(t)
+	b := captureScope(t, dir)
+	for _, p := range []string{"src/a.go", "src2/c.go", "z-untracked"} {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("edited"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		rules []string
+		want  []string
+	}{
+		{[]string{"src2/c.go"}, []string{"src/a.go", "z-untracked"}},
+		{[]string{"src/**"}, []string{"src2/c.go", "z-untracked"}},
+		{[]string{"."}, nil},
+	}
+	for _, c := range cases {
+		if got := pathsOf(checkScope(t, b, c.rules, "deny")); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("rules %v: outside %v, want %v", c.rules, got, c.want)
+		}
+	}
+}

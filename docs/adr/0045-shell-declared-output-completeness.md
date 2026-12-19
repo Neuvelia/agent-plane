@@ -4,7 +4,7 @@
 **Date:** 2026-11-27
 **Features:** F0.5 (#181); full log as an artifact stays F3.5
 **Amends:** ADR-0005 ("captured output is currently unbounded in memory")
-**See also:** [ADR-0074](0074-local-artifact-store-in-the-run-directory.md) (proposed) and `docs/features/F3.5-artifact-store-local.md`: the opt-in full Shell log as an artifact
+**See also:** [ADR-0074](0074-local-artifact-store-in-the-run-directory.md) (accepted) and `docs/features/F3.5-artifact-store-local.md`: the opt-in full Shell log as an artifact
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-0074 - Local artifact store in the run directory
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-12-17
 **Features:** F3.5 (#200); keeps the F0.5 deferral of ADR-0045 (full Shell log as an artifact)
 **Extends:** ADR-0011 (adds `artifact_recorded` to the facts outside the progress retention), ADR-0019 (local run store), ADR-0027 (durable run state and retention)
@@ -25,6 +25,8 @@ D3 = A (write the spec now), D4 (a write failure continues the node and is recor
 satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner on 2026-12-17.
 
 ## Decision
+
+The owner accepted this ADR on 2026-12-19.
 
 1. **Persistence model.** Artifacts live inside the run's directory in the run store:
    `<store>/<run_id>/artifacts/<sha256-hex>`. Directory 0700, files 0600. A file is

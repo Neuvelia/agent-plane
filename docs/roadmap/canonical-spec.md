@@ -25,7 +25,8 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--watch | --json] ...
-agentplane serve [--store-dir DIR] ...      # loopback API for the desktop
+agentplane serve [--store-dir DIR] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
+agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
 agentplane version
 ```

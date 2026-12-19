@@ -112,7 +112,7 @@ func TestCursorRemediesNameTheEntryPointFlags(t *testing.T) {
 	if got := installedAdapters().registeredRemedy("cursor-agent"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--cursor-agent-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := installedAdapters().serveRemedy("cursor-agent"); !strings.Contains(got, "agentplane run --adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("cursor-agent"); !strings.Contains(got, "started without --cursor-agent-bin; in the desktop") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }
