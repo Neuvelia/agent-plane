@@ -11,8 +11,8 @@ without importing another adapter (R2).
 
 | Concern | Start here |
 | --- | --- |
-| Child launch in an owned process tree, cancellation and failure classification on Darwin/Linux | `process_unix.go` |
-| Fail-closed behavior on other platforms | `process_other.go` |
+| Child launch in an owned process tree (process group on Darwin/Linux, Job Object on Windows), cancellation and failure classification | `process_owned.go` |
+| Fail-closed behavior on platforms other than Darwin, Linux and Windows | `process_other.go` |
 | `Spec`, `Stage`, classified `Error` | `run.go` |
 | `RunDiagnosed`: run and map a classified failure through the adapter's `fail` with its termination record (#273) | `diagnose.go` |
 | Private HOME/config directory (create 0700 outside the workspace, remove, `DirVars`) | `privatedir.go` |
