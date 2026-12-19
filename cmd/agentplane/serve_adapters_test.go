@@ -242,16 +242,23 @@ func TestServeRefusesASetButUnredactedEnvironmentRef(t *testing.T) {
 	}
 }
 
+// roadmap: F2.14-AC4
 func TestServeReportsTheEarliestFailingAgentCheck(t *testing.T) {
 	t.Setenv("AP_TEST_ORDER_KEY", "v")
 	graphPath, _ := claudeFixture(t)
 	workspace := claudeWorkspace(t, graphPath)
+	unredacted := claudeGraphFor(t, workspace, "      environment_refs: [AP_TEST_ORDER_KEY]\n")
 	// 4.1 before 4.3: unredacted name and unregistered adapter.
 	s := startServe(t)
 	s.register(t, workspace)
-	r, body := refusedStart(t, s, claudeGraphFor(t, workspace, "      environment_refs: [AP_TEST_ORDER_KEY]\n"), http.StatusUnprocessableEntity)
+	r, body := refusedStart(t, s, unredacted, http.StatusUnprocessableEntity)
 	if r.Error.Code != agentEnvironmentNotRedactedCode {
 		t.Fatalf("want 4.1 first: %s", body)
+	}
+	// 4.1 before 4.2: unredacted name and unregistered workspace.
+	r, body = refusedStart(t, startServe(t), unredacted, http.StatusUnprocessableEntity)
+	if r.Error.Code != agentEnvironmentNotRedactedCode {
+		t.Fatalf("want 4.1 before 4.2: %s", body)
 	}
 	// 4.2 before 4.3: unregistered workspace and unregistered adapter.
 	r, body = refusedStart(t, startServe(t), graphPath, http.StatusUnprocessableEntity)
