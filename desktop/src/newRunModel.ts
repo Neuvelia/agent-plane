@@ -205,9 +205,6 @@ export function agentRepoRows(def: Definition | null, repos: readonly Repository
     })
 }
 
-/** Only entries that are ready can be chosen (as the inspector does). */
-export const pickableRepositories = (repos: readonly RepositoryEntry[]): RepositoryEntry[] => repos.filter((r) => r.status === 'ready')
-
 /** A pending change: `nodes.<node>.config.workspace` from `from` to the canonical root `to`. */
 export interface PendingChange {
   node: string

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../src/i18n/context'
-import { agentRepoRows, pendingChanges, pendingOps, pickableRepositories } from '../src/newRunModel'
+import { agentRepoRows, pendingChanges, pendingOps } from '../src/newRunModel'
 import { NewRun } from '../src/NewRun'
 import type { Definition } from '../src/editor/types'
 import type { RepositoryEntry } from '../src/types'
@@ -236,7 +236,7 @@ describe('[F2.13-AC11] recovery', () => {
     expect(runDisabled()).toBe(false)
   })
 
-  it('the pending change stays visible, with Cancel, when the list cannot be read any more', async () => {
+  it('a failed re-read of the list keeps the last list; the pending change stays visible, with Cancel', async () => {
     const b = makeBridge(fileText('/work/repo'))
     await mount(b)
     await pick('fix', '/srv/beta')
@@ -247,6 +247,7 @@ describe('[F2.13-AC11] recovery', () => {
     await flush()
     expect(runDisabled()).toBe(true)
     expect(q('repo-pending')).not.toBeNull()
+    expect(q('repo-pick-fix')).not.toBeNull()
     await click('repo-cancel')
     expect(runDisabled()).toBe(false)
   })
@@ -274,6 +275,5 @@ describe('[F2.13-AC11] pure helpers', () => {
     const changes = pendingChanges(rows, { second: '/srv/beta', fix: '/srv/alpha', gone: '/srv/beta' })
     expect(changes).toEqual([{ node: 'second', from: '/work/x', to: '/srv/beta' }])
     expect(pendingOps(changes)).toEqual([{ op: 'set_config', node: 'second', path: ['workspace'], value: '/srv/beta' }])
-    expect(pickableRepositories(REPOS).map((r) => r.id)).toEqual(['a', 'b'])
   })
 })

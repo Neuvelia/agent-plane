@@ -63,7 +63,7 @@ export interface NewRunState {
   startError: ApiFailure | null
   busy: boolean
   capabilities: CapabilityResult | 'loading' | null
-  /** The listed repositories; null until read or when they could not be read (never shown as a match). */
+  /** The listed repositories; null until one read has succeeded (never shown as a match). */
   repositories: RepositoryEntry[] | null
   /** Repository roots picked per Agent node, not yet saved. The file and `def` are unchanged. */
   pending: Readonly<Record<string, string>>
@@ -82,6 +82,7 @@ export class NewRunSession {
   private disposed = false
   private started = false
   private document: { text: string; hash: string } | null = null
+  private repositoryRead = 0
 
   constructor(
     private readonly ports: NewRunPorts,
@@ -204,9 +205,13 @@ export class NewRunSession {
     }
   }
 
+  // As the inspector's picker: an answer overtaken by a later read is dropped, and a failed
+  // read keeps the last list that was read (null only until one has been read).
   private async refreshRepositories(): Promise<void> {
+    const read = ++this.repositoryRead
     const repositories = await this.ports.repositories().catch(() => null)
-    if (!this.disposed) this.set({ repositories })
+    if (this.disposed || read !== this.repositoryRead || repositories === null) return
+    this.set({ repositories })
   }
 
   private async refreshRecent(): Promise<void> {

@@ -1,7 +1,7 @@
-import type { MessageKey } from './i18n'
 import { agentRepoRows, pendingChanges, type AgentRepoRow, type PendingChange } from './newRunModel'
 import { useI18n } from './i18n/context'
 import { CheckRow } from './newRunCheckRow'
+import { STATUS_WORD } from './settings/repositories'
 import type { useNewRun } from './useNewRun'
 import type { RepositoryEntry } from './types'
 
@@ -10,18 +10,6 @@ import type { RepositoryEntry } from './types'
 // "Save to graph file". Picking changes nothing on disk and nothing in the open document.
 
 type Screen = ReturnType<typeof useNewRun>
-
-// The Settings words for a status, so both screens name it the same way.
-const STATUS_WORD: Record<RepositoryEntry['status'], MessageKey> = {
-  ready: 'settings.repositories.status.ready',
-  missing: 'settings.repositories.status.missing',
-  not_accessible: 'settings.repositories.status.not_accessible',
-  not_git_repository: 'settings.repositories.status.not_git_repository',
-  not_repository_root: 'settings.repositories.status.not_repository_root',
-  no_commit: 'settings.repositories.status.no_commit',
-  git_unavailable: 'settings.repositories.status.git_unavailable',
-  unknown: 'settings.repositories.status.unknown',
-}
 
 function Picker({ row, options, s }: { row: AgentRepoRow; options: RepositoryEntry[]; s: Screen }) {
   const { t } = useI18n()
@@ -91,17 +79,15 @@ function PendingBlock({ changes, s }: { changes: PendingChange[]; s: Screen }) {
 
 /** Rows for the preflight list: one per Agent node, then the pending change when there is one. */
 export function RepositoryRows({ s }: { s: Screen }) {
-  if (!s.def || s.validating) return null
-  const repos = s.repositories ?? []
+  // Until the list has been read once there is nothing to name or offer, and nothing can be picked.
+  if (!s.def || s.validating || s.repositories === null) return null
+  const repos = s.repositories
   const rows = agentRepoRows(s.def, repos)
   const changes = pendingChanges(rows, s.pending)
-  // Without the list there is nothing to name or offer, but a pending change is still shown: Run waits for it.
-  if (s.repositories === null) return changes.length > 0 ? <PendingBlock changes={changes} s={s} /> : null
-  const options = repos
   return (
     <>
       {rows.map((r) => (
-        <RepoRow key={r.node} row={r} options={options} s={s} />
+        <RepoRow key={r.node} row={r} options={repos} s={s} />
       ))}
       {changes.length > 0 && <PendingBlock changes={changes} s={s} />}
     </>

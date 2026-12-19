@@ -8,7 +8,7 @@ import type { Definition } from '../src/editor/types'
 import { preflightChecks, workspaceCountChecks } from '../src/newRunModel'
 import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
 import { attachSession } from '../src/useNewRun'
-import type { GraphGrantResult, ValidationResult } from '../src/types'
+import type { GraphGrantResult, RepositoryEntry, ValidationResult } from '../src/types'
 
 // F2.5e requirement 2 and the failure behavior: ordering and grant rules of New run,
 // over a hand-written fake of the bridge whose answers the test releases one by one.
@@ -50,7 +50,7 @@ class FakeBridge implements NewRunPorts {
   }
   validate = (grant: string) => this.validation(grant).promise
   document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue })
-  repositories = async () => []
+  repositories: NewRunPorts['repositories'] = async () => []
   edit: NewRunPorts['edit'] = async () => ({ ok: false as const, code: 'x', message: 'x' })
   save: NewRunPorts['save'] = async () => ({ kind: 'failed' as const, code: 'x', message: 'x' })
   start = async (grant: string, inputs: string[]) => {
@@ -370,5 +370,38 @@ describe('[F2.13-AC11] New run session: Run waits for a pending repository pick'
     expect(session.snapshot().pending).toEqual({})
     await session.run(() => undefined)
     expect(bridge.started).toHaveLength(1)
+  })
+})
+
+describe('[F2.13-AC7] New run session: reading the repository list', () => {
+  const entry = (id: string): RepositoryEntry => ({ id, label: id, status: 'ready', path: `/srv/${id}` })
+
+  it('an answer overtaken by a later read is dropped', async () => {
+    const bridge = new FakeBridge()
+    const answers = [deferred<RepositoryEntry[]>(), deferred<RepositoryEntry[]>()]
+    let reads = 0
+    bridge.repositories = () => answers[reads++]!.promise
+    const session = new NewRunSession(bridge)
+    session.start()
+    session.recheck()
+    answers[1]!.resolve([entry('new')])
+    await flush()
+    answers[0]!.resolve([entry('old')])
+    await flush()
+    expect(session.snapshot().repositories).toEqual([entry('new')])
+  })
+
+  it('a failed read keeps the last list that was read', async () => {
+    const bridge = new FakeBridge()
+    bridge.repositories = async () => [entry('alpha')]
+    const session = new NewRunSession(bridge)
+    session.start()
+    await flush()
+    bridge.repositories = async () => {
+      throw new Error('down')
+    }
+    session.recheck()
+    await flush()
+    expect(session.snapshot().repositories).toEqual([entry('alpha')])
   })
 })
