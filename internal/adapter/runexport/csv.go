@@ -9,11 +9,13 @@ import (
 
 // csvHeader returns the fixed column order of the CSV export. Columns are
 // append-only; any other change bumps SchemaVersion (ADR-0075 decision 5).
+// v1 has 12 columns and no currency: a cost's currency is read with the JSON
+// export (owner decision F3.7-Q2, ADR-0075 decision 3 amendment).
 func csvHeader() []string {
 	return []string{
 		"run_id", "node_id", "node_type", "attempt", "status", "verdict", "reason_code",
 		"duration_ms", "human_decision", "usage_input_tokens", "usage_output_tokens",
-		"usage_cost", "usage_currency",
+		"usage_cost",
 	}
 }
 
@@ -51,7 +53,7 @@ func csvRow(runID string, n Node, a Attempt) []string {
 	row := []string{
 		runID, n.NodeID, n.NodeType, strconv.Itoa(a.Number), a.Status, a.Verdict(),
 		reason, intCell(a.DurationMS), a.HumanDecision,
-		intCell(u.InputTokens), intCell(u.OutputTokens), strCell(u.ProviderCost), strCell(u.Currency),
+		intCell(u.InputTokens), intCell(u.OutputTokens), strCell(u.ProviderCost),
 	}
 	for i, cell := range row {
 		row[i] = guardFormula(cell)

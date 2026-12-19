@@ -88,7 +88,7 @@ func TestIndependentReaderReadsCSVGoldens(t *testing.T) {
 			t.Fatalf("%s: %d rows, %v", f, len(rows), err)
 		}
 		for i, r := range rows {
-			if len(r) != 13 {
+			if len(r) != 12 {
 				t.Fatalf("%s: row %d has %d fields", f, i, len(r))
 			}
 		}
