@@ -112,6 +112,12 @@ export function until(events: ApEvent[], pred: (e: ApEvent) => boolean): ApEvent
 
 export const waitingForHuman = until(demoApprove, (e) => e.type === 'approval_requested')
 export const agentDiffWaiting = until(agentDiffApproval, (e) => e.type === 'approval_requested')
+// Variants of the recorded diff run for Attempt Compare: attempt 1 not recorded, a capture diagnostic on attempt 2, a truncated and redacted file.
+const diffAttempt = (n: number) => agentDiffApproval.filter((e) => e.type === 'attempt_started')[n - 1]!.attempt_id
+const isDiff = (e: ApEvent, attemptId: string | undefined) => e.type === 'attempt_diff' && e.attempt_id === attemptId
+export const agentDiffFirstNotRecorded = agentDiffApproval.filter((e) => !isDiff(e, diffAttempt(1)))
+export const agentDiffIncomplete = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(2)) && !e.payload.path ? { ...e, payload: { ...e.payload, diagnostic_code: 'E_DIFF_TIMEOUT' } } : e))
+export const agentDiffTruncatedRedacted = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(1)) && e.payload.path === 'src/a.go' ? { ...e, payload: { ...e.payload, truncated: true, redacted: true } } : e))
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {

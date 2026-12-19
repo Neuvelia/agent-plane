@@ -100,12 +100,13 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
-		Start:              starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
 		DrainBound:         term.drainBound(),
 		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(bins, adapters, *concurrency).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
 		WorkspaceCount:     countWorkspace,
 	}
+	// Start is set after the literal because it captures server.RegisteredRepositories.
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters, registered: server.RegisteredRepositories})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -170,6 +171,9 @@ type serveRunOptions struct {
 	isolation    isolationFlags
 	// adapters supplies the Agent remedies; serve registers no adapter.
 	adapters adapterTable
+	// registered reads the sidecar's registered repository set (ADR-0063); nil
+	// means an empty set, so every Agent graph is refused.
+	registered registeredRoots
 }
 
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
@@ -200,6 +204,12 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		if valueValidation.HasErrors() || inputValidation.HasErrors() {
 			all := append(append([]graph.Diagnostic{}, valueValidation.Diagnostics...), inputValidation.Diagnostics...)
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: "graph inputs are invalid", Diagnostics: all}
+		}
+		// ADR-0060 decision 4: the Agent checks run here, before the store
+		// writer exists. 4.2 is implemented; 4.1 (ADR-0058 redaction), 4.3
+		// and 4.4 (adapter registration and Detect) join it in this seam.
+		if err := beginAgentStart(ctx, def, config.registered); err != nil {
+			return err
 		}
 		writer := runStore.NewWriter(graphBytes)
 		runCtx, stop := context.WithCancel(ctx)
