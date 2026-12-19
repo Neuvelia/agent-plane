@@ -16,13 +16,15 @@ const files = (dir: string): string[] =>
 describe('no graph rules in the renderer', () => {
   const sources = files(join(__dirname, '..', 'src')).map((p) => ({ p, text: readFileSync(p, 'utf8') }))
 
+  // Capture diagnostics (E_DIFF_*, ADR-0026 Q9) are not validator codes: only diffView.tsx may name them, to localize them.
+  const validatorCodes = (s: { p: string; text: string }) => (s.p.endsWith('diffView.tsx') ? s.text.replace(/E_DIFF_[A-Z_]+/g, '') : s.text)
   it('never names a validator diagnostic code', () => {
-    const hits = sources.filter((s) => !s.p.endsWith('hints.ts') && /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(s.text)).map((s) => s.p)
+    const hits = sources.filter((s) => !s.p.endsWith('hints.ts') && /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(validatorCodes(s))).map((s) => s.p)
     expect(hits).toEqual([])
   })
   // F2.3 requirement 7: the hint list derives from exactly two diagnostic codes, named in one file and nowhere else.
   it('names only the two hint codes, and only in hints.ts', () => {
-    const named = sources.filter((s) => /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(s.text.replace(/^\s*\/\/.*$/gm, ''))).map((s) => s.p.split(/[\\/]/).pop())
+    const named = sources.filter((s) => /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(validatorCodes(s).replace(/^\s*\/\/.*$/gm, ''))).map((s) => s.p.split(/[\\/]/).pop())
     expect(named).toEqual(['hints.ts'])
     const hints = sources.find((s) => s.p.endsWith('hints.ts'))!
     expect([...hints.text.matchAll(/'([EW]_[A-Z_]+)'/g)].map((m) => m[1]).sort()).toEqual(['E_REQUIRED_INPUT_UNBOUND', 'W_DECLARED_OUTPUT_UNUSED'])
