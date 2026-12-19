@@ -12,7 +12,7 @@ import type { OpenResponse } from './editor/types'
 import { NewRun } from './NewRun'
 import { allAvailable, linux, withMaxConcurrency } from './storybook/capabilityFixtures'
 import type { BridgeData } from './storybook/bridge'
-import type { WorkspaceState } from './types'
+import type { RepositoryEntry, WorkspaceState } from './types'
 
 // F2.5e: New run with preflight. Graph-document and validation answers are
 // recorded from the real engine (test/fixtures/graph-*.json); the capability
@@ -102,3 +102,32 @@ export const StartFails = story({ runs: [], graph: { opened: opened(demoOpen), r
 })
 /** Choosing a graph fails: said under the list, not as a refused start. */
 export const PickFails = story({ runs: [], graph: { openError: 'the file is not a regular file' } }, choose)
+
+// F2.13 slice D3: the Agent workspace against the repository list. The graph's workspace is /work/repo.
+const entryOf = (id: string, label: string, path: string): RepositoryEntry => ({ id, label, status: 'ready', path })
+const listed = [entryOf('r1', 'repo', '/work/repo'), entryOf('r2', 'docs', '/home/person/src/docs')]
+const unlisted = [entryOf('r2', 'docs', '/home/person/src/docs'), entryOf('r3', 'tools', '/home/person/src/tools')]
+const picked =
+  (save?: 'conflict'): S['play'] =>
+  async (ctx) => {
+    await choose(ctx)
+    type(ctx.canvasElement, '#142 Range parser drops an open upper bound')
+    await settle()
+    const sel = ctx.canvasElement.querySelector<HTMLSelectElement>('[data-testid="repo-pick-fix"]')
+    if (!sel) return
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(sel, '/home/person/src/docs')
+    sel.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+    if (!save) return
+    ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="repo-save"]')?.click()
+    await settle()
+  }
+const repoStory = (items: RepositoryEntry[], play: S['play'], save?: 'conflict') => story({ runs: [], graph: { opened: opened(fixIssueOpen), save, edit: () => ({ status: 200, body: fixIssueOpen }) }, validate: fixIssueValidate, capabilities: { report: allAvailable }, repositories: { items } }, play)
+/** The Agent workspace is a listed repository: its label is named. */
+export const WorkspaceInRepositoryList = repoStory(listed, chooseAndType('#142 Range parser drops an open upper bound'))
+/** The workspace is not listed: a neutral warning and the picker. */
+export const WorkspaceNotInRepositoryList = repoStory(unlisted, chooseAndType('#142 Range parser drops an open upper bound'))
+/** A repository picked: the pending one-line change with Save to graph file and Cancel; Run is disabled. */
+export const RepositoryChangePending = repoStory(unlisted, picked())
+/** Save finds the file changed on disk: reported in place, nothing written, the pick is kept. */
+export const RepositorySaveConflict = repoStory(unlisted, picked('conflict'), 'conflict')

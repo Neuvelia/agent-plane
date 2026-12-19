@@ -331,16 +331,17 @@ func TestServeRejectsInvalidIsolationFlags(t *testing.T) {
 	}
 }
 
-// serve takes the same options and no new endpoint. Its executor has no Agent
-// adapter yet (ADR-0019), so an isolated graph stops at the Agent preflight
-// before any Git or directory work; a graph without isolation runs unchanged.
+// serve takes the same options and no new endpoint. Started without an Agent
+// adapter, it refuses an isolated graph at the start check of ADR-0060
+// decision 4.3, before any Git or directory work; a graph without isolation
+// runs unchanged.
 func TestServeAcceptsIsolationOptionsAndDoesNoWorkForOtherGraphs(t *testing.T) {
 	f := newIsolationFixture(t, false)
 	s := startServe(t, "--worktree-root", f.root, "--retain-worktrees", "always")
 	s.register(t, f.source) // an Agent workspace must be registered first (ADR-0060 decision 4.2)
 
 	code, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(f.graphPath)+`,"inputs":[]}`)
-	if code != http.StatusUnprocessableEntity || !strings.Contains(body, "E_LOOP_PREFLIGHT") {
+	if code != http.StatusUnprocessableEntity || !strings.Contains(body, adapterNotRegisteredCode) {
 		t.Fatalf("isolated graph through serve: %d %s", code, body)
 	}
 

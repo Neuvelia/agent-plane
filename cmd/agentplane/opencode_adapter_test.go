@@ -121,7 +121,7 @@ func TestOpenCodeRemediesNameTheEntryPointFlags(t *testing.T) {
 	if got := installedAdapters().registeredRemedy("opencode"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--opencode-bin") {
 		t.Fatalf("registered remedy = %q", got)
 	}
-	if got := installedAdapters().serveRemedy("opencode"); !strings.Contains(got, "agentplane run --adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL") {
+	if got := installedAdapters().serveRemedy("opencode"); !strings.Contains(got, "started without --opencode-bin; in the desktop, choose the OpenCode CLI in Settings, Agents") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 	if got := installedAdapters().cliRemedy("gemini"); strings.Contains(got, "model") {
@@ -137,8 +137,8 @@ func TestServeRejectsARelativeOpenCodeBinBeforeAnnouncing(t *testing.T) {
 	}
 }
 
-// serve has no --opencode-model: it runs no Agent adapter.
-func TestServeHasNoOpenCodeModelFlag(t *testing.T) {
+// --opencode-model needs --opencode-bin: a model without its binary is a usage error.
+func TestServeOpenCodeModelWithoutBinIsAUsageError(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := runCommand(context.Background(), []string{"serve", "--store-dir", t.TempDir(), "--opencode-model", "a/b"}, &out, &errOut)
 	if code != exitUsage || out.Len() != 0 {

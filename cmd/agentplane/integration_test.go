@@ -497,10 +497,8 @@ outputs:
 	}
 }
 
+// roadmap: F3.4a-AC3
 func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("interrupt test uses Unix process signals")
-	}
 	binary := filepath.Join(t.TempDir(), "agentplane"+executableSuffix())
 	build := exec.Command("go", "build", "-o", binary, ".")
 	if output, err := build.CombinedOutput(); err != nil {
@@ -516,6 +514,7 @@ func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	prepareInterruptible(t, command)
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -555,18 +554,17 @@ func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("child %d was not alive before interrupt: %v", childPID, err)
 	}
+	t.Cleanup(func() { _ = child.Release() })
 	childGone := false
 	defer func() {
 		if !childGone {
 			_ = child.Kill()
 		}
 	}()
-	if err := child.Signal(syscall.Signal(0)); err != nil {
-		t.Fatalf("child %d was not alive before interrupt: %v", childPID, err)
+	if !processAlive(child) {
+		t.Fatalf("child %d was not alive before interrupt", childPID)
 	}
-	if err := command.Process.Signal(os.Interrupt); err != nil {
-		t.Fatal(err)
-	}
+	interruptProcess(t, command)
 	err = command.Wait()
 	<-scanned
 	exit, ok := err.(*exec.ExitError)
@@ -576,7 +574,7 @@ func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 	if !strings.Contains(stderr.String(), "Run cancelled") {
 		t.Fatalf("interrupt did not render terminal event: %q", stderr.String())
 	}
-	if err := child.Signal(syscall.Signal(0)); err == nil {
+	if processAlive(child) {
 		t.Fatalf("child %d is still alive after CLI interrupt", childPID)
 	}
 	childGone = true
@@ -584,7 +582,7 @@ func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 
 func TestBuiltBinarySIGTERMCancelsRun(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("SIGTERM test uses Unix process signals")
+		t.Skip("SIGTERM cannot be sent to a process on Windows; Go raises it only for console close, logoff and shutdown (F3.4a)")
 	}
 	binary := filepath.Join(t.TempDir(), "agentplane"+executableSuffix())
 	build := exec.Command("go", "build", "-o", binary, ".")
