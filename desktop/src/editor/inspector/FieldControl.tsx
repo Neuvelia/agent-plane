@@ -6,6 +6,7 @@ import type { FieldDescriptor, JsonValue, PortDef, Rule } from '../types'
 import { fieldText } from './fieldText'
 import { keyTaken, parseInteger, parseLoose } from './model'
 import { TextCommit } from './TextCommit'
+import { WorkspacePicker } from './WorkspacePicker'
 
 // One descriptor, one native control (F2.2 requirement 7). The control shows the
 // file's value and commits what the person typed, unchanged: whether it is valid
@@ -24,6 +25,8 @@ export interface FieldProps {
   /** The value does not fit this control; it is shown and edited under Advanced. */
   shape?: boolean
   readOnly: boolean
+  /** The node's type; the repository list is offered on the Agent workspace only. */
+  nodeType?: string
   /** May return the edit's promise: false (refused) puts the file's value back into a text control. */
   onCommit: (value: JsonValue | undefined) => unknown
 }
@@ -60,6 +63,8 @@ export function FieldControl(p: FieldProps) {
   else if (f.locked) control = <Locked {...p} id={id} describedBy={describedBy} />
   else control = <Control {...p} common={common} label={text.label} setLocal={setLocal} />
 
+  const repoChoice = p.nodeType === 'agent' && f.key === 'workspace' && f.format === 'absolute_path' && !f.locked && !p.shape && !p.readOnly
+
   return (
     <div className="ins-field" data-testid={`field-${f.id}`} data-field-key={f.key}>
       <div className="row between">
@@ -80,6 +85,7 @@ export function FieldControl(p: FieldProps) {
         )}
       </div>
       {control}
+      {repoChoice && <WorkspacePicker value={p.value} id={`${uid}-repo`} onChoose={(path) => p.onCommit(path)} />}
       {(text.help || f.requires || f.excludes) && (
         <p className="ins-help mu" id={helpId}>
           {text.help}
