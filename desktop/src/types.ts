@@ -1,9 +1,10 @@
-// Wire shapes of the AgentPlane event stream (event schema 11; schemas 1-10 are
+// Wire shapes of the AgentPlane event stream (event schema 15; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
-// value_recorded events (ADR-0023) and schema 11 workspace isolation facts
-// (ADR-0024); the run views display neither.
+// value_recorded events (ADR-0023), schema 11 workspace isolation facts
+// (ADR-0024) and schema 12 opt-in attempt_diff events (ADR-0026), which the
+// human gate panel shows for the attempt being approved (F2.10).
 export interface ApEvent {
   event_schema_version: number
   type: string
@@ -72,6 +73,16 @@ export interface PendingApproval {
   context: { name: string; value: string; truncated?: boolean }[]
 }
 
+/** `node_info[id].workspace_state` of a granted validate (ADR-0073): counted, or unknown (never 0). No path or Git text. */
+export type WorkspaceState = { status: 'counted'; modified: number; untracked: number } | { status: 'unknown'; reason: string }
+
+/** The engine's answer to validating a granted graph; `node_info` is present only for Agent nodes sharing a working tree. */
+export interface ValidationResult {
+  status: string
+  diagnostics: Diagnostic[]
+  node_info?: Record<string, { workspace_state?: WorkspaceState; [other: string]: unknown }>
+}
+
 export interface Diagnostic {
   severity: string
   code: string
@@ -105,18 +116,51 @@ export interface RecentGraph {
 }
 
 /**
- * "Record run values" (ADR-0023). `enabled` and `redactEnv` are the saved
- * preference; `active` and `missing` describe the running engine, which keeps
- * its flags until the app restarts. Environment values are never exposed.
+ * "Record run values" (ADR-0023) and "Record file diffs" (ADR-0026). `enabled`,
+ * `diffs` and `redactEnv` are the saved preference; `active`, `diffsActive` and
+ * `missing` describe the running engine, which keeps its flags until the app
+ * restarts. Environment values are never exposed.
  */
 export interface RecordingSettings {
   enabled: boolean
   redactEnv: string[]
+  diffs: boolean
   active: boolean
+  diffsActive: boolean
   missing: string[]
 }
 
+/** What the renderer saves; the main process validates it. */
+export interface RecordingPreference {
+  enabled: boolean
+  redactEnv: string[]
+  diffs: boolean
+}
+
 export type RecordingSaveResult = { ok: true; settings: RecordingSettings } | { ok: false; code: 'invalid' | 'save_failed'; name?: string }
+
+/** Repository list (F2.13, ADR-0063). `unknown`: the engine has not answered; never shown as ready. */
+export type RepositoryStatus = 'ready' | 'missing' | 'not_accessible' | 'not_git_repository' | 'not_repository_root' | 'no_commit' | 'git_unavailable' | 'unknown'
+
+export interface RepositoryEntry {
+  id: string
+  label: string
+  status: RepositoryStatus
+  /** The canonical root, display text only: no bridge method takes a path. */
+  path: string
+}
+
+export interface RepositoryList {
+  items: RepositoryEntry[]
+  /** `reset`: the stored file was unreadable or corrupt and loaded as empty; cleared by the next successful write. */
+  notice: 'reset' | null
+}
+
+export type RepositoryAddResult =
+  | { ok: true; entry: RepositoryEntry }
+  | { ok: false; reason: 'cancelled' | 'unknown' | 'too_many' | 'not_saved' | Exclude<RepositoryStatus, 'ready' | 'unknown'> }
+
+export type RepositoryRemoveResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_saved' }
 
 declare global {
   interface Window {
@@ -131,8 +175,12 @@ declare global {
       openRecentGraph: (id: string) => Promise<GraphGrantResult>
       touchRecent: (grant: string) => Promise<boolean>
       closeGraph: (grant: string) => Promise<boolean>
+      repositories: () => Promise<RepositoryList>
+      addRepository: () => Promise<RepositoryAddResult>
+      removeRepository: (id: string) => Promise<RepositoryRemoveResult>
+      recheckRepositories: () => Promise<RepositoryList>
       recordingSettings: () => Promise<RecordingSettings>
-      setRecordingSettings: (settings: { enabled: boolean; redactEnv: string[] }) => Promise<RecordingSaveResult>
+      setRecordingSettings: (settings: RecordingPreference) => Promise<RecordingSaveResult>
     }
   }
 }

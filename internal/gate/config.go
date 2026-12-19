@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"agentplane/internal/domain/graph"
+	scoperules "agentplane/internal/domain/scope"
 	"agentplane/internal/fields"
 )
 
@@ -132,7 +133,7 @@ func parse(n graph.NodeDefinition) (config, error) {
 		if _, ok := n.Config["allowed_paths"]; !ok || c.Allowed == nil {
 			return c, fmt.Errorf("changed_files_scope allowed_paths must be a list")
 		}
-		c.Allowed, err = normalizeScopeRules(c.Allowed)
+		c.Allowed, err = scoperules.Normalize(c.Allowed)
 		if err != nil {
 			return c, err
 		}

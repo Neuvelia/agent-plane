@@ -12,6 +12,7 @@ document or event contract.
 | Live event replay and pending human decisions | `hub.go` |
 | Graph grants, open/edit/stat/save and file checks | `docs.go` |
 | Graph document response types | `docs_dto.go` |
+| Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/agentplane/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
 | CLI composition of store, validators and executors | `cmd/agentplane/serve.go` |
@@ -45,6 +46,15 @@ document or event contract.
   are fixed per server by `serve --record-values` and `--redact-env`; the
   `serve` starter refuses a graph that holds a configured secret before a run
   exists. Run summaries carry `graph_version` from the store.
+- `POST /runs` start latch (`startGate`, `BeginRun`; ADR-0060 decision 4): a
+  client that disconnects before its run began cancels the start context, and
+  the `StartFunc` then creates no run, for every graph (Shell-only included),
+  not only for one refused by the Agent checks. A `StartFunc` calls
+  `BeginRun` right before it creates the store writer; once it has, the run
+  outlives the request and only shutdown stops it. A
+  refused start's body is the error envelope with an optional reason `code`
+  (`workspace_not_registered`) and a top-level `nodes` list of node ids, never
+  paths; `nodes` is omitted from every other refusal.
 - `GET /runs/{id}` returns `graph_summary` (`graph_summary.go`), derived on read
   from the run's stored graph snapshot: nodes with declared `inputs`/`outputs`
   (name, type, required; sorted by name), node-level `edges`, and port-level
@@ -56,6 +66,16 @@ document or event contract.
   `internal/adapter/yamlgraph/edit/secrets.go`). `PUT /graphs/save` still writes
   any text (ADR-0021), so declarations stay editable as text; do not add a
   route that creates or edits secrets or returns their values.
+- No route takes a command. Every new route must be added to `routeInventory`
+  in `route_inventory_test.go` and its body must not carry a command, argv,
+  script or environment; list a new body type in `requestBodyTypes` there.
+  Commands enter only through graph files on disk (ADR-0019, ADR-0021).
+  Graph text (`PUT /graphs/save`) and edit operations (`POST /graphs/edit`) are
+  the ADR-0020/0021 document contract, not command fields; an open-typed body
+  field needs an entry in `openFields` with a reason. Query, form, header and
+  path-value keys read with a string literal must not be command-like either
+  (`TestNoRouteReadsACommandOutsideTheBody`); only `internal/api` is scanned,
+  as it is the only package that registers routes.
 - Human decisions are scoped to both run ID and node-run ID. The first
   accepted decision wins; a repeat for that run returns 409 with the original
   decision, while a different run gets 404. Cancellation must not discard a
@@ -77,6 +97,11 @@ document or event contract.
   in-memory edit hash as the file's save precondition. Document validation
   composes graph rules with executor configuration checks when supplied;
   `graph.Validate` alone does not cover those configurations.
+- `workspace_state` (ADR-0073) is attached to `node_info` only for a validation by `grant`, only for Agent
+  nodes that share their working tree, and never from a path or text the request supplies. It is counts
+  only, with a closed set of `reason` codes when unknown (never 0, never a path, never Git text), and an
+  unreadable workspace is `unknown`, not an HTTP error. `Server.WorkspaceCount` is the seam; this package
+  never starts Git. Keep the step bounded and de-duplicated per workspace.
 - `Server.NodeTypes` is a composition seam like `ValidateDefinition`: this
   package never imports executors or decides which Gate kinds a type offers.
   The inspector DTOs copy descriptors field by field; keep them separate from
@@ -99,13 +124,19 @@ authentication mechanism.
   `unsupported_schema`): `runstate_test.go`. The hub overlay only ever upgrades
   a store status to `running`; keep it that way.
 - Grants, edit/save conflicts, path safety, limits and DTOs: `docs_test.go`.
+- Workspace counts in a granted validate: `workspace_state_test.go`; real repositories:
+  `internal/gitstate/count_test.go`.
 - Inspector descriptors, Advanced entries and independence: `docs_inspector_test.go`;
   the real catalogue: `cmd/agentplane/catalogue_test.go`.
 - CLI composition: `cmd/agentplane/serve_test.go`; CLI/API diagnostic parity:
   `cmd/agentplane/validation_test.go`.
 - Capability routes, single flight and body rules: `capabilities_test.go`;
   detection itself: `internal/capability/capability_test.go`.
+  `engine.max_concurrency` (`{default, limit}`, both the `serve --max-concurrency`
+  value, absent rather than zero without one) is additive within report
+  version 1 (ADR-0064).
 - Renderer route exposure: `desktop/test/allowlist.test.ts`.
+- Repository grant routes (`POST /repositories/grants`, `DELETE /repositories/grants/{grant}`, ADR-0063) are main-only, hold an in-memory set of at most 50 canonical roots and never put a path in a refusal, log or event: `repositories_test.go`.
 
 SSE uses Electron main's separate `ap:subscribe` bridge in
 `desktop/electron/main.cjs`, not the generic request allowlist.

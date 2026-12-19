@@ -25,7 +25,8 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--watch | --json] ...
-agentplane serve [--store-dir DIR] ...      # loopback API for the desktop
+agentplane serve [--store-dir DIR] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
+agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
 agentplane version
 ```
@@ -81,7 +82,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **16**, ADR-0040), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **18**, ADR-0074), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -111,6 +112,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
 | `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (defined, not yet emitted) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
+| `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -125,8 +127,19 @@ Pointer whose member a node input received through a selecting binding. Such an
 event names the consumer node run, no attempt, and the consumer's input as
 `port`. A reader rejects it below schema 16.
 
-The architecture plan's `ArtifactCreated` has no canonical event yet. It
-arrives with F3.5 (artifact store).
+Schema 17 widens `executor_abandoned.reason` to every cancel reason
+(ADR-0061); readers reject the new reasons (`interrupt`, `user_cancel`,
+`sibling_failed`) below 17.
+
+Schema 18 (ADR-0074, F3.5) adds `artifact_recorded`: metadata of one stored
+run artifact (artifact id `sha256-<hex>`, `type`, `media_type`, `size_bytes`,
+`sha256`, `stream`, `truncated`, `omitted_bytes`, `redactions_applied` and an
+optional `failure` code `write_failed`), never content. The producer is the
+event envelope (`node_id`, `node_run_id`, `attempt_id`). The type exists and is
+validated from schema 18; nothing emits it until the Shell producer (F3.5 T3).
+A reader rejects it below schema 18, and a build older than 18 reports a newer
+run as unsupported. It is the canonical counterpart of the architecture plan's
+`ArtifactCreated`.
 
 ## 4. Graph format (ADR-0033)
 
@@ -240,8 +253,9 @@ Unknown usage is `nil`, never `0`.
   touches only the red unit. Dynamic fan-out is the future entry `FX.1`.
 - **Test commands as checks** are a gap to close: feature `F1.4b`, issue #183.
   Gates stay read-only (ADR-0012) until F1.4b amends that.
-- **Blast radius:** the consequence model (L1–L3) belongs to F3.9. The F2.10
-  panel context waits for it (#187).
+- **Blast radius:** the consequence model (L1–L3) belongs to the derived entry
+  F3.9d under F3.9 (ADR-0071); it needs its own spec and ADR. The F2.10 panel
+  shows checks, changed files and the recorded attempt diff without it.
 
 ## 7. Storage, stack and layout (ADR-0027, ADR-0035)
 
@@ -276,7 +290,7 @@ These come from roadmap §2 and AGENTS.md and are checked at every re-audit:
 4. **Retry the smallest unit:** accepted siblings are never rerun.
 5. **Evidence before confidence:** a gate uses tests, exit codes or scope, not
    model judgment.
-6. **Human gate by blast radius:** the model belongs to F3.9.
+6. **Human gate by blast radius:** the model belongs to F3.9d (ADR-0071).
 7. **Trace is the product:** every state transition emits an event, and every
    red verdict has a reason and evidence.
 8. **The cloud runs no arbitrary command:** no endpoint executes arbitrary

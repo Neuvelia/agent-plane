@@ -184,7 +184,15 @@ Rejected: a stale "available" after the binary changed. The cost is bounded and 
 Graph schema, event schema and store format are unchanged; a served Agent run emits the same event types as a CLI run.
 `serve` gains `--opencode-model`; `--<id>-bin` keeps its syntax and gains execution. A sidecar started without
 any `--<id>-bin` behaves as today, except for the remedy text. `POST /runs` gains 422 refusals for the checks of
-decision 4. The canonical spec's `serve` usage line and ADR-0025's flag description are updated by the implementing
+decision 4.
+
+Implementation note (F2.14, #303): the "request cancelled during these checks creates no run" rule of decision 4 is
+implemented as a once-only latch in `internal/api` (`BeginRun`), which the `serve` starter takes right before it
+creates the store writer. It therefore applies to every `POST /runs`, Shell-only graphs included: a client that
+disconnects before its run began creates no run, where earlier the start went ahead without it. A run that began
+is not cancelled by its request leaving. The API contract is recorded in `internal/api/AGENTS.md`.
+
+The canonical spec's `serve` usage line and ADR-0025's flag description are updated by the implementing
 PR. ADR-0019, ADR-0025 and ADR-0058 carry an "Amended by ADR-0060" note.
 
 ## Validation

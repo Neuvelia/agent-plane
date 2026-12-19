@@ -366,8 +366,14 @@ instead of failing on an unknown field.
   - Collection is best effort and bounded at 2 seconds before `run_started`.
 - **Gate check kind `test_command` (F1.4b, ADR-0042).** Valid only in a loop.
   Graph validation and the Gate executor both refuse it standalone.
-- **`executor_abandoned` (F3.4).** Emitted when an executor ignored a timeout
-  past the abandon bound. It precedes the node's terminal event.
+- **`executor_abandoned` (F3.4).** Emitted when an executor ignored a typed
+  cancellation past the abandon bound. It precedes the node's terminal event.
+  Schema 17 (ADR-0061) allows every cancel reason; schema 15 allowed only the
+  two timeouts, and readers reject the new reasons below 17.
+- **`artifact_recorded` (F3.5, schema 18, ADR-0074).** Metadata of one stored
+  run artifact (id, type, media type, size, hash, stream, truncation,
+  redaction flag, optional `write_failed`), never content. Readers reject it
+  below 18; nothing emits it before the Shell producer lands (T3).
 
 ## Selected values (schema 16)
 

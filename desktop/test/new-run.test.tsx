@@ -5,11 +5,12 @@ import configErrorValidate from './fixtures/graph-validate-config-error.json'
 import fixIssueOpen from './fixtures/graph-open-fix-issue.json'
 import fixIssueValidate from './fixtures/graph-validate-fix-issue.json'
 import demoOpen from './fixtures/graph-open-demo.json'
-import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
+import { engineMaxConcurrency, type CapabilityReport, type CapabilityResult } from '../src/capabilities'
 import type { Definition } from '../src/editor/types'
 import { I18nProvider } from '../src/i18n/context'
 import { agentWorkspace, graphShape, headline, inputFields, inputLines, preflightChecks, tally, type PreflightFacts } from '../src/newRunModel'
-import { NewRun } from '../src/NewRun'
+import { NewRun, OptionsGroup } from '../src/NewRun'
+import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
 import { preflightState } from '../src/preflight'
 
 const render = (initialGraph?: { grant: string; label: string }) =>
@@ -142,5 +143,116 @@ describe('preflight rows after the second review', () => {
   it('counts missing required inputs in the title', () => {
     const def: Definition = { ...fixIssue, inputs: { issue: { type: 'string', required: true }, repo: { type: 'string', required: true } } }
     expect(preflightChecks(facts({ def, values: {} })).find((c) => c.id === 'inputs')).toMatchObject({ title: 'newrun.check.inputs.missing', titleParams: { count: 2 } })
+  })
+})
+
+describe('Max concurrency stepper shows the engine value, read only [#209] [F2.5e-AC3]', () => {
+  const report = (m: unknown): CapabilityResult => ({ kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
+  const options = (caps: CapabilityResult | 'loading' | null) =>
+    renderToStaticMarkup(
+      <I18nProvider locale="en">
+        <OptionsGroup def={null} capabilities={caps} />
+      </I18nProvider>,
+    )
+  const stepper = (out: string) => /id="nr-conc"[\s\S]*?role="group"([\s\S]*?)data-testid="nr-conc-value"[^>]*>([^<]*)<[\s\S]*?<button[^>]*disabled=""/.exec(out)
+  const valueTag = (out: string) => /<span[^>]*data-testid="nr-conc-value"[^>]*>/.exec(out)?.[0] ?? ''
+  const value = (out: string) => stepper(out)?.[2]
+
+  it('shows the engine default and keeps both buttons disabled', () => {
+    const out = options(report({ default: 4, limit: 8 }))
+    expect(value(out)).toBe('4')
+    expect(valueTag(out)).toContain('nr-conc-value')
+    expect(valueTag(out)).not.toContain('aria-hidden')
+    expect(out).toContain('Engine setting')
+    expect(out).toContain('set when the engine starts')
+    const group = /role="group" aria-labelledby="nr-conc">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? ''
+    expect(group.match(/<button/g)).toHaveLength(2)
+    expect(group.match(/<button[^>]*disabled=""/g)).toHaveLength(2)
+  })
+
+  it('shows a dash when the report is missing, loading, failed or has no field', () => {
+    const unknown = [null, 'loading', { kind: 'failed', status: 500 }, { kind: 'unreachable' }, { kind: 'ok', report: linux }] as const
+    for (const caps of unknown) {
+      const out = options(caps as never)
+      expect(value(out), JSON.stringify(caps)).toBe('—')
+      expect(valueTag(out), JSON.stringify(caps)).toContain('aria-hidden="true"')
+    }
+  })
+
+  it('shows a dash for values that are not positive integers, without throwing', () => {
+    const invalid = [{ default: 0, limit: 4 }, { default: -1, limit: 4 }, { default: '4', limit: 4 }, { default: 1.5, limit: 4 }, { default: 4, limit: 0 }, { default: 5, limit: 4 }, { default: 4 }, 4, null, 'x', []]
+    for (const m of invalid) {
+      const out = options(report(m))
+      expect(value(out), JSON.stringify(m)).toBe('—')
+      expect(valueTag(out), JSON.stringify(m)).toContain('aria-hidden="true"')
+    }
+  })
+
+  it('engineMaxConcurrency accepts only two positive integers', () => {
+    expect(engineMaxConcurrency(linux)).toBeNull()
+    expect(engineMaxConcurrency(null)).toBeNull()
+    expect(engineMaxConcurrency((report({ default: 2, limit: 6 }) as { report: CapabilityReport }).report)).toEqual({ default: 2, limit: 6 })
+    expect(engineMaxConcurrency((report({ default: Number.NaN, limit: 6 }) as { report: CapabilityReport }).report)).toBeNull()
+  })
+})
+
+// The screen reads the capability report on start, so the stepper does not wait for an Agent graph.
+describe('New run shows the engine max concurrency with no graph or a Shell-only graph [#209] [F2.5e-AC3]', () => {
+  const known: CapabilityResult = { kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: { default: 3, limit: 6 } } } }
+  const flush = () => new Promise<void>((r) => setTimeout(r, 0))
+  const session = (def: Definition) => {
+    const reads = { capabilities: 0 }
+    const ports: NewRunPorts = {
+      openGraph: async () => ({ ok: true, grant: 'G', label: 'g.yaml', exists: true }),
+      openRecentGraph: async () => ({ canceled: true }),
+      recentGraphs: async () => [],
+      closeGraph: async () => true,
+      validate: async () => ({ status: 'valid', diagnostics: [] }),
+      document: async () => ({ text: 'x', hash: 'h0', definition: def }),
+      repositories: async () => [],
+      edit: async () => ({ ok: false, code: 'x', message: 'x' }),
+      save: async () => ({ kind: 'failed', code: 'x', message: 'x' }),
+      start: async () => ({ runId: 'run-1' }),
+      capabilities: async () => {
+        reads.capabilities += 1
+        return known
+      },
+    }
+    return { s: new NewRunSession(ports), reads }
+  }
+  const shown = (s: NewRunSession) => {
+    const out = renderToStaticMarkup(
+      <I18nProvider locale="en">
+        <OptionsGroup def={s.snapshot().def} capabilities={s.snapshot().capabilities} />
+      </I18nProvider>,
+    )
+    return /data-testid="nr-conc-value"[^>]*>([^<]*)</.exec(out)?.[1]
+  }
+
+  it('shows the engine default before any graph is chosen', async () => {
+    const { s, reads } = session(demo)
+    s.start()
+    await flush()
+    expect(shown(s)).toBe('3')
+    expect(reads.capabilities).toBe(1)
+  })
+
+  it('shows the engine default for a Shell-only graph', async () => {
+    const { s } = session(demo)
+    expect(agentWorkspace(demo).agents).toBe(0)
+    s.start()
+    await s.chooseFile()
+    await flush()
+    expect(s.snapshot().def).toBe(demo)
+    expect(shown(s)).toBe('3')
+  })
+
+  it('reads the report once, even when an Agent graph is chosen after start', async () => {
+    const { s, reads } = session(fixIssue)
+    s.start()
+    await s.chooseFile()
+    await flush()
+    expect(shown(s)).toBe('3')
+    expect(reads.capabilities).toBe(1)
   })
 })

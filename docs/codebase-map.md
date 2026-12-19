@@ -12,6 +12,7 @@ durable contract.
 | `internal/domain/graph` | Graph definition types, semantic validation, bindings, value types and graph versioning | `definition.go`, `validation.go`, `bindings.go` |
 | `internal/domain/events` | Typed event payloads, schema compatibility, ordering and delivery | `event.go`, `delivery.go` |
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
+| `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
 | `internal/adapter/envsecrets` | The `env` secret provider: reads the runner environment behind `runtime.SecretResolver`; imported only by `cmd/agentplane` (F3.8) | `provider.go` |
 | `internal/adapter/secretscan` | File-only scan of named workspace files for granted secret values (F3.8 requirement 13): never follows symlinks, bounded, reports paths and secret names only; unix only; imported only by `cmd/agentplane`, which joins it with `internal/gitstate` in `secretscan.go` (C4.7b) | `scan_unix.go`, `confine_unix.go` |
@@ -31,11 +32,11 @@ durable contract.
 | `internal/agent/grok` | Installed Grok Build CLI (`grok -p`, `stream-json`, `--json-schema`) process, argv/env, workspace and ancestor configuration check, tool allowlist check, Git evidence and progress translation; file tools only, no shell in v1 (ADR-0055) | `adapter.go` |
 | `internal/agent/copilot` | Installed GitHub Copilot CLI (`copilot -p`, `--output-format json`) process, argv allow/deny flags with the built-in GitHub MCP server off, workspace and ancestor configuration check, tool-kind allowlist, Git evidence and progress translation; file tools only, no shell in v1 (ADR-0056) | `adapter.go` |
 | `internal/agent/opencode` | Installed OpenCode (`opencode run --format json --model PROVIDER/MODEL`) process, argv/env, private `OPENCODE_CONFIG` file, workspace and ancestor configuration check, tool allowlist, Git evidence, step-based result and progress translation; file tools only, no Shell in v1 (ADR-0057) | `adapter.go` |
-| `internal/agent/cliproc` | Shared CLI process launch and failure mapping (`RunDiagnosed`), private HOME/config directory, bounded capture buffer, strict JSON check, the Git evidence port (`Workspaces`, `GitEvidence`, `WorkspaceRelative`), Git guard handling, capability detection (`Detector`), the stdin prompt layout (`BuildPrompt`), the `{summary, artifacts}` result contract (`ResultContract`) and the termination-record copy (`WithTermination`) used by the CLI adapters; each adapter keeps only the port aliases and `evidence()`, binding its error prefix, in `git.go`, its detection data (version regex, required flags, help argv, messages) in `detect.go`, and its prompt trailer and result messages in `prompt.go`/`result.go` (#273) | `run.go`, `process_unix.go`, `diagnose.go`, `privatedir.go`, `buffer.go`, `json.go`, `evidence.go`, `guard.go`, `detect.go`, `prompt.go`, `result.go`, `termination.go` |
+| `internal/agent/cliproc` | Shared CLI process launch and failure mapping (`RunDiagnosed`), private HOME/config directory, bounded capture buffer, strict JSON check, the Git evidence port (`Workspaces`, `GitEvidence`, `WorkspaceRelative`), Git guard handling, capability detection (`Detector`), the stdin prompt layout (`BuildPrompt`), the `{summary, artifacts}` result contract (`ResultContract`) and the termination-record copy (`WithTermination`) used by the CLI adapters; each adapter keeps only the port aliases and `evidence()`, binding its error prefix, in `git.go`, its detection data (version regex, required flags, help argv, messages) in `detect.go`, and its prompt trailer and result messages in `prompt.go`/`result.go` (#273) | `run.go`, `process_owned.go`, `diagnose.go`, `privatedir.go`, `buffer.go`, `json.go`, `evidence.go`, `guard.go`, `detect.go`, `prompt.go`, `result.go`, `termination.go` |
 | `internal/shell` | Shell node process execution and configuration; `Request`/`Run` carry the granted `secret_env` values and require a grant for every configured variable (F3.8) | `executor.go`, `request.go`, `secret_env.go` |
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
 | `internal/gitlocate` | Resolution of the Git binary shared by the engine and the capability report | `gitlocate.go` |
-| `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group, terminate by request, grace, force, verify; liveness is judged per thread (ADR-0028, ADR-0059; Windows is an interim direct-process stub until F3.4a) | `proctree.go`, `proctree_unix.go`, `policy.go` |
+| `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread (ADR-0028, ADR-0059; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go` |
 | `internal/gitstate` | Hardened Git runner, Git-observed workspace baselines and changes, Git control locations and the shared Git control-file guard (ADR-0051 §4) | `run.go`, `snapshot.go`, `control.go`, `guard.go` |
 | `internal/capability` | F2.11 read-only capability report: Git, agent adapters and agent CLIs, with bounded probes (ADR-0025) | `capability.go` |
 | `internal/adapter/attemptdiff` | F2.8b content-aware workspace snapshots and snapshot comparison into bounded, redacted `attempt_diff` payloads (behind `runtime.AttemptDiffer`, composed by the CLI) | `snapshot.go`, `compare.go`, `scratch.go` |
@@ -43,7 +44,7 @@ durable contract.
 | `internal/store` | Local append-only JSONL run history, run lock, summary snapshot, retention and prune (uses `golang.org/x/sys` for file locks) | `store.go`, `read.go`, `list.go`, `snapshot.go`, `prune.go`, `lock*.go`, `format.go` |
 | `internal/api` | Authenticated loopback API: runs, approvals, the graph editor routes (`/graphs/validate`, `/graphs/grants`, `/graphs/open`, `/graphs/stat`, `/graphs/edit`, `/graphs/save`) and the capability report | `server.go`, `docs.go`, `capabilities.go`, `hub.go` |
 | `internal/version` | Build and runtime version metadata | `version.go` |
-| `cmd/agentplane` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `cli.go`, `serve.go` |
+| `cmd/agentplane` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `signals.go`, `cli.go`, `serve.go` |
 | `cmd/agentplane` composition | `secrets.go` builds the `env` secret provider for `run` and `serve`; `executors.go` chooses the bare Shell executor or the composed node executor (needed for loops, non-Shell nodes and `secret_env`); `adaptertable.go` is the table of installed adapters (one row per adapter: flags, remedies, constructor); `cliadapters.go` holds the CLI adapter constructors, which all share `gitEvidence` (`gitevidence.go`), the one Git evidence port over `internal/gitstate` | `secrets.go`, `executors.go`, `adaptertable.go`, `adapters.go`, `cliadapters.go`, `gitevidence.go` |
 | `desktop/electron` | Sidecar lifecycle, local API token, IPC allowlist and narrow preload bridge | `main.cjs`, `preload.cjs` |
 | `desktop/src` | React presentation, typed bridge calls and event-derived run views; the welcome screen and capability panel (`welcome.tsx`, `capabilities.ts`) | `api.ts`, `reducer.ts`, `App.tsx` |
@@ -57,6 +58,7 @@ packages only):
 | `fields`, `gitlocate`, `version` | none |
 | `domain/graph` | `fields` |
 | `domain/secrets` | none |
+| `domain/scope` | `domain/events` |
 | `adapter/envsecrets` | `domain/secrets` |
 | `adapter/secretscan` | `domain/secrets` |
 | `domain/run` | `domain/events`, `domain/graph` |
@@ -78,7 +80,7 @@ packages only):
 | `agent/opencode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
 | `agent/cliproc` | `agent`, `proctree` (tests also import `domain/run`) |
 | `shell` | `domain/graph`, `domain/secrets`, `fields` |
-| `gate` | `domain/events`, `domain/graph`, `fields`, `gitstate`, `runtime` |
+| `gate` | `domain/events`, `domain/graph`, `domain/scope`, `fields`, `gitstate`, `runtime` |
 | `api` | `adapter/yamlgraph`, `adapter/yamlgraph/edit`, `capability`, `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime`, `store` |
 | `cmd/agentplane` | composition of the Go packages above |
 

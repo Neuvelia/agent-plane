@@ -3,7 +3,10 @@
 # Schema: docs/roadmap/README.md. Acceptance criteria are copied 1:1 from
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
-needs_decision: []
+needs_decision:
+  - id: F3.7-Q1
+    feature: F3.10
+    text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -269,7 +272,7 @@ features:
       - "Nie normalizować wszystkich różnic providerów na siłę; raw metadata pozostaje dostępne."
     decisions: ["ADR-0009", "ADR-0034"]
     divergences: []
-    tasks: []
+    tasks: [223]
   - id: F1.2
     name: "Pierwszy coding-agent adapter"
     kind: roadmap
@@ -681,7 +684,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.7", "F1.6"]
@@ -694,9 +697,7 @@ features:
     out_of_scope:
       - "Semantyczne porównanie LLM-em P2."
     decisions: ["ADR-0026"]
-    divergences:
-      - text: "Diff między próbami nie jest renderowany w desktopie (silnik F2.8b gotowy)."
-        deferred_to: F2.8b
+    divergences: []
     tasks: []
   - id: F2.9
     name: "Local Run History + SQLite"
@@ -731,7 +732,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.10-human-node.md
     depends_on: ["F2.5", "F2.6"]
@@ -751,15 +752,25 @@ features:
           - "internal/adapter/yamlgraph/human_test.go::TestHumanOnRejectContinueExposesTheDecisionOnlyAsAGraphOutput"
           - "cmd/agentplane/validation_test.go::TestOnRejectContinueRejectsAGateThatReadsTheDecision"
           - "desktop/e2e/demo.cjs"
+      - id: F2.10-AC3
+        text: "Panel zatwierdzenia i Inbox pokazują zapisany diff ostatniej próby każdego node'a upstream (patch jako tekst, powód pominięcia, niepełny zapis) albo „nie zapisano”; osobny przełącznik „Record file diffs” uruchamia serve z --record-diffs (ADR-0071)."
+        status: met
+        evidence:
+          - "desktop/test/approval-diff.test.tsx::F2.10-AC3"
+          - "desktop/test/recording.test.tsx::F2.10-AC3"
+          - "desktop/test/settings.test.tsx::F2.10-AC3"
+          - "desktop/src/screens.stories.tsx"
+          - "internal/runtime/desktop_diff_fixture_test.go::TestDesktopAgentDiffApprovalFixture"
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
-    decisions: ["ADR-0017", "ADR-0036", "ADR-0043"]
+      - "Model blast radius: F3.9d (ADR-0071)."
+      - "Panel diffu w Attempt Compare (F2.8 FR17): F2.8b (zrobione)."
+    decisions: ["ADR-0017", "ADR-0026", "ADR-0036", "ADR-0043", "ADR-0071"]
     divergences:
-      - text: "Panel bez blast radius i bez treści diffu (checki i changed files są)."
-        issue: 187
-        deferred_to: F3.9
       - text: "on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej)."
         adr: ADR-0043
+      - text: "Blast radius przeniesiony z F2.10 do F3.9d (ADR-0071)."
+        adr: ADR-0071
     tasks: [187]
   - id: F2.11
     name: "Onboarding + Capability Detection"
@@ -909,6 +920,10 @@ features:
           - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"
           - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
           - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
+          - "cmd/agentplane/signals_test.go::TestInterruptContextCountsSignals"
+          - "cmd/agentplane/cancelgrace_test.go::TestTerminationCarriesGraceEscalationAndAbandonBound"
+          - "cmd/agentplane/cancelgrace_test.go::TestPolicyReachesEveryExecutorAndAdapter"
+          - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
         note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
@@ -917,17 +932,26 @@ features:
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFailsOnlyThatNodeWithTimeoutReason"
           - "internal/runtime/timeout_test.go::TestRunDeadlineCancelsWithRunTimeoutReason"
           - "internal/runtime/timeout_test.go::TestAbandonedExecutorUnderRunTimeoutIsCancelledAndRecordedAsAbandoned"
+          - "internal/runtime/cancel_abandon_test.go::TestAbandonedExecutorUnderTypedRunCancelIsCancelledAndRecordedAsAbandoned"
           - "internal/runtime/cancel_order_test.go::TestCancelRequestedPrecedesNodesCancelledByTheRunCause"
           - "internal/runtime/timeout_loop_test.go::TestUnitTimedOutAttemptIsRetriedWithoutAnEnvelope"
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFiringAfterTheCallReturnedChangesNothing"
           - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
           - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
+          - "cmd/agentplane/signals_test.go::TestInterruptContextCountsSignals"
+          - "cmd/agentplane/serve_test.go::TestServeStopCancelsRunsWithTheInterruptCause"
+          - "cmd/agentplane/runtimeout_test.go::TestBuiltBinaryRunTimeoutFlagShortensAndShowsForcedKill"
+          - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapOnlyShortens"
+          - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapEndsTheRunWithRunTimeoutReason"
+          - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapDoesNotExtendTheGraphLimit"
+          - "cmd/agentplane/durable_cancel_test.go::TestCancelAndTerminationFactsRebuildFromTheStoreAlone"
+          - "cmd/agentplane/durable_cancel_test.go::TestLeakedCountAndAbandonedExecutorRebuildFromTheStore"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
-      - text: "Brak flag --run-timeout/--cancel-grace, user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca."
+      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem)."
         issue: 190
     tasks: [190, 278]
   - id: F3.5
@@ -935,8 +959,9 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: local-store
+    spec: docs/features/F3.5-artifact-store-local.md
     depends_on: ["F1.2", "F3.2"]
     acceptance:
       - id: F3.5-AC1
@@ -949,23 +974,26 @@ features:
         evidence: []
     out_of_scope:
       - "Cloud object storage dopiero F4.10."
-    decisions: []
+    decisions: ["ADR-0074"]
     divergences: []
-    tasks: []
+    tasks: [200]
+    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet."
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: local-store
     depends_on: ["F0.6", "F3.2"]
     acceptance:
       - id: F3.6-AC1
         text: "Stary run wskazuje dokładny graph snapshot nawet po zmianie pliku."
-        status: open
-        evidence: []
-        note: "snapshot graph.yaml w store, brak testu zmiany pliku po runie"
+        status: met
+        evidence:
+          - "cmd/agentplane/graph_snapshot_test.go::TestStoredRunKeepsItsGraphSnapshotAfterTheFileChanges"
+          - "cmd/agentplane/graph_snapshot_test.go::TestServedRunKeepsItsGraphSnapshotAfterTheFileChanges"
+        note: "graph.yaml zapisany raz na starcie runa; zmiana pliku po runie nie zmienia snapshotu ani graph_version (CLI i serve). Wspierająco: brak snapshotu daje błąd odczytu (internal/store/store_test.go::TestReadOfARunWhoseGraphSnapshotIsGoneReportsItWithoutPanicking)."
       - id: F3.6-AC2
         text: "Dwa runy z różnymi graphami mają różne wersje."
         status: met
@@ -976,29 +1004,40 @@ features:
     decisions: ["ADR-0044"]
     divergences:
     tasks: [186]
-    note: "#186: run_started zapisuje repo_name, repo_id, branch, commit i runtime_version (schema 15, ADR-0044)."
+    note: "#186: run_started zapisuje repo_name, repo_id, branch, commit i runtime_version (schema 15, ADR-0044). #186 pozostaje otwarte tylko dla zakresu F2.9 (lista runów per repo/graph); część F3.6 jest dostarczona."
   - id: F3.7
     name: "Export JSON/CSV"
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: local-store
-    depends_on: ["F3.2", "F3.5"]
+    spec: docs/features/F3.7-export.md
+    depends_on: ["F3.2"]
     acceptance:
       - id: F3.7-AC1
         text: "Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/runexport/reader_test.go::TestIndependentReaderDecodesJSONGoldens"
+          - "internal/adapter/runexport/reader_test.go::TestIndependentReaderReadsCSVGoldens"
+          - "internal/adapter/runexport/write_test.go::TestGoldenJSON"
+        note: "Writer level only (T2/T3): a standard-library reader of the goldens. Stays open until the CLI end-to-end export (T4, spec criterion 2)."
       - id: F3.7-AC2
         text: "CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/runexport/write_test.go::TestGoldenCSV"
+          - "internal/adapter/runexport/write_test.go::TestCSVHeaderAndRowsReadWithEncodingCSV"
+          - "internal/adapter/runexport/write_test.go::TestCSVGateRowShellOnlyAndMixedRows"
+          - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
+        note: "Writer level only (T3) on hand-built event fixtures. Stays open until the CLI (T4) and the runtime-level usage and secret tests (T5)."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
-    decisions: []
+    decisions: ["ADR-0075"]
     divergences: []
     tasks: []
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md; criteria stay open until the CLI (T4) and the evidence tests (T5). ADR-0075 stays proposed."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -1013,7 +1052,7 @@ features:
         text: "Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie."
         status: open
         evidence: []
-        note: "brak eksportu; nie da się sprawdzić w całości"
+        note: "brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
         status: met
@@ -1049,6 +1088,7 @@ features:
     decisions: ["ADR-0029", "ADR-0036"]
     divergences: []
     tasks: [184, 187]
+    note: "F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy (T1/T4)."
   - id: F3.10
     name: "Cost/Usage Metadata"
     kind: roadmap
@@ -1068,7 +1108,7 @@ features:
         text: "Eksport zawiera usage metadata."
         status: open
         evidence: []
-        note: "brak eksportu"
+        note: "brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1."
     out_of_scope:
       - "Nie obiecywać identycznego modelu kosztu między providerami."
     decisions: ["ADR-0009"]
@@ -2605,7 +2645,7 @@ features:
       - "Run-store path in About (the renderer never receives paths)."
     decisions: ["ADR-0047"]
     divergences: []
-    tasks: [219, 221]
+    tasks: [221]
     note: "Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon."
   - id: F2.5d
     name: "Command palette and global shortcuts (desktop)"
@@ -2666,15 +2706,45 @@ features:
       - "docs/features/F2.5e-new-run-preflight.md"
       - "desktop/test/new-run.test.tsx"
       - "desktop/test/new-run-session.test.ts"
+      - "desktop/test/preflight-workspace.test.ts"
       - "desktop/test/settled-pick.test.ts"
       - "desktop/test/recents.test.ts"
       - "desktop/e2e/demo.cjs"
+    acceptance:
+      - id: F2.5e-AC1
+        text: "A granted POST /graphs/validate reports node_info[id].workspace_state for each Agent node sharing its working tree: counted with modified and untracked counts, or unknown with a closed reason (invalid_workspace, missing, not_a_repository, git_unavailable, timeout, git_failed, filter_driver, too_large), never 0 when unknown; no path or Git text; absent for isolation: worktree, non-Agent nodes and path or text validation; no filter driver runs (ADR-0073)."
+        status: met
+        evidence:
+          - "internal/gitstate/count_test.go::F2.5e-AC1"
+          - "internal/gitstate/count_filter_test.go::F2.5e-AC1"
+          - "internal/api/workspace_state_test.go::F2.5e-AC1"
+          - "cmd/agentplane/workspacecount_test.go::F2.5e-AC1"
+      - id: F2.5e-AC2
+        text: "GET /capabilities reports engine.max_concurrency {default, limit} equal to the value the run scheduler uses, absent (not 0) when unset, additive within report version 1 (ADR-0064)."
+        status: met
+        evidence:
+          - "internal/capability/capability_test.go::F2.5e-AC2"
+          - "internal/api/capabilities_test.go::F2.5e-AC2"
+          - "cmd/agentplane/serve_capabilities_test.go::F2.5e-AC2"
+      - id: F2.5e-AC3
+        text: "New run shows the engine's max concurrency default from the capability report in the disabled stepper, '—' when the report is missing, failed or its engine.max_concurrency is absent or not two positive integers with default <= limit; Settings > Execution shows the same default and keeps the serve default when unknown (ADR-0064, read only)."
+        status: met
+        evidence:
+          - "desktop/test/new-run.test.tsx::F2.5e-AC3"
+          - "desktop/test/settings.test.tsx::F2.5e-AC3"
+      - id: F2.5e-AC4
+        text: "New run shows node_info[id].workspace_state per shared Agent node: a warning row with the counts, a neutral row for a clean tree, a neutral could-not-count row with the reason for unknown (never a number), nothing when the field is absent; it never blocks Run and is replaced on every validation (#211)."
+        status: met
+        evidence:
+          - "desktop/test/preflight-workspace.test.ts::F2.5e-AC4"
+          - "desktop/test/new-run-session.test.ts::F2.5e-AC4"
+          - "desktop/test/api.test.ts::F2.5e-AC4"
     out_of_scope:
-      - "Per-run max concurrency (#209) and Agent workspace (#210), uncommitted-file count (#211), templates and project-folder graphs in the list (#212, F2.13)."
-    decisions: ["ADR-0049"]
+      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, next free event schema number; 18 went to F3.5) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+    decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (next free event schema number; 18 went to F3.5 artifact_recorded) and enabling the stepper are later slices. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
@@ -2687,8 +2757,8 @@ features:
     depends_on: ["F2.5a", "F2.5c", "F2.3-E6", "F2.11"]
     acceptance:
       - id: F2.5f-AC1
-        text: "The section list has the design's eight entries in order; Secrets and Policy are inert Soon entries."
-        # F2.13 decision 6=A (#286, 2026-12-03) adds Repositories after General: nine entries once F2.13 lands.
+        text: "The section list has nine entries in order (the design's eight with Repositories directly after General); Secrets and Policy are inert Soon entries."
+        # F2.13 decision 6=A (#286, 2026-12-03) added Repositories after General (F2.13 slice C).
         status: met
         evidence:
           - "desktop/test/settings.test.tsx::F2.5f-AC1"
@@ -2713,13 +2783,24 @@ features:
         status: met
         evidence:
           - "desktop/test/settings.test.tsx::F2.5f-AC5"
+      - id: F2.5f-AC6
+        text: "Welcome and Settings draw a missing agent adapter as a warning and a missing agent CLI as neutral, and Welcome draws a missing Docker as neutral (the Settings Agents pane never shows Docker), all from one mapping."
+        status: met
+        evidence:
+          - "desktop/test/capabilities.test.tsx::F2.5f-AC6"
+          - "desktop/test/settings.test.tsx::F2.5f-AC6"
+      - id: F2.5f-AC7
+        text: "Settings uses the shared ui/primitives SegmentedControl, whose disabled prop disables every segment and whose sliding thumb is measured from the picked button."
+        status: met
+        evidence:
+          - "desktop/test/segmented-control.test.tsx::F2.5f-AC7"
     out_of_scope:
       - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
       - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."
     decisions: ["ADR-0023", "ADR-0025"]
     divergences: []
     tasks: [220, 238, 239, 240, 241]
-    note: "Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
+    note: "#220, owner decisions of 2026-12-03: D1 = A (missing is a warning for an agent adapter, neutral for an agent CLI without adapter and for Docker, one mapping rowTone in capabilities.ts for Welcome and Settings) and D2 = A (ui/primitives SegmentedControl has the sliding thumb and a disabled prop, Settings uses it; editor/HeaderBar.tsx's own thumb is a follow-up). Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
   - id: F2.5g
     name: "Run inspector, revised (design canvas)"
     kind: derived
@@ -2780,6 +2861,60 @@ features:
         deferred_to: F2.7
     tasks: []
     note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
+  - id: F2.5h
+    name: "Local profile name (desktop)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5h-profile-name.md
+    depends_on: ["F2.5a", "F2.5c", "F2.5f", "F2.11"]
+    acceptance:
+      - id: F2.5h-AC1
+        text: "No hard-coded personal name or initials remain in the renderer."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC1"
+      - id: F2.5h-AC2
+        text: "A name entered on the welcome screen shows in the sidebar row and the menu header at once and is still there after a reload."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC2"
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC2"
+      - id: F2.5h-AC3
+        text: "Without a name, EN and PL show the neutral Local user / Użytkownik lokalny with a person icon instead of initials."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC3"
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC3"
+          - "desktop/test/shell.test.tsx::F2.5h-AC3"
+      - id: F2.5h-AC4
+        text: "The name is trimmed, collapsed, capped at 40 characters and stripped of control characters; initials come from the first two words."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC4"
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC4"
+      - id: F2.5h-AC5
+        text: "Settings has a text field that edits the name; clearing it returns the fallback."
+        status: met
+        evidence:
+          - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC5"
+      - id: F2.5h-AC6
+        text: "Tests and stories cover named, unnamed and long-name (ellipsis) states; every story passes axe in EN/PL and both themes."
+        status: met
+        evidence:
+          - "desktop/test/profile-name.test.tsx::F2.5h-AC6"
+          - "desktop/scripts/stories-smoke.cjs"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+    out_of_scope:
+      - "Inline editing in the menu header, avatars or photos, accounts and profile sync."
+      - "Using the name anywhere but the sidebar row and the menu header (run attribution, approval records)."
+    decisions: []
+    divergences: []
+    tasks: [219]
+    note: "Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived
@@ -2801,14 +2936,34 @@ features:
     parent: F2.8
     phase: 2
     priority: P1
-    status: in_progress
+    status: done
     owner_package: execution-core
+    spec: docs/features/F2.8-attempt-compare.md
     depends_on: ["F2.8a"]
+    acceptance:
+      - id: F2.8b-AC1
+        text: "Attempt Compare pokazuje per plik zapisane zmiany każdej z porównywanych prób i prób pośrednich (tekst, bez składania), ze znacznikami „not in attempt N” i „outside allowed scope”; brak pliku w niepełnym zapisie to „nie wypisano”, nie „bez zmian”; zamiana From/To zamienia diffy."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC1"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC2
+        text: "Próba bez attempt_diff (zapis wyłączony, schemat starszy niż 12, Shell, błąd producenta, trwająca próba) jest opisana jako „nie zarejestrowano” z właściwym powodem, nigdy jako pusty diff."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC2"
+          - "desktop/src/screens.stories.tsx"
+      - id: F2.8b-AC3
+        text: "Diagnostyka zapisu (E_DIFF_*) jest pokazana jako niepełny zapis, a E_DIFF_GIT_UNAVAILABLE jako „zmiany niedostępne na tej platformie” (FR18)."
+        status: met
+        evidence:
+          - "desktop/test/compare-diff.test.tsx::F2.8b-AC3"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
     divergences: []
     tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; panel w desktopie nie."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
@@ -2819,11 +2974,70 @@ features:
     owner_package: workspace-manager
     spec: docs/features/F3.4a-windows-process-tree-termination.md
     depends_on: ["F3.4"]
+    acceptance:
+      - id: F3.4a-AC1
+        text: "W1 tree kill: a Shell node starts a grandchild that writes a ready marker; cancel; both processes are gone within the bound."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateKillsTree"
+          - "internal/shell/executor_windows_test.go::TestExecuteCancellationKillsGrandchildOnWindows"
+        note: "Proven at the proctree level and through the Shell executor on Windows (Job Object). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC2
+        text: "W2 startup race: a child whose first action is spawning a grandchild is killed with its descendants, 200 iterations."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
+        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC3
+        text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateAfterExitIsIdempotent"
+          - "internal/shell/executor_test.go::TestExecuteCancelAfterExitIsNotAnExitFailure"
+          - "cmd/agentplane/integration_test.go::TestBuiltBinaryInterruptCancelsRun"
+          - "cmd/agentplane/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
+        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. Windows-only evidence: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI; they skip only when the test process has no console at all and fail on CI in that case."
+      - id: F3.4a-AC4
+        text: "W4 runner crash: killing the runner closes the job and the child tree dies."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsRunnerCrashKillsTree"
+        note: "Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC5
+        text: "W5 no console: a runner started detached still force-terminates within grace plus the verify bound."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsDetachedRunnerForcesWithinGrace"
+        note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC6
+        text: "W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded)."
+        status: met
+        evidence:
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexFakeCLINoProcessLeftAfterCancel"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded"
+        note: "Proven at the shared process helper (internal/agent/cliproc, used by every CLI adapter) through Codex's runProcess with a fake CLI built from the test binary. The adapters' unsupported_platform guard stays on Windows until W8. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC7
+        text: "W7 nested job: W1-W3 also pass when the test process is first placed in a Job Object."
+        status: met
+        evidence:
+          - "internal/proctree/proctree_windows_test.go::TestWindowsNestedJob"
+        note: "Covers the proctree halves of W1-W3 (not the CLI exit 130 of W3). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+      - id: F3.4a-AC8
+        text: "W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI)."
+        status: open
+        evidence: []
+        note: "W6 is met; this needs the real Codex CLI on a Windows host and the owner. The adapter guard is removed only after it."
+      - id: F3.4a-AC9
+        text: "F3.4 timeout criteria of layer P pass on Windows."
+        status: open
+        evidence: []
+        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "proctree_windows.go istnieje, nigdy nie uruchomiony na Windows."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); open: the real Codex smoke (W8) and removing the adapter guard, git path resolution, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
@@ -2910,12 +3124,66 @@ features:
     priority: P1
     status: not_started
     owner_package: execution-core
+    spec: docs/features/F3.1b-downstream-file-visibility.md
     depends_on: ["F3.1"]
-    out_of_scope: []
-    decisions: ["ADR-0024"]
+    acceptance:
+      - id: F3.1b-AC1
+        text: "Shell (albo Gate command) z workspace_view: integrated za dwoma izolowanymi writerami zmieniającymi różne pliki widzi obie zmiany w swoim cwd."
+        status: open
+        evidence: []
+      - id: F3.1b-AC2
+        text: "Dwa konfliktujące writery upstream: workspace_conflict drugiego writera (etap ADR-0024), run kończy się needs_intervention (exit 4), node downstream nie startuje i nie powstaje ref widoku."
+        status: open
+        evidence: []
+      - id: F3.1b-AC3
+        text: "Łańcuch A -> D -> Shell N, gdzie D edytuje linię zmienioną przez A: widok N buduje się bez konfliktu i zawiera edycję D; unit D integruje się czysto."
+        status: open
+        evidence: []
+      - id: F3.1b-AC4
+        text: "Izolowany Agent za izolowanym writerem startuje z plikami writera, a jego unit integruje się czysto nawet przy edycji tego samego pliku."
+        status: open
+        evidence: []
+      - id: F3.1b-AC5
+        text: "Node widzi tylko unity, od których zależy przez edge'e: izolowany sibling spoza przodków nigdy nie trafia do jego widoku."
+        status: open
+        evidence: []
+      - id: F3.1b-AC6
+        text: "Graf bez workspace_view ma ten sam hash semantyczny oraz ten sam strumień eventów i wynik CLI po znormalizowaniu ID runów/node'ów/attemptów i timestampów."
+        status: open
+        evidence: []
+      - id: F3.1b-AC7
+        text: "Gałąź źródłowa, index i working tree są niezmienione po runie; jedyne nowe zapisy to refy i metadane worktree."
+        status: open
+        evidence: []
+      - id: F3.1b-AC8
+        text: "Widok jest materializowany raz na node run; zapis Shella do widoku jest odrzucany i nie jest integrowany."
+        status: open
+        evidence: []
+      - id: F3.1b-AC9
+        text: "Worktree widoku jest usuwany po udanym node'zie przy never i failed (powód view_completed), zachowany przy always; widok nieudanego node'a zostaje przy failed."
+        status: open
+        evidence: []
+      - id: F3.1b-AC10
+        text: "Determinizm: drzewo widoku jest identyczne w 20 runach tego samego grafu."
+        status: open
+        evidence: []
+      - id: F3.1b-AC11
+        text: "Defensywny konflikt widoku (spreparowane commity, test jednostkowy internal/worktree) nie tworzy refa i daje payload stage: view."
+        status: open
+        evidence: []
+      - id: F3.1b-AC12
+        text: "Preflight odrzuca: niepoprawną wartość, klucz na nieuprawnionym node'zie (Human, Shell z loop z nazwą F3.1c, Gate test_command), pusty zbiór upstream, brak cwd, cwd poza repozytorium źródłowym."
+        status: open
+        evidence: []
+      - id: F3.1b-AC13
+        text: "Tylko Linux i macOS; na Windows preflight kończy się istniejącym komunikatem platformy."
+        status: open
+        evidence: []
+    out_of_scope: ["Izolacja i rejestracja w units producentów Shell z loop (F3.1c)", "Sandbox i egzekwowanie read-only widoku, polityka (F3.9)", "Windows (F3.4a)", "Sprzątanie worktree i refów widoków po crashu oraz runs prune refów (F3.3 / F3.11)", "Widoki plików dla node'ów Human (propozycja, do potwierdzenia przez właściciela)", "Nakładanie wyniku na gałąź lub working tree użytkownika"]
+    decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: []
-    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5); bez speca."
+    note: "Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; proponowany opt-in `workspace_view` i brak widoków dla Human, do potwierdzenia przez właściciela."
   - id: F3.1c
     name: "Workspace isolation for Shell loop producers"
     kind: derived
@@ -2946,6 +3214,26 @@ features:
     divergences: []
     tasks: [184]
     note: "Spec i ADR-0039 proposed; zablokowane przez F3.9."
+  - id: F3.9d
+    name: "Blast radius v0"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: workspace-manager
+    depends_on: ["F3.9", "F2.10"]
+    spec: docs/features/F3.9d-blast-radius-v0.md
+    out_of_scope:
+      - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
+      - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
+      - "Blokada w runtime i automatyczne bramkowanie według poziomu, zatwierdzanie przed uruchomieniem producenta (F5.9); poziom nigdy nie pomija bramki."
+      - "Ocena ryzyka lub pewność zgłoszona przez model jako wejście; poziom liczony w desktopie (R6, ADR-0071)."
+      - "Semantyczny blast radius z analizy AST / grafu wywołań; więcej niż trzy poziomy lub wynik liczbowy; poziom per węzeł na mapie live."
+    decisions: ["ADR-0071", "ADR-0078"]
+    divergences: []
+    tasks: [187]
+    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
@@ -2960,12 +3248,40 @@ features:
     divergences: []
     tasks: []
     note: "ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows."
+  - id: F3.7b
+    name: "Run export: artifact bundle and content export"
+    kind: derived
+    parent: F3.7
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: local-store
+    depends_on: ["F3.5", "F3.7"]
+    out_of_scope: []
+    decisions: ["ADR-0075"]
+    divergences: []
+    tasks: []
+    note: "Bez speca. Opcjonalny bundle manifest artifactów (roadmap F3.7), opt-in eksport treści (artifacty, logi, wartości, diffy) oraz komenda runs artifact; komenda i eksport treści artifactów odroczone przez F3.5 / ADR-0074 D5 do F3.7b (ADR-0075 decyzja 6)."
+  - id: F3.7c
+    name: "Run export in the API and Run Inspector"
+    kind: derived
+    parent: F3.7
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: local-store
+    depends_on: ["F3.7"]
+    out_of_scope: []
+    decisions: ["ADR-0075"]
+    divergences: []
+    tasks: []
+    note: "Bez speca. Trasa serve i przycisk eksportu w Run Inspectorze dla formatu eksportu v1 (ADR-0075 decyzja 6), po przyjęciu formatu v1."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: ui
     spec: docs/features/F2.13-repository-list.md
     depends_on: ["F2.11", "F2.12", "F2.5e", "F2.5f"]
@@ -2974,46 +3290,79 @@ features:
         text: "Choosing a Git working-tree root in the native folder dialog adds one ready entry labelled with its folder name; cancel changes nothing; the renderer gets id, label, status and the path as display text; no bridge method takes a path."
         status: open
         evidence: []
+        note: "Main/bridge half covered by desktop/test/repositories.test.ts ([F2.13-AC1]: dialog add, cancel, id-only bridge); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC1]: Add calls addRepository() with no argument, cancel changes nothing, no bridge call takes a path); e2e is slice D."
       - id: F2.13-AC2
         text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
         status: open
-        evidence: []
+        evidence:
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationRefusesWithTypedCodesAndHoldsNothing"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationUnreadableFolderIsNotAccessible"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationReportsUnavailableGit"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationResolvesASymlinkToTheCanonicalRoot"
+          - "internal/gitstate/workspace_kind_test.go::TestCanonicalWorkspaceClassifiesEveryRefusal"
+        note: "Engine half done in slice A (typed gitstate kinds and POST /repositories/grants); stays open until the desktop and vitest half (slices B/C) lands."
       - id: F2.13-AC3
         text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC3]: file shape, 0600, atomic write, registerAll order, corrupt and version 2 files, failed write); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC3]: reset notice shown once, not_saved reported in place)."
       - id: F2.13-AC4
         text: "Remove deletes the entry from the file and revokes it in the sidecar; graph files naming the path are unchanged."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC4]: grant revoked, entry and file line removed); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC4]: removeRepository(id), row goes only on ok); graph-file part is slice D (e2e)."
       - id: F2.13-AC5
         text: "A listed folder that was deleted or made unreadable shows missing / not_accessible after a restart or Check again, stays listed and is not offered as a workspace."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); inspector half in desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC5]: non-ready entries are listed disabled, not offered as a workspace); Go half is slice A."
       - id: F2.13-AC6
         text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
         status: open
         evidence: []
       - id: F2.13-AC7
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/inspector-workspace-picker.test.tsx::F2.13-AC7"
+          - "desktop/test/new-run-repository.test.tsx::F2.13-AC7"
+        note: "Inspector half (slice D1) in desktop/test/inspector-workspace-picker.test.tsx: one set_config with the listed root, non-ready entries disabled, empty list, label when the value is listed, manual typing, absent on Shell cwd and Gate, current root sends no edit, repositories() without an argument, re-read on window focus, a failed reload keeps the last list, a stale answer is dropped. New run half (slice D3) in desktop/test/new-run-repository.test.tsx: the listed repository is named, an unlisted workspace gets the neutral warning."
       - id: F2.13-AC8
         text: "The same root added twice or through a symlink keeps one entry; the 51st distinct add is refused with too_many."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC8]: same root, symlink root, 51st add is too_many); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC8]: too_many message, nothing added); engine half is slice A."
       - id: F2.13-AC9
         text: "ap:request refuses POST /repositories/grants and DELETE /repositories/grants/{grant}; the routes need the bearer token and Host; a held root returns the same grant, a failed re-check drops it, the 51st root is too_many, bad bodies run no Git, a new server holds no grants (ADR-0063)."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/api/repositories_test.go::TestRepositoryRoutesRequireTokenAndHost"
+          - "internal/api/repositories_test.go::TestRepositoryReregistrationReturnsTheSameGrant"
+          - "internal/api/repositories_test.go::TestRepositoryReregistrationThroughASymlinkReturnsTheSameGrant"
+          - "internal/api/repositories_test.go::TestRepositoryMovedRootLeavesNoStaleKey"
+          - "internal/api/repositories_test.go::TestRepositorySlowValidationDoesNotBlockTheSet"
+          - "internal/api/repositories_test.go::TestRepositoryFailedRecheckDropsTheRoot"
+          - "internal/api/repositories_test.go::TestRepositoryRevokeIsOnceOnly"
+          - "internal/api/repositories_test.go::TestRepositoryFiftyFirstDistinctRootIsTooMany"
+          - "internal/api/repositories_test.go::TestRepositoryBadBodiesAreRefusedBeforeAnyGitRuns"
+          - "internal/api/repositories_test.go::TestFreshServerHoldsNoRepositories"
+          - "internal/api/repositories_test.go::TestRepositoryRegistrationWithoutAValidatorIsUnavailable"
+          - "internal/api/repositories_test.go::TestRepositoryConcurrentRegistrationsYieldOneGrant"
+          - "internal/api/repositories_test.go::TestRepositoryPathAppearsOnlyAsTheRootOfASuccess"
+          - "desktop/test/allowlist.test.ts::F2.13-AC9"
+        note: "Engine half in slice A (token and Host guard, same grant, drop on failed re-check, 51st root too_many, bad bodies run no Git, fresh server holds none); ap:request allowlist half in slice B (desktop/test/allowlist.test.ts)."
       - id: F2.13-AC10
         text: "A repository path is absent from run events, the capability report, Copy diagnostics and sidecar stdout; an unreachable engine shows unknown, never ready; no network request is made."
         status: open
         evidence: []
+        note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC10]: engine down is unknown, path only in the display field); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC10]: all-unknown rows never show ready, the section makes no request); the rest is slice A and D."
       - id: F2.13-AC11
         text: "On New run a repository chosen from the list changes neither the file nor the document until Save to graph file; the save changes only that workspace value, the preflight re-validates, no run starts, a conflict writes nothing."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/new-run-repository.test.tsx::F2.13-AC11"
+          - "desktop/test/new-run-session.test.ts::F2.13-AC11"
+        note: "Slice D3: pending change, Save to graph file (one edit batch, one save, re-validation, no run), conflict and failure recovery; the session refuses Run while a pick is pending or saving."
     out_of_scope:
       - "Cloning, remote repositories and disk scanning."
       - "Multi-root workspaces."
@@ -3022,15 +3371,18 @@ features:
       - "A portable workspace reference in the graph format."
       - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
     decisions: ["ADR-0063"]
-    divergences: []
+    divergences:
+      - text: "Status not_repository_root w Ustawieniach pokazuje tylko słowo statusu i stałą wskazówkę: most nie przekazuje nazwy folderu głównego ani komunikatu silnika, więc wymaganie 3 specyfikacji (nazwa folderu głównego i komunikat silnika „as received”) nie jest spełnione; uzupełnienie w slice D."
+        issue: 188
+        deferred_to: F2.13
     tasks: [188, 283]
-    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings."
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: ui
     spec: docs/features/F2.14-agent-nodes-in-desktop.md
     depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
@@ -3042,15 +3394,25 @@ features:
       - id: F2.14-AC2
         text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/serve_adapters_test.go::TestServeRunsAnAgentGraphLikeRun"
+        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run; stays open until the New run summary and the badge source (desktop slice) land."
       - id: F2.14-AC3
         text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/serve_adapters_test.go::TestServeRefusesAnAdapterItWasStartedWithout"
+          - "cmd/agentplane/serve_adapters_test.go::TestServeRefusesAnAdapterWhoseDetectIsNotAvailable"
+          - "cmd/agentplane/serve_adapters_test.go::TestDetectProbesRunConcurrentlyAndAreNotCached"
+          - "cmd/agentplane/serve_adapters_test.go::TestStarterCreatesNoRunWhenTheRequestIsCancelledDuringDetect"
+        note: "Engine half done (ADR-0060 decisions 4.3 and 4.4 in the serve start path); stays open until New run renders the refusal (desktop slice)."
       - id: F2.14-AC4
         text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/serve_adapters_test.go::TestServeRefusesASetButUnredactedEnvironmentRef"
+          - "cmd/agentplane/serve_adapters_test.go::TestServeReportsTheEarliestFailingAgentCheck"
+        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1); the sidecar environment, key delivery and marker scan are the desktop slice."
       - id: F2.14-AC5
         text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
         status: open
@@ -3072,7 +3434,22 @@ features:
       - id: F2.14-AC9
         text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAnAgentWorkspaceTheSidecarDoesNotHold"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeAdmitsARegisteredAgentWorkspace"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeListsOnlyTheUnregisteredAgentNodes"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeAdmitsAWorkspaceGivenThroughASymlink"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAHandMadeLinkedWorktreeUnlessItIsRegistered"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesARevokedWorkspace"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAnInvalidWorkspaceWithoutNamingIt"
+          - "cmd/agentplane/serve_workspace_test.go::TestServeShellOnlyGraphIgnoresTheRepositorySet"
+          - "cmd/agentplane/serve_workspace_test.go::TestStarterRefusesWithoutACreatedRunWhenTheContextIsCancelled"
+          - "cmd/agentplane/serve_workspace_test.go::TestRefuseUnregisteredWorkspacesNeedsNoSetForANonAgentGraph"
+          - "internal/api/start_refusal_test.go::TestStartRefusalCarriesItsCodeAndNodeIDsAndNothingElse"
+          - "internal/api/start_refusal_test.go::TestRequestCancelledBeforeTheRunBeganCancelsTheStartContext"
+          - "internal/api/start_refusal_test.go::TestRegisteredRepositoriesIsASnapshotOfTheSet"
+          - "internal/api/start_refusal_test.go::TestBeginRunAndAbandonDecideOnce"
+        note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set; stays open until the New run vitest half (desktop slice) lands."
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."

@@ -548,3 +548,14 @@ func TestShortWriteStopsTheRunAndLeavesAReadablePrefix(t *testing.T) {
 		t.Fatalf("%v %+v", rerr, got.Summary)
 	}
 }
+
+func TestReadOfARunWhoseGraphSnapshotIsGoneReportsItWithoutPanicking(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	write(t, s, runA, started(runA, time.Now().UTC()))
+	if err := os.Remove(filepath.Join(s.Dir, runA, "graph.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Read(runA); err == nil || !strings.Contains(err.Error(), "read graph snapshot") {
+		t.Fatalf("a missing snapshot must be a read error, got %v", err)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/proctree"
 )
 
 // fakeCLIAdapter is a second adapter that exists only as a table row.
@@ -61,7 +62,7 @@ func TestTableRowRegistersASecondAdapter(t *testing.T) {
 	if got := table.cliRemedy("fakecli"); got != "run with --adapter fakecli --fakecli-bin ABSOLUTE_PATH of the installed Fake CLI" {
 		t.Fatalf("run remedy = %q", got)
 	}
-	if got := table.serveRemedy("fakecli"); !strings.Contains(got, "agentplane run --adapter fakecli --fakecli-bin ABSOLUTE_PATH") {
+	if got := table.serveRemedy("fakecli"); !strings.Contains(got, "started without --fakecli-bin; in the desktop, choose the Fake CLI in Settings, Agents") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 	bad := adapterFlags{ids: inputFlags{"other"}, table: table}
@@ -85,8 +86,8 @@ func TestTableRemediesReachRunAndServe(t *testing.T) {
 	if _, err := run.ExecuteNode(context.Background(), "work", def.Nodes["work"], nil); err == nil || !strings.Contains(err.Error(), "--fakecli-bin is installed and runs") {
 		t.Fatalf("run error = %v", err)
 	}
-	_, err := serveExecutor(def, table).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
-	if err == nil || !strings.Contains(err.Error(), "agentplane run --adapter fakecli --fakecli-bin ABSOLUTE_PATH") {
+	_, err := serveExecutor(def, serveAdapters{table: table}, proctree.Policy{}).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
+	if err == nil || !strings.Contains(err.Error(), "started without --fakecli-bin; in the desktop, choose the Fake CLI in Settings, Agents") {
 		t.Fatalf("serve error = %v", err)
 	}
 }

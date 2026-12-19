@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -136,6 +136,19 @@ const agentScope = recorded(agentScopeRetry, 'succeeded', agentScopeGraph, agent
 export const InspectorCompareAgentScope: S = { ...inspectorOf(agentScope), play: openAttempt(2, 'tab-compare') }
 // Attempt 2's scope check could not inspect Git (warn mode): shown as undetermined, not clean.
 export const InspectorCompareScopeIndeterminate: S = { ...inspectorOf(recorded(agentScopeIndeterminate, 'succeeded', agentScopeGraph, agentScopeYaml)), play: openAttempt(2, 'tab-compare') }
+// F2.8b: Attempt Compare shows each attempt's recorded diff; one without a recording says so, and a capture problem is said.
+const compareDiff = (events: ApEvent[], recordedFiles: number): S => ({
+  ...inspectorOf(recorded(events, 'succeeded', agentDiffGraph, agentDiffYaml)),
+  play: async (ctx) => {
+    await openAttempt(2, 'tab-compare')!(ctx)
+    const panel = await waitFor(ctx.canvasElement, '[data-testid="cmp-diff"]')
+    check(panel.querySelectorAll('[data-testid="cmp-diff-row"] [data-testid="diff-file"]').length === recordedFiles, 'each recorded file of each attempt is listed under its path')
+  },
+})
+export const InspectorCompareRecordedDiff: S = compareDiff(agentDiffApproval, 5)
+export const InspectorCompareDiffNotRecorded: S = compareDiff(agentDiffFirstNotRecorded, 3)
+export const InspectorCompareDiffIncomplete: S = compareDiff(agentDiffIncomplete, 5)
+export const InspectorCompareDiffTruncatedRedacted: S = compareDiff(agentDiffTruncatedRedacted, 5)
 // A standalone Gate has no attempts: its red verdict, reason and evidence show in the step detail.
 export const InspectorStandaloneGateRed: S = { ...inspectorOf(recorded(standaloneGateRed, 'failed', standaloneGateGraph, standaloneGateYaml)), play: openStep('accept') }
 // F2.7: detail of a non-loop Agent node: facts, observed and reported files, and its activity.
@@ -157,6 +170,18 @@ export const InspectorDataBindingsUnavailable: S = dataRun(demoApproveValues, de
 export const InspectorRejectedByHuman: S = inspector(demoReject, 'failed', 'end')
 // F2.10: the waiting human gate shows its reason and the checks and changed files of the nodes it depends on.
 export const InspectorWaitingForHumanContext: S = { ...inspector(waitingForHuman, 'running', 'open'), play: openStep('approve') }
+// roadmap: F2.10-AC3 (rendered): the gate shows the recorded diff of the attempt it approves, opened file by file.
+const diffRun = recorded(agentDiffWaiting, 'running', agentDiffGraph, agentDiffYaml, 'open')
+export const InspectorWaitingForHumanDiff: S = {
+  ...inspectorOf(diffRun),
+  play: async (ctx) => {
+    await openStep('approve')!(ctx)
+    const files = await waitFor(ctx.canvasElement, '[data-testid="approval-diff"] [data-testid="diff-files"]')
+    check(files.querySelectorAll('[data-testid="diff-file"]').length === 3, 'the approved attempt lists three changed files')
+    files.querySelector<HTMLElement>('[data-testid="diff-file"] summary')?.click()
+    await until(() => !!files.querySelector('details[open] [data-testid="diff-patch"]'), 'opening a file shows its patch')
+  },
+}
 export const InspectorFailedAfterRetries: S = inspector(exhaustedRetries, 'failed', 'end', false)
 export const InspectorConnectionLost: S = inspector(waitingForHuman, 'running', 'lost')
 export const InspectorFailedEvents: S = { ...inspector(demoReject, 'failed', 'end'), play: openOverview('events-failed') }
@@ -357,3 +382,8 @@ export const FullAppShellEngineDown: S = {
   beforeEach: returning,
   render: () => <ReturningUser />,
 }
+// roadmap: F2.10-AC3 (rendered): the Inbox approval detail adds the recorded diff of the gated Agent attempt.
+export const InboxApprovalWithDiff: S = inbox({ runs: [diffRun], approvals: approvalsOf(agentDiffWaiting) }, async ({ canvasElement }) => {
+  const section = await waitFor(canvasElement, '[data-testid="inbox-diff"]')
+  check(section.querySelectorAll('[data-testid="diff-file"]').length === 3, 'the diff section lists the three files of the approved attempt')
+})

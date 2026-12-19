@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { engineMaxConcurrency, type CapabilityResult } from './capabilities'
 import { useI18n } from './i18n/context'
-import { agentWorkspace, graphShape, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
+import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
 import { Glyph, type GlyphKind } from './ui/glyphs'
 import type { GraphSource } from './newRunSession'
 import { SettledPick } from './settledPick'
+import { CheckRow } from './newRunCheckRow'
+import { RepositoryRows } from './NewRunRepositories'
 import { useNewRun } from './useNewRun'
 import type { Definition } from './editor/types'
 
@@ -13,7 +16,6 @@ import type { Definition } from './editor/types'
 // Left: the graph, its declared inputs and the run options. Right: the preflight,
 // which reacts to every choice on the left, and the one primary action.
 
-const TONE_GLYPH: Record<Tone, GlyphKind> = { ok: 'ok', warn: 'warn', bad: 'bad', pending: 'running', idle: 'idle' }
 const SEVERITY_GLYPH: Record<string, GlyphKind> = { error: 'bad', warning: 'warn' }
 
 export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string) => void; initialGraph?: ChosenGraph }) {
@@ -25,7 +27,7 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
         <h1>{t('config.title')}</h1>
         <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={s.busy} pickError={s.pickError} onRecent={s.chooseRecent} onFile={s.chooseFile} />
         <InputsGroup chosen={!!s.graph} loading={s.validating} def={s.def} values={s.values} onChange={s.setValue} />
-        <OptionsGroup def={s.def} />
+        <OptionsGroup def={s.def} capabilities={s.capabilities} />
       </section>
       <Preflight s={s} />
     </div>
@@ -143,8 +145,10 @@ function InputsGroup({ chosen, loading, def, values, onChange }: { chosen: boole
 
 // The engine has no per-run setting for either option yet (issues linked from the F2.5e spec):
 // both are shown as they will be, disabled, with where the value comes from today.
-function OptionsGroup({ def }: { def: Definition | null }) {
+export function OptionsGroup({ def, capabilities }: { def: Definition | null; capabilities: CapabilityResult | 'loading' | null }) {
   const { t } = useI18n()
+  // The engine's value (ADR-0064), read only until the per-run request field exists; unknown stays a dash.
+  const concurrency = capabilities && capabilities !== 'loading' && capabilities.kind === 'ok' ? engineMaxConcurrency(capabilities.report) : null
   const { agents, isolated } = agentWorkspace(def)
   const worktree = agents > 0 && isolated === agents
   return (
@@ -160,7 +164,9 @@ function OptionsGroup({ def }: { def: Definition | null }) {
               −
             </button>
             <span className="mono">
-              <span aria-hidden="true">—</span>
+              <span aria-hidden={concurrency ? undefined : 'true'} data-testid="nr-conc-value">
+                {concurrency ? concurrency.default : '—'}
+              </span>
               <span className="sr-only">{t('newrun.options.engineValue')}</span>
             </span>
             <button type="button" aria-label={t('newrun.options.increase')} disabled>
@@ -184,20 +190,6 @@ function OptionsGroup({ def }: { def: Definition | null }) {
         </div>
       </div>
     </Group>
-  )
-}
-
-function CheckRow({ tone, title, detail, mono, testId }: { tone: Tone; title: ReactNode; detail?: ReactNode; mono?: boolean; testId?: string }) {
-  return (
-    <li className="nr-chk" data-tone={tone} data-testid={testId}>
-      <span className="nr-chk-glyph">
-        <Glyph kind={TONE_GLYPH[tone]} />
-      </span>
-      <div>
-        <b>{title}</b>
-        {detail !== undefined && detail !== '' && <span className={mono ? 'nr-chk-d mono' : 'nr-chk-d'}>{detail}</span>}
-      </div>
-    </li>
   )
 }
 
@@ -237,6 +229,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
   const head = headline(state, facts, counts.warnings, diagnostics.filter((d) => d.severity === 'error').length)
   const summary = [t('newrun.summary.passed', { count: counts.passed }), ...(counts.warnings ? [t('newrun.summary.warnings', { count: counts.warnings })] : []), ...(counts.failed ? [t('newrun.summary.failed', { count: counts.failed })] : [])].join(', ')
   const graphCheck = checks[0]!
+  const pending = hasPending(s.def, s.pending)
   return (
     <aside className="nr-pre" aria-label={t('newrun.preflight')} data-testid="preflight-card">
       <div>
@@ -253,6 +246,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
         {checks.slice(1).map((c) => (
           <CheckRow key={c.id} tone={c.tone} title={t(c.title, c.titleParams)} detail={checkDetail(t, c)} mono={!!c.detail && 'raw' in c.detail && c.detail.mono} testId={`check-${c.id}`} />
         ))}
+        <RepositoryRows s={s} />
         {s.startError && <CheckRow tone="bad" title={t('newrun.check.start.failed')} detail={s.startError.message} testId="start-error" />}
         {s.startError?.diagnostics.map((d, i) => (
           <DiagnosticRow key={`start-${i}`} d={d} />
@@ -260,7 +254,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
       </ul>
       <div className="nr-go">
         <span className="nr-sum mu">{s.graph && !s.validating ? summary : ''}</span>
-        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy} onClick={() => void s.run()}>
+        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending} aria-describedby={pending ? 'nr-repo-pending' : undefined} onClick={() => void s.run()}>
           {t('newrun.run')}
         </button>
       </div>

@@ -12,13 +12,15 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"agentplane/internal/adapter/yamlgraph"
+	"agentplane/internal/agent"
 	"agentplane/internal/api"
 	"agentplane/internal/capability"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/gitstate"
+	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/store"
 	"agentplane/internal/version"
@@ -42,14 +44,23 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
 	isolation.register(fs)
+	grace := cancelGraceFlag(fs)
 	adapters := installedAdapters()
-	bins := serveBinFlags(fs, adapters)
+	serveAgents := registerServeAdapterFlags(fs, adapters)
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError("serve", err, false, stdout, stderr)
 	}
-	if err := bins.validate(adapters); err != nil {
+	term, err := parseTermination(*grace, escalation(ctx))
+	if err != nil {
 		return usageError("serve", err, false, stdout, stderr)
 	}
+	// Rows are identical except the policy; flags registered on the first table stay valid.
+	adapters = adaptersFor("", term.policy())
+	serveAgents.table = adapters
+	if err := serveAgents.validate(); err != nil {
+		return usageError("serve", err, false, stdout, stderr)
+	}
+	serveAgents.build()
 	if *concurrency < 1 {
 		return usageError("serve", errors.New("--max-concurrency must be at least 1"), false, stdout, stderr)
 	}
@@ -76,21 +87,28 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return commandError("serve", "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
 	defer listener.Close()
-	serveCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	// Every way the server stops cancels its runs with the typed cause
+	// "interrupt" (ADR-0028), never a bare cancel, so their terminal reasons are
+	// typed. A signal already carries it through ctx.
+	serveCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	stdin := serveStdin // read once, before the announcement a parent waits for
 	go func() {
 		_, _ = io.Copy(io.Discard, stdin)
-		cancel()
+		cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	}()
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
-		Start:              starter(runStore, serveRunOptions{concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
-		Capabilities:       &capability.Service{Detect: capabilityDetector(bins, adapters).Detect},
+		DrainBound:         term.drainBound(),
+		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(serveAgents.bins, adapters, *concurrency).Detect},
+		ValidateRepository: gitstate.CanonicalWorkspace,
+		WorkspaceCount:     countWorkspace,
 	}
+	// Start is set after the literal because it captures server.RegisteredRepositories.
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -116,7 +134,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		pruned <- err
 	}()
 	serveErr := server.Serve(serveCtx, listener)
-	cancel()
+	cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	pruneErr := <-pruned
 	if serveErr != nil {
 		return commandError("serve", "error", "internal", serveErr, nil, false, stdout, stderr, exitInternal)
@@ -145,13 +163,22 @@ func validateForAPI(path string) (string, []graph.Diagnostic, error) {
 // see it.
 // serveRunOptions is the per-server run configuration fixed at startup.
 type serveRunOptions struct {
+	// term is the --cancel-grace and second-interrupt channel every run's
+	// process trees are stopped by.
+	term         termination
 	concurrency  int
 	redactions   []string
 	recordValues bool
 	recordDiffs  bool
 	isolation    isolationFlags
-	// adapters supplies the Agent remedies; serve registers no adapter.
-	adapters adapterTable
+	// agents is the adapter set serve was started with (ADR-0060): it runs the
+	// Agent nodes and supplies the Agent remedies.
+	agents serveAdapters
+	// redactEnv is the --redact-env name set that ADR-0058 check 4.1 reads.
+	redactEnv inputFlags
+	// registered reads the sidecar's registered repository set (ADR-0063); nil
+	// means an empty set, so every Agent graph is refused.
+	registered registeredRoots
 }
 
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
@@ -183,6 +210,11 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			all := append(append([]graph.Diagnostic{}, valueValidation.Diagnostics...), inputValidation.Diagnostics...)
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: "graph inputs are invalid", Diagnostics: all}
 		}
+		// ADR-0060 decision 4: the Agent checks 4.1 to 4.4 run here, in order,
+		// before the store writer exists.
+		if err := beginAgentStart(ctx, def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
+			return err
+		}
 		writer := runStore.NewWriter(graphBytes)
 		runCtx, stop := context.WithCancel(ctx)
 		defer stop()
@@ -196,14 +228,14 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			}
 			return persist(e)
 		}
-		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath)}
+		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
 		configureAttemptDiffs(config.recordDiffs, def, &opts)
-		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.adapters), opts)
+		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy()), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr
 		}
@@ -221,38 +253,23 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 	}
 }
 
-// serveBinFlags registers one --<id>-bin per row of table. In serve they
-// feed capability detection only.
-func serveBinFlags(fs *flag.FlagSet, table adapterTable) adapterBins {
-	bins := adapterBins{}
-	for _, row := range table {
-		id := row.id
-		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path, used only for capability detection", func(value string) error {
-			bins[id] = value
-			return nil
-		})
-	}
-	return bins
-}
-
-// validate rejects a relative binary path, naming its flag.
-func (b adapterBins) validate(table adapterTable) error {
-	for _, row := range table {
-		if value := b[row.id]; value != "" && !filepath.IsAbs(value) {
-			return errors.New("--" + row.binFlag() + " must be an absolute path")
-		}
-	}
-	return nil
-}
-
 // capabilityDetector composes F2.11 detection: Git at the engine's fixed path
 // and each adapter's own Detect, which runs only when a binary was given, then
 // the agent CLIs without an adapter, looked up on PATH without running them. An
 // agent with a configured binary is reported by its adapter, so capability
-// removes its duplicate agent CLI row. Agent execution in serve is unchanged by
-// the --<id>-bin flags (ADR-0025).
+// removes its duplicate agent CLI row. The same flags also register the adapter
+// for execution (ADR-0060), which this detector does not depend on.
 func capabilityDetector(bins adapterBins, table adapterTable) capability.Detector {
 	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs}
+}
+
+// serveCapabilityDetector is the detector `serve` uses: the composition above
+// plus the engine's per-run concurrency, which equals --max-concurrency
+// (ADR-0064). Other callers have no such flag and report none.
+func serveCapabilityDetector(bins adapterBins, table adapterTable, maxConcurrency int) capability.Detector {
+	d := capabilityDetector(bins, table)
+	d.MaxConcurrency = maxConcurrency
+	return d
 }
 
 // onServe lets tests reach the running server (for example its Hub) without
@@ -263,8 +280,9 @@ var onServe func(*api.Server)
 // in the background and is cancelled by a shutdown, without sleeping.
 var onRetentionApplied func()
 
-// serveExecutor mirrors `run` without an agent adapter: shell, gate and human
-// graphs are served; an agent node fails with the adapter's own error.
-func serveExecutor(def *graph.Definition, table adapterTable) runtime.Executor {
-	return selectExecutor(def, table.serveRemedy)
+// serveExecutor mirrors `run`: shell, gate and human graphs are served, and an
+// agent node runs with the adapters serve registered at start (ADR-0060). An
+// adapter serve was not started with fails with its serve remedy.
+func serveExecutor(def *graph.Definition, agents serveAdapters, policy proctree.Policy) runtime.Executor {
+	return selectAgentExecutor(def, agent.Executor{Adapters: agents.built, Remedy: agents.remedy}, policy)
 }

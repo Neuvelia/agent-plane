@@ -686,3 +686,68 @@ func TestClaudeAdapterWithoutBinaryReportsFoundOnPath(t *testing.T) {
 		t.Fatalf("claude row %+v", got)
 	}
 }
+
+// roadmap: F2.5e-AC2
+func TestEngineMaxConcurrencyIsReportedOnlyWhenConfigured(t *testing.T) {
+	d := Detector{GitPath: absent, GOOS: "windows"}
+	if r := d.Detect(context.Background()); r.Engine.MaxConcurrency != nil {
+		t.Fatalf("unset detector reports %+v", r.Engine.MaxConcurrency)
+	}
+	b, err := json.Marshal(d.Detect(context.Background()).Engine)
+	if err != nil || strings.Contains(string(b), "max_concurrency") {
+		t.Fatalf("unset engine JSON %s (%v)", b, err)
+	}
+	for _, n := range []int{0, -1} {
+		d.MaxConcurrency = n
+		if r := d.Detect(context.Background()); r.Engine.MaxConcurrency != nil {
+			t.Fatalf("value %d reports %+v", n, r.Engine.MaxConcurrency)
+		}
+	}
+	d.MaxConcurrency = 4
+	r := d.Detect(context.Background())
+	if r.Version != 1 || r.Engine.MaxConcurrency == nil || *r.Engine.MaxConcurrency != (MaxConcurrency{Default: 4, Limit: 4}) {
+		t.Fatalf("configured detector reports %+v", r.Engine)
+	}
+	b, _ = json.Marshal(r.Engine)
+	if !strings.Contains(string(b), `"max_concurrency":{"default":4,"limit":4}`) {
+		t.Fatalf("engine JSON %s", b)
+	}
+}
+
+type scriptedAdapter struct {
+	report agent.CapabilityReport
+	err    error
+	panics bool
+}
+
+func (scriptedAdapter) ID() agent.AdapterID { return "scripted" }
+func (s scriptedAdapter) Detect(context.Context) (agent.CapabilityReport, error) {
+	if s.panics {
+		panic("detect panicked")
+	}
+	return s.report, s.err
+}
+func (scriptedAdapter) Execute(context.Context, agent.AgentExecutionInput) (agent.AgentExecutionOutput, error) {
+	return agent.AgentExecutionOutput{}, nil
+}
+
+func TestCheckAgentMapsDetectWithoutErrorTextAndSurvivesAPanic(t *testing.T) {
+	requirePOSIX(t)
+	version := "1.2.3"
+	for name, tc := range map[string]struct {
+		adapter agent.AgentAdapter
+		status  Status
+		reason  string
+	}{
+		"nil adapter":  {nil, StatusNotConfigured, ReasonNoBinaryConfigured},
+		"detect error": {scriptedAdapter{err: errors.New("secret detail /opt/bin")}, StatusError, ReasonProbeFailed},
+		"detect panic": {scriptedAdapter{panics: true}, StatusError, ReasonProbeFailed},
+		"unavailable":  {scriptedAdapter{}, StatusMissing, ""},
+		"available":    {scriptedAdapter{report: agent.CapabilityReport{Available: true, Version: &version}}, StatusAvailable, ""},
+	} {
+		tool := CheckAgent(context.Background(), Agent{ID: "scripted", Adapter: tc.adapter})
+		if tool.Status != tc.status || tool.Reason != tc.reason || tool.ID != "scripted" || strings.Contains(tool.Reason+string(tool.Status), "secret") {
+			t.Errorf("%s: %+v", name, tool)
+		}
+	}
+}

@@ -37,6 +37,12 @@ contextBridge.exposeInMainWorld('agentplane', {
   openRecentGraph: (id) => ipcRenderer.invoke('ap:openRecentGraph', id),
   touchRecent: (grant) => ipcRenderer.invoke('ap:touchRecent', grant),
   closeGraph: (grant) => ipcRenderer.invoke('ap:closeGraph', grant),
+  // Repository list (F2.13): the folder dialog runs in main and entries are addressed
+  // by id. No method here takes a path; the renderer only reads each root as display text.
+  repositories: () => ipcRenderer.invoke('ap:repositories'),
+  addRepository: () => ipcRenderer.invoke('ap:addRepository'),
+  removeRepository: (id) => ipcRenderer.invoke('ap:removeRepository', id),
+  recheckRepositories: () => ipcRenderer.invoke('ap:recheckRepositories'),
   // "Record run values" (ADR-0023): a preference held by the main process that
   // takes effect when the engine next starts. No environment values pass here.
   recordingSettings: () => ipcRenderer.invoke('ap:recordingSettings'),

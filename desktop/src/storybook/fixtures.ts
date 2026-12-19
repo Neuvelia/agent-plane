@@ -13,6 +13,9 @@ import standaloneGateYaml from '../../test/fixtures/standalone-gate-red.yaml?raw
 // Recorded from the engine runtime with the test fake Agent adapter (see the YAML header).
 import agentScope from '../../test/fixtures/agent-scope-retry.json'
 import agentScopeYaml from '../../test/fixtures/agent-scope-retry.yaml?raw'
+// The same Agent unit with attempt diff capture, feeding a human gate (F2.10; see the YAML header).
+import agentDiff from '../../test/fixtures/agent-diff-approval.json'
+import agentDiffYaml from '../../test/fixtures/agent-diff-approval.yaml?raw'
 import agentProgressEvents from '../../test/fixtures/agent-progress.json'
 import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
 // Recorded by cmd/agentplane/run_inspector_fixture_test.go: a fake Codex fails a real test script three times, with --record-diffs.
@@ -30,6 +33,9 @@ export { standaloneGateYaml }
 export const agentScopeRetry = agentScope as unknown as ApEvent[]
 export const agentScopeGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }], edges: [] }
 export { agentScopeYaml }
+export const agentDiffApproval = agentDiff as unknown as ApEvent[]
+export const agentDiffGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent', max_attempts: 3 }, { id: 'approve', type: 'human' }], edges: [{ from: 'work', to: 'approve' }] }
+export { agentDiffYaml }
 export const agentProgress = agentProgressEvents as unknown as ApEvent[]
 export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
 export { agentProgressYaml }
@@ -124,6 +130,13 @@ export function until(events: ApEvent[], pred: (e: ApEvent) => boolean): ApEvent
 }
 
 export const waitingForHuman = until(demoApprove, (e) => e.type === 'approval_requested')
+export const agentDiffWaiting = until(agentDiffApproval, (e) => e.type === 'approval_requested')
+// Variants of the recorded diff run for Attempt Compare: attempt 1 not recorded, a capture diagnostic on attempt 2, a truncated and redacted file.
+const diffAttempt = (n: number) => agentDiffApproval.filter((e) => e.type === 'attempt_started')[n - 1]!.attempt_id
+const isDiff = (e: ApEvent, attemptId: string | undefined) => e.type === 'attempt_diff' && e.attempt_id === attemptId
+export const agentDiffFirstNotRecorded = agentDiffApproval.filter((e) => !isDiff(e, diffAttempt(1)))
+export const agentDiffIncomplete = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(2)) && !e.payload.path ? { ...e, payload: { ...e.payload, diagnostic_code: 'E_DIFF_TIMEOUT' } } : e))
+export const agentDiffTruncatedRedacted = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(1)) && e.payload.path === 'src/a.go' ? { ...e, payload: { ...e.payload, truncated: true, redacted: true } } : e))
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {

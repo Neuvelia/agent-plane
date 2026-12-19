@@ -14,8 +14,37 @@ export interface CapabilityTool {
 export interface CapabilityReport {
   version: number
   checked_at: string
-  engine: { version: string; os: string; arch: string }
+  /** `max_concurrency` is additive in report version 1 (ADR-0064); a missing field means unknown. Read it through `engineMaxConcurrency`. */
+  engine: { version: string; os: string; arch: string; max_concurrency?: { default: number; limit: number } }
   tools: CapabilityTool[]
+}
+
+/** What the capability screens show: Welcome's check step and the Settings Engine, Agents and About panes. */
+export type CapabilityView = { state: 'loading' } | { state: 'loaded'; report: CapabilityReport; refreshing: boolean } | { state: 'failed'; status: number } | { state: 'disconnected' }
+
+/** How a capability row is drawn: a glyph shape and a status colour, always next to the status word. */
+export type RowTone = 'ok' | 'warn' | 'off' | 'bad'
+
+const TONES: Record<string, RowTone> = {
+  available: 'ok',
+  not_configured: 'warn',
+  missing: 'warn',
+  unsupported_version: 'warn',
+  detected_no_adapter: 'off',
+  unsupported_platform: 'off',
+  error: 'bad',
+}
+
+/**
+ * The one tone of a report row, shared by Welcome and Settings (F2.5f, issue #220,
+ * owner decision D1). A missing agent adapter is a warning; an agent CLI has no
+ * adapter in any case and Docker is optional, so their absence is neutral. An
+ * unknown status is neutral, never "ok".
+ */
+export function rowTone(tool: Pick<CapabilityTool, 'id' | 'kind' | 'status'>): RowTone {
+  const tone = TONES[tool.status] ?? 'off'
+  if (tone !== 'warn') return tone
+  return tool.kind === 'agent_cli' || tool.id === 'docker' ? 'off' : tone
 }
 
 /** How a read ended: a report, an answer that is not one, or no engine to ask. */
@@ -139,6 +168,20 @@ export function rowText(t: CapabilityTool): RowText {
 export function reasonKey(reason: string): MessageKey | undefined {
   const k = `cap.reason.${reason}`
   return has(k) ? k : undefined
+}
+
+const positiveInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0
+
+/**
+ * The engine's max concurrency (ADR-0064) when the report carries a usable one.
+ * Anything but two positive integers with default <= limit is "unknown" (`null`): a bad value never
+ * fails the report or throws.
+ */
+export function engineMaxConcurrency(report: CapabilityReport | null | undefined): { default: number; limit: number } | null {
+  const m: unknown = report?.engine?.max_concurrency
+  if (!m || typeof m !== 'object') return null
+  const { default: d, limit } = m as Record<string, unknown>
+  return positiveInt(d) && positiveInt(limit) && d <= limit ? { default: d, limit } : null
 }
 
 /** The report row for a tool id; `undefined` means the report does not list it (or there is no report). */
