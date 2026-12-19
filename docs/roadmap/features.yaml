@@ -2740,11 +2740,11 @@ features:
           - "desktop/test/new-run-session.test.ts::F2.5e-AC4"
           - "desktop/test/api.test.ts::F2.5e-AC4"
     out_of_scope:
-      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, event schema 18) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, next free event schema number; 18 went to F3.5) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (event schema 18) and enabling the stepper are later slices after #257/#285. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (next free event schema number; 18 went to F3.5 artifact_recorded) and enabling the stepper are later slices. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived

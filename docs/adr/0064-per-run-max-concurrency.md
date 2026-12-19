@@ -5,6 +5,10 @@
 **Amends:** [ADR-0049](0049-new-run-with-preflight.md) decision 3, [ADR-0025](0025-capability-report.md) (additive within version 1), [ADR-0019](0019-local-run-store-and-loopback-api.md) (`POST /runs` gains an optional field, later slice)
 **Feature:** F2.5e (`docs/features/F2.5e-new-run-preflight.md`), issue #209
 
+**Amendment (2026-12-19, owner decision):** event schema 18 went to F3.5 `artifact_recorded`
+(ADR-0074, #321). Slice B no longer reserves 18; it takes the next free event schema number when it
+is implemented. Decision 4, Consequences, Implementation split and Validation below were edited to say so.
+
 ## Context
 
 The desktop New run screen shows "Max concurrency" as a disabled stepper (ADR-0049, decision 3):
@@ -47,10 +51,11 @@ Three facts shape the answer.
    The field is absent, never zero, where there is no `serve` flag value. A client treats a missing
    field as unknown: the stepper stays disabled and shows "-".
 4. **Recorded in `run_started`.** `run_started` gains an optional `max_concurrency`, written by both
-   `run` and `serve`, under event schema 18. It is the effective value the run used. A log below
-   schema 18 must not carry it, and when present it is at least 1. Logs at schemas 15 to 17 still
-   decode; the UI shows "not recorded" for them. Schema 18 is taken only after the schema-16
-   (#257) and schema-17 (#285) changes merge, so the numbers stay sequential.
+   `run` and `serve`, under the next free event schema number when slice B is implemented
+   (originally reserved as 18; 18 went to F3.5 `artifact_recorded`, see the amendment above). It is
+   the effective value the run used. A log below that schema must not carry it, and when present it
+   is at least 1. Older logs still decode; the UI shows "not recorded" for them. The number is taken
+   in sequence after the schema changes already on main.
 5. **Why not a side file or a settings route.** A side file would make a run's configuration live
    outside its log, contradicting ADR-0027. A settings route (the rejected D2 option) would add a
    second source of truth for a value the engine already owns and the capability report already
@@ -88,7 +93,8 @@ Rejected, see decision 5.
 ## Consequences
 
 - `engine.max_concurrency` is public contract from the first slice, before anything consumes it.
-- Event schema 18 is reserved for the run-recording slice; slice B must wait for #257 and #285.
+- The run-recording slice (slice B) takes the next free event schema number when it is implemented;
+  it no longer reserves 18, which went to F3.5 `artifact_recorded` (amendment 2026-12-19).
 - Per-run values can make one run slower than the engine default on purpose; that is visible in the
   log through `run_started.max_concurrency`.
 
@@ -108,7 +114,8 @@ and changing the shared-workspace Agent serialization.
   (`internal/capability`, `cmd/agentplane/serve.go`). No event, schema, `POST /runs` or desktop
   change; the stepper stays disabled.
 - **Slice B (later):** `POST /runs` field, `StartRequest`, the 400 and 422 responses and
-  `run_started.max_concurrency` at schema 18 for `run` and `serve`. Waits for #257 and #285.
+  `run_started.max_concurrency` at the next free event schema number for `run` and `serve` (not 18,
+  which went to F3.5 `artifact_recorded`).
 - **Desktop slice (later):** the enabled stepper, the allowlist key and "not recorded" for older
   logs.
 
@@ -116,4 +123,4 @@ and changing the shared-workspace Agent serialization.
 
 Slice A: the report carries the configured value for the default 2 and a set 4, omits it when no
 flag value exists, and the DTO is unchanged otherwise. Slice B adds the request-contract and
-schema-18 tests listed above.
+schema-gating tests for its event schema listed above.
