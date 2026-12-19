@@ -7,9 +7,6 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.7-Q2
-    feature: F3.7
-    text: "Confirm the 13th CSV column usage_currency proposed in ADR-0075 decision 3 (a cost without a currency is ambiguous). Without it v1 has 12 columns; adding it later is allowed only as an appended column."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"

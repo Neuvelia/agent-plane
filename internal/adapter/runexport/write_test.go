@@ -212,7 +212,7 @@ func TestCSVGateRowShellOnlyAndMixedRows(t *testing.T) {
 		t.Fatalf("human row = %q", human)
 	}
 	shell := readCSV(t, render(t, csvWriter, mustBuild(t, pinned(shellOnlyScenario()))))[1]
-	for _, i := range []int{5, 6, 8, 9, 10, 11, 12} {
+	for _, i := range []int{5, 6, 8, 9, 10, 11} {
 		if shell[i] != "" {
 			t.Fatalf("shell-only cell %d = %q, want empty: %q", i, shell[i], shell)
 		}
@@ -258,9 +258,9 @@ func readCSV(t *testing.T, raw []byte) [][]string {
 // roadmap: F3.7-AC2
 func TestCSVHeaderAndRowsReadWithEncodingCSV(t *testing.T) {
 	want := "run_id,node_id,node_type,attempt,status,verdict,reason_code,duration_ms,human_decision," +
-		"usage_input_tokens,usage_output_tokens,usage_cost,usage_currency"
+		"usage_input_tokens,usage_output_tokens,usage_cost"
 	rows := readCSV(t, render(t, csvWriter, mustBuild(t, loopScenario())))
-	if got := strings.Join(rows[0], ","); got != want || len(rows[0]) != 13 {
+	if got := strings.Join(rows[0], ","); got != want || len(rows[0]) != 12 {
 		t.Fatalf("header = %q", got)
 	}
 	if len(rows) != 3 {
@@ -284,8 +284,20 @@ func TestCSVHumanDecisionAndUsageCells(t *testing.T) {
 		t.Fatalf("rejection row = %q", rej[1])
 	}
 	use := readCSV(t, render(t, csvWriter, mustBuild(t, pinned(usageKnownScenario()))))[1]
-	if use[9] != "0" || use[10] != "12" || use[11] != "0.0042" || use[12] != "USD" {
+	if use[9] != "0" || use[10] != "12" || use[11] != "0.0042" || len(use) != 12 {
 		t.Fatalf("usage cells = %q", use)
+	}
+}
+
+// The CSV has no currency column (owner decision F3.7-Q2); the JSON export
+// keeps the currency of a known cost.
+func TestCurrencyOnlyInJSONExport(t *testing.T) {
+	run := mustBuild(t, pinned(usageKnownScenario()))
+	if out := string(render(t, csvWriter, run)); strings.Contains(out, "USD") || strings.Contains(out, "currency") {
+		t.Fatalf("CSV must not carry a currency:\n%s", out)
+	}
+	if out := string(render(t, jsonWriter, run)); !strings.Contains(out, `"currency": "USD"`) {
+		t.Fatalf("JSON must keep the currency:\n%s", out)
 	}
 }
 

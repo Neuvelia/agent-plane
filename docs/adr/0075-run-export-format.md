@@ -35,6 +35,11 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    has it. Every text value that reaches a cell is either validated (`usage_cost` a non-negative plain
    decimal, `usage_currency` `^[A-Za-z]{3,8}$`, token counts non-negative integers, otherwise unknown) or, for
    the free-text `reason_code`, prefixed with `'` when it starts with a CSV formula trigger.
+
+   *Amendment 2026-12-19 (owner decision F3.7-Q2):* the CSV has **12 columns**, ending with `usage_cost`;
+   there is no `usage_currency` column. A cost without its currency is read with the JSON export, which keeps
+   the validated `currency` member unchanged. Adding the column later is allowed only as an appended column
+   (decision 5, spec requirement 4).
 4. **Secrets.** The export is produced from already-redacted events and adds no new text source; a test
    plants a secret through the F3.8 env provider and asserts it is absent from both formats. Reason: this is
    the evidence F3.8-AC1 needs; a second redaction layer would hide bugs in the first.

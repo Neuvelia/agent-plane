@@ -95,15 +95,16 @@ this order:
 | 10 | `usage_input_tokens` | empty when unknown |
 | 11 | `usage_output_tokens` | empty when unknown |
 | 12 | `usage_cost` | empty when unknown |
-| 13 | `usage_currency` | currency code (`^[A-Za-z]{3,8}$`), empty when unknown; column proposed in ADR-0075 decision 3, owner confirmation pending (F3.7-Q2) |
 
-`model_name` has no CSV column.
+`model_name` and the currency have no CSV column. The owner decided on 2026-12-19 (F3.7-Q2, ADR-0075 decision 3
+amendment) that v1 has 12 columns without `usage_currency`: read a cost's currency from the JSON export's
+`usage.currency`. A currency column may only be added later as an appended column 13.
 
 ### Formula guard
 
 A cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'` so a
 spreadsheet does not read it as a formula. `reason_code` is the only free-text column. Every other column holds
-validated values (enums, identifiers, non-negative integers, plain decimals, letter-only currency codes) that
+validated values (enums, identifiers, non-negative integers, plain decimals) that
 cannot start with those characters in a log the engine wrote; the writer guards them too, because the event log
 and the graph snapshot are read as untrusted data (a hand-edited log could carry such a status or node id).
 
