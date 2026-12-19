@@ -134,6 +134,15 @@ func sameState(t *testing.T, live, stored durableFacts) {
 	}
 }
 
+// sameTypes checks that the store holds every event the live run delivered, in
+// the same order (persist-before-deliver, ADR-0027).
+func sameTypes(t *testing.T, live, stored durableFacts) {
+	t.Helper()
+	if !reflect.DeepEqual(live.Types, stored.Types) {
+		t.Fatalf("live events %v, stored events %v", live.Types, stored.Types)
+	}
+}
+
 // showFresh rebuilds facts in a new process: `runs show --json` reads only the
 // store directory.
 func showFresh(t *testing.T, binary, dir, runID string) durableFacts {
@@ -318,6 +327,7 @@ func TestLeakedCountAndAbandonedExecutorRebuildFromTheStore(t *testing.T) {
 			t.Fatalf("leaked live %d, stored %d, want 3", live.Leaked, stored.Leaked)
 		}
 		sameState(t, live, stored)
+		sameTypes(t, live, stored)
 		assertDurableOrder(t, stored.Types, true)
 	})
 	t.Run("abandoned executor", func(t *testing.T) {
@@ -340,6 +350,7 @@ func TestLeakedCountAndAbandonedExecutorRebuildFromTheStore(t *testing.T) {
 		if !reflect.DeepEqual(live.Abandoned, stored.Abandoned) || stored.Leaked != 0 {
 			t.Fatalf("abandoned live %v, stored %v, leaked %d", live.Abandoned, stored.Abandoned, stored.Leaked)
 		}
+		sameTypes(t, live, stored)
 		assertDurableOrder(t, stored.Types, false)
 	})
 }
