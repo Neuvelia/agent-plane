@@ -48,6 +48,7 @@ type Artifacts struct {
 	runDir      string
 	maxArtifact int64
 	maxRun      int64
+	syncDir     func(path string) error // flushes a directory entry; a test hook replaces it
 	mu          sync.Mutex
 	reserved    int64
 }
@@ -62,7 +63,12 @@ func (s Store) OpenArtifacts(runID string) (*Artifacts, error) {
 	if !ValidRunID(runID) {
 		return nil, fmt.Errorf("invalid run id %q", runID)
 	}
-	return &Artifacts{runDir: filepath.Join(s.Dir, runID), maxArtifact: MaxArtifactBytes, maxRun: MaxRunArtifactBytes}, nil
+	return &Artifacts{
+		runDir:      filepath.Join(s.Dir, runID),
+		maxArtifact: MaxArtifactBytes,
+		maxRun:      MaxRunArtifactBytes,
+		syncDir:     syncDir,
+	}, nil
 }
 
 // ArtifactResult describes a finished stream. Stored is false when no file
@@ -171,16 +177,8 @@ func (s *ArtifactStream) append(p []byte) error {
 // non-directory in its place, then creates a 0600 temp file in it.
 func (a *Artifacts) createTemp() (*os.File, error) {
 	dir := filepath.Join(a.runDir, artifactsDir)
-	info, err := os.Lstat(dir)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		if err := os.Mkdir(dir, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {
-			return nil, err
-		}
-	case err != nil:
+	if err := a.ensureDir(dir); err != nil {
 		return nil, err
-	case !info.IsDir():
-		return nil, fmt.Errorf("%s is not a plain directory", artifactsDir)
 	}
 	for range 8 {
 		var random [8]byte
@@ -198,6 +196,27 @@ func (a *Artifacts) createTemp() (*os.File, error) {
 		return f, recheckDir(dir, f)
 	}
 	return nil, errors.New("cannot create a unique temporary artifact file")
+}
+
+// ensureDir creates artifacts/ when it is missing and syncs the run directory,
+// so the entry of a file renamed into it later survives power loss with it.
+func (a *Artifacts) ensureDir(dir string) error {
+	info, err := os.Lstat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if err := os.Mkdir(dir, dirMode); err != nil {
+			if errors.Is(err, fs.ErrExist) {
+				return nil // a concurrent stream made it; recheckDir vets it after the create
+			}
+			return err
+		}
+		return a.syncDir(a.runDir)
+	case err != nil:
+		return err
+	case !info.IsDir():
+		return fmt.Errorf("%s is not a plain directory", artifactsDir)
+	}
+	return nil
 }
 
 // Abort discards the stream's temporary file and returns its reservation. After
@@ -274,6 +293,10 @@ func (s *ArtifactStream) seal(sum string) error {
 // publish renames temp to its final name under the run lock. When the final
 // name already holds a regular file of the same size the temp file is removed
 // (no rename onto a file a reader may hold open) and the reservation released.
+// The directory is synced before publish returns, so the caller announces only a
+// durable file (the event follows the rename); when that sync fails the new file
+// is removed again: no other stream can share it yet, since a duplicate would
+// have found it under this lock.
 func (a *Artifacts) publish(temp, sum string, size int64) error {
 	final := filepath.Join(filepath.Dir(temp), sum)
 	a.mu.Lock()
@@ -287,7 +310,10 @@ func (a *Artifacts) publish(temp, sum string, size int64) error {
 		_ = os.Remove(temp)
 		return err
 	}
-	_ = syncDir(filepath.Dir(final))
+	if err := a.syncDir(filepath.Dir(final)); err != nil {
+		_ = os.Remove(final)
+		return err
+	}
 	return nil
 }
 
