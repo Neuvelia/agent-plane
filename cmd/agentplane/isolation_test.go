@@ -337,6 +337,7 @@ func TestServeRejectsInvalidIsolationFlags(t *testing.T) {
 func TestServeAcceptsIsolationOptionsAndDoesNoWorkForOtherGraphs(t *testing.T) {
 	f := newIsolationFixture(t, false)
 	s := startServe(t, "--worktree-root", f.root, "--retain-worktrees", "always")
+	s.register(t, f.source) // an Agent workspace must be registered first (ADR-0060 decision 4.2)
 
 	code, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(f.graphPath)+`,"inputs":[]}`)
 	if code != http.StatusUnprocessableEntity || !strings.Contains(body, "E_LOOP_PREFLIGHT") {
