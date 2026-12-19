@@ -1,4 +1,4 @@
-import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunSummary } from './types'
+import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
 // network: the main process owns the sidecar address and token.
@@ -55,9 +55,9 @@ function failure(r: ApiResponse<ErrorBody>): ApiFailure {
 }
 
 /** Validates the granted file as it is on disk. */
-export async function validateGraph(grant: string): Promise<{ status: string; diagnostics: Diagnostic[] } | ApiFailure> {
-  const r = await bridge().request<{ status: string; diagnostics: Diagnostic[] } & ErrorBody>('POST', '/graphs/validate', { grant })
-  if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics }
+export async function validateGraph(grant: string): Promise<ValidationResult | ApiFailure> {
+  const r = await bridge().request<ValidationResult & ErrorBody>('POST', '/graphs/validate', { grant })
+  if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics, ...(r.body.node_info ? { node_info: r.body.node_info } : {}) }
   return failure(r as ApiResponse<ErrorBody>)
 }
 
