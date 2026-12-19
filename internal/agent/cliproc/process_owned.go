@@ -1,4 +1,4 @@
-//go:build darwin || linux
+//go:build darwin || linux || windows
 
 package cliproc
 
@@ -14,7 +14,7 @@ import (
 
 // Run executes spec and waits for it. Every invocation, including bounded
 // probes, owns its process tree through proctree. A descendant that left the
-// group is out of scope. Failures to start, to terminate and cancellation are
+// group (a Job Object on Windows) is out of scope. Failures to start, to terminate and cancellation are
 // returned as *Error; any other failure is the child's wait error.
 func Run(ctx context.Context, spec Spec) error {
 	cmd := exec.Command(spec.Binary, spec.Args...)

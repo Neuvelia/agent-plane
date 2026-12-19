@@ -2943,9 +2943,12 @@ features:
         note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC6
         text: "W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded)."
-        status: open
-        evidence: []
-        note: "Not in the first slice: internal/agent/codex/process_other.go still rejects Windows."
+        status: met
+        evidence:
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexFakeCLINoProcessLeftAfterCancel"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded"
+        note: "Proven at the shared process helper (internal/agent/cliproc, used by every CLI adapter) through Codex's runProcess with a fake CLI built from the test binary. The adapters' unsupported_platform guard stays on Windows until W8. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
       - id: F3.4a-AC7
         text: "W7 nested job: W1-W3 also pass when the test process is first placed in a Job Object."
         status: met
@@ -2956,7 +2959,7 @@ features:
         text: "W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI)."
         status: open
         evidence: []
-        note: "Waits for W6."
+        note: "W6 is met; this needs the real Codex CLI on a Windows host and the owner. The adapter guard is removed only after it."
       - id: F3.4a-AC9
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
@@ -2966,7 +2969,7 @@ features:
     decisions: ["ADR-0028"]
     divergences: []
     tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Open: Codex on Windows (W6, W8), git path resolution, and removing experimental from check (windows-x64)."
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); open: the real Codex smoke (W8) and removing the adapter guard, git path resolution, and removing experimental from check (windows-x64)."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
