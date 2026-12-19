@@ -1,4 +1,4 @@
-import type { UpstreamDiff } from './approvalContext'
+import type { UpstreamDiff } from './diffModel'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import type { DiffFileView } from './reducer'
@@ -23,6 +23,11 @@ const OMITTED: Record<string, MessageKey> = {
   ignored: 'diff.omitted.ignored',
   budget: 'diff.omitted.budget',
   unreadable: 'diff.omitted.unreadable',
+}
+
+// Capture diagnostics (E_DIFF_*, ADR-0026 Q9) with their own wording; any other code is "incomplete (code)".
+const DIAGNOSTICS: Record<string, MessageKey> = {
+  E_DIFF_GIT_UNAVAILABLE: 'diff.diagnostic.gitUnavailable',
 }
 
 /** The class of one patch line: added, deleted, a hunk header or context. */
@@ -65,7 +70,7 @@ function FileBody({ file }: { file: DiffFileView }) {
   )
 }
 
-function DiffFile({ file }: { file: DiffFileView }) {
+export function DiffFile({ file }: { file: DiffFileView }) {
   const { t } = useI18n()
   const change = CHANGES[file.change]
   return (
@@ -79,14 +84,18 @@ function DiffFile({ file }: { file: DiffFileView }) {
   )
 }
 
-/** The files of one recorded attempt diff, collapsed; a capture problem is said, never hidden. */
-export function DiffFiles({ diff }: { diff: UpstreamDiff }) {
+/**
+ * The files of one recorded attempt diff, collapsed; a capture problem is said, never hidden.
+ * With `files={false}` only the status lines are shown (the caller lists the files itself).
+ */
+export function DiffFiles({ diff, files = true }: { diff: UpstreamDiff; files?: boolean }) {
   const { t } = useI18n()
+  const diagnostic = diff.diagnosticCode ? DIAGNOSTICS[diff.diagnosticCode] : undefined
   return (
     <div className="stack diff-files" data-testid="diff-files">
       {diff.diagnosticCode && (
         <div className="err" data-testid="diff-diagnostic">
-          {t('diff.incomplete', { code: diff.diagnosticCode })}
+          {diagnostic ? t(diagnostic) : t('diff.incomplete', { code: diff.diagnosticCode })}
         </div>
       )}
       {!diff.complete && (
@@ -95,9 +104,7 @@ export function DiffFiles({ diff }: { diff: UpstreamDiff }) {
         </div>
       )}
       {diff.complete && diff.files.length === 0 && diff.moreFiles === 0 && <div className="mu">{t('diff.none')}</div>}
-      {diff.files.map((f) => (
-        <DiffFile key={f.path} file={f} />
-      ))}
+      {files && diff.files.map((f) => <DiffFile key={f.path} file={f} />)}
       {diff.moreFiles > 0 && <div className="mu">{t('approval.context.more', { count: diff.moreFiles })}</div>}
     </div>
   )

@@ -26,12 +26,57 @@ import (
 
 // StartError carries a client-facing reason for a run that could not start.
 type StartError struct {
-	Status      int
-	Message     string
+	Status  int
+	Message string
+	// Code replaces the generic "cannot_start" reason code when set, and Nodes
+	// names the graph nodes a refusal is about. Neither may carry a path.
+	Code        string
+	Nodes       []string
 	Diagnostics []graph.Diagnostic
 }
 
 func (e *StartError) Error() string { return e.Message }
+
+// startGate decides once whether a start is abandoned by its client or has
+// begun. Whichever comes first wins, so a run that began is never cancelled by
+// the request that started it, and an abandoned start never begins.
+type startGate struct {
+	mu               sync.Mutex
+	begun, abandoned bool
+	cancel           context.CancelFunc
+}
+
+type startGateKey struct{}
+
+func (g *startGate) abandon() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.begun {
+		g.abandoned = true
+		g.cancel()
+	}
+}
+
+func (g *startGate) begin() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.abandoned {
+		return context.Canceled
+	}
+	g.begun = true
+	return nil
+}
+
+// BeginRun marks the start as begun: a StartFunc calls it right before it
+// creates the run. It returns context.Canceled when the client already left,
+// in which case the StartFunc must create nothing. A context that did not come
+// from POST /runs has no gate and always begins.
+func BeginRun(ctx context.Context) error {
+	if g, ok := ctx.Value(startGateKey{}).(*startGate); ok {
+		return g.begin()
+	}
+	return nil
+}
 
 // StorageError wraps a failure to persist a run's events. Only this kind of
 // error marks a started run as "could not be stored"; any other failure after a
@@ -43,7 +88,8 @@ func (e *StorageError) Unwrap() error { return e.Err }
 
 // StartFunc runs one graph to completion, calling persist for every retained
 // event and decisions for human nodes. It returns an error only if the run did
-// not start (a *StartError) or failed to persist.
+// not start (a *StartError) or failed to persist. It calls BeginRun before it
+// persists its first event.
 type StartFunc func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error
 
 // ValidateFunc validates a graph file for the preflight screen.
@@ -198,6 +244,8 @@ type errorBody struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Diagnostics []graph.Diagnostic `json:"diagnostics,omitempty"`
+	// Nodes lists the ids of the graph nodes a refused start is about.
+	Nodes []string `json:"nodes,omitempty"`
 	// Detail carries the structured editing error; CurrentHash the hash a stale
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
@@ -270,6 +318,18 @@ type startBody struct {
 	Inputs     []string `json:"inputs"`
 }
 
+// refusalBody is the error envelope of a refused start; Code overrides the
+// generic reason and Nodes is omitted when empty.
+func refusalBody(se *StartError) errorBody {
+	var b errorBody
+	b.Error.Code, b.Error.Message = "cannot_start", se.Message
+	if se.Code != "" {
+		b.Error.Code = se.Code
+	}
+	b.Nodes, b.Diagnostics = se.Nodes, se.Diagnostics
+	return b
+}
+
 func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	var body startBody
 	if !readJSON(w, r, &body) {
@@ -304,9 +364,17 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	}
 	s.active.Add(1)
 	s.mu.Unlock()
+	// A client that leaves before the run began abandons the start: the checks
+	// the StartFunc still runs see a cancelled context and no run is created.
+	// The StartFunc calls BeginRun right before it creates the run; from then
+	// on the run outlives the request, and the latch decides that exactly once.
+	baseCtx, release := context.WithCancel(s.baseCtx)
+	gate := &startGate{cancel: release}
+	startCtx := context.WithValue(baseCtx, startGateKey{}, gate)
 	go func() {
 		defer s.active.Done()
-		err := s.Start(s.baseCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
+		defer release()
+		err := s.Start(startCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged
@@ -325,10 +393,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		var se *StartError
 		if errors.As(err, &se) {
-			var b errorBody
-			b.Error.Code, b.Error.Message = "cannot_start", se.Message
-			b.Diagnostics = se.Diagnostics
-			writeJSON(w, se.Status, b)
+			writeJSON(w, se.Status, refusalBody(se))
 			return
 		}
 		if err != nil {
@@ -337,6 +402,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, "internal", "run ended without events")
 	case <-r.Context().Done():
+		gate.abandon()
 	}
 }
 
