@@ -18,7 +18,8 @@ export function shortLabel(label: string): string {
   return chars.length > LABEL_MAX ? `${chars.slice(0, LABEL_MAX).join('')}…` : label
 }
 
-const STATUS_WORD: Record<RepositoryStatus, MessageKey> = {
+/** The word for each status; New run names a status with the same word as Settings. */
+export const STATUS_WORD: Record<RepositoryStatus, MessageKey> = {
   ready: 'settings.repositories.status.ready',
   missing: 'settings.repositories.status.missing',
   not_accessible: 'settings.repositories.status.not_accessible',
