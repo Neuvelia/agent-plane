@@ -39,14 +39,14 @@ func Build(in Input) (Run, error) {
 }
 
 type builder struct {
-	in    Input
-	run0  Run
-	nodes map[string]*nodeAcc
-	order []*nodeAcc
+	in      Input
+	summary Run
+	nodes   map[string]*nodeAccumulator
+	order   []*nodeAccumulator
 }
 
 func newBuilder(in Input) *builder {
-	return &builder{in: in, nodes: map[string]*nodeAcc{}}
+	return &builder{in: in, nodes: map[string]*nodeAccumulator{}}
 }
 
 func (b *builder) add(e events.Event) {
@@ -64,7 +64,7 @@ func (b *builder) add(e events.Event) {
 }
 
 func (b *builder) noteEnvelope(e events.Event) {
-	r := &b.run0
+	r := &b.summary
 	if r.RunID == "" {
 		r.RunID, r.GraphID, r.GraphVersion = string(e.RunID), e.GraphID, e.GraphVersion
 	}
@@ -78,20 +78,20 @@ func (b *builder) noteEnvelope(e events.Event) {
 
 func (b *builder) runStarted(e events.Event, p events.RunStartedPayload) {
 	t := e.Timestamp
-	b.run0.StartedAt = &t
-	b.run0.RuntimeVersion = p.RuntimeVersion
-	b.run0.Repo = Repo{Name: p.RepoName, ID: p.RepoID, Branch: p.RepoBranch, Commit: p.RepoCommit}
+	b.summary.StartedAt = &t
+	b.summary.RuntimeVersion = p.RuntimeVersion
+	b.summary.Repo = Repo{Name: p.RepoName, ID: p.RepoID, Branch: p.RepoBranch, Commit: p.RepoCommit}
 }
 
 func (b *builder) runFinished(e events.Event, p events.RunFinishedPayload) {
 	t, d := e.Timestamp, p.DurationMS
-	b.run0.FinishedAt, b.run0.DurationMS, b.run0.Status = &t, &d, p.Status
+	b.summary.FinishedAt, b.summary.DurationMS, b.summary.Status = &t, &d, p.Status
 }
 
-func (b *builder) node(e events.Event) *nodeAcc {
+func (b *builder) node(e events.Event) *nodeAccumulator {
 	n, ok := b.nodes[e.NodeID]
 	if !ok {
-		n = newNodeAcc(e.NodeID, e.Sequence, b.in.NodeTypes[e.NodeID])
+		n = newNodeAccumulator(e.NodeID, e.Sequence, b.in.NodeTypes[e.NodeID])
 		b.nodes[e.NodeID] = n
 		b.order = append(b.order, n)
 	}
@@ -99,7 +99,7 @@ func (b *builder) node(e events.Event) *nodeAcc {
 }
 
 func (b *builder) run() Run {
-	r := b.run0
+	r := b.summary
 	if r.Status == "" {
 		r.Status = b.in.Status
 	}
