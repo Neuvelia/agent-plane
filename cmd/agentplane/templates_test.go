@@ -332,7 +332,8 @@ func assertOnlyPlaceholderLinesChanged(t *testing.T, id string, before, after []
 			continue
 		}
 		changed++
-		if !strings.Contains(was[i], "# FILL:") || !strings.HasSuffix(now[i], was[i][strings.Index(was[i], " # FILL:"):]) {
+		_, comment, marked := strings.Cut(was[i], " # FILL:")
+		if !marked || !strings.HasSuffix(now[i], " # FILL:"+comment) {
 			t.Errorf("%s: line %d changed from %q to %q", id, i+1, was[i], now[i])
 		}
 	}
