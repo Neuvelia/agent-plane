@@ -77,9 +77,23 @@ export const CountUnknownTimeout = unknown('timeout')
 export const CountUnknownFilterDriver = unknown('filter_driver')
 export const CountUnknownTooLarge = unknown('too_large')
 export const CountUnknownGitFailed = unknown('git_failed')
-/** The engine reports its max concurrency: the stepper shows it, still disabled. */
+/** The engine reports its max concurrency: the stepper starts at the default and steps from 1 to the limit. */
 export const EngineConcurrencyKnown = story({ runs: [], capabilities: { report: withMaxConcurrency } })
-/** The report has no max concurrency (an older engine): the stepper shows a dash. */
+/** A value chosen for this run only: one step below the engine default. */
+export const ConcurrencyLowered = story({ runs: [], capabilities: { report: withMaxConcurrency } }, async ({ canvasElement }) => {
+  await settle()
+  canvasElement.querySelector<HTMLButtonElement>('[data-testid="nr-conc-down"]')?.click()
+  await settle()
+})
+/** The engine's limit went down since the report was read: its typed 422 names the refusal and the report is read again. */
+export const ConcurrencyAboveLimit = story({ runs: [], graph: { opened: opened(demoOpen), run: 'concurrencyAboveLimit' }, capabilities: { report: withMaxConcurrency } }, async (ctx) => {
+  await choose(ctx)
+  ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="nr-conc-down"]')?.click()
+  await settle()
+  ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="run"]')?.click()
+  await settle()
+})
+/** The report has no max concurrency (an older engine): the stepper shows a dash, disabled. */
 export const EngineConcurrencyUnknown = story({ runs: [], capabilities: { report: linux } })
 /** A shell graph with no inputs: ready to run. */
 export const Ready = story({ runs: [], graph: { opened: opened(demoOpen) } }, choose)

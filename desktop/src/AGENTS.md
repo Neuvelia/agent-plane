@@ -18,13 +18,13 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
 | Runs list and approvals screens | `views.tsx`, `approvalBox.tsx` (approval box and upstream context, shared with the run inspector) |
 | Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
-| New run with preflight (F2.5e): view, state, pure preflight model | `NewRun.tsx`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
+| New run with preflight (F2.5e): view, state, pure preflight model; the per-run max concurrency (ADR-0064): stepper bounds, request value, the typed 422 and the value a run recorded (`concurrency.ts`, shown in `RunIdentity` in `overview.tsx`) | `NewRun.tsx`, `concurrency.ts`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
 | Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and language | `ui/`, `design/`, `i18n/` |
-| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values", "Record file diffs" and "Keep full Shell logs" switches | `settings/` (recording preference held by Electron main; Settings, Agents rows (F2.14): main's agent settings joined with the report in `settings/agentConfig.ts` (pure), `settings/useAgentSettings.ts`, `settings/agentRowConfig.tsx`, by adapter id only, never a path or value; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, is also shown read only in New run) |
+| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values", "Record file diffs" and "Keep full Shell logs" switches | `settings/` (recording preference held by Electron main; Settings, Agents rows (F2.14): main's agent settings joined with the report in `settings/agentConfig.ts` (pure), `settings/useAgentSettings.ts`, `settings/agentRowConfig.tsx`, by adapter id only, never a path or value; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, also bounds the New run stepper) |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
 | Local profile name (F2.5h): the `agentplane.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |
@@ -110,7 +110,8 @@ as implemented merely because the full spec describes it.
 - API/list/preflight failures: `desktop/test/api.test.ts`,
   `desktop/test/preflight.test.ts`; New run inputs, preflight rows and headline over
   recorded engine answers: `desktop/test/new-run.test.tsx`; pick and grant ordering:
-  `desktop/test/new-run-session.test.ts`; stories `NewRun.stories.tsx`.
+  `desktop/test/new-run-session.test.ts`; the max concurrency stepper, request, typed 422 and
+  "not recorded" below schema 19: `desktop/test/new-run-concurrency.test.tsx`; stories `NewRun.stories.tsx`.
 - Inbox queue and detail selectors (F2.5b): `desktop/test/inbox.test.ts`; stories `Screens/Inbox*`.
 - Timeline and bounded event detail:
   `desktop/test/insight.test.ts`.

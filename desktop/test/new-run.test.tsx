@@ -50,9 +50,9 @@ describe('New run holds a grant and a file name, never a path', () => {
     expect(out).toContain('Choose a graph')
   })
 
-  it('shows the per-run options disabled until the engine accepts them', () => {
+  it('shows the max concurrency stepper disabled before the capability report is read, and the workspace as the file declares it', () => {
     const out = render()
-    expect(out).toMatch(/aria-label="Decrease" disabled/)
+    expect(out).toMatch(/aria-label="Decrease" data-testid="nr-conc-down" disabled/)
     expect(out).toMatch(/aria-pressed="true" disabled[^>]*>Shared/)
   })
 })
@@ -146,36 +146,51 @@ describe('preflight rows after the second review', () => {
   })
 })
 
-describe('Max concurrency stepper shows the engine value, read only [#209] [F2.5e-AC3]', () => {
+describe('Max concurrency stepper starts at the engine value [#209] [F2.5e-AC3] [F2.5e-AC5]', () => {
   const report = (m: unknown): CapabilityResult => ({ kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
-  const options = (caps: CapabilityResult | 'loading' | null) =>
+  const options = (caps: CapabilityResult | 'loading' | null, concurrency: number | null = null, locked = false) =>
     renderToStaticMarkup(
       <I18nProvider locale="en">
-        <OptionsGroup def={null} capabilities={caps} />
+        <OptionsGroup def={null} capabilities={caps} concurrency={concurrency} locked={locked} onStep={() => undefined} />
       </I18nProvider>,
     )
-  const stepper = (out: string) => /id="nr-conc"[\s\S]*?role="group"([\s\S]*?)data-testid="nr-conc-value"[^>]*>([^<]*)<[\s\S]*?<button[^>]*disabled=""/.exec(out)
+  const buttons = (out: string) => (/role="group" aria-labelledby="nr-conc">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? '').match(/<button[^>]*>/g) ?? []
+  const disabled = (out: string) => buttons(out).map((b) => b.includes('disabled=""'))
+  const stepper = (out: string) => /id="nr-conc"[\s\S]*?role="group"([\s\S]*?)data-testid="nr-conc-value"[^>]*>([^<]*)</.exec(out)
   const valueTag = (out: string) => /<span[^>]*data-testid="nr-conc-value"[^>]*>/.exec(out)?.[0] ?? ''
   const value = (out: string) => stepper(out)?.[2]
 
-  it('shows the engine default and keeps both buttons disabled', () => {
+  it('shows the engine default with both bounds and enables both steps inside them', () => {
     const out = options(report({ default: 4, limit: 8 }))
     expect(value(out)).toBe('4')
-    expect(valueTag(out)).toContain('nr-conc-value')
     expect(valueTag(out)).not.toContain('aria-hidden')
     expect(out).toContain('Engine setting')
-    expect(out).toContain('set when the engine starts')
-    const group = /role="group" aria-labelledby="nr-conc">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? ''
-    expect(group.match(/<button/g)).toHaveLength(2)
-    expect(group.match(/<button[^>]*disabled=""/g)).toHaveLength(2)
+    expect(out).toContain('engine default 4, at most 8')
+    expect(disabled(out)).toEqual([false, false])
   })
 
-  it('shows a dash when the report is missing, loading, failed or has no field', () => {
+  it('shows a chosen value as this run only and disables the step past each bound', () => {
+    const caps = report({ default: 4, limit: 8 })
+    const low = options(caps, 1)
+    expect(value(low)).toBe('1')
+    expect(low).toContain('This run only')
+    expect(disabled(low)).toEqual([true, false])
+    expect(disabled(options(caps, 8))).toEqual([false, true])
+    expect(disabled(options(report({ default: 1, limit: 1 })))).toEqual([true, true])
+  })
+
+  it('disables both steps while a run is being started', () => {
+    expect(disabled(options(report({ default: 4, limit: 8 }), 2, true))).toEqual([true, true])
+  })
+
+  it('shows a dash with both steps disabled when the report is missing, loading, failed or has no field', () => {
     const unknown = [null, 'loading', { kind: 'failed', status: 500 }, { kind: 'unreachable' }, { kind: 'ok', report: linux }] as const
     for (const caps of unknown) {
-      const out = options(caps as never)
+      const out = options(caps as never, 3)
       expect(value(out), JSON.stringify(caps)).toBe('—')
       expect(valueTag(out), JSON.stringify(caps)).toContain('aria-hidden="true"')
+      expect(out, JSON.stringify(caps)).toContain('set when the engine starts')
+      expect(disabled(out), JSON.stringify(caps)).toEqual([true, true])
     }
   })
 
@@ -223,7 +238,7 @@ describe('New run shows the engine max concurrency with no graph or a Shell-only
   const shown = (s: NewRunSession) => {
     const out = renderToStaticMarkup(
       <I18nProvider locale="en">
-        <OptionsGroup def={s.snapshot().def} capabilities={s.snapshot().capabilities} />
+        <OptionsGroup def={s.snapshot().def} capabilities={s.snapshot().capabilities} concurrency={s.snapshot().concurrency} locked={false} onStep={() => undefined} />
       </I18nProvider>,
     )
     return /data-testid="nr-conc-value"[^>]*>([^<]*)</.exec(out)?.[1]
