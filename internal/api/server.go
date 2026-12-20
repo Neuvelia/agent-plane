@@ -218,6 +218,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}", s.getRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.streamEvents)
+	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
@@ -265,6 +266,8 @@ type errorBody struct {
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
 	CurrentHash string `json:"current_hash,omitempty"`
+	// State is the artifact state of a refused artifact read (F3.5).
+	State store.ArtifactState `json:"state,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -324,7 +327,7 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 			rec.Summary.Status = "running"
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph)})
+	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)})
 }
 
 type startBody struct {
