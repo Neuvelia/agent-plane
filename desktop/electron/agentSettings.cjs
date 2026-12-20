@@ -10,6 +10,7 @@ const { codexBinFlags } = require('./capabilities.cjs')
 const { fitsCatalogue, isSet, loadConfig, normalizeNames, saveConfig, validModel, validPath } = require('./agents.cjs')
 
 const CODEX = 'codex'
+const NOTHING = Object.freeze({ adapters: Object.freeze({}) })
 
 /** The binary a sidecar start would pass for row: the chosen path, else Codex's deprecated fallback (requirement 5). */
 function binaryOf(row, entry, env) {
@@ -39,7 +40,7 @@ function createAgentSettings(file, deps) {
   // A file naming an id outside the engine's table, or a model on a row
   // without an option, is ignored as a whole.
   const ignored = () => unreadable || (catalogue !== null && !fitsCatalogue(stored, catalogue))
-  const config = () => (ignored() ? { adapters: {} } : stored)
+  const config = () => (ignored() ? NOTHING : stored)
   const rowOf = (id) => (catalogue && typeof id === 'string' ? catalogue.find((r) => r.id === id) : undefined)
 
   function rowView(row) {
@@ -83,10 +84,14 @@ function createAgentSettings(file, deps) {
     },
     /** The configuration a sidecar start uses: empty while the file is ignored. */
     config,
-    /** After a sidecar start: which rows `serve` refused; nothing waits for a restart any more. */
-    started(refused) {
+    /**
+     * After a sidecar start with the configuration `used` (from config()):
+     * which rows `serve` refused. A change saved after `used` was read still
+     * waits for a restart.
+     */
+    started(refused, used) {
       invalid = new Set(refused)
-      pending = false
+      if (config() === used) pending = false
     },
     /** A change was saved but the sidecar could not restart yet ("applies after restart"). */
     markPending() {

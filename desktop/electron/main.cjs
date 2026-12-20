@@ -83,10 +83,11 @@ async function launch() {
   const catalogue = await readCatalogue(binary)
   agentSettings.setCatalogue(catalogue)
   const recording = recordingSettings.load()
-  const planFor = (exclude) => sidecarPlan({ catalogue, config: agentSettings.config(), env: process.env, recording, exclude })
+  const config = agentSettings.config()
+  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude })
   const { plan, invalid } = await startWithFallback(planFor, startSidecar)
   session = plan.recording
-  agentSettings.started(invalid)
+  agentSettings.started(invalid, config)
 }
 
 // Closing stdin makes serve cancel its runs and exit; the forced kill is the bounded fallback.
@@ -107,6 +108,12 @@ async function restartSidecar() {
   await ready
   await repositories.registerAll()
 }
+
+// The restart gate: a restart and a run start never interleave (F2.14 requirement 3).
+const restartGate = createRestartGate({
+  activeRuns: () => activeRuns(request, () => api !== null),
+  restart: restartSidecar,
+})
 
 async function request(method, requestPath, body) {
   await ready
@@ -172,6 +179,8 @@ ipcMain.handle('ap:request', (_e, method, requestPath, body) => {
   if (!isBodyAllowed(method, requestPath, body)) {
     return { status: 400, body: { error: { code: 'bad_request', message: 'body not allowed' } } }
   }
+  // A run start goes through the restart gate so a restart cannot cancel it (ADR-0060 decision 6).
+  if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(() => request(method, requestPath, body))
   return request(method, requestPath, body)
 })
 
@@ -213,13 +222,9 @@ ipcMain.handle('ap:setRecordingSettings', (_e, input) => {
 // path only enters from the native dialog and no environment value leaves main.
 // A saved change restarts the sidecar at once when no run is active, else it
 // applies after restart (ADR-0060 decision 6).
-const requestRestart = createRestartGate({
-  activeRuns: () => activeRuns(request, () => api !== null),
-  restart: restartSidecar,
-})
 async function applyAgentChange(result) {
   if (!result.ok) return result
-  const restart = await requestRestart()
+  const restart = await restartGate.requestRestart()
   if (!restart.ok) agentSettings.markPending()
   const applied = restart.ok ? 'restarted' : restart.reason === 'failed' ? 'failed' : 'pending'
   return { ok: true, applied, settings: agentSettings.view() }
@@ -229,7 +234,7 @@ ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await 
 ipcMain.handle('ap:clearAgentBinary', (_e, id) => applyAgentChange(agentSettings.clearBinary(id)))
 ipcMain.handle('ap:setAgentModel', (_e, id, model) => applyAgentChange(agentSettings.setModel(id, model)))
 ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agentSettings.setExtraNames(id, names)))
-ipcMain.handle('ap:restartEngine', async () => ({ ...(await requestRestart()), settings: agentSettings.view() }))
+ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
 

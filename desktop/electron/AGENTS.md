@@ -95,7 +95,10 @@ spec before changing an IPC or API boundary.
   base names, names, the model and `{name, set}` pairs, never a path or value.
   A saved change restarts the sidecar at once only when `GET /runs` shows no
   `running` run; otherwise it is `pending` until `restartEngine`, which is
-  refused while runs are active or unknown. A restart drops graph grants and
+  refused while runs are active or unknown, or while a `POST /runs` sent
+  through `ap:request` is unanswered; while a restart is pending, main answers
+  a new `POST /runs` with 409 `engine_restarting` without sending it, so a
+  restart never cancels a run started during its check. A restart drops graph grants and
   SSE streams; repositories are registered again. When `serve` exits 2 before
   its announcement, main starts it again without one adapter at a time (rows
   with an option first), then without any, and marks the dropped rows

@@ -109,14 +109,21 @@ async function activeRuns(request, running) {
 }
 
 /**
- * The restart action (ADR-0060 decision 6): refused while a run is active or
- * the answer is unknown, so nothing is cancelled implicitly; one at a time.
+ * The restart action (ADR-0060 decision 6) and the run starts it must not race.
+ * A restart is refused while a run is active, the answer is unknown, or a
+ * `POST /runs` sent through startRun has not been answered yet, so nothing is
+ * cancelled implicitly; one restart at a time. While a restart is pending,
+ * startRun refuses new starts without sending them. Both checks run
+ * synchronously on main's own state before any await, so no start can slip in
+ * between the active-runs check and the stop.
  * deps.activeRuns() and deps.restart() are main's.
  */
 function createRestartGate(deps) {
   let busy = false
-  return async function requestRestart() {
+  let starting = 0
+  async function requestRestart() {
     if (busy) return { ok: false, reason: 'busy' }
+    if (starting > 0) return { ok: false, reason: 'runs_active' }
     busy = true
     try {
       const state = await deps.activeRuns()
@@ -129,6 +136,17 @@ function createRestartGate(deps) {
       busy = false
     }
   }
+  /** Sends one run start through send(), or answers 409 `engine_restarting` while a restart is pending. */
+  async function startRun(send) {
+    if (busy) return { status: 409, body: { error: { code: 'engine_restarting', message: 'the engine is restarting to apply the agent settings; start the run again when it is back' } } }
+    starting++
+    try {
+      return await send()
+    } finally {
+      starting--
+    }
+  }
+  return { requestRestart, startRun }
 }
 
 module.exports = { sidecarPlan, startWithFallback, activeRuns, createRestartGate, USAGE_EXIT }

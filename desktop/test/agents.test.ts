@@ -98,6 +98,23 @@ describe('agents.json (F2.14 requirement 2)', () => {
     expect(readdirSync(dirname(file))).toEqual(['agents.json'])
   })
 
+  it('[F2.14-AC1] a stale temporary file with a wider mode does not widen the written file', () => {
+    if (process.platform === 'win32') return
+    const file = tempFile()
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(`${file}.${process.pid}.tmp`, 'stale', { mode: 0o644 })
+    expect(saveConfig(file, { adapters: { claude: { path: '/opt/claude' } } })).toBe(true)
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expect(readdirSync(dirname(file))).toEqual(['agents.json'])
+  })
+
+  it('[F2.14-AC1] a file that grew past the bound after the size check is ignored', () => {
+    const file = tempFile()
+    writeDoc(file, { version: 1, adapters: {} })
+    const growing = { ...fs, readFileSync: () => JSON.stringify({ version: 1, adapters: {} }) + ' '.repeat(MAX_FILE_BYTES) } as unknown as typeof fs
+    expect(loadConfig(file, growing).ignored).toBe(true)
+  })
+
   it('[F2.14-AC1] a failed write keeps the previous file and removes the temporary one', () => {
     const file = tempFile()
     saveConfig(file, { adapters: { claude: { path: '/opt/old' } } })
@@ -177,6 +194,18 @@ describe('Settings, Agents in main (F2.14 requirements 1 and 5)', () => {
     const text = JSON.stringify(view)
     for (const forbidden of [MARKER, '/home/someone', '/secret/dir']) expect(text).not.toContain(forbidden)
     expect(readFileSync(file, 'utf8')).not.toContain(MARKER)
+  })
+
+  it('[F2.14-AC1] a change saved after a start read its configuration still applies after restart', () => {
+    const { s } = settings()
+    expect(s.setExtraNames('claude', ['HOME'])).toEqual({ ok: true })
+    const used = s.config()
+    s.markPending()
+    expect(s.setExtraNames('claude', ['HOME', 'USER'])).toEqual({ ok: true })
+    s.started([], used)
+    expect(s.view().pending).toBe(true)
+    s.started([], s.config())
+    expect(s.view().pending).toBe(false)
   })
 
   it('[F2.14-AC1] nothing is listed before the engine table is read, and a failed read is reported', () => {
@@ -278,5 +307,7 @@ describe('agent bridge (F2.14 requirement 6)', () => {
     expect(main).toContain("ipcMain.handle('ap:restartEngine', async () =>")
     expect(main).toContain('env: plan.env')
     expect(main).not.toContain('codexBinFlags(process.env)')
+    // A renderer run start passes the restart gate, so a restart cannot cancel it.
+    expect(main).toContain("if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(")
   })
 })

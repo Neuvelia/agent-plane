@@ -170,7 +170,7 @@ describe('restart (ADR-0060 decision 6)', () => {
     for (const [state, reason] of [['active', 'runs_active'], ['unknown', 'unknown']] as const) {
       let restarts = 0
       const gate = createRestartGate({ activeRuns: async () => state, restart: async () => void restarts++ })
-      expect(await gate()).toEqual({ ok: false, reason })
+      expect(await gate.requestRestart()).toEqual({ ok: false, reason })
       expect(restarts).toBe(0)
     }
   })
@@ -179,8 +179,8 @@ describe('restart (ADR-0060 decision 6)', () => {
     let release = () => {}
     let restarts = 0
     const gate = createRestartGate({ activeRuns: async () => 'none', restart: () => new Promise<void>((resolve) => { restarts++; release = resolve }) })
-    const first = gate()
-    expect(await gate()).toEqual({ ok: false, reason: 'busy' })
+    const first = gate.requestRestart()
+    expect(await gate.requestRestart()).toEqual({ ok: false, reason: 'busy' })
     await Promise.resolve()
     release()
     expect(await first).toEqual({ ok: true })
@@ -189,6 +189,38 @@ describe('restart (ADR-0060 decision 6)', () => {
 
   it('reports a restart whose new engine did not start', async () => {
     const gate = createRestartGate({ activeRuns: async () => 'none', restart: async () => { throw new Error('serve exited') } })
-    expect(await gate()).toEqual({ ok: false, reason: 'failed' })
+    expect(await gate.requestRestart()).toEqual({ ok: false, reason: 'failed' })
+  })
+
+  it('refuses a run start while a restart is pending, without sending it', async () => {
+    let release = () => {}
+    const gate = createRestartGate({ activeRuns: () => new Promise((resolve) => { release = () => resolve('none') }), restart: async () => {} })
+    const restart = gate.requestRestart()
+    let sent = 0
+    const refused = await gate.startRun(async () => { sent++; return { status: 202, body: { run_id: 'r' } } })
+    expect(refused).toMatchObject({ status: 409, body: { error: { code: 'engine_restarting' } } })
+    expect(sent).toBe(0)
+    release()
+    expect(await restart).toEqual({ ok: true })
+    expect(await gate.startRun(async () => { sent++; return { status: 202 } })).toEqual({ status: 202 })
+    expect(sent).toBe(1)
+  })
+
+  it('refuses a restart while a run start is unanswered, even before the run is listed', async () => {
+    let answer = () => {}
+    let asked = 0
+    const gate = createRestartGate({ activeRuns: async () => { asked++; return 'none' }, restart: async () => {} })
+    const start = gate.startRun(() => new Promise<{ status: number }>((resolve) => { answer = () => resolve({ status: 202 }) }))
+    expect(await gate.requestRestart()).toEqual({ ok: false, reason: 'runs_active' })
+    expect(asked).toBe(0)
+    answer()
+    expect(await start).toEqual({ status: 202 })
+    expect(await gate.requestRestart()).toEqual({ ok: true })
+  })
+
+  it('a failed run start no longer holds the restart back', async () => {
+    const gate = createRestartGate({ activeRuns: async () => 'none', restart: async () => {} })
+    await expect(gate.startRun(async () => { throw new Error('sidecar down') })).rejects.toThrow('sidecar down')
+    expect(await gate.requestRestart()).toEqual({ ok: true })
   })
 })

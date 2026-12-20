@@ -26,4 +26,8 @@ export type RestartResult = { ok: true } | { ok: false; reason: 'busy' | 'runs_a
 export function sidecarPlan(input: PlanInput): SidecarPlan
 export function startWithFallback(planFor: (exclude: Set<string>) => SidecarPlan, start: (plan: SidecarPlan) => Promise<void>): Promise<{ plan: SidecarPlan; invalid: string[] }>
 export function activeRuns(request: (method: string, path: string) => Promise<{ status: number; body: any }>, running: () => boolean): Promise<'none' | 'active' | 'unknown'>
-export function createRestartGate(deps: { activeRuns(): Promise<'none' | 'active' | 'unknown'>; restart(): Promise<void> }): () => Promise<RestartResult>
+export interface RestartGate {
+  requestRestart(): Promise<RestartResult>
+  startRun<T>(send: () => Promise<T>): Promise<T | { status: 409; body: { error: { code: 'engine_restarting'; message: string } } }>
+}
+export function createRestartGate(deps: { activeRuns(): Promise<'none' | 'active' | 'unknown'>; restart(): Promise<void> }): RestartGate

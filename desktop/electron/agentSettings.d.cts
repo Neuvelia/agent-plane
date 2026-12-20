@@ -38,7 +38,7 @@ export interface AgentSettingsDeps {
 export interface AgentSettings {
   setCatalogue(catalogue: CatalogueRow[] | null): void
   config(): AgentConfig
-  started(invalid: string[]): void
+  started(invalid: string[], used: AgentConfig): void
   markPending(): void
   view(): AgentSettingsView
   chooseBinary(id: unknown): Promise<AgentChange>

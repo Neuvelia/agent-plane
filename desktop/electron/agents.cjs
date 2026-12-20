@@ -141,6 +141,8 @@ function loadConfig(file, io = fs) {
   try {
     if (io.statSync(file).size > MAX_FILE_BYTES) return { config: { adapters: {} }, ignored: true }
     text = io.readFileSync(file, 'utf8')
+    // The file may have grown after the stat: bound what was actually read.
+    if (Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES) return { config: { adapters: {} }, ignored: true }
   } catch (err) {
     return { config: { adapters: {} }, ignored: !(err && err.code === 'ENOENT') }
   }
@@ -160,7 +162,9 @@ function saveConfig(file, config, io = fs) {
   const tmp = `${file}.${process.pid}.tmp`
   try {
     io.mkdirSync(path.dirname(file), { recursive: true })
-    io.writeFileSync(tmp, text, { mode: 0o600 })
+    // A stale temp file would keep its own mode: remove it and create a new one.
+    io.rmSync(tmp, { force: true })
+    io.writeFileSync(tmp, text, { mode: 0o600, flag: 'wx' })
     io.renameSync(tmp, file)
     return true
   } catch {
