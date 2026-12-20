@@ -152,12 +152,22 @@ that state a catalogue key set in the app's environment stays in the sidecar's e
 nodes can read it through `env_allowlist`, while no Agent node can start. A cached last-known table and refusing to
 start were rejected.
 
+Owner decision (2026-12-20, later the same day; supersedes the option C note above): the safe default. When the
+table read fails, main still removes every provider-catalogue name from the sidecar's environment, as decision 5
+would with a table and no adapter configured; the sidecar starts with no adapter, with no cached table and no refusal
+to start. Reason: under option C an unredacted catalogue key stayed in the sidecar where Shell nodes could read it
+through `env_allowlist`. To name the catalogue without the table, the desktop keeps one copy of the names only (not
+of the table): `desktop/electron/knownProviderEnv.json`, used only when the read fails. This narrows decision 2's
+"keeps no copy of the names": the engine's table stays the source of truth, and
+`cmd/agentplane/knownproviderenv_test.go` fails when the copy and the table's `providerEnv` union diverge, so a
+changed row must update the copy in the same change.
+
 ## Consequences
 
 ### Positive
 
 - No key is typed into, stored by or shown by the app. Every delivered key is redacted, or the run is refused.
-- The provider names live once, in the engine's adapter table, and the desktop reads them.
+- The provider names live in the engine's adapter table, and the desktop reads them; its fallback copy of the names is pinned to the table by a test.
 - A catalogue key leaves the sidecar's environment when its adapter is not configured.
 
 ### Negative / trade-offs

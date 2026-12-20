@@ -4,8 +4,10 @@
 // `agents.json` in user data holds, per adapter id, the binary chosen in the
 // native dialog, the OpenCode model and extra environment names. It never holds
 // an environment value. The adapter table and its provider names come from the
-// engine (`agentplane adapters --json`), read before each sidecar start; the
-// desktop keeps no copy of them. This module is pure apart from the file and
+// engine (`agentplane adapters --json`), read before each sidecar start. The
+// only copy is `knownProviderEnv.json`, the provider catalogue's names, used
+// solely to strip them when that read fails (owner decision 2026-12-20,
+// superseding option C) and pinned to the engine by a Go test. This module is pure apart from the file and
 // the one catalogue process: main.cjs wires it to the sidecar and IPC.
 const childProcess = require('node:child_process')
 const fs = require('node:fs')
@@ -75,6 +77,16 @@ function readCatalogue(binary, deps = {}) {
 
 /** Every provider name of the table: the names the sidecar loses unless a configured adapter needs them. */
 const catalogueNames = (catalogue) => [...new Set(catalogue.flatMap((row) => row.providerEnv))]
+
+/**
+ * The provider catalogue's names when `adapters --json` failed and main has no
+ * table: every one is still removed from the sidecar's environment, so no
+ * provider key stays there unredacted (spec Failure behavior, ADR-0062 owner
+ * decision of 2026-12-20). The table, when read, stays the source of truth.
+ * cmd/agentplane/knownproviderenv_test.go fails when this list and the
+ * engine's table diverge.
+ */
+const KNOWN_PROVIDER_ENV = Object.freeze([...require('./knownProviderEnv.json').provider_env])
 
 // ---- agents.json (F2.14 requirement 2) ----
 
@@ -181,6 +193,7 @@ module.exports = {
   parseCatalogue,
   readCatalogue,
   catalogueNames,
+  KNOWN_PROVIDER_ENV,
   normalizeNames,
   validPath,
   validModel,

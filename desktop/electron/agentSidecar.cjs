@@ -4,7 +4,7 @@
 // explicit environment and redaction list, the retry after `serve` refused the
 // agent configuration, and the restart that is refused while runs are active.
 // Values stay in `env`, which goes only to spawn; nothing here logs.
-const { catalogueNames, isSet } = require('./agents.cjs')
+const { catalogueNames, isSet, KNOWN_PROVIDER_ENV } = require('./agents.cjs')
 const { agentNamesOf, binaryOf } = require('./agentSettings.cjs')
 const { serveFlags } = require('./recording.cjs')
 
@@ -28,10 +28,10 @@ function configuredRows(catalogue, config, env, exclude) {
   return rows
 }
 
-/** Main's environment without the provider catalogue, plus the set agent environment names of configured rows. */
-function sidecarEnv(env, catalogue, agentNames) {
+/** Main's environment without the provider catalogue's names, plus the set agent environment names of configured rows. */
+function sidecarEnv(env, providerNames, agentNames) {
   const out = { ...env }
-  for (const name of catalogueNames(catalogue)) delete out[name]
+  for (const name of providerNames) delete out[name]
   for (const name of agentNames) if (isSet(env, name)) out[name] = env[name]
   return out
 }
@@ -39,6 +39,8 @@ function sidecarEnv(env, catalogue, agentNames) {
 /**
  * The arguments after `serve --store-dir DIR` and the environment for one start.
  * input: { catalogue (null when `adapters --json` failed), config, env, recording, exclude (Set of ids) }.
+ * Without a table no adapter is configured, and the known catalogue names
+ * (KNOWN_PROVIDER_ENV) are removed exactly as the table's would be.
  * Recording's --redact-env names are checked against the sidecar's own
  * environment, so a catalogue name it lost is reported missing instead of
  * stopping `serve`; agent names already redacted by recording are not repeated.
@@ -46,7 +48,8 @@ function sidecarEnv(env, catalogue, agentNames) {
 function sidecarPlan(input) {
   const rows = input.catalogue ? configuredRows(input.catalogue, input.config, input.env, input.exclude) : []
   const agentNames = [...new Set(rows.flatMap((r) => r.names))]
-  const env = input.catalogue ? sidecarEnv(input.env, input.catalogue, agentNames) : { ...input.env }
+  const providerNames = input.catalogue ? catalogueNames(input.catalogue) : KNOWN_PROVIDER_ENV
+  const env = sidecarEnv(input.env, providerNames, agentNames)
   const recording = serveFlags(input.recording, env)
   const already = redactedBy(recording.args)
   const redact = agentNames.filter((name) => isSet(env, name) && !already.includes(name))

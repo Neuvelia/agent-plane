@@ -189,7 +189,10 @@ outside the palette (G I only when no text field has focus). Spec:
   `--opencode-model`), starts the sidecar with an explicit environment that lacks
   every provider-catalogue name except those a configured adapter needs, and
   passes `--redact-env` for each set agent environment name
-  (`electron/agentSidecar.cjs`). The bridge methods `agentSettings`,
+  (`electron/agentSidecar.cjs`). When the table read fails, the sidecar starts
+  with no adapter and main still removes every name of
+  `electron/knownProviderEnv.json`, a copy of the catalogue's names that a Go
+  test pins to the engine's table. The bridge methods `agentSettings`,
   `chooseAgentBinary`, `clearAgentBinary`, `setAgentModel`, `setAgentExtraNames`
   and `restartEngine` carry ids, names and set/not-set flags only. The Settings,
   Agents screen is not built yet.
