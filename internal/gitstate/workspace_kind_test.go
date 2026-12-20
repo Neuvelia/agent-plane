@@ -108,3 +108,36 @@ func TestWorkspaceErrorTextNamesNoPath(t *testing.T) {
 		t.Fatalf("message %q", got)
 	}
 }
+
+func workspaceRefusal(t *testing.T, path string) *WorkspaceError {
+	t.Helper()
+	_, err := CanonicalWorkspace(context.Background(), path)
+	var werr *WorkspaceError
+	if !errors.As(err, &werr) {
+		t.Fatalf("want *WorkspaceError, got %v", err)
+	}
+	return werr
+}
+
+// roadmap: F2.13-AC2
+func TestNotRootRefusalNamesOnlyTheRootFolder(t *testing.T) {
+	testenv.RequireExecutable(t, "/usr/bin/git")
+	committed := repo(t)
+	refusal := workspaceRefusal(t, filepath.Join(committed, "dir"))
+	if refusal.Kind != WorkspaceNotRoot || refusal.RootName != filepath.Base(committed) {
+		t.Fatalf("kind %q root name %q, want %q", refusal.Kind, refusal.RootName, filepath.Base(committed))
+	}
+	if got := refusal.Error(); got != "git scope: workspace must equal the Git worktree root" {
+		t.Fatalf("message %q", got)
+	}
+}
+
+func TestOtherRefusalsCarryNoRootName(t *testing.T) {
+	testenv.RequireExecutable(t, "/usr/bin/git")
+	if name := workspaceRefusal(t, t.TempDir()).RootName; name != "" {
+		t.Fatalf("plain folder root name %q", name)
+	}
+	if name := workspaceRefusal(t, filepath.Join(t.TempDir(), "absent")).RootName; name != "" {
+		t.Fatalf("missing folder root name %q", name)
+	}
+}

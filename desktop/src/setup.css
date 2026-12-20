@@ -129,6 +129,7 @@
 
 /* Step 4: templates */
 .su-tpls{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:0;margin:0;padding:0;text-align:left;min-width:0}
+.su-col .repo-choice{max-width:420px;margin:0}
 .su-tpl{position:relative;display:flex;flex-direction:column;gap:14px;padding:18px;border:1px solid var(--su-line);border-radius:var(--radius-12);cursor:pointer;background:var(--bg);box-shadow:var(--su-shadow);transition:border-color .15s}
 .su-tpl:hover{border-color:var(--muted)}
 .su-tpl.on{border:2px solid var(--fg);padding:17px}

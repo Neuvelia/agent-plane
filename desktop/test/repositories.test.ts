@@ -137,9 +137,62 @@ describe('repository list: add (main process)', () => {
     const { repos, file } = setup({ picks: ['/p/a', '/p/b', '/p/c', '/p/d', '/p/e', '/p/f', '/p/g'], refuse: { '/p/a': 'missing', '/p/b': 'not_accessible', '/p/c': 'not_git_repository', '/p/d': 'not_repository_root', '/p/e': 'no_commit', '/p/f': 'git_unavailable', '/p/g': 'too_many' } })
     const reasons: unknown[] = []
     for (let i = 0; i < 7; i++) reasons.push((await repos.add()) as unknown)
-    expect(reasons).toEqual(['missing', 'not_accessible', 'not_git_repository', 'not_repository_root', 'no_commit', 'git_unavailable', 'too_many'].map((reason) => ({ ok: false, reason })))
+    // The fake engine's message is the code; every typed refusal passes it on as received (F2.13 requirement 3).
+    const detail = (reason: string) => (reason === 'too_many' ? {} : { message: reason })
+    expect(reasons).toEqual(['missing', 'not_accessible', 'not_git_repository', 'not_repository_root', 'no_commit', 'git_unavailable', 'too_many'].map((reason) => ({ ok: false, reason, ...detail(reason) })))
     expect(repos.list().items).toEqual([])
     expect(existsSync(file)).toBe(false)
+  })
+
+  // A not_repository_root answer as the engine sends it, with a chosen root label and message.
+  function notRootEngine(rootLabel: unknown, message: unknown) {
+    const calls: Call[] = []
+    const request = async (method: string, path: string, body?: any): Promise<Answer> => {
+      calls.push({ method, path, body })
+      return { status: 422, body: { error: { code: 'not_repository_root', message }, root_label: rootLabel } }
+    }
+    return { request, calls }
+  }
+  const notRootSetup = (rootLabel: unknown, message: unknown) => {
+    const eng = notRootEngine(rootLabel, message)
+    const file = join(mkdtempSync(join(tmpdir(), 'ap-repos-')), 'repositories.json')
+    const repos = createRepositories(file, { request: eng.request, pickFolder: async () => ({ canceled: false, filePaths: ['/home/u/project/src'] }) })
+    return { repos, file }
+  }
+  const ENGINE_MESSAGE = 'the folder is not the root of its Git working tree'
+
+  it('[F2.13-AC2] a subfolder refusal passes the root folder name and the engine message as received', async () => {
+    const { repos, file } = notRootSetup('project', ENGINE_MESSAGE)
+    expect(await repos.add()).toEqual({ ok: false, reason: 'not_repository_root', rootLabel: 'project', message: ENGINE_MESSAGE })
+    expect(repos.list().items).toEqual([])
+    expect(existsSync(file)).toBe(false)
+  })
+
+  it('[F2.13-AC10] a root name or message that could name a path is dropped, never passed on', async () => {
+    for (const [rootLabel, message] of [
+      ['/home/u/project', 'the root is /home/u/project'],
+      ['u/project', 'C:\\Users\\u'],
+      ['..', 'nul\0byte'],
+      ['x'.repeat(513), 'y'.repeat(513)],
+      [42, { text: 'no' }],
+    ]) {
+      const { repos } = notRootSetup(rootLabel, message)
+      expect(await repos.add()).toEqual({ ok: false, reason: 'not_repository_root' })
+    }
+  })
+
+  it('[F2.13-AC5] a listed entry that is no longer the root shows the root folder name after Check again', async () => {
+    const roots: Record<string, string> = {}
+    const { repos, eng, deps, file } = setup({ picks: ['/w/a'], roots })
+    await repos.add()
+    const answer = eng.request
+    const later = createRepositories(file, {
+      ...deps,
+      request: async (method, path, body) =>
+        method === 'POST' ? { status: 422, body: { error: { code: 'not_repository_root', message: ENGINE_MESSAGE }, root_label: 'w' } } : answer(method, path, body),
+    })
+    const checked = await later.recheck()
+    expect(checked.items).toEqual([{ id: 'id1', label: 'a', status: 'not_repository_root', path: '/w/a', rootLabel: 'w', message: ENGINE_MESSAGE }])
   })
 
   it('[F2.13-AC10] an engine that cannot be asked adds nothing and reports unknown', async () => {
@@ -323,8 +376,8 @@ describe('repository list: persistence (main process)', () => {
     const { repos } = setup({ picks: ['/w/a', '/w/a'], refuse })
     await repos.add()
     refuse['/w/a'] = 'not_accessible'
-    expect(await repos.add()).toEqual({ ok: false, reason: 'not_accessible' })
-    expect(repos.list().items).toEqual([{ id: 'id1', label: 'a', status: 'not_accessible', path: '/w/a' }])
+    expect(await repos.add()).toEqual({ ok: false, reason: 'not_accessible', message: 'not_accessible' })
+    expect(repos.list().items).toEqual([{ id: 'id1', label: 'a', status: 'not_accessible', path: '/w/a', message: 'not_accessible' }])
     expect(repos.rootOf('id1')).toBeUndefined()
   })
 })

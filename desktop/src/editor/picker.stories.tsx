@@ -36,8 +36,8 @@ const picker = async (root: Element) => {
   await wait(150)
 }
 
-const story = (capabilities: BridgeData['capabilities'], play?: (root: Element) => Promise<void>, validate?: GraphStory['validate']): S => ({
-  parameters: { bleed: true, bridge: { runs: [], capabilities, graph: { validate, recent: [] } } satisfies BridgeData },
+const story = (capabilities: BridgeData['capabilities'], play?: (root: Element) => Promise<void>, validate?: GraphStory['validate'], repositories?: BridgeData['repositories']): S => ({
+  parameters: { bleed: true, bridge: { runs: [], capabilities, graph: { validate, recent: [] }, repositories } satisfies BridgeData },
   render: () => <Harness />,
   play: async ({ canvasElement }) => {
     await (play ?? picker)(canvasElement)
@@ -60,4 +60,21 @@ export const AgentDraftShowsPlaceholder: S = story(
     await until(root, '[data-testid="issue"]', 6000)
   },
   () => agentValidate as unknown as ValidateResponse,
+)
+// F2.13 requirement 11: an agent template offers the "Repository" choice, Fill in later by
+// default; only ready entries are listed (the missing one is left out).
+export const AgentRepositoryChoice: S = story(
+  { report: linux },
+  async (root) => {
+    await picker(root)
+    await click(root, 'template-agent-scoped-approval')
+    await until(root, '[data-testid="template-repository"]')
+  },
+  undefined,
+  {
+    items: [
+      { id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' },
+      { id: 'r2', label: 'old-site', status: 'missing', path: '/home/dev/src/old-site' },
+    ],
+  },
 )
