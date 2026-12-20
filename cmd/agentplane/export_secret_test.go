@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
+	"encoding/csv"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -99,4 +103,59 @@ func TestRunsExportFileHoldsNoFormOfAShellSecret(t *testing.T) {
 	}
 	testenv.AssertNoSecretBytes(t, outDir, deliveryValue)
 	testenv.AssertNoSecretBytes(t, storeDir, deliveryValue)
+}
+
+// leakRecorder is a hand-written testing.TB fake that counts the scan's errors.
+type leakRecorder struct {
+	testing.TB
+	errors int
+}
+
+func (*leakRecorder) Helper()                 {}
+func (r *leakRecorder) Errorf(string, ...any) { r.errors++ }
+
+// The negative control of the two tests above: the same scan over the same
+// export documents, with the value spliced in the way each writer would
+// encode a leaked string (a JSON string escaped by encoding/json, a CSV cell
+// quoted by encoding/csv, Base64 inside either), reports a leak. A scan that
+// only matched the raw value would miss the Base64 cases. The canary holds no
+// character JSON or CSV quoting rewrites, so its escaped and quoted forms keep
+// the raw bytes.
+// roadmap: F3.8-AC1
+func TestRunsExportSecretScanFindsEachEncodedFormOfALeak(t *testing.T) {
+	storeDir, runID := storeLeakingRun(t, "", "--record-values")
+	encoded := base64.StdEncoding.EncodeToString([]byte("log " + deliveryValue + "\n"))
+	jsonString := func(text string) string {
+		raw, err := json.Marshal("reason \"q\" " + text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	csvCell := func(text string) string {
+		var buf bytes.Buffer
+		w := csv.NewWriter(&buf)
+		if err := w.Write([]string{"leaker", "reason, \"q\" " + text}); err != nil {
+			t.Fatal(err)
+		}
+		w.Flush()
+		return buf.String()
+	}
+	leaks := map[string]struct{ format, splice string }{
+		"json escaped string": {"json", `"leak": ` + jsonString(deliveryValue) + ",\n"},
+		"json base64 string":  {"json", `"leak": ` + jsonString(encoded) + ",\n"},
+		"csv quoted cell":     {"csv", csvCell(deliveryValue)},
+		"csv quoted base64":   {"csv", csvCell(encoded)},
+	}
+	for name, leak := range leaks {
+		t.Run(name, func(t *testing.T) {
+			doc := string(exportRun(t, storeDir, runID, leak.format))
+			cut := strings.Index(doc, "\n") + 1
+			r := &leakRecorder{TB: t}
+			testenv.AssertNoSecretText(r, leak.format+" export", doc[:cut]+leak.splice+doc[cut:], deliveryValue)
+			if r.errors == 0 {
+				t.Errorf("the scan missed the %s leak in the %s export", name, leak.format)
+			}
+		})
+	}
 }
