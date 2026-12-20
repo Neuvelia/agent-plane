@@ -24,7 +24,7 @@ is superseded.
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--watch | --json] ...
+agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074)
 agentplane serve [--store-dir DIR] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
@@ -135,8 +135,9 @@ Schema 18 (ADR-0074, F3.5) adds `artifact_recorded`: metadata of one stored
 run artifact (artifact id `sha256-<hex>`, `type`, `media_type`, `size_bytes`,
 `sha256`, `stream`, `truncated`, `omitted_bytes`, `redactions_applied` and an
 optional `failure` code `write_failed`), never content. The producer is the
-event envelope (`node_id`, `node_run_id`, `attempt_id`). The type exists and is
-validated from schema 18; nothing emits it until the Shell producer (F3.5 T3).
+event envelope (`node_id`, `node_run_id`, and `attempt_id` for a loop attempt, as on
+`log_chunk`). It is validated from schema 18 and emitted by the Shell producer
+behind `run --keep-shell-logs` (F3.5 T3); the `serve` flag follows in its own PR.
 A reader rejects it below schema 18, and a build older than 18 reports a newer
 run as unsupported. It is the canonical counterpart of the architecture plan's
 `ArtifactCreated`.
