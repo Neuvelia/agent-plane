@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "adapters": {
+    "codex": { "verified_by": "F1.2", "met": true },
+    "claude": { "criterion": "F1.2b-AC10", "met": false },
+    "gemini": { "criterion": "F1.2c-AC10", "met": false },
+    "cursor-agent": { "criterion": "F1.2d-AC10", "met": false },
+    "grok": { "criterion": "F1.2e-AC10", "met": false },
+    "copilot": { "criterion": "F1.2f-AC10", "met": false },
+    "opencode": { "criterion": "F1.2g-AC10", "met": false }
+  }
+}
