@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
 import { filesModel } from '../nodeDetail'
 import { NODE_NOT_OBSERVED, NOT_OBSERVED } from '../nodeDetailView'
-import type { Attempt, DiffFileView, CheckView, NodeView, RunView } from '../reducer'
+import { scopeOf } from '../compare'
+import type { Attempt, DiffFileView, CheckView, Evidence, NodeView, RunView } from '../reducer'
 import { Check, Cross } from './glyphs'
 
 // Building blocks of the detail column (F2.5g). Every value is untrusted run
@@ -132,11 +133,80 @@ export function ChangedCard({ run, node, attempt, kind }: { run: RunView; node: 
 
 const MAX_EVIDENCE_CHARS = 8 * 1024
 
-/** The check's verdict, reason, evidence and scope, in one card. */
+function KeyRow({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+  return (
+    <div className="ri-row">
+      <span className="k">{label}</span>
+      <span className="v mono" data-testid={testId}>
+        {children}
+      </span>
+    </div>
+  )
+}
+
+/** One recorded evidence item: always its kind and source, then whatever it carries (F2.7-AC1). */
+function EvidenceItem({ evidence: e }: { evidence: Evidence }) {
+  const { t } = useI18n()
+  return (
+    <div data-testid="check-evidence">
+      <KeyRow label={t('ri.check.evidence')}>{e.source && e.source !== e.kind ? `${e.kind} · ${e.source}` : e.kind}</KeyRow>
+      {e.exitCode !== undefined && <KeyRow label={t('ri.check.exit')}>{e.exitCode}</KeyRow>}
+      {e.path && <KeyRow label={t('ri.check.path')}>{e.path}</KeyRow>}
+      {e.reference && (
+        <KeyRow label={t('ri.check.reference')}>
+          {e.reference.kind}={e.reference.state}
+          {e.reference.reason ? ` (${e.reference.reason})` : ''}
+        </KeyRow>
+      )}
+      {[e.stdout, e.stderr].filter((x): x is string => !!x).map((text, j) => (
+        <pre key={j} className="ri-code plain" tabIndex={0} aria-label={t(j === 0 && e.stdout ? 'ri.check.stdout' : 'ri.check.stderr')} data-testid="ri-evidence">
+          {text.length > MAX_EVIDENCE_CHARS ? `${text.slice(0, MAX_EVIDENCE_CHARS)}\n…` : text.replace(/\n$/, '')}
+        </pre>
+      ))}
+      {e.omitted ? <div className="ri-row mu small">{t('ri.check.omitted', { count: e.omitted })}</div> : null}
+    </div>
+  )
+}
+
+/**
+ * The changed_files_scope policy and observation the check judged (F2.7 FR3). A check that could not
+ * inspect Git records observed_count 0: that reads "not determined", never 0 files.
+ */
+function ScopeRows({ check }: { check: CheckView }) {
+  const { t } = useI18n()
+  const scope = check.changedFilesScope
+  if (!scope) return null
+  const red = check.verdict === 'red'
+  const undetermined = scopeOf(check).kind === 'indeterminate'
+  const allowed = scope.scopeRedacted ? t('check.allowedRedacted') : scope.allowedPaths.join(', ') || t('check.noAllowedPaths')
+  return (
+    <>
+      <div className="ri-row">
+        <span className="k">{t('ri.check.scope')}</span>
+        <span className="v mono" data-testid="check-scope-mode">
+          {scope.mode}
+        </span>
+        {!undetermined && (
+          <span className={`ri-tag ${red ? 'bad' : 'ok'}`}>
+            {red ? <Cross size={11} stroke="currentColor" /> : <Check size={12} stroke="currentColor" />}
+            {t(red ? 'ri.check.outOfScope' : 'ri.check.inScope')}
+          </span>
+        )}
+      </div>
+      <KeyRow label={t('check.observedCount')} testId="check-observed-count">
+        {undetermined ? t('check.notDetermined') : String(scope.observedCount)}
+      </KeyRow>
+      <KeyRow label={t('check.allowedPaths')} testId="check-allowed-paths">
+        {allowed}
+      </KeyRow>
+    </>
+  )
+}
+
+/** The check's verdict, reason, duration, evidence and scope, in one card. */
 export function CheckCard({ check }: { check: CheckView }) {
   const { t } = useI18n()
   const red = check.verdict === 'red'
-  const scope = check.changedFilesScope
   return (
     <div className="ri-card" data-testid="ri-check">
       <div className="ri-row">
@@ -146,54 +216,21 @@ export function CheckCard({ check }: { check: CheckView }) {
         <b className={`v${red ? ' ri-bad' : ''}`} data-testid="ri-check-reason">
           {check.reason || t('ri.check.noReason')}
         </b>
-        <span className="mono mu">{check.kind}</span>
+        <span className="mono mu" data-testid="check-kind">
+          {check.kind}
+        </span>
       </div>
+      <KeyRow label={t('ri.check.took')} testId="check-duration">
+        {t('ri.check.ms', { v: check.durationMs })}
+      </KeyRow>
       {check.evidence.map((e, i) => (
-        <div key={i}>
-          {e.exitCode !== undefined && (
-            <div className="ri-row">
-              <span className="k">{t('ri.check.exit')}</span>
-              <span className="v mono">{e.exitCode}</span>
-            </div>
-          )}
-          {e.path && (
-            <div className="ri-row">
-              <span className="k">{t('ri.check.path')}</span>
-              <span className="v mono">{e.path}</span>
-            </div>
-          )}
-          {e.reference && (
-            <div className="ri-row">
-              <span className="k">{t('ri.check.reference')}</span>
-              <span className="v mono">
-                {e.reference.kind}={e.reference.state}
-                {e.reference.reason ? ` (${e.reference.reason})` : ''}
-              </span>
-            </div>
-          )}
-          {[e.stdout, e.stderr].filter((x): x is string => !!x).map((text, j) => (
-            <pre key={j} className="ri-code plain" tabIndex={0} aria-label={t(j === 0 && e.stdout ? 'ri.check.stdout' : 'ri.check.stderr')} data-testid="ri-evidence">
-              {text.length > MAX_EVIDENCE_CHARS ? `${text.slice(0, MAX_EVIDENCE_CHARS)}\n…` : text.replace(/\n$/, '')}
-            </pre>
-          ))}
-          {e.omitted ? <div className="ri-row mu small">{t('ri.check.omitted', { count: e.omitted })}</div> : null}
-        </div>
+        <EvidenceItem key={i} evidence={e} />
       ))}
-      {scope && (
-        <div className="ri-row">
-          <span className="k">{t('ri.check.scope')}</span>
-          <span className="v">{scope.scopeRedacted ? t('check.allowedRedacted') : t('ri.check.scopeValue', { count: scope.observedCount, allowed: scope.allowedPaths.join(', ') || '—' })}</span>
-          <span className={`ri-tag ${red ? 'bad' : 'ok'}`}>
-            {red ? <Cross size={11} stroke="currentColor" /> : <Check size={12} stroke="currentColor" />}
-            {t(red ? 'ri.check.outOfScope' : 'ri.check.inScope')}
-          </span>
-        </div>
-      )}
+      <ScopeRows check={check} />
       {check.checkedInputs.length > 0 && (
-        <div className="ri-row">
-          <span className="k">{t('ri.check.inputs')}</span>
-          <span className="v mono">{check.checkedInputs.join(', ')}</span>
-        </div>
+        <KeyRow label={t('ri.check.inputs')} testId="check-inputs">
+          {check.checkedInputs.join(', ')}
+        </KeyRow>
       )}
     </div>
   )
