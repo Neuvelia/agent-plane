@@ -1,6 +1,9 @@
 package agent
 
-import "agentplane/internal/fields"
+import (
+	"agentplane/internal/domain/graph"
+	"agentplane/internal/fields"
+)
 
 // ConfigFields describes the Agent node configuration parseNode accepts
 // (F2.2). parseNode derives its allowed keys from it. The adapter is free
@@ -18,6 +21,7 @@ func ConfigFields() []fields.Field {
 		{ID: "agent.config.context_refs", Key: "context_refs", Kind: fields.List, Item: notBlank("agent.config.context_refs.item")},
 		{ID: "agent.config.environment_refs", Key: "environment_refs", Kind: fields.List, Item: notBlank("agent.config.environment_refs.item")},
 		{ID: "agent.config.isolation", Key: "isolation", Kind: fields.Enum, Enum: []string{"none", "worktree"}, Default: "none"},
+		graph.NodePolicyField(),
 	}
 }
 

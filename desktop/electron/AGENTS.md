@@ -46,7 +46,10 @@ spec before changing an IPC or API boundary.
   comes only from main's native folder dialog or from main's own
   `repositories.json` (version 1, 0600, atomic write; the only durable copy).
   The renderer addresses entries by id and receives `{id, label, status, path}`
-  where `path` is the engine's canonical root as display text; no bridge method
+  where `path` is the engine's canonical root as display text, plus, for a
+  typed refusal, the engine message and, for `not_repository_root` only, the
+  root's base name (`rootLabel`), each dropped when it holds a path separator;
+  no bridge method
   or IPC handler takes a path, and `POST /repositories/grants` and
   `DELETE /repositories/grants/{grant}` are main-only, never on the allowlist.
   Main registers every stored entry again, in file order, after each sidecar

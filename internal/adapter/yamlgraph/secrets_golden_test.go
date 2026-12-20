@@ -45,5 +45,40 @@ func TestGraphWithoutSecretsOrPolicyIsByteIdentical(t *testing.T) {
 		if want, ok := secretsAbsentGolden[name]; !ok || want != got {
 			t.Errorf("%s: normalized bytes or semantic hash changed: got %+v, want %+v", name, got, want)
 		}
+		if definition.Policy != nil {
+			t.Errorf("%s: a graph without policy parsed one: %v", name, definition.Policy)
+		}
+		checkPolicyIsSemantic(t, name, data, semantic)
+	}
+}
+
+// checkPolicyIsSemantic proves the other half of F3.9 criterion 1: an empty
+// policy block is the same graph as none, while a declared policy changes the
+// semantic hash and survives a round trip.
+func checkPolicyIsSemantic(t *testing.T, name string, data []byte, semantic string) {
+	t.Helper()
+	for block, same := range map[string]bool{"policy: {}\n": true, "policy:\n": true, "policy: {mode: enforce}\n": false} {
+		definition, err := yamlgraph.Parse(append(append([]byte{}, data...), block...))
+		if err != nil {
+			t.Fatalf("%s with %q: %v", name, block, err)
+		}
+		got, err := yamlgraph.SemanticVersion(definition)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (got == semantic) != same {
+			t.Errorf("%s with %q: semantic hash equal to the policy-free graph = %v, want %v", name, block, got == semantic, same)
+		}
+		marshaled, err := yamlgraph.Marshal(definition)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := yamlgraph.Parse(marshaled)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if roundTrip, _ := yamlgraph.SemanticVersion(again); roundTrip != got {
+			t.Errorf("%s with %q: round trip changed the hash", name, block)
+		}
 	}
 }

@@ -204,3 +204,6 @@ export const MenuHeading = ({ children }: { children: ReactNode }) => (
 
 /** Platform modifier for shortcut hints, as a key cap: the ⌘ glyph on macOS, Ctrl elsewhere (`modifierLabel`). */
 export const MOD = modifierLabel(typeof navigator === 'undefined' ? '' : navigator.platform || navigator.userAgent) === 'Cmd' ? '⌘' : 'Ctrl'
+
+/** A chord as text: "⌘S" on macOS, "Ctrl+S" elsewhere (the palette writes its chords the same way). */
+export const chord = (key: string): string => (MOD === '⌘' ? `⌘${key}` : `${MOD}+${key}`)

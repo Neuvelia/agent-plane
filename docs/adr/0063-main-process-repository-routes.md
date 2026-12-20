@@ -5,7 +5,8 @@
 **Feature:** F2.13 (`docs/features/F2.13-repository-list.md`)
 **Builds on:** ADR-0019 (loopback API, bearer token, Host check), ADR-0021 (grants, main-only
 `/graphs/grants`, the renderer's exact allowlist). It adds routes under those rules and amends neither.
-**Amended:** see "Amendment: readability check before Git" below (2026-12-17, PR #299).
+**Amended:** see "Amendment: readability check before Git" below (2026-12-17, PR #299) and "Amendment:
+the root's name in a `not_repository_root` refusal" below (2026-12-20, PR #352).
 **Related:** ADR-0025 (capability report: no paths), ADR-0059 (hardened Git runner, process trees),
 ADR-0060 (PR #287, F2.14: whether `serve` refuses an Agent workspace outside the list)
 
@@ -175,3 +176,24 @@ rather than as a Git failure. Consequences, recorded as implemented (the owner a
   are unchanged.
 
 Every refusal still reads no file contents and contacts no remote.
+
+## Amendment: the root's name in a `not_repository_root` refusal (2026-12-20, PR #352)
+
+Decision 1 says every refusal uses the envelope `{"error": {"code", "message"}}`, and "Compatibility and
+migration" says answer shapes are unchanged. F2.13 requirement 3 (owner-decided spec) requires the
+`not_repository_root` remedy to name the root folder, which only the engine knows (main runs no Git). PR #352
+therefore adds one field to that refusal only:
+
+- `POST /repositories/grants` answers a `not_repository_root` refusal with 422
+  `{"error": {"code": "not_repository_root", "message"}, "root_label": "<name>"}`. `root_label` is the base
+  name of the folder's working-tree root, the same kind of value as `label` on success, which decision 6
+  already allows in answers ("its base name"). It is one path element, never a path: the engine omits it when
+  the root does not resolve, or when the name is empty, `.`, `..`, not valid UTF-8, or holds `/`, `\` or NUL.
+  Every other refusal is unchanged and carries no `root_label`.
+- The field is additive (`omitempty` on the shared error envelope); a client that ignores it sees the answer
+  of decision 1. The message stays the fixed English text without the path.
+- Main checks the name again (and the message, which it passes on for every typed refusal so it can be
+  shown as received, requirement 3) and drops either when it holds a separator or NUL, is `.`/`..` or is
+  longer than 512 characters. Neither is persisted, logged or put in an event.
+
+Decision 6's list of what answers carry is unchanged in substance: the root's base name was already in it.

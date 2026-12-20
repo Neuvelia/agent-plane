@@ -521,3 +521,59 @@ func TestRepositoryRegistrationWithoutAValidatorIsUnavailable(t *testing.T) {
 		t.Fatalf("status %d code %q", status, reply.Code)
 	}
 }
+
+// roadmap: F2.13-AC2
+func TestRepositoryNotRootRefusalNamesOnlyTheRootFolder(t *testing.T) {
+	gitForTests(t)
+	const marker = "marker-secret-5c1d"
+	parent := filepath.Join(canonicalTemp(t), marker)
+	if err := os.Mkdir(parent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root := newRepo(t, parent, "project")
+	sub := filepath.Join(root, "src")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, ts := newRepoServer(t)
+	status, _, body := register(t, ts, sub)
+	var reply struct {
+		Error     struct{ Code, Message string }
+		RootLabel string `json:"root_label"`
+	}
+	if err := json.Unmarshal([]byte(body), &reply); err != nil {
+		t.Fatal(err)
+	}
+	if status != http.StatusUnprocessableEntity || reply.Error.Code != "not_repository_root" || reply.RootLabel != "project" {
+		t.Fatalf("status %d body %s", status, body)
+	}
+	if reply.Error.Message != "the folder is not the root of its Git working tree" {
+		t.Fatalf("message %q", reply.Error.Message)
+	}
+	if strings.Contains(body, marker) || strings.Contains(body, "src") {
+		t.Fatalf("refusal leaked the path: %s", body)
+	}
+}
+
+func TestRepositoryOtherRefusalsCarryNoRootLabel(t *testing.T) {
+	gitForTests(t)
+	_, ts := newRepoServer(t)
+	for _, p := range []string{canonicalTemp(t), filepath.Join(canonicalTemp(t), "absent")} {
+		if _, _, body := register(t, ts, p); strings.Contains(body, "root_label") {
+			t.Fatalf("refusal carries a root label: %s", body)
+		}
+	}
+}
+
+func TestRepositoryRootLabelMustBeOnePathElement(t *testing.T) {
+	for _, name := range []string{"", ".", "..", "a/b", `a\b`, "a\x00b", "/abs"} {
+		if plainName(name) {
+			t.Fatalf("%q accepted as a root label", name)
+		}
+	}
+	for _, name := range []string{"project", "my repo", "zażółć"} {
+		if !plainName(name) {
+			t.Fatalf("%q refused as a root label", name)
+		}
+	}
+}

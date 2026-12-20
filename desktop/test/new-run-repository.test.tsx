@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash } from 'node:crypto'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +22,11 @@ const REPOS = [entry('a', 'alpha', '/srv/alpha'), entry('b', 'beta', '/srv/beta'
 
 const fileText = (ws: string, ws2?: string) => `schema_version: 0\nnodes:\n  fix:\n    type: agent\n    config:\n      workspace: ${ws}\n      note: keep\n${ws2 === undefined ? '' : `  second:\n    type: agent\n    config:\n      workspace: ${ws2}\n`}outputs: {}\n`
 
-const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+// The document hash, computed synchronously. WebCrypto's digest answers from Node's thread pool, not
+// from the event loop, so a fixed number of `flush` turns raced it under load: the fake bridge and the
+// screen's own hash (editor/hash, same contract) use node:crypto so every answer is on the event loop.
+const sha = async (t: string) => createHash('sha256').update(t, 'utf8').digest('hex')
+vi.mock('../src/editor/hash', () => ({ sha256Hex: async (t: string) => createHash('sha256').update(t, 'utf8').digest('hex') }))
 const definitionOf = (text: string): Definition => {
   const nodes: Definition['nodes'] = {}
   for (const m of text.matchAll(/^ {2}(\w+):\n {4}type: agent\n {4}config:\n {6}workspace: (.*)$/gm)) nodes[m[1]!] = { type: 'agent', config: { workspace: m[2]! } }

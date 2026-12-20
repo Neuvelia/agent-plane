@@ -75,7 +75,7 @@ export function ApprovalPill({ decision }: { decision?: string }) {
  * progress" while the attempt has none. `interrupted` is derived for an
  * unfinished attempt of a run that is no longer running (F3.2).
  */
-export function outcomeText(outcome: string | undefined, t: (key: MessageKey) => string): string {
+function outcomeText(outcome: string | undefined, t: (key: MessageKey) => string): string {
   return outcome ? outcome.replaceAll('_', ' ') : t('status.inProgress')
 }
 
