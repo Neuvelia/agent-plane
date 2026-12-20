@@ -949,11 +949,15 @@ features:
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079"]
     divergences:
-      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem)."
+      - text: "Brak trasy anulowania w loopback API: user_cancel z API/desktopu niewdrożony; trasa POST /runs/{id}/cancel zaproponowana w ADR-0079 (#334 D1 = A), do wdrożenia po akceptacji."
+        adr: ADR-0079
+        issue: 334
+      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem; kolejność zapis-potem-anulowanie zaproponowana w ADR-0079)."
         issue: 190
-    tasks: [190, 278]
+    tasks: [190, 278, 334]
+    note: "ADR-0028 zaakceptowany przez właściciela 2026-12-20 (#334 D2)."
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
