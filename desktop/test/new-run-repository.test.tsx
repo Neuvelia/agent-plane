@@ -109,11 +109,11 @@ describe('[F2.13-AC7] New run names the listed repository of an Agent node', () 
     expect(q('repo-pick-fix')).toBeNull()
   })
 
-  it('warns, neutrally, when the workspace is not listed, and offers ready entries and shows the others disabled', async () => {
+  it('warns when the workspace is not listed (a failed check since F2.14 requirement 9), and offers ready entries and shows the others disabled', async () => {
     await mount(makeBridge(fileText('/work/repo')))
     const row = q('repo-row-fix')!
     expect(row.textContent).toContain('not in your repository list')
-    expect(row.dataset.tone).toBe('idle')
+    expect(row.dataset.tone).toBe('bad')
     const options = [...(q('repo-pick-fix') as HTMLSelectElement).options].map((o) => o.textContent)
     expect(options).toEqual(['Use a repository from your list', 'alpha', 'beta', 'gone (Missing)'])
     expect([...(q('repo-pick-fix') as HTMLSelectElement).options].filter((o) => o.disabled).map((o) => o.value)).toEqual(['/srv/gone'])
@@ -129,7 +129,8 @@ describe('[F2.13-AC11] pending change and Save to graph file', () => {
   it('a pick changes nothing on disk, sends nothing, keeps Run disabled; Cancel discards it', async () => {
     const b = makeBridge(fileText('/work/repo'))
     await mount(b)
-    expect(runDisabled()).toBe(false)
+    // The unlisted workspace already blocks Run (F2.14 requirement 9); the pick makes Run point at the pending change.
+    expect(q('run')!.getAttribute('aria-describedby')).toBe(q('repo-row-fix')!.id)
     const before = b.disk.text
     await pick('fix', '/srv/beta')
     expect(q('repo-change')!.textContent).toBe('nodes.fix.config.workspace: /work/repo → /srv/beta')
@@ -137,9 +138,10 @@ describe('[F2.13-AC11] pending change and Save to graph file', () => {
     expect(writes(b, '/graphs/edit')).toHaveLength(0)
     expect(writes(b, '/graphs/save')).toHaveLength(0)
     expect(runDisabled()).toBe(true)
+    expect(q('run')!.getAttribute('aria-describedby')).toBe(q('repo-pending')!.id)
     await click('repo-cancel')
     expect(q('repo-pending')).toBeNull()
-    expect(runDisabled()).toBe(false)
+    expect(q('run')!.getAttribute('aria-describedby')).toBe(q('repo-row-fix')!.id)
     expect(b.disk.text).toBe(before)
     expect(writes(b, '/graphs/save')).toHaveLength(0)
   })
@@ -254,7 +256,8 @@ describe('[F2.13-AC11] recovery', () => {
     expect(q('repo-pending')).not.toBeNull()
     expect(q('repo-pick-fix')).not.toBeNull()
     await click('repo-cancel')
-    expect(runDisabled()).toBe(false)
+    expect(q('repo-pending')).toBeNull()
+    expect(q('run')!.getAttribute('aria-describedby')).toBe(q('repo-row-fix')!.id)
   })
 
   it('Run points at the pending change, and non-ready entries are shown disabled with the Settings word', async () => {

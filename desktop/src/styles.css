@@ -666,6 +666,17 @@ main:has(>.nr){padding:0}
 .nr-go{position:sticky;bottom:0;margin-top:auto;display:flex;align-items:center;gap:var(--space-12);padding:16px 0 var(--space-4);background:var(--bg)}
 .nr-sum{flex:1;font-size:var(--type-small-size)}
 @media (max-width:1000px){.nr-pre{flex:1 1 100%;border-left:0;border-top:1px solid var(--hairline)}.nr-form{max-width:none}}
+/* F2.14 confirmation summary of an Agent graph and the engine's typed refusals of its start. */
+.nr-sm{display:flex;flex-direction:column;gap:var(--space-12)}
+.nr-sm-item{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--hairline)}
+.nr-sm-item>b{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:500}
+.nr-sm-status{color:var(--muted);font-size:var(--type-small-size);font-weight:400}
+.nr-sm-badge{display:block;margin:4px 0 2px;padding:6px var(--space-8);border-left:2px solid var(--warn);border-radius:var(--radius-6);background:var(--warn-wash)}
+.nr-sm-badge b{display:block;font-weight:500}
+.nr-sm .st-agent-env{margin-top:4px}
+.nr-sm .st-agent-env .k{width:auto}
+.nr-sm .st-agent-env .st-more{padding-left:0}
+.nr-sm-nodes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px;color:var(--muted);font-size:var(--type-small-size)}
 
 /* F2.5c Profile menu (design: "Profile menu" artboard, 1:1). The trigger is the
    profile row in the sidebar foot (.side-foot); the menu opens above it and each

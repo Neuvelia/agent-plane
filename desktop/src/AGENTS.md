@@ -18,7 +18,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
 | Runs list and approvals screens | `views.tsx`, `approvalBox.tsx` (approval box and upstream context, shared with the run inspector) |
 | Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
-| New run with preflight (F2.5e): view, state, pure preflight model; the per-run max concurrency (ADR-0064): stepper bounds, request value, the typed 422 and the value a run recorded (`concurrency.ts`, shown in `RunIdentity` in `overview.tsx`) | `NewRun.tsx`, `concurrency.ts`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
+| New run with preflight (F2.5e): view, state, pure preflight model; the per-run max concurrency (ADR-0064): stepper bounds, request value, the typed 422 and the value a run recorded (`concurrency.ts`, shown in `RunIdentity` in `overview.tsx`) | `NewRun.tsx`, `concurrency.ts`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change, the F2.14 requirement 9 block), `newRunPorts.ts` (the session's ports, state and the pending-change write), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts`; the confirmation summary of an Agent graph and the typed Agent start refusals (F2.14 requirements 7, 8, 9a, 11, 12): `NewRunSummary.tsx`, `runSummaryModel.ts` (pure), `agentRefusal.ts` (by `error.code`), `agentVerification.ts` (badge from `agentVerification.json`, never a list in code) |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
@@ -111,7 +111,8 @@ as implemented merely because the full spec describes it.
   `desktop/test/preflight.test.ts`; New run inputs, preflight rows and headline over
   recorded engine answers: `desktop/test/new-run.test.tsx`; pick and grant ordering:
   `desktop/test/new-run-session.test.ts`; the max concurrency stepper, request, typed 422 and
-  "not recorded" below schema 19: `desktop/test/new-run-concurrency.test.tsx`; stories `NewRun.stories.tsx`.
+  "not recorded" below schema 19: `desktop/test/new-run-concurrency.test.tsx`; the Agent confirmation summary, badge and
+  start refusals (F2.14): `desktop/test/new-run-summary.test.tsx`; stories `NewRun.stories.tsx` (`AgentSummary*`, `AgentRefused*`).
 - Inbox queue and detail selectors (F2.5b): `desktop/test/inbox.test.ts`; stories `Screens/Inbox*`.
 - Timeline and bounded event detail:
   `desktop/test/insight.test.ts`.

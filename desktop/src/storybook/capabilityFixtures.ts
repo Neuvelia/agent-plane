@@ -7,7 +7,7 @@ import type { CapabilityReport, CapabilityTool } from '../capabilities'
 // (internal/capability tests pin each mapping), so every screen state can be shown.
 export const linux = recorded as CapabilityReport
 
-const withRows = (base: CapabilityReport, rows: Record<string, Partial<CapabilityTool>>, engine: Partial<CapabilityReport['engine']> = {}): CapabilityReport => ({
+export const withRows = (base: CapabilityReport, rows: Record<string, Partial<CapabilityTool>>, engine: Partial<CapabilityReport['engine']> = {}): CapabilityReport => ({
   ...base,
   engine: { ...base.engine, ...engine },
   tools: base.tools.map((t) => ({ ...t, ...(rows[t.id] ?? {}) })),
