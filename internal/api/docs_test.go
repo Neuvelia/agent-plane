@@ -624,8 +624,8 @@ func TestAtomicWriteLeavesNothingBehindOnFailure(t *testing.T) {
 func TestRunStartsFromAGrantAndReadsTheSavedFile(t *testing.T) {
 	var started string
 	s, ts := newServer(t, nil)
-	s.Start = func(_ context.Context, graphPath string, _ []string, _ func(events.Event) error, _ runtime.DecisionProvider) error {
-		started = graphPath
+	s.Start = func(_ context.Context, request StartRequest, _ func(events.Event) error, _ runtime.DecisionProvider) error {
+		started = request.GraphPath
 		return &StartError{Status: http.StatusUnprocessableEntity, Message: "stop here"}
 	}
 	dir, _ := filepath.EvalSymlinks(t.TempDir())

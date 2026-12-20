@@ -37,6 +37,16 @@ func redactionPreparationError(err error) error {
 	return fmt.Errorf("invalid redactions: %w", err)
 }
 
+// effectiveConcurrency is the per-run bound on concurrently running nodes:
+// Options.MaxConcurrency, or the conservative default of one when it is zero.
+// run_started records it (ADR-0064 decision 4).
+func effectiveConcurrency(options Options) int {
+	if options.MaxConcurrency == 0 {
+		return 1
+	}
+	return options.MaxConcurrency
+}
+
 func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (runPreparation, error) {
 	if ctx == nil {
 		return runPreparation{}, errors.New("run context is nil")
@@ -47,10 +57,7 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 	if options.MaxConcurrency < 0 {
 		return runPreparation{}, fmt.Errorf("max concurrency must not be negative: %d", options.MaxConcurrency)
 	}
-	limit := options.MaxConcurrency
-	if limit == 0 {
-		limit = 1
-	}
+	limit := effectiveConcurrency(options)
 	redactions := append([]string(nil), options.LogRedactions...)
 	redactionTemplate, err := preflightRedactions(executor, options, redactions)
 	if err != nil {
