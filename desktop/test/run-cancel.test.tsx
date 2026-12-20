@@ -102,7 +102,7 @@ async function stopFromBar() {
 const err = (code: string, extra: object = {}) => ({ error: { code, message: `any text ${code}` }, ...extra })
 
 describe('the engine answer to a cancel, by status and error.code (ADR-0079 decision 2)', () => {
-  it('[F2.14-AC5] maps every row of the response table to its own outcome', () => {
+  it('[F2.14-AC10] maps every row of the response table to its own outcome', () => {
     const cases: [number, unknown, CancelOutcome][] = [
       [202, { cancel: { run_id: 'r', reason: 'user_cancel', already_requested: false } }, { kind: 'requested', reason: 'user_cancel', alreadyRequested: false }],
       [202, { cancel: { run_id: 'r', reason: 'run_timeout', already_requested: true } }, { kind: 'requested', reason: 'run_timeout', alreadyRequested: true }],
@@ -120,7 +120,7 @@ describe('the engine answer to a cancel, by status and error.code (ADR-0079 deci
     for (const [code, body, want] of cases) expect(cancelOutcome(code, body), `${code} ${JSON.stringify(body)}`).toEqual(want)
   })
 
-  it('[F2.14-AC5] never reads the message: the code decides, and a code under another status is not trusted', () => {
+  it('[F2.14-AC10] never reads the message: the code decides, and a code under another status is not trusted', () => {
     expect(cancelOutcome(409, { error: { code: 'run_finished', message: 'cancel_not_recorded run_not_active' }, run: { status: 'failed', reason: 'x' } })).toEqual({ kind: 'finished', status: 'failed', reason: 'x' })
     expect(cancelOutcome(500, { error: { message: 'cancel_not_recorded' } })).toEqual({ kind: 'refused', code: 'http_500' })
     expect(cancelOutcome(200, err('run_finished'))).toEqual({ kind: 'refused', code: 'run_finished' })
@@ -130,7 +130,7 @@ describe('the engine answer to a cancel, by status and error.code (ADR-0079 deci
 
 describe('the Cancel control is derived from the run events and the view phase', () => {
   const live = reduceAll(running)
-  it('[F2.14-AC5] offers Stop only on a running run, and shows a recorded request as pending whatever the phase', () => {
+  it('[F2.14-AC10] offers Stop only on a running run, and shows a recorded request as pending whatever the phase', () => {
     expect(cancelControl(live, { kind: 'idle' })).toEqual({ kind: 'offer' })
     expect(cancelControl(reduceAll(recorded), { kind: 'idle' })).toEqual({ kind: 'hidden' })
     expect(cancelControl(initialRun(), { kind: 'idle' })).toEqual({ kind: 'offer' })
@@ -140,7 +140,7 @@ describe('the Cancel control is derived from the run events and the view phase',
     }
   })
 
-  it('[F2.14-AC5] keeps a 202 as "requested" only; a retryable answer offers Stop again, the others block it', () => {
+  it('[F2.14-AC10] keeps a 202 as "requested" only; a retryable answer offers Stop again, the others block it', () => {
     expect(cancelControl(live, { kind: 'answered', outcome: { kind: 'requested', reason: 'user_cancel', alreadyRequested: false } })).toEqual({ kind: 'pending', reason: 'user_cancel' })
     for (const outcome of [{ kind: 'not_recorded' }, { kind: 'unreachable' }, { kind: 'refused', code: 'bad_request' }] as CancelOutcome[]) {
       expect(cancelControl(live, { kind: 'answered', outcome })).toEqual({ kind: 'offer', problem: outcome })
@@ -150,7 +150,7 @@ describe('the Cancel control is derived from the run events and the view phase',
     }
   })
 
-  it('[F2.14-AC5] reduces the first run-scoped cancel_requested and the reason run_finished recorded', () => {
+  it('[F2.14-AC10] reduces the first run-scoped cancel_requested and the reason run_finished recorded', () => {
     const nodeScoped: ApEvent = { ...afterCancel[0]!, sequence: 100, payload: { scope: 'node', reason: 'node_timeout', source: 'deadline' } }
     const repeat: ApEvent = { ...afterCancel[0]!, sequence: 101, payload: { scope: 'run', reason: 'interrupt', source: 'signal' } }
     const view = reduceAll([...running, nodeScoped, afterCancel[0]!, repeat].map((e, i) => ({ ...e, sequence: i + 1 })))
@@ -162,7 +162,7 @@ describe('the Cancel control is derived from the run events and the view phase',
 })
 
 describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
-  it('[F2.14-AC5] asks once, sends one request without a body and shows it pending until the events end the run', async () => {
+  it('[F2.14-AC10] asks once, sends one request without a body and shows it pending until the events end the run', async () => {
     await inspector(running, { after: [] })
     expect(status()).toBe('running')
     // Keep running steps back without sending anything.
@@ -185,7 +185,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     expect(q('[data-testid="run-stop"]')).toBeNull()
   })
 
-  it('moves focus to the confirmation and back to Stop on Escape, sending nothing', async () => {
+  it('[F2.14-AC10] moves focus to the confirmation and back to Stop on Escape, sending nothing', async () => {
     await inspector(running)
     await click('[data-testid="run-stop"]')
     expect(document.activeElement).toBe(q('[data-testid="run-stop-confirm"]'))
@@ -197,7 +197,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     expect(sent).toEqual([])
   })
 
-  it('[F2.14-AC5] ends cancelled with reason user_cancel only when run_finished arrives on the stream', async () => {
+  it('[F2.14-AC10] ends cancelled with reason user_cancel only when run_finished arrives on the stream', async () => {
     await inspector(running, { after: afterCancel })
     await stopFromBar()
     expect(status()).toBe('cancelled')
@@ -207,7 +207,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     expect(q('[data-testid="ri-step-long"]')!.dataset.status).toBe('cancelled')
   })
 
-  it('[F2.14-AC5] after a refresh reads the recorded request from the log: stopping, nothing to send', async () => {
+  it('[F2.14-AC10] after a refresh reads the recorded request from the log: stopping, nothing to send', async () => {
     await inspector(stopping)
     expect(status()).toBe('running')
     expect(q('[data-testid="run-status"]')!.textContent).toBe('Stopping: the run was asked to stop')
@@ -217,7 +217,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     expect(sent).toEqual([])
   })
 
-  it('[F2.14-AC5] keeps a request in flight as sending, with no second request', async () => {
+  it('[F2.14-AC10] keeps a request in flight as sending, with no second request', async () => {
     await inspector(running, { hang: true })
     await stopFromBar()
     expect(state()).toBe('sending')
@@ -234,7 +234,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     ['refused', { status: 400, body: err('bad_request') }, 'offer', 'The engine refused the stop request (bad_request).'],
   ]
   for (const [kind, story, want, text] of answers) {
-    it(`[F2.14-AC5] renders ${kind} as its own message and leaves the run status to the events`, async () => {
+    it(`[F2.14-AC10] renders ${kind} as its own message and leaves the run status to the events`, async () => {
       await inspector(running, story)
       await stopFromBar()
       expect(state()).toBe(want)
@@ -245,7 +245,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     })
   }
 
-  it('[F2.14-AC5] says when the engine cannot be reached, and lets the person try again', async () => {
+  it('[F2.14-AC10] says when the engine cannot be reached, and lets the person try again', async () => {
     await inspector(running, undefined, 'pl')
     // The sidecar is gone after the run was shown: the bridge rejects.
     window.agentplane.request = (() => Promise.reject(new Error('the agentplane sidecar is not running'))) as typeof window.agentplane.request
@@ -253,11 +253,13 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
     expect(q('[data-testid="run-cancel-problem"]')!.dataset.outcome).toBe('unreachable')
     expect(q('[data-testid="run-cancel-problem"]')!.textContent).toBe('Nie udało się połączyć z silnikiem, więc uruchomienie nie zostało zatrzymane. Spróbuj ponownie.')
     expect(q('[data-testid="run-stop"]')!.textContent).toBe('Zatrzymaj…')
+    // Focus is back on Stop run…, not lost with the replaced confirmation.
+    expect(document.activeElement).toBe(q('[data-testid="run-stop"]'))
   })
 })
 
 describe('Cancel in the Inbox (ADR-0079 decision 6)', () => {
-  it('[F2.14-AC5] offers Stop on a running item and shows the cancelled run from its events', async () => {
+  it('[F2.14-AC10] offers Stop on a running item and shows the cancelled run from its events', async () => {
     window.agentplane = bridge(running, { after: afterCancel })
     const item = { key: runId, kind: 'running' as const, group: 'running' as const, runId, graphId: 'cancel-demo', at: running[0]!.timestamp }
     await act(async () => {

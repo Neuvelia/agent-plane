@@ -2889,7 +2889,7 @@ features:
           - "desktop/test/run-inspector-model.test.ts::F2.5g-AC3"
           - "cmd/agentplane/run_inspector_fixture_test.go"
       - id: F2.5g-AC4
-        text: "A running run shows the live attempt, the placeholder attempt and Stop (unavailable until ADR-0079, now offered)."
+        text: "A running run shows the live attempt, the placeholder attempt and Stop run… in its bar (met with Stop unavailable by F2.5g; since ADR-0079 the Stop action itself is F2.14-AC10)."
         status: met
         evidence:
           - "desktop/test/run-inspector.test.tsx::F2.5g-AC4"
@@ -3559,11 +3559,9 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
-          - "desktop/test/allowlist.test.ts::F2.14-AC5"
-          - "desktop/test/run-cancel.test.tsx::F2.14-AC5"
           - "desktop/e2e/demo.cjs::F2.14-AC5"
         issue: 190
-        note: "Go half: a served Agent node whose fake Claude Code CLI ignores SIGTERM, cancelled through POST /runs/{id}/cancel (ADR-0079), ends cancelled/user_cancel with no process left. Desktop half (ADR-0079 tasks 3 and 4): Electron main allows exactly POST /runs/{id}/cancel and forwards it only without a body; Stop run… in the run inspector and on a running Inbox item asks once, sends one request, renders every answer of the ADR-0079 table as a typed outcome by error.code, and shows the request as pending until cancel_requested and run_finished (cancelled, user_cancel) arrive on the stream; a refresh shows a stopping run from its cancel_requested. The real-Electron e2e cancels a running Agent node (fake Claude Code CLI with a TERM-ignoring grandchild) from the run inspector: the run ends cancelled with user_cancel, the grandchild is gone and the store holds one cancel_requested{api} before process_terminated. In v1 the UI cancels the whole run that contains the node (ADR-0079 decision 6)."
+        note: "Go half: a served Agent node whose fake Claude Code CLI ignores SIGTERM, cancelled through POST /runs/{id}/cancel (ADR-0079), ends cancelled/user_cancel with no process left. UI half (ADR-0079 tasks 3 and 4; the desktop control itself is F2.14-AC10): the real-Electron e2e cancels a running Agent node (fake Claude Code CLI with a TERM-ignoring grandchild) from the run inspector: the run ends cancelled with user_cancel, the grandchild is gone and the store holds one cancel_requested{api} before process_terminated. In v1 the UI cancels the whole run that contains the node (ADR-0079 decision 6)."
       - id: F2.14-AC6
         text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
         status: open
@@ -3601,6 +3599,14 @@ features:
           - "internal/api/start_refusal_test.go::TestBeginRunAndAbandonDecideOnce"
           - "desktop/test/new-run-summary.test.tsx::F2.14-AC9"
         note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set. Desktop half done: New run renders workspace_not_registered by its code with the sorted node ids from the body, the localized remedy and no path, and reads the repository list again."
+      - id: F2.14-AC10
+        text: "The desktop cancel control of ADR-0079 decision 6: Electron main allows exactly POST /runs/{id}/cancel (the decision route's id pattern) and forwards it only without a body; Stop run… on a running run in the run inspector and on a running Inbox item asks once (Keep running or Escape steps back, focus follows), sends one request on a double click, shows a 202 as pending and never as cancelled, renders each answer of the ADR-0079 table as a typed outcome by status and error.code (offering Stop again only after 500 cancel_not_recorded, another code or an unreachable engine), takes cancelled and its reason only from run_finished, and after a refresh shows a run with a run-scoped cancel_requested and no run_finished as stopping, with nothing to send."
+        status: met
+        evidence:
+          - "desktop/test/allowlist.test.ts::F2.14-AC10"
+          - "desktop/test/run-cancel.test.tsx::F2.14-AC10"
+          - "desktop/e2e/demo.cjs::F2.14-AC10"
+        issue: 334
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."

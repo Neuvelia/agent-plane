@@ -145,7 +145,7 @@ describe('renderer request bodies name a graph only by grant or text (ADR-0021, 
 describe('the cancel route takes exactly one method, one path and no body (ADR-0079)', () => {
   const run = '/runs/4af0e02b-4f3d-44f2-844d-37d46bb03cad/cancel'
 
-  it('[F2.14-AC5] reaches the cancel route only as POST on a run id', () => {
+  it('[F2.14-AC10] reaches the cancel route only as POST on a run id', () => {
     expect(isAllowed('POST', run)).toBe(true)
     for (const [m, p] of [
       ['GET', run],
@@ -168,7 +168,7 @@ describe('the cancel route takes exactly one method, one path and no body (ADR-0
     ] as [string, string][]) expect(isAllowed(m, p), `${m} ${p}`).toBe(false)
   })
 
-  it('[F2.14-AC5] forwards a cancel only when the renderer sent no body at all', () => {
+  it('[F2.14-AC10] forwards a cancel only when the renderer sent no body at all', () => {
     expect(isBodyAllowed('POST', run, undefined)).toBe(true)
     for (const body of [{}, null, '', 0, false, [], { reason: 'interrupt' }, { force: true }, { grace_ms: 1 }, 'user_cancel']) {
       expect(isBodyAllowed('POST', run, body), JSON.stringify(body)).toBe(false)

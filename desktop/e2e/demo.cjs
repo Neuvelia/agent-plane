@@ -1416,7 +1416,7 @@ async function cancelAgentRun(app, page, graphDir) {
     const afterRefusals = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
     assert.equal(afterRefusals.length, listed.length, 'a refused path starts no run')
 
-    // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step)
+    // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step), F2.14-AC10
     // ADR-0079: an Agent run cancelled from the run inspector. The fake Claude Code CLI answers the
     // capability probes, then ignores SIGTERM and starts a grandchild that ignores it too, so the
     // engine has to force the tree after the grace. No provider, no network.

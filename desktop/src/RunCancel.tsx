@@ -67,14 +67,14 @@ export function RunCancel({ runId, run, look }: RunCancelProps) {
   const control = cancelControl(run, phase)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const offerRef = useRef<HTMLButtonElement>(null)
-  // The pressed button is replaced: focus follows to the confirmation, and back to the offer.
-  const asked = control.kind === 'confirm'
-  const wasAsked = useRef(false)
+  // The pressed button is replaced: focus follows to the confirmation, and back to
+  // Stop run… when the person steps back or an answer offers it again.
+  const previous = useRef(control.kind)
   useEffect(() => {
-    if (asked) confirmRef.current?.focus()
-    else if (wasAsked.current) offerRef.current?.focus()
-    wasAsked.current = asked
-  }, [asked])
+    if (control.kind === 'confirm') confirmRef.current?.focus()
+    else if (control.kind === 'offer' && (previous.current === 'confirm' || previous.current === 'sending')) offerRef.current?.focus()
+    previous.current = control.kind
+  }, [control.kind])
 
   switch (control.kind) {
     case 'hidden':
