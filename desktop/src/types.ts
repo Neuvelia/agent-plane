@@ -211,6 +211,37 @@ export type RepositoryAddResult =
 
 export type RepositoryRemoveResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_saved' }
 
+/**
+ * Settings, Agents (F2.14, ADR-0060, ADR-0062). Rows are addressed by adapter id.
+ * `file` is the binary's base name; no path and no environment value reaches the renderer.
+ */
+export interface AgentRow {
+  id: string
+  display: string
+  file: string | null
+  /** `env_fallback`: from AGENTPLANE_CODEX_BIN (deprecated, read-only). */
+  source: 'chosen' | 'env_fallback' | 'none'
+  option: { placeholder: string } | null
+  model: string | null
+  extraNames: string[]
+  env: { name: string; set: boolean }[]
+  /** The engine refused this row's configuration at the last start; it runs without it. */
+  invalid: boolean
+}
+
+export interface AgentSettings {
+  catalogue: 'unread' | 'ok' | 'failed'
+  ignored: boolean
+  pending: boolean
+  adapters: AgentRow[]
+}
+
+export type AgentChangeResult =
+  | { ok: true; applied: 'restarted' | 'pending' | 'failed'; settings: AgentSettings }
+  | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'invalid' | 'no_option' | 'not_saved' }
+
+export type EngineRestartResult = ({ ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }) & { settings: AgentSettings }
+
 declare global {
   interface Window {
     agentplane: {
@@ -231,6 +262,12 @@ declare global {
       recordingSettings: () => Promise<RecordingSettings>
       setRecordingSettings: (settings: RecordingPreference) => Promise<RecordingSaveResult>
       readArtifact: (runId: string, artifactId: string) => Promise<ArtifactRead>
+      agentSettings: () => Promise<AgentSettings>
+      chooseAgentBinary: (id: string) => Promise<AgentChangeResult>
+      clearAgentBinary: (id: string) => Promise<AgentChangeResult>
+      setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
+      setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
+      restartEngine: () => Promise<EngineRestartResult>
     }
   }
 }

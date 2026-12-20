@@ -20,4 +20,4 @@ function codexBinFlags(env, platform = process.platform) {
   return ['--codex-bin', value]
 }
 
-module.exports = { codexBinFlags }
+module.exports = { codexBinFlags, isAbsolutePath }
