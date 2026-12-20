@@ -29,7 +29,8 @@ jobs:
     # this one fails (each job's `if` checks for `failure`, so a draft's
     # skipped `detect` skips them).
     #   go:      any non-Markdown path outside desktop/, plus desktop/test/fixtures/
-    #            (Go tests read them)
+    #            and desktop/src/agentVerification.json (Go tests and
+    #            scripts/roadmapcheck read them)
     #   desktop: desktop/, the sidecar sources (cmd/, internal/, go.mod, go.sum,
     #            Makefile), .agents/ (bundled templates and graphs) and .github/
     #   stories: desktop/, .agents/ and .github/ only; stories render the
@@ -79,7 +80,7 @@ jobs:
           printf 'Changed paths:\n%s\n' "$changed"
           code="$(grep -Ev '\.md$' <<<"$changed" || true)"
           outside_desktop="$(grep -Ev '^desktop/' <<<"$code" || true)"
-          fixtures="$(grep -E '^desktop/test/fixtures/' <<<"$code" || true)"
+          fixtures="$(grep -E '^desktop/(test/fixtures/|src/agentVerification\.json$)' <<<"$code" || true)"
           roadmap="$(grep -E '^docs/(roadmap|features|adr)/' <<<"$changed" || true)"
           lane go "$outside_desktop$fixtures$roadmap"
           lane desktop "$(grep -E '^(desktop/|cmd/|internal/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"

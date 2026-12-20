@@ -1017,12 +1017,13 @@ features:
     acceptance:
       - id: F3.7-AC1
         text: "Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/runexport/reader_test.go::TestIndependentReaderDecodesJSONGoldens"
           - "internal/adapter/runexport/reader_test.go::TestIndependentReaderReadsCSVGoldens"
           - "internal/adapter/runexport/write_test.go::TestGoldenJSON"
-        note: "Writer level only (T2/T3): a standard-library reader of the goldens. Stays open until the CLI end-to-end export (T4, spec criterion 2)."
+          - "cmd/agentplane/export_test.go::TestRunsExportEndToEndStandsAloneAfterStoreRemoval"
+        note: "T4: a built-CLI run is exported with runs export --output to a directory outside the store, the store is removed, and a standard-library-only reader decodes the run id, node ids and each node's attempt count (spec criterion 2). The writer-level reader of the goldens (T2/T3) stays as unit evidence."
       - id: F3.7-AC2
         text: "CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne."
         status: open
@@ -1031,13 +1032,13 @@ features:
           - "internal/adapter/runexport/write_test.go::TestCSVHeaderAndRowsReadWithEncodingCSV"
           - "internal/adapter/runexport/write_test.go::TestCSVGateRowShellOnlyAndMixedRows"
           - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
-        note: "Writer level only (T3) on hand-built event fixtures. Stays open until the CLI (T4) and the runtime-level usage and secret tests (T5)."
+        note: "Writer level (T3) on hand-built event fixtures; the runs export CLI (T4) is in place (cmd/agentplane/export_test.go). Stays open until the runtime-level usage and secret tests (T5)."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
     decisions: ["ADR-0075"]
     divergences: []
-    tasks: []
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md; criteria stay open until the CLI (T4) and the evidence tests (T5). ADR-0075 stays proposed."
+    tasks: [326]
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). F3.7-AC2 stays open until the evidence tests (T5). ADR-0075 stays proposed; canonical-spec §1 is not updated with the command until it is accepted."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -3387,7 +3388,12 @@ features:
         status: open
         evidence:
           - "cmd/agentplane/serve_adapters_test.go::TestServeRunsAnAgentGraphLikeRun"
-        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run; stays open until the New run summary and the badge source (desktop slice) land."
+          - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatAgreesWithTheRegistryPasses"
+          - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatDisagreesWithTheRegistryFails"
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationCoversTheAdapterTable"
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationNamesEachAdaptersOwnProof"
+          - "scripts/roadmapcheck/verification_test.go::TestMissingVerificationSourceFailsWhereTheDesktopExists"
+        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry, names an unknown criterion/feature or the file is missing, and cmd/agentplane tests fail when the ids differ from the adapter table or an adapter names another adapter's proof (the missing-adapter half of requirement 12 is checked by go test inside make check, not by roadmapcheck, which cannot import the table). Stays open until the New run summary renders the badge (desktop slice S5)."
       - id: F2.14-AC3
         text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
         status: open
@@ -3450,7 +3456,7 @@ features:
       - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
     decisions: ["ADR-0060", "ADR-0062"]
     divergences: []
-    tasks: [283, 188]
+    tasks: [283, 188, 333]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"
