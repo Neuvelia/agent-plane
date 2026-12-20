@@ -63,6 +63,27 @@ func artifactsOf(all []events.Event) []events.Event {
 	return found
 }
 
+// assertArtifactsPrecede checks that each artifact_recorded comes after no
+// and before one terminal event of the same node run and attempt (F3.5
+// requirement 3: the fact precedes the end of its attempt or node).
+func assertArtifactsPrecede(t *testing.T, all []events.Event, terminal events.Type) {
+	t.Helper()
+	terminalAt := map[string]int{}
+	for i, e := range all {
+		if e.Type == terminal {
+			terminalAt[string(e.NodeRunID)+"/"+string(e.AttemptID)] = i
+		}
+	}
+	for i, e := range all {
+		if e.Type != events.ArtifactRecorded {
+			continue
+		}
+		if end, ok := terminalAt[string(e.NodeRunID)+"/"+string(e.AttemptID)]; !ok || end < i {
+			t.Fatalf("artifact_recorded at %d is not before its %s (at %d, found %v)", i, terminal, end, ok)
+		}
+	}
+}
+
 func readArtifact(t *testing.T, dir, runID string, p events.ArtifactRecordedPayload) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, runID, "artifacts", p.SHA256))
@@ -81,7 +102,7 @@ func TestKeepShellLogsStoresTheCompleteShellOutputAsOneArtifact(t *testing.T) {
 	const size = 3 << 20
 	graph := shellGraph(t, shNode("big", "head -c 3145728 /dev/zero", ""))
 	code, _, errout := cli(t, "run", graph, "--store-dir", dir, "--keep-shell-logs", "--json")
-	if code != 0 || !strings.Contains(errout, keepShellLogsNotice) {
+	if code != 0 || strings.Count(errout, keepShellLogsNotice) != 1 {
 		t.Fatalf("code=%d stderr=%s", code, errout)
 	}
 	runID, all := onlyRun(t, dir)
@@ -195,6 +216,7 @@ func TestKeepShellLogsKeepsOneArtifactPerLoopAttempt(t *testing.T) {
 	if number != 3 || len(byAttempt) != 3 {
 		t.Fatalf("%d attempts, %d stderr artifacts", number, len(byAttempt))
 	}
+	assertArtifactsPrecede(t, all, events.AttemptFinished)
 }
 
 // F3.5 criterion 12: a node ended by its timeout still keeps the bytes it
@@ -214,6 +236,7 @@ func TestKeepShellLogsKeepsTheOutputBeforeATimeout(t *testing.T) {
 	if data := readArtifact(t, dir, runID, recorded[0].Payload.(events.ArtifactRecordedPayload)); string(data) != "partial" {
 		t.Fatalf("artifact = %q", data)
 	}
+	assertArtifactsPrecede(t, all, events.NodeFinished)
 }
 
 // roadmap: F3.5-AC2
