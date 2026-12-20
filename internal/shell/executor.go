@@ -280,10 +280,10 @@ func checkOutputs(node graph.NodeDefinition, cfg config) ([]string, error) {
 	return names, nil
 }
 
-func parseConfig(node graph.NodeDefinition) (config, error) {
-	if node.Type != "shell" {
-		return config{}, fmt.Errorf("node type must be shell, got %s", keyText(node.Type))
-	}
+// checkConfigKeys refuses keys without a descriptor and a policy value graph
+// validation would refuse. The policy is read only to accept exactly what
+// Validate accepts; nothing evaluates it until F3.9a T4.
+func checkConfigKeys(node graph.NodeDefinition) error {
 	keys := make([]string, 0, len(node.Config))
 	for key := range node.Config {
 		keys = append(keys, key)
@@ -292,8 +292,23 @@ func parseConfig(node graph.NodeDefinition) (config, error) {
 	allowed := fields.AllowedKeys(ConfigFields(), node.Config)
 	for _, key := range keys {
 		if !allowed[key] {
-			return config{}, fmt.Errorf("unknown shell config field %s", keyText(key))
+			return fmt.Errorf("unknown shell config field %s", keyText(key))
 		}
+	}
+	if value, present := node.Config["policy"]; present {
+		if _, err := graph.ReadNodePolicy(value); err != nil {
+			return err // names the key, never the value
+		}
+	}
+	return nil
+}
+
+func parseConfig(node graph.NodeDefinition) (config, error) {
+	if node.Type != "shell" {
+		return config{}, fmt.Errorf("node type must be shell, got %s", keyText(node.Type))
+	}
+	if err := checkConfigKeys(node); err != nil {
+		return config{}, err
 	}
 	var cfg config
 	command, ok := node.Config["command"].(string)

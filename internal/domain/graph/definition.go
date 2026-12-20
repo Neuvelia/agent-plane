@@ -51,6 +51,9 @@ type Definition struct {
 	// Limits is nil when the graph authors none (F3.4); a nil block and an
 	// empty one are the same graph.
 	Limits *LimitsDefinition
+	// Policy is the authored top-level execution policy (F3.9a); nil when the
+	// graph declares none, and then it hashes exactly as before F3.9.
+	Policy PolicyConfig
 }
 
 // LimitsDefinition holds opt-in, semantic run limits (F3.4, ADR-0028).
