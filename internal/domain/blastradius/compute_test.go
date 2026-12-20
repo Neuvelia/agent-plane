@@ -56,6 +56,10 @@ func TestBlastRadiusLevelTable(t *testing.T) {
 		{"L2 test_command gate", Node{ID: "a", Kind: KindCommandGate}, L2, CodeFactsMissing},
 		{"L2 agent without F3.9 data", withNode(func(n *Node) { n.Permissions = nil }), L2, CodePermissionUnknown},
 		{"L2 shell without F3.9 data", Node{ID: "a", Kind: KindShell, Evidence: observed()}, L2, CodePermissionUnknown},
+		{"L2 isolation outside the closed set counts as shared", withNode(func(n *Node) {
+			n.Isolation = Isolation(99)
+			n.Evidence = observed("src/a.go")
+		}), L2, CodeWritesInScope},
 		{"L1 in-scope changes inside a worktree with F3.9 data", withNode(func(n *Node) {
 			n.Isolation = IsolationWorktree
 			n.Evidence = observed("src/a.go")

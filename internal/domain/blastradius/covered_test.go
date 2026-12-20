@@ -41,6 +41,7 @@ func TestBlastRadiusChainsSurfaceTheProducer(t *testing.T) {
 	}
 }
 
+// roadmap: F3.9d-AC1
 func TestCoveredStopsAtAnEarlierHumanNode(t *testing.T) {
 	deps := Dependencies{
 		"second":  {"first", "shell"},
@@ -59,6 +60,7 @@ func TestCoveredStopsAtAnEarlierHumanNode(t *testing.T) {
 	}
 }
 
+// roadmap: F3.9d-AC1
 func TestCoveredIncludesANodeReachableAroundAnEarlierHuman(t *testing.T) {
 	deps := Dependencies{"second": {"first", "agent"}, "first": {"agent"}}
 	got := deps.Covered("second", map[string]bool{"first": true, "second": true})

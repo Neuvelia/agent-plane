@@ -3174,6 +3174,8 @@ features:
           - "internal/domain/blastradius/compute_test.go::TestBlastRadiusRequestLevelIsMaximumOverCoveredNodes"
           - "internal/domain/blastradius/compute_test.go::TestBlastRadiusWithoutCoveredNodesIsL1"
           - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
+          - "internal/domain/blastradius/covered_test.go::TestCoveredStopsAtAnEarlierHumanNode"
+          - "internal/domain/blastradius/covered_test.go::TestCoveredIncludesANodeReachableAroundAnEarlierHuman"
         issue: 332
         note: "T1: funkcja domenowa bez podłączenia; dane F3.9 w testach są fałszywe do T5."
       - id: F3.9d-AC2
