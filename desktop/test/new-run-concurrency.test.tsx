@@ -33,7 +33,7 @@ const linux = capabilities as unknown as CapabilityReport
 const reportWith = (m: { default: number; limit: number }): CapabilityReport => ({ ...linux, engine: { ...linux.engine, max_concurrency: m } })
 const ok = (m: { default: number; limit: number }): CapabilityResult => ({ kind: 'ok', report: reportWith(m) })
 
-describe('[F2.5e-AC3] the chosen max concurrency stays an integer from 1 to the engine limit', () => {
+describe('[F2.5e-AC5] the chosen max concurrency stays an integer from 1 to the engine limit', () => {
   const bounds = { default: 3, limit: 4 }
 
   it('starts at the engine default and steps one at a time, never past either bound', () => {
@@ -71,7 +71,7 @@ describe('[F2.5e-AC3] the chosen max concurrency stays an integer from 1 to the 
   })
 })
 
-describe('[F2.5e-AC3] Electron main forwards max_concurrency on POST /runs', () => {
+describe('[F2.5e-AC5] Electron main forwards max_concurrency on POST /runs', () => {
   it('allows the key beside the grant and the inputs, and still refuses a path', () => {
     expect(isBodyAllowed('POST', '/runs', { graph_grant: 'g', inputs: [], max_concurrency: 1 })).toBe(true)
     expect(isBodyAllowed('POST', '/runs', { graph_grant: 'g', max_concurrency: 1, graph_path: '/x.yaml' })).toBe(false)
@@ -79,7 +79,7 @@ describe('[F2.5e-AC3] Electron main forwards max_concurrency on POST /runs', () 
   })
 })
 
-describe('[F2.5e-AC3] a run shows the max concurrency its run_started recorded', () => {
+describe('[F2.5e-AC5] a run shows the max concurrency its run_started recorded', () => {
   const identity = (events: unknown) =>
     renderToStaticMarkup(
       <I18nProvider locale="en">
@@ -177,7 +177,7 @@ const value = () => q('nr-conc-value')!.textContent
 const accepted = () => ({ status: 202, body: { run_id: 'run-1' } })
 const aboveLimit = () => ({ status: 422, body: { error: { code: 'max_concurrency_above_limit', message: 'max_concurrency must be at most 1 (serve --max-concurrency)' } } })
 
-describe('[F2.5e-AC3] New run sends the chosen max concurrency', () => {
+describe('[F2.5e-AC5] New run sends the chosen max concurrency', () => {
   it('sends a lowered value through the allowed body keys', async () => {
     const bridge = makeBridge([ok({ default: 3, limit: 3 })], accepted)
     await mount(bridge)
@@ -224,7 +224,7 @@ describe('[F2.5e-AC3] New run sends the chosen max concurrency', () => {
   })
 })
 
-describe('[F2.5e-AC3] the engine refuses a value above its limit', () => {
+describe('[F2.5e-AC5] the engine refuses a value above its limit', () => {
   it('shows the typed refusal with the engine message as received, reads the limit again and drops the value it no longer allows', async () => {
     // The engine restarted with a lower limit after the screen read the report.
     const bridge = makeBridge([ok({ default: 3, limit: 3 }), ok({ default: 1, limit: 1 })], aboveLimit)
@@ -262,7 +262,7 @@ describe('[F2.5e-AC3] the engine refuses a value above its limit', () => {
   })
 })
 
-describe('[F2.5e-AC3] the session keeps the chosen value while a run is being started', () => {
+describe('[F2.5e-AC5] the session keeps the chosen value while a run is being started', () => {
   it('ignores a step during the start and sends the value chosen before it', async () => {
     const sent: (number | undefined)[] = []
     let answer!: (r: { runId: string }) => void

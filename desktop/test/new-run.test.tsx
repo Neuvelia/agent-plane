@@ -146,7 +146,7 @@ describe('preflight rows after the second review', () => {
   })
 })
 
-describe('Max concurrency stepper starts at the engine value [#209] [F2.5e-AC3]', () => {
+describe('Max concurrency stepper starts at the engine value [#209] [F2.5e-AC3] [F2.5e-AC5]', () => {
   const report = (m: unknown): CapabilityResult => ({ kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
   const options = (caps: CapabilityResult | 'loading' | null, concurrency: number | null = null, locked = false) =>
     renderToStaticMarkup(
