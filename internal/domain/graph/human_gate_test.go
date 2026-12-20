@@ -183,3 +183,64 @@ func TestOnlyThresholdDoesNotWarnPolicyNotEvaluated(t *testing.T) {
 		t.Fatal("a policy with mode does not warn")
 	}
 }
+
+// A Human node on only one of two paths: the other path may end without a
+// graph output, but may not reach one. At L3 the plain Shell in between is
+// below the threshold, so only the producer is named.
+// roadmap: F3.9d-AC5
+func TestThresholdChecksEveryPathFromTheNode(t *testing.T) {
+	nodes := func() map[string]NodeDefinition {
+		return map[string]NodeDefinition{
+			"a": gateNode("agent", NodeConfig{"task": "do it", "environment_refs": []any{"gh"}}),
+			"s": shellGateNode(), "h": humanGateNode(),
+		}
+	}
+	deadEnd := thresholdGraph("L3", nodes(), link("a", "h"), link("a", "s"))
+	if got := ungated(Validate(deadEnd)); len(got) != 0 {
+		t.Fatalf("a second path without a graph output is ungated: %v", got)
+	}
+	exposed := thresholdGraph("L3", nodes(), link("a", "h"), link("a", "s"))
+	exposed.Outputs["result"] = OutputDefinition{From: "s.outputs.o"}
+	if got := ungated(Validate(exposed)); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Fatalf("ungated = %v, want [a]", got)
+	}
+}
+
+// A graph input binding feeds a node; it is no dependent and no Human node.
+// roadmap: F3.9d-AC5
+func TestThresholdIgnoresGraphInputBindings(t *testing.T) {
+	definition := thresholdGraph("L2", map[string]NodeDefinition{"s": shellGateNode(), "h": humanGateNode()}, link("s", "h"))
+	definition.Inputs["seed"] = InputDefinition{Type: ValueTypeString}
+	definition.GraphInputBindings = []GraphInputBindingDefinition{{From: "inputs.seed", To: "s.inputs.i"}}
+	if got := ungated(Validate(definition)); len(got) != 0 {
+		t.Fatalf("ungated = %v", got)
+	}
+	definition.Edges = nil
+	if got := ungated(Validate(definition)); !reflect.DeepEqual(got, []string{"s"}) {
+		t.Fatalf("a graph input binding counted as a gate: ungated = %v", got)
+	}
+}
+
+// The graph types map to the static table: a test_command Gate is L2 and a
+// type outside the closed set fails closed to L3.
+// roadmap: F3.9d-AC5
+func TestThresholdStaticLevelOfGateKindsAndUnknownTypes(t *testing.T) {
+	cases := []struct {
+		name      string
+		threshold string
+		node      NodeDefinition
+		want      []string
+	}{
+		{"test_command gate at L2", "L2", gateNode(nodeTypeGate, NodeConfig{"check_id": "c", "kind": gateKindTestCommand}), []string{"x"}},
+		{"test_command gate below L3", "L3", gateNode(nodeTypeGate, NodeConfig{"check_id": "c", "kind": gateKindTestCommand}), []string{}},
+		{"unknown type at L3", "L3", gateNode("robot", nil), []string{"x"}},
+		{"empty secret_env stays L2", "L3", gateNode("shell", NodeConfig{"command": "/bin/true", secretEnvKey: map[string]any{}}), []string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ungated(Validate(thresholdGraph(tc.threshold, map[string]NodeDefinition{"x": tc.node}))); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("ungated = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
