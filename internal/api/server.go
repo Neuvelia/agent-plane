@@ -86,11 +86,22 @@ type StorageError struct{ Err error }
 func (e *StorageError) Error() string { return e.Err.Error() }
 func (e *StorageError) Unwrap() error { return e.Err }
 
+// StartRequest is what POST /runs asks a StartFunc to run (ADR-0064 decision 2).
+type StartRequest struct {
+	// GraphPath is the graph file: the request's graph_path or the granted file.
+	GraphPath string
+	// Inputs are the request's graph input flags, unparsed.
+	Inputs []string
+	// MaxConcurrency is the per-run bound the request chose, already checked to
+	// be between 1 and Server.MaxConcurrency. Zero means the engine default.
+	MaxConcurrency int
+}
+
 // StartFunc runs one graph to completion, calling persist for every retained
 // event and decisions for human nodes. It returns an error only if the run did
 // not start (a *StartError) or failed to persist. It calls BeginRun before it
 // persists its first event.
-type StartFunc func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error
+type StartFunc func(ctx context.Context, request StartRequest, persist func(events.Event) error, decisions runtime.DecisionProvider) error
 
 // ValidateFunc validates a graph file for the preflight screen.
 type ValidateFunc func(path string) (status string, diagnostics []graph.Diagnostic, err error)
@@ -102,6 +113,10 @@ type Server struct {
 	Hub      *Hub
 	Start    StartFunc
 	Validate ValidateFunc
+	// MaxConcurrency is the `serve --max-concurrency` value: the default and the
+	// ceiling of a per-run max_concurrency on POST /runs (ADR-0064). A request
+	// may only lower it; with zero every requested value is above the ceiling.
+	MaxConcurrency int
 	// ValidateDefinition is the full validation of a parsed graph: graph rules
 	// plus each node's static configuration. Nil means graph rules only.
 	ValidateDefinition func(*graph.Definition) []graph.Diagnostic
@@ -203,6 +218,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}", s.getRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.streamEvents)
+	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
@@ -250,6 +266,11 @@ type errorBody struct {
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
 	CurrentHash string `json:"current_hash,omitempty"`
+	// State is the artifact state of a refused artifact read (F3.5).
+	State store.ArtifactState `json:"state,omitempty"`
+	// RootLabel is the base name of the working tree's root in a
+	// not_repository_root repository refusal (F2.13); never a path.
+	RootLabel string `json:"root_label,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -309,13 +330,14 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 			rec.Summary.Status = "running"
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph)})
+	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)})
 }
 
 type startBody struct {
-	GraphPath  string   `json:"graph_path"`
-	GraphGrant string   `json:"graph_grant"`
-	Inputs     []string `json:"inputs"`
+	GraphPath      string           `json:"graph_path"`
+	GraphGrant     string           `json:"graph_grant"`
+	Inputs         []string         `json:"inputs"`
+	MaxConcurrency concurrencyField `json:"max_concurrency"`
 }
 
 // refusalBody is the error envelope of a refused start; Code overrides the
@@ -337,6 +359,13 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if (body.GraphPath == "") == (body.GraphGrant == "") {
 		writeError(w, http.StatusBadRequest, "bad_request", "exactly one of graph_path and graph_grant is required")
+		return
+	}
+	// ADR-0064 decision 2: the value is checked before any grant is resolved
+	// or a run exists.
+	concurrency, refusal := body.MaxConcurrency.check(s.MaxConcurrency)
+	if refusal != nil {
+		writeError(w, refusal.status, refusal.code, refusal.message)
 		return
 	}
 	graphPath := body.GraphPath
@@ -374,7 +403,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer s.active.Done()
 		defer release()
-		err := s.Start(startCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
+		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency}, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged

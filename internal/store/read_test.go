@@ -96,7 +96,9 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 // interrupted run with an abandoned executor (cancel_requested,
 // executor_abandoned, a cancelled node, no node_evidence), the one fact schema
 // 17 adds, so it ends cancelled; v18 drops node_evidence and adds an
-// artifact_recorded event, the one fact schema 18 adds. Tests never rewrite them; a schema bump
+// artifact_recorded event, the one fact schema 18 adds; v19 drops
+// node_evidence and records run_started.max_concurrency, the one fact schema
+// 19 adds (ADR-0064, #209). Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.
 func TestSchemaFixturesRoundTrip(t *testing.T) {
 	for n := 1; n <= events.SchemaVersion; n++ {

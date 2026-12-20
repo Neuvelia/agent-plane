@@ -204,7 +204,7 @@ export function Inbox({ onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride
             onNext={next}
           />
         ) : queue.length > 0 ? (
-          <div className="inbox-empty" data-testid="inbox-filter-empty"><p className="mu">{t('inbox.filterEmpty')}</p></div>
+          <div className="inbox-empty" data-testid="inbox-filter-empty"><p className="mu">{t('inbox.filterEmptyHint')}</p></div>
         ) : (
           <InboxEmpty onNewRun={onNewRun} onOpenGraph={onOpenGraph} onAllRuns={onAllRuns} />
         )}

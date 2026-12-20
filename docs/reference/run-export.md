@@ -5,8 +5,32 @@ exported as a JSON document or a CSV table. Both are derived from the run's reta
 of its graph snapshot. They contain metadata only: no log text, no recorded values (except the validated usage
 members below), no diffs, no approval prompts or comments, no artifact content.
 
-The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adapter/runexport`. The
-`runs export` command that exposes them is a later task (F3.7 T4).
+The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adapter/runexport`; the
+`runs export` command below exposes them.
+
+## Command
+
+```text
+agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
+```
+
+`--store-dir` defaults to `.agentplane/runs`, as for `runs list` and `runs show`. The document goes to stdout
+unless `--output` is given. `--output` is written to a temporary file in the target directory (mode 0600) and
+renamed into place, so a failure never leaves a partial or temporary file; an existing file is replaced only by
+that rename. The command reads the run only through the store's read path: it emits no event and leaves the
+run directory's file names, bytes and modification times unchanged. Only node ids and types are taken from the
+`graph.yaml` snapshot; when the snapshot cannot be parsed every `node_type` is omitted and a warning is printed
+on stderr.
+
+| Exit | When |
+| --- | --- |
+| 0 | exported (also for an `interrupted` run; a log ending in a torn line exports its readable prefix with `truncated: true` and a warning on stderr) |
+| 1 | the output could not be written (for example a missing directory), or stdout failed |
+| 2 | usage error (no run id first, `--format` missing or not `json`/`csv`, unknown flag); the run is still running or starting; `--output` does not name a file (it ends in a separator, `.` or `..`); `--output` resolves inside `--store-dir` (its directory is resolved as the file system resolves it, symlinks before `..`, and compared by directory identity, not by path text; the file is then written to exactly that resolved path) |
+| 4 | invalid run id, missing run, corrupt log or a log from a newer event schema |
+
+On platforms without advisory file locks a live run reads as interrupted, so the running refusal is best effort
+there.
 
 ## Versioning
 
@@ -44,6 +68,7 @@ UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps
 | `event_schema` | object | `min` and `max` event schema seen in the log |
 | `truncated` | boolean | the log ended with a torn line |
 | `nodes` | array | nodes with at least one event, ordered by first event |
+| `reason` | string | the terminal cause from `run_finished.reason`: `interrupt`, `user_cancel`, `run_timeout`, `sibling_failed` or `node_timeout`; the last member, after `nodes`; omitted when the run recorded none (a run without a cause, a log older than event schema 13, an interrupted run) or the value is outside that list. Added 2026-12-20 without a version bump (ADR-0075 decision 5 amendment, #335) |
 
 `nodes[]`:
 
@@ -96,7 +121,7 @@ this order:
 | 11 | `usage_output_tokens` | empty when unknown |
 | 12 | `usage_cost` | empty when unknown |
 
-`model_name` and the currency have no CSV column. The owner decided on 2026-12-19 (F3.7-Q2, ADR-0075 decision 3
+`model_name`, the currency and the run `reason` have no CSV column. The owner decided on 2026-12-19 (F3.7-Q2, ADR-0075 decision 3
 amendment) that v1 has 12 columns without `usage_currency`: read a cost's currency from the JSON export's
 `usage.currency`. A currency column may only be added later as an appended column 13.
 
@@ -111,4 +136,5 @@ and the graph snapshot are read as untrusted data (a hand-edited log could carry
 ## Limits
 
 Redaction is best effort (F3.8): a secret the redactor did not know about is in the event log and could appear
-in the few free-text fields (`reason`, `reason_code`, `failure_kind`). The export adds no new source of text.
+in the few free-text fields (check `reason`, `reason_code`, `failure_kind`). The run `reason` is not free text:
+only a code from the closed cause list is exported. The export adds no new source of text.

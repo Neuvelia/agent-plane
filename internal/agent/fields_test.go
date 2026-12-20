@@ -28,6 +28,7 @@ func TestConfigFieldsEqualTheExecutor(t *testing.T) {
 			"agent.config.context_refs":     []any{"docs/spec.md"},
 			"agent.config.environment_refs": []any{"API_TOKEN"},
 			"agent.config.isolation":        "worktree",
+			"node.config.policy":            map[string]any{"paths": map[string]any{"write": []any{"out/**"}}},
 		},
 		Validate: func(n graph.NodeDefinition) error { return Executor{}.ValidateNodeConfig("n", n) },
 	})
@@ -57,7 +58,7 @@ func TestOutputPortsEqualTheExecutor(t *testing.T) {
 }
 
 func TestConfigKeysArePinnedToTheSpec(t *testing.T) {
-	fieldstest.PinKeys(t, ConfigFields(), "adapter", "workspace", "task", "allowed_paths", "context_refs", "environment_refs", "isolation")
+	fieldstest.PinKeys(t, ConfigFields(), "adapter", "workspace", "task", "allowed_paths", "context_refs", "environment_refs", "isolation", "policy")
 }
 
 func TestIsolationValueIsValidatedAtTheExecutorBoundary(t *testing.T) {

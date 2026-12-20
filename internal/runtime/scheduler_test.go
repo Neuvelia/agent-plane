@@ -606,16 +606,35 @@ func TestRunStartedRecordsOptionalRunMetadata(t *testing.T) {
 					got = p
 				}
 			}
-			want := events.RunStartedPayload{NodeCount: 1}
+			want := events.RunStartedPayload{NodeCount: 1, MaxConcurrency: 1}
 			switch name {
 			case "recorded":
-				want = events.RunStartedPayload{NodeCount: 1, RepoName: "r", RepoBranch: "main", RepoCommit: "abc123", RuntimeVersion: "9.9"}
+				want = events.RunStartedPayload{NodeCount: 1, RepoName: "r", RepoBranch: "main", RepoCommit: "abc123", RuntimeVersion: "9.9", MaxConcurrency: 1}
 			case "malformed field":
-				want = events.RunStartedPayload{NodeCount: 1, RepoBranch: "main", RepoCommit: "abc123", RuntimeVersion: "9.9"}
+				want = events.RunStartedPayload{NodeCount: 1, RepoBranch: "main", RepoCommit: "abc123", RuntimeVersion: "9.9", MaxConcurrency: 1}
 			}
 			if got != want {
 				t.Fatalf("run_started = %#v, want %#v", got, want)
 			}
 		})
+	}
+}
+
+// #209 slice B, ADR-0064 decision 4: run_started records the effective
+// per-run bound, which is the conservative one when Options leaves it zero.
+func TestRunStartedRecordsTheEffectiveMaxConcurrency(t *testing.T) {
+	def := definition(map[string]graph.NodeDefinition{"a": {Type: "shell"}, "b": {Type: "shell"}})
+	exec := executorFunc(func(context.Context, string, graph.NodeDefinition, map[string]graph.Value) (map[string]graph.Value, error) {
+		return nil, nil
+	})
+	for configured, want := range map[int]int{0: 1, 1: 1, 3: 3} {
+		result, err := Run(context.Background(), def, nil, exec, Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: configured})
+		if err != nil {
+			t.Fatal(err)
+		}
+		started, ok := result.Events[0].Payload.(events.RunStartedPayload)
+		if !ok || started.MaxConcurrency != want {
+			t.Fatalf("MaxConcurrency %d: run_started = %#v, want max_concurrency %d", configured, result.Events[0].Payload, want)
+		}
 	}
 }

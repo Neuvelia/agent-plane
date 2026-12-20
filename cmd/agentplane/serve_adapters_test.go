@@ -381,7 +381,7 @@ func TestStarterCreatesNoRunWhenTheRequestIsCancelledDuringDetect(t *testing.T) 
 	config := serveRunOptions{concurrency: 1, registered: func() map[string]struct{} { return map[string]struct{}{repo: {}} }, agents: serveAdapters{built: map[agent.AdapterID]agent.AgentAdapter{claudeAdapterID: blocked}}}
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { <-started; cancel() }()
-	err := starter(store.Store{Dir: dir}, config)(ctx, claudeGraphFor(t, repo, ""), nil, func(events.Event) error { return nil }, nil)
+	err := starter(store.Store{Dir: dir}, config)(ctx, api.StartRequest{GraphPath: claudeGraphFor(t, repo, "")}, func(events.Event) error { return nil }, nil)
 	var refusal *api.StartError
 	if !errors.Is(err, context.Canceled) || errors.As(err, &refusal) {
 		t.Fatalf("error %v", err)

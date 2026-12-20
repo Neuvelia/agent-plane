@@ -82,7 +82,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **18**, ADR-0074), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **19**, ADR-0064), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -140,6 +140,36 @@ validated from schema 18; nothing emits it until the Shell producer (F3.5 T3).
 A reader rejects it below schema 18, and a build older than 18 reports a newer
 run as unsupported. It is the canonical counterpart of the architecture plan's
 `ArtifactCreated`.
+
+The loopback API reads artifacts (F3.5 T4, ADR-0074 decision 8):
+`GET /runs/{id}/artifacts/{artifact_id}`, behind the bearer token and Host check,
+takes an id matching `^sha256-[0-9a-f]{64}$` that an `artifact_recorded` event of
+that run names; the client never sends a path. The server checks both path levels
+with Lstat, compares the opened file with `os.SameFile` and hashes the whole file
+before any header. It answers `text/plain; charset=utf-8` for a `log` and
+`application/octet-stream` otherwise, with `Content-Disposition: attachment`,
+`X-Content-Type-Options: nosniff` and `Cache-Control: no-store`, and serves one
+byte `Range` (206) from the verified handle; a multi-range request gets the whole
+body. An unknown, malformed or symlinked artifact is 404 `not_found`; a missing
+file is 404 with `state: missing`; a size or hash mismatch is 409 `corrupt` with
+`state: corrupt` and no file bytes, also for a range that ends before the change.
+`GET /runs/{id}` adds `artifacts[]`: each record's metadata, producer
+(`node_id`, `node_run_id`, `attempt_id`), `sequence` and `state`
+(`available`, `missing` or `corrupt`, from presence and size; a size-0 record is
+`missing`), never a path. `runs show` lists the same entries (text and `--json`)
+with the file `location` `<store>/<run_id>/artifacts/<hex>`.
+
+Schema 19 (ADR-0064 decision 4, F2.5e, #209 slice B) adds the optional
+`run_started.max_concurrency`: the per-run bound on concurrently running nodes
+the run used, written by both `run` and `serve`. It is the `--max-concurrency`
+flag, or for a served run the lower value the loopback API's `POST /runs` asked
+for. `POST /runs` takes an optional integer `max_concurrency`: absent or `null`
+is the `serve --max-concurrency` default; a non-integer or a value below 1 is
+400 `bad_request`; a value above the flag is 422 `max_concurrency_above_limit`
+("max_concurrency must be at most N (serve --max-concurrency)"). It is checked
+after `graph_path`/`graph_grant` and before the grant lookup, so a refusal
+creates no run. A reader rejects the field below schema 19 and a value below 1;
+a log written before 19 decodes without it ("not recorded").
 
 ## 4. Graph format (ADR-0033)
 

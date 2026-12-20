@@ -74,10 +74,5 @@ export function factsModel(n: NodeView): FactsModel {
   return { nodeRunId: n.nodeRunId, startedAt: n.startedAt, finishedAt: running ? undefined : n.finishedAt, durationMs, running, adapter: n.adapter }
 }
 
-/** The outcome text of an attempt tab: the engine's outcome, or running / interrupted while it has none. */
-export function attemptOutcome(a: Attempt, run: RunView): string | undefined {
-  return a.outcome ?? (run.status === 'running' ? undefined : 'interrupted')
-}
-
 /** Characters of the task fingerprint shown (FR15). */
 export const FINGERPRINT_PREFIX = 12

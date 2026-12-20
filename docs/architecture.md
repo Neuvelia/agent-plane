@@ -374,6 +374,10 @@ instead of failing on an unknown field.
   run artifact (id, type, media type, size, hash, stream, truncation,
   redaction flag, optional `write_failed`), never content. Readers reject it
   below 18; nothing emits it before the Shell producer lands (T3).
+- **`run_started.max_concurrency` (#209 slice B, schema 19, ADR-0064).** The
+  effective per-run bound on concurrently running nodes: the `run` or `serve`
+  `--max-concurrency` flag, or a lower value from `POST /runs`. Readers reject
+  it below 19; it is at least 1 when present.
 
 ## Selected values (schema 16)
 

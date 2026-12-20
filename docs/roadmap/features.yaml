@@ -666,6 +666,7 @@ features:
           - "desktop/e2e/demo.cjs"
           - "desktop/test/standalone-gate.test.tsx::F2.7-AC1"
           - "desktop/test/node-detail.test.tsx::F2.7-AC1"
+          - "desktop/test/check-card.test.tsx::F2.7-AC1"
       - id: F2.7-AC2
         text: "Dla retry można porównać wejście i rezultat kolejnych prób."
         status: met
@@ -675,7 +676,7 @@ features:
         note: "wejście = podsumowanie attempt_input (odcisk zadania, zakres, odwołania) i wiersz Task input w Compare; surowe zadanie nie jest zapisywane"
     out_of_scope:
       - "Pełny diff viewer może bazować na istniejącym komponencie, bez budowy edytora Git od zera."
-    decisions: ["ADR-0019", "ADR-0023", "ADR-0026"]
+    decisions: ["ADR-0019", "ADR-0023", "ADR-0026", "ADR-0072"]
     divergences: []
     tasks: []
     note: "Część 1: fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, Activity, podsumowanie wejścia próby i Task input w Compare, znacznik uciętego logu. Część 2: porty i bindings w graph_summary (poprawka ADR-0019 przyjęta) i zakładka Data ze stanami wartości."
@@ -789,14 +790,14 @@ features:
           - "cmd/agentplane/templates_test.go::TestRunnableTemplatesRunUnedited"
           - "cmd/agentplane/selfcheck_test.go::TestSelfCheckPassesAndWritesNothing"
         issue: 188
-        note: "szablony shell (w tym modify-test-approve) działają bez edycji; starter agentowy nadal wymaga workspace i AGENTPLANE_CODEX_BIN (F2.13, F2.14)"
+        note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); uruchomienie agenta nadal wymaga AGENTPLANE_CODEX_BIN i CLI (F2.14)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
     decisions: ["ADR-0025", "ADR-0048"]
     divergences:
-      - text: "Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace."
-        issue: 188
-        deferred_to: F2.13
+      - text: "Brak agentów w silniku desktopu: starter agentowy uruchamia się tylko przez CLI. Część dotycząca workspace zamknięta przez F2.13 (wybór repozytorium w szablonie, F2.13-AC6)."
+        issue: 283
+        deferred_to: F2.14
       - text: "Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie."
         deferred_to: F2.15
     tasks: [188, 85]
@@ -946,14 +947,19 @@ features:
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapDoesNotExtendTheGraphLimit"
           - "cmd/agentplane/durable_cancel_test.go::TestCancelAndTerminationFactsRebuildFromTheStoreAlone"
           - "cmd/agentplane/durable_cancel_test.go::TestLeakedCountAndAbandonedExecutorRebuildFromTheStore"
+          - "cmd/agentplane/export_reason_test.go::TestRunsExportShowsTheReasonOfARealCancelledOrTimedOutRun"
+          - "internal/adapter/runexport/reason_test.go::TestBuildRunReasonIsTheRecordedTerminalCause"
+          - "internal/adapter/runexport/reason_test.go::TestBuildRunReasonFromStoredSchemaFixtures"
+          - "internal/adapter/runexport/reason_test.go::TestJSONRunReasonIsAppendedAfterNodesAndOmittedWhenNone"
+          - "internal/adapter/runexport/reason_test.go::TestCSVOfACancelledRunKeepsTwelveColumns"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
-      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem)."
+      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D6 (cancel z API zapisany przed wykonaniem)."
         issue: 190
-    tasks: [190, 278]
+    tasks: [190, 278, 335]
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -967,17 +973,26 @@ features:
       - id: F3.5-AC1
         text: "Run inspector otwiera artifact po restarcie."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/runs_artifacts_test.go::TestFreshBuiltServeReturnsAStoredArtifact"
+          - "internal/api/artifacts_test.go::TestArtifactRouteServesExactBytesAsAPlainTextAttachment"
+          - "internal/api/artifacts_test.go::TestArtifactRouteRequiresTheTokenAndTheHost"
+          - "internal/api/artifacts_test.go::TestArtifactRouteRefusesUnannouncedMalformedAndSymlinkedArtifacts"
+        note: "T4: spec criteria 2 and 3 (fresh built serve returns the exact bytes as a plain-text attachment; token, Host, unknown, malformed and symlinked ids). Open until the desktop read (T5, criterion 4) and the e2e (T6)."
       - id: F3.5-AC2
         text: "Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha."
         status: open
-        evidence: []
+        evidence:
+          - "internal/api/artifacts_test.go::TestDeletedArtifactIsMissingInTheListingAnd404OnRead"
+          - "internal/api/artifacts_test.go::TestChangedArtifactIs409CorruptEvenThroughARangeBeforeTheChange"
+          - "cmd/agentplane/runs_artifacts_test.go::TestRunsShowReportsADeletedArtifactAsMissing"
+        note: "T4: API and runs show parts of spec criteria 5 and 6 (deleted file is missing, changed byte is 409 corrupt also through a Range, appended byte lists corrupt). Open until the desktop inspector (T5) and the e2e (T6)."
     out_of_scope:
       - "Cloud object storage dopiero F4.10."
     decisions: ["ADR-0074"]
     divergences: []
-    tasks: [200]
-    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet."
+    tasks: [200, 329]
+    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet. T4 (#329): GET /runs/{id}/artifacts/{artifact_id} (token, Host, ids from the run's events, Lstat + SameFile + hash before header, text/plain or octet-stream attachment with nosniff, single Range, 404 missing, 409 corrupt), artifacts[] with state on GET /runs/{id}, runs show listing with the file location (internal/api/artifacts_test.go, cmd/agentplane/runs_artifacts_test.go)."
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap
@@ -1010,34 +1025,37 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: in_progress
+    status: done
     owner_package: local-store
     spec: docs/features/F3.7-export.md
     depends_on: ["F3.2"]
     acceptance:
       - id: F3.7-AC1
         text: "Eksport da się wczytać niezależnym skryptem bez dostępu do SQLite."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/runexport/reader_test.go::TestIndependentReaderDecodesJSONGoldens"
           - "internal/adapter/runexport/reader_test.go::TestIndependentReaderReadsCSVGoldens"
           - "internal/adapter/runexport/write_test.go::TestGoldenJSON"
-        note: "Writer level only (T2/T3): a standard-library reader of the goldens. Stays open until the CLI end-to-end export (T4, spec criterion 2)."
+          - "cmd/agentplane/export_test.go::TestRunsExportEndToEndStandsAloneAfterStoreRemoval"
+        note: "T4: a built-CLI run is exported with runs export --output to a directory outside the store, the store is removed, and a standard-library-only reader decodes the run id, node ids and each node's attempt count (spec criterion 2). The writer-level reader of the goldens (T2/T3) stays as unit evidence."
       - id: F3.7-AC2
         text: "CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/runexport/write_test.go::TestGoldenCSV"
           - "internal/adapter/runexport/write_test.go::TestCSVHeaderAndRowsReadWithEncodingCSV"
           - "internal/adapter/runexport/write_test.go::TestCSVGateRowShellOnlyAndMixedRows"
           - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
-        note: "Writer level only (T3) on hand-built event fixtures. Stays open until the CLI (T4) and the runtime-level usage and secret tests (T5)."
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
+        note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
     decisions: ["ADR-0075"]
     divergences: []
-    tasks: []
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md; criteria stay open until the CLI (T4) and the evidence tests (T5). ADR-0075 stays proposed."
+    tasks: [326, 327]
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 is still proposed (owner item: accept it); canonical-spec §1 is not updated with the command until it is accepted."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -1050,9 +1068,15 @@ features:
     acceptance:
       - id: F3.8-AC1
         text: "Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie."
-        status: open
-        evidence: []
-        note: "brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075)."
+        status: met
+        evidence:
+          - "cmd/agentplane/secret_value_guard_test.go::TestGraphEmbeddingResolvedValueRejectedBeforeStoreCopy"
+          - "cmd/agentplane/secret_value_guard_test.go::TestGraphWithoutTheResolvedValueRunsAndStoresNothingSecret"
+          - "cmd/agentplane/secret_scan_test.go::TestRunEchoedSecretIsAbsentFromCLIOutputAndStore"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
+        note: "YAML: a graph holding the resolved value is refused before the store copies it, and a clean graph's stored graph.yaml snapshot holds no form of it. SQLite reads as the JSONL run store (ADR-0027, D11): a Shell node that echoes its env-provider secret leaves no form of it in events.jsonl or graph.yaml. Standard export (F3.7 T5, ADR-0075): the JSON and CSV export of such a run, with and without --record-values and for a failed node, holds no raw, escaped, hex, percent-encoded or Base64 form; a negative control splices the value into the same export documents as a JSON-escaped string, a CSV-quoted cell and Base64 and the scan reports each. Redaction is best effort: a value the runner does not know is not covered (F3.8 requirement 10)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
         status: met
@@ -1070,7 +1094,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F1.2", "F3.1", "F3.8"]
@@ -1087,8 +1111,8 @@ features:
       - "Pełny policy language i organizacyjne policies dopiero F5.9."
     decisions: ["ADR-0029", "ADR-0036"]
     divergences: []
-    tasks: [184, 187]
-    note: "F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy (T1/T4)."
+    tasks: [184, 187, 330]
+    note: "F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); nothing evaluates or enforces a policy until T4; until then validation warns W_POLICY_NOT_EVALUATED once per graph that declares a policy (owner decision D1 of #330, option A; T4 removes it). T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go, TestDeclaredPolicyWarnsOnceThatItIsNotEvaluated, TestGraphWithoutPolicyDrawsNoPolicyWarning, cmd/agentplane/policy_warning_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
   - id: F3.10
     name: "Cost/Usage Metadata"
     kind: roadmap
@@ -1107,8 +1131,14 @@ features:
       - id: F3.10-AC2
         text: "Eksport zawiera usage metadata."
         status: open
-        evidence: []
-        note: "brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1."
+        evidence:
+          - "internal/adapter/runexport/build_test.go::TestBuildUsageSelectionExclusions"
+          - "internal/adapter/runexport/build_test.go::TestBuildUsageMembersAreValidatedIndependently"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportOfAFailedAgentNodeHasUnknownUsage"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportWithoutValueRecordingHasUnknownUsage"
+        note: "Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075."
     out_of_scope:
       - "Nie obiecywać identycznego modelu kosztu między providerami."
     decisions: ["ADR-0009"]
@@ -2740,11 +2770,11 @@ features:
           - "desktop/test/new-run-session.test.ts::F2.5e-AC4"
           - "desktop/test/api.test.ts::F2.5e-AC4"
     out_of_scope:
-      - "Per-run max concurrency (#209) beyond slice A (ADR-0064: engine.max_concurrency in GET /capabilities landed): slice B (POST /runs max_concurrency, next free event schema number; 18 went to F3.5) and enabling the desktop stepper remain out of scope here (the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+      - "Per-run max concurrency (#209) in the desktop: enabling the New run stepper, the Electron allowlist key and \"not recorded\" for runs below event schema 19 (the desktop slice of ADR-0064; slices A and B landed in the engine; the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
     decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); the POST /runs field (next free event schema number; 18 went to F3.5 artifact_recorded) and enabling the stepper are later slices. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
+    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); slice B landed: POST /runs takes an optional lower-only max_concurrency (400 non-integer or below 1, 422 max_concurrency_above_limit above serve --max-concurrency, checked before the grant lookup; internal/api/concurrency_test.go: TestStartPassesTheRequestedMaxConcurrency, TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting, TestStartChecksMaxConcurrencyBetweenTheGraphFieldsAndTheGrant) and run and serve record the effective value in run_started.max_concurrency at event schema 19 (internal/domain/events/concurrency_test.go, internal/runtime TestRunStartedRecordsTheEffectiveMaxConcurrency, cmd/agentplane/serve_concurrency_test.go, internal/store/testdata/schemas/v19.jsonl); enabling the stepper is the desktop slice. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
@@ -2801,6 +2831,64 @@ features:
     divergences: []
     tasks: [220, 238, 239, 240, 241]
     note: "#220, owner decisions of 2026-12-03: D1 = A (missing is a warning for an agent adapter, neutral for an agent CLI without adapter and for Docker, one mapping rowTone in capabilities.ts for Welcome and Settings) and D2 = A (ui/primitives SegmentedControl has the sliding thumb and a disabled prop, Settings uses it; editor/HeaderBar.tsx's own thumb is a follow-up). Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
+  - id: F2.5g
+    name: "Run inspector, revised (design canvas)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5g-run-inspector-revised.md
+    depends_on: ["F2.5", "F2.6", "F2.7", "F2.8a"]
+    acceptance:
+      - id: F2.5g-AC1
+        text: "The verdict names the stopped node, its check and attempt count with the last reason, or the running attempt; Run again… and Open a graph… act."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC1"
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC1"
+      - id: F2.5g-AC2
+        text: "Steps are in dependency order with attempts nested, the stop marker and the selected attempt told as changed, checked, told."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC2"
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC2"
+          - "desktop/e2e/demo.cjs::F2.5g-AC2"
+      - id: F2.5g-AC3
+        text: "attempt_diff events are kept per attempt on an exact attempt match, replay-safe, and shown as the changed files with their patch."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC3"
+          - "cmd/agentplane/run_inspector_fixture_test.go"
+      - id: F2.5g-AC4
+        text: "A running run shows the live attempt, the placeholder attempt and Stop as unavailable."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC4"
+          - "desktop/e2e/demo.cjs::F2.5g-AC4"
+      - id: F2.5g-AC5
+        text: "The F2.5/F2.6 overview (live graph, summary, timeline, events) stays one entry away."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC5"
+          - "desktop/e2e/demo.cjs::F2.5g-AC5"
+      - id: F2.5g-AC6
+        text: "Every inspector story renders in EN/PL and dark/light with zero axe violations."
+        status: met
+        evidence:
+          - "desktop/test/stories.test.ts::F2.5g-AC6"
+          - "desktop/scripts/stories-smoke.cjs"
+          - "desktop/src/screens.stories.tsx"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+    out_of_scope:
+      - "Cancelling a run (Stop run is drawn disabled with Soon; no cancel route)."
+      - "Re-running with the same file and inputs in one click (the run holds no file grant)."
+      - "Parsing test names or counts from check output."
+    decisions: ["ADR-0072", "ADR-0026"]
+    divergences: []
+    tasks: []
+    note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
   - id: F2.5h
     name: "Local profile name (desktop)"
     kind: derived
@@ -3197,9 +3285,24 @@ features:
         note: "T4"
       - id: F3.9d-AC5
         text: "With the threshold key, a node at or above the level without a downstream Human node fails validation naming node and key; below it, and without the key, a graph validates and runs as on main."
-        status: open
-        evidence: []
-        note: "T2"
+        status: met
+        evidence:
+          - "internal/domain/graph/human_gate_test.go::TestThresholdRequiresDownstreamHuman"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdDiagnosticNamesNodeAndKey"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdRejectsAGraphOutputThatBypassesTheHuman"
+          - "internal/domain/graph/human_gate_test.go::TestGraphWithoutThresholdOrBelowItValidatesAsBefore"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdChecksEveryPathFromTheNode"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdIgnoresGraphInputBindings"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdStaticLevelOfGateKindsAndUnknownTypes"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdAllowsAnOutputWhoseSourceWaitsForTheHuman"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdRefusesAnOutputThatDoesNotWaitForTheHuman"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdChecksEachOutputWhenOnlyOnePathWaits"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdDoesNotCountAGraphInputBindingAsWaiting"
+          - "internal/domain/graph/human_gate_test.go::TestOnlyThresholdDoesNotWarnPolicyNotEvaluated"
+          - "internal/domain/blastradius/static_test.go::TestStaticLevelFollowsTheGraphFacts"
+          - "cmd/agentplane/human_gate_at_test.go::TestGraphBelowHumanGateThresholdValidatesAndRunsAsWithout"
+          - "cmd/agentplane/human_gate_at_test.go::TestGraphAtHumanGateThresholdWithoutHumanIsRefused"
+        note: "T2: policy.human_gate_at (L2|L3) sprawdzany tylko statycznie, kod E_POLICY_HUMAN_GATE_MISSING; brak oceny i blokady w runtime (F5.9). Wyjścia grafu według reguły B (decyzja właściciela 2026-12-20, poprawka ADR-0078): źródło wyjścia musi czekać na węzeł Human zależny od producenta. Polityka zawierająca tylko human_gate_at nie daje W_POLICY_NOT_EVALUATED (interpretacja D1=A z #330, decyzja 2026-12-20)."
       - id: F3.9d-AC6
         text: "A graph without a Human node produces the same events as main apart from event_schema_version."
         status: open
@@ -3214,7 +3317,7 @@ features:
         text: "go test -race passes for every touched package."
         status: open
         evidence: []
-        note: "spełnione dla internal/domain/blastradius (T1); zamykane po T3-T5"
+        note: "spełnione dla internal/domain/blastradius (T1) oraz internal/domain/graph i cmd/agentplane (T2); zamykane po T3-T5"
     out_of_scope:
       - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
       - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
@@ -3224,7 +3327,7 @@ features:
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187, 332]
-    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius, bez podłączenia do runtime; T2-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
+    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius, bez podłączenia do runtime; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
@@ -3284,14 +3387,18 @@ features:
         note: "Main/bridge half covered by desktop/test/repositories.test.ts ([F2.13-AC1]: dialog add, cancel, id-only bridge); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC1]: Add calls addRepository() with no argument, cancel changes nothing, no bridge call takes a path); e2e is slice D."
       - id: F2.13-AC2
         text: "The engine validates through gitstate: plain folder, subfolder, no commit, bare repository and missing Git are refused with typed codes; a symlink resolves to the canonical root; nothing is added on refusal."
-        status: open
+        status: met
         evidence:
           - "internal/api/repositories_test.go::TestRepositoryRegistrationRefusesWithTypedCodesAndHoldsNothing"
           - "internal/api/repositories_test.go::TestRepositoryRegistrationUnreadableFolderIsNotAccessible"
           - "internal/api/repositories_test.go::TestRepositoryRegistrationReportsUnavailableGit"
           - "internal/api/repositories_test.go::TestRepositoryRegistrationResolvesASymlinkToTheCanonicalRoot"
           - "internal/gitstate/workspace_kind_test.go::TestCanonicalWorkspaceClassifiesEveryRefusal"
-        note: "Engine half done in slice A (typed gitstate kinds and POST /repositories/grants); stays open until the desktop and vitest half (slices B/C) lands."
+          - "internal/gitstate/workspace_kind_test.go::TestNotRootRefusalNamesOnlyTheRootFolder"
+          - "internal/api/repositories_test.go::TestRepositoryNotRootRefusalNamesOnlyTheRootFolder"
+          - "desktop/test/repositories.test.ts::F2.13-AC2"
+          - "desktop/test/settings-repositories.test.tsx::F2.13-AC2"
+        note: "Engine half (slice A): typed gitstate kinds and POST /repositories/grants refuse a plain folder, a subfolder, no commit, a bare repository and missing Git with typed codes, resolve a symlink and hold nothing on refusal. Desktop half (slices B/C): main and Settings add nothing on refusal. A not_repository_root refusal carries root_label (the root's base name, never a path; ADR-0063 amendment, PR #352); main passes it on, and the engine message for every typed refusal, only when neither holds a path separator; Settings names the root folder in the remedy and shows the engine message as received (requirement 3; closes the slice D divergence)."
       - id: F2.13-AC3
         text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
         status: open
@@ -3309,8 +3416,12 @@ features:
         note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); inspector half in desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC5]: non-ready entries are listed disabled, not offered as a workspace); Go half is slice A."
       - id: F2.13-AC6
         text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic"
+          - "desktop/test/template-repository.test.tsx::F2.13-AC6"
+          - "desktop/test/no-graph-rules.test.ts::the template repository fill reads only the index"
+        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation leaves only the declared warnings, sets every workspace to the root and changes only the placeholder lines (the # FILL: comment is kept). Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Fill in later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Fill in later and an empty list send no edit and keep the draft byte-identical. The e2e (create with a stubbed repository) stays with slice D's demo.cjs work."
       - id: F2.13-AC7
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: met
@@ -3362,12 +3473,9 @@ features:
       - "A portable workspace reference in the graph format."
       - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
     decisions: ["ADR-0063"]
-    divergences:
-      - text: "Status not_repository_root w Ustawieniach pokazuje tylko słowo statusu i stałą wskazówkę: most nie przekazuje nazwy folderu głównego ani komunikatu silnika, więc wymaganie 3 specyfikacji (nazwa folderu głównego i komunikat silnika „as received”) nie jest spełnione; uzupełnienie w slice D."
-        issue: 188
-        deferred_to: F2.13
+    divergences: []
     tasks: [188, 283]
-    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence."
+    note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence. The root_label field of a not_repository_root refusal is recorded as a second amendment to ADR-0063 (PR #352)."
   - id: F2.14
     name: "Agent nodes in the desktop engine"
     kind: future
@@ -3389,7 +3497,12 @@ features:
         status: open
         evidence:
           - "cmd/agentplane/serve_adapters_test.go::TestServeRunsAnAgentGraphLikeRun"
-        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run; stays open until the New run summary and the badge source (desktop slice) land."
+          - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatAgreesWithTheRegistryPasses"
+          - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatDisagreesWithTheRegistryFails"
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationCoversTheAdapterTable"
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationNamesEachAdaptersOwnProof"
+          - "scripts/roadmapcheck/verification_test.go::TestMissingVerificationSourceFailsWhereTheDesktopExists"
+        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry, names an unknown criterion/feature or the file is missing, and cmd/agentplane tests fail when the ids differ from the adapter table or an adapter names another adapter's proof (the missing-adapter half of requirement 12 is checked by go test inside make check, not by roadmapcheck, which cannot import the table). Stays open until the New run summary renders the badge (desktop slice S5)."
       - id: F2.14-AC3
         text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
         status: open
@@ -3456,7 +3569,7 @@ features:
       - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
     decisions: ["ADR-0060", "ADR-0062"]
     divergences: []
-    tasks: [283, 188]
+    tasks: [283, 188, 333]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"

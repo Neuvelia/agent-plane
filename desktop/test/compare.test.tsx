@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import approveEvents from './fixtures/demo-approve.json'
 import agentEvents from './fixtures/agent-scope-retry.json'
 import { AttemptCompare } from '../src/AttemptCompare'
-import { NodePanel } from '../src/NodePanel'
+import { attemptMarkup, stepMarkup } from './inspectorHarness'
 import { canCompare, compareModel, defaultPair } from '../src/compare'
 import { I18nProvider } from '../src/i18n/context'
 import { nodeView, reduce, reduceAll, settle, type RunView } from '../src/reducer'
+import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
 
 // demo-approve.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve --json`;
@@ -40,14 +41,9 @@ describe('entry point', () => {
     const run = reduceAll(shell)
     expect(canCompare(nodeView(run, 'flaky'))).toBe(true)
     expect(canCompare(nodeView(run, 'fast'))).toBe(false)
-    const panel = (id: string) =>
-      renderToStaticMarkup(
-        <I18nProvider locale="en">
-          <NodePanel run={run} nodeId={id} kind="shell" />
-        </I18nProvider>,
-      )
-    expect(panel('flaky')).toContain('data-testid="tab-compare"')
-    expect(panel('fast')).not.toContain('data-testid="tab-compare"')
+    // In the run inspector Compare is a tab of an attempt chosen on the timeline (F2.5g).
+    expect(attemptMarkup(run, demoGraph, 'flaky', 2)).toContain('data-testid="tab-compare"')
+    expect(stepMarkup(run, demoGraph, 'fast')).not.toContain('data-testid="tab-compare"')
   })
 })
 

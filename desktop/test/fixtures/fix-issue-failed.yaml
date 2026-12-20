@@ -1,0 +1,47 @@
+schema_version: 0
+id: fix-issue
+inputs: {}
+nodes:
+  read-issue:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: ["#142 Range parser drops an open upper bound"]
+    outputs:
+      stdout: {type: string, required: true}
+  implement:
+    type: agent
+    inputs:
+      task: {type: string, required: true}
+    config: {adapter: codex, workspace: "__WORKSPACE__", allowed_paths: ["internal/graph/"]}
+    outputs:
+      summary: {type: string, required: true}
+    loop:
+      max_attempts: 3
+      gate:
+        inputs:
+          candidate: {type: string, required: true}
+        config: {check_id: tests, kind: test_command, input: candidate, command: /bin/sh, args: [tests.sh], cwd: "__WORKSPACE__", side_effects: none}
+      bindings:
+        - {from: candidate.outputs.summary, to: gate.inputs.candidate}
+  review:
+    type: human
+    config:
+      prompt: Review the change before a pull request is opened.
+      context_inputs: [summary]
+    inputs:
+      summary: {type: string, required: true}
+    outputs:
+      decision: {type: string, required: true}
+  open-pr:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: ["pull request opened\n"]
+    inputs:
+      decision: {type: string, required: true}
+edges:
+  - {from: read-issue.outputs.stdout, to: implement.inputs.task}
+  - {from: implement.outputs.summary, to: review.inputs.summary}
+  - {from: review.outputs.decision, to: open-pr.inputs.decision}
+outputs: {}

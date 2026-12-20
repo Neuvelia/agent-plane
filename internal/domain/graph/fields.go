@@ -71,3 +71,38 @@ func RunLimitFields() []fields.Field {
 			Min: fields.IntPtr(timeoutMinSeconds), Max: fields.IntPtr(timeoutMaxSeconds)},
 	}
 }
+
+// permissionFields describes one permissions mapping (F3.9 requirement 1);
+// prefix makes the ids of a node's policy and of the graph defaults distinct.
+func permissionFields(prefix string) []fields.Field {
+	toggle := []string{string(ToggleOn), string(ToggleOff)}
+	return []fields.Field{
+		{ID: prefix + ".paths", Key: policyKeyPaths, Kind: fields.Group, Fields: []fields.Field{
+			{ID: prefix + ".paths.write", Key: policyKeyWrite, Kind: fields.PathList,
+				Item: &fields.Field{ID: prefix + ".paths.write.item", Kind: fields.String, Format: fields.FormatScopePattern}},
+		}},
+		{ID: prefix + ".network", Key: policyKeyNetwork, Kind: fields.Enum, Enum: toggle},
+		{ID: prefix + ".shell", Key: policyKeyShell, Kind: fields.Enum, Enum: toggle},
+		{ID: prefix + ".commands", Key: policyKeyCommands, Kind: fields.List,
+			Item: &fields.Field{ID: prefix + ".commands.item", Kind: fields.String, Format: fields.FormatCommand}},
+	}
+}
+
+// NodePolicyField describes config.policy of Shell and Agent nodes (F3.9a).
+// Both executors list it in their ConfigFields and check its value with
+// ReadNodePolicy, so the graph package owns its grammar. An absent key
+// restricts nothing; nothing enforces a declared key until F3.9a T4-T7.
+func NodePolicyField() fields.Field {
+	return fields.Field{ID: "node.config.policy", Key: policyKey, Kind: fields.Group, Fields: permissionFields("node.config.policy")}
+}
+
+// PolicyFields describes the top-level policy block: its mode (default
+// audit, Open question 6), the defaults every node inherits and the optional
+// F3.9d human_gate_at threshold.
+func PolicyFields() []fields.Field {
+	return []fields.Field{
+		{ID: "policy.mode", Key: policyKeyMode, Kind: fields.Enum, Enum: []string{string(PolicyModeAudit), string(PolicyModeEnforce)}, Default: string(PolicyModeAudit)},
+		{ID: "policy.defaults", Key: policyKeyDefaults, Kind: fields.Group, Fields: permissionFields("policy.defaults")},
+		{ID: "policy.human_gate_at", Key: policyKeyHumanGateAt, Kind: fields.Enum, Enum: humanGateLevels()},
+	}
+}

@@ -31,6 +31,7 @@ type definitionDTO struct {
 	GraphInputBindings []graphInputBindingDTO `yaml:"graph_input_bindings,omitempty"`
 	Outputs            map[string]outputDTO   `yaml:"outputs"`
 	Limits             *limitsDTO             `yaml:"limits,omitempty"`
+	Policy             policyDTO              `yaml:"policy,omitempty"`
 }
 
 type limitsDTO struct {
@@ -107,6 +108,33 @@ func (d secretDTO) toDomain() graph.SecretDefinition {
 
 func secretToDTO(s graph.SecretDefinition) secretDTO {
 	return secretDTO{SecretRef: s.SecretRef, unknown: s.Unknown, notMapping: s.NotMapping}
+}
+
+// policyDTO reads the top-level policy block as an open mapping (F3.9a). Its
+// values are interpreted by graph validation, which reports a bad value by key
+// without quoting it; a block that is not a mapping is a parse error that
+// describes the shape only. A null block is the same as none.
+type policyDTO graph.PolicyConfig
+
+func (p *policyDTO) UnmarshalYAML(node *yaml.Node) error {
+	for node.Kind == yaml.AliasNode && node.Alias != nil {
+		node = node.Alias
+	}
+	if node.Kind == yaml.ScalarNode && node.ShortTag() == "!!null" {
+		return nil
+	}
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: policy must be a mapping with mode, defaults and human_gate_at", node.Line)
+	}
+	var mapping map[string]any
+	if err := node.Decode(&mapping); err != nil {
+		return fmt.Errorf("line %d: policy is not readable; use plain keys mode, defaults and human_gate_at", node.Line)
+	}
+	if mapping == nil {
+		mapping = map[string]any{}
+	}
+	*p = mapping
+	return nil
 }
 
 type inputDTO struct {
@@ -206,6 +234,9 @@ func (d definitionDTO) toDomain() *graph.Definition {
 	if d.Limits != nil {
 		def.Limits = &graph.LimitsDefinition{RunTimeoutSeconds: d.Limits.RunTimeoutSeconds}
 	}
+	if d.Policy != nil {
+		def.Policy = graph.PolicyConfig(d.Policy)
+	}
 	return def
 }
 
@@ -250,6 +281,9 @@ func definitionToDTO(d *graph.Definition) definitionDTO {
 	if d.Limits != nil && d.Limits.RunTimeoutSeconds != nil {
 		dto.Limits = &limitsDTO{RunTimeoutSeconds: d.Limits.RunTimeoutSeconds}
 	}
+	// An empty policy block is the audit default with no restriction, the same
+	// graph as none, so it is not written and does not change the hash.
+	dto.Policy = policyDTO(d.Policy)
 	return dto
 }
 
