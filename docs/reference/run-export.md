@@ -26,7 +26,7 @@ on stderr.
 | --- | --- |
 | 0 | exported (also for an `interrupted` run; a log ending in a torn line exports its readable prefix with `truncated: true` and a warning on stderr) |
 | 1 | the output could not be written (for example a missing directory), or stdout failed |
-| 2 | usage error (no run id first, `--format` missing or not `json`/`csv`, unknown flag); the run is still running or starting; `--output` resolves inside `--store-dir` (compared by directory identity after resolving symlinks, not by path text) |
+| 2 | usage error (no run id first, `--format` missing or not `json`/`csv`, unknown flag); the run is still running or starting; `--output` does not name a file (it ends in a separator, `.` or `..`); `--output` resolves inside `--store-dir` (its directory is resolved as the file system resolves it, symlinks before `..`, and compared by directory identity, not by path text; the file is then written to exactly that resolved path) |
 | 4 | invalid run id, missing run, corrupt log or a log from a newer event schema |
 
 On platforms without advisory file locks a live run reads as interrupted, so the running refusal is best effort

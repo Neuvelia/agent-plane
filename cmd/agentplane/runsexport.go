@@ -40,7 +40,8 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
-	if err := refuseOutputInStore(req); err != nil {
+	output, err := resolveOutput(req)
+	if err != nil {
 		return commandError(runsExportName, "error", "usage", err, nil, false, stdout, stderr, exitUsage)
 	}
 	record, code := readExportableRun(req, stdout, stderr)
@@ -51,13 +52,13 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
-	if req.output == "" {
+	if output == "" {
 		if _, err := stdout.Write(doc); err != nil {
 			return presentationError(err, stderr)
 		}
 		return exitOK
 	}
-	if err := writeFileAtomic(req.output, doc); err != nil {
+	if err := writeFileAtomic(output, doc); err != nil {
 		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
 	return exitOK
@@ -144,34 +145,72 @@ func renderExport(format string, in runexport.Input) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-// refuseOutputInStore compares directory identities, not path strings: the
-// output's directory and each of its parents are checked against the store
-// directory with os.SameFile after symlinks are resolved, so neither "..",
-// a symlink nor a case-insensitive file system can hide the store.
-func refuseOutputInStore(req exportRequest) error {
+// resolveOutput returns the path the export is written to and refuses one
+// inside the store. The output's directory is resolved as the kernel would
+// resolve it: symlinks first, then "..", so "link/../x" is checked in the
+// directory it really names, not in the one a lexical clean suggests. The
+// write then uses exactly the resolved path. Directories are compared by
+// identity (os.SameFile), not by path text, so neither a symlink nor a
+// case-insensitive file system can hide the store.
+func resolveOutput(req exportRequest) (string, error) {
 	if req.output == "" {
-		return nil
+		return "", nil
 	}
-	storeInfo, err := os.Stat(req.storeDir)
+	dir, base, err := splitOutput(req.output)
 	if err != nil {
-		return nil // no store directory: nothing to write into; Read reports it
-	}
-	dir, err := filepath.Abs(filepath.Dir(req.output))
-	if err != nil {
-		return nil // the write reports an unusable path
+		return "", err
 	}
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = resolved
+	} else {
+		dir = filepath.Clean(dir) // a missing directory: the write reports it
 	}
+	target := filepath.Join(dir, base)
+	storeInfo, err := os.Stat(req.storeDir)
+	if err != nil {
+		return target, nil // no store directory: nothing to write into; Read reports it
+	}
+	if insideDirectory(target, storeInfo) {
+		return "", errOutputInStore
+	}
+	return target, nil
+}
+
+// splitOutput splits an --output path into its absolute, uncleaned directory
+// and its last element. Cleaning is left to filepath.EvalSymlinks, which
+// applies ".." after resolving the symlink before it.
+func splitOutput(output string) (string, string, error) {
+	path := output
+	if !filepath.IsAbs(path) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", "", fmt.Errorf("--output %q: %w", output, err)
+		}
+		path = wd + string(filepath.Separator) + path
+	}
+	cut := len(path) - 1
+	for cut >= 0 && !os.IsPathSeparator(path[cut]) {
+		cut--
+	}
+	base := path[cut+1:]
+	if base == "" || base == "." || base == ".." {
+		return "", "", fmt.Errorf("--output %q must name a file", output)
+	}
+	return path[:cut+1], base, nil
+}
+
+// insideDirectory reports whether path or one of its parents is the directory
+// described by dirInfo.
+func insideDirectory(path string, dirInfo os.FileInfo) bool {
 	for {
-		if info, err := os.Stat(dir); err == nil && os.SameFile(info, storeInfo) {
-			return errOutputInStore
+		if info, err := os.Stat(path); err == nil && os.SameFile(info, dirInfo) {
+			return true
 		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return nil
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false
 		}
-		dir = parent
+		path = parent
 	}
 }
 

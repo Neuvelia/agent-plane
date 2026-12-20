@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"flag"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,8 +15,6 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/store"
 )
-
-var updateExportGoldens = flag.Bool("update-export", false, "rewrite cmd/agentplane/testdata/export goldens")
 
 // fixtureRunID is the run id of the hand-written logs in internal/store/testdata.
 const fixtureRunID = "11111111-1111-4111-8111-111111111111"
@@ -177,7 +174,7 @@ func storeLogFixture(t *testing.T, storeDir, name string) string {
 func checkExportGolden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", "export", name)
-	if *updateExportGoldens {
+	if *updateGolden {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -187,7 +184,7 @@ func checkExportGolden(t *testing.T, name, got string) {
 	}
 	want, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%v (run go test ./cmd/agentplane -run Export -update-export)", err)
+		t.Fatalf("%v (run go test ./cmd/agentplane -run Golden -update)", err)
 	}
 	if string(want) != got {
 		t.Fatalf("%s differs from the export:\n%s", path, got)
@@ -338,13 +335,15 @@ func TestRunsExportUsageErrorsExitTwo(t *testing.T) {
 	storeDir := t.TempDir()
 	storeLogFixture(t, storeDir, "v1.jsonl")
 	cases := map[string][]string{
-		"no run id":       {"--format", "json"},
-		"missing format":  {fixtureRunID},
-		"unknown format":  {fixtureRunID, "--format", "xml"},
-		"empty format":    {fixtureRunID, "--format", ""},
-		"unknown flag":    {fixtureRunID, "--format", "json", "--json"},
-		"extra argument":  {fixtureRunID, "--format", "json", "extra"},
-		"flag before run": {"--format", "csv", fixtureRunID},
+		"no run id":         {"--format", "json"},
+		"missing format":    {fixtureRunID},
+		"unknown format":    {fixtureRunID, "--format", "xml"},
+		"empty format":      {fixtureRunID, "--format", ""},
+		"unknown flag":      {fixtureRunID, "--format", "json", "--json"},
+		"extra argument":    {fixtureRunID, "--format", "json", "extra"},
+		"flag before run":   {"--format", "csv", fixtureRunID},
+		"output not a file": {fixtureRunID, "--format", "json", "--output", t.TempDir() + string(filepath.Separator)},
+		"output dot-dot":    {fixtureRunID, "--format", "json", "--output", ".."},
 	}
 	for name, args := range cases {
 		args = append(append([]string{"runs", "export"}, args...), "--store-dir", storeDir)
@@ -409,6 +408,14 @@ func TestRunsExportRefusesAnOutputInsideTheStore(t *testing.T) {
 		"relative path":      relative,
 		"missing store path": filepath.Join(storeDir, "new", "export.json"),
 	}
+	if link, ok := symlinkTo(t, runDir); ok {
+		targets["symlinked directory"] = filepath.Join(link, "export.json")
+		// The kernel resolves "link/.." to the store root; a lexical clean would
+		// check the link's parent instead.
+		// filepath.Join would clean the ".." away, so the path is built by hand.
+		sep := string(filepath.Separator)
+		targets["symlink then parent"] = link + sep + ".." + sep + "export.json"
+	}
 	before := runDirectoryState(t, storeDir)
 	for name, output := range targets {
 		code, out, errout := cli(t, "runs", "export", fixtureRunID, "--format", "json", "--output", output, "--store-dir", storeDir)
@@ -418,6 +425,42 @@ func TestRunsExportRefusesAnOutputInsideTheStore(t *testing.T) {
 	}
 	if after := runDirectoryState(t, storeDir); after != before {
 		t.Fatalf("the store changed:\n%s\n%s", before, after)
+	}
+}
+
+// symlinkTo creates a symlink to target in a fresh directory outside the store,
+// or reports false where symlinks cannot be created (Windows without the
+// privilege).
+func symlinkTo(t *testing.T, target string) (string, bool) {
+	t.Helper()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(target, link); err != nil {
+		if runtime.GOOS == "windows" {
+			return "", false
+		}
+		t.Fatal(err)
+	}
+	return link, true
+}
+
+func TestRunsExportToADirectoryOutputExitsOneAndLeavesNothing(t *testing.T) {
+	storeDir := t.TempDir()
+	storeLogFixture(t, storeDir, "v1.jsonl")
+	outDir := t.TempDir()
+	output := filepath.Join(outDir, "taken")
+	if err := os.Mkdir(output, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errout := cli(t, "runs", "export", fixtureRunID, "--format", "json", "--output", output, "--store-dir", storeDir)
+	if code != exitInternal || out != "" || !strings.Contains(errout, "write export") {
+		t.Fatalf("code=%d stdout=%q stderr=%s", code, out, errout)
+	}
+	entries, err := os.ReadDir(outDir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("only the existing directory may remain: %v %v", entries, err)
+	}
+	if inner, err := os.ReadDir(output); err != nil || len(inner) != 0 {
+		t.Fatalf("nothing may be written into the directory: %v %v", inner, err)
 	}
 }
 
