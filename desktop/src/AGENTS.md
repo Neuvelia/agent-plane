@@ -11,12 +11,13 @@ spec before changing a screen, API wrapper or event view. The sibling
 | --- | --- |
 | Bridge types and thin API calls | `types.ts`, `api.ts`; editor calls in `editor/api.ts` |
 | Event-derived node/run/approval detail | `reducer.ts` |
-| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` |
-| Node detail (F2.7): facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
+| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` (evidence list) |
+| Node detail (F2.7), shown in the run inspector's step and attempt detail: facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
 | Node detail Data tab (F2.7 D): declared ports joined with bindings and recorded values; states shared with the edge inspector (`sourceValueView`) | `nodeData.ts` (pure model), `nodeDataView.tsx` |
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
-| Runs, inspector and approvals screens | `views.tsx`, `GraphMap.tsx`, `NodePanel.tsx` |
+| Runs list and approvals screens | `views.tsx`, `approvalBox.tsx` (approval box and upstream context, shared with the run inspector) |
+| Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
 | New run with preflight (F2.5e): view, state, pure preflight model | `NewRun.tsx`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
@@ -89,6 +90,7 @@ as implemented merely because the full spec describes it.
 
 ## Choose regression tests
 
+- Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/agentplane/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
 - Event reduction, replay and stream loss: `desktop/test/reducer.test.ts`;
   schema-10 `value_recorded` streams leave run views unchanged:
   `desktop/test/schema10.test.ts`.

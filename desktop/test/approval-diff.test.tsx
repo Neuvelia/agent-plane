@@ -1,14 +1,13 @@
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import diffEvents from './fixtures/agent-diff-approval.json'
 import approveEvents from './fixtures/demo-approve.json'
 import { MAX_CONTEXT_FILES, approvalContext } from '../src/approvalContext'
 import { lineKind } from '../src/diffView'
-import { NodePanel } from '../src/NodePanel'
-import { I18nProvider } from '../src/i18n/context'
+import { stepMarkup } from './inspectorHarness'
 import { en } from '../src/i18n/en'
 import { pl } from '../src/i18n/pl'
 import { MAX_DIFF_FILES, nodeView, reduceAll } from '../src/reducer'
+import { agentDiffGraph, demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
 
 // agent-diff-approval.json is engine output (internal/runtime/desktop_diff_fixture_test.go):
@@ -27,12 +26,9 @@ function diffEvent(attemptId: string, sequence: number, payload: Record<string, 
   return { ...summaryOf(attemptId), sequence, payload }
 }
 
+// The inspector's detail of the waiting human node; its upstream comes from the graph summary.
 function panel(events: ApEvent[], locale: 'en' | 'pl' = 'en') {
-  return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
-      <NodePanel run={reduceAll(events)} nodeId="approve" kind="human" upstream={['work']} />
-    </I18nProvider>,
-  )
+  return stepMarkup(reduceAll(events), agentDiffGraph, 'approve', locale)
 }
 
 describe('attempt diff in the reducer', () => {
@@ -123,11 +119,8 @@ describe('attempt diff in the approval panel', () => {
 
   it('[F2.10-AC3] says "not recorded" instead of showing an empty diff', () => {
     for (const locale of ['en', 'pl'] as const) {
-      const html = renderToStaticMarkup(
-        <I18nProvider locale={locale}>
-          <NodePanel run={reduceAll(olderWaiting)} nodeId="approve" kind="human" upstream={['flaky']} />
-        </I18nProvider>,
-      )
+      const flakyOnly = { nodes: demoGraph.nodes, edges: [{ from: 'flaky', to: 'approve' }] }
+      const html = stepMarkup(reduceAll(olderWaiting), flakyOnly, 'approve', locale)
       expect(html).toContain((locale === 'en' ? en : pl)['approval.context.noDiff'])
       expect(html).not.toContain('data-testid="diff-files"')
     }
