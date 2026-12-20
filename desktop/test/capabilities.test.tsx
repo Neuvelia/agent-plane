@@ -151,6 +151,20 @@ describe('capability panel states', () => {
     for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'shell', 'docker']) expect(out).toContain(`data-testid="cap-${id}"`)
     expect(out).toContain('Not configured')
   })
+  it('agent CLI and unconfigured adapter rows point to Settings, Agents in both languages', () => {
+    const report = recorded as CapabilityReport
+    const tools = [...report.tools, { id: 'grok', kind: 'agent_cli', status: 'detected_no_adapter', version: '', reason: '' }]
+    const view: CapabilityView = { state: 'loaded', report: { ...report, tools }, refreshing: false }
+    const en = html(view)
+    expect(en).toContain('Found on PATH, but no program is chosen for it, so the engine cannot run it yet. Choose it in Settings, Agents; the engine restarts with it.')
+    expect(en).toContain('Not found on the engine&#x27;s PATH, and no program is chosen for it. Install it, then choose it in Settings, Agents; the engine restarts with it.')
+    expect(en).toContain('No Codex program is chosen. Choose it in Settings, Agents; the engine restarts with it.')
+    expect(en).toContain('Still works: everything except this agent&#x27;s nodes in the desktop.')
+    const pl = html(view, 'pl')
+    expect(pl).toContain('Znaleziono w PATH, ale nie wybrano dla niego programu, więc silnik jeszcze go nie uruchomi. Wybierz go w Ustawieniach, w sekcji Agenci; silnik uruchomi się ponownie z nim.')
+    expect(pl).toContain('Nie znaleziono w PATH silnika i nie wybrano dla niego programu. Zainstaluj go, a potem wybierz w Ustawieniach, w sekcji Agenci; silnik uruchomi się ponownie z nim.')
+    expect(pl).toContain('Nadal działa: wszystko poza węzłami tego agenta w aplikacji.')
+  })
   it('loading and re-checking mark the list busy; re-checking keeps the previous rows', () => {
     expect(html({ state: 'loading' })).toContain('aria-busy="true"')
     const out = html({ state: 'loaded', report: recorded as CapabilityReport, refreshing: true }, 'pl')
