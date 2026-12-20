@@ -116,6 +116,9 @@ func (s *Server) registerRepository(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// codeNotRepositoryRoot is the refusal code that also carries root_label.
+const codeNotRepositoryRoot = "not_repository_root"
+
 var errTooManyRepositories = errors.New("too many repositories")
 
 // hold records the canonical root and returns its grant, reusing the grant of
@@ -193,7 +196,7 @@ func writeRepositoryRefusal(w http.ResponseWriter, err error) {
 	var b errorBody
 	b.Error.Code, b.Error.Message = repositoryRefusal(err)
 	var namer workspaceRootNamer
-	if b.Error.Code == "not_repository_root" && errors.As(err, &namer) && plainName(namer.WorkspaceRootName()) {
+	if b.Error.Code == codeNotRepositoryRoot && errors.As(err, &namer) && plainName(namer.WorkspaceRootName()) {
 		b.RootLabel = namer.WorkspaceRootName()
 	}
 	writeJSON(w, http.StatusUnprocessableEntity, b)
@@ -220,8 +223,8 @@ func repositoryRefusal(err error) (code, message string) {
 		return "not_accessible", "the folder cannot be read"
 	case "not_git_repository":
 		return "not_git_repository", "the folder is not a Git working tree"
-	case "not_repository_root":
-		return "not_repository_root", "the folder is not the root of its Git working tree"
+	case codeNotRepositoryRoot:
+		return codeNotRepositoryRoot, "the folder is not the root of its Git working tree"
 	case "no_commit":
 		return "no_commit", "the repository has no commit yet"
 	}
