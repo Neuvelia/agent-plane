@@ -129,7 +129,7 @@ func TestRequestBodiesAreStrict(t *testing.T) {
 
 func TestStartErrorsMapToStatusAndDiagnostics(t *testing.T) {
 	diag := []graph.Diagnostic{{Severity: graph.SeverityError, Code: "E_X", Message: "bad"}}
-	_, ts := newServer(t, func(context.Context, string, []string, func(events.Event) error, runtime.DecisionProvider) error {
+	_, ts := newServer(t, func(context.Context, StartRequest, func(events.Event) error, runtime.DecisionProvider) error {
 		return &StartError{Status: http.StatusUnprocessableEntity, Message: "graph is invalid", Diagnostics: diag}
 	})
 	resp, body := do(t, ts, "POST", "/runs", `{"graph_path":"/x"}`, true)
@@ -191,7 +191,7 @@ func TestStoredRecordedValuesReplayThroughTheEventsRoute(t *testing.T) {
 func TestStreamReplaysThenFollowsWithoutGapsOrDuplicates(t *testing.T) {
 	release := make(chan struct{})
 	midway := make(chan struct{})
-	_, ts := newServer(t, func(ctx context.Context, _ string, _ []string, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	_, ts := newServer(t, func(ctx context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		persist(fakeEvent(2, events.NodeReady, events.NodeReadyPayload{}))
 		close(midway)
@@ -400,7 +400,7 @@ func TestDecisionForAnotherRunNeverRevealsAnEarlierDecision(t *testing.T) {
 // A run that cannot be stored is stopped and flagged; a stream must end with an
 // error event, never with a normal end (the UI shows "connection lost").
 func TestUnstorableRunEndsStreamWithErrorAndIsFlagged(t *testing.T) {
-	s, ts := newServer(t, func(_ context.Context, _ string, _ []string, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	s, ts := newServer(t, func(_ context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		return &StorageError{Err: errors.New("disk full")}
 	})
@@ -449,7 +449,7 @@ func TestListShowsCorruptRunsInsteadOfDroppingThem(t *testing.T) {
 // Only a storage failure may claim "could not be stored"; any other error after
 // a run began is not mislabelled.
 func TestNonStorageFailureAfterStartIsNotFlaggedAsUnstored(t *testing.T) {
-	s, ts := newServer(t, func(_ context.Context, _ string, _ []string, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	s, ts := newServer(t, func(_ context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		persist(fakeEvent(2, events.RunFinished, events.RunFinishedPayload{Status: "failed"}))
 		return errors.New("something else broke")
@@ -466,7 +466,7 @@ func TestNonStorageFailureAfterStartIsNotFlaggedAsUnstored(t *testing.T) {
 
 func TestNoNewRunIsAdmittedOnceShutdownBegan(t *testing.T) {
 	started := false
-	s, ts := newServer(t, func(context.Context, string, []string, func(events.Event) error, runtime.DecisionProvider) error {
+	s, ts := newServer(t, func(context.Context, StartRequest, func(events.Event) error, runtime.DecisionProvider) error {
 		started = true
 		return nil
 	})

@@ -99,6 +99,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	}()
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
+		MaxConcurrency:     *concurrency,
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
@@ -181,8 +182,18 @@ type serveRunOptions struct {
 	registered registeredRoots
 }
 
+// runConcurrency is the bound one served run uses: the lower per-run value
+// POST /runs checked against --max-concurrency, or the flag itself (ADR-0064).
+func (config serveRunOptions) runConcurrency(request api.StartRequest) int {
+	if request.MaxConcurrency > 0 {
+		return request.MaxConcurrency
+	}
+	return config.concurrency
+}
+
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
-	return func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
+	return func(ctx context.Context, request api.StartRequest, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
+		graphPath, inputs := request.GraphPath, request.Inputs
 		def, graphBytes, err := readDefinitionBytes(graphPath)
 		if err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
@@ -228,7 +239,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			}
 			return persist(e)
 		}
-		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
+		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		if err := config.isolation.configure(def, &opts); err != nil {
