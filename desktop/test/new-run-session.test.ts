@@ -4,7 +4,7 @@ import fixIssueOpen from './fixtures/graph-open-fix-issue.json'
 import fixIssueValidate from './fixtures/graph-validate-fix-issue.json'
 import type { ApiFailure } from '../src/api'
 import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
-import type { Definition } from '../src/editor/types'
+import type { Definition, OpenResponse } from '../src/editor/types'
 import { preflightChecks, workspaceCountChecks } from '../src/newRunModel'
 import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
 import { attachSession } from '../src/useNewRun'
@@ -360,6 +360,47 @@ describe('[F2.13-AC11] New run session: Run waits for a pending repository pick'
     held.resolve({ ok: false, code: 'x', message: 'refused' })
     await saving
     expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'failed', message: 'refused' } })
+  })
+
+  it('after a conflict the save ends at once, and a Save before the file was read again sends nothing; then it uses the fresh hash', async () => {
+    const { bridge, session } = await ready()
+    const reread = deferred<{ text: string; hash: string; definition: Definition }>()
+    const saves: string[] = []
+    bridge.edit = async (_grant, text) => ({ ok: true, doc: { ...(fixIssueOpen as unknown as OpenResponse), text, hash: 'edited' } })
+    bridge.save = async (_grant, baseHash) => {
+      saves.push(baseHash)
+      return baseHash === 'h1' ? { kind: 'saved', hash: 'h2' } : { kind: 'conflict', currentHash: 'h1' }
+    }
+    bridge.document = () => reread.promise
+    session.pickRepository('fix', '/srv/beta')
+    await session.savePending()
+    // The re-read has not answered: the conflict is shown, nothing is under way, and the stale hash is not sent again.
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'conflict' }, pending: { fix: '/srv/beta' } })
+    await session.savePending()
+    expect(saves).toEqual(['h0'])
+    reread.resolve({ text: 'y', hash: 'h1', definition: fixIssue })
+    await flush()
+    await session.savePending()
+    expect(saves).toEqual(['h0', 'h1'])
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: null, pending: {} })
+  })
+
+  it('after a conflict a failed re-read ends with the conflict shown, not a save under way, and sends no stale hash', async () => {
+    const { bridge, session } = await ready()
+    const saves: string[] = []
+    bridge.edit = async (_grant, text) => ({ ok: true, doc: { ...(fixIssueOpen as unknown as OpenResponse), text, hash: 'edited' } })
+    bridge.save = async (_grant, baseHash) => {
+      saves.push(baseHash)
+      return { kind: 'conflict', currentHash: 'h1' }
+    }
+    bridge.document = () => Promise.reject(new Error('unreachable'))
+    session.pickRepository('fix', '/srv/beta')
+    await session.savePending()
+    await flush()
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'conflict' } })
+    session.pickRepository('fix', '/srv/beta')
+    await session.savePending()
+    expect(saves).toEqual(['h0'])
   })
 
   it('a pick equal to the file\'s workspace is dropped when the file is read again, so Run is not stuck', async () => {

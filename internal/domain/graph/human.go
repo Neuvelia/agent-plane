@@ -13,6 +13,9 @@ const (
 	humanContextLimit = 8
 )
 
+// nodeTypeHuman is the Human node type (ADR-0017).
+const nodeTypeHuman = "human"
+
 // Values of human config.on_reject (ADR-0043). The default, absent or "fail",
 // is the ADR-0017 behavior: a rejection fails the node and the run.
 const (
@@ -26,7 +29,7 @@ const (
 func (v *definitionValidator) validateHumanNodes() {
 	for _, id := range v.sortedNodes() {
 		n := v.definition.Nodes[id]
-		if n.Type != "human" {
+		if n.Type != nodeTypeHuman {
 			continue
 		}
 		loc := DiagnosticLocation{NodeID: id, Path: "nodes." + id}
@@ -45,6 +48,9 @@ func (v *definitionValidator) validateHumanNodes() {
 		// order would reorder them between runs.
 		for _, key := range sortedKeys(n.Config) {
 			value := n.Config[key]
+			if key == policyKey {
+				continue // E_POLICY_NODE_TYPE reports it (validatePolicy)
+			}
 			if !allowed[key] {
 				fail(fmt.Sprintf("unsupported human config key %s", quotedKey(key)), "use only prompt, context_inputs and on_reject")
 				continue

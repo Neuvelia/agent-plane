@@ -7,9 +7,12 @@ const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
-const { createRecordingSettings, serveFlags } = require('./recording.cjs')
+const { createRecordingSettings } = require('./recording.cjs')
+const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
-const { codexBinFlags } = require('./capabilities.cjs')
+const { readCatalogue } = require('./agents.cjs')
+const { createAgentSettings } = require('./agentSettings.cjs')
+const { activeRuns, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
 const { resolveSidecar } = require('./sidecar.cjs')
 
 // The sidecar is the Go engine. The renderer is only a client of its API.
@@ -25,19 +28,20 @@ const streams = new Map() // subId -> { controller, sender }
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
-let session = { recording: false, diffs: false, missing: [] }
+let session = { recording: false, diffs: false, shellLogs: false, missing: [] }
+// Agent adapters (F2.14, ADR-0060, ADR-0062): agents.json holds the chosen
+// binaries and extra names; values stay in this process and the sidecar.
+const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'agents.json'), {
+  env: process.env,
+  pickBinary: () => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, { title: 'Choose the agent CLI', properties: ['openFile'] }),
+})
 
-function startSidecar() {
+// One sidecar process for a plan: its flags and explicit environment. Rejects
+// with `exitCode` when serve exits before its announcement line.
+function startSidecar(plan) {
   return new Promise((resolve, reject) => {
-    if (sidecarBinary.error) {
-      reject(new Error(sidecarBinary.error))
-      return
-    }
-    const flags = serveFlags(recordingSettings.load(), process.env)
-    session = { recording: flags.recording, diffs: flags.diffs, missing: flags.missing }
-    // --codex-bin only for an absolute AGENTPLANE_CODEX_BIN, used by capability
-    // detection alone (F2.11); the value is never logged.
-    const child = spawn(binary, ['serve', '--store-dir', storeDir, ...flags.args, ...codexBinFlags(process.env)], { stdio: ['pipe', 'pipe', 'pipe'] })
+    // Argument values (binary paths) and the environment are never logged.
+    const child = spawn(binary, ['serve', '--store-dir', storeDir, ...plan.args], { stdio: ['pipe', 'pipe', 'pipe'], env: plan.env })
     sidecar = child
     let buffer = ''
     let settled = false
@@ -49,9 +53,11 @@ function startSidecar() {
     }
     child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. Run "make build" first.`)))
     child.on('exit', (code) => {
-      api = null
-      repositories.forgetGrants() // nothing is ready once the engine is gone
-      fail(new Error(`agentplane serve exited with code ${code}`))
+      if (sidecar === child) {
+        api = null
+        repositories.forgetGrants() // nothing is ready once the engine is gone
+      }
+      fail(Object.assign(new Error(`agentplane serve exited with code ${code}`), { exitCode: code }))
     })
     child.stderr.on('data', () => {}) // never forwarded: it may contain graph output
     child.stdout.on('data', (chunk) => {
@@ -69,6 +75,46 @@ function startSidecar() {
     })
   })
 }
+
+// Reads the adapter table from the sidecar binary, then starts serve with the
+// agent configuration; a configuration serve refuses (exit 2) is dropped row by
+// row and marked invalid (F2.14 Failure behavior).
+async function launch() {
+  if (sidecarBinary.error) throw new Error(sidecarBinary.error)
+  const catalogue = await readCatalogue(binary)
+  agentSettings.setCatalogue(catalogue)
+  const recording = recordingSettings.load()
+  const config = agentSettings.config()
+  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude })
+  const { plan, invalid } = await startWithFallback(planFor, startSidecar)
+  session = plan.recording
+  agentSettings.started(invalid, config)
+}
+
+// Closing stdin makes serve cancel its runs and exit; the forced kill is the bounded fallback.
+function stopSidecar() {
+  const child = sidecar
+  for (const s of streams.values()) s.controller.abort()
+  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
+  return new Promise((resolve) => {
+    child.once('exit', () => resolve())
+    child.stdin?.end()
+    setTimeout(() => child.kill(), 1500).unref()
+  })
+}
+
+async function restartSidecar() {
+  await stopSidecar()
+  ready = launch()
+  await ready
+  await repositories.registerAll()
+}
+
+// The restart gate: a restart and a run start never interleave (F2.14 requirement 3).
+const restartGate = createRestartGate({
+  activeRuns: () => activeRuns(request, () => api !== null),
+  restart: restartSidecar,
+})
 
 async function request(method, requestPath, body) {
   await ready
@@ -134,6 +180,8 @@ ipcMain.handle('ap:request', (_e, method, requestPath, body) => {
   if (!isBodyAllowed(method, requestPath, body)) {
     return { status: 400, body: { error: { code: 'bad_request', message: 'body not allowed' } } }
   }
+  // A run start goes through the restart gate so a restart cannot cancel it (ADR-0060 decision 6).
+  if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(() => request(method, requestPath, body))
   return request(method, requestPath, body)
 })
 
@@ -165,12 +213,39 @@ ipcMain.handle('ap:removeRepository', (_e, id) => repositories.remove(id))
 ipcMain.handle('ap:recheckRepositories', () => repositories.recheck())
 // The renderer reads and changes only the preference; it learns whether this
 // session records and which configured names are unset, never their values.
-const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, missing: [...session.missing] })
+const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, shellLogsActive: session.shellLogs, missing: [...session.missing] })
 ipcMain.handle('ap:recordingSettings', () => recordingView(recordingSettings.load()))
 ipcMain.handle('ap:setRecordingSettings', (_e, input) => {
   const result = recordingSettings.save(input)
   return result.ok ? { ok: true, settings: recordingView(result.settings) } : result
 })
+// A stored artifact (F3.5, ADR-0074): the renderer names a run and an artifact
+// id only; main validates both, sends its own Range and returns at most 1 MiB as text.
+const artifacts = createArtifactReader({
+  endpoint: async () => {
+    await ready
+    return api
+  },
+  fetch: (url, init) => fetch(url, init),
+})
+ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runId, artifactId))
+// Settings, Agents (F2.14): ids, names and booleans cross the bridge; a binary
+// path only enters from the native dialog and no environment value leaves main.
+// A saved change restarts the sidecar at once when no run is active, else it
+// applies after restart (ADR-0060 decision 6).
+async function applyAgentChange(result) {
+  if (!result.ok) return result
+  const restart = await restartGate.requestRestart()
+  if (!restart.ok) agentSettings.markPending()
+  const applied = restart.ok ? 'restarted' : restart.reason === 'failed' ? 'failed' : 'pending'
+  return { ok: true, applied, settings: agentSettings.view() }
+}
+ipcMain.handle('ap:agentSettings', () => agentSettings.view())
+ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await agentSettings.chooseBinary(id)))
+ipcMain.handle('ap:clearAgentBinary', (_e, id) => applyAgentChange(agentSettings.clearBinary(id)))
+ipcMain.handle('ap:setAgentModel', (_e, id, model) => applyAgentChange(agentSettings.setModel(id, model)))
+ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agentSettings.setExtraNames(id, names)))
+ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
 
@@ -211,7 +286,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  ready = startSidecar()
+  ready = launch()
   // The sidecar's repository grants die with its process: register the stored list again.
   ready.then(() => repositories.registerAll(), () => {})
   ready.catch((err) => {

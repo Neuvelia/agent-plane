@@ -169,6 +169,15 @@ outside the palette (G I only when no text field has focus). Spec:
   variable keeps recording off for that session. The renderer reaches it only
   through `recordingSettings`/`setRecordingSettings` and never sees environment
   values.
+- **Keeping full Shell logs is opt-in (F3.5, ADR-0074).** Settings -> Recording
+  has a "Keep full Shell logs" switch, off by default, kept in the same file;
+  main adds `--keep-shell-logs` under the same rule (only when no listed variable
+  is unset) and the change applies at the next app start. The run inspector's
+  Log tab of a Shell step lists the stored logs from `artifacts[]` of
+  `GET /runs/{id}` with their state (`available`, `missing`, `corrupt`) and opens
+  one through `readArtifact(runId, artifactId)`: main validates both ids, sends
+  its own `Range` for the first MiB and returns at most 1 MiB as text
+  (`electron/artifacts.cjs`); the content route is not on the generic allowlist.
 - **Welcome and capability list (F2.11, ADR-0025).** On first launch (no
   `agentplane.welcome.v1` in renderer `localStorage`) the app opens "Welcome and
   setup", also reachable from the sidebar. It lists the engine (with the engine
@@ -176,11 +185,26 @@ outside the palette (G I only when no text field has focus). Spec:
   the agent CLIs without an adapter (Claude Code, Cursor Agent, Gemini CLI), as
   reported by `GET /capabilities`; "Check again" calls `POST /capabilities/check`.
   The CLIs are only looked up on the engine's `PATH`, never run. Main passes
-  `--codex-bin` only when `AGENTPLANE_CODEX_BIN` is an absolute path
-  (`electron/capabilities.cjs`). The screen is a four-step setup (ADR-0048):
+  `--codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` only when `agents.json`
+  has no Codex path (deprecated fallback, F2.14 requirement 5;
+  `electron/capabilities.cjs`, `electron/agentSettings.cjs`). The screen is a four-step setup (ADR-0048):
   Welcome, Check this computer (the list above), Agent nodes (the CLI command)
   and First graph, whose primary action creates the picked template directly;
   "Skip setup" is always in its header.
+- **Agent adapters (F2.14 main slice, ADR-0060, ADR-0062).** Before each
+  sidecar start main runs `agentplane adapters --json` (empty environment, 10 s,
+  64 KiB) and reads `agents.json` from user data (`electron/agents.cjs`). For each
+  adapter with a chosen binary it passes `serve --<id>-bin PATH` (plus
+  `--opencode-model`), starts the sidecar with an explicit environment that lacks
+  every provider-catalogue name except those a configured adapter needs, and
+  passes `--redact-env` for each set agent environment name
+  (`electron/agentSidecar.cjs`). When the table read fails, the sidecar starts
+  with no adapter and main still removes every name of
+  `electron/knownProviderEnv.json`, a copy of the catalogue's names that a Go
+  test pins to the engine's table. The bridge methods `agentSettings`,
+  `chooseAgentBinary`, `clearAgentBinary`, `setAgentModel`, `setAgentExtraNames`
+  and `restartEngine` carry ids, names and set/not-set flags only. The Settings,
+  Agents screen is not built yet.
 - **Local only.** The sidecar binds `127.0.0.1`, requires a bearer token and
   exits when the app closes its stdin.
 

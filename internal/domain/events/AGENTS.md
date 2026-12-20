@@ -21,6 +21,7 @@ the CLI, local run store, loopback API and desktop client.
 | Workspace isolation facts, closed reason vocabulary, path bounding | `workspace.go` |
 | Opt-in attempt diff facts (schema 12), bounds and closed vocabularies | `diff.go` |
 | Artifact metadata fact `artifact_recorded` (schema 18, ADR-0074), closed type vocabulary | `artifact.go` |
+| `run_started.max_concurrency` (schema 19, ADR-0064) | `concurrency.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts
@@ -31,7 +32,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 18 (`SchemaArtifactRecorded`). JSON readers accept schemas 1 through 18
+- New events use `SchemaVersion` 19 (`SchemaRunMaxConcurrency`). JSON readers accept schemas 1 through 19
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct

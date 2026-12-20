@@ -62,7 +62,7 @@ describe('setup Create button', () => {
     click('setup-template-blank')
     click('welcome-template')
     expect(onCreate).toHaveBeenCalledTimes(1)
-    expect(onCreate).toHaveBeenCalledWith(undefined)
+    expect(onCreate).toHaveBeenCalledWith(undefined, [])
   })
 
   it('does nothing while the picked template has no usable draft', async () => {

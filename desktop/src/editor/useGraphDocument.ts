@@ -23,8 +23,11 @@ export interface GraphDocument {
   recent: RecentGraph[]
   leave: Leave | null
   open: () => void
-  /** New graph through the native save dialog; `draft` builds the text from the chosen file name (a template, F2.12), default blank. */
-  create: (draft?: (label: string) => string | null) => void
+  /**
+   * New graph through the native save dialog; `draft` builds the text from the chosen file name (a template, F2.12),
+   * default blank. `fill` edits the new draft once, before any save (F2.13 requirement 11: a chosen repository).
+   */
+  create: (draft?: (label: string) => string | null, fill?: Op[]) => void
   openRecent: (id: string) => void
   close: () => void
   type: (text: string) => void
@@ -70,10 +73,23 @@ export function useGraphDocument(): GraphDocument {
 
   const closeGrant = (grant: string) => void window.agentplane.closeGraph(grant).catch(() => undefined)
 
+  // F2.13: the edits that fill a new template draft, applied as one edit of the
+  // text just created. A refusal keeps the F2.12 draft and is reported; text the
+  // person typed meanwhile wins, as for any operation.
+  const fillNew = useCallback(async (grant: string, text: string, fill: Op[]) => {
+    if (fill.length === 0) return
+    const r = await editDocument(grant, text, fill)
+    if (!r.ok) {
+      setError({ kind: 'edit', message: r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message })
+      return
+    }
+    setDoc((d) => (d && d.grant === grant && d.draft === text ? edited(d, r.doc) : d))
+  }, [])
+
   // Replace the open document with a freshly chosen one; the old grant is revoked
   // only once the new one is in place.
   const adopt = useCallback(
-    async (result: GraphGrantResult, kind: 'open' | 'new', draft: (label: string) => string | null = newGraphText) => {
+    async (result: GraphGrantResult, kind: 'open' | 'new', draft: (label: string) => string | null = newGraphText, fill: Op[] = []) => {
       if ('canceled' in result) return
       if (!result.ok) {
         setError({ kind: 'open', message: result.message })
@@ -88,6 +104,7 @@ export function useGraphDocument(): GraphDocument {
           return
         }
         setDoc(fromNew(result.grant, result.label, text))
+        void fillNew(result.grant, text, fill)
       } else {
         setBusy('opening')
         const opened = await openDocument(result.grant)
@@ -103,7 +120,7 @@ export function useGraphDocument(): GraphDocument {
       if (previous) closeGrant(previous.grant)
       refreshRecent()
     },
-    [refreshRecent],
+    [refreshRecent, fillNew],
   )
 
   // Anything that would drop unsaved text asks first.
@@ -114,7 +131,7 @@ export function useGraphDocument(): GraphDocument {
   }, [])
 
   const open = useCallback(() => guarded(async () => adopt(await window.agentplane.openGraph(), 'open')), [adopt, guarded])
-  const create = useCallback((draft?: (label: string) => string | null) => guarded(async () => adopt(await window.agentplane.newGraph(), 'new', draft)), [adopt, guarded])
+  const create = useCallback((draft?: (label: string) => string | null, fill?: Op[]) => guarded(async () => adopt(await window.agentplane.newGraph(), 'new', draft, fill)), [adopt, guarded])
   const openRecent = useCallback((id: string) => guarded(async () => adopt(await window.agentplane.openRecentGraph(id), 'open')), [adopt, guarded])
   const close = useCallback(
     () =>

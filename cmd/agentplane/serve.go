@@ -40,6 +40,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes per run")
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
+	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store")
 	var redactEnv inputFlags
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
@@ -74,6 +75,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return usageError("serve", err, false, stdout, stderr)
 	}
 	announceRecordDiffs(*recordDiffs, stderr)
+	announceKeepShellLogs(*keepShellLogs, stderr)
 	runStore := store.Store{Dir: *dir}
 	if err := runStore.Check(); err != nil {
 		return commandError("serve", "error", "internal", err, nil, false, stdout, stderr, exitInternal)
@@ -99,6 +101,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	}()
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
+		MaxConcurrency:     *concurrency,
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
@@ -108,7 +111,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		WorkspaceCount:     countWorkspace,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories})
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -170,7 +173,10 @@ type serveRunOptions struct {
 	redactions   []string
 	recordValues bool
 	recordDiffs  bool
-	isolation    isolationFlags
+	// keepShellLogs receives the warnings of lost Shell logs; nil means
+	// --keep-shell-logs is off (F3.5, ADR-0074).
+	keepShellLogs io.Writer
+	isolation     isolationFlags
 	// agents is the adapter set serve was started with (ADR-0060): it runs the
 	// Agent nodes and supplies the Agent remedies.
 	agents serveAdapters
@@ -181,8 +187,18 @@ type serveRunOptions struct {
 	registered registeredRoots
 }
 
+// runConcurrency is the bound one served run uses: the lower per-run value
+// POST /runs checked against --max-concurrency, or the flag itself (ADR-0064).
+func (config serveRunOptions) runConcurrency(request api.StartRequest) int {
+	if request.MaxConcurrency > 0 {
+		return request.MaxConcurrency
+	}
+	return config.concurrency
+}
+
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
-	return func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
+	return func(ctx context.Context, request api.StartRequest, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
+		graphPath, inputs := request.GraphPath, request.Inputs
 		def, graphBytes, err := readDefinitionBytes(graphPath)
 		if err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
@@ -228,13 +244,16 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			}
 			return persist(e)
 		}
-		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
+		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
 		configureAttemptDiffs(config.recordDiffs, def, &opts)
+		if config.keepShellLogs != nil {
+			opts.ShellLogs = newShellLogStore(runStore, config.keepShellLogs)
+		}
 		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy()), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr

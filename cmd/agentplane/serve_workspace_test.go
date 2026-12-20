@@ -237,7 +237,7 @@ func TestStarterRefusesWithoutACreatedRunWhenTheContextIsCancelled(t *testing.T)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	held := func() map[string]struct{} { return map[string]struct{}{repo: {}} }
-	err := starter(store.Store{Dir: dir}, serveRunOptions{concurrency: 1, registered: held})(ctx, graphPath, nil, func(events.Event) error { return nil }, nil)
+	err := starter(store.Store{Dir: dir}, serveRunOptions{concurrency: 1, registered: held})(ctx, api.StartRequest{GraphPath: graphPath}, func(events.Event) error { return nil }, nil)
 	var refusal *api.StartError
 	if !errors.Is(err, context.Canceled) || errors.As(err, &refusal) {
 		t.Fatalf("error %v", err)

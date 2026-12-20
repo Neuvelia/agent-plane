@@ -36,8 +36,8 @@ func TestArtifactRecordedRoundTripsAndClones(t *testing.T) {
 	if cloned, ok := ClonePayload(back.Payload).(ArtifactRecordedPayload); !ok || cloned != want {
 		t.Fatalf("clone = %#v", cloned)
 	}
-	if SchemaVersion != SchemaArtifactRecorded {
-		t.Fatalf("SchemaVersion = %d, want %d", SchemaVersion, SchemaArtifactRecorded)
+	if SchemaVersion < SchemaArtifactRecorded {
+		t.Fatalf("SchemaVersion = %d, want at least %d", SchemaVersion, SchemaArtifactRecorded)
 	}
 }
 
@@ -91,7 +91,6 @@ func TestArtifactRecordedRejectsInvalidFacts(t *testing.T) {
 	for name, mutate := range map[string]func(*Event){
 		"missing node":     func(e *Event) { e.NodeID = "" },
 		"missing node run": func(e *Event) { e.NodeRunID = "" },
-		"missing attempt":  func(e *Event) { e.AttemptID = "" },
 	} {
 		e := artifactEvent(SchemaArtifactRecorded, storedArtifact())
 		mutate(&e)
@@ -118,7 +117,7 @@ func TestArtifactRecordedIsRejectedBelowSchema18(t *testing.T) {
 	if _, err := json.Marshal(artifactEvent(SchemaArtifactRecorded-1, storedArtifact())); err == nil {
 		t.Fatal("artifact_recorded must not be written below its schema")
 	}
-	future := strings.Replace(string(data), fmt.Sprintf(`"event_schema_version":%d`, SchemaArtifactRecorded), fmt.Sprintf(`"event_schema_version":%d`, SchemaArtifactRecorded+1), 1)
+	future := strings.Replace(string(data), fmt.Sprintf(`"event_schema_version":%d`, SchemaArtifactRecorded), fmt.Sprintf(`"event_schema_version":%d`, SchemaVersion+1), 1)
 	if err := json.Unmarshal([]byte(future), &back); err == nil || !strings.Contains(err.Error(), "unsupported event schema version") {
 		t.Fatalf("a newer schema is unsupported for this reader: %v", err)
 	}
@@ -133,5 +132,15 @@ func TestArtifactRecordedDecodeIsStrict(t *testing.T) {
 	var back Event
 	if err := json.Unmarshal([]byte(extra), &back); err == nil {
 		t.Fatal("an unknown payload field must be rejected")
+	}
+}
+
+// A plain Shell node run has no attempt ID; its artifact is announced with the
+// same envelope as its log_chunk events (F3.5 requirement 3).
+func TestArtifactRecordedOfANodeRunWithoutAttemptIsValid(t *testing.T) {
+	e := artifactEvent(SchemaArtifactRecorded, storedArtifact())
+	e.AttemptID = ""
+	if _, err := json.Marshal(e); err != nil {
+		t.Fatalf("artifact_recorded without attempt_id: %v", err)
 	}
 }

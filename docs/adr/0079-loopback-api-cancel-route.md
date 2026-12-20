@@ -1,6 +1,6 @@
 # ADR-0079 - Loopback API cancel route
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-12-20
 **Features:** F3.4 (#334, #190): the API/desktop `user_cancel` and criterion D6 ("a cancel arriving over the
 loopback API is persisted before it is acted on"); F2.14 (#283): AC5 and AC8
@@ -9,6 +9,10 @@ loopback API is persisted before it is acted on"); F2.14 (#283): AC5 and AC8
 (durable run state), [ADR-0011](0011-bounded-normalized-progress.md) (cancel facts are outside the progress retention),
 [ADR-0059](0059-process-liveness-judged-per-thread.md), [ADR-0061](0061-executor-abandoned-for-every-cancel-cause.md)
 **Owner decision:** #334 D1 = A (a new ADR for `POST /runs/{id}/cancel`)
+**Accepted:** by the owner on 2026-12-20 (PR #343), including the six choices of this ADR: 409 `run_finished`
+for a finished run; 202 with `already_requested` for a repeat; 409 `run_not_active` for a run this server does
+not execute; fsync of `cancel_requested` before the cancel, else 500 `cancel_not_recorded`; whole-run cancel
+only; 202 once the fact is on disk.
 
 Product name: Tarmind (in code today: agentplane).
 
@@ -217,7 +221,7 @@ answers the route with the router's plain 404; the desktop ships with its own si
 
 ## Implementation tasks
 
-Each task is its own issue and PR after this ADR is accepted.
+Each task is its own issue and PR now that this ADR is accepted.
 
 1. **Runtime.** A cancel operation on a live run: append `cancel_requested` (api, user_cancel), then cancel with
    the typed cause; idempotent; first cause wins; reports finished. Runtime tests with explicit barriers: no

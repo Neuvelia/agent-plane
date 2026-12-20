@@ -1,5 +1,5 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
-import type { ApEvent, ApiResponse, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunSummary } from '../types'
+import type { AgentChangeResult, AgentSettings, ApEvent, ApiResponse, ArtifactRead, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunArtifact, RunSummary } from '../types'
 
 // In-memory stand-in for the Electron preload bridge (window.agentplane).
 // It replays recorded fixtures: no sidecar, no network, no filesystem.
@@ -17,6 +17,10 @@ export interface BridgeRun {
   unreadable?: boolean
   /** Recorded events the engine appends after a decision on this run (approval_decided onward); delivered to live subscribers. */
   afterDecision?: ApEvent[]
+  /** `artifacts[]` of GET /runs/{id} (F3.5); default none. */
+  artifacts?: RunArtifact[]
+  /** What readArtifact answers per artifact id; an unlisted id reads as unknown. */
+  artifactReads?: Record<string, ArtifactRead>
 }
 
 /** What the graph document API answers in a story (ADR-0021). Responses are recorded from the real API. */
@@ -31,8 +35,8 @@ export interface GraphStory {
   validateHang?: boolean
   /** Validation of typed text cannot reach the engine. */
   validateFails?: boolean
-  /** How starting a run from the grant ends. Default: ok. */
-  run?: 'ok' | 'error'
+  /** How starting a run from the grant ends. Default: ok. `concurrencyAboveLimit` is the engine's typed 422 (ADR-0064). */
+  run?: 'ok' | 'error' | 'concurrencyAboveLimit'
   /** How a save ends. Default: ok. */
   save?: 'ok' | 'conflict' | 'gone' | 'exists' | 'error'
   /** Makes openGraph() fail with this message. */
@@ -67,7 +71,11 @@ export interface BridgeData {
   capabilities?: { report?: unknown; status?: number; checkHangs?: boolean; getHangs?: boolean }
   /** F2.13 repository list: the stored entries, the one-time "reset" notice, what the folder dialog answers and what "Check again" returns. */
   repositories?: { items?: RepositoryEntry[]; notice?: 'reset'; add?: RepositoryAddResult; recheck?: RepositoryEntry[] }
+  /** F2.14 Settings, Agents: main's view and what every change answers (default: the dialog is cancelled). Restart answers ok with the view. */
+  agents?: { settings?: AgentSettings; change?: AgentChangeResult }
 }
+
+const noAgents: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [] }
 
 export function createBridge(input: BridgeData): Window['agentplane'] {
   // A decision or a saved setting changes this copy, never the story's own parameters, so a story
@@ -120,6 +128,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       }
       if (method === 'POST' && path === '/runs' && g) {
         if (g.run === 'error') return respond(422, { error: { code: 'invalid_graph', message: 'the graph file is not valid' }, diagnostics: [{ severity: 'error', code: 'E_NODE_CONFIG_INVALID', message: 'shell node "work": config.command must not be empty' }] }) as ApiResponse<T>
+        if (g.run === 'concurrencyAboveLimit') return respond(422, { error: { code: 'max_concurrency_above_limit', message: 'max_concurrency must be at most 1 (serve --max-concurrency)' } }) as ApiResponse<T>
         return respond(202, { run_id: 'story-run' }) as ApiResponse<T>
       }
       if (method === 'POST' && path === '/graphs/stat' && g?.opened) return respond(200, { exists: true, hash: g.opened.hash, size: g.opened.text.length }) as ApiResponse<T>
@@ -133,7 +142,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       if (method === 'GET' && path === '/runs') return respond(200, { runs: data.runs.map((r) => r.summary) }) as ApiResponse<T>
       if (method === 'GET' && run) {
         const r = data.runs.find((x) => x.summary.run_id === decodeURIComponent(run[1]!))
-        return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph }) : respond(404, null)) as ApiResponse<T>
+        return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph, artifacts: r.artifacts ?? [] }) : respond(404, null)) as ApiResponse<T>
       }
       if (method === 'GET' && path === '/approvals') {
         approvalReads += 1
@@ -200,16 +209,27 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     },
     recordingSettings: async () => {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
-      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
+      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] })
     },
+    // Settings, Agents (F2.14): the story's view; every change answers the story's result. No path, no value.
+    agentSettings: async () => structuredClone(data.agents?.settings ?? noAgents),
+    chooseAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    clearAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    setAgentModel: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    setAgentExtraNames: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    restartEngine: async () => ({ ok: true, settings: structuredClone({ ...(data.agents?.settings ?? noAgents), pending: false }) }),
     setRecordingSettings: async (s) => {
       if (data.recordingSaveThrows) throw new Error('the main process did not answer')
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }
       const bad = s.redactEnv.find((n) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n))
       if (bad !== undefined) return { ok: false, code: 'invalid', name: bad }
-      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] }
-      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs }
+      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] }
+      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs, shellLogs: s.shellLogs }
       return { ok: true, settings: structuredClone(data.recording) }
+    },
+    readArtifact: async (runId, artifactId) => {
+      const r = data.runs.find((x) => x.summary.run_id === runId)
+      return structuredClone(r?.artifactReads?.[artifactId] ?? { state: 'unknown', status: 404 })
     },
   }
 }
