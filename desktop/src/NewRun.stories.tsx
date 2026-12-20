@@ -10,9 +10,9 @@ import pairValidate from '../test/fixtures/graph-validate-pair.json'
 import inputsValidate from '../test/fixtures/graph-validate-with-inputs.json'
 import type { OpenResponse } from './editor/types'
 import { NewRun } from './NewRun'
-import { allAvailable, linux, withMaxConcurrency } from './storybook/capabilityFixtures'
-import type { BridgeData } from './storybook/bridge'
-import type { RepositoryEntry, WorkspaceState } from './types'
+import { allAvailable, linux, withMaxConcurrency, withRows } from './storybook/capabilityFixtures'
+import type { BridgeData, GraphStory } from './storybook/bridge'
+import type { AgentRow, AgentSettings, RepositoryEntry, WorkspaceState } from './types'
 
 // F2.5e: New run with preflight. Graph-document and validation answers are
 // recorded from the real engine (test/fixtures/graph-*.json); the capability
@@ -145,3 +145,43 @@ export const WorkspaceNotInRepositoryList = repoStory(unlisted, chooseAndType('#
 export const RepositoryChangePending = repoStory(unlisted, picked())
 /** Save finds the file changed on disk: reported in place, nothing written, the pick is kept. */
 export const RepositorySaveConflict = repoStory(unlisted, picked('conflict'), 'conflict')
+
+// F2.14 requirement 11: the confirmation summary of an Agent graph, and the engine's typed
+// refusals of its start (ADR-0060 decision 4). The graph is the recorded fix-issue document;
+// the Claude Code variant changes only the node's `adapter` (a synthetic presentation input,
+// as the capability rows of capabilityFixtures.ts are). Main's agent settings carry names and
+// set/not set only, never a value (ADR-0062).
+const withAdapter = (adapter: string): OpenResponse => {
+  const o = structuredClone(opened(fixIssueOpen))
+  o.text = o.text.replace('adapter: codex', `adapter: ${adapter}`)
+  o.definition!.nodes.fix!.config = { ...o.definition!.nodes.fix!.config, adapter }
+  return o
+}
+const claudeReady = withRows(allAvailable, { claude: { kind: 'agent_adapter', status: 'available', version: '2.0.14', reason: '' } })
+const agentRow = (id: string, display: string, env: AgentRow['env']): AgentRow => ({ id, display, file: id, source: 'chosen', option: null, model: null, extraNames: [], env, invalid: false })
+const agentSettings: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [agentRow('codex', 'Codex', []), agentRow('claude', 'Claude Code', [{ name: 'ANTHROPIC_API_KEY', set: true }, { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false }])] }
+const confirm: S['play'] = async (ctx) => {
+  await choose(ctx)
+  type(ctx.canvasElement, '#142 Range parser drops an open upper bound')
+  await settle()
+  ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="run"]')?.click()
+  await settle()
+}
+const confirmAndStart: S['play'] = async (ctx) => {
+  await confirm(ctx)
+  ctx.canvasElement.querySelector<HTMLButtonElement>('[data-testid="summary-start"]')?.click()
+  await settle()
+}
+const summaryStory = (adapter: string, play: S['play'], run?: GraphStory['run']) => story({ runs: [], graph: { opened: withAdapter(adapter), run }, validate: fixIssueValidate, capabilities: { report: adapter === 'codex' ? allAvailable : claudeReady }, repositories: { items: listed }, agents: { settings: agentSettings } }, play)
+/** Claude Code: version, workspace from the list, shared isolation, one key set and one not, and "Real CLI not yet verified". */
+export const AgentSummaryClaude = summaryStory('claude', confirm)
+/** Codex: verified through F1.2, so no badge. */
+export const AgentSummaryCodex = summaryStory('codex', confirm)
+/** Start refused: the adapter was not configured when the engine started. */
+export const AgentRefusedNotRegistered = summaryStory('claude', confirmAndStart, 'adapterNotRegistered')
+/** Start refused: the adapter's Detect is not available. */
+export const AgentRefusedUnavailable = summaryStory('claude', confirmAndStart, 'adapterUnavailable')
+/** Start refused: the Agent workspace is not a registered repository (F2.13 decision 2). */
+export const AgentRefusedWorkspace = summaryStory('claude', confirmAndStart, 'workspaceNotRegistered')
+/** Start refused: a key the node names is set but not redacted (ADR-0058). */
+export const AgentRefusedNotRedacted = summaryStory('claude', confirmAndStart, 'notRedacted')

@@ -232,6 +232,7 @@ describe('New run shows the engine max concurrency with no graph or a Shell-only
         reads.capabilities += 1
         return known
       },
+      agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [] }),
     }
     return { s: new NewRunSession(ports), reads }
   }

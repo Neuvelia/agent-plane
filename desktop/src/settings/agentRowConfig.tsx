@@ -125,7 +125,7 @@ function NamesLine({ row, agents }: { row: AgentRow; agents: AgentSettingsState 
 }
 
 /** ADR-0062 decision 7: for each agent environment name only "set" or "not set", and the remedies when one is not. */
-function EnvLines({ row }: { row: AgentRow }) {
+export function EnvLines({ row }: { row: AgentRow }) {
   const { t } = useI18n()
   if (row.env.length === 0) return null
   const unset = row.env.some((e) => !e.set)

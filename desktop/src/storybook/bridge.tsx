@@ -35,8 +35,11 @@ export interface GraphStory {
   validateHang?: boolean
   /** Validation of typed text cannot reach the engine. */
   validateFails?: boolean
-  /** How starting a run from the grant ends. Default: ok. `concurrencyAboveLimit` is the engine's typed 422 (ADR-0064). */
-  run?: 'ok' | 'error' | 'concurrencyAboveLimit'
+  /**
+   * How starting a run from the grant ends. Default: ok. `concurrencyAboveLimit` is the engine's typed 422 (ADR-0064);
+   * the others are the Agent start refusals of ADR-0060 decision 4 (F2.14), with the engine's message texts.
+   */
+  run?: 'ok' | 'error' | 'concurrencyAboveLimit' | keyof typeof AGENT_REFUSALS
   /** How a save ends. Default: ok. */
   save?: 'ok' | 'conflict' | 'gone' | 'exists' | 'error'
   /** Makes openGraph() fail with this message. */
@@ -76,6 +79,14 @@ export interface BridgeData {
 }
 
 const noAgents: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [] }
+
+// The bodies `agentplane serve` answers for a refused Agent start (cmd/agentplane/agentchecks.go, workspacecheck.go).
+const AGENT_REFUSALS = {
+  notRedacted: { error: { code: 'agent_environment_not_redacted', message: "agent environment_refs deliver ANTHROPIC_API_KEY without redaction; add the name to the adapter's extra environment names in Settings, Agents, or start serve with --redact-env NAME, then restart the engine (ADR-0058)" } },
+  workspaceNotRegistered: { error: { code: 'workspace_not_registered', message: "an Agent node's workspace is not a registered repository; add the folder in Settings, Repositories, or choose a listed repository on New run" }, nodes: ['fix'] },
+  adapterNotRegistered: { error: { code: 'adapter_not_registered', message: 'adapter claude is not registered: the engine was started without --claude-bin; in the desktop, choose the Claude Code CLI in Settings, Agents' }, nodes: ['fix'] },
+  adapterUnavailable: { error: { code: 'adapter_unavailable', message: 'Claude Code is not available (missing, not_executable): check that the Claude Code CLI named by --claude-bin is installed and runs' }, nodes: ['fix'] },
+}
 
 export function createBridge(input: BridgeData): Window['agentplane'] {
   // A decision or a saved setting changes this copy, never the story's own parameters, so a story
@@ -129,6 +140,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       if (method === 'POST' && path === '/runs' && g) {
         if (g.run === 'error') return respond(422, { error: { code: 'invalid_graph', message: 'the graph file is not valid' }, diagnostics: [{ severity: 'error', code: 'E_NODE_CONFIG_INVALID', message: 'shell node "work": config.command must not be empty' }] }) as ApiResponse<T>
         if (g.run === 'concurrencyAboveLimit') return respond(422, { error: { code: 'max_concurrency_above_limit', message: 'max_concurrency must be at most 1 (serve --max-concurrency)' } }) as ApiResponse<T>
+        if (g.run && g.run in AGENT_REFUSALS) return respond(422, AGENT_REFUSALS[g.run as keyof typeof AGENT_REFUSALS]) as ApiResponse<T>
         return respond(202, { run_id: 'story-run' }) as ApiResponse<T>
       }
       if (method === 'POST' && path === '/graphs/stat' && g?.opened) return respond(200, { exists: true, hash: g.opened.hash, size: g.opened.text.length }) as ApiResponse<T>

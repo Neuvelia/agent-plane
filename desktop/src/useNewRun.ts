@@ -23,6 +23,8 @@ const bridgePorts = (): NewRunPorts => ({
   save: saveDocument,
   start: startRun,
   capabilities: getCapabilities,
+  // async: a bridge without the call (an older main) is a failed read, not a throw.
+  agentSettings: async () => window.agentplane.agentSettings(),
 })
 
 /** The window's focus events, as attachSession uses them. */
@@ -65,6 +67,8 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
     pickRepository: (node: string, root: string) => session.pickRepository(node, root),
     cancelPending: () => session.cancelPending(),
     savePending: () => void session.savePending(),
+    review: () => session.review(),
+    back: () => session.back(),
     run: () => void session.run(onStarted),
   }
 }

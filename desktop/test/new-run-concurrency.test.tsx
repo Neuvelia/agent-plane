@@ -281,6 +281,7 @@ describe('[F2.5e-AC5] the session keeps the chosen value while a run is being st
         return new Promise((r) => (answer = r))
       },
       capabilities: async () => ok({ default: 4, limit: 4 }),
+      agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [] }),
     }
     const s = new NewRunSession(ports)
     s.start()

@@ -1,10 +1,11 @@
+import { agentRefusal } from './agentRefusal'
 import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
 import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, keptConcurrency, requestedConcurrency, steppedConcurrency } from './concurrency'
 import type { EditOutcome } from './editor/api'
 import type { Definition, Op, SaveOutcome } from './editor/types'
 import { agentRepoRows, agentWorkspace, hasPending, inputFields, inputLines, pendingChanges, pendingOps, prunePending } from './newRunModel'
-import type { ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, ValidationResult } from './types'
+import type { AgentSettings, ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, ValidationResult } from './types'
 
 // F2.5e: the state behind New run, without React so its ordering rules are
 // testable. The graph is addressed by grant only; its path stays in the main
@@ -18,7 +19,11 @@ import type { ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, Valid
 // - a repository picked for an Agent node is only pending: the file is written by
 //   savePending alone, with the hash last seen, and Run waits while any is pending;
 // - the chosen max concurrency stays within the bounds of the newest capability read
-//   (ADR-0064); a start the engine refuses as above its limit reads the report again.
+//   (ADR-0064); a start the engine refuses as above its limit reads the report again;
+// - a graph with an Agent node starts only from the confirmation summary (F2.14
+//   requirement 11): `review` opens it and reads the report and main's agent settings
+//   again, `back` closes it, and `run` sends POST /runs only while it is open. A refused
+//   Agent start reads the report, the agent settings and the repository list again.
 
 /** What the session needs from the engine and the main process. */
 export interface NewRunPorts {
@@ -38,6 +43,8 @@ export interface NewRunPorts {
   /** `maxConcurrency` is absent for the engine default (ADR-0064). */
   start(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure>
   capabilities(): Promise<CapabilityResult>
+  /** Main's agent settings: adapter rows with `{name, set}` pairs, never a path or value (ADR-0062). */
+  agentSettings(): Promise<AgentSettings>
 }
 
 /** The text and hash of the granted file when it was last read, and its parsed definition. */
@@ -75,6 +82,10 @@ export interface NewRunState {
   pending: Readonly<Record<string, string>>
   saving: boolean
   saveProblem: SaveProblem | null
+  /** Main's agent settings as last read; null until one read has succeeded. */
+  agents: AgentSettings | null
+  /** The confirmation summary of an Agent graph is open (F2.14 requirement 11). */
+  reviewing: boolean
 }
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
@@ -90,13 +101,14 @@ export class NewRunSession {
   private document: { text: string; hash: string } | null = null
   private repositoryRead = 0
   private capabilityRead = 0
+  private agentRead = 0
 
   constructor(
     private readonly ports: NewRunPorts,
     private readonly initial?: ChosenGraph,
   ) {
     // A graph passed in is checked as soon as the screen starts: its first frame already says so.
-    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, concurrency: null, repositories: null, pending: {}, saving: false, saveProblem: null }
+    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, concurrency: null, repositories: null, pending: {}, saving: false, saveProblem: null, agents: null, reviewing: false }
   }
 
   readonly snapshot = (): NewRunState => this.state
@@ -137,7 +149,7 @@ export class NewRunSession {
 
   /** Picks a listed root for an Agent node. Changes nothing on disk and nothing in the open document. */
   pickRepository(node: string, root: string): void {
-    if (this.state.saving || this.state.busy || this.disposed) return
+    if (this.state.saving || this.state.busy || this.state.reviewing || this.disposed) return
     this.set({ pending: { ...this.state.pending, [node]: root }, saveProblem: null })
   }
 
@@ -172,22 +184,61 @@ export class NewRunSession {
   /** Checks the chosen graph again (the file may have been saved meanwhile), keeping what is on screen until the answer arrives. */
   recheck(): void {
     void this.refreshRepositories()
+    if (this.hasAgents()) void this.refreshAgentSettings()
     const g = this.state.graph
     if (g && !this.state.validating && !this.state.busy && !this.disposed) void this.inspect(g, true)
   }
 
+  /** Opens the confirmation summary of an Agent graph and reads what it shows again. Nothing starts. */
+  review(): void {
+    if (!this.mayStart() || !this.hasAgents() || this.state.reviewing) return
+    this.set({ reviewing: true, startError: null })
+    void this.rereadCapabilities()
+    void this.refreshAgentSettings()
+  }
+
+  /** Back to New run from the summary, without starting. */
+  back(): void {
+    if (!this.state.busy) this.set({ reviewing: false })
+  }
+
+  /** Sends POST /runs. A graph with an Agent node starts only while its summary is open. */
   async run(onStarted: (runId: string) => void): Promise<void> {
     const g = this.state.graph
-    if (!g || this.state.busy || this.state.saving || hasPending(this.state.def, this.state.pending)) return
+    if (!g || !this.mayStart() || (this.hasAgents() && !this.state.reviewing)) return
     this.set({ busy: true, startError: null })
     const maxConcurrency = requestedConcurrency(this.state.concurrency, concurrencyBounds(this.state.capabilities))
     const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values), maxConcurrency).catch(unreachable)
     if (this.disposed) return
-    this.set({ busy: false })
+    this.set({ busy: false, reviewing: false })
     if (!('message' in r)) return onStarted(r.runId)
     this.set({ startError: r })
     // The engine's limit is lower than the report this screen read (the engine restarted): read it again.
     if (r.code === CONCURRENCY_ABOVE_LIMIT) void this.rereadCapabilities()
+    // What the engine refused on may have changed since the screen read it: read it all again.
+    if (agentRefusal(r)) this.afterAgentRefusal()
+  }
+
+  private mayStart(): boolean {
+    return !this.state.busy && !this.state.saving && !this.disposed && !hasPending(this.state.def, this.state.pending)
+  }
+
+  private hasAgents(): boolean {
+    return agentWorkspace(this.state.def).agents > 0
+  }
+
+  private afterAgentRefusal(): void {
+    void this.rereadCapabilities()
+    void this.refreshAgentSettings()
+    void this.refreshRepositories()
+  }
+
+  // As the repository list: only the newest answer counts, and a failed read keeps the last view.
+  private async refreshAgentSettings(): Promise<void> {
+    const read = ++this.agentRead
+    const agents = await this.ports.agentSettings().catch(() => null)
+    if (this.disposed || read !== this.agentRead || agents === null) return
+    this.set({ agents })
   }
 
   private set(patch: Partial<NewRunState>): void {
@@ -246,7 +297,7 @@ export class NewRunSession {
   }
 
   private async choose(ask: () => Promise<GraphGrantResult>, source: () => GraphSource): Promise<void> {
-    if (this.state.busy || this.disposed) return
+    if (this.state.busy || this.state.reviewing || this.disposed) return
     const pick = ++this.pick
     let picked: GraphGrantResult
     try {
@@ -256,8 +307,8 @@ export class NewRunSession {
       return
     }
     if ('canceled' in picked) return
-    // An older pick, the screen is gone, or a run started while the dialog was open: the graph stays.
-    if (pick !== this.pick || this.disposed || this.state.busy) {
+    // An older pick, the screen is gone, or a run started (or its summary opened) while the dialog was open: the graph stays.
+    if (pick !== this.pick || this.disposed || this.state.busy || this.state.reviewing) {
       if (picked.ok) this.release(picked.grant)
       return
     }
@@ -286,7 +337,9 @@ export class NewRunSession {
     if (!this.isCurrent(g) || inspection !== this.inspection) return
     this.document = doc ? { text: doc.text, hash: doc.hash } : null
     this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, pending: prunePending(def, this.state.pending) })
-    if (agentWorkspace(def).agents > 0) void this.readCapabilities()
+    if (agentWorkspace(def).agents === 0) return
+    void this.readCapabilities()
+    if (!quiet) void this.refreshAgentSettings()
   }
 
   // Read once per session: on start, or for an Agent graph inspected before it.
