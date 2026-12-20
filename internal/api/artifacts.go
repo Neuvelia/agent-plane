@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -64,7 +65,10 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, runID, ar
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
 	stripMultipleRanges(r)
-	http.ServeContent(w, r, "", time.Time{}, f)
+	// Serve exactly the recorded, hashed length: bytes appended to the file
+	// after the hash are never sent, and a file cut short after it ends the
+	// body early (short of Content-Length) instead of serving other bytes.
+	http.ServeContent(w, r, "", time.Time{}, io.NewSectionReader(f, 0, recorded.SizeBytes))
 }
 
 // artifactContentType never follows the recorded media type: a log is plain
