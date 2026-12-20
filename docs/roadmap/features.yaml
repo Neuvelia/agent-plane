@@ -3379,7 +3379,11 @@ features:
           - "internal/api/repositories_test.go::TestRepositoryRegistrationReportsUnavailableGit"
           - "internal/api/repositories_test.go::TestRepositoryRegistrationResolvesASymlinkToTheCanonicalRoot"
           - "internal/gitstate/workspace_kind_test.go::TestCanonicalWorkspaceClassifiesEveryRefusal"
-        note: "Engine half done in slice A (typed gitstate kinds and POST /repositories/grants); stays open until the desktop and vitest half (slices B/C) lands."
+          - "internal/gitstate/workspace_kind_test.go::TestNotRootRefusalNamesOnlyTheRootFolder"
+          - "internal/api/repositories_test.go::TestRepositoryNotRootRefusalNamesOnlyTheRootFolder"
+          - "desktop/test/repositories.test.ts::F2.13-AC2"
+          - "desktop/test/settings-repositories.test.tsx::F2.13-AC2"
+        note: "Engine half done in slice A (typed gitstate kinds and POST /repositories/grants); stays open until the desktop and vitest half (slices B/C) lands. A not_repository_root refusal carries root_label (the root's base name, never a path); main passes it and the engine message on only when neither holds a path separator, and Settings names the root folder in the remedy and shows the engine message as received (requirement 3; closes the slice D divergence)."
       - id: F2.13-AC3
         text: "The list persists in user data (version 1, 0600, atomic write) across an app restart and is registered again at every sidecar start; a corrupt file loads as an empty list with a notice; a failed write leaves the list unchanged."
         status: open
@@ -3454,10 +3458,7 @@ features:
       - "A portable workspace reference in the graph format."
       - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
     decisions: ["ADR-0063"]
-    divergences:
-      - text: "Status not_repository_root w Ustawieniach pokazuje tylko słowo statusu i stałą wskazówkę: most nie przekazuje nazwy folderu głównego ani komunikatu silnika, więc wymaganie 3 specyfikacji (nazwa folderu głównego i komunikat silnika „as received”) nie jest spełnione; uzupełnienie w slice D."
-        issue: 188
-        deferred_to: F2.13
+    divergences: []
     tasks: [188, 283]
     note: "Spec drafted 2026-12-03 (owner decision D4=A on #283: F2.14 takes its workspace from this list). Owner decided all six spec decisions as A on #286 (2026-12-03): main-only repository routes (ADR-0063), enforcement in F2.14 (ADR-0060), Save to graph file on New run, paths shown as text, absolute workspace kept, a Repositories section in Settings. CanonicalWorkspace now checks the root is readable before Git runs (an execute-only root is not_accessible); recorded as an amendment to ADR-0063 (PR #299), not a divergence."
   - id: F2.14
