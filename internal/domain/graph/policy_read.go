@@ -84,6 +84,11 @@ func (r *policyReader) graphPolicy(config PolicyConfig) Policy {
 	return policy
 }
 
+// humanGateLevels are the values human_gate_at accepts, in level order.
+func humanGateLevels() []string {
+	return []string{blastradius.L2.String(), blastradius.L3.String()}
+}
+
 // humanGateAt reads the threshold. Only L2 and L3 are thresholds: at L1 every
 // Human node would itself need a Human node downstream.
 func (r *policyReader) humanGateAt(raw any) blastradius.Level {

@@ -1,9 +1,6 @@
 package graph
 
-import (
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/fields"
-)
+import "agentplane/internal/fields"
 
 // HumanConfigFields describes the human node configuration validateHumanNodes
 // accepts (F2.2, ADR-0017). validateHumanNodes derives its allowed keys from it.
@@ -106,6 +103,6 @@ func PolicyFields() []fields.Field {
 	return []fields.Field{
 		{ID: "policy.mode", Key: policyKeyMode, Kind: fields.Enum, Enum: []string{string(PolicyModeAudit), string(PolicyModeEnforce)}, Default: string(PolicyModeAudit)},
 		{ID: "policy.defaults", Key: policyKeyDefaults, Kind: fields.Group, Fields: permissionFields("policy.defaults")},
-		{ID: "policy.human_gate_at", Key: policyKeyHumanGateAt, Kind: fields.Enum, Enum: []string{blastradius.L2.String(), blastradius.L3.String()}},
+		{ID: "policy.human_gate_at", Key: policyKeyHumanGateAt, Kind: fields.Enum, Enum: humanGateLevels()},
 	}
 }
