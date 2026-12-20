@@ -15,7 +15,7 @@ import (
 
 // roadmap: F2.14-AC9
 func TestStartRefusalCarriesItsCodeAndNodeIDsAndNothingElse(t *testing.T) {
-	start := func(context.Context, string, []string, func(events.Event) error, runtime.DecisionProvider) error {
+	start := func(context.Context, StartRequest, func(events.Event) error, runtime.DecisionProvider) error {
 		return &StartError{Status: http.StatusUnprocessableEntity, Code: "workspace_not_registered", Message: "fixed text", Nodes: []string{"a", "b"}}
 	}
 	_, ts := newServer(t, start)
@@ -28,7 +28,7 @@ func TestStartRefusalCarriesItsCodeAndNodeIDsAndNothingElse(t *testing.T) {
 		t.Fatalf("body %s", body)
 	}
 	var plain errorBody
-	start = func(context.Context, string, []string, func(events.Event) error, runtime.DecisionProvider) error {
+	start = func(context.Context, StartRequest, func(events.Event) error, runtime.DecisionProvider) error {
 		return &StartError{Status: http.StatusUnprocessableEntity, Message: "graph is invalid"}
 	}
 	_, ts = newServer(t, start)
@@ -42,7 +42,7 @@ func TestStartRefusalCarriesItsCodeAndNodeIDsAndNothingElse(t *testing.T) {
 func TestRequestCancelledBeforeTheRunBeganCancelsTheStartContext(t *testing.T) {
 	entered := make(chan struct{})
 	cancelled := make(chan error, 1)
-	start := func(ctx context.Context, _ string, _ []string, _ func(events.Event) error, _ runtime.DecisionProvider) error {
+	start := func(ctx context.Context, _ StartRequest, _ func(events.Event) error, _ runtime.DecisionProvider) error {
 		close(entered)
 		select {
 		case <-ctx.Done():
