@@ -1,6 +1,9 @@
 package shell
 
-import "agentplane/internal/fields"
+import (
+	"agentplane/internal/domain/graph"
+	"agentplane/internal/fields"
+)
 
 // ConfigFields describes the Shell node configuration parseConfig accepts
 // (F2.2). parseConfig derives its allowed keys from it.
@@ -16,6 +19,7 @@ func ConfigFields() []fields.Field {
 		{ID: "shell.config.input_env", Key: "input_env", Kind: fields.Map, InputTypes: []string{"string"}, Item: envName},
 		{ID: "shell.config.secret_env", Key: "secret_env", Kind: fields.Map, Item: secretName},
 		{ID: "shell.config.stdout_json", Key: "stdout_json", Kind: fields.Bool, Default: false},
+		graph.NodePolicyField(),
 	}
 }
 

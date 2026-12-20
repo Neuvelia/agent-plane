@@ -73,6 +73,7 @@ func Validate(definition *Definition) ValidationResult {
 	validator.validateTimeouts()
 	validator.validateUnits()
 	validator.validateSecrets()
+	validator.validatePolicy()
 	validator.validateEdges()
 	validator.validateSecretFlowToAgent()
 	validator.validateGraphInputBindings()

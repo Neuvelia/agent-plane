@@ -169,6 +169,10 @@ func goodFormat(format fields.Format, sample string) []string {
 		return []string{"1", "true", "null", `"s"`}
 	case fields.FormatSecretName:
 		return []string{"a", "tok_1"}
+	case fields.FormatScopePattern:
+		return []string{".", "out/**", "a/b.go", "dir/"}
+	case fields.FormatCommand:
+		return []string{"go", "/usr/bin/go"}
 	}
 	return nil
 }
@@ -357,6 +361,10 @@ func badFormat(format fields.Format) []string {
 		return []string{"", "{", "[1]", "{\"a\":1}"}
 	case fields.FormatSecretName:
 		return []string{"", "Bad-Name", "1abc", "A", strings.Repeat("a", 65)}
+	case fields.FormatScopePattern:
+		return []string{"", "../x", "/abs", "src/*.go", "C:/x", "//server/share"}
+	case fields.FormatCommand:
+		return []string{"", "./go", "bin/go", "/usr/../bin/go", " go"}
 	}
 	return nil
 }

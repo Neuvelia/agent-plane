@@ -752,6 +752,72 @@ secrets:
   is not resolved and so is not checked. Agent
   nodes cannot be granted secrets, and policy denial is F3.9.
 
+## Execution policy (F3.9a T1, ADR-0029)
+
+**Nothing enforces or evaluates a policy yet.** T1 only parses and validates the
+surface below. Preflight, the permissions report, `policy_evaluated` and
+`--policy-mode` are F3.9a T3-T4; launcher enforcement is T5; violations are T6;
+the Agent isolation requirement is T7. Until T4 lands, a graph may declare
+`policy`, including `mode: enforce`, and it runs exactly as it would without one:
+no write, network, shell or command is prevented, detected or recorded because of
+it. Until then `graph validate`, `run` and the API validate path report one
+non-blocking warning per graph that declares a non-empty `policy` or any non-empty
+`config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
+(F3.9a T4)", located at `policy` or else at the first such node's `config.policy`
+(owner decision D1 of #330, option A). T4 removes the warning.
+
+A graph may declare an optional top-level `policy` and a Shell or Agent node an
+optional `config.policy`. Both are additive: no `schema_version` bump, and a graph
+without `policy` keeps its normalized bytes and semantic version exactly. An empty
+`policy: {}` (or a null `policy:`) is the same graph as none.
+
+```yaml
+policy:
+  mode: audit            # audit | enforce, default audit
+  defaults:
+    network: off
+nodes:
+  build:
+    type: shell
+    config:
+      command: go
+      args: [build, ./...]
+      policy:
+        paths: {write: ["bin/**"]}
+        commands: [go]
+        shell: on
+```
+
+- Top-level keys: `mode` (`audit` or `enforce`, default `audit`) and `defaults`, a
+  permissions mapping every node inherits.
+- Permission keys, all optional, in `defaults` and in `config.policy`:
+  `paths.write` (a list of workspace-relative patterns in the F1.8 grammar, through
+  `internal/domain/scope`; an empty list means no writes), `network` (`on` or `off`),
+  `shell` (`on` or `off`) and `commands` (a list of bare command names or clean
+  absolute paths; an empty list allows none). An absent key requests no
+  restriction. `on` and `off` are strings: `true` and `false` are refused.
+- A node key replaces the default for that node; a key the node leaves out keeps
+  the default. A node may only be stricter: a subset of the default patterns
+  (by pattern coverage), `off` where the default is `off`, a subset of the default
+  commands (exact names). A wider value is `E_POLICY_WIDENS_DEFAULT`, naming the
+  node and the key. Without a default any value is accepted.
+- The effective mode of a run is the stronger of the runner's mode and the
+  graph's (`graph.EffectiveMode`): a graph can raise the mode, never lower it. The
+  runner flag that sets it (`--policy-mode`) is T4.
+- Errors name the node and the key and never quote an invalid pattern, command
+  or value: `E_POLICY_INVALID` (a block that is not a mapping),
+  `E_POLICY_KEY_UNKNOWN`, `E_POLICY_VALUE_INVALID` (wrong type or not in the
+  enum), `E_POLICY_PATTERN_INVALID` (absolute, `..`, drive, UNC, stream, NUL or
+  outside the F1.8 grammar), `E_POLICY_COMMAND_INVALID` (a relative path with a
+  separator, `..`, UNC or a drive-relative form), `E_POLICY_WIDENS_DEFAULT` and
+  `E_POLICY_NODE_TYPE` (`config.policy` on a Gate, a Human node, a loop's embedded
+  Gate or an unknown type). A top-level `policy` that is not a mapping is a parse
+  error that describes the shape only. A policy cannot grant secrets: a
+  `secrets` key is unknown.
+- The Shell and Agent executors accept `config.policy` and read it with the same
+  graph-owned reader, and the editor receives its descriptors
+  (`node.config.policy`, a keyed group shown as YAML under Advanced).
+
 ## Validation categories
 
 ### Blocking errors
@@ -779,6 +845,10 @@ other graph error, rather than failing later at run time.
 F0.2 reports a warning for a declared node output that is not consumed by a
 valid, type-compatible edge or exposed as a graph output. Invalid edges do not
 count as consumers. This warning does not block execution.
+
+`W_POLICY_NOT_EVALUATED` (F3.9a T1, interim until T4) reports, once per graph,
+that a declared `policy` or `config.policy` is parsed but not evaluated; see
+"Execution policy".
 
 `W_EDGE_INPUT_UNUSED` (F0.2 and F2.3, #180) reports an edge whose target node
 never reads the input the edge delivers, for example a Shell input with no

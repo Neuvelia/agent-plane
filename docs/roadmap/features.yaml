@@ -666,6 +666,7 @@ features:
           - "desktop/e2e/demo.cjs"
           - "desktop/test/standalone-gate.test.tsx::F2.7-AC1"
           - "desktop/test/node-detail.test.tsx::F2.7-AC1"
+          - "desktop/test/check-card.test.tsx::F2.7-AC1"
       - id: F2.7-AC2
         text: "Dla retry można porównać wejście i rezultat kolejnych prób."
         status: met
@@ -675,7 +676,7 @@ features:
         note: "wejście = podsumowanie attempt_input (odcisk zadania, zakres, odwołania) i wiersz Task input w Compare; surowe zadanie nie jest zapisywane"
     out_of_scope:
       - "Pełny diff viewer może bazować na istniejącym komponencie, bez budowy edytora Git od zera."
-    decisions: ["ADR-0019", "ADR-0023", "ADR-0026"]
+    decisions: ["ADR-0019", "ADR-0023", "ADR-0026", "ADR-0072"]
     divergences: []
     tasks: []
     note: "Część 1: fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, Activity, podsumowanie wejścia próby i Task input w Compare, znacznik uciętego logu. Część 2: porty i bindings w graph_summary (poprawka ADR-0019 przyjęta) i zakładka Data ze stanami wartości."
@@ -1093,7 +1094,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F1.2", "F3.1", "F3.8"]
@@ -1110,8 +1111,8 @@ features:
       - "Pełny policy language i organizacyjne policies dopiero F5.9."
     decisions: ["ADR-0029", "ADR-0036"]
     divergences: []
-    tasks: [184, 187]
-    note: "F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy (T1/T4)."
+    tasks: [184, 187, 330]
+    note: "F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); nothing evaluates or enforces a policy until T4; until then validation warns W_POLICY_NOT_EVALUATED once per graph that declares a policy (owner decision D1 of #330, option A; T4 removes it). T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go, TestDeclaredPolicyWarnsOnceThatItIsNotEvaluated, TestGraphWithoutPolicyDrawsNoPolicyWarning, cmd/agentplane/policy_warning_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
   - id: F3.10
     name: "Cost/Usage Metadata"
     kind: roadmap
@@ -2830,6 +2831,64 @@ features:
     divergences: []
     tasks: [220, 238, 239, 240, 241]
     note: "#220, owner decisions of 2026-12-03: D1 = A (missing is a warning for an agent adapter, neutral for an agent CLI without adapter and for Docker, one mapping rowTone in capabilities.ts for Welcome and Settings) and D2 = A (ui/primitives SegmentedControl has the sliding thumb and a disabled prop, Settings uses it; editor/HeaderBar.tsx's own thumb is a follow-up). Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
+  - id: F2.5g
+    name: "Run inspector, revised (design canvas)"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5g-run-inspector-revised.md
+    depends_on: ["F2.5", "F2.6", "F2.7", "F2.8a"]
+    acceptance:
+      - id: F2.5g-AC1
+        text: "The verdict names the stopped node, its check and attempt count with the last reason, or the running attempt; Run again… and Open a graph… act."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC1"
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC1"
+      - id: F2.5g-AC2
+        text: "Steps are in dependency order with attempts nested, the stop marker and the selected attempt told as changed, checked, told."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC2"
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC2"
+          - "desktop/e2e/demo.cjs::F2.5g-AC2"
+      - id: F2.5g-AC3
+        text: "attempt_diff events are kept per attempt on an exact attempt match, replay-safe, and shown as the changed files with their patch."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector-model.test.ts::F2.5g-AC3"
+          - "cmd/agentplane/run_inspector_fixture_test.go"
+      - id: F2.5g-AC4
+        text: "A running run shows the live attempt, the placeholder attempt and Stop as unavailable."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC4"
+          - "desktop/e2e/demo.cjs::F2.5g-AC4"
+      - id: F2.5g-AC5
+        text: "The F2.5/F2.6 overview (live graph, summary, timeline, events) stays one entry away."
+        status: met
+        evidence:
+          - "desktop/test/run-inspector.test.tsx::F2.5g-AC5"
+          - "desktop/e2e/demo.cjs::F2.5g-AC5"
+      - id: F2.5g-AC6
+        text: "Every inspector story renders in EN/PL and dark/light with zero axe violations."
+        status: met
+        evidence:
+          - "desktop/test/stories.test.ts::F2.5g-AC6"
+          - "desktop/scripts/stories-smoke.cjs"
+          - "desktop/src/screens.stories.tsx"
+        note: "The real-browser proof runs in `npm run stories:test` (make desktop-stories), which is not part of npm run check or make check."
+    out_of_scope:
+      - "Cancelling a run (Stop run is drawn disabled with Soon; no cancel route)."
+      - "Re-running with the same file and inputs in one click (the run holds no file grant)."
+      - "Parsing test names or counts from check output."
+    decisions: ["ADR-0072", "ADR-0026"]
+    divergences: []
+    tasks: []
+    note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
   - id: F2.5h
     name: "Local profile name (desktop)"
     kind: derived

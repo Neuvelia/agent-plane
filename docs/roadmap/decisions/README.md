@@ -29,6 +29,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | F2.5c | Desktop light theme, theme and language preferences, profile menu (widens the non-goals of F2.5a and F2.5b) | [ADR-0047](../../adr/0047-desktop-light-theme-and-profile-menu.md) (accepted 2026-11-27) |
 | #283 (F2.14) | `serve` executes Agent nodes with adapters configured at sidecar start; provider keys from the app's login environment, redacted | [ADR-0060](../../adr/0060-serve-executes-agent-nodes-with-start-configured-adapters.md), [ADR-0062](../../adr/0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03, D2=A, D3=A) |
 | #200 (F3.5) | Local artifact store in the run directory; opt-in `--keep-shell-logs`; pruned with the run (D1=A, D2=A) | [ADR-0074](../../adr/0074-local-artifact-store-in-the-run-directory.md) (accepted) |
+| F2.5g (PR #260) | Run inspector, revised: the run told as a story; timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView` (D1=A), keeping the F2.7 check facts | [ADR-0072](../../adr/0072-run-inspector-as-a-story.md) (accepted 2026-12-19, D2) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

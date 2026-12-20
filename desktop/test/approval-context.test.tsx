@@ -1,11 +1,10 @@
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import approveEvents from './fixtures/demo-approve.json'
 import { MAX_CONTEXT_FILES, approvalContext } from '../src/approvalContext'
-import { NodePanel } from '../src/NodePanel'
-import { I18nProvider } from '../src/i18n/context'
+import { stepMarkup } from './inspectorHarness'
 import { reduceAll } from '../src/reducer'
-import type { ApEvent } from '../src/types'
+import { demoGraph } from '../src/storybook/fixtures'
+import type { ApEvent, GraphSummary } from '../src/types'
 import { en } from '../src/i18n/en'
 import { pl } from '../src/i18n/pl'
 
@@ -16,12 +15,13 @@ const waiting = recorded.slice(0, recorded.findIndex((e) => e.type === 'approval
 const attemptStarts = waiting.filter((e) => e.type === 'attempt_started' && e.node_id === 'flaky')
 const lastAttemptStarted = attemptStarts[attemptStarts.length - 1]!
 
+// The inspector takes the human node's upstream nodes from the graph summary's edges.
+function graphWith(upstream: string[]): GraphSummary {
+  return { nodes: demoGraph.nodes, edges: [...upstream.map((from) => ({ from, to: 'approve' })), { from: 'approve', to: 'apply' }] }
+}
+
 function panel(events: ApEvent[], locale: 'en' | 'pl', opts: { upstream?: string[]; onOpenNode?: (id: string) => void } = { upstream: ['fast', 'flaky'] }) {
-  return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
-      <NodePanel run={reduceAll(events)} nodeId="approve" kind="human" {...opts} />
-    </I18nProvider>,
-  )
+  return stepMarkup(reduceAll(events), graphWith(opts.upstream ?? []), 'approve', locale, opts.onOpenNode)
 }
 
 describe('approval context model', () => {
@@ -92,7 +92,7 @@ describe('approval context model', () => {
   })
 })
 
-describe('approval context in the panel', () => {
+describe('approval context in the inspector step detail', () => {
   it('shows the reason, upstream checks and the unobserved-files notice in both languages', () => {
     for (const locale of ['en', 'pl'] as const) {
       const html = panel(waiting, locale)
