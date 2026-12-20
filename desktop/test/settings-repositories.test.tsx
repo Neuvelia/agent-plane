@@ -190,6 +190,56 @@ describe('Repositories section', () => {
     expect(rows()).toHaveLength(0)
   })
 
+  const ENGINE_MESSAGE = 'the folder is not the root of its Git working tree'
+
+  it('a subfolder refusal names the root folder and shows the engine message as received [F2.13-AC2]', async () => {
+    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'not_repository_root', rootLabel: 'agent-plane', message: ENGINE_MESSAGE })
+    await mount()
+    await click(q('repositories-add'))
+    const failure = q('repositories-failure')!.textContent
+    expect(failure).toContain('Not the repository root')
+    expect(failure).toContain('Choose the folder “agent-plane”')
+    expect(q('repository-engine-message')!.textContent).toBe(` Engine: ${ENGINE_MESSAGE}`)
+    expect(rows()).toHaveLength(0)
+    await mount('pl')
+    await click(q('repositories-add'))
+    expect(q('repositories-failure')!.textContent).toContain('Wybierz folder „agent-plane”')
+    expect(q('repository-engine-message')!.textContent).toBe(` Silnik: ${ENGINE_MESSAGE}`)
+  })
+
+  it('without a root name the subfolder remedy stays generic and no engine line is drawn [F2.13-AC2]', async () => {
+    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'not_repository_root' })
+    await mount()
+    await click(q('repositories-add'))
+    expect(q('repositories-failure')!.textContent).toContain('Choose the root folder.')
+    expect(q('repository-engine-message')).toBeNull()
+  })
+
+  it('the next action clears the root name and message of an earlier refusal [F2.13-AC2]', async () => {
+    bridge.addRepository.mockResolvedValueOnce({ ok: false, reason: 'not_repository_root', rootLabel: 'agent-plane', message: ENGINE_MESSAGE })
+    bridge.addRepository.mockResolvedValueOnce({ ok: false, reason: 'no_commit' })
+    await mount()
+    await click(q('repositories-add'))
+    await click(q('repositories-add'))
+    expect(q('repositories-failure')!.textContent).not.toContain('agent-plane')
+    expect(q('repository-engine-message')).toBeNull()
+  })
+
+  it('a listed entry that is no longer the root names the root folder and the engine message in its row [F2.13-AC5]', async () => {
+    const stale = { ...entry('a', 'not_repository_root', 'src'), rootLabel: 'agent-plane', message: ENGINE_MESSAGE }
+    bridge.repositories.mockResolvedValue({ items: [stale], notice: null })
+    await mount()
+    expect(rows()[0]!.textContent).toContain('Choose the folder “agent-plane”')
+    expect(rows()[0]!.querySelector('[data-testid="repository-engine-message"]')!.textContent).toContain(ENGINE_MESSAGE)
+  })
+
+  it('a root name longer than 128 characters is shortened for display only [F2.13-AC2]', async () => {
+    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'not_repository_root', rootLabel: 'r'.repeat(200) })
+    await mount()
+    await click(q('repositories-add'))
+    expect(q('repositories-failure')!.textContent).toContain(`“${'r'.repeat(128)}…”`)
+  })
+
   it('with every entry unknown no row shows ready and no network request is made [F2.13-AC10]', async () => {
     bridge.repositories.mockResolvedValue({ items: [entry('a', 'unknown'), entry('b', 'unknown')], notice: null })
     bridge.recheckRepositories.mockResolvedValue({ items: [entry('a', 'unknown'), entry('b', 'unknown')], notice: null })

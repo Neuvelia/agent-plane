@@ -15,6 +15,24 @@ const REFUSALS = ['missing', 'not_accessible', 'not_git_repository', 'not_reposi
 
 const isText = (v) => typeof v === 'string' && v !== ''
 
+// Bound on the engine's refusal message and the root's name passed to the renderer.
+const DETAIL_MAX = 512
+
+// A refusal never names a path (ADR-0063 decision 6). Anything that could be
+// one, or part of one, is dropped here rather than shown: the root's name must
+// be a single path element and the message must hold no separator.
+const plainName = (v) => isText(v) && v.length <= DETAIL_MAX && v !== '.' && v !== '..' && !/[/\\\0]/.test(v)
+const plainMessage = (v) => isText(v) && v.length <= DETAIL_MAX && !/[/\\\0]/.test(v)
+
+/** What a not_repository_root refusal adds (F2.13 requirement 3): the root folder's name and the engine message, as received. */
+function refusalDetail(code, body) {
+  if (code !== 'not_repository_root') return {}
+  const detail = {}
+  if (plainName(body.root_label)) detail.rootLabel = body.root_label
+  if (plainMessage(body.error.message)) detail.message = body.error.message
+  return detail
+}
+
 function readFile(file, io) {
   let text
   try {
@@ -65,7 +83,7 @@ function outcomeOf(response) {
     return { kind: 'ready', grant: body.grant, root: body.root, label: isText(body.label) ? body.label : path.basename(body.root) }
   }
   const code = body && body.error && body.error.code
-  if (status === 422 && REFUSALS.includes(code)) return { kind: 'refused', code }
+  if (status === 422 && REFUSALS.includes(code)) return { kind: 'refused', code, detail: refusalDetail(code, body) }
   if (status === 409 && code === 'too_many') return { kind: 'refused', code: 'too_many' }
   return { kind: 'unknown' }
 }
@@ -102,7 +120,7 @@ function createRepositories(file, deps) {
   }
 
   const statusOf = (id) => runtime.get(id)?.status ?? 'unknown'
-  const view = (i) => ({ id: i.id, label: i.label, status: statusOf(i.id), path: i.path })
+  const view = (i) => ({ id: i.id, label: i.label, status: statusOf(i.id), path: i.path, ...runtime.get(i.id)?.detail })
   const snapshot = () => ({ items: items.map(view), notice })
 
   async function register(folder) {
@@ -124,7 +142,8 @@ function createRepositories(file, deps) {
 
   function record(id, outcome) {
     if (outcome.kind === 'ready') runtime.set(id, { status: 'ready', grant: outcome.grant })
-    else runtime.set(id, { status: outcome.kind === 'refused' && outcome.code !== 'too_many' ? outcome.code : 'unknown' })
+    else if (outcome.kind === 'refused' && outcome.code !== 'too_many') runtime.set(id, { status: outcome.code, detail: outcome.detail })
+    else runtime.set(id, { status: 'unknown' })
   }
 
   // A stored root that now resolves elsewhere (say, replaced by a symlink to
@@ -161,7 +180,7 @@ function createRepositories(file, deps) {
       // The engine drops a held root that fails validation: the listed entry is no longer ready.
       const listed = items.find((i) => i.path === folder)
       if (listed) record(listed.id, outcome)
-      return { ok: false, reason: outcome.code }
+      return { ok: false, reason: outcome.code, ...outcome.detail }
     }
     const known = items.find((i) => i.path === outcome.root)
     if (known) {
