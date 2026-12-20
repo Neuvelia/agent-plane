@@ -80,6 +80,24 @@ The owner accepted this ADR on 2026-12-19.
     `omitted_bytes` and `failure: "write_failed"` (fixed code, no OS text or path); a stderr warning is also
     printed. If the append itself fails, the store-failure path applies.
 
+## Amendment: `attempt_id` is optional on `artifact_recorded` (2026-12-20, PR #344)
+
+The owner accepted this amendment on 2026-12-20. It clarifies decision 3 and is not a new
+decision.
+
+Decision 3 says the producer of `artifact_recorded` is the event envelope, the same fields
+`log_chunk` uses. The T2 validation (#200) also required a non-empty `attempt_id`, but
+`log_chunk` of a plain (non-loop) Shell node carries none, so a plain Shell node, the case of
+F3.5 spec criterion 1, could not announce its artifact. From PR #344 on:
+
+- `artifact_recorded` requires a non-empty `node_id` and `node_run_id`, as before;
+- `attempt_id` is present exactly when the producing output has one: a loop Shell attempt
+  (F1.6a) carries its attempt ID, and a plain Shell node run has no `attempt_id`;
+- nothing else in the payload or the validation changes.
+
+Validation only accepts more events than before. There is no event schema bump:
+`artifact_recorded` stays at event schema 18, and the event schema stays as on `main`.
+
 ## Alternatives considered
 
 ### A. A separate artifact directory outside the run
