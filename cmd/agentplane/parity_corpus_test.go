@@ -65,6 +65,16 @@ var corpus = map[string]string{
 	"E_BINDING_SELECT_SOURCE_TYPE":    selectCorpus("string", "string", "/n"),
 	"E_BINDING_SELECT_TARGET_TYPE":    selectCorpus("json", "artifact_ref", "/n"),
 
+	"E_POLICY_INVALID":            policyNodeCorpus("off"),
+	"E_POLICY_KEY_UNKNOWN":        corpusHead + "policy: {approvals: x}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+	"E_POLICY_VALUE_INVALID":      policyNodeCorpus("{network: false}"),
+	"E_POLICY_PATTERN_INVALID":    policyNodeCorpus("{paths: {write: [../x]}}"),
+	"E_POLICY_COMMAND_INVALID":    policyNodeCorpus("{commands: [./bin/go]}"),
+	"E_POLICY_NODE_TYPE":          corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {policy: {network: off}}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
+	"E_POLICY_WIDENS_DEFAULT":     corpusHead + "policy: {defaults: {network: off}}\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, policy: {network: on}}\nedges: []\noutputs: {}\n",
+	"E_POLICY_HUMAN_GATE_MISSING": corpusHead + "policy: {human_gate_at: L2}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+	"W_POLICY_NOT_EVALUATED":      corpusHead + "policy: {mode: enforce, defaults: {network: off}}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+
 	"E_SECRET_NAME_INVALID":          secretsCorpus("  Bad-Name: {secret_ref: env/X}\n", nodeShell("a", "")),
 	"E_SECRET_ENTRY_INVALID":         secretsCorpus("  tok: {secret_ref: env/X, value: nope}\n", nodeShell("a", "")),
 	"E_SECRET_REF_REQUIRED":          secretsCorpus("  tok: {}\n", nodeShell("a", "")),
@@ -219,4 +229,9 @@ func TestNoStaticCodeIsMissingFromTheCorpus(t *testing.T) {
 			t.Errorf("corpus entry %s is not a code of the validator any more", c)
 		}
 	}
+}
+
+// policyNodeCorpus is a graph whose one Shell node declares config.policy.
+func policyNodeCorpus(policy string) string {
+	return corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, policy: " + policy + "}\nedges: []\noutputs: {}\n"
 }

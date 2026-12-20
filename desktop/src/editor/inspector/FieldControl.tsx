@@ -181,7 +181,7 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
     case 'map':
       return <MapEditor {...p} label={p.label} setLocal={p.setLocal} />
     case 'group':
-      // No schema-v0 descriptor is a keyed group; should one appear, its value is edited under Advanced.
+      // config.policy (F3.9a) is the only keyed group; the engine reports it as not representable, so its value is edited under Advanced.
       return <p className="mu">{t('inspector.field.shape')}</p>
     default:
       return <TextCommit {...c} className={f.kind === 'string' ? 'mono' : ''} value={asText(p.value)} onCommit={(s) => p.onCommit(s)} />

@@ -27,9 +27,14 @@ const (
 // WorkspaceError is the error CanonicalWorkspace returns for a folder it
 // refuses, other than a non-absolute path. Its text never names the folder.
 type WorkspaceError struct {
-	Kind    WorkspaceKind
-	message string
-	cause   error
+	Kind WorkspaceKind
+	// RootName is the base name of the working tree's root for
+	// WorkspaceNotRoot, so a person can be told which folder to choose (F2.13
+	// requirement 3). It is a single path element, never a path, and is empty
+	// for every other kind or when the root could not be resolved.
+	RootName string
+	message  string
+	cause    error
 }
 
 func (e *WorkspaceError) Error() string { return "git scope: " + e.message }
@@ -39,8 +44,21 @@ func (e *WorkspaceError) Unwrap() error { return e.cause }
 // local interface without importing this package.
 func (e *WorkspaceError) WorkspaceFailure() string { return string(e.Kind) }
 
+// WorkspaceRootName returns RootName, for the same local-interface reading.
+func (e *WorkspaceError) WorkspaceRootName() string { return e.RootName }
+
 func refuse(kind WorkspaceKind, message string, cause error) error {
 	return &WorkspaceError{Kind: kind, message: message, cause: cause}
+}
+
+// notRoot refuses a folder inside a working tree whose root is canonical. The
+// root's name is kept only when it resolved; an unresolved root has no name.
+func notRoot(canonical string, cause error) error {
+	refusal := &WorkspaceError{Kind: WorkspaceNotRoot, message: "workspace must equal the Git worktree root", cause: cause}
+	if cause == nil {
+		refusal.RootName = filepath.Base(canonical)
+	}
+	return refusal
 }
 
 // resolveWorkspaceRoot evaluates symlinks and proves the result is a readable
@@ -99,7 +117,7 @@ func CanonicalWorkspace(ctx context.Context, workspace string) (string, error) {
 	}
 	canonical, err := filepath.EvalSymlinks(strings.TrimSuffix(string(top), "\n"))
 	if err != nil || canonical != root {
-		return "", refuse(WorkspaceNotRoot, "workspace must equal the Git worktree root", err)
+		return "", notRoot(canonical, err)
 	}
 	if _, err = git(ctx, root, "rev-parse", "--verify", "HEAD"); err != nil {
 		return "", refuse(gitFailureKind(err, WorkspaceNoCommit), "workspace requires a committed HEAD", err)

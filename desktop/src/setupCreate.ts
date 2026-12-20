@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DraftMaker } from './editor/TemplatePicker'
+import type { CreateChoice } from './editor/TemplatePicker'
 import type { GraphDocument } from './editor/useGraphDocument'
 
 // Setup's "Create and open" (ADR-0048). Creating asks for a file first (the
@@ -37,7 +37,7 @@ export function createOutcome(start: CreateStart, now: CreateNow): CreateOutcome
 type Doc = Pick<GraphDocument, 'doc' | 'error' | 'leave' | 'create'>
 
 /** Starts a create and reports where it led; returns the function setup calls. */
-export function useSetupCreate(g: Doc, onCreated: () => void, onShowEditor: () => void): (make: DraftMaker | undefined) => void {
+export function useSetupCreate(g: Doc, onCreated: () => void, onShowEditor: () => void): CreateChoice {
   const [start, setStart] = useState<CreateStart | null>(null)
   const grant = g.doc?.grant ?? null
   const asking = g.leave !== null
@@ -50,8 +50,8 @@ export function useSetupCreate(g: Doc, onCreated: () => void, onShowEditor: () =
     if (outcome === 'created') onCreated()
     else onShowEditor()
   }, [start, grant, g.error, asking, onCreated, onShowEditor])
-  return (make) => {
+  return (make, fill) => {
     setStart({ grant, error: g.error })
-    g.create(make)
+    g.create(make, fill)
   }
 }

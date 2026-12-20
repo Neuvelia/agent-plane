@@ -56,7 +56,8 @@ packages only):
 | Importer | In-repository imports |
 | --- | --- |
 | `fields`, `gitlocate`, `version` | none |
-| `domain/graph` | `fields` |
+| `domain/graph` | `domain/blastradius`, `domain/scope`, `domain/secrets`, `fields` |
+| `domain/blastradius` | `domain/events`, `domain/scope` |
 | `domain/secrets` | none |
 | `domain/scope` | `domain/events` |
 | `adapter/envsecrets` | `domain/secrets` |

@@ -72,6 +72,25 @@ decisions").
    unknown or not recorded makes the level "at least L2", never L1, so
    uncertainty goes to a human.
 
+### Amendment 2026-12-20 (owner decisions, T2)
+
+- **Threshold and graph outputs: rule B.** Decision 4's validation requires,
+  for every node at or above `policy.human_gate_at`, a Human node among its
+  transitive dependents. A graph output whose value comes (transitively,
+  through edges) from such a node is allowed only when the output's source node
+  is, or transitively depends on, a Human node that transitively depends on the
+  producer: the source waits for an approval that covers the producer. An output
+  fed by the producer, or by a node that does not wait for the Human node, is
+  refused with `E_POLICY_HUMAN_GATE_MISSING`, also when the Human node uses
+  `on_reject: continue`. Graph input bindings are not edges and never count. The
+  rejected alternative (no output reachable from the producer except through a
+  Human node) made such a node unable to feed any output, since a Human node
+  passes on only `decision`.
+- **`W_POLICY_NOT_EVALUATED`.** A top-level `policy` holding only
+  `human_gate_at` draws no warning, because validation applies that key in full.
+  This interprets owner decision D1 of #330 (option A) for this key; any other
+  key or node `config.policy` still warns until F3.9a T4.
+
 ## Alternatives considered
 
 ### Compute the level in the desktop
