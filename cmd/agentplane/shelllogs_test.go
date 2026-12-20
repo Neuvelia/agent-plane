@@ -2,9 +2,12 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -259,5 +262,53 @@ func TestKeepShellLogsWriteFailureLeavesTheNodeSucceeded(t *testing.T) {
 	p := recorded[0].Payload.(events.ArtifactRecordedPayload)
 	if p.Failure != events.ArtifactFailureWriteFailed || p.SizeBytes != 0 || !p.Truncated || p.OmittedBytes != 5 || strings.Contains(p.Failure, dir) {
 		t.Fatalf("payload = %#v", p)
+	}
+}
+
+// F3.5 T3 on serve: a served run started with --keep-shell-logs stores the
+// output of each Shell node and announces it.
+func TestServeKeepShellLogsStoresTheShellLogsOfAServedRun(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /usr/bin/printf")
+	s := startServe(t, "--keep-shell-logs")
+	graphPath, _ := filepath.Abs(filepath.Join("testdata", "golden", "chain.yaml"))
+	code, answer := s.call(t, "POST", "/runs", `{"graph_path":`+quote(graphPath)+`}`)
+	var started struct {
+		RunID string `json:"run_id"`
+	}
+	if err := json.Unmarshal([]byte(answer), &started); code != http.StatusAccepted || err != nil {
+		t.Fatalf("%d %s", code, answer)
+	}
+	recordedConcurrency(t, s, started.RunID) // the stream ends with the run
+	record, err := store.Store{Dir: s.dir}.Read(started.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents := map[string]string{}
+	for _, e := range artifactsOf(record.Events) {
+		contents[e.NodeID] = string(readArtifact(t, s.dir, started.RunID, e.Payload.(events.ArtifactRecordedPayload)))
+	}
+	if contents["a"] != "alpha" || contents["b"] != "beta" || len(contents) != 2 {
+		t.Fatalf("stored logs = %v", contents)
+	}
+}
+
+// F3.5 requirement 11 on serve: the notice is printed once at server start,
+// and not at all without the flag.
+func TestServeKeepShellLogsPrintsTheNoticeOnce(t *testing.T) {
+	old := serveStdin
+	t.Cleanup(func() { serveStdin = old })
+	for flags, want := range map[string]int{"--keep-shell-logs": 1, "": 0} {
+		serveStdin = strings.NewReader("") // end of stdin stops the server
+		args := []string{"serve", "--store-dir", t.TempDir()}
+		if flags != "" {
+			args = append(args, flags)
+		}
+		var errout bytes.Buffer
+		if code := runCommand(context.Background(), args, io.Discard, &errout); code != 0 {
+			t.Fatalf("serve %v: code=%d stderr=%s", args, code, errout.String())
+		}
+		if got := strings.Count(errout.String(), keepShellLogsNotice); got != want {
+			t.Fatalf("serve %v printed the notice %d times: %s", args, got, errout.String())
+		}
 	}
 }
