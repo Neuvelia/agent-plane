@@ -1,5 +1,5 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
-import type { ApEvent, ApiResponse, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunSummary } from '../types'
+import type { AgentSettings, ApEvent, ApiResponse, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunSummary } from '../types'
 
 // In-memory stand-in for the Electron preload bridge (window.agentplane).
 // It replays recorded fixtures: no sidecar, no network, no filesystem.
@@ -68,6 +68,8 @@ export interface BridgeData {
   /** F2.13 repository list: the stored entries, the one-time "reset" notice, what the folder dialog answers and what "Check again" returns. */
   repositories?: { items?: RepositoryEntry[]; notice?: 'reset'; add?: RepositoryAddResult; recheck?: RepositoryEntry[] }
 }
+
+const noAgents: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [] }
 
 export function createBridge(input: BridgeData): Window['agentplane'] {
   // A decision or a saved setting changes this copy, never the story's own parameters, so a story
@@ -202,6 +204,13 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
       return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
     },
+    // Settings, Agents has no story yet (F2.14 desktop slice S2): no adapter, nothing configured.
+    agentSettings: async () => structuredClone(noAgents),
+    chooseAgentBinary: async () => ({ ok: false, reason: 'cancelled' }),
+    clearAgentBinary: async () => ({ ok: false, reason: 'unknown_adapter' }),
+    setAgentModel: async () => ({ ok: false, reason: 'unknown_adapter' }),
+    setAgentExtraNames: async () => ({ ok: false, reason: 'unknown_adapter' }),
+    restartEngine: async () => ({ ok: true, settings: structuredClone(noAgents) }),
     setRecordingSettings: async (s) => {
       if (data.recordingSaveThrows) throw new Error('the main process did not answer')
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }
