@@ -4,6 +4,7 @@ import type { ApiFailure } from './api'
 import { rowText, type CapabilityResult, type RowText } from './capabilities'
 import { useI18n } from './i18n/context'
 import { CheckRow } from './newRunCheckRow'
+import { unlistedAgentNodes } from './newRunModel'
 import { runSummary, shownVersion, type SummaryAdapter, type SummaryNode } from './runSummaryModel'
 import { canStart, preflightState } from './preflight'
 import { EnvLines } from './settings/agentRowConfig'
@@ -88,7 +89,8 @@ export function AgentSummary({ s }: { s: Screen }) {
   // The summary replaces the list the person was reading: move focus to its heading.
   useEffect(() => heading.current?.focus(), [])
   const summary = runSummary(s.def, reportOf(s.capabilities), s.agents, s.repositories ?? [])
-  const startable = !!s.graph && canStart(preflightState(s.validation)) && !s.busy && !s.saving
+  // A list read again while the summary is open can drop a workspace's repository: Start waits, as on New run (requirement 9).
+  const startable = !!s.graph && canStart(preflightState(s.validation)) && !s.busy && !s.saving && unlistedAgentNodes(s.def, s.repositories).length === 0
   return (
     <section className="nr-sm" aria-labelledby="nr-sm-title" data-testid="run-summary">
       <div>

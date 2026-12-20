@@ -6,7 +6,8 @@ import type { ApiFailure } from '../src/api'
 import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
 import type { Definition, OpenResponse } from '../src/editor/types'
 import { preflightChecks, workspaceCountChecks } from '../src/newRunModel'
-import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
+import type { NewRunPorts } from '../src/newRunPorts'
+import { NewRunSession } from '../src/newRunSession'
 import { attachSession } from '../src/useNewRun'
 import type { AgentSettings, GraphGrantResult, RepositoryEntry, ValidationResult } from '../src/types'
 
@@ -50,7 +51,8 @@ class FakeBridge implements NewRunPorts {
   }
   validate = (grant: string) => this.validation(grant).promise
   document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue })
-  repositories: NewRunPorts['repositories'] = async () => []
+  // The fixture's Agent workspace is a listed root, so its start is not blocked (F2.14 requirement 9).
+  repositories: NewRunPorts['repositories'] = async () => [{ id: 'repo', label: 'repo', status: 'ready', path: '/work/repo' }]
   edit: NewRunPorts['edit'] = async () => ({ ok: false as const, code: 'x', message: 'x' })
   save: NewRunPorts['save'] = async () => ({ kind: 'failed' as const, code: 'x', message: 'x' })
   start = async (grant: string, inputs: string[]) => {
@@ -155,6 +157,7 @@ describe('New run session: starting', () => {
   it('starts with the filled inputs and cannot change graph while starting', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
@@ -173,6 +176,7 @@ describe('New run session: starting', () => {
     const bridge = new FakeBridge()
     bridge.startAnswer = { message: 'the graph file is not valid', diagnostics: [{ severity: 'error', code: 'E', message: 'bad' }] }
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
@@ -250,6 +254,7 @@ describe('New run session: review findings', () => {
   it('a pick that resolves while a run is starting keeps the graph and releases the new grant', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
@@ -343,6 +348,7 @@ describe('[F2.13-AC11] New run session: Run waits for a pending repository pick'
   const ready = async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
@@ -463,6 +469,7 @@ describe('[F2.14-AC2] New run session: an Agent graph starts only from its confi
   const ready = async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
@@ -478,7 +485,8 @@ describe('[F2.14-AC2] New run session: an Agent graph starts only from its confi
     session.back()
     await session.run(() => undefined)
     expect(bridge.started).toEqual([])
-    await confirmAndRun(session)
+    session.review()
+    await Promise.all([session.run(() => undefined), session.run(() => undefined)])
     expect(bridge.started).toHaveLength(1)
     expect(session.snapshot().reviewing).toBe(false)
   })
@@ -513,5 +521,33 @@ describe('[F2.14-AC2] New run session: an Agent graph starts only from its confi
     slow.resolve({ ...first, ignored: true })
     await flush()
     expect(session.snapshot().agents).toEqual({ ...first, pending: true })
+  })
+})
+
+describe('[F2.14-AC2] New run session: an empty or unlisted Agent workspace blocks the start (requirement 9)', () => {
+  const ready = async (repositories: NewRunPorts['repositories']) => {
+    const bridge = new FakeBridge()
+    bridge.repositories = repositories
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    return { bridge, session }
+  }
+
+  it('a workspace not in the list: the summary does not open and nothing is sent', async () => {
+    const { bridge, session } = await ready(async () => [{ id: 'o', label: 'o', status: 'ready', path: '/srv/other' }])
+    session.review()
+    expect(session.snapshot().reviewing).toBe(false)
+    await confirmAndRun(session)
+    expect(bridge.started).toEqual([])
+  })
+
+  it('a list that has not been read: the summary does not open and nothing is sent', async () => {
+    const { bridge, session } = await ready(async () => null)
+    await confirmAndRun(session)
+    expect(session.snapshot().reviewing).toBe(false)
+    expect(bridge.started).toEqual([])
   })
 })

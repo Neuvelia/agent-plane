@@ -17,7 +17,7 @@ import { NewRun } from '../src/NewRun'
 import { runSummary, shownVersion } from '../src/runSummaryModel'
 import type { AgentRow, AgentSettings, RepositoryEntry } from '../src/types'
 
-// F2.14 requirements 7, 8, 9a, 11 and 12 on New run: the confirmation summary of an Agent
+// F2.14 requirements 7, 8, 9, 9a, 11 and 12 on New run: the confirmation summary of an Agent
 // graph (adapter and version, workspace, isolation, environment names set or not, and the
 // real-CLI badge read from agentVerification.json), Start and Back, and the engine's typed
 // 422 refusals of an Agent start (ADR-0060 decision 4), matched on error.code only.
@@ -238,7 +238,7 @@ describe('[F2.14-AC2] New run confirms an Agent graph before it starts', () => {
     expect(started).toHaveBeenCalledWith('run-1')
   })
 
-  it('says "Checking agents…" while the engine runs its checks, and the graph cannot change meanwhile', async () => {
+  it('says "Checking agents…" while the engine runs its checks, sends one POST /runs, and the graph cannot change meanwhile', async () => {
     let answer!: (a: Answer) => void
     const bridge = makeBridge({ graph: agentGraph('claude'), answer: () => new Promise<Answer>((r) => (answer = r)) })
     await openSummary(bridge)
@@ -246,6 +246,8 @@ describe('[F2.14-AC2] New run confirms an Agent graph before it starts', () => {
     expect(q('summary-start')!.textContent).toBe('Checking agents…')
     expect((q('summary-back') as HTMLButtonElement).disabled).toBe(true)
     expect((q('choose') as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => q('summary-start')!.click()) // no second submit while the engine checks
+    expect(bridge.runs).toHaveLength(1)
     await act(async () => answer({ status: 202, body: { run_id: 'run-2' } }))
     await flush()
     expect(started).toHaveBeenCalledWith('run-2')
@@ -276,6 +278,69 @@ describe('[F2.14-AC2] New run confirms an Agent graph before it starts', () => {
     await click('run')
     expect(q('run-summary')).toBeNull()
     expect(bridge.runs).toHaveLength(1)
+  })
+})
+
+describe('[F2.14-AC2] an empty or unlisted Agent workspace blocks Start (requirement 9)', () => {
+  const runButton = () => q('run') as HTMLButtonElement
+  const focus = async () => {
+    await act(async () => void window.dispatchEvent(new Event('focus')))
+    await flush()
+  }
+
+  it('a workspace not in the list disables Run, which points at the failed row; nothing opens and nothing is sent', async () => {
+    const bridge = makeBridge({ graph: agentGraph('claude'), repos: [{ ...repo, path: '/srv/other' }] })
+    await mount(bridge)
+    await fill()
+    expect(runButton().disabled).toBe(true)
+    expect(q('repo-row-fix')!.dataset.tone).toBe('bad')
+    expect(runButton().getAttribute('aria-describedby')).toBe(q('repo-row-fix')!.id)
+    expect(q('repo-pick-fix')).not.toBeNull() // "Use a repository from your list"
+    await act(async () => runButton().click())
+    expect(q('run-summary')).toBeNull()
+    expect(bridge.runs).toEqual([])
+  })
+
+  it('an empty workspace disables Run', async () => {
+    const graph = agentGraph('claude')
+    graph.definition.nodes.fix!.config = { ...graph.definition.nodes.fix!.config, workspace: '' }
+    await mount(makeBridge({ graph }))
+    expect(runButton().disabled).toBe(true)
+    expect(q('repo-row-fix')!.textContent).toContain('No workspace is set.')
+  })
+
+  it('Run waits for the repository list: until it has been read an Agent graph cannot start, a Shell-only graph can', async () => {
+    const bridge = makeBridge({ graph: agentGraph('claude') })
+    bridge.agentplane.repositories = async () => Promise.reject(new Error('main did not answer'))
+    await mount(bridge)
+    expect(runButton().disabled).toBe(true)
+    expect(runButton().getAttribute('aria-describedby')).toBe(q('repo-unread')!.id)
+    bridge.agentplane.repositories = async () => ({ items: [repo], notice: null })
+    await focus()
+    expect(q('repo-unread')).toBeNull()
+    expect(runButton().disabled).toBe(false)
+
+    act(() => root.unmount())
+    root = createRoot(host)
+    const shell = agentGraph('claude')
+    delete (shell.definition.nodes as Record<string, unknown>).fix
+    const shellBridge = makeBridge({ graph: shell })
+    shellBridge.agentplane.repositories = async () => Promise.reject(new Error('main did not answer'))
+    await mount(shellBridge)
+    expect(q('repo-unread')).toBeNull()
+    expect(runButton().disabled).toBe(false)
+  })
+
+  it('a list read again while the summary is open that drops the workspace disables Start', async () => {
+    const bridge = makeBridge({ graph: agentGraph('claude') })
+    await openSummary(bridge)
+    expect((q('summary-start') as HTMLButtonElement).disabled).toBe(false)
+    bridge.agentplane.repositories = async () => ({ items: [], notice: null })
+    await focus()
+    expect(q('summary-node-fix')!.textContent).toContain('not in your repository list')
+    expect((q('summary-start') as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => q('summary-start')!.click())
+    expect(bridge.runs).toEqual([])
   })
 })
 
@@ -332,7 +397,7 @@ describe('[F2.14-AC9] New run shows a workspace_not_registered refusal', () => {
     expect([...q('refusal-nodes')!.querySelectorAll('.tag')].map((t) => t.textContent)).toEqual(['a', 'fix'])
     expect(q('refusal-remedy')!.textContent).toContain('Add the folder in Settings → Repositories')
     expect(q('refusal-message')).toBeNull()
-    expect(row.textContent).not.toContain('/work/repo')
+    expect(host.textContent).not.toContain('/work/repo')
     expect(bridge.reads.repositories).toBe(reads.repositories + 1)
   })
 

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { startRun, validateGraph } from './api'
 import { getCapabilities } from './capabilities'
 import { editDocument, openDocument, recentGraphs, saveDocument } from './editor/api'
-import { NewRunSession, type NewRunPorts } from './newRunSession'
+import type { NewRunPorts } from './newRunPorts'
+import { NewRunSession } from './newRunSession'
 import type { ChosenGraph } from './types'
 
 // F2.5e: binds a NewRunSession to the component's lifetime and to the bridge.

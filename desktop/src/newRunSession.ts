@@ -2,10 +2,9 @@ import { agentRefusal } from './agentRefusal'
 import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
 import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, keptConcurrency, requestedConcurrency, steppedConcurrency } from './concurrency'
-import type { EditOutcome } from './editor/api'
-import type { Definition, Op, SaveOutcome } from './editor/types'
-import { agentRepoRows, agentWorkspace, hasPending, inputFields, inputLines, pendingChanges, pendingOps, prunePending } from './newRunModel'
-import type { AgentSettings, ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, ValidationResult } from './types'
+import { agentRepoRows, agentWorkspace, hasPending, inputFields, inputLines, pendingChanges, pendingOps, prunePending, unlistedAgentNodes } from './newRunModel'
+import { errorMessage as message, writePending, type GraphSource, type NewRunPorts, type NewRunState } from './newRunPorts'
+import type { ChosenGraph, GraphGrantResult, RecentGraph } from './types'
 
 // F2.5e: the state behind New run, without React so its ordering rules are
 // testable. The graph is addressed by grant only; its path stays in the main
@@ -23,72 +22,10 @@ import type { AgentSettings, ChosenGraph, GraphGrantResult, RecentGraph, Reposit
 // - a graph with an Agent node starts only from the confirmation summary (F2.14
 //   requirement 11): `review` opens it and reads the report and main's agent settings
 //   again, `back` closes it, and `run` sends POST /runs only while it is open. A refused
-//   Agent start reads the report, the agent settings and the repository list again.
+//   Agent start reads the report, the agent settings and the repository list again;
+// - an Agent node whose workspace is empty or not in the repository list (or a list
+//   not read yet) blocks the summary and the start (F2.14 requirement 9).
 
-/** What the session needs from the engine and the main process. */
-export interface NewRunPorts {
-  openGraph(): Promise<GraphGrantResult>
-  openRecentGraph(id: string): Promise<GraphGrantResult>
-  recentGraphs(): Promise<RecentGraph[]>
-  closeGraph(grant: string): Promise<unknown>
-  validate(grant: string): Promise<ValidationResult | ApiFailure>
-  /** The granted file as the engine reads it (text, hash, definition), or null when it cannot be read. */
-  document(grant: string): Promise<GraphDocument | null>
-  /** The listed repositories (F2.13); null when the list cannot be read. */
-  repositories(): Promise<RepositoryEntry[] | null>
-  /** Applies operations to text; never writes the file. */
-  edit(grant: string, text: string, ops: Op[]): Promise<EditOutcome>
-  /** Writes the file if it still has `baseHash`. */
-  save(grant: string, baseHash: string, text: string): Promise<SaveOutcome>
-  /** `maxConcurrency` is absent for the engine default (ADR-0064). */
-  start(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure>
-  capabilities(): Promise<CapabilityResult>
-  /** Main's agent settings: adapter rows with `{name, set}` pairs, never a path or value (ADR-0062). */
-  agentSettings(): Promise<AgentSettings>
-}
-
-/** The text and hash of the granted file when it was last read, and its parsed definition. */
-export interface GraphDocument {
-  text: string
-  hash: string
-  definition: Definition | null
-}
-
-/** Why a save of the pending changes did not happen. Nothing was written in any of these cases. */
-export type SaveProblem = { kind: 'conflict' } | { kind: 'gone' } | { kind: 'failed'; message: string }
-
-/** Which option of the graph list is chosen: a recent graph by id, or a file chosen with the dialog. */
-export type GraphSource = { kind: 'recent'; id: string } | { kind: 'file' }
-
-export interface NewRunState {
-  graph: ChosenGraph | null
-  source: GraphSource | null
-  recent: RecentGraph[]
-  def: Definition | null
-  values: Readonly<Record<string, string>>
-  validation: ValidationResult | null
-  validationError: string | null
-  validating: boolean
-  /** Choosing a graph failed (dialog or recent entry); not a refused start. */
-  pickError: string | null
-  startError: ApiFailure | null
-  busy: boolean
-  capabilities: CapabilityResult | 'loading' | null
-  /** The max concurrency chosen for this run; null means the engine default. Never outside the report's bounds. */
-  concurrency: number | null
-  /** The listed repositories; null until one read has succeeded (never shown as a match). */
-  repositories: RepositoryEntry[] | null
-  /** Repository roots picked per Agent node, not yet saved. The file and `def` are unchanged. */
-  pending: Readonly<Record<string, string>>
-  saving: boolean
-  saveProblem: SaveProblem | null
-  /** Main's agent settings as last read; null until one read has succeeded. */
-  agents: AgentSettings | null
-  /** The confirmation summary of an Agent graph is open (F2.14 requirement 11). */
-  reviewing: boolean
-}
-
-const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 const unreachable = (e: unknown): ApiFailure => ({ message: message(e, 'the engine could not be reached'), diagnostics: [] })
 
 export class NewRunSession {
@@ -166,7 +103,7 @@ export class NewRunSession {
     const changes = pendingChanges(rows, this.state.pending)
     if (!g || !doc || changes.length === 0 || this.state.saving || this.state.busy || this.disposed) return
     this.set({ saving: true, saveProblem: null })
-    const problem = await this.writePending(g, doc, pendingOps(changes))
+    const problem = await writePending(this.ports, g.grant, doc, pendingOps(changes))
     if (!this.isCurrent(g)) return
     if (problem?.kind === 'conflict') return this.afterConflict(g)
     this.set(problem ? { saving: false, saveProblem: problem } : { saving: false, pending: {} })
@@ -220,7 +157,7 @@ export class NewRunSession {
   }
 
   private mayStart(): boolean {
-    return !this.state.busy && !this.state.saving && !this.disposed && !hasPending(this.state.def, this.state.pending)
+    return !this.state.busy && !this.state.saving && !this.disposed && !hasPending(this.state.def, this.state.pending) && unlistedAgentNodes(this.state.def, this.state.repositories).length === 0
   }
 
   private hasAgents(): boolean {
@@ -262,24 +199,6 @@ export class NewRunSession {
     this.document = null
     this.set({ saving: false, saveProblem: { kind: 'conflict' } })
     void this.inspect(g, true)
-  }
-
-  private async writePending(g: ChosenGraph, doc: { text: string; hash: string }, ops: Op[]): Promise<SaveProblem | null> {
-    const edited = await this.ports.edit(g.grant, doc.text, ops).catch((e): EditOutcome => ({ ok: false, code: 'unavailable', message: message(e, 'the engine could not be reached') }))
-    if (!edited.ok) return { kind: 'failed', message: edited.message }
-    const saved = await this.ports.save(g.grant, doc.hash, edited.doc.text).catch((e): SaveOutcome => ({ kind: 'failed', code: 'unavailable', message: message(e, 'the engine could not be reached') }))
-    switch (saved.kind) {
-      case 'saved':
-        return null
-      case 'conflict':
-        return { kind: 'conflict' }
-      case 'gone':
-        return { kind: 'gone' }
-      case 'exists':
-        return { kind: 'failed', message: '' }
-      default:
-        return { kind: 'failed', message: saved.message }
-    }
   }
 
   // As the inspector's picker: an answer overtaken by a later read is dropped, and a failed

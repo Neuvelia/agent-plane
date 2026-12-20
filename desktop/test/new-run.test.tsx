@@ -10,7 +10,8 @@ import type { Definition } from '../src/editor/types'
 import { I18nProvider } from '../src/i18n/context'
 import { agentWorkspace, graphShape, headline, inputFields, inputLines, preflightChecks, tally, type PreflightFacts } from '../src/newRunModel'
 import { NewRun, OptionsGroup } from '../src/NewRun'
-import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
+import type { NewRunPorts } from '../src/newRunPorts'
+import { NewRunSession } from '../src/newRunSession'
 import { preflightState } from '../src/preflight'
 
 const render = (initialGraph?: { grant: string; label: string }) =>

@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { CapabilityResult } from './capabilities'
 import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, shownConcurrency } from './concurrency'
 import { useI18n } from './i18n/context'
-import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
+import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, unlistedAgentNodes, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
 import { Glyph, type GlyphKind } from './ui/glyphs'
-import type { GraphSource } from './newRunSession'
+import type { GraphSource } from './newRunPorts'
 import { SettledPick } from './settledPick'
 import { CheckRow } from './newRunCheckRow'
-import { RepositoryRows } from './NewRunRepositories'
+import { blockingRowId, RepositoryRows } from './NewRunRepositories'
 import { AgentSummary, StartRefusalRow } from './NewRunSummary'
 import { useNewRun } from './useNewRun'
 import type { Definition } from './editor/types'
@@ -252,6 +252,8 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
   const pending = hasPending(s.def, s.pending)
   // An Agent graph opens its confirmation summary; only Start there sends the run (F2.14 requirement 11).
   const agents = agentWorkspace(s.def).agents > 0
+  // An Agent workspace that is empty or not in the repository list blocks Start (F2.14 requirement 9).
+  const blockedBy = blockingRowId(unlistedAgentNodes(s.def, s.repositories), s.repositories !== null)
   return (
     <aside className="nr-pre" aria-label={t('newrun.preflight')} data-testid="preflight-card">
       <div>
@@ -276,7 +278,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
       </ul>
       <div className="nr-go">
         <span className="nr-sum mu">{s.graph && !s.validating ? summary : ''}</span>
-        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending} aria-describedby={pending ? 'nr-repo-pending' : undefined} onClick={agents ? s.review : s.run}>
+        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending || blockedBy !== undefined} aria-describedby={pending ? 'nr-repo-pending' : blockedBy} onClick={agents ? s.review : s.run}>
           {t('newrun.run')}
         </button>
       </div>

@@ -51,18 +51,22 @@ const chooseAndType =
 const story = (bridge: BridgeData, play?: S['play']): S => ({ parameters: { bridge }, render, play })
 const opened = (o: unknown) => o as OpenResponse
 
+// The graph's Agent workspace is /work/repo; `listed` holds it, so Start is not blocked (F2.14 requirement 9).
+const entryOf = (id: string, label: string, path: string): RepositoryEntry => ({ id, label, status: 'ready', path })
+const listed = [entryOf('r1', 'repo', '/work/repo'), entryOf('r2', 'docs', '/home/person/src/docs')]
+
 /** Nothing chosen and nothing opened before. */
 export const NoGraph = story({ runs: [] })
 /** Recently opened graphs to pick from. */
 export const RecentGraphs = story({ runs: [], graph: { opened: opened(demoOpen), recent: [{ id: 'r1', label: 'demo-vertical.yaml' }, { id: 'r2', label: 'release-notes.yaml' }, { id: 'r3', label: 'docs-refresh.yaml' }] } })
 /** The artboard: an Agent graph writing directly into its workspace folder, Codex available, the issue filled. */
-export const AgentGraphReady = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: allAvailable } }, chooseAndType('#142 Range parser drops an open upper bound'))
+export const AgentGraphReady = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: allAvailable }, repositories: { items: listed } }, chooseAndType('#142 Range parser drops an open upper bound'))
 /** The same graph before its required input is filled, on an engine without a configured Codex. */
 export const AgentGraphCodexNotConfigured = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: linux } }, choose)
 /** The capability check never answers. */
 export const AgentGraphCheckingCodex = story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: fixIssueValidate, capabilities: { report: allAvailable, getHangs: true } }, choose)
 // #211: the engine reports a working-tree state for the shared Agent node "fix" (ADR-0073); a count never blocks the run.
-const withState = (workspace_state: WorkspaceState) => story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: { ...fixIssueValidate, node_info: { fix: { workspace_state } } }, capabilities: { report: allAvailable } }, chooseAndType('#142 Range parser drops an open upper bound'))
+const withState = (workspace_state: WorkspaceState) => story({ runs: [], graph: { opened: opened(fixIssueOpen) }, validate: { ...fixIssueValidate, node_info: { fix: { workspace_state } } }, capabilities: { report: allAvailable }, repositories: { items: listed } }, chooseAndType('#142 Range parser drops an open upper bound'))
 const unknown = (reason: string) => withState({ status: 'unknown', reason })
 /** Uncommitted files the agent can change: a warning, Run stays enabled. */
 export const UncommittedFiles = withState({ status: 'counted', modified: 3, untracked: 2 })
@@ -117,9 +121,7 @@ export const StartFails = story({ runs: [], graph: { opened: opened(demoOpen), r
 /** Choosing a graph fails: said under the list, not as a refused start. */
 export const PickFails = story({ runs: [], graph: { openError: 'the file is not a regular file' } }, choose)
 
-// F2.13 slice D3: the Agent workspace against the repository list. The graph's workspace is /work/repo.
-const entryOf = (id: string, label: string, path: string): RepositoryEntry => ({ id, label, status: 'ready', path })
-const listed = [entryOf('r1', 'repo', '/work/repo'), entryOf('r2', 'docs', '/home/person/src/docs')]
+// F2.13 slice D3: the Agent workspace against the repository list (`listed`, `entryOf` above).
 const unlisted = [entryOf('r2', 'docs', '/home/person/src/docs'), entryOf('r3', 'tools', '/home/person/src/tools')]
 const picked =
   (save?: 'conflict'): S['play'] =>
@@ -139,7 +141,7 @@ const picked =
 const repoStory = (items: RepositoryEntry[], play: S['play'], save?: 'conflict') => story({ runs: [], graph: { opened: opened(fixIssueOpen), save, edit: () => ({ status: 200, body: fixIssueOpen }) }, validate: fixIssueValidate, capabilities: { report: allAvailable }, repositories: { items } }, play)
 /** The Agent workspace is a listed repository: its label is named. */
 export const WorkspaceInRepositoryList = repoStory(listed, chooseAndType('#142 Range parser drops an open upper bound'))
-/** The workspace is not listed: a neutral warning and the picker. */
+/** The workspace is not listed: a failed row that blocks Run (F2.14 requirement 9) and the picker. */
 export const WorkspaceNotInRepositoryList = repoStory(unlisted, chooseAndType('#142 Range parser drops an open upper bound'))
 /** A repository picked: the pending one-line change with Save to graph file and Cancel; Run is disabled. */
 export const RepositoryChangePending = repoStory(unlisted, picked())
