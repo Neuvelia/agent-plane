@@ -5,8 +5,32 @@ exported as a JSON document or a CSV table. Both are derived from the run's reta
 of its graph snapshot. They contain metadata only: no log text, no recorded values (except the validated usage
 members below), no diffs, no approval prompts or comments, no artifact content.
 
-The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adapter/runexport`. The
-`runs export` command that exposes them is a later task (F3.7 T4).
+The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adapter/runexport`; the
+`runs export` command below exposes them.
+
+## Command
+
+```text
+agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
+```
+
+`--store-dir` defaults to `.agentplane/runs`, as for `runs list` and `runs show`. The document goes to stdout
+unless `--output` is given. `--output` is written to a temporary file in the target directory (mode 0600) and
+renamed into place, so a failure never leaves a partial or temporary file; an existing file is replaced only by
+that rename. The command reads the run only through the store's read path: it emits no event and leaves the
+run directory's file names, bytes and modification times unchanged. Only node ids and types are taken from the
+`graph.yaml` snapshot; when the snapshot cannot be parsed every `node_type` is omitted and a warning is printed
+on stderr.
+
+| Exit | When |
+| --- | --- |
+| 0 | exported (also for an `interrupted` run; a log ending in a torn line exports its readable prefix with `truncated: true` and a warning on stderr) |
+| 1 | the output could not be written (for example a missing directory), or stdout failed |
+| 2 | usage error (no run id first, `--format` missing or not `json`/`csv`, unknown flag); the run is still running or starting; `--output` resolves inside `--store-dir` (compared by directory identity after resolving symlinks, not by path text) |
+| 4 | invalid run id, missing run, corrupt log or a log from a newer event schema |
+
+On platforms without advisory file locks a live run reads as interrupted, so the running refusal is best effort
+there.
 
 ## Versioning
 

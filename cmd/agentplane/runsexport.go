@@ -1,0 +1,210 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"agentplane/internal/adapter/runexport"
+	"agentplane/internal/adapter/yamlgraph"
+	"agentplane/internal/store"
+)
+
+const runsExportName = "runs export"
+
+// errExportRunning is the refusal of a run that has not finished (F3.7
+// requirement 2): a live run has no stable summary to export.
+var errExportRunning = errors.New("run is still running; export after it finishes")
+
+// errOutputInStore refuses an --output inside the run store: the export is a
+// read and never writes into the store (F3.7 requirement 1).
+var errOutputInStore = errors.New("--output must not be inside --store-dir")
+
+// exportRequest is the parsed command line of runs export.
+type exportRequest struct {
+	runID    string
+	format   string
+	output   string
+	storeDir string
+}
+
+// runsExportCommand writes one stored run as an export format v1 document
+// (F3.7, ADR-0075). It reads only through store.Read, emits no event and
+// changes nothing in the store.
+func runsExportCommand(args []string, stdout, stderr io.Writer) int {
+	req, err := parseExportArgs(args)
+	if err != nil {
+		return usageError(runsExportName, err, false, stdout, stderr)
+	}
+	if err := refuseOutputInStore(req); err != nil {
+		return commandError(runsExportName, "error", "usage", err, nil, false, stdout, stderr, exitUsage)
+	}
+	record, code := readExportableRun(req, stdout, stderr)
+	if code != exitOK {
+		return code
+	}
+	doc, err := renderExport(req.format, exportInput(record, stderr))
+	if err != nil {
+		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
+	}
+	if req.output == "" {
+		if _, err := stdout.Write(doc); err != nil {
+			return presentationError(err, stderr)
+		}
+		return exitOK
+	}
+	if err := writeFileAtomic(req.output, doc); err != nil {
+		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
+	}
+	return exitOK
+}
+
+func parseExportArgs(args []string) (exportRequest, error) {
+	if len(args) == 0 || args[0] == "" || args[0][0] == '-' {
+		return exportRequest{}, errors.New("runs export requires a run ID first")
+	}
+	req := exportRequest{runID: args[0]}
+	fs := flag.NewFlagSet(runsExportName, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.StringVar(&req.format, "format", "", "json or csv")
+	fs.StringVar(&req.output, "output", "", "file to write instead of stdout")
+	fs.StringVar(&req.storeDir, "store-dir", defaultStoreDir, "run store directory")
+	if err := fs.Parse(args[1:]); err != nil {
+		return exportRequest{}, err
+	}
+	if fs.NArg() != 0 {
+		return exportRequest{}, errors.New("unexpected positional argument")
+	}
+	if req.format != "json" && req.format != "csv" {
+		return exportRequest{}, fmt.Errorf("--format must be json or csv, got %q", req.format)
+	}
+	return req, nil
+}
+
+// readExportableRun reads the run and refuses one that is still being
+// written. A missing run or an unreadable log is exit 4, as for runs show.
+func readExportableRun(req exportRequest, stdout, stderr io.Writer) (store.Record, int) {
+	record, err := store.Store{Dir: req.storeDir}.Read(req.runID)
+	if errors.Is(err, store.ErrRunStarting) {
+		return store.Record{}, commandError(runsExportName, "error", "usage", errExportRunning, nil, false, stdout, stderr, exitUsage)
+	}
+	if err != nil {
+		return store.Record{}, commandError(runsExportName, "error", "input", err, nil, false, stdout, stderr, exitRun)
+	}
+	if record.Summary.Status == store.StatusRunning {
+		return store.Record{}, commandError(runsExportName, "error", "usage", errExportRunning, nil, false, stdout, stderr, exitUsage)
+	}
+	if record.Summary.Truncated {
+		if _, err := fmt.Fprintln(stderr, "warning: event log ends with an incomplete line; exporting the readable prefix"); err != nil {
+			return store.Record{}, presentationError(err, stderr)
+		}
+	}
+	return record, exitOK
+}
+
+// exportInput maps a stored run to the export model's input. Only node ids and
+// types are taken from the graph snapshot; an unparsable snapshot leaves every
+// node type unknown and is reported on stderr.
+func exportInput(record store.Record, stderr io.Writer) runexport.Input {
+	in := runexport.Input{
+		Events:    record.Events,
+		NodeTypes: map[string]string{},
+		Status:    record.Summary.Status,
+		Truncated: record.Summary.Truncated,
+	}
+	def, err := yamlgraph.Parse(record.Graph)
+	if err != nil {
+		// A failed warning changes nothing in the export, so it is not an error.
+		_, _ = fmt.Fprintf(stderr, "warning: graph snapshot cannot be parsed, node types are omitted: %v\n", err)
+		return in
+	}
+	for id, node := range def.Nodes {
+		in.NodeTypes[id] = node.Type
+	}
+	return in
+}
+
+// renderExport builds the whole document in memory so that a failure never
+// leaves a partial export behind.
+func renderExport(format string, in runexport.Input) ([]byte, error) {
+	run, err := runexport.Build(in)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if format == "csv" {
+		err = runexport.WriteCSV(&buf, run)
+	} else {
+		err = runexport.WriteJSON(&buf, run)
+	}
+	return buf.Bytes(), err
+}
+
+// refuseOutputInStore compares directory identities, not path strings: the
+// output's directory and each of its parents are checked against the store
+// directory with os.SameFile after symlinks are resolved, so neither "..",
+// a symlink nor a case-insensitive file system can hide the store.
+func refuseOutputInStore(req exportRequest) error {
+	if req.output == "" {
+		return nil
+	}
+	storeInfo, err := os.Stat(req.storeDir)
+	if err != nil {
+		return nil // no store directory: nothing to write into; Read reports it
+	}
+	dir, err := filepath.Abs(filepath.Dir(req.output))
+	if err != nil {
+		return nil // the write reports an unusable path
+	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	for {
+		if info, err := os.Stat(dir); err == nil && os.SameFile(info, storeInfo) {
+			return errOutputInStore
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		dir = parent
+	}
+}
+
+// writeFileAtomic writes data to a temporary file next to path and renames it
+// into place, so a failure leaves neither a partial file nor a stray temporary.
+// os.CreateTemp creates the file with mode 0600, like the store files.
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".agentplane-export-*.tmp")
+	if err != nil {
+		return fmt.Errorf("write export: %w", err)
+	}
+	name := tmp.Name()
+	err = writeAndClose(tmp, data)
+	if err == nil {
+		err = os.Rename(name, path)
+	}
+	if err != nil {
+		return errors.Join(fmt.Errorf("write export %q: %w", path, err), removeIfPresent(name))
+	}
+	return nil
+}
+
+func writeAndClose(f *os.File, data []byte) error {
+	_, err := f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	return errors.Join(err, f.Close())
+}
+
+func removeIfPresent(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
