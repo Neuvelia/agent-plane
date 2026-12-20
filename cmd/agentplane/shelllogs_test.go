@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,5 +237,32 @@ func TestKeepShellLogsWriteFailureLeavesTheNodeSucceeded(t *testing.T) {
 	p := recorded[0].Payload.(events.ArtifactRecordedPayload)
 	if p.Failure != events.ArtifactFailureWriteFailed || p.SizeBytes != 0 || !p.Truncated || p.OmittedBytes != 5 || strings.Contains(p.Failure, dir) {
 		t.Fatalf("payload = %#v", p)
+	}
+}
+
+// F3.5 T3 on serve: a served run started with --keep-shell-logs stores the
+// output of each Shell node and announces it.
+func TestServeKeepShellLogsStoresTheShellLogsOfAServedRun(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /usr/bin/printf")
+	s := startServe(t, "--keep-shell-logs")
+	graphPath, _ := filepath.Abs(filepath.Join("testdata", "golden", "chain.yaml"))
+	code, answer := s.call(t, "POST", "/runs", `{"graph_path":`+quote(graphPath)+`}`)
+	var started struct {
+		RunID string `json:"run_id"`
+	}
+	if err := json.Unmarshal([]byte(answer), &started); code != http.StatusAccepted || err != nil {
+		t.Fatalf("%d %s", code, answer)
+	}
+	recordedConcurrency(t, s, started.RunID) // the stream ends with the run
+	record, err := store.Store{Dir: s.dir}.Read(started.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents := map[string]string{}
+	for _, e := range artifactsOf(record.Events) {
+		contents[e.NodeID] = string(readArtifact(t, s.dir, started.RunID, e.Payload.(events.ArtifactRecordedPayload)))
+	}
+	if contents["a"] != "alpha" || contents["b"] != "beta" || len(contents) != 2 {
+		t.Fatalf("stored logs = %v", contents)
 	}
 }

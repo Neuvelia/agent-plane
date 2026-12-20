@@ -373,7 +373,7 @@ instead of failing on an unknown field.
 - **`artifact_recorded` (F3.5, schema 18, ADR-0074).** Metadata of one stored
   run artifact (id, type, media type, size, hash, stream, truncation,
   redaction flag, optional `write_failed`), never content. Readers reject it
-  below 18. The Shell producer behind `run --keep-shell-logs` (T3) emits it per
+  below 18. The Shell producer behind `--keep-shell-logs` on `run` and `serve` (T3) emits it per
   Shell attempt and stream after the final redactor flush and before the node's
   terminal event; the producer is the envelope as on `log_chunk`.
 - **`run_started.max_concurrency` (#209 slice B, schema 19, ADR-0064).** The

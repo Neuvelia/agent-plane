@@ -79,7 +79,7 @@ go build -o bin/agentplane ./cmd/agentplane
 ```text
 agentplane graph validate PATH [--json]
 agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
-agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
@@ -153,8 +153,8 @@ and are stored with the run when a store is used. `serve --redact-env` has the
 same meaning as on `run` and also refuses to store a graph that contains a
 configured secret.
 
-`run --keep-shell-logs` (off by default; needs `--store-dir`, otherwise a usage
-error, exit 2) keeps the complete stdout and stderr of every Shell attempt as a
+`--keep-shell-logs` (off by default, on `run` and `serve`; `run` needs
+`--store-dir`, otherwise a usage error, exit 2) keeps the complete stdout and stderr of every Shell attempt as a
 file `<store>/<run_id>/artifacts/<sha256>` (0600, in a 0700 directory) and
 announces it with an `artifact_recorded` event that holds metadata only
 (ADR-0074, `docs/features/F3.5-artifact-store-local.md`). The file holds the same
