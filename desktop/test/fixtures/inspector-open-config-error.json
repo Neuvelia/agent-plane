@@ -121,6 +121,58 @@
      "id": "shell.config.stdout_json",
      "key": "stdout_json",
      "kind": "bool"
+    },
+    {
+     "fields": [
+      {
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "item": {
+          "format": "scope_pattern",
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string"
+         },
+         "key": "write",
+         "kind": "path_list"
+        }
+       ],
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group"
+      },
+      {
+       "enum": [
+        "on",
+        "off"
+       ],
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum"
+      },
+      {
+       "enum": [
+        "on",
+        "off"
+       ],
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum"
+      },
+      {
+       "id": "node.config.policy.commands",
+       "item": {
+        "format": "command",
+        "id": "node.config.policy.commands.item",
+        "kind": "string"
+       },
+       "key": "commands",
+       "kind": "list"
+      }
+     ],
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group"
     }
    ],
    "loop": {

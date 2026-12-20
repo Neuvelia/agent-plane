@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"agentplane/internal/adapter/yamlgraph/edit"
 	"agentplane/internal/fields"
 )
 
@@ -241,5 +242,20 @@ func TestInspectorDataWithoutACatalogueOrAParse(t *testing.T) {
 	// stat keeps its own strict body: the open-only member is refused there.
 	if status, out := call(t, ts, "POST", "/graphs/stat", map[string]any{"grant": g, "all_node_types": true}); status != 400 {
 		t.Errorf("stat with all_node_types: %d %v", status, out)
+	}
+}
+
+// A keyed group (config.policy, F3.9a) has no form control, so its YAML is
+// offered under Advanced instead of being hidden.
+func TestKeyedGroupValueIsListedAsAdvanced(t *testing.T) {
+	text := []byte("nodes:\n  a:\n    type: shell\n    config:\n      command: go\n      policy: {network: off}\n")
+	fs := []fields.Field{
+		{ID: "c", Key: "command", Kind: fields.String},
+		{ID: "p", Key: "policy", Kind: fields.Group, Fields: []fields.Field{{ID: "p.n", Key: "network", Kind: fields.Enum, Enum: []string{"on", "off"}}}},
+	}
+	config := map[string]any{"command": "go", "policy": map[string]any{"network": "off"}}
+	got := advanced(edit.ReadSnippets(text), "a", false, fs, config)
+	if want := []advancedDTO{{Key: "policy", YAML: "{network: off}", Reason: "shape"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("advanced = %+v, want %+v", got, want)
 	}
 }

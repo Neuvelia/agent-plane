@@ -15,6 +15,7 @@ document or event contract.
 | Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/agentplane/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
+| Artifact content route and `artifacts[]` on `GET /runs/{id}` (F3.5 T4, ADR-0074) | `artifacts.go`; the reader and listing in `internal/store/artifact_read.go`, `artifact_list.go` |
 | CLI composition of store, validators and executors | `cmd/agentplane/serve.go` |
 | Node-type catalogue from the validators' descriptors | `cmd/agentplane/catalogue.go` |
 | Renderer forwarding and sidecar token ownership | `desktop/electron/main.cjs`, `desktop/electron/allowlist.cjs` |
@@ -66,6 +67,18 @@ document or event contract.
   `bindings` `{source: {node, port} | {input}, target: {node, input}}` sorted
   by target then source (F2.7, ADR-0019 amendment). Names and types only, never
   configuration or values; an unparsable snapshot gives empty collections.
+- `GET /runs/{id}/artifacts/{artifact_id}` (F3.5, ADR-0074 decision 8) takes
+  only an id matching `^sha256-[0-9a-f]{64}$` that an `artifact_recorded` event
+  of that run names; it never takes a path. It serves through
+  `store.OpenArtifact` (Lstat of both levels, `SameFile`, whole-file hash
+  before any header) from the same handle, as `text/plain; charset=utf-8` for a
+  log or `application/octet-stream`, with `Content-Disposition: attachment`,
+  `nosniff` and `no-store`; never a type taken from the event. Unknown,
+  malformed or symlinked: 404 `not_found`; missing file: 404 with
+  `state: missing`; mismatch: 409 `corrupt` with `state: corrupt` and no bytes.
+  One `Range` is served; a multi-range request gets the whole body. No answer
+  carries a path. `GET /runs/{id}` lists `artifacts[]` (metadata, producer,
+  `state`), never a path; `runs show` adds the file `location`.
 - `POST /graphs/edit` refuses operations that change secret bindings with
   `secrets_read_only` (HTTP 422, text unchanged; the rule lives in
   `internal/adapter/yamlgraph/edit/secrets.go`). `PUT /graphs/save` still writes
@@ -124,6 +137,9 @@ authentication mechanism.
 ## Choose regression tests
 
 - Auth, routes, lifecycle, store/SSE and decisions: `server_test.go`.
+- Artifact route headers, Range, 404/409, symlinks and `artifacts[]` states:
+  `artifacts_test.go`; a fresh built `serve` and `runs show`:
+  `cmd/agentplane/runs_artifacts_test.go`.
 - `POST /runs` `max_concurrency` contract and check order: `concurrency_test.go`;
   served and CLI runs recording it: `cmd/agentplane/serve_concurrency_test.go`.
 - Run state the store derives (`interrupted_at_sequence`, `running` for a run
