@@ -9,6 +9,26 @@
 (ADR-0074, #321). Slice B no longer reserves 18; it takes the next free event schema number when it
 is implemented. Decision 4, Consequences, Implementation split and Validation below were edited to say so.
 
+**Amendment (2026-12-20). Owner decision (2026-12-20, #360: D1 = A; D2 revised in chat to a
+desktop-side bound of logical CPU cores).** Feature F2.5i
+(`docs/features/F2.5i-settings-default-max-concurrency.md`).
+
+- The desktop may set the engine's default: a Settings value kept by Electron main
+  (`userData/execution.json`) is passed to the sidecar as `serve --max-concurrency N` when it starts,
+  and a change applies through the F2.14 restart gate (ADR-0060 decision 6), never to a running engine.
+- The engine is unchanged. `serve --max-concurrency` remains both the default and the limit
+  (decision 1); there is no separate hard limit and none is added. The ticked D2 = A on #360 ("the
+  engine's existing hard limit") assumed one; the owner replaced it in chat with the bound below.
+- The desktop bounds what it passes: 1 to the number of logical CPU cores of the computer
+  (`os.availableParallelism()`, falling back to `os.cpus().length`). Main validates the value; the
+  renderer is not trusted. A saved value above this computer's bound is never used silently (F2.5i
+  requirement 4 and open question 1).
+- Per-run stays lower-only. The configured value becomes the flag, so it is the default and the
+  limit that `GET /capabilities` reports and that `POST /runs` checks (422
+  `max_concurrency_above_limit`); the New run stepper can only lower it for one run. "Raising above
+  the flag" (Non-goals) stays out: the desktop raises the flag itself, not a request above it.
+- No change to the request contract, the capability report, events or the run store.
+
 ## Context
 
 The desktop New run screen shows "Max concurrency" as a disabled stepper (ADR-0049, decision 3):
