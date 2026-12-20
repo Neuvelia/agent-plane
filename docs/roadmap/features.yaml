@@ -967,17 +967,26 @@ features:
       - id: F3.5-AC1
         text: "Run inspector otwiera artifact po restarcie."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/runs_artifacts_test.go::TestFreshBuiltServeReturnsAStoredArtifact"
+          - "internal/api/artifacts_test.go::TestArtifactRouteServesExactBytesAsAPlainTextAttachment"
+          - "internal/api/artifacts_test.go::TestArtifactRouteRequiresTheTokenAndTheHost"
+          - "internal/api/artifacts_test.go::TestArtifactRouteRefusesUnannouncedMalformedAndSymlinkedArtifacts"
+        note: "T4: spec criteria 2 and 3 (fresh built serve returns the exact bytes as a plain-text attachment; token, Host, unknown, malformed and symlinked ids). Open until the desktop read (T5, criterion 4) and the e2e (T6)."
       - id: F3.5-AC2
         text: "Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha."
         status: open
-        evidence: []
+        evidence:
+          - "internal/api/artifacts_test.go::TestDeletedArtifactIsMissingInTheListingAnd404OnRead"
+          - "internal/api/artifacts_test.go::TestChangedArtifactIs409CorruptEvenThroughARangeBeforeTheChange"
+          - "cmd/agentplane/runs_artifacts_test.go::TestRunsShowReportsADeletedArtifactAsMissing"
+        note: "T4: API and runs show parts of spec criteria 5 and 6 (deleted file is missing, changed byte is 409 corrupt also through a Range, appended byte lists corrupt). Open until the desktop inspector (T5) and the e2e (T6)."
     out_of_scope:
       - "Cloud object storage dopiero F4.10."
     decisions: ["ADR-0074"]
     divergences: []
-    tasks: [200]
-    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet."
+    tasks: [200, 329]
+    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet. T4 (#329): GET /runs/{id}/artifacts/{artifact_id} (token, Host, ids from the run's events, Lstat + SameFile + hash before header, text/plain or octet-stream attachment with nosniff, single Range, 404 missing, 409 corrupt), artifacts[] with state on GET /runs/{id}, runs show listing with the file location (internal/api/artifacts_test.go, cmd/agentplane/runs_artifacts_test.go)."
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap
