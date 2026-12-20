@@ -3447,7 +3447,12 @@ features:
         status: open
         evidence:
           - "cmd/agentplane/serve_adapters_test.go::TestServeRunsAnAgentGraphLikeRun"
-        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run; stays open until the New run summary and the badge source (desktop slice) land."
+          - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatAgreesWithTheRegistryPasses"
+          - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatDisagreesWithTheRegistryFails"
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationCoversTheAdapterTable"
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationNamesEachAdaptersOwnProof"
+          - "scripts/roadmapcheck/verification_test.go::TestMissingVerificationSourceFailsWhereTheDesktopExists"
+        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry, names an unknown criterion/feature or the file is missing, and cmd/agentplane tests fail when the ids differ from the adapter table or an adapter names another adapter's proof (the missing-adapter half of requirement 12 is checked by go test inside make check, not by roadmapcheck, which cannot import the table). Stays open until the New run summary renders the badge (desktop slice S5)."
       - id: F2.14-AC3
         text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
         status: open
@@ -3510,7 +3515,7 @@ features:
       - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
     decisions: ["ADR-0060", "ADR-0062"]
     divergences: []
-    tasks: [283, 188]
+    tasks: [283, 188, 333]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"
