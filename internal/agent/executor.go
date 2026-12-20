@@ -203,9 +203,26 @@ func (e Executor) ValidateNodeConfig(_ string, n graph.NodeDefinition) error {
 	if _, ok := n.Config["task"]; !ok {
 		in["task"] = graph.NewStringValue("preflight unresolved task")
 	}
-	_, err := parseNode(n, in)
-	return err
+	if _, err := parseNode(n, in); err != nil {
+		return err
+	}
+	return checkPolicy(n)
 }
+
+// checkPolicy refuses a config.policy that graph validation would refuse, with
+// the graph-owned reader; nothing evaluates a policy until F3.9a T4. The error
+// names the key, never the value.
+func checkPolicy(n graph.NodeDefinition) error {
+	raw, present := n.Config["policy"]
+	if !present {
+		return nil
+	}
+	if _, err := graph.ReadNodePolicy(raw); err != nil {
+		return fmt.Errorf("config.policy: %w", err)
+	}
+	return nil
+}
+
 func (e Executor) PreflightNode(ctx context.Context, _ string, n graph.NodeDefinition) error {
 	id, _ := n.Config["adapter"].(string)
 	a := e.Adapters[AdapterID(id)]

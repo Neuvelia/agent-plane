@@ -96,9 +96,9 @@ func NodePolicyField() fields.Field {
 	return fields.Field{ID: "node.config.policy", Key: policyKey, Kind: fields.Group, Fields: permissionFields("node.config.policy")}
 }
 
-// GraphPolicyFields describes the top-level policy block: its mode (default
+// PolicyFields describes the top-level policy block: its mode (default
 // audit, Open question 6) and the defaults every node inherits.
-func GraphPolicyFields() []fields.Field {
+func PolicyFields() []fields.Field {
 	return []fields.Field{
 		{ID: "policy.mode", Key: policyKeyMode, Kind: fields.Enum, Enum: []string{string(PolicyModeAudit), string(PolicyModeEnforce)}, Default: string(PolicyModeAudit)},
 		{ID: "policy.defaults", Key: policyKeyDefaults, Kind: fields.Group, Fields: permissionFields("policy.defaults")},

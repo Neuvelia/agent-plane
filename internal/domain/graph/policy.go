@@ -28,6 +28,7 @@ const policyKey = "policy"
 // (enforce). The zero value is audit, the documented default (Open question 6).
 type PolicyMode string
 
+// The two modes; the event contract uses the same words (events.PolicyMode*).
 const (
 	PolicyModeAudit   PolicyMode = "audit"
 	PolicyModeEnforce PolicyMode = "enforce"
@@ -47,6 +48,7 @@ func EffectiveMode(runner, declared PolicyMode) PolicyMode {
 // requests no restriction (requirement 2).
 type Toggle string
 
+// The two declared toggle values.
 const (
 	ToggleOn  Toggle = "on"
 	ToggleOff Toggle = "off"
@@ -117,8 +119,8 @@ type Permissions struct {
 	Commands   CommandSet
 }
 
-// GraphPolicy is the top-level policy block.
-type GraphPolicy struct {
+// Policy is the top-level policy block.
+type Policy struct {
 	Mode     PolicyMode
 	Defaults Permissions
 }
@@ -169,7 +171,7 @@ var ErrPolicyInvalid = errors.New("invalid policy")
 
 // ReadGraphPolicy reads a top-level policy block. A nil block is the audit
 // default with no restriction.
-func ReadGraphPolicy(config PolicyConfig) (GraphPolicy, error) {
+func ReadGraphPolicy(config PolicyConfig) (Policy, error) {
 	reader := &policyReader{}
 	policy := reader.graphPolicy(config)
 	return policy, reader.err()

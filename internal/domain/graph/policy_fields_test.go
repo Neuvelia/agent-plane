@@ -61,8 +61,8 @@ func TestNodePolicyFieldsEqualTheValidator(t *testing.T) {
 	})
 }
 
-func TestGraphPolicyFieldsEqualTheValidator(t *testing.T) {
-	top := graph.GraphPolicyFields()
+func TestPolicyFieldsEqualTheValidator(t *testing.T) {
+	top := graph.PolicyFields()
 	fieldstest.PinKeys(t, top, "mode", "defaults")
 	fieldstest.Run(t, fieldstest.Spec{
 		Fields:  top,

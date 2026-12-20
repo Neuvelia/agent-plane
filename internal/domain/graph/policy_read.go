@@ -63,8 +63,8 @@ var (
 	pathsKeys       = []string{policyKeyWrite}
 )
 
-func (r *policyReader) graphPolicy(config PolicyConfig) GraphPolicy {
-	policy := GraphPolicy{Mode: PolicyModeAudit}
+func (r *policyReader) graphPolicy(config PolicyConfig) Policy {
+	policy := Policy{Mode: PolicyModeAudit}
 	if config == nil {
 		return policy
 	}

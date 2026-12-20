@@ -42,10 +42,11 @@ func EnvironmentRefs(node graph.NodeDefinition) ([]string, error) {
 	return configStrings(node.Config, "environment_refs")
 }
 
-// checkConfigKeys refuses keys without a descriptor and a policy value graph
-// validation would refuse. The policy is read only to accept exactly what
-// Validate accepts; nothing evaluates it until F3.9a T4.
-func checkConfigKeys(node graph.NodeDefinition) error {
+func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeConfig, error) {
+	var cfg nodeConfig
+	if node.Type != "agent" {
+		return cfg, fmt.Errorf("expected agent node, got %q", node.Type)
+	}
 	keys := make([]string, 0, len(node.Config))
 	for key := range node.Config {
 		keys = append(keys, key)
@@ -54,24 +55,8 @@ func checkConfigKeys(node graph.NodeDefinition) error {
 	allowed := fields.AllowedKeys(ConfigFields(), node.Config)
 	for _, key := range keys {
 		if !allowed[key] {
-			return fmt.Errorf("unknown agent config field %q", key)
+			return cfg, fmt.Errorf("unknown agent config field %q", key)
 		}
-	}
-	if raw, present := node.Config["policy"]; present {
-		if _, err := graph.ReadNodePolicy(raw); err != nil {
-			return err // names the key, never the value
-		}
-	}
-	return nil
-}
-
-func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeConfig, error) {
-	var cfg nodeConfig
-	if node.Type != "agent" {
-		return cfg, fmt.Errorf("expected agent node, got %q", node.Type)
-	}
-	if err := checkConfigKeys(node); err != nil {
-		return cfg, err
 	}
 	adapter, ok := node.Config["adapter"].(string)
 	if !ok || strings.TrimSpace(adapter) == "" {
