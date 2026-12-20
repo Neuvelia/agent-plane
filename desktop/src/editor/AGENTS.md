@@ -14,7 +14,7 @@ before changing a document, operation or save flow.
 | Editor v2 layout: views, banners, inspector slot, drawer and status bar (F2.1b) | `EditorScreen.tsx`, `HeaderBar.tsx`, `SidePanel.tsx`, `IssuesPanel.tsx`, `editor-v2.css` |
 | Graph menu, step menu, dock and view controls; menu keyboard and motion | `GraphMenu.tsx`, `StepMenu.tsx`, `CanvasChrome.tsx`, `Menu.tsx` (presence and key model shared with the profile menu: `../ui/presence.ts`, `../ui/menuKeys.ts`) |
 | Step cards and edge labels: what a card says about a step | `StepCard.tsx`, `cardModel.ts`, `StepEdge.tsx` |
-| "New graph" picker (Blank or a bundled template, F2.12) | `TemplatePicker.tsx`, `../templates.ts` |
+| "New graph" picker (Blank or a bundled template, F2.12) and its F2.13 repository choice | `TemplatePicker.tsx`, `RepositoryChoice.tsx`, `../templates.ts`, `../repositoryList.ts` |
 | Port handles, operation gestures and keyboard paths | `GraphCanvas.tsx` |
 | Display positions and canvas-only helpers | `layout.ts` |
 | CodeMirror text editing and key bindings | `YamlEditor.tsx` |

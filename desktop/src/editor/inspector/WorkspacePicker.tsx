@@ -1,35 +1,12 @@
-import { useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/context'
 import type { MessageKey } from '../../i18n'
-import type { RepositoryEntry, RepositoryStatus } from '../../types'
+import { useListedRepositories } from '../../repositoryList'
+import type { RepositoryStatus } from '../../types'
 import type { JsonValue } from '../types'
 
 // "Choose from repository list" for the Agent workspace (F2.13 requirement 10). The list is read
 // through the id-only bridge call; a path is display text and becomes the value of one edit only
 // when the person chooses it. Typing a path by hand stays possible in the field above.
-
-/** The repository list, read on mount and again when the window regains focus. Null while unread or unreadable. */
-function useRepositories(): RepositoryEntry[] | null {
-  const [items, setItems] = useState<RepositoryEntry[] | null>(null)
-  useEffect(() => {
-    let live = true
-    let n = 0
-    const load = () => {
-      const seq = ++n
-      window.agentplane
-        ?.repositories()
-        .then((l) => seq === n && live && setItems(l.items))
-        .catch(() => undefined)
-    }
-    load()
-    window.addEventListener('focus', load)
-    return () => {
-      live = false
-      window.removeEventListener('focus', load)
-    }
-  }, [])
-  return items
-}
 
 const STATUS_KEY: Record<RepositoryStatus, MessageKey> = {
   ready: 'settings.repositories.status.ready',
@@ -50,7 +27,7 @@ interface Props {
 
 export function WorkspacePicker({ value, id, onChoose }: Props) {
   const { t } = useI18n()
-  const items = useRepositories()
+  const items = useListedRepositories()
   if (items === null) return null
   const matched = typeof value === 'string' ? items.find((e) => e.path === value) : undefined
   return (

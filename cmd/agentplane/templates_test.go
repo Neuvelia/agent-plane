@@ -263,6 +263,84 @@ func TestTemplatePlaceholdersAreMarkedAndAreTheOnlyGap(t *testing.T) {
 	}
 }
 
+// The desktop's template "Repository" choice (F2.13 requirement 11) sends the
+// new draft one set_config per workspace placeholder before its first save.
+// Through the real edit operation, the placeholder diagnostic is gone, every
+// workspace equals the chosen root, and only the placeholder lines change: the
+// `# FILL:` comment is kept as written (ADR-0020).
+// roadmap: F2.13-AC6
+func TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic(t *testing.T) {
+	root, err := filepath.Abs(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := json.Marshal(root)
+	filled := 0
+	for _, tpl := range loadTemplates(t) {
+		if len(tpl.entry.Placeholders) == 0 {
+			continue
+		}
+		draft := bytes.Replace(tpl.text, []byte("id: "+tpl.entry.ID+"\n"), []byte("id: my-new-graph\n"), 1)
+		res, err := edit.Apply(draft, workspaceFillOps(t, tpl.entry, value))
+		if err != nil {
+			t.Fatalf("%s: fill edit refused: %v", tpl.entry.ID, err)
+		}
+		assertOnlyPlaceholderLinesChanged(t, tpl.entry.ID, draft, res.Text, len(tpl.entry.Placeholders))
+		def, err := yamlgraph.Parse(res.Text)
+		if err != nil {
+			t.Fatalf("%s: filled draft does not parse: %v", tpl.entry.ID, err)
+		}
+		for _, p := range tpl.entry.Placeholders {
+			if got := def.Nodes[strings.Split(p.Path, ".")[1]].Config["workspace"]; got != root {
+				t.Errorf("%s: %s is %#v, want %q", tpl.entry.ID, p.Path, got, root)
+			}
+		}
+		if got, want := diagKeys(validateGraph(def).Diagnostics), templateWants(tpl.entry, true); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: filled draft reports %v, want only the declared warnings %v", tpl.entry.ID, got, want)
+		}
+		filled++
+	}
+	if filled == 0 {
+		t.Fatal("no template has a workspace placeholder")
+	}
+}
+
+// workspaceFillOps is what desktop/src/templates.ts workspaceFill sends: one
+// set_config of config.workspace per placeholder.
+func workspaceFillOps(t *testing.T, entry templateEntry, value json.RawMessage) []edit.Op {
+	t.Helper()
+	var ops []edit.Op
+	for _, p := range entry.Placeholders {
+		parts := strings.Split(p.Path, ".")
+		if len(parts) != 4 || parts[0] != "nodes" || parts[2] != "config" || parts[3] != "workspace" {
+			t.Fatalf("%s: placeholder %q is not a workspace", entry.ID, p.Path)
+		}
+		ops = append(ops, edit.Op{Op: edit.OpSetConfig, Node: parts[1], Path: []string{"workspace"}, Value: value})
+	}
+	return ops
+}
+
+func assertOnlyPlaceholderLinesChanged(t *testing.T, id string, before, after []byte, placeholders int) {
+	t.Helper()
+	was, now := strings.Split(string(before), "\n"), strings.Split(string(after), "\n")
+	if len(was) != len(now) {
+		t.Fatalf("%s: fill changed the line count from %d to %d", id, len(was), len(now))
+	}
+	changed := 0
+	for i := range was {
+		if was[i] == now[i] {
+			continue
+		}
+		changed++
+		if !strings.Contains(was[i], "# FILL:") || !strings.HasSuffix(now[i], was[i][strings.Index(was[i], " # FILL:"):]) {
+			t.Errorf("%s: line %d changed from %q to %q", id, i+1, was[i], now[i])
+		}
+	}
+	if changed != placeholders {
+		t.Errorf("%s: %d lines changed, want %d", id, changed, placeholders)
+	}
+}
+
 func TestAgentTemplateScopeIsConsistentAndGuardedByApproval(t *testing.T) {
 	for _, tpl := range loadTemplates(t) {
 		for nodeID, n := range tpl.def.Nodes {

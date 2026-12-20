@@ -46,6 +46,14 @@ describe('no graph rules in the renderer', () => {
     expect(hits).toEqual([])
   })
 
+  // F2.13 requirement 11: the repository fill of a template takes its places only from the index's
+  // placeholder paths. It never reads the template text, parses YAML or branches on a node type.
+  it('the template repository fill reads only the index', () => {
+    const fill = sources.find((s) => s.p.endsWith('templateFill.ts'))!
+    expect(fill.text).toMatch(/from '\.\.\/\.\.\/\.agents\/templates\/index\.json'/)
+    expect(fill.text).not.toMatch(/\.yaml|from ['"](yaml|js-yaml|@codemirror\/lang-yaml)['"]|YAML\.parse|JSON\.parse|\.type\s*[!=]==?|from ['"]\.\/templates['"]/)
+  })
+
   // F2.3: the bindings files read the engine's answers (list_connections, diagnostics, the batch itself).
   // They may map references to operations, but never compare port types, name a validator code or search for a cycle.
   const bindingFiles = sources.filter((s) => /[\\/]editor[\\/](bindings|connections|selection|graphData|hints)\.ts$|[\\/]editor[\\/](BindingsPanel|AddBindingForm|TargetOptions|NeedsConnection|GraphInputsCard|GraphOutputsCard)\.tsx$/.test(s.p))
