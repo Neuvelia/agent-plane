@@ -3407,7 +3407,7 @@ features:
           - "cmd/agentplane/serve_adapters_test.go::TestServeReportsTheEarliestFailingAgentCheck"
           - "desktop/test/sidecar-env.test.ts::F2.14-AC4"
           - "desktop/test/agents.test.ts::F2.14-AC4"
-        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. Open point for the owner: when agentplane adapters --json fails, the sidecar starts with no adapter, but main cannot name the catalogue and so removes no provider name (Failure behavior says 'every catalogue name removed'). Stays open for the e2e marker scan."
+        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. Known limitation decided by the owner (2026-12-20, PR #340, option C): when agentplane adapters --json fails, the sidecar starts with no adapter and main, having no table, removes no provider name; no cached table and no refusal to start (spec Failure behavior, ADR-0062). Stays open for the e2e marker scan."
       - id: F2.14-AC5
         text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
         status: open

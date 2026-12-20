@@ -145,6 +145,13 @@ Cons:
 
 Rejected: D2=A limits inheritance to the names a configured adapter may need.
 
+Owner decision (2026-12-20, PR #340, option C): decision 5 needs the table from decision 2. When
+`agentplane adapters --json` fails, times out or exceeds its cap, main starts the sidecar with no adapter and with
+its own environment unchanged; it keeps no cached table and does not refuse to start. This is an accepted gap: in
+that state a catalogue key set in the app's environment stays in the sidecar's environment, unredacted, and Shell
+nodes can read it through `env_allowlist`, while no Agent node can start. A cached last-known table and refusing to
+start were rejected.
+
 ## Consequences
 
 ### Positive
