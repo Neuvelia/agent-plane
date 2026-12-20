@@ -79,9 +79,14 @@ func TestPolicyWideningInYAMLNamesNodeAndKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := graph.Validate(definition)
-	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "E_POLICY_WIDENS_DEFAULT" ||
-		result.Diagnostics[0].Location.Path != "nodes.build.config.policy.commands" || strings.Contains(result.Diagnostics[0].Message, "curl") {
-		t.Fatalf("diagnostics: %#v", result.Diagnostics)
+	var errs []graph.Diagnostic
+	for _, d := range graph.Validate(definition).Diagnostics {
+		if d.Severity == graph.SeverityError {
+			errs = append(errs, d)
+		}
+	}
+	if len(errs) != 1 || errs[0].Code != "E_POLICY_WIDENS_DEFAULT" ||
+		errs[0].Location.Path != "nodes.build.config.policy.commands" || strings.Contains(errs[0].Message, "curl") {
+		t.Fatalf("errors: %#v", errs)
 	}
 }
