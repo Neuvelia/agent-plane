@@ -15,7 +15,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
 | 2 | Local IDE | 6/9 (66%) +2 diverged | 2/3 (66%) +1 diverged | - | partial |
-| 3 | Local Production Ready | 2/9 (22%) | 0/2 (0%) | - | not_met |
+| 3 | Local Production Ready | 3/9 (33%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -86,8 +86,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | in_progress | 0/2 | #200 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
-| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | in_progress | 1/2 | #326 |
-| [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 1/2 |  |
+| [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
+| [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | not_started | 0/2 | #184, #187 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | F3.11 | Local Diagnostics | P1 | in_progress | 0/1 |  |
@@ -204,9 +204,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | --- | --- | --- | --- |
 | F3.5-AC1 | Run inspector otwiera artifact po restarcie. |  |  |
 | F3.5-AC2 | Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha. |  |  |
-| F3.7-AC2 | CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne. |  | Writer level (T3) on hand-built event fixtures; the runs export CLI (T4) is in place (cmd/agentplane/export_test.go). Stays open until the runtime-level usage and secret tests (T5). |
-| F3.8-AC1 | Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie. |  | brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075). |
-| F3.10-AC2 | Eksport zawiera usage metadata. |  | brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1. |
+| F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
