@@ -28,6 +28,9 @@ type jsonDoc struct {
 	EventSchema         jsonSchema `json:"event_schema"`
 	Truncated           bool       `json:"truncated"`
 	Nodes               []jsonNode `json:"nodes"`
+	// Reason is appended after nodes so v1 documents keep their key order
+	// (ADR-0075 decision 5 amendment, #335).
+	Reason string `json:"reason,omitempty"`
 }
 
 type jsonRepo struct {
@@ -101,6 +104,7 @@ func toJSONDoc(r Run) jsonDoc {
 		EventSchema:         jsonSchema{Min: r.EventSchema.Min, Max: r.EventSchema.Max},
 		Truncated:           r.Truncated,
 		Nodes:               make([]jsonNode, 0, len(r.Nodes)),
+		Reason:              r.Reason,
 	}
 	if r.Repo != (Repo{}) {
 		doc.Repo = &jsonRepo{Name: r.Repo.Name, ID: r.Repo.ID, Branch: r.Repo.Branch, Commit: r.Repo.Commit}

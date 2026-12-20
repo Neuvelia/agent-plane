@@ -52,8 +52,8 @@ type shellLogState struct {
 
 // newShellLogTap returns a tap only for Shell nodes of a run that keeps logs
 // (F3.5 requirement 12): Agent nodes share the observer and never produce one.
-func newShellLogTap(logs ShellLogs, runID events.RunID, node string) *shellLogTap {
-	if logs == nil || node != nodeTypeShell {
+func newShellLogTap(logs ShellLogs, runID events.RunID, nodeType string) *shellLogTap {
+	if logs == nil || nodeType != nodeTypeShell {
 		return nil
 	}
 	return &shellLogTap{logs: logs, runID: runID, streams: map[events.Stream]*shellLogState{}}

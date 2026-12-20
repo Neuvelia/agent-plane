@@ -122,6 +122,9 @@ func TestShellLogsStoreOnlyRedactedBytesAcrossWritesAndTheFinalFlush(t *testing.
 	if got := logs.contents(); len(got) != 2 || got[0] != "before *** middle ***" || got[1] != "plain error" {
 		t.Fatalf("stored = %q", got)
 	}
+	if chunks := logChunkBytes(result.Events, events.Stdout); chunks != logs.contents()[0] {
+		t.Fatalf("log_chunk stdout %q differs from the artifact %q", chunks, logs.contents()[0])
+	}
 	recorded := artifactEvents(result)
 	if len(recorded) != 2 {
 		t.Fatalf("artifact_recorded = %#v", recorded)
@@ -139,6 +142,17 @@ func TestShellLogsStoreOnlyRedactedBytesAcrossWritesAndTheFinalFlush(t *testing.
 		t.Fatalf("producer = %#v, runs %v", recorded[0], logs.runIDs)
 	}
 	assertArtifactsBetweenLogsAndTerminal(t, result.Events)
+}
+
+// logChunkBytes concatenates the log_chunk data of one stream.
+func logChunkBytes(all []events.Event, stream events.Stream) string {
+	var data []byte
+	for _, e := range all {
+		if p, ok := e.Payload.(events.LogChunkPayload); ok && e.Type == events.LogChunk && p.Stream == stream {
+			data = append(data, p.Data...)
+		}
+	}
+	return string(data)
 }
 
 // assertArtifactsBetweenLogsAndTerminal checks that every artifact_recorded
@@ -244,4 +258,5 @@ func TestShellLogKeepsTheBytesReceivedBeforeCancellation(t *testing.T) {
 	if p := recorded[0].Payload.(events.ArtifactRecordedPayload); p.SizeBytes != 14 || p.Truncated {
 		t.Fatalf("payload = %#v", p)
 	}
+	assertArtifactsBetweenLogsAndTerminal(t, result.Events)
 }
