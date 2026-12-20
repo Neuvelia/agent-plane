@@ -61,7 +61,9 @@ keychain provider (D2=B) waits for F3.9, and a key field stored by the app (D2=C
    `{version: 1, adapters: [{id, display, bin_flag, option: {flag, placeholder} | null, provider_env: [...]}]}`.
    It runs no adapter, reads no environment value and writes nothing. Electron main runs it from the sidecar
    binary before each sidecar start, with an empty environment, a 10 s bound and a 64 KiB output cap. The desktop
-   therefore keeps no copy of the names.
+   therefore keeps no copy of the names. (Amended by the owner decision of 2026-12-20 below, superseding option C:
+   one copy of the names only, `desktop/electron/knownProviderEnv.json`, pinned to the table by a Go test and used
+   only to remove them when this read fails.)
 3. **Extra names per adapter.** In Settings, Agents, the user can list up to 16 more variable names per adapter.
    Names match `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, the rule of `recording.cjs`. Examples are `OPENAI_API_KEY` for an
    OpenCode model, or `HOME` for a Codex graph. The names are stored, without values, in the desktop's agent config
@@ -178,6 +180,9 @@ changed row must update the copy in the same change.
   adapter configured loses it when run from the desktop. The CLI is unchanged.
 - Redacting `HOME` for Codex graphs masks paths in traces (ADR-0058).
 - A new CLI command (`agentplane adapters --json`) becomes a documented contract.
+- The desktop's fallback copy of the catalogue names must change with any `providerEnv` row; the Go test fails until
+  it does. A desktop paired with a sidecar binary from another build still follows that binary's table whenever the
+  read succeeds.
 
 ## Compatibility and migration
 
@@ -191,6 +196,8 @@ Planned in F2.14:
 
 - Go: `agentplane adapters --json` matches the table and contains no value; every row's `providerEnv` is checked
   against a test that names its ADR source.
+- Go: `desktop/electron/knownProviderEnv.json` equals the table's `providerEnv` union
+  (`cmd/agentplane/knownproviderenv_test.go`, owner decision of 2026-12-20).
 - Electron main (unit): the sidecar environment drops catalogue names of unconfigured adapters and keeps configured
   ones that are set; extra names are never dropped; `--redact-env` for each set name, without duplicates; unset
   names are reported by name only; a marker value never reaches the renderer bridge, a log or the config file.

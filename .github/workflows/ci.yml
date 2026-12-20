@@ -28,8 +28,9 @@ jobs:
     # to main and a manual run always run every job, and so does any job when
     # this one fails (each job's `if` checks for `failure`, so a draft's
     # skipped `detect` skips them).
-    #   go:      any non-Markdown path outside desktop/, plus desktop/test/fixtures/
-    #            and desktop/src/agentVerification.json (Go tests and
+    #   go:      any non-Markdown path outside desktop/, plus desktop/test/fixtures/,
+    #            desktop/src/agentVerification.json and
+    #            desktop/electron/knownProviderEnv.json (Go tests and
     #            scripts/roadmapcheck read them)
     #   desktop: desktop/, the sidecar sources (cmd/, internal/, go.mod, go.sum,
     #            Makefile), .agents/ (bundled templates and graphs) and .github/
@@ -80,7 +81,7 @@ jobs:
           printf 'Changed paths:\n%s\n' "$changed"
           code="$(grep -Ev '\.md$' <<<"$changed" || true)"
           outside_desktop="$(grep -Ev '^desktop/' <<<"$code" || true)"
-          fixtures="$(grep -E '^desktop/(test/fixtures/|src/agentVerification\.json$)' <<<"$code" || true)"
+          fixtures="$(grep -E '^desktop/(test/fixtures/|src/agentVerification\.json$|electron/knownProviderEnv\.json$)' <<<"$code" || true)"
           roadmap="$(grep -E '^docs/(roadmap|features|adr)/' <<<"$changed" || true)"
           lane go "$outside_desktop$fixtures$roadmap"
           lane desktop "$(grep -E '^(desktop/|cmd/|internal/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
