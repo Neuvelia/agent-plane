@@ -68,8 +68,11 @@ func (h *CancelHandle) attach(m *runMachine) {
 // or a request after another cause was recorded, writes nothing and reports the
 // reason recorded first; a request after run_finished reports CancelRunEnded.
 // When the fact cannot be persisted it returns ErrCancelNotRecorded and cancels
-// nothing. It never waits for the run to stop.
+// nothing. It never waits for the run to stop. A nil handle has no run.
 func (h *CancelHandle) RequestUserCancel() (CancelOutcome, error) {
+	if h == nil {
+		return CancelOutcome{}, ErrRunNotAttached
+	}
 	h.mu.Lock()
 	m := h.machine
 	h.mu.Unlock()

@@ -925,6 +925,7 @@ features:
           - "cmd/agentplane/cancelgrace_test.go::TestTerminationCarriesGraceEscalationAndAbandonBound"
           - "cmd/agentplane/cancelgrace_test.go::TestPolicyReachesEveryExecutorAndAdapter"
           - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
+          - "cmd/agentplane/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
         note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
@@ -952,18 +953,29 @@ features:
           - "internal/adapter/runexport/reason_test.go::TestBuildRunReasonFromStoredSchemaFixtures"
           - "internal/adapter/runexport/reason_test.go::TestJSONRunReasonIsAppendedAfterNodesAndOmittedWhenNone"
           - "internal/adapter/runexport/reason_test.go::TestCSVOfACancelledRunKeepsTwelveColumns"
+          - "internal/runtime/cancel_handle_test.go::TestUserCancelIsPersistedBeforeAnyExecutorSeesCancellation"
+          - "internal/runtime/cancel_handle_test.go::TestFailedUserCancelPersistCancelsNothing"
+          - "internal/runtime/cancel_handle_test.go::TestUserCancelAfterADeadlineKeepsTheDeadlineReason"
+          - "internal/runtime/cancel_handle_test.go::TestRepeatedUserCancelIsIdempotent"
+          - "internal/api/cancel_test.go::TestCancelRouteAnswers202OnceTheFactIsStored"
+          - "internal/api/cancel_test.go::TestCancelRouteIsIdempotent"
+          - "internal/api/cancel_test.go::TestCancelRouteAfterAnInterruptReportsTheInterrupt"
+          - "internal/api/cancel_test.go::TestCancelRouteOfAFinishedRunIs409WithTheRecordedOutcome"
+          - "internal/api/cancel_test.go::TestCancelRouteOfARunThisServerDoesNotExecuteIs409NotActive"
+          - "internal/api/cancel_test.go::TestCancelRouteThatCannotStoreTheFactIs500AndCancelsNothing"
+          - "cmd/agentplane/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079"]
     divergences:
-      - text: "Brak trasy anulowania w loopback API: user_cancel z API/desktopu niewdrożony; trasa POST /runs/{id}/cancel zaakceptowana w ADR-0079 (#334 D1 = A), wdrożenie oczekuje."
+      - text: "Anulowanie z desktopu niewdrożone: silnik ma trasę POST /runs/{id}/cancel (ADR-0079 zadania 1 i 2: operacja runtime zapisuje cancel_requested{api, user_cancel} z fsync przed anulowaniem; odpowiedzi 202/409/404/422/500 jak w ADR-0079); oczekują wpis na liście dozwolonych tras Electron i akcja Cancel w rendererze (zadanie 3) oraz krok e2e F2.14-AC8 (zadanie 4)."
         adr: ADR-0079
         issue: 334
-      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D6 (cancel z API zapisany przed wykonaniem; kolejność zapis-potem-anulowanie zaakceptowana w ADR-0079)."
+      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8)."
         issue: 190
     tasks: [190, 278, 334, 335]
-    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343)."
+    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) wdrożone; desktop i e2e oczekują."
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
