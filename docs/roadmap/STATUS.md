@@ -84,7 +84,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | F3.3 | Resume / Recovery | P0 | not_started | 0/2 |  |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #335 |
-| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | in_progress | 0/2 | #200 |
+| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | in_progress | 0/2 | #200, #329 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
@@ -203,8 +203,8 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F3.5-AC1 | Run inspector otwiera artifact po restarcie. |  |  |
-| F3.5-AC2 | Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha. |  |  |
+| F3.5-AC1 | Run inspector otwiera artifact po restarcie. |  | T4: spec criteria 2 and 3 (fresh built serve returns the exact bytes as a plain-text attachment; token, Host, unknown, malformed and symlinked ids). Open until the desktop read (T5, criterion 4) and the e2e (T6). |
+| F3.5-AC2 | Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha. |  | T4: API and runs show parts of spec criteria 5 and 6 (deleted file is missing, changed byte is 409 corrupt also through a Range, appended byte lists corrupt). Open until the desktop inspector (T5) and the e2e (T6). |
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  |  |
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
