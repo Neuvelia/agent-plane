@@ -4,6 +4,7 @@ import { approvalContext } from './approvalContext'
 import { useConnectionReport } from './connection'
 import { DiffFiles } from './diffView'
 import { useRunStream } from './hooks'
+import { RunCancel, type RunCancelLook } from './RunCancel'
 import type { InboxItem, InboxKind } from './inbox'
 import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode } from './inboxRun'
 import type { MessageKey } from './i18n'
@@ -23,6 +24,8 @@ import { Pill } from './ui/primitives'
 type T = ReturnType<typeof useI18n>['t']
 
 export const KIND_GLYPH: Record<InboxKind, GlyphKind> = { approval: 'approval', failed: 'bad', interrupted: 'paused', running: 'running' }
+
+const CANCEL_LOOK: RunCancelLook = { danger: 'ib-btn bad', plain: 'ib-btn' }
 
 function Section({ title, children, testId }: { title: ReactNode; children: ReactNode; testId?: string }) {
   return (
@@ -274,7 +277,8 @@ function DecidedBar({ decision, focusNext, onNext }: { decision: string; focusNe
 /** How long "Copied" stays before the button reads "Copy summary" again. */
 const COPIED_MS = 2000
 
-function OpenBar({ summary, onOpen }: { summary: string; onOpen: () => void }) {
+/** `actions` sit before Open run: the Cancel control of a running run (ADR-0079). */
+function OpenBar({ summary, onOpen, actions }: { summary: string; onOpen: () => void; actions?: ReactNode }) {
   const { t } = useI18n()
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle')
   useEffect(() => {
@@ -297,6 +301,7 @@ function OpenBar({ summary, onOpen }: { summary: string; onOpen: () => void }) {
       </button>
       {copy === 'failed' && <span className="err inbox-small" role="alert">{t('inbox.copyFailed')}</span>}
       <span className="inbox-bar-gap" />
+      {actions}
       <button type="button" className="ib-btn pr" onClick={onOpen} data-testid="inbox-open-run">{t('approval.openRun')}</button>
     </div>
   )
@@ -378,7 +383,11 @@ export function InboxDetail({ item, age, onOpenRun, onDecided, onSettled, onNext
           onNext={onNext}
         />
       ) : (
-        <OpenBar summary={`${kind}: ${title}\n${lede}\n${item.graphId} · ${item.runId}`} onOpen={() => onOpenRun(item.runId)} />
+        <OpenBar
+          summary={`${kind}: ${title}\n${lede}\n${item.graphId} · ${item.runId}`}
+          onOpen={() => onOpenRun(item.runId)}
+          actions={item.kind === 'running' && !unreadable && lost === null ? <RunCancel runId={item.runId} run={run} look={CANCEL_LOOK} /> : undefined}
+        />
       )}
     </article>
   )

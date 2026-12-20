@@ -590,6 +590,9 @@ main:has(>.inbox){padding:0}
 .inbox-bar-gap{flex:1}
 .inbox-decided{display:inline-flex;align-items:center;gap:var(--space-8)}
 .inbox-bar-note{flex-basis:100%;font-size:var(--type-small-size)}
+/* ADR-0079: the Cancel control of a running run (Inbox bar and run inspector bar). */
+.run-cancel{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-8);min-width:0}
+.run-cancel-note{font-size:var(--type-small-size);max-width:52ch}
 /* Canvas buttons (tm.css): flat, 8px radius; one silver primary per screen. */
 .ib-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-8);height:var(--size-control);padding:0 var(--space-12);border:1px solid var(--card-line);border-radius:var(--radius-8);background:var(--raised);color:var(--fg);font:inherit;font-weight:500;white-space:nowrap;cursor:pointer;transition:background-color .15s}
 .ib-btn:hover:not(:disabled){background:var(--raised-hover)}

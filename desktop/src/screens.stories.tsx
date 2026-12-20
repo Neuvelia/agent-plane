@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { markWelcomeDone } from './capabilities'
-import type { BridgeData, BridgeRun, StreamEnding } from './storybook/bridge'
-import { agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -210,6 +210,38 @@ export const InspectorFilterSlow: S = { ...inspector(demoApprove, 'succeeded', '
 export const InspectorFilterFailed: S = { ...inspector(demoReject, 'failed', 'end'), play: openOverview('nodes-failed') }
 // Too few finished nodes: Slow is disabled and says why.
 export const InspectorSlowUnavailable: S = { ...inspector(runningParallel, 'running', 'open'), play: openOverview() }
+// ADR-0079: Stop run on a running run, over the recorded cancel (test/fixtures/cancelled.yaml).
+const cancelRun = (events: ApEvent[], cancel?: CancelStory): BridgeRun => ({ ...recorded(events, 'running', cancelGraph, cancelYaml, 'open'), cancel })
+/** Stop run…, once the recorded events show the long step running; then the confirmation. */
+const askStop: S['play'] = async ({ canvasElement }) => {
+  await untilSelector(canvasElement, '[data-testid="ri-step-long"][data-status="running"]')
+  ;((await untilSelector(canvasElement, '[data-testid="run-stop"]')) as HTMLElement).click()
+  await untilSelector(canvasElement, '[data-testid="run-stop-confirm"]')
+}
+const stopRun = (until: string): S['play'] => async (ctx) => {
+  await askStop(ctx)
+  ;(ctx.canvasElement.querySelector('[data-testid="run-stop-confirm"]') as HTMLElement).click()
+  await untilSelector(ctx.canvasElement, until)
+}
+export const InspectorCancelOffered: S = inspectorOf(cancelRun(cancelRunning))
+export const InspectorCancelConfirm: S = { ...inspectorOf(cancelRun(cancelRunning)), play: askStop }
+export const InspectorCancelSending: S = { ...inspectorOf(cancelRun(cancelRunning, { hang: true })), play: stopRun('[data-testid="run-cancel"][data-state="sending"]') }
+export const InspectorCancelRequested: S = { ...inspectorOf(cancelRun(cancelRunning, { after: [] })), play: stopRun('[data-testid="run-cancel"][data-state="pending"]') }
+export const InspectorCancelStoppingAfterRefresh: S = inspectorOf(cancelRun(cancelStopping))
+export const InspectorCancelEndsCancelled: S = { ...inspectorOf(cancelRun(cancelRunning, { after: cancelAfter })), play: stopRun('[data-testid="run-status"][data-run-status="cancelled"]') }
+export const InspectorCancelled: S = inspectorOf(recorded(cancelRecorded, 'cancelled', cancelGraph, cancelYaml))
+export const InspectorCancelNotRecorded: S = {
+  ...inspectorOf(cancelRun(cancelRunning, { status: 500, body: { error: { code: 'cancel_not_recorded', message: 'the cancel request could not be recorded; the run was not cancelled by it' } } })),
+  play: stopRun('[data-testid="run-cancel-problem"][data-outcome="not_recorded"]'),
+}
+export const InspectorCancelRunFinished: S = {
+  ...inspectorOf(cancelRun(cancelRunning, { status: 409, body: { error: { code: 'run_finished', message: 'the run has already finished' }, run: { id: rid(cancelRunning), status: 'succeeded', reason: '' } } })),
+  play: stopRun('[data-testid="run-cancel-problem"][data-outcome="finished"]'),
+}
+export const InspectorCancelNotActive: S = {
+  ...inspectorOf(cancelRun(cancelRunning, { status: 409, body: { error: { code: 'run_not_active', message: 'this run is not executed by this server' }, run: { id: rid(cancelRunning), status: 'running' } } })),
+  play: stopRun('[data-testid="run-cancel-problem"][data-outcome="not_active"]'),
+}
 export const InspectorRunNotFound: S = {
   parameters: { bridge: { runs: [] } satisfies BridgeData, bleed: true },
   render: () => (
@@ -307,6 +339,15 @@ export const InboxFailedSelected: S = inbox(triage, clickSelector('[data-testid=
 export const InboxRetriesUsedUp: S = inbox({ runs: [run(exhaustedRetries, 'failed', 'end', false)] })
 export const InboxInterruptedSelected: S = inbox(triage, clickSelector('[data-testid="inbox-item"][data-kind="interrupted"]', '[data-testid="inbox-detail"][data-kind="interrupted"]'))
 export const InboxRunningSelected: S = inbox(triage, clickSelector('[data-testid="inbox-item"][data-kind="running"]', '[data-testid="inbox-nodes"]'))
+// ADR-0079: Stop run in the Inbox detail of a running item; the recorded events then end it.
+export const InboxRunningCancel: S = inbox(
+  { runs: [{ ...recorded(cancelRunning, 'running', cancelGraph, cancelYaml, 'open'), cancel: { after: [] } }] },
+  async (ctx) => {
+    await clickSelector('[data-testid="inbox-item"][data-kind="running"]', '[data-testid="run-stop"]')!(ctx)
+    await clickSelector('[data-testid="run-stop"]', '[data-testid="run-stop-confirm"]')!(ctx)
+    await clickSelector('[data-testid="run-stop-confirm"]', '[data-testid="run-cancel"][data-state="pending"]')!(ctx)
+  },
+)
 export const InboxFilterStopped: S = inbox(triage, clickSelector('[data-testid="inbox-filter-stopped"]', '[data-testid="inbox-filter-stopped"][aria-pressed="true"]'))
 export const InboxFilterEmpty: S = inbox({ runs: [run(demoReject, 'failed', 'end')] }, clickSelector('[data-testid="inbox-filter-approvals"]', '[data-testid="inbox-filter-empty"]'))
 // Decided here: the request succeeds, the recorded approval_decided arrives, the list drops the approval; the row stays dimmed with its decision.

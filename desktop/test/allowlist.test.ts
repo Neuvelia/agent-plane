@@ -8,6 +8,7 @@ describe('renderer route allowlist (ADR-0021)', () => {
       ['POST', '/runs'],
       ['GET', '/runs/4af0e02b-4f3d-44f2-844d-37d46bb03cad'],
       ['POST', '/runs/4af0e02b-4f3d-44f2-844d-37d46bb03cad/decisions/node-run_1.2'],
+      ['POST', '/runs/4af0e02b-4f3d-44f2-844d-37d46bb03cad/cancel'],
       ['GET', '/approvals'],
       ['POST', '/graphs/validate'],
       ['POST', '/graphs/open'],
@@ -138,5 +139,39 @@ describe('renderer request bodies name a graph only by grant or text (ADR-0021, 
     expect(isBodyAllowed('POST', '/graphs/open', { grant: 'g1' })).toBe(true)
     expect(isBodyAllowed('PUT', '/graphs/save', { grant: 'g1', base_hash: null, text: 't' })).toBe(true)
     expect(isBodyAllowed('GET', '/runs', undefined)).toBe(true)
+  })
+})
+
+describe('the cancel route takes exactly one method, one path and no body (ADR-0079)', () => {
+  const run = '/runs/4af0e02b-4f3d-44f2-844d-37d46bb03cad/cancel'
+
+  it('[F2.14-AC5] reaches the cancel route only as POST on a run id', () => {
+    expect(isAllowed('POST', run)).toBe(true)
+    for (const [m, p] of [
+      ['GET', run],
+      ['PUT', run],
+      ['DELETE', run],
+      ['POST', '/runs/cancel'],
+      ['POST', '/runs//cancel'],
+      ['POST', '/runs/../cancel'],
+      ['POST', '/runs/%2e%2e/cancel'],
+      ['POST', `${run}/`],
+      ['POST', `${run}/x`],
+      ['POST', `${run}?force=1`],
+      ['POST', '/runs/abc/Cancel'],
+      ['POST', '/runs/abc/cancelx'],
+      ['POST', '/runs/abc/nodes/n1/cancel'],
+      ['POST', '/runs/abc/signal'],
+      ['POST', '/runs/abc/kill'],
+      ['POST', '/runs/abc/actions'],
+      ['POST', '/runs/cancel-all'],
+    ] as [string, string][]) expect(isAllowed(m, p), `${m} ${p}`).toBe(false)
+  })
+
+  it('[F2.14-AC5] forwards a cancel only when the renderer sent no body at all', () => {
+    expect(isBodyAllowed('POST', run, undefined)).toBe(true)
+    for (const body of [{}, null, '', 0, false, [], { reason: 'interrupt' }, { force: true }, { grace_ms: 1 }, 'user_cancel']) {
+      expect(isBodyAllowed('POST', run, body), JSON.stringify(body)).toBe(false)
+    }
   })
 })

@@ -219,6 +219,16 @@ export interface RunView {
   maxConcurrency?: number
   /** The engine's progress_omitted marker: part of the run's progress was not recorded. */
   progressOmitted?: ProgressOmitted
+  /** The first run-scoped cancel_requested (F3.4, ADR-0028/0079): the run is being stopped until run_finished. */
+  cancelRequested?: CancelRequestView
+  /** run_finished.reason as recorded (F3.4), e.g. user_cancel for a cancelled run. */
+  finishReason?: string
+}
+
+/** A run-scoped stop request as cancel_requested recorded it: closed-enum reason and source. */
+export interface CancelRequestView {
+  reason: string
+  source: string
 }
 
 export const MAX_LOG_CHARS = 64 * 1024
@@ -319,6 +329,11 @@ function apply(state: RunView, event: ApEvent): RunView {
       state.status = (str(p.status) as RunStatus) || 'failed'
       state.finishedAt = event.timestamp
       if (p.failure_kind) state.failureKind = str(p.failure_kind)
+      if (p.reason) state.finishReason = str(p.reason)
+      break
+    case 'cancel_requested':
+      // The first run-scoped request wins (F3.4 precedence); a node-scoped one stops only its node.
+      if (p.scope === 'run' && !state.cancelRequested) state.cancelRequested = { reason: str(p.reason), source: str(p.source) }
       break
     case 'node_ready':
       if (id) {
@@ -491,6 +506,9 @@ function summarize(event: ApEvent): EventSummary | null {
     case 'executor_abandoned':
       row.detail = str(p.reason) || undefined
       row.kind = 'failed'
+      break
+    case 'cancel_requested':
+      row.detail = str(p.reason) || undefined
       break
     case 'approval_requested':
       row.kind = 'human'

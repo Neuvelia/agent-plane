@@ -66,7 +66,11 @@ spec before changing an IPC or API boundary.
   `allowlist.cjs`) forwards `POST /runs` and `POST /graphs/validate` only with
   the body keys `graph_grant`, `inputs`, `max_concurrency` (the per-run,
   lower-only bound of ADR-0064; the engine checks the value) and `grant`, `text`; keep it a key
-  allow-list, since the Go decoder matches JSON keys case-insensitively. The Go
+  allow-list, since the Go decoder matches JSON keys case-insensitively.
+  `POST /runs/{id}/cancel` (ADR-0079) has an empty key list: it is forwarded
+  only when the renderer sent no body at all (`{}` and `null` are refused),
+  so the client chooses nothing about a cancel. No other cancel, signal or
+  action path is on the allowlist. The Go
   API still accepts `graph_path`/`path` for non-renderer clients (tests,
   scripts), so do not remove them from it. Keep graph-document writes
   grant-only; the Go API owns path checks, conflict detection and atomic save. Electron main and
