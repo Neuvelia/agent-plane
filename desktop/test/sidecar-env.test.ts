@@ -69,10 +69,19 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
   it('[F2.14-AC4] a name in the recording list is passed once, and one the sidecar lost is reported missing', () => {
     const shared = plan({ adapters: { claude: { path: '/opt/claude' } } }, { recording: { enabled: true, redactEnv: ['ANTHROPIC_API_KEY'], diffs: false } })
     expect(redacted(shared.args)).toEqual(['ANTHROPIC_API_KEY'])
-    expect(shared.recording).toEqual({ recording: true, diffs: false, missing: [] })
+    expect(shared.recording).toEqual({ recording: true, diffs: false, shellLogs: false, missing: [] })
     const lost = plan({ adapters: {} }, { recording: { enabled: true, redactEnv: ['GEMINI_API_KEY'], diffs: false } })
     expect(redacted(lost.args)).toEqual([])
-    expect(lost.recording).toEqual({ recording: false, diffs: false, missing: ['GEMINI_API_KEY'] })
+    expect(lost.recording).toEqual({ recording: false, diffs: false, shellLogs: false, missing: ['GEMINI_API_KEY'] })
+  })
+
+  it('keeps full Shell logs under the recording rule: on with every name set, off when the sidecar lost one (F3.5 criterion 15)', () => {
+    const kept = plan({ adapters: {} }, { recording: { enabled: false, redactEnv: [], diffs: false, shellLogs: true } })
+    expect(kept.args).toContain('--keep-shell-logs')
+    expect(kept.recording).toEqual({ recording: false, diffs: false, shellLogs: true, missing: [] })
+    const lost = plan({ adapters: {} }, { recording: { enabled: false, redactEnv: ['GEMINI_API_KEY'], diffs: false, shellLogs: true } })
+    expect(lost.args).not.toContain('--keep-shell-logs')
+    expect(lost.recording).toEqual({ recording: false, diffs: false, shellLogs: false, missing: ['GEMINI_API_KEY'] })
   })
 
   it('[F2.14-AC4] no marker value appears in the arguments', () => {

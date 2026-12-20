@@ -1,5 +1,5 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
-import type { AgentSettings, ApEvent, ApiResponse, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunSummary } from '../types'
+import type { AgentSettings, ApEvent, ApiResponse, ArtifactRead, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunArtifact, RunSummary } from '../types'
 
 // In-memory stand-in for the Electron preload bridge (window.agentplane).
 // It replays recorded fixtures: no sidecar, no network, no filesystem.
@@ -17,6 +17,10 @@ export interface BridgeRun {
   unreadable?: boolean
   /** Recorded events the engine appends after a decision on this run (approval_decided onward); delivered to live subscribers. */
   afterDecision?: ApEvent[]
+  /** `artifacts[]` of GET /runs/{id} (F3.5); default none. */
+  artifacts?: RunArtifact[]
+  /** What readArtifact answers per artifact id; an unlisted id reads as unknown. */
+  artifactReads?: Record<string, ArtifactRead>
 }
 
 /** What the graph document API answers in a story (ADR-0021). Responses are recorded from the real API. */
@@ -135,7 +139,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       if (method === 'GET' && path === '/runs') return respond(200, { runs: data.runs.map((r) => r.summary) }) as ApiResponse<T>
       if (method === 'GET' && run) {
         const r = data.runs.find((x) => x.summary.run_id === decodeURIComponent(run[1]!))
-        return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph }) : respond(404, null)) as ApiResponse<T>
+        return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph, artifacts: r.artifacts ?? [] }) : respond(404, null)) as ApiResponse<T>
       }
       if (method === 'GET' && path === '/approvals') {
         approvalReads += 1
@@ -202,7 +206,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     },
     recordingSettings: async () => {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
-      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
+      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] })
     },
     // Settings, Agents has no story yet (F2.14 desktop slice S2): no adapter, nothing configured.
     agentSettings: async () => structuredClone(noAgents),
@@ -216,9 +220,13 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }
       const bad = s.redactEnv.find((n) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n))
       if (bad !== undefined) return { ok: false, code: 'invalid', name: bad }
-      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] }
-      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs }
+      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] }
+      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs, shellLogs: s.shellLogs }
       return { ok: true, settings: structuredClone(data.recording) }
+    },
+    readArtifact: async (runId, artifactId) => {
+      const r = data.runs.find((x) => x.summary.run_id === runId)
+      return structuredClone(r?.artifactReads?.[artifactId] ?? { state: 'unknown', status: 404 })
     },
   }
 }

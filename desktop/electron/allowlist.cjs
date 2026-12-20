@@ -40,4 +40,4 @@ function isBodyAllowed(method, requestPath, body) {
   return Object.keys(body).every((key) => rule[2].includes(key))
 }
 
-module.exports = { isAllowed, isBodyAllowed }
+module.exports = { isAllowed, isBodyAllowed, ID }

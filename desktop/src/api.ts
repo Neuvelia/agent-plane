@@ -1,4 +1,4 @@
-import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunSummary, ValidationResult } from './types'
+import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
 // network: the main process owns the sidecar address and token.
@@ -40,6 +40,17 @@ export async function lookupRun(id: string): Promise<RunLookup> {
 export async function getRun(id: string): Promise<{ summary: GraphSummary; graph: string; run: RunSummary } | null> {
   const found = await lookupRun(id)
   return found.kind === 'found' ? { summary: found.summary, graph: found.graph, run: found.run } : null
+}
+
+/**
+ * The artifacts of a run with the state of each file (F3.5 requirement 8), from
+ * `GET /runs/{id}`. A run from an engine without artifacts reads as none; null
+ * means the engine could not read the run.
+ */
+export async function listArtifacts(id: string): Promise<RunArtifact[] | null> {
+  const r = await bridge().request<{ run: RunSummary; artifacts?: RunArtifact[] }>('GET', `/runs/${encodeURIComponent(id)}`)
+  if (r.status !== 200 || !r.body || !('run' in r.body)) return null
+  return Array.isArray(r.body.artifacts) ? r.body.artifacts : []
 }
 
 export const listApprovals = (): Promise<PendingApproval[]> => getList<'approvals', PendingApproval>('/approvals', 'approvals')
