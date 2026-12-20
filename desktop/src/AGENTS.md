@@ -24,7 +24,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Event-derived run insight | `insight.ts` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
 | Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and language | `ui/`, `design/`, `i18n/` |
-| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, is also shown read only in New run) |
+| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; Settings, Agents rows (F2.14): main's agent settings joined with the report in `settings/agentConfig.ts` (pure), `settings/useAgentSettings.ts`, `settings/agentRowConfig.tsx`, by adapter id only, never a path or value; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, is also shown read only in New run) |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
 | Local profile name (F2.5h): the `agentplane.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |
@@ -96,7 +96,8 @@ as implemented merely because the full spec describes it.
   `desktop/test/schema10.test.ts`.
 - Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
   Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
-  `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`.
+  `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`;
+  Settings, Agents rows (F2.14: table order, Detect join, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure, AGENTPLANE_CODEX_BIN source): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
 - Run overview selectors and views (F2.6: waits, critical path, outcome, node filters, timeline segments): `desktop/test/overview.test.ts`, `desktop/test/overview.test.tsx`.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.

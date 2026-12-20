@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
 import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
-import type { RepositoryAddResult, RepositoryEntry } from '../types'
+import type { AgentChangeResult, AgentRow, AgentSettings, RepositoryAddResult, RepositoryEntry } from '../types'
 
 // F2.5f Settings. Preferences come from the in-memory bridge; the capability
 // report is the recorded Linux one or a row-level variant of it. Plays wait for
@@ -123,4 +123,32 @@ export const RepositoriesCheckAgain: S = story({ repositories: { items: [repo('r
   await open('repositories', repoRow('r1'))!(ctx)
   ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="repositories-check"]')).click()
   await until(ctx.canvasElement, '[data-status="missing"]')
+})
+
+// F2.14 Settings, Agents: main's agent settings joined with the capability report. Every row
+// shows a base name or "Not chosen", never a path, and environment names as set or not set.
+const agentRow = (id: string, display: string, over: Partial<AgentRow> = {}): AgentRow => ({ id, display, file: null, source: 'none', option: null, model: null, extraNames: [], env: [], invalid: false, ...over })
+const configured: AgentSettings = {
+  catalogue: 'ok',
+  ignored: false,
+  pending: false,
+  adapters: [
+    agentRow('codex', 'Codex', { file: 'codex', source: 'env_fallback' }),
+    agentRow('claude', 'Claude Code', { file: 'claude', source: 'chosen', env: [{ name: 'ANTHROPIC_API_KEY', set: true }] }),
+    agentRow('cursor-agent', 'Cursor CLI', { env: [{ name: 'CURSOR_API_KEY', set: false }] }),
+    agentRow('gemini', 'Gemini CLI', { env: [{ name: 'GEMINI_API_KEY', set: false }] }),
+    agentRow('grok', 'Grok Build', { file: 'grok', source: 'chosen', invalid: true, env: [{ name: 'XAI_API_KEY', set: true }] }),
+    agentRow('copilot', 'GitHub Copilot', { env: [{ name: 'COPILOT_GITHUB_TOKEN', set: false }, { name: 'GH_TOKEN', set: true }] }),
+    agentRow('opencode', 'OpenCode', { file: 'opencode', source: 'chosen', option: { placeholder: 'PROVIDER/MODEL' }, model: 'openai/gpt-5', extraNames: ['OPENAI_API_KEY'], env: [{ name: 'OPENAI_API_KEY', set: false }] }),
+  ],
+}
+const agentsStory = (settings: AgentSettings, shows: string, change?: AgentChangeResult): S => story({ agents: { settings, change } }, open('agents', shows))
+export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-config-opencode"]')
+export const AgentsPendingRestart: S = agentsStory({ ...configured, pending: true }, '[data-testid="agents-pending"]')
+export const AgentsTableFailed: S = agentsStory({ catalogue: 'failed', ignored: false, pending: false, adapters: [] }, '[data-testid="agents-table-failed"]')
+export const AgentsFileIgnored: S = agentsStory({ ...configured, ignored: true }, '[data-testid="agents-table-ignored"]')
+export const AgentsChosenAndRestarted: S = story({ agents: { settings: configured, change: { ok: true, applied: 'restarted', settings: configured } } }, async (ctx: Ctx) => {
+  await open('agents', '[data-testid="agent-choose-cursor-agent"]')!(ctx)
+  ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="agent-choose-cursor-agent"]')).click()
+  await until(ctx.canvasElement, '[data-testid="agents-restart-applied"]')
 })

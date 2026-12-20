@@ -1,0 +1,160 @@
+import { useEffect, useId, useState } from 'react'
+import { useI18n } from '../i18n/context'
+import type { AgentRow } from '../types'
+import { Button } from '../ui/primitives'
+import { FAILURE_TEXT } from './agentConfig'
+import { namesDirty } from './recording'
+import type { AgentSettingsState } from './useAgentSettings'
+
+// One adapter's settings inside its Agents card (F2.14 requirements 1, 5 and 6,
+// ADR-0062 decision 7). The program is chosen in main's native dialog: the row
+// shows only its base name and where it comes from. Environment names show only
+// whether they are set; no value is ever on screen.
+
+export function AgentRowConfig({ row, agents, describedBy }: { row: AgentRow; agents: AgentSettingsState; describedBy: string }) {
+  const { t } = useI18n()
+  const notice = agents.rowNotice?.id === row.id ? agents.rowNotice : null
+  return (
+    <div className="st-agent-config" data-testid={`agent-config-${row.id}`}>
+      <ProgramLine row={row} agents={agents} describedBy={describedBy} />
+      {row.invalid && (
+        <p className="err" role="alert" data-testid={`agent-invalid-${row.id}`}>
+          {t('settings.agents.rowInvalid')}
+        </p>
+      )}
+      {row.option && <ModelLine row={row} agents={agents} />}
+      <NamesLine row={row} agents={agents} />
+      <EnvLines row={row} />
+      {notice && (
+        <p className="st-notice err" role="alert" data-testid={`agent-notice-${row.id}`}>
+          {t(FAILURE_TEXT[notice.action][notice.failure])}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function ProgramLine({ row, agents, describedBy }: { row: AgentRow; agents: AgentSettingsState; describedBy: string }) {
+  const { t } = useI18n()
+  const busy = agents.busy || undefined
+  return (
+    <div className="st-agent-field">
+      <span className="k">{t('settings.agents.program')}</span>
+      <span className="v">
+        {row.file ? (
+          <span className="mono" data-testid={`agent-file-${row.id}`}>
+            {row.file}
+          </span>
+        ) : (
+          <span className="mu" data-testid={`agent-file-${row.id}`}>
+            {t('settings.agents.programNone')}
+          </span>
+        )}
+        {row.source === 'env_fallback' && (
+          <span className="st-tg" data-testid={`agent-fallback-${row.id}`}>
+            {t('settings.agents.fromCodexEnv')}
+          </span>
+        )}
+      </span>
+      <Button size="sm" onClick={() => !agents.busy && agents.chooseBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-choose-${row.id}`}>
+        {row.source === 'chosen' ? t('settings.agents.change') : t('settings.agents.choose')}
+      </Button>
+      {row.source === 'chosen' && (
+        <Button size="sm" onClick={() => !agents.busy && agents.clearBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-clear-${row.id}`}>
+          {t('settings.agents.clear')}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/** A text draft that follows the saved value whenever main's answer changes it. */
+function useDraft(saved: string): [string, (text: string) => void] {
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => setDraft(saved), [saved])
+  return [draft, setDraft]
+}
+
+function ModelLine({ row, agents }: { row: AgentRow; agents: AgentSettingsState }) {
+  const { t } = useI18n()
+  const id = useId()
+  const hintId = useId()
+  const [draft, setDraft] = useDraft(row.model ?? '')
+  return (
+    <div className="st-agent-field">
+      <label className="k" htmlFor={id}>
+        {t('settings.agents.model')}
+      </label>
+      <div className="v st-names">
+        <input id={id} value={draft} readOnly={agents.busy} aria-describedby={hintId} onChange={(e) => setDraft(e.target.value)} placeholder={row.option?.placeholder} spellCheck={false} autoComplete="off" data-testid={`agent-model-${row.id}`} />
+        <Button size="sm" onClick={() => !agents.busy && agents.saveModel(row.id, draft)} aria-disabled={agents.busy || undefined} data-testid={`agent-model-save-${row.id}`}>
+          {t('settings.values.save')}
+        </Button>
+      </div>
+      <span id={hintId} className="st-agent-hint">
+        {t('settings.agents.modelHint')}
+      </span>
+    </div>
+  )
+}
+
+function NamesLine({ row, agents }: { row: AgentRow; agents: AgentSettingsState }) {
+  const { t } = useI18n()
+  const id = useId()
+  const hintId = useId()
+  const [draft, setDraft] = useDraft(row.extraNames.join(' '))
+  return (
+    <div className="st-agent-field">
+      <label className="k" htmlFor={id}>
+        {t('settings.agents.extraNames')}
+      </label>
+      <div className="v st-names">
+        <input id={id} value={draft} readOnly={agents.busy} aria-describedby={hintId} onChange={(e) => setDraft(e.target.value)} placeholder="OPENAI_API_KEY" spellCheck={false} autoComplete="off" data-testid={`agent-names-${row.id}`} />
+        <Button size="sm" onClick={() => !agents.busy && agents.saveNames(row.id, draft)} aria-disabled={agents.busy || undefined} data-testid={`agent-names-save-${row.id}`}>
+          {t('settings.values.save')}
+        </Button>
+      </div>
+      {namesDirty(draft, row.extraNames) && (
+        <span className="st-unsaved" role="status" data-testid={`agent-names-unsaved-${row.id}`}>
+          {t('settings.values.unsaved')}
+        </span>
+      )}
+      <span id={hintId} className="st-agent-hint">
+        {t('settings.agents.extraNamesHint')}
+      </span>
+    </div>
+  )
+}
+
+/** ADR-0062 decision 7: for each agent environment name only "set" or "not set", and the remedies when one is not. */
+function EnvLines({ row }: { row: AgentRow }) {
+  const { t } = useI18n()
+  if (row.env.length === 0) return null
+  const unset = row.env.some((e) => !e.set)
+  return (
+    <div className="st-agent-env">
+      <span className="k">{t('settings.agents.env')}</span>
+      <ul className="st-env" data-testid={`agent-env-${row.id}`}>
+        {row.env.map((e) => (
+          <li key={e.name} data-set={e.set}>
+            <span className="mono">{e.name}</span>
+            <span className={e.set ? 'st-env-set' : 'st-env-unset'}>
+              <span aria-hidden="true">{e.set ? '✓' : '○'} </span>
+              {e.set ? t('settings.agents.env.set') : t('settings.agents.env.notSet')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {unset && (
+        <details className="st-more" data-testid={`agent-env-help-${row.id}`}>
+          <summary>{t('settings.agents.env.how')}</summary>
+          <div className="st-more-body">
+            <p>{t('settings.agents.env.explain')}</p>
+            <p>{t('settings.agents.env.macos')}</p>
+            <p>{t('settings.agents.env.linux')}</p>
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
