@@ -1019,7 +1019,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: in_progress
+    status: done
     owner_package: local-store
     spec: docs/features/F3.7-export.md
     depends_on: ["F3.2"]
@@ -1035,19 +1035,21 @@ features:
         note: "T4: a built-CLI run is exported with runs export --output to a directory outside the store, the store is removed, and a standard-library-only reader decodes the run id, node ids and each node's attempt count (spec criterion 2). The writer-level reader of the goldens (T2/T3) stays as unit evidence."
       - id: F3.7-AC2
         text: "CSV zawiera duration, attempts, verdict, human intervention i usage jeśli dostępne."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/runexport/write_test.go::TestGoldenCSV"
           - "internal/adapter/runexport/write_test.go::TestCSVHeaderAndRowsReadWithEncodingCSV"
           - "internal/adapter/runexport/write_test.go::TestCSVGateRowShellOnlyAndMixedRows"
           - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
-        note: "Writer level (T3) on hand-built event fixtures; the runs export CLI (T4) is in place (cmd/agentplane/export_test.go). Stays open until the runtime-level usage and secret tests (T5)."
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
+        note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
     decisions: ["ADR-0075"]
     divergences: []
-    tasks: [326]
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). F3.7-AC2 stays open until the evidence tests (T5). ADR-0075 stays proposed; canonical-spec §1 is not updated with the command until it is accepted."
+    tasks: [326, 327]
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. ADR-0075 is still proposed (owner item: accept it); canonical-spec §1 is not updated with the command until it is accepted."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -1060,9 +1062,15 @@ features:
     acceptance:
       - id: F3.8-AC1
         text: "Sekret nie pojawia się w YAML, SQLite ani standardowym eksporcie."
-        status: open
-        evidence: []
-        note: "brak eksportu; nie da się sprawdzić w całości. Planowany dowód: F3.7 T5, test z sekretem z providera env w eksporcie JSON i CSV (docs/features/F3.7-export.md, ADR-0075)."
+        status: met
+        evidence:
+          - "cmd/agentplane/secret_value_guard_test.go::TestGraphEmbeddingResolvedValueRejectedBeforeStoreCopy"
+          - "cmd/agentplane/secret_value_guard_test.go::TestGraphWithoutTheResolvedValueRunsAndStoresNothingSecret"
+          - "cmd/agentplane/secret_scan_test.go::TestRunEchoedSecretIsAbsentFromCLIOutputAndStore"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
+          - "cmd/agentplane/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
+        note: "YAML: a graph holding the resolved value is refused before the store copies it, and a clean graph's stored graph.yaml snapshot holds no form of it. SQLite reads as the JSONL run store (ADR-0027, D11): a Shell node that echoes its env-provider secret leaves no form of it in events.jsonl or graph.yaml. Standard export (F3.7 T5, ADR-0075): the JSON and CSV export of such a run, with and without --record-values and for a failed node, holds no raw, escaped, hex, percent-encoded or Base64 form; a negative control splices the value into the same export documents as a JSON-escaped string, a CSV-quoted cell and Base64 and the scan reports each. Redaction is best effort: a value the runner does not know is not covered (F3.8 requirement 10)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
         status: met
@@ -1117,8 +1125,14 @@ features:
       - id: F3.10-AC2
         text: "Eksport zawiera usage metadata."
         status: open
-        evidence: []
-        note: "brak eksportu. Planowany dowód: F3.7 T5, usage w eksporcie, spełnione tylko warunkowo: wymaga --record-values, zadeklarowanego outputu usage i adaptera raportującego usage (żaden obecnie nie raportuje); docs/features/F3.7-export.md, ADR-0075, F3.7-Q1."
+        evidence:
+          - "internal/adapter/runexport/build_test.go::TestBuildUsageSelectionExclusions"
+          - "internal/adapter/runexport/build_test.go::TestBuildUsageMembersAreValidatedIndependently"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportOfAFailedAgentNodeHasUnknownUsage"
+          - "cmd/agentplane/export_usage_test.go::TestRunsExportWithoutValueRecordingHasUnknownUsage"
+        note: "Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075."
     out_of_scope:
       - "Nie obiecywać identycznego modelu kosztu między providerami."
     decisions: ["ADR-0009"]
