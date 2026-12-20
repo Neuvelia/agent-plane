@@ -122,6 +122,8 @@ var scenarios = []scenario{
 	{"unknown-usage", func() runexport.Input { return pinned(unknownUsageScenario()) }},
 	{"mixed", func() runexport.Input { return pinned(mixedScenario()) }},
 	{"shell-only", func() runexport.Input { return pinned(shellOnlyScenario()) }},
+	{"run-timeout", func() runexport.Input { return pinned(runTimeoutScenario()) }},
+	{"user-cancel", func() runexport.Input { return pinned(userCancelScenario()) }},
 }
 
 type writer func(*bytes.Buffer, runexport.Run) error
