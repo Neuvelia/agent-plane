@@ -75,6 +75,10 @@ func TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting(t *testing.T) {
 		{"true", "bad_request", "max_concurrency must be an integer", http.StatusBadRequest},
 		{"{}", "bad_request", "max_concurrency must be an integer", http.StatusBadRequest},
 		{"[1]", "bad_request", "max_concurrency must be an integer", http.StatusBadRequest},
+		{"1e3", "bad_request", "max_concurrency must be an integer", http.StatusBadRequest},
+		{"-0", "bad_request", "max_concurrency must be at least 1", http.StatusBadRequest},
+		{"99999999999999999999", "max_concurrency_above_limit", "max_concurrency must be at most 3 (serve --max-concurrency)", http.StatusUnprocessableEntity},
+		{"-99999999999999999999", "bad_request", "max_concurrency must be at least 1", http.StatusBadRequest},
 	}
 	for _, c := range cases {
 		s, recorder, post := concurrencyServer(t, 3)

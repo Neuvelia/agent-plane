@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -33,17 +34,30 @@ func (f concurrencyField) check(limit int) (int, *concurrencyRefusal) {
 		return 0, nil
 	}
 	// The body decoder already checked the JSON syntax, so f is one JSON value
-	// without surrounding space; only a plain integer literal parses.
+	// without surrounding space; only a plain integer literal parses. A float
+	// literal (2.0, 1e3) is not an integer. An integer literal too large for int
+	// is still an integer: it is out of range, below 1 or above the limit.
 	value, err := strconv.Atoi(string(f))
-	if err != nil {
+	switch {
+	case errors.Is(err, strconv.ErrRange) && f[0] == '-':
+		return 0, belowOne()
+	case errors.Is(err, strconv.ErrRange):
+		return 0, aboveLimit(limit)
+	case err != nil:
 		return 0, &concurrencyRefusal{http.StatusBadRequest, "bad_request", "max_concurrency must be an integer"}
-	}
-	if value < 1 {
-		return 0, &concurrencyRefusal{http.StatusBadRequest, "bad_request", "max_concurrency must be at least 1"}
-	}
-	if value > limit {
-		message := fmt.Sprintf("max_concurrency must be at most %d (serve --max-concurrency)", limit)
-		return 0, &concurrencyRefusal{http.StatusUnprocessableEntity, "max_concurrency_above_limit", message}
+	case value < 1:
+		return 0, belowOne()
+	case value > limit:
+		return 0, aboveLimit(limit)
 	}
 	return value, nil
+}
+
+func belowOne() *concurrencyRefusal {
+	return &concurrencyRefusal{http.StatusBadRequest, "bad_request", "max_concurrency must be at least 1"}
+}
+
+func aboveLimit(limit int) *concurrencyRefusal {
+	message := fmt.Sprintf("max_concurrency must be at most %d (serve --max-concurrency)", limit)
+	return &concurrencyRefusal{http.StatusUnprocessableEntity, "max_concurrency_above_limit", message}
 }

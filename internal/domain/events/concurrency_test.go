@@ -68,11 +68,12 @@ func TestRunStartedWithoutMaxConcurrencyDecodesOnSchema18(t *testing.T) {
 	}
 }
 
-func TestSchemaNewerThan19IsUnsupported(t *testing.T) {
-	wire := `{"event_schema_version":20,"type":"run_started","timestamp":"2026-11-01T09:00:01Z","sequence":1,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","payload":{"node_count":1}}`
+func TestSchemaNewerThanTheBuildIsUnsupported(t *testing.T) {
+	newer := SchemaVersion + 1
+	wire := fmt.Sprintf(`{"event_schema_version":%d,"type":"run_started","timestamp":"2026-11-01T09:00:01Z","sequence":1,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","payload":{"node_count":1,"max_concurrency":1}}`, newer)
 	var back Event
 	err := json.Unmarshal([]byte(wire), &back)
-	if err == nil || !strings.Contains(err.Error(), "unsupported event schema version 20") {
-		t.Fatalf("schema 20: err = %v, want unsupported", err)
+	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("unsupported event schema version %d", newer)) {
+		t.Fatalf("schema %d: err = %v, want unsupported", newer, err)
 	}
 }
