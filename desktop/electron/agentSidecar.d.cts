@@ -9,7 +9,7 @@ export interface SidecarPlan {
   args: string[]
   /** The sidecar's whole environment. */
   env: Record<string, string | undefined>
-  recording: { recording: boolean; diffs: boolean; missing: string[] }
+  recording: { recording: boolean; diffs: boolean; shellLogs: boolean; missing: string[] }
   configured: { id: string; source: AgentBinarySource; hasOption: boolean }[]
 }
 

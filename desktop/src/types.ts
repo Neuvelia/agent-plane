@@ -116,17 +116,20 @@ export interface RecentGraph {
 }
 
 /**
- * "Record run values" (ADR-0023) and "Record file diffs" (ADR-0026). `enabled`,
- * `diffs` and `redactEnv` are the saved preference; `active`, `diffsActive` and
- * `missing` describe the running engine, which keeps its flags until the app
- * restarts. Environment values are never exposed.
+ * "Record run values" (ADR-0023), "Record file diffs" (ADR-0026) and "Keep full
+ * Shell logs" (ADR-0074). `enabled`, `diffs`, `shellLogs` and `redactEnv` are the
+ * saved preference; `active`, `diffsActive`, `shellLogsActive` and `missing`
+ * describe the running engine, which keeps its flags until the app restarts.
+ * Environment values are never exposed.
  */
 export interface RecordingSettings {
   enabled: boolean
   redactEnv: string[]
   diffs: boolean
+  shellLogs: boolean
   active: boolean
   diffsActive: boolean
+  shellLogsActive: boolean
   missing: string[]
 }
 
@@ -135,7 +138,45 @@ export interface RecordingPreference {
   enabled: boolean
   redactEnv: string[]
   diffs: boolean
+  shellLogs: boolean
 }
+
+/** The state of a stored artifact's file (F3.5 requirement 9). `expired` is reserved and never sent in v1. */
+export type ArtifactState = 'available' | 'missing' | 'corrupt'
+
+/**
+ * One `artifacts[]` entry of `GET /runs/{id}` (F3.5, ADR-0074): metadata of an
+ * `artifact_recorded` fact and the state of its file, never content or a path.
+ * `artifact_id` and `sha256` are absent for a record with no file.
+ */
+export interface RunArtifact {
+  artifact_id?: string
+  type: string
+  media_type: string
+  size_bytes: number
+  sha256?: string
+  stream?: string
+  truncated: boolean
+  omitted_bytes: number
+  redactions_applied: boolean
+  failure?: string
+  node_id: string
+  node_run_id: string
+  /** Empty for a plain Shell node run (ADR-0074 amendment of 2026-12-20). */
+  attempt_id: string
+  sequence: number
+  state: ArtifactState
+}
+
+/**
+ * What `readArtifact` returns (main, `electron/artifacts.cjs`): at most the first
+ * MiB as text, or why there is none. `unknown`: no event of the run names the id;
+ * `invalid`: main refused the ids before any request; `unavailable`: the engine
+ * did not answer or failed.
+ */
+export type ArtifactRead =
+  | { state: 'available'; status: number; text: string; shownBytes: number; sizeBytes: number; truncated: boolean }
+  | { state: 'missing' | 'corrupt' | 'unknown' | 'invalid' | 'unavailable'; status: number }
 
 export type RecordingSaveResult = { ok: true; settings: RecordingSettings } | { ok: false; code: 'invalid' | 'save_failed'; name?: string }
 
@@ -220,6 +261,7 @@ declare global {
       recheckRepositories: () => Promise<RepositoryList>
       recordingSettings: () => Promise<RecordingSettings>
       setRecordingSettings: (settings: RecordingPreference) => Promise<RecordingSaveResult>
+      readArtifact: (runId: string, artifactId: string) => Promise<ArtifactRead>
       agentSettings: () => Promise<AgentSettings>
       chooseAgentBinary: (id: string) => Promise<AgentChangeResult>
       clearAgentBinary: (id: string) => Promise<AgentChangeResult>

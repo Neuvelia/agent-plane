@@ -14,6 +14,7 @@ import { displayText } from '../editor/valueText'
 import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
+import { FullLog } from './FullLog'
 
 /** Lines of evidence output quoted as feedback; the full output is in the check card. */
 const FEEDBACK_LINES = 12
@@ -36,7 +37,11 @@ function FeedbackQuote({ check }: { check: CheckView }) {
 
 type Tab = 'summary' | 'log' | 'data' | 'activity' | 'compare' | 'facts'
 
-function LogView({ node, attempt }: { node: NodeView; attempt?: Attempt }) {
+/**
+ * The streamed log, then for a Shell step the stored full log (F3.5). The list is
+ * read again when an attempt starts or the node ends: a log is recorded before either.
+ */
+function LogView({ runId, node, attempt, kind }: { runId?: string; node: NodeView; attempt?: Attempt; kind?: string }) {
   const { t } = useI18n()
   const text = attempt ? attempt.log : node.log
   return (
@@ -49,6 +54,7 @@ function LogView({ node, attempt }: { node: NodeView; attempt?: Attempt }) {
       <pre className="ri-code plain ri-log" data-testid="node-log" tabIndex={0} aria-label={t('node.log')}>
         {text || t('node.noLog')}
       </pre>
+      {kind === 'shell' && runId !== undefined && <FullLog runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
     </>
   )
 }
@@ -159,7 +165,7 @@ export function AttemptDetail({ run, step, attempt, kind, graph, onOpenSettings 
       <Tabs tabs={tabs} value={view} onChange={setTab} label={t('ri.tabs')} />
       <div className="ri-panel" key={view}>
         {view === 'summary' && <AttemptSummary run={run} node={node} attempt={attempt} kind={kind} step={step} />}
-        {view === 'log' && <LogView node={node} attempt={attempt} />}
+        {view === 'log' && <LogView runId={run.runId} node={node} attempt={attempt} kind={kind} />}
         {view === 'data' && <DataTab runId={run.runId} summary={graph ?? undefined} nodeId={step.id} kind={kind} onOpenSettings={onOpenSettings} />}
         {view === 'activity' && <ActivityView run={run} node={node} />}
         {view === 'compare' && compared && <AttemptCompare run={run} node={node} kind={kind} from={compared.from} to={compared.to} onChange={setPair} />}
@@ -300,7 +306,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
             <Section title={t('ri.output')}>{started && run.runId ? <ValuesView runId={run.runId} nodeId={step.id} /> : <div className="ri-card"><div className="ri-row mu">{t('ri.values.noneYet')}</div></div>}</Section>
           </>
         )}
-        {view === 'log' && <LogView node={node} />}
+        {view === 'log' && <LogView runId={run.runId} node={node} kind={step.type} />}
         {view === 'data' && <DataTab runId={run.runId} summary={graph ?? undefined} nodeId={step.id} kind={step.type} onOpenSettings={onOpenSettings} />}
         {view === 'activity' && <ActivityView run={run} node={node} />}
         {view === 'facts' && (
