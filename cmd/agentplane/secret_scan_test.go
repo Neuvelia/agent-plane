@@ -27,6 +27,7 @@ func runLeaker(t *testing.T, extra ...string) (stdout, stderr, store string) {
 	return out, errout, store
 }
 
+// roadmap: F3.8-AC1
 func TestRunEchoedSecretIsAbsentFromCLIOutputAndStore(t *testing.T) {
 	for name, extra := range map[string][]string{"text": nil, "json": {"--json"}} {
 		t.Run(name, func(t *testing.T) {
