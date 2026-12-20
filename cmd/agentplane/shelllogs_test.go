@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -287,5 +289,26 @@ func TestServeKeepShellLogsStoresTheShellLogsOfAServedRun(t *testing.T) {
 	}
 	if contents["a"] != "alpha" || contents["b"] != "beta" || len(contents) != 2 {
 		t.Fatalf("stored logs = %v", contents)
+	}
+}
+
+// F3.5 requirement 11 on serve: the notice is printed once at server start,
+// and not at all without the flag.
+func TestServeKeepShellLogsPrintsTheNoticeOnce(t *testing.T) {
+	old := serveStdin
+	t.Cleanup(func() { serveStdin = old })
+	for flags, want := range map[string]int{"--keep-shell-logs": 1, "": 0} {
+		serveStdin = strings.NewReader("") // end of stdin stops the server
+		args := []string{"serve", "--store-dir", t.TempDir()}
+		if flags != "" {
+			args = append(args, flags)
+		}
+		var errout bytes.Buffer
+		if code := runCommand(context.Background(), args, io.Discard, &errout); code != 0 {
+			t.Fatalf("serve %v: code=%d stderr=%s", args, code, errout.String())
+		}
+		if got := strings.Count(errout.String(), keepShellLogsNotice); got != want {
+			t.Fatalf("serve %v printed the notice %d times: %s", args, got, errout.String())
+		}
 	}
 }
