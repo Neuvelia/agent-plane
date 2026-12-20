@@ -36,8 +36,8 @@ func TestArtifactRecordedRoundTripsAndClones(t *testing.T) {
 	if cloned, ok := ClonePayload(back.Payload).(ArtifactRecordedPayload); !ok || cloned != want {
 		t.Fatalf("clone = %#v", cloned)
 	}
-	if SchemaVersion != SchemaArtifactRecorded {
-		t.Fatalf("SchemaVersion = %d, want %d", SchemaVersion, SchemaArtifactRecorded)
+	if SchemaVersion < SchemaArtifactRecorded {
+		t.Fatalf("SchemaVersion = %d, want at least %d", SchemaVersion, SchemaArtifactRecorded)
 	}
 }
 
@@ -118,7 +118,7 @@ func TestArtifactRecordedIsRejectedBelowSchema18(t *testing.T) {
 	if _, err := json.Marshal(artifactEvent(SchemaArtifactRecorded-1, storedArtifact())); err == nil {
 		t.Fatal("artifact_recorded must not be written below its schema")
 	}
-	future := strings.Replace(string(data), fmt.Sprintf(`"event_schema_version":%d`, SchemaArtifactRecorded), fmt.Sprintf(`"event_schema_version":%d`, SchemaArtifactRecorded+1), 1)
+	future := strings.Replace(string(data), fmt.Sprintf(`"event_schema_version":%d`, SchemaArtifactRecorded), fmt.Sprintf(`"event_schema_version":%d`, SchemaVersion+1), 1)
 	if err := json.Unmarshal([]byte(future), &back); err == nil || !strings.Contains(err.Error(), "unsupported event schema version") {
 		t.Fatalf("a newer schema is unsupported for this reader: %v", err)
 	}

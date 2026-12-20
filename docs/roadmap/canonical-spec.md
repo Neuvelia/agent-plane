@@ -82,7 +82,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **18**, ADR-0074), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **19**, ADR-0064), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -140,6 +140,18 @@ validated from schema 18; nothing emits it until the Shell producer (F3.5 T3).
 A reader rejects it below schema 18, and a build older than 18 reports a newer
 run as unsupported. It is the canonical counterpart of the architecture plan's
 `ArtifactCreated`.
+
+Schema 19 (ADR-0064 decision 4, F2.5e, #209 slice B) adds the optional
+`run_started.max_concurrency`: the per-run bound on concurrently running nodes
+the run used, written by both `run` and `serve`. It is the `--max-concurrency`
+flag, or for a served run the lower value the loopback API's `POST /runs` asked
+for. `POST /runs` takes an optional integer `max_concurrency`: absent or `null`
+is the `serve --max-concurrency` default; a non-integer or a value below 1 is
+400 `bad_request`; a value above the flag is 422 `max_concurrency_above_limit`
+("max_concurrency must be at most N (serve --max-concurrency)"). It is checked
+after `graph_path`/`graph_grant` and before the grant lookup, so a refusal
+creates no run. A reader rejects the field below schema 19 and a value below 1;
+a log written before 19 decodes without it ("not recorded").
 
 ## 4. Graph format (ADR-0033)
 

@@ -167,21 +167,23 @@ type completedNode struct {
 const maxEventLogChunk = 16 * 1024
 
 type runMachine struct {
-	units       unitRegistry
-	workspaces  map[string]workspaceIdentity
-	isolation   isolationPlan
-	worktrees   map[string]*isolatedWorkspace
-	tipRef      string
-	tipCommit   string
-	definition  *graph.Definition
-	ids         []string
-	nodes       map[string]*run.NodeResult
-	resolved    map[string]map[string]graph.Value
-	outputs     map[string]map[string]graph.Value
-	result      run.Result
-	emitter     *trace.Collector
-	startedAt   time.Time
-	metadata    RunMetadata
+	units      unitRegistry
+	workspaces map[string]workspaceIdentity
+	isolation  isolationPlan
+	worktrees  map[string]*isolatedWorkspace
+	tipRef     string
+	tipCommit  string
+	definition *graph.Definition
+	ids        []string
+	nodes      map[string]*run.NodeResult
+	resolved   map[string]map[string]graph.Value
+	outputs    map[string]map[string]graph.Value
+	result     run.Result
+	emitter    *trace.Collector
+	startedAt  time.Time
+	metadata   RunMetadata
+	// concurrency is the effective per-run bound recorded in run_started.
+	concurrency int
 	nodeStarted map[string]time.Time
 	decisions   DecisionProvider
 	values      *valueRecorder
@@ -360,6 +362,7 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		clock:       options.Clock,
 		worktrees:   map[string]*isolatedWorkspace{},
 		limits:      options.TimeLimits,
+		concurrency: effectiveConcurrency(options),
 	}
 	for _, id := range ids {
 		nodeRunID, err := options.IDs.NewNodeRunID()
@@ -390,7 +393,7 @@ func (m *runMachine) record(id, from, to string) {
 	if id == "" {
 		if from == "" {
 			event.Type = events.RunStarted
-			event.Payload = events.RunStartedPayload{NodeCount: len(m.ids), RepoName: m.metadata.RepoName, RepoID: m.metadata.RepoID, RepoBranch: m.metadata.RepoBranch, RepoCommit: m.metadata.RepoCommit, RuntimeVersion: m.metadata.RuntimeVersion}
+			event.Payload = events.RunStartedPayload{NodeCount: len(m.ids), RepoName: m.metadata.RepoName, RepoID: m.metadata.RepoID, RepoBranch: m.metadata.RepoBranch, RepoCommit: m.metadata.RepoCommit, RuntimeVersion: m.metadata.RuntimeVersion, MaxConcurrency: m.concurrency}
 		} else {
 			event.Type = events.RunFinished
 			counts := events.NodeCounts{}
