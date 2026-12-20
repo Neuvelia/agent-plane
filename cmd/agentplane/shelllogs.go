@@ -99,3 +99,12 @@ func announceKeepShellLogs(enabled bool, stderr io.Writer) {
 		_, _ = io.WriteString(stderr, keepShellLogsNotice)
 	}
 }
+
+// keepShellLogsWarnings returns the shared warning writer of serve's runs, or
+// nil when the flag is off.
+func keepShellLogsWarnings(enabled bool, stderr io.Writer) io.Writer {
+	if !enabled {
+		return nil
+	}
+	return &lockedWriter{w: stderr}
+}
