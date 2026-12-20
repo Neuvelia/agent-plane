@@ -48,15 +48,23 @@ func runsCommand(sub string, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return commandError(name, "error", "input", err, nil, *jsonMode, stdout, stderr, exitRun)
 	}
+	artifacts := artifactsOf(runStore, runID, record.Events)
 	if *jsonMode {
 		evs := record.Events
-		return writeJSON(stdout, stderr, cliDocument{Command: name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Truncated: record.Summary.Truncated}, exitOK)
+		doc := cliDocument{Command: name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Truncated: record.Summary.Truncated}
+		if len(artifacts) > 0 {
+			doc.Artifacts = &artifacts
+		}
+		return writeJSON(stdout, stderr, doc, exitOK)
 	}
 	renderer := newEventRenderer(stdout, stderr, false)
 	for _, event := range record.Events {
 		if err := renderer.Event(event); err != nil {
 			return presentationError(err, stderr)
 		}
+	}
+	if err := renderArtifacts(stdout, artifacts); err != nil {
+		return presentationError(err, stderr)
 	}
 	if record.Summary.Truncated {
 		if _, err := fmt.Fprintln(stderr, "warning: event log ends with an incomplete line"); err != nil {

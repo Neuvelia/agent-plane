@@ -967,17 +967,22 @@ features:
       - id: F3.5-AC1
         text: "Run inspector otwiera artifact po restarcie."
         status: open
-        evidence: []
+        evidence:
+          - "internal/api/artifacts_test.go::TestArtifactIsServedWithTheExactBytesAndSafeHeaders"
+          - "internal/api/artifacts_test.go::TestArtifactRouteRefusesWhatItShouldNeverServe"
       - id: F3.5-AC2
         text: "Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha."
         status: open
-        evidence: []
+        evidence:
+          - "internal/api/artifacts_test.go::TestDeletedArtifactIsMissingAndTheRunStillRenders"
+          - "internal/api/artifacts_test.go::TestChangedArtifactIsCorruptAlsoThroughARangeBeforeIt"
+          - "cmd/agentplane/artifacts_test.go::TestRunsShowListsArtifactsWithTheirStateAndLocation"
     out_of_scope:
       - "Cloud object storage dopiero F4.10."
     decisions: ["ADR-0074"]
     divergences: []
-    tasks: [200]
-    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet."
+    tasks: [200, 329]
+    note: "#200 T1: store layout, writer and reader without events (internal/store/artifact_test.go: TestStreamOverThePerArtifactCapKeepsExactlyTheCap, TestRunCapRefusesLaterArtifactsWithoutAnyFile, TestOrphanTempFilesAreNeverListed, TestPruneRemovesArtifactsWithTheirRunAndCountsTheirBytes); criteria stay open until T6. T2: artifact_recorded event at event schema 18 (internal/domain/events/artifact_test.go: TestArtifactRecordedRejectsInvalidFacts, TestArtifactRecordedIsRejectedBelowSchema18; internal/store/testdata/schemas/v18.jsonl), no producer yet. #329 T4: GET /runs/{id}/artifacts/{artifact_id}, artifacts[] on GET /runs/{id} and runs show (internal/api/artifacts_test.go, cmd/agentplane/artifacts_test.go); criteria stay open until T5/T6."
   - id: F3.6
     name: "Graph Versioning i Run Reproducibility"
     kind: roadmap

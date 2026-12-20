@@ -218,6 +218,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}", s.getRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.streamEvents)
+	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
@@ -324,7 +325,12 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 			rec.Summary.Status = "running"
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph)})
+	body := map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph)}
+	// Additive (F3.5): present only for a run that announced artifacts.
+	if artifacts := s.Store.ListArtifacts(id, rec.Events); len(artifacts) > 0 {
+		body["artifacts"] = artifacts
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 type startBody struct {
