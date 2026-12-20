@@ -57,7 +57,7 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, runID, ar
 		writeArtifactState(w, http.StatusConflict, "corrupt", "the artifact file does not match its recorded size or hash", state)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // read-only handle: a close error changes nothing sent
 	h := w.Header()
 	h.Set("Content-Type", artifactContentType(recorded.Type))
 	h.Set("Content-Disposition", "attachment")
