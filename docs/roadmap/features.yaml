@@ -3160,10 +3160,59 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     depends_on: ["F3.9", "F2.10"]
     spec: docs/features/F3.9d-blast-radius-v0.md
+    acceptance:
+      - id: F3.9d-AC1
+        text: "A pure function implements the decision table; a test case exists for every row, for each covered-node shape, and for unknown inputs (always at least L2); the producer L1 rows (contained, read_only) are tested with fake F3.9 data, and without it a producer is at least L2."
+        status: met
+        evidence:
+          - "internal/domain/blastradius/compute_test.go::TestBlastRadiusLevelTable"
+          - "internal/domain/blastradius/compute_test.go::TestBlastRadiusProducerNeedsF39DataForL1"
+          - "internal/domain/blastradius/compute_test.go::TestBlastRadiusRequestLevelIsMaximumOverCoveredNodes"
+          - "internal/domain/blastradius/compute_test.go::TestBlastRadiusWithoutCoveredNodesIsL1"
+          - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
+        issue: 332
+        note: "T1: funkcja domenowa bez podłączenia; dane F3.9 w testach są fałszywe do T5."
+      - id: F3.9d-AC2
+        text: "Model-supplied risk or confidence has no effect, and reported changed files are ignored: a fixture with a reported in-scope list over an observed out-of-scope path still yields L3."
+        status: met
+        evidence:
+          - "internal/domain/blastradius/compute_test.go::TestBlastRadiusIgnoresModelClaims"
+          - "internal/domain/blastradius/compute_test.go::TestBlastRadiusIgnoresReportedFiles"
+        issue: 332
+      - id: F3.9d-AC3
+        text: "approval_requested, run.ApprovalRequest and GET /approvals carry the level and reasons (present and absent); an earlier-schema stream renders \"not computed\"."
+        status: open
+        evidence: []
+        note: "T3"
+      - id: F3.9d-AC4
+        text: "The approval panel and Inbox render the recorded level and reasons and do not compute them (a fixture with a level the renderer could not derive)."
+        status: open
+        evidence: []
+        note: "T4"
+      - id: F3.9d-AC5
+        text: "With the threshold key, a node at or above the level without a downstream Human node fails validation naming node and key; below it, and without the key, a graph validates and runs as on main."
+        status: open
+        evidence: []
+        note: "T2"
+      - id: F3.9d-AC6
+        text: "A graph without a Human node produces the same events as main apart from event_schema_version."
+        status: open
+        evidence: []
+        note: "T3"
+      - id: F3.9d-AC7
+        text: "An agent -> gate -> human and an agent -> shell -> human chain surface the producer's level; observed out-of-scope paths yield L3 with the path (real Git worktree)."
+        status: open
+        evidence: []
+        note: "część domenowa w T1 (covered_test.go::TestBlastRadiusChainsSurfaceTheProducer); integracja z prawdziwym worktree Git w T3"
+      - id: F3.9d-AC8
+        text: "go test -race passes for every touched package."
+        status: open
+        evidence: []
+        note: "spełnione dla internal/domain/blastradius (T1); zamykane po T3-T5"
     out_of_scope:
       - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
       - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
@@ -3172,8 +3221,8 @@ features:
       - "Semantyczny blast radius z analizy AST / grafu wywołań; więcej niż trzy poziomy lub wynik liczbowy; poziom per węzeł na mapie live."
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
-    tasks: [187]
-    note: "Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
+    tasks: [187, 332]
+    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius, bez podłączenia do runtime; T2-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
