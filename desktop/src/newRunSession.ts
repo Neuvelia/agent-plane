@@ -142,10 +142,9 @@ export class NewRunSession {
     this.set({ saving: true, saveProblem: null })
     const problem = await this.writePending(g, doc, pendingOps(changes))
     if (!this.isCurrent(g)) return
+    if (problem?.kind === 'conflict') return this.afterConflict(g)
     this.set(problem ? { saving: false, saveProblem: problem } : { saving: false, pending: {} })
-    // Not written: after a conflict the file is read again, quietly, so the next Save uses its fresh hash and the pick stays.
     if (!problem) void this.inspect(g, false)
-    else if (problem.kind === 'conflict') void this.inspect(g, true)
   }
 
   chooseFile(): Promise<void> {
@@ -185,6 +184,14 @@ export class NewRunSession {
 
   private isCurrent(g: ChosenGraph): boolean {
     return !this.disposed && this.state.graph?.grant === g.grant
+  }
+
+  // Nothing was written: the file is read again, quietly, and the save stays under way until
+  // that read has answered. Only then is Save offered again, so the next Save uses the fresh
+  // hash instead of the one that just conflicted, and the pick stays.
+  private async afterConflict(g: ChosenGraph): Promise<void> {
+    await this.inspect(g, true)
+    if (this.isCurrent(g)) this.set({ saving: false, saveProblem: { kind: 'conflict' } })
   }
 
   private async writePending(g: ChosenGraph, doc: { text: string; hash: string }, ops: Op[]): Promise<SaveProblem | null> {
