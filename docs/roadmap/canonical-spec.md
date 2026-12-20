@@ -136,7 +136,7 @@ run artifact (artifact id `sha256-<hex>`, `type`, `media_type`, `size_bytes`,
 `sha256`, `stream`, `truncated`, `omitted_bytes`, `redactions_applied` and an
 optional `failure` code `write_failed`), never content. The producer is the
 event envelope (`node_id`, `node_run_id`, and `attempt_id` for a loop attempt, as on
-`log_chunk`). It is validated from schema 18 and emitted by the Shell producer
+`log_chunk`; ADR-0074 amendment of 2026-12-20, no schema bump). It is validated from schema 18 and emitted by the Shell producer
 behind `run --keep-shell-logs` (F3.5 T3); the `serve` flag follows in its own PR.
 A reader rejects it below schema 18, and a build older than 18 reports a newer
 run as unsupported. It is the canonical counterpart of the architecture plan's
