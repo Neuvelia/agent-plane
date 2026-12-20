@@ -3390,7 +3390,9 @@ features:
           - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatAgreesWithTheRegistryPasses"
           - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatDisagreesWithTheRegistryFails"
           - "cmd/agentplane/agentverification_test.go::TestAgentVerificationCoversTheAdapterTable"
-        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry or names an unknown criterion/feature, and a cmd/agentplane test fails when the ids differ from the adapter table. Stays open until the New run summary renders the badge (desktop slice S5)."
+          - "cmd/agentplane/agentverification_test.go::TestAgentVerificationNamesEachAdaptersOwnProof"
+          - "scripts/roadmapcheck/verification_test.go::TestMissingVerificationSourceFailsWhereTheDesktopExists"
+        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry, names an unknown criterion/feature or the file is missing, and cmd/agentplane tests fail when the ids differ from the adapter table or an adapter names another adapter's proof (the missing-adapter half of requirement 12 is checked by go test inside make check, not by roadmapcheck, which cannot import the table). Stays open until the New run summary renders the badge (desktop slice S5)."
       - id: F2.14-AC3
         text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
         status: open

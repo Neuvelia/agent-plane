@@ -50,8 +50,10 @@ Errors:
 - a stale `STATUS.md`.
 - an entry of `desktop/src/agentVerification.json` (F2.14 requirement 12) whose `met` flag
   disagrees with its `criterion` status (`met`) or its `verified_by` feature status (`done`),
-  or that names no registered criterion or feature (the file's adapter ids must match the
-  engine's adapter table: `cmd/agentplane` `TestAgentVerificationCoversTheAdapterTable`).
+  or that names no registered criterion or feature, or a missing file in a repository with
+  `desktop/src` (the file's adapter ids and their proofs must match the engine's adapter table:
+  `cmd/agentplane` `TestAgentVerificationCoversTheAdapterTable` and
+  `TestAgentVerificationNamesEachAdaptersOwnProof`).
 
 Warnings:
 

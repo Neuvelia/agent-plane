@@ -34,11 +34,16 @@ type verificationEntry struct {
 }
 
 // checkVerification reports every entry of agentVerification.json whose met
-// flag disagrees with the registry or whose proof is not registered. A
-// repository without the file (the test fixtures) has nothing to check.
+// flag disagrees with the registry or whose proof is not registered. Only a
+// repository without desktop/src (the test fixtures) has nothing to check; in
+// the real repository a deleted file is an error.
 func (c *checker) checkVerification(reg registry) {
+	if !c.hasDesktopSources() {
+		return
+	}
 	file, err := c.loadVerification()
 	if errors.Is(err, os.ErrNotExist) {
+		c.out.errorf(verificationPath, "missing: restore the badge source of F2.14 requirement 12 (one entry per adapter id)")
 		return
 	}
 	if err != nil {
@@ -54,6 +59,13 @@ func (c *checker) checkVerification(reg registry) {
 	for _, id := range ids {
 		c.checkVerificationEntry(verificationPath+" "+id, file.Adapters[id], statuses)
 	}
+}
+
+// hasDesktopSources reports whether the repository has the desktop renderer
+// the badge source belongs to.
+func (c *checker) hasDesktopSources() bool {
+	info, err := os.Stat(filepath.Join(c.root, filepath.Dir(verificationPath)))
+	return err == nil && info.IsDir()
 }
 
 func (c *checker) loadVerification() (verificationFile, error) {
@@ -100,11 +112,11 @@ func (c *checker) checkVerificationEntry(location string, entry verificationEntr
 	}
 	proof, known := c.proofOf(entry, statuses)
 	if !known {
-		c.out.errorf(location, "%s is not in %s", proof.id, featuresPath)
+		c.out.errorf(location, "%s is not in %s; name the adapter's real-CLI smoke criterion or feature", proof.id, featuresPath)
 		return
 	}
 	if *entry.Met != proof.met {
-		c.out.errorf(location, "met is %v but %s is %s in %s", *entry.Met, proof.id, proof.status, featuresPath)
+		c.out.errorf(location, "met is %v but %s is %s in %s; set met to %v", *entry.Met, proof.id, proof.status, featuresPath, proof.met)
 	}
 }
 

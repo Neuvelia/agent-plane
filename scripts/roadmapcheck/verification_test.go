@@ -80,3 +80,15 @@ func TestVerificationSourceThatDisagreesWithTheRegistryFails(t *testing.T) {
 		})
 	}
 }
+
+// roadmap: F2.14-AC2
+func TestMissingVerificationSourceFailsWhereTheDesktopExists(t *testing.T) {
+	root := fixture(t, validFeatures, validPhases, taggedTest)
+	if err := os.MkdirAll(filepath.Join(root, filepath.Dir(verificationPath)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	failed, out := runCheck(t, root, writeStatus)
+	if !failed || !strings.Contains(out, verificationPath+": missing") {
+		t.Fatalf("want a missing badge source to fail, got failed=%v:\n%s", failed, out)
+	}
+}
