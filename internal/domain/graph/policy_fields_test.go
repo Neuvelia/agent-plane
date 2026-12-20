@@ -63,11 +63,11 @@ func TestNodePolicyFieldsEqualTheValidator(t *testing.T) {
 
 func TestPolicyFieldsEqualTheValidator(t *testing.T) {
 	top := graph.PolicyFields()
-	fieldstest.PinKeys(t, top, "mode", "defaults")
+	fieldstest.PinKeys(t, top, "mode", "defaults", "human_gate_at")
 	fieldstest.Run(t, fieldstest.Spec{
 		Fields:  top,
 		Base:    graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{}},
-		Samples: map[string]any{"policy.mode": "enforce", "policy.defaults": map[string]any{"network": "off"}},
+		Samples: map[string]any{"policy.mode": "enforce", "policy.defaults": map[string]any{"network": "off"}, "policy.human_gate_at": "L3"},
 		Validate: func(n graph.NodeDefinition) error {
 			_, err := graph.ReadGraphPolicy(graph.PolicyConfig(n.Config))
 			return err

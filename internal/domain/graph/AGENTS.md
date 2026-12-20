@@ -14,6 +14,7 @@ operations in the child package.
 | Timeout and run-limit validation (F3.4) | `timeout.go`, `fields.go` |
 | Secret declarations by reference, `secret_env` and ambient-bypass validation (F3.8); grammar lives in `internal/domain/secrets` | `secrets.go` |
 | Execution policy surface (F3.9a T1): typed permissions, narrowing, effective mode, `E_POLICY_*`; patterns use `internal/domain/scope` | `policy.go`, `policy_read.go`, `policy_validation.go`, `fields.go` |
+| F3.9d `policy.human_gate_at` threshold: static node level (from `internal/domain/blastradius`) and the downstream Human check, also run by `ValidateDataflow` | `human_gate.go` |
 | Compiled data dependencies and value resolution | `bindings.go`, `value.go` |
 | Nodes with no data-dependency path to or from a node (inspector, F2.2) | `independence.go` |
 | Execution-relevant graph fingerprint | `version.go` |

@@ -124,11 +124,11 @@ func (p *policyDTO) UnmarshalYAML(node *yaml.Node) error {
 		return nil
 	}
 	if node.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: policy must be a mapping with mode and defaults", node.Line)
+		return fmt.Errorf("line %d: policy must be a mapping with mode, defaults and human_gate_at", node.Line)
 	}
 	var mapping map[string]any
 	if err := node.Decode(&mapping); err != nil {
-		return fmt.Errorf("line %d: policy is not readable; use plain keys mode and defaults", node.Line)
+		return fmt.Errorf("line %d: policy is not readable; use plain keys mode, defaults and human_gate_at", node.Line)
 	}
 	if mapping == nil {
 		mapping = map[string]any{}

@@ -761,8 +761,8 @@ the Agent isolation requirement is T7. Until T4 lands, a graph may declare
 `policy`, including `mode: enforce`, and it runs exactly as it would without one:
 no write, network, shell or command is prevented, detected or recorded because of
 it. Until then `graph validate`, `run` and the API validate path report one
-non-blocking warning per graph that declares a non-empty `policy` or any non-empty
-`config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
+non-blocking warning per graph that declares a `policy` with more than
+`human_gate_at` (below) or any non-empty `config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
 (F3.9a T4)", located at `policy` or else at the first such node's `config.policy`
 (owner decision D1 of #330, option A). T4 removes the warning.
 
@@ -788,8 +788,8 @@ nodes:
         shell: on
 ```
 
-- Top-level keys: `mode` (`audit` or `enforce`, default `audit`) and `defaults`, a
-  permissions mapping every node inherits.
+- Top-level keys: `mode` (`audit` or `enforce`, default `audit`), `defaults`, a
+  permissions mapping every node inherits, and `human_gate_at` (F3.9d, below).
 - Permission keys, all optional, in `defaults` and in `config.policy`:
   `paths.write` (a list of workspace-relative patterns in the F1.8 grammar, through
   `internal/domain/scope`; an empty list means no writes), `network` (`on` or `off`),
@@ -814,6 +814,21 @@ nodes:
   Gate or an unknown type). A top-level `policy` that is not a mapping is a parse
   error that describes the shape only. A policy cannot grant secrets: a
   `secrets` key is unknown.
+- `human_gate_at: L2|L3` (F3.9d T2, ADR-0078 decision 4) is a static check that
+  validation applies in full; nothing is evaluated or blocked at run time. Each node
+  gets a static level from the graph file (`blastradius.StaticLevel`): a Shell node
+  with a non-empty `secret_env` or an Agent with non-empty `environment_refs` is L3;
+  any other Agent or Shell node, and a `test_command` Gate, is L2; Human nodes and
+  the other Gate kinds are L1; an unknown node type counts as L3. Every node at or
+  above the threshold must have a Human node among its transitive dependents, and
+  no graph output may be reachable from it (its own outputs included) except
+  through a Human node. Otherwise validation reports `E_POLICY_HUMAN_GATE_MISSING`
+  at `nodes.<id>`, naming the node, its level, the key and, for the second case,
+  the graph output. Any other value (including `L1`, under which every Human node
+  would need another one downstream) is `E_POLICY_VALUE_INVALID` at
+  `policy.human_gate_at`. The check walks the edges, so `ValidateDataflow` runs it
+  too. A v0 Human gate approves a producer's result before downstream use; it does
+  not prevent the producer's own side effects (pre-execution approval is F5.9).
 - The Shell and Agent executors accept `config.policy` and read it with the same
   graph-owned reader, and the editor receives its descriptors
   (`node.config.policy`, a keyed group shown as YAML under Advanced).

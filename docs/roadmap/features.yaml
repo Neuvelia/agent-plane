@@ -3276,9 +3276,16 @@ features:
         note: "T4"
       - id: F3.9d-AC5
         text: "With the threshold key, a node at or above the level without a downstream Human node fails validation naming node and key; below it, and without the key, a graph validates and runs as on main."
-        status: open
-        evidence: []
-        note: "T2"
+        status: met
+        evidence:
+          - "internal/domain/graph/human_gate_test.go::TestThresholdRequiresDownstreamHuman"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdDiagnosticNamesNodeAndKey"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdRejectsAGraphOutputThatBypassesTheHuman"
+          - "internal/domain/graph/human_gate_test.go::TestGraphWithoutThresholdOrBelowItValidatesAsBefore"
+          - "internal/domain/blastradius/static_test.go::TestStaticLevelFollowsTheGraphFacts"
+          - "cmd/agentplane/human_gate_at_test.go::TestGraphBelowHumanGateThresholdValidatesAndRunsAsWithout"
+          - "cmd/agentplane/human_gate_at_test.go::TestGraphAtHumanGateThresholdWithoutHumanIsRefused"
+        note: "T2: policy.human_gate_at (L2|L3) sprawdzany tylko statycznie, kod E_POLICY_HUMAN_GATE_MISSING; brak oceny i blokady w runtime (F5.9)."
       - id: F3.9d-AC6
         text: "A graph without a Human node produces the same events as main apart from event_schema_version."
         status: open
@@ -3293,7 +3300,7 @@ features:
         text: "go test -race passes for every touched package."
         status: open
         evidence: []
-        note: "spełnione dla internal/domain/blastradius (T1); zamykane po T3-T5"
+        note: "spełnione dla internal/domain/blastradius (T1) oraz internal/domain/graph i cmd/agentplane (T2); zamykane po T3-T5"
     out_of_scope:
       - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
       - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
@@ -3303,7 +3310,7 @@ features:
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187, 332]
-    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius, bez podłączenia do runtime; T2-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
+    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius, bez podłączenia do runtime; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived

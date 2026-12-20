@@ -3,6 +3,7 @@ package graph
 import (
 	"errors"
 
+	"agentplane/internal/domain/blastradius"
 	"agentplane/internal/domain/scope"
 )
 
@@ -119,10 +120,12 @@ type Permissions struct {
 	Commands   CommandSet
 }
 
-// Policy is the top-level policy block.
+// Policy is the top-level policy block. HumanGateAt is the F3.9d threshold
+// (policy.human_gate_at, L2 or L3); the zero value means none is declared.
 type Policy struct {
-	Mode     PolicyMode
-	Defaults Permissions
+	Mode        PolicyMode
+	Defaults    Permissions
+	HumanGateAt blastradius.Level
 }
 
 // EffectivePermissions merges a node's own request over the graph defaults

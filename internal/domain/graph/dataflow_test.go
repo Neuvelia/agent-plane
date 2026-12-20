@@ -17,8 +17,8 @@ func requiredPort(valueType ValueType) PortDefinition {
 }
 
 // dataflowCorpus covers every way a connection can add a diagnostic: types,
-// providers, graph input bindings, required inputs, cycles, secret flow and
-// broken references already in the graph.
+// providers, graph input bindings, required inputs, cycles, secret flow, the
+// human_gate_at threshold and broken references already in the graph.
 func dataflowCorpus() map[string]*Definition {
 	str, num := port(ValueTypeString), port(ValueTypeNumber)
 	return map[string]*Definition{
@@ -77,6 +77,18 @@ func dataflowCorpus() map[string]*Definition {
 			},
 			Edges:   []EdgeDefinition{{From: "p.outputs.json", To: "c.inputs.n", Select: "/count"}},
 			Outputs: map[string]OutputDefinition{},
+		},
+		// F3.9d T2: a connection can let a producer reach a graph output
+		// without passing the human node.
+		"human-gate-threshold": {
+			ID: "gated", Inputs: map[string]InputDefinition{}, Policy: PolicyConfig{policyKeyHumanGateAt: "L2"},
+			Nodes: map[string]NodeDefinition{
+				"p": shellNode(nil, map[string]PortDefinition{"o": str}),
+				"q": shellNode(map[string]PortDefinition{"i": str}, map[string]PortDefinition{"o": str}),
+				"h": {Type: nodeTypeHuman, Inputs: map[string]PortDefinition{"i": str, "j": str}, Outputs: map[string]PortDefinition{"decision": requiredPort(ValueTypeString)}},
+			},
+			Edges:   []EdgeDefinition{{From: "p.outputs.o", To: "h.inputs.i"}},
+			Outputs: map[string]OutputDefinition{"result": {From: "q.outputs.o"}},
 		},
 		"no-edges-collection": {
 			ID: "bare", Inputs: map[string]InputDefinition{"seed": {Type: ValueTypeString}},
@@ -194,7 +206,8 @@ func TestValidateDataflowMatchesValidateForConnectionEdits(t *testing.T) {
 	for _, code := range []string{"E_BINDING_TYPE_MISMATCH", "E_INPUT_MULTIPLE_PROVIDERS", "E_GRAPH_CYCLE", "E_SECRET_FLOWS_TO_AGENT",
 		"E_EDGE_SOURCE_NODE_NOT_FOUND", "E_EDGE_TARGET_NODE_NOT_FOUND", "E_EDGE_TARGET_INPUT_NOT_FOUND", "E_EDGE_TARGET_REFERENCE_INVALID",
 		"E_GRAPH_INPUT_NOT_FOUND", "E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND", "E_GRAPH_INPUT_TARGET_REFERENCE_INVALID",
-		"E_BINDING_SELECT_SCHEMA_VERSION", "E_BINDING_SELECT_INVALID", "E_BINDING_SELECT_SOURCE_TYPE", "E_BINDING_SELECT_TARGET_TYPE"} {
+		"E_BINDING_SELECT_SCHEMA_VERSION", "E_BINDING_SELECT_INVALID", "E_BINDING_SELECT_SOURCE_TYPE", "E_BINDING_SELECT_TARGET_TYPE",
+		"E_POLICY_HUMAN_GATE_MISSING"} {
 		if !seen[code] {
 			t.Errorf("no connection in the corpus adds %s", code)
 		}
