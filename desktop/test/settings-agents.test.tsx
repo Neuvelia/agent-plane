@@ -195,6 +195,32 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-names-unsaved-opencode')).toBeNull()
   })
 
+  it('keeps an unsaved model and names draft across a pane switch [F2.14-AC1]', async () => {
+    await openAgents()
+    await type(q('agent-model-opencode'), 'openai/gpt-5')
+    await type(q('agent-names-claude'), 'EXTRA_NAME')
+    await click(q('settings-nav-about'))
+    expect(q('settings-agents')).toBeNull()
+    await click(q('settings-nav-agents'))
+    expect((q('agent-model-opencode') as HTMLInputElement).value).toBe('openai/gpt-5')
+    expect((q('agent-names-claude') as HTMLInputElement).value).toBe('EXTRA_NAME')
+    expect(q('agent-names-unsaved-claude')).not.toBeNull()
+    expect(bridge.setAgentModel).not.toHaveBeenCalled()
+  })
+
+  it('reads Detect again after a restart that failed, since the engine may have stopped [F2.14-AC1]', async () => {
+    bridge.agentSettings.mockResolvedValue(view(table(), { pending: true }))
+    await openAgents()
+    const before = capabilityReads()
+    bridge.restartEngine.mockResolvedValue({ ok: false, reason: 'failed', settings: view(table(), { pending: true }) })
+    await click(q('agents-restart'))
+    expect(q('agents-restart-failed')?.getAttribute('role')).toBe('alert')
+    expect(capabilityReads()).toBe(before + 1)
+    bridge.restartEngine.mockResolvedValue({ ok: false, reason: 'runs_active', settings: view(table(), { pending: true }) })
+    await click(q('agents-restart'))
+    expect(capabilityReads()).toBe(before + 1)
+  })
+
   it('shows each environment name as set or not set, with the remedies, and never a value [F2.14-AC1]', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', MARKER)
     bridge.agentSettings.mockResolvedValue(view(table({ claude: { env: [{ name: 'ANTHROPIC_API_KEY', set: true }, { name: 'HOME', set: false }] } })))
@@ -207,11 +233,13 @@ describe('Settings, Agents rows', () => {
     vi.unstubAllEnvs()
   })
 
-  it('says the adapter table could not be read and offers a restart (owner decision 2026-12-20, option C) [F2.14-AC1]', async () => {
+  it('says the adapter table could not be read and offers a restart (spec Failure behavior) [F2.14-AC1]', async () => {
     bridge.agentSettings.mockResolvedValue(view([], { catalogue: 'failed' }))
     await openAgents()
     expect(q('agents-table-failed')?.textContent).toContain('could not be read')
     expect(q('agents-table-failed')?.getAttribute('role')).toBe('alert')
+    // Neutral about the sidecar environment: what main does with provider names is main's (ADR-0062).
+    expect(q('agents-table-failed')?.textContent).not.toMatch(/key|removed/i)
     expect(q('agents-restart')).not.toBeNull()
     // Without a table there is nothing to configure; the report's rows are still shown.
     expect(q('agent-config-codex')).toBeNull()

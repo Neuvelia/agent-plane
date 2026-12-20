@@ -833,7 +833,7 @@ export const en = {
   'settings.agents.notSaved': 'The agent settings could not be saved.',
   'settings.agents.unknownAdapter': 'The engine no longer lists this agent. Open Settings again.',
   'settings.agents.loadFailed': 'The agent settings could not be read from the app.',
-  'settings.agents.tableFailed': 'The engine\'s list of agents could not be read (agentplane adapters --json failed), so the engine started without any agent and no agent node can run. Provider keys in the app\'s environment were not removed from the engine. Restart the engine to read the list again.',
+  'settings.agents.tableFailed': 'The engine\'s list of agents could not be read (agentplane adapters --json failed), so the engine started without any agent and no agent node can run. Restart the engine to read the list again.',
   'settings.agents.tableUnread': 'The engine has not started yet, so its list of agents is not read.',
   'settings.agents.ignored': 'The saved agent settings (agents.json) were not valid and were ignored, so no agent is configured. Choosing a program saves new settings.',
   'settings.agents.pending': 'Saved. The change applies after the engine restarts; it was not restarted because a run is active or its state is unknown.',

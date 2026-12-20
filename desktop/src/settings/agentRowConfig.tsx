@@ -1,10 +1,10 @@
-import { useEffect, useId, useState } from 'react'
+import { useId } from 'react'
 import { useI18n } from '../i18n/context'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
 import { FAILURE_TEXT } from './agentConfig'
 import { namesDirty } from './recording'
-import type { AgentSettingsState } from './useAgentSettings'
+import { draftKey, type AgentSettingsState, type DraftField } from './useAgentSettings'
 
 // One adapter's settings inside its Agents card (F2.14 requirements 1, 5 and 6,
 // ADR-0062 decision 7). The program is chosen in main's native dialog: the row
@@ -68,18 +68,16 @@ function ProgramLine({ row, agents, describedBy }: { row: AgentRow; agents: Agen
   )
 }
 
-/** A text draft that follows the saved value whenever main's answer changes it. */
-function useDraft(saved: string): [string, (text: string) => void] {
-  const [draft, setDraft] = useState(saved)
-  useEffect(() => setDraft(saved), [saved])
-  return [draft, setDraft]
+/** A field's text: the unsaved draft the hook keeps above the panes, else main's saved value. */
+function fieldText(agents: AgentSettingsState, id: string, field: DraftField, saved: string): [string, (text: string) => void] {
+  return [agents.drafts[draftKey(id, field)] ?? saved, (text) => agents.setDraft(id, field, text)]
 }
 
 function ModelLine({ row, agents }: { row: AgentRow; agents: AgentSettingsState }) {
   const { t } = useI18n()
   const id = useId()
   const hintId = useId()
-  const [draft, setDraft] = useDraft(row.model ?? '')
+  const [draft, setDraft] = fieldText(agents, row.id, 'model', row.model ?? '')
   return (
     <div className="st-agent-field">
       <label className="k" htmlFor={id}>
@@ -102,7 +100,7 @@ function NamesLine({ row, agents }: { row: AgentRow; agents: AgentSettingsState 
   const { t } = useI18n()
   const id = useId()
   const hintId = useId()
-  const [draft, setDraft] = useDraft(row.extraNames.join(' '))
+  const [draft, setDraft] = fieldText(agents, row.id, 'names', row.extraNames.join(' '))
   return (
     <div className="st-agent-field">
       <label className="k" htmlFor={id}>

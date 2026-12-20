@@ -833,7 +833,7 @@ export const pl: Record<MessageKey, string> = {
   'settings.agents.notSaved': 'Nie udało się zapisać ustawień agentów.',
   'settings.agents.unknownAdapter': 'Silnik nie wymienia już tego agenta. Otwórz Ustawienia ponownie.',
   'settings.agents.loadFailed': 'Nie udało się odczytać ustawień agentów z aplikacji.',
-  'settings.agents.tableFailed': 'Nie udało się odczytać listy agentów silnika (agentplane adapters --json zakończył się błędem), więc silnik wystartował bez agentów i żaden węzeł Agent nie może działać. Klucze dostawców ze środowiska aplikacji nie zostały usunięte ze środowiska silnika. Uruchom silnik ponownie, aby odczytać listę jeszcze raz.',
+  'settings.agents.tableFailed': 'Nie udało się odczytać listy agentów silnika (agentplane adapters --json zakończył się błędem), więc silnik wystartował bez agentów i żaden węzeł Agent nie może działać. Uruchom silnik ponownie, aby odczytać listę jeszcze raz.',
   'settings.agents.tableUnread': 'Silnik jeszcze nie wystartował, więc jego lista agentów nie jest odczytana.',
   'settings.agents.ignored': 'Zapisane ustawienia agentów (agents.json) były nieprawidłowe i zostały pominięte, więc żaden agent nie jest skonfigurowany. Wybranie programu zapisze nowe ustawienia.',
   'settings.agents.pending': 'Zapisano. Zmiana zadziała po ponownym uruchomieniu silnika; nie uruchomiono go ponownie, bo trwa przebieg albo jego stan jest nieznany.',

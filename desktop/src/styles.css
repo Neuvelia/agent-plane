@@ -475,7 +475,6 @@ main:focus{outline:none}
 .st-env li{display:flex;align-items:center;gap:var(--space-12)}
 .st-env-set{color:var(--ok)}.st-env-unset{color:var(--muted)}
 .st-agent-env .st-more{flex-basis:100%;padding-left:142px;font-size:11px}
-.st-agents-notice{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12)}
 .st-about{padding:0 16px}
 .st-about .st-kv:first-child{border-top:0}
 .st-actions{display:flex;align-items:center;gap:var(--space-12)}

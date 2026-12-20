@@ -68,7 +68,7 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
 
 /**
  * The pane's notices: main's view could not be read, the adapter table read
- * failed (owner decision 2026-12-20, option C) or is not read yet, agents.json
+ * failed (spec Failure behavior) or is not read yet, agents.json
  * was ignored, a change waits for a restart, and the last restart's outcome.
  * One Restart engine action, enabled whenever main may restart the engine;
  * main refuses it while a run is active (ADR-0060 decision 6).
