@@ -243,3 +243,62 @@ func TestNodePolicyIsDefaultsMergedWithNodeValues(t *testing.T) {
 		t.Fatalf("no policy: %+v %v", empty, err)
 	}
 }
+
+func policyWarnings(result ValidationResult) []Diagnostic {
+	var warnings []Diagnostic
+	for _, d := range result.Diagnostics {
+		if d.Code == policyNotEvaluatedCode {
+			warnings = append(warnings, d)
+		}
+	}
+	return warnings
+}
+
+// Owner decision D1 of #330 (option A): until F3.9a T4 a declared policy draws
+// one non-blocking warning per graph, at the first declaration.
+func TestDeclaredPolicyWarnsOnceThatItIsNotEvaluated(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		policy     PolicyConfig
+		nodePolicy any
+		path       string
+	}{
+		{"top-level and node policy", strictDefaults(), map[string]any{"network": "off"}, "policy"},
+		{"top-level mode only", PolicyConfig{"mode": "enforce"}, nil, "policy"},
+		{"node policy only", nil, map[string]any{"commands": []any{"go"}}, "nodes.build.config.policy"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			definition := policyBaseDefinition(tc.policy, tc.nodePolicy)
+			second := definition.Nodes["build"]
+			definition.Nodes["test"] = second
+			result := Validate(definition)
+			warnings := policyWarnings(result)
+			if len(warnings) != 1 || result.HasErrors() {
+				t.Fatalf("want one warning and no error, got %#v", result.Diagnostics)
+			}
+			w := warnings[0]
+			if w.Severity != SeverityWarning || w.Location.Path != tc.path || w.Message != "policy is parsed but not evaluated yet (F3.9a T4)" {
+				t.Fatalf("warning = %#v", w)
+			}
+		})
+	}
+}
+
+func TestGraphWithoutPolicyDrawsNoPolicyWarning(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		policy     PolicyConfig
+		nodePolicy any
+	}{
+		{"no policy", nil, nil},
+		{"empty top-level policy", PolicyConfig{}, nil},
+		{"empty node policy", nil, map[string]any{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := Validate(policyBaseDefinition(tc.policy, tc.nodePolicy))
+			if warnings := policyWarnings(result); len(warnings) != 0 {
+				t.Fatalf("unexpected warning: %#v", warnings)
+			}
+		})
+	}
+}

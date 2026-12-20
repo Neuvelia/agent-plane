@@ -6,6 +6,7 @@ import "fmt"
 // (F3.9 requirements 1-3, A3, A7). Messages name the node and the key and never
 // quote an invalid pattern or command (A6).
 func (v *definitionValidator) validatePolicy() {
+	v.warnPolicyNotEvaluated()
 	defaults, defaultsOK := v.validateGraphPolicy()
 	for _, nodeID := range v.sortedNodes() {
 		node := v.definition.Nodes[nodeID]
@@ -64,4 +65,43 @@ func (v *definitionValidator) rejectEmbeddedGatePolicy(nodeID string, node NodeD
 			DiagnosticLocation{NodeID: nodeID, Path: mapPath("nodes", nodeID) + ".loop.gate.config.policy"},
 			"remove policy from the loop gate; declare it on the node itself")
 	}
+}
+
+// policyNotEvaluatedCode is the interim warning owner decision D1 of #330
+// chose (option A): a declared policy is parsed and validated but nothing
+// evaluates or enforces it until F3.9a T4, which removes this warning.
+const policyNotEvaluatedCode = "W_POLICY_NOT_EVALUATED"
+
+// warnPolicyNotEvaluated emits policyNotEvaluatedCode once per graph when the
+// graph declares a non-empty top-level policy or any node a non-empty
+// config.policy. It names where the first declaration is and never a value.
+func (v *definitionValidator) warnPolicyNotEvaluated() {
+	path, declared := v.firstPolicyDeclaration()
+	if !declared {
+		return
+	}
+	v.warning(policyNotEvaluatedCode, "policy is parsed but not evaluated yet (F3.9a T4)", DiagnosticLocation{Path: path},
+		"nothing is prevented, detected or recorded because of a policy until F3.9a T4; do not rely on it")
+}
+
+// firstPolicyDeclaration returns the path of the top-level policy, or else of
+// the first node (in id order) whose config.policy is declared.
+func (v *definitionValidator) firstPolicyDeclaration() (string, bool) {
+	if len(v.definition.Policy) > 0 {
+		return policyKey, true
+	}
+	for _, nodeID := range v.sortedNodes() {
+		raw, present := v.definition.Nodes[nodeID].Config[policyKey]
+		if present && !emptyPolicyMapping(raw) {
+			return mapPath("nodes", nodeID) + ".config.policy", true
+		}
+	}
+	return "", false
+}
+
+// emptyPolicyMapping reports whether raw is a mapping without keys, which
+// requests nothing; any other value is a declaration (or a validation error).
+func emptyPolicyMapping(raw any) bool {
+	mapping, ok := policyMapping(raw)
+	return ok && len(mapping) == 0
 }

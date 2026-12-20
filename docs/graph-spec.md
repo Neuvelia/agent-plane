@@ -760,8 +760,11 @@ surface below. Preflight, the permissions report, `policy_evaluated` and
 the Agent isolation requirement is T7. Until T4 lands, a graph may declare
 `policy`, including `mode: enforce`, and it runs exactly as it would without one:
 no write, network, shell or command is prevented, detected or recorded because of
-it. What `graph validate` and `run` should say about that gap is an open owner
-decision (issue #330); today they say nothing.
+it. Until then `graph validate`, `run` and the API validate path report one
+non-blocking warning per graph that declares a non-empty `policy` or any non-empty
+`config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
+(F3.9a T4)", located at `policy` or else at the first such node's `config.policy`
+(owner decision D1 of #330, option A). T4 removes the warning.
 
 A graph may declare an optional top-level `policy` and a Shell or Agent node an
 optional `config.policy`. Both are additive: no `schema_version` bump, and a graph
@@ -842,6 +845,10 @@ other graph error, rather than failing later at run time.
 F0.2 reports a warning for a declared node output that is not consumed by a
 valid, type-compatible edge or exposed as a graph output. Invalid edges do not
 count as consumers. This warning does not block execution.
+
+`W_POLICY_NOT_EVALUATED` (F3.9a T1, interim until T4) reports, once per graph,
+that a declared `policy` or `config.policy` is parsed but not evaluated; see
+"Execution policy".
 
 `W_EDGE_INPUT_UNUSED` (F0.2 and F2.3, #180) reports an edge whose target node
 never reads the input the edge delivers, for example a Shell input with no
