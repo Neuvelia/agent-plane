@@ -52,6 +52,7 @@ func requireGuardRefusal(t *testing.T, exit int, out, errout, code, location, ma
 	}
 }
 
+// roadmap: F3.8-AC1
 func TestGraphEmbeddingResolvedValueRejectedBeforeStoreCopy(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh")
 	hidden := yamlEscaped(`\x63`)
@@ -96,6 +97,7 @@ func TestGraphCommentHoldingResolvedValueIsRejected(t *testing.T) {
 	requireGuardRefusal(t, exit, out, errout, "secret_value_in_graph", "graph", marker, store)
 }
 
+// roadmap: F3.8-AC1
 func TestGraphWithoutTheResolvedValueRunsAndStoresNothingSecret(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh")
 	t.Setenv(deliveryEnvName, deliveryValue)
