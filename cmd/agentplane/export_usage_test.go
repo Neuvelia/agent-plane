@@ -91,8 +91,9 @@ func int64Ref(v int64) *int64    { return &v }
 func stringRef(v string) *string { return &v }
 
 // redAttemptUsage is reported by the rejected attempt; it must never reach
-// the export because only the accepted attempt's outputs are recorded.
-var redAttemptUsage = &agent.UsageMetadata{InputTokens: int64Ref(9901), OutputTokens: int64Ref(9902), ProviderCost: stringRef("9.9903")}
+// the export because only the accepted attempt's outputs are recorded. The
+// numbers are long so that a random run id or graph hash cannot contain them.
+var redAttemptUsage = &agent.UsageMetadata{InputTokens: int64Ref(987654321), OutputTokens: int64Ref(876543219), ProviderCost: stringRef("7.65432198")}
 
 var greenAttemptUsage = &agent.UsageMetadata{
 	InputTokens: int64Ref(0), OutputTokens: int64Ref(37), ProviderCost: stringRef("0.0125"),
@@ -216,7 +217,7 @@ func TestRunsExportRejectedAttemptUsageNeverReachesTheExport(t *testing.T) {
 	runID := storeMockRun(t, storeDir, usageGraph, loopUsageAdapter(), true)
 	for _, format := range []string{"json", "csv"} {
 		doc := string(exportRun(t, storeDir, runID, format))
-		for _, reported := range []string{"9901", "9902", "9.9903"} {
+		for _, reported := range []string{"987654321", "876543219", "7.65432198"} {
 			if strings.Contains(doc, reported) {
 				t.Errorf("%s export holds the rejected attempt's usage %q:\n%s", format, reported, doc)
 			}
