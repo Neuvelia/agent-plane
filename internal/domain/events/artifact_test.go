@@ -91,7 +91,6 @@ func TestArtifactRecordedRejectsInvalidFacts(t *testing.T) {
 	for name, mutate := range map[string]func(*Event){
 		"missing node":     func(e *Event) { e.NodeID = "" },
 		"missing node run": func(e *Event) { e.NodeRunID = "" },
-		"missing attempt":  func(e *Event) { e.AttemptID = "" },
 	} {
 		e := artifactEvent(SchemaArtifactRecorded, storedArtifact())
 		mutate(&e)
@@ -133,5 +132,15 @@ func TestArtifactRecordedDecodeIsStrict(t *testing.T) {
 	var back Event
 	if err := json.Unmarshal([]byte(extra), &back); err == nil {
 		t.Fatal("an unknown payload field must be rejected")
+	}
+}
+
+// A plain Shell node run has no attempt ID; its artifact is announced with the
+// same envelope as its log_chunk events (F3.5 requirement 3).
+func TestArtifactRecordedOfANodeRunWithoutAttemptIsValid(t *testing.T) {
+	e := artifactEvent(SchemaArtifactRecorded, storedArtifact())
+	e.AttemptID = ""
+	if _, err := json.Marshal(e); err != nil {
+		t.Fatalf("artifact_recorded without attempt_id: %v", err)
 	}
 }

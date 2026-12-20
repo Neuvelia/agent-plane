@@ -16,7 +16,8 @@ const SchemaArtifactRecorded = 18
 
 // ArtifactRecorded announces one stored run artifact. It carries metadata only,
 // never content (ADR-0074 decision 3). The producer is the event envelope
-// (node_id, node_run_id, attempt_id), the same fields log_chunk uses.
+// (node_id, node_run_id and, for a loop attempt, attempt_id), the same fields
+// log_chunk uses.
 const ArtifactRecorded Type = "artifact_recorded"
 
 // ArtifactType is the closed vocabulary of artifact kinds. Version 1 of the
@@ -82,8 +83,10 @@ func validateArtifactRecorded(e Event, p ArtifactRecordedPayload) error {
 	if e.SchemaVersion != 0 && e.SchemaVersion < SchemaArtifactRecorded {
 		return fmt.Errorf("%s requires schema %d", ArtifactRecorded, SchemaArtifactRecorded)
 	}
-	if e.NodeID == "" || e.NodeRunID == "" || e.AttemptID == "" {
-		return errors.New("artifact_recorded requires node, node-run and attempt IDs")
+	// The producer is the envelope as for log_chunk: a loop attempt carries its
+	// attempt ID, a plain Shell node run has none (F3.5 requirement 3).
+	if e.NodeID == "" || e.NodeRunID == "" {
+		return errors.New("artifact_recorded requires node and node-run IDs")
 	}
 	if !ValidArtifactType(p.Type) {
 		return fmt.Errorf("invalid artifact_recorded type %q", p.Type)

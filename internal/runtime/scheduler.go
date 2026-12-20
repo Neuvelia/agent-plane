@@ -96,6 +96,12 @@ type Options struct {
 	// Git or filesystem work. LogRedactions apply to file content and paths and
 	// must be valid UTF-8 when it is set.
 	AttemptDiffs AttemptDiffer
+	// ShellLogs keeps the complete, redacted stdout and stderr of every Shell
+	// attempt as artifacts announced by artifact_recorded (F3.5, ADR-0074). Nil,
+	// the default, keeps nothing and emits no such event; other node types never
+	// produce one. A failed write is recorded as write_failed and never changes a
+	// node's result.
+	ShellLogs ShellLogs
 	// Workspaces serves nodes with isolation: worktree (ADR-0024). A graph that
 	// asks for isolation and has no manager fails preflight; a graph that does
 	// not ask never touches it.
@@ -184,6 +190,8 @@ type runMachine struct {
 	metadata   RunMetadata
 	// concurrency is the effective per-run bound recorded in run_started.
 	concurrency int
+	// shellLogs is Options.ShellLogs; nil keeps no Shell log artifact.
+	shellLogs   ShellLogs
 	nodeStarted map[string]time.Time
 	decisions   DecisionProvider
 	values      *valueRecorder
@@ -363,6 +371,7 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		worktrees:   map[string]*isolatedWorkspace{},
 		limits:      options.TimeLimits,
 		concurrency: effectiveConcurrency(options),
+		shellLogs:   options.ShellLogs,
 	}
 	for _, id := range ids {
 		nodeRunID, err := options.IDs.NewNodeRunID()
@@ -684,6 +693,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	observed, hasObserved := executor.(ObservedExecutor)
 	if hasLogs || hasObserved {
 		redactor := redactionTemplate.clone()
+		logs := newShellLogTap(m.shellLogs, m.result.RunID, node.Type)
 		var logMu sync.Mutex
 		closed := false
 		emitLog := func(stream events.Stream, data []byte) {
@@ -715,7 +725,9 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 				logMu.Unlock()
 				return
 			}
-			emitLog(events.Stream(stream), redactor.Write(events.Stream(stream), data))
+			redacted := redactor.Write(events.Stream(stream), data)
+			logs.write(events.Stream(stream), redacted)
+			emitLog(events.Stream(stream), redacted)
 			logMu.Unlock()
 		}
 		observeCheck := func(p events.GateCheckPayload) {
@@ -747,11 +759,15 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 			})
 		}
 		logMu.Lock()
-		emitLog(events.Stdout, redactor.Flush(events.Stdout))
-		emitLog(events.Stderr, redactor.Flush(events.Stderr))
+		for _, stream := range []events.Stream{events.Stdout, events.Stderr} {
+			tail := redactor.Flush(stream)
+			logs.write(stream, tail)
+			emitLog(stream, tail)
+		}
 		progress.flush()
 		closed = true
 		logMu.Unlock()
+		m.recordShellLogs(id, nodeRunID, attemptID, logs, redactor)
 	} else if correlated, ok := executor.(CorrelatedExecutor); ok {
 		call(func() execOutcome {
 			o, e := correlated.ExecuteNodeWithCorrelation(ctx, id, node, resolved, run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID})

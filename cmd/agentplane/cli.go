@@ -58,7 +58,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if wantsJSON(args) {
 		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
+	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitUsage
@@ -159,6 +159,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	storeDir := fs.String("store-dir", "", "persist the run under this directory (events.jsonl + graph.yaml)")
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
+	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)")
 	var isolation isolationFlags
 	isolation.register(fs)
 	fs.Var(&approveNodes, "approve", "approve a human node by ID; repeatable")
@@ -176,6 +177,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if *concurrency < 1 {
 		return usageError("run", errors.New("--max-concurrency must be at least 1"), *jsonMode, stdout, stderr)
+	}
+	if *keepShellLogs && *storeDir == "" {
+		return usageError("run", errKeepShellLogsWithoutStore, *jsonMode, stdout, stderr)
 	}
 	term, err := parseRunTermination(*grace, runTimeout, escalation(ctx))
 	if err != nil {
@@ -238,6 +242,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	configureAttemptDiffs(*recordDiffs, def, &opts)
 	announceRecordDiffs(*recordDiffs, stderr)
+	announceKeepShellLogs(*keepShellLogs, stderr)
 	var writer persister
 	if *storeDir != "" {
 		runStore := store.Store{Dir: *storeDir}
@@ -249,6 +254,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 		}
 		writer = openPersister(runStore, graphBytes)
 		opts.Persist = writer.Append
+		if *keepShellLogs {
+			opts.ShellLogs = newShellLogStore(runStore, &lockedWriter{w: stderr})
+		}
 	}
 	runCtx := ctx
 	var finishWatch func([]events.Event) error

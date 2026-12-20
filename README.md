@@ -78,7 +78,7 @@ go build -o bin/agentplane ./cmd/agentplane
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
+agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
 agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
@@ -152,6 +152,17 @@ only configured secrets, so recorded values can contain other sensitive data
 and are stored with the run when a store is used. `serve --redact-env` has the
 same meaning as on `run` and also refuses to store a graph that contains a
 configured secret.
+
+`run --keep-shell-logs` (off by default; needs `--store-dir`, otherwise a usage
+error, exit 2) keeps the complete stdout and stderr of every Shell attempt as a
+file `<store>/<run_id>/artifacts/<sha256>` (0600, in a 0700 directory) and
+announces it with an `artifact_recorded` event that holds metadata only
+(ADR-0074, `docs/features/F3.5-artifact-store-local.md`). The file holds the same
+redacted bytes as the `log_chunk` events: only `--redact-env` and
+secret-reference values are masked. Each artifact keeps at most 64 MiB and a run
+at most 256 MiB; a cut is recorded as `truncated` with `omitted_bytes`. A failed
+write never changes the node's result: it is recorded as `failure: write_failed`
+and warned about on stderr. Artifacts are removed with their run by `runs prune`.
 
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1. A closed stdout or stderr pipe also returns exit 1;
