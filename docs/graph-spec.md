@@ -764,7 +764,9 @@ it. Until then `graph validate`, `run` and the API validate path report one
 non-blocking warning per graph that declares a `policy` with more than
 `human_gate_at` (below) or any non-empty `config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
 (F3.9a T4)", located at `policy` or else at the first such node's `config.policy`
-(owner decision D1 of #330, option A). T4 removes the warning.
+(owner decision D1 of #330, option A). T4 removes the warning. A `policy` holding
+only `human_gate_at` does not draw it, because validation applies that key in
+full: this interprets D1=A for the F3.9d key (owner decision 2026-12-20).
 
 A graph may declare an optional top-level `policy` and a Shell or Agent node an
 optional `config.policy`. Both are additive: no `schema_version` bump, and a graph
@@ -820,11 +822,19 @@ nodes:
   with a non-empty `secret_env` or an Agent with non-empty `environment_refs` is L3;
   any other Agent or Shell node, and a `test_command` Gate, is L2; Human nodes and
   the other Gate kinds are L1; an unknown node type counts as L3. Every node at or
-  above the threshold must have a Human node among its transitive dependents, and
-  no graph output may be reachable from it (its own outputs included) except
-  through a Human node. Otherwise validation reports `E_POLICY_HUMAN_GATE_MISSING`
-  at `nodes.<id>`, naming the node, its level, the key and, for the second case,
-  the graph output. Any other value (including `L1`, under which every Human node
+  above the threshold must have a Human node among its transitive dependents. A
+  graph output whose source node is that node or one of its transitive dependents
+  is allowed only when the source waits for an approval that covers it: the source
+  is, or transitively depends on, a Human node that transitively depends on the
+  node (rule B, owner decision 2026-12-20). An output fed by the node without
+  waiting for the Human node is refused even though the Human node exists (for
+  example with `on_reject: continue`). Otherwise validation reports
+  `E_POLICY_HUMAN_GATE_MISSING` at `nodes.<id>`, naming the node, its level, the
+  key and, for an output, the output and its source node; the hint is to make the
+  source depend on the Human node's `decision`. Graph input bindings are not
+  edges and never count. Because a node at the threshold cannot wait for a Human
+  node downstream of itself, a graph output at threshold L2 comes from a Human
+  node or a read-only Gate (L1) that waits for the approval. Any other value (including `L1`, under which every Human node
   would need another one downstream) is `E_POLICY_VALUE_INVALID` at
   `policy.human_gate_at`. The check walks the edges, so `ValidateDataflow` runs it
   too. A v0 Human gate approves a producer's result before downstream use; it does

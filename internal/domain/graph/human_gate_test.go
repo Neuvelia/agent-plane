@@ -105,7 +105,8 @@ func TestThresholdDiagnosticNamesNodeAndKey(t *testing.T) {
 	}
 }
 
-// FR5: a Human node approves the result "before any graph output".
+// Rule B: an output fed by the producer is refused while its source does not
+// wait for the Human node, and allowed once it is the Human node's decision.
 // roadmap: F3.9d-AC5
 func TestThresholdRejectsAGraphOutputThatBypassesTheHuman(t *testing.T) {
 	definition := thresholdGraph("L2", map[string]NodeDefinition{"a": agentGateNode(), "s": shellGateNode(), "h": humanGateNode()},
@@ -185,7 +186,7 @@ func TestOnlyThresholdDoesNotWarnPolicyNotEvaluated(t *testing.T) {
 }
 
 // A Human node on only one of two paths: the other path may end without a
-// graph output, but may not reach one. At L3 the plain Shell in between is
+// graph output, but its node may not be the source of one. At L3 the plain Shell in between is
 // below the threshold, so only the producer is named.
 // roadmap: F3.9d-AC5
 func TestThresholdChecksEveryPathFromTheNode(t *testing.T) {
@@ -242,5 +243,128 @@ func TestThresholdStaticLevelOfGateKindsAndUnknownTypes(t *testing.T) {
 				t.Fatalf("ungated = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// secretShellNode is a Shell node with secret_env, so at L3.
+func secretShellNode() NodeDefinition {
+	return gateNode("shell", NodeConfig{"command": "/bin/true", secretEnvKey: map[string]string{"T": "tok"}})
+}
+
+// waitingNode is a plain Shell node (L2) with a second input j for a Human
+// node's decision.
+func waitingNode() NodeDefinition {
+	node := shellGateNode()
+	node.Inputs["j"] = PortDefinition{Type: ValueTypeString}
+	return node
+}
+
+// approval makes to wait for the decision of human.
+func approval(human, to string) EdgeDefinition {
+	return EdgeDefinition{From: NodeOutputReference(human + ".outputs.decision"), To: NodeInputReference(to + ".inputs.j")}
+}
+
+// humanGateDiagnostics returns the E_POLICY_HUMAN_GATE_MISSING diagnostics.
+func humanGateDiagnostics(result ValidationResult) []Diagnostic {
+	found := []Diagnostic{}
+	for _, d := range result.Diagnostics {
+		if d.Code == humanGateMissingCode {
+			found = append(found, d)
+		}
+	}
+	return found
+}
+
+// Rule B (owner decision 2026-12-20): producer -> human, and producer plus the
+// human's decision -> consumer -> graph output. The consumer is below L3, and
+// a read-only Gate consumer is below L2, so neither needs a Human of its own.
+// roadmap: F3.9d-AC5
+func TestThresholdAllowsAnOutputWhoseSourceWaitsForTheHuman(t *testing.T) {
+	gate := readOnlyGateNode()
+	gate.Inputs["j"] = PortDefinition{Type: ValueTypeString}
+	cases := []struct {
+		name      string
+		threshold string
+		producer  NodeDefinition
+		consumer  NodeDefinition
+	}{
+		{"L3 secret_env producer, shell consumer", "L3", secretShellNode(), waitingNode()},
+		{"L2 shell producer, read-only gate consumer", "L2", shellGateNode(), gate},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			definition := thresholdGraph(tc.threshold, map[string]NodeDefinition{"p": tc.producer, "h": humanGateNode(), "c": tc.consumer},
+				link("p", "h"), link("p", "c"), approval("h", "c"))
+			definition.Outputs["result"] = OutputDefinition{From: "c.outputs.o"}
+			if got := humanGateDiagnostics(Validate(definition)); len(got) != 0 {
+				t.Fatalf("a source that waits for the human is refused: %+v", got)
+			}
+		})
+	}
+}
+
+// Rule B refuses an output fed by the producer itself (the on_reject: continue
+// case: the Human node exists but the output does not wait for it) and one fed
+// by a consumer that does not wait. The hint names a change that satisfies it.
+// roadmap: F3.9d-AC5
+func TestThresholdRefusesAnOutputThatDoesNotWaitForTheHuman(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+		hint   string
+	}{
+		{"output from the producer", "p", `take graph output "result" from a node that depends on the decision of a human node`},
+		{"output from a consumer that does not wait", "c", `make node "c" depend on the decision of a human node`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			definition := thresholdGraph("L3", map[string]NodeDefinition{"p": secretShellNode(), "h": humanGateNode(), "c": waitingNode()},
+				link("p", "h"), link("p", "c"))
+			definition.Outputs["result"] = OutputDefinition{From: NodeOutputReference(tc.source + ".outputs.o")}
+			got := humanGateDiagnostics(Validate(definition))
+			if len(got) != 1 || got[0].Location.NodeID != "p" ||
+				!strings.Contains(got[0].Message, `graph output "result", whose source node "`+tc.source+`" does not wait`) ||
+				!strings.Contains(got[0].Suggestion, tc.hint) {
+				t.Fatalf("diagnostics %+v", got)
+			}
+		})
+	}
+}
+
+// Several paths from one producer: each graph output's source is checked on
+// its own, and a source reached by a path that skips the Human node is still
+// allowed when it waits for the Human node's decision.
+// roadmap: F3.9d-AC5
+func TestThresholdChecksEachOutputWhenOnlyOnePathWaits(t *testing.T) {
+	nodes := func() map[string]NodeDefinition {
+		return map[string]NodeDefinition{"p": secretShellNode(), "h": humanGateNode(), "s": shellGateNode(), "waits": waitingNode(), "skips": waitingNode()}
+	}
+	edges := []EdgeDefinition{link("p", "h"), link("p", "s"), link("s", "waits"), approval("h", "waits"), link("p", "skips")}
+	allowed := thresholdGraph("L3", nodes(), edges...)
+	allowed.Outputs["approved"] = OutputDefinition{From: "waits.outputs.o"}
+	if got := humanGateDiagnostics(Validate(allowed)); len(got) != 0 {
+		t.Fatalf("the waiting source is refused: %+v", got)
+	}
+	both := thresholdGraph("L3", nodes(), edges...)
+	both.Outputs["approved"] = OutputDefinition{From: "waits.outputs.o"}
+	both.Outputs["raw"] = OutputDefinition{From: "skips.outputs.o"}
+	got := humanGateDiagnostics(Validate(both))
+	if len(got) != 1 || got[0].Location.NodeID != "p" || !strings.Contains(got[0].Message, `graph output "raw", whose source node "skips"`) {
+		t.Fatalf("diagnostics %+v", got)
+	}
+}
+
+// A graph input binding into the consumer's second input is not a Human
+// decision: the consumer does not wait, and the input is no dependent of the
+// producer.
+// roadmap: F3.9d-AC5
+func TestThresholdDoesNotCountAGraphInputBindingAsWaiting(t *testing.T) {
+	definition := thresholdGraph("L3", map[string]NodeDefinition{"p": secretShellNode(), "h": humanGateNode(), "c": waitingNode()},
+		link("p", "h"), link("p", "c"))
+	definition.Inputs["seed"] = InputDefinition{Type: ValueTypeString}
+	definition.GraphInputBindings = []GraphInputBindingDefinition{{From: "inputs.seed", To: "c.inputs.j"}}
+	definition.Outputs["result"] = OutputDefinition{From: "c.outputs.o"}
+	if got := ungated(Validate(definition)); !reflect.DeepEqual(got, []string{"p"}) {
+		t.Fatalf("ungated = %v, want [p]", got)
 	}
 }

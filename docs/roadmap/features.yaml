@@ -3294,10 +3294,15 @@ features:
           - "internal/domain/graph/human_gate_test.go::TestThresholdChecksEveryPathFromTheNode"
           - "internal/domain/graph/human_gate_test.go::TestThresholdIgnoresGraphInputBindings"
           - "internal/domain/graph/human_gate_test.go::TestThresholdStaticLevelOfGateKindsAndUnknownTypes"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdAllowsAnOutputWhoseSourceWaitsForTheHuman"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdRefusesAnOutputThatDoesNotWaitForTheHuman"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdChecksEachOutputWhenOnlyOnePathWaits"
+          - "internal/domain/graph/human_gate_test.go::TestThresholdDoesNotCountAGraphInputBindingAsWaiting"
+          - "internal/domain/graph/human_gate_test.go::TestOnlyThresholdDoesNotWarnPolicyNotEvaluated"
           - "internal/domain/blastradius/static_test.go::TestStaticLevelFollowsTheGraphFacts"
           - "cmd/agentplane/human_gate_at_test.go::TestGraphBelowHumanGateThresholdValidatesAndRunsAsWithout"
           - "cmd/agentplane/human_gate_at_test.go::TestGraphAtHumanGateThresholdWithoutHumanIsRefused"
-        note: "T2: policy.human_gate_at (L2|L3) sprawdzany tylko statycznie, kod E_POLICY_HUMAN_GATE_MISSING; brak oceny i blokady w runtime (F5.9)."
+        note: "T2: policy.human_gate_at (L2|L3) sprawdzany tylko statycznie, kod E_POLICY_HUMAN_GATE_MISSING; brak oceny i blokady w runtime (F5.9). Wyjścia grafu według reguły B (decyzja właściciela 2026-12-20, poprawka ADR-0078): źródło wyjścia musi czekać na węzeł Human zależny od producenta. Polityka zawierająca tylko human_gate_at nie daje W_POLICY_NOT_EVALUATED (interpretacja D1=A z #330, decyzja 2026-12-20)."
       - id: F3.9d-AC6
         text: "A graph without a Human node produces the same events as main apart from event_schema_version."
         status: open
