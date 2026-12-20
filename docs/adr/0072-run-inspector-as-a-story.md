@@ -1,8 +1,8 @@
 # ADR-0072 - Run inspector, revised: the run told as a story
 
-**Status:** proposed
+**Status:** accepted (the owner accepted it on 2026-12-19, D2)
 **Date:** 2026-11-29
-**Amends:** F2.5 (live map as the inspector's first view), F2.6 (overview placement), F2.7 (node detail placement)
+**Amends:** F2.5 (live map as the inspector's first view), F2.6 (overview placement), F2.7 (node detail placement; FR4 attempt tabs, see the amendment of 2026-12-19)
 **Feature:** F2.5g (`docs/features/F2.5g-run-inspector-revised.md`)
 
 ## Context
@@ -63,3 +63,22 @@ F2.5's live map without a replacement; that would need its own decision.
   own lost banner and verdict, and the indicator is back on any other screen.
 - Security and privacy: patches and outputs are untrusted text, rendered as text only and bounded;
   nothing new leaves the main process.
+
+## Amendment 2026-12-19: attempts on the timeline, checks in CheckCard (D1)
+
+The owner accepted the differences of the revised inspector against F2.7 (owner decision 2026-12-19, D1 = A):
+
+- F2.7 FR4 (attempt tabs) is replaced by selection on "What happened": each attempt is a row of the
+  timeline with its number and outcome in text (`data-state`, the check's reason or Passed/Rejected,
+  "Interrupted before its check"), and the chosen row carries `aria-current="step"`. Default selection is
+  F2.5g FR4.
+- `CheckResultView` is replaced by `CheckCard` (`desktop/src/inspector/parts.tsx`) for attempts and for
+  standalone gates.
+- `NodePanel` is removed. Its approval box and upstream context moved to `desktop/src/approvalBox.tsx`;
+  the F2.6, F2.7, F2.8a and F2.10 evidence tests render the inspector's step and attempt detail
+  (`desktop/src/inspector/Body.tsx`, `Detail.tsx`).
+
+Note 2026-12-20: the owner decided that `CheckCard` keeps the F2.7 check facts that `CheckResultView`
+showed: the check duration, the `changed_files_scope` mode, an undetermined observed count read as
+"not determined" (never 0), and every recorded evidence item with its kind and source, including items
+that carry nothing else (for example `json_predicate`). Here `CheckCard` departs from the boards.

@@ -666,6 +666,7 @@ features:
           - "desktop/e2e/demo.cjs"
           - "desktop/test/standalone-gate.test.tsx::F2.7-AC1"
           - "desktop/test/node-detail.test.tsx::F2.7-AC1"
+          - "desktop/test/check-card.test.tsx::F2.7-AC1"
       - id: F2.7-AC2
         text: "Dla retry można porównać wejście i rezultat kolejnych prób."
         status: met
@@ -675,7 +676,7 @@ features:
         note: "wejście = podsumowanie attempt_input (odcisk zadania, zakres, odwołania) i wiersz Task input w Compare; surowe zadanie nie jest zapisywane"
     out_of_scope:
       - "Pełny diff viewer może bazować na istniejącym komponencie, bez budowy edytora Git od zera."
-    decisions: ["ADR-0019", "ADR-0023", "ADR-0026"]
+    decisions: ["ADR-0019", "ADR-0023", "ADR-0026", "ADR-0072"]
     divergences: []
     tasks: []
     note: "Część 1: fakty wykonania, zakres checku, etykiety prób, pliki observed/reported z podsumowaniem diffu, Activity, podsumowanie wejścia próby i Task input w Compare, znacznik uciętego logu. Część 2: porty i bindings w graph_summary (poprawka ADR-0019 przyjęta) i zakładka Data ze stanami wartości."
@@ -2856,9 +2857,7 @@ features:
       - "Re-running with the same file and inputs in one click (the run holds no file grant)."
       - "Parsing test names or counts from check output."
     decisions: ["ADR-0072", "ADR-0026"]
-    divergences:
-      - text: "NodePanel is no longer mounted: the inspector (inspector/Detail.tsx) shows node detail instead, but the F2.6/F2.7/F2.8a evidence tests (node-detail, compare, standalone-gate, approval-context, abandoned-executor) still render NodePanel. The inspector reuses the same parts (NodeFacts, ChangedFiles, ActivityView, AttemptCompare, DataTab, ApprovalBox) but picks attempts on the timeline instead of attempt tabs (F2.7 FR4) and shows checks with CheckCard instead of CheckResultView; moving the tests, or accepting those differences, needs an owner decision."
-        deferred_to: F2.7
+    divergences: []
     tasks: []
     note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
   - id: F2.5h
