@@ -1,4 +1,4 @@
-import { agentRepoRows, pendingChanges, type AgentRepoRow, type PendingChange } from './newRunModel'
+import { agentRepoRows, agentWorkspace, pendingChanges, type AgentRepoRow, type PendingChange } from './newRunModel'
 import { useI18n } from './i18n/context'
 import { CheckRow } from './newRunCheckRow'
 import { STATUS_WORD } from './settings/repositories'
@@ -8,6 +8,8 @@ import type { RepositoryEntry } from './types'
 // F2.13 slice D3 (requirement 12): the workspace of each Agent node against the repository
 // list, "Use a repository from your list", and the pending change with an explicit
 // "Save to graph file". Picking changes nothing on disk and nothing in the open document.
+// F2.14 requirement 9: an empty or unlisted workspace blocks Start, so its row reads as a
+// failed check and Run points at the first one (`blockingRowId`).
 
 type Screen = ReturnType<typeof useNewRun>
 
@@ -37,7 +39,7 @@ function RepoRow({ row, options, s }: { row: AgentRepoRow; options: RepositoryEn
       {options.length > 0 ? <Picker row={row} options={options} s={s} /> : <span>{t('newrun.repo.none')}</span>}
     </>
   )
-  return <CheckRow tone="idle" title={t('newrun.repo.notListed', { node: row.node })} detail={detail} testId={`repo-row-${row.node}`} />
+  return <CheckRow tone="bad" id={unlistedRowId(row.node)} title={t('newrun.repo.notListed', { node: row.node })} detail={detail} testId={`repo-row-${row.node}`} />
 }
 
 function ProblemText({ s }: { s: Screen }) {
@@ -77,10 +79,18 @@ function PendingBlock({ changes, s }: { changes: PendingChange[]; s: Screen }) {
   )
 }
 
+const unlistedRowId = (node: string) => `nr-repo-row-${node}`
+const UNREAD_ROW_ID = 'nr-repo-unread'
+
+/** The id of the row that says why Start is blocked: the list not read yet, else the first unlisted node. */
+export const blockingRowId = (unlisted: readonly string[], listRead: boolean): string | undefined => (unlisted.length === 0 ? undefined : listRead ? unlistedRowId(unlisted[0]!) : UNREAD_ROW_ID)
+
 /** Rows for the preflight list: one per Agent node, then the pending change when there is one. */
 export function RepositoryRows({ s }: { s: Screen }) {
-  // Until the list has been read once there is nothing to name or offer, and nothing can be picked.
-  if (!s.def || s.validating || s.repositories === null) return null
+  const { t } = useI18n()
+  if (!s.def || s.validating) return null
+  // Until the list has been read once there is nothing to name or offer, and nothing can be picked; an Agent graph waits for it.
+  if (s.repositories === null) return agentWorkspace(s.def).agents > 0 ? <CheckRow tone="pending" id={UNREAD_ROW_ID} title={t('newrun.repo.unread')} testId="repo-unread" /> : null
   const repos = s.repositories
   const rows = agentRepoRows(s.def, repos)
   const changes = pendingChanges(rows, s.pending)

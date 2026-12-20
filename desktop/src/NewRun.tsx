@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { CapabilityResult } from './capabilities'
 import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, shownConcurrency } from './concurrency'
 import { useI18n } from './i18n/context'
-import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
+import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, unlistedAgentNodes, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
 import { Glyph, type GlyphKind } from './ui/glyphs'
-import type { GraphSource } from './newRunSession'
+import type { GraphSource } from './newRunPorts'
 import { SettledPick } from './settledPick'
 import { CheckRow } from './newRunCheckRow'
-import { RepositoryRows } from './NewRunRepositories'
+import { blockingRowId, RepositoryRows } from './NewRunRepositories'
+import { AgentSummary, StartRefusalRow } from './NewRunSummary'
 import { useNewRun } from './useNewRun'
 import type { Definition } from './editor/types'
 
@@ -22,15 +23,24 @@ const SEVERITY_GLYPH: Record<string, GlyphKind> = { error: 'bad', warning: 'warn
 export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string) => void; initialGraph?: ChosenGraph }) {
   const { t } = useI18n()
   const s = useNewRun(initialGraph, onStarted)
+  // While a run is starting, or its confirmation summary is open, the choices on the left stay as they are.
+  const locked = s.busy || s.reviewing
   return (
     <div className="nr">
       <section className="nr-form" aria-label={t('newrun.setup')}>
         <h1>{t('config.title')}</h1>
-        <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={s.busy} pickError={s.pickError} onRecent={s.chooseRecent} onFile={s.chooseFile} />
+        <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={locked} pickError={s.pickError} onRecent={s.chooseRecent} onFile={s.chooseFile} />
         <InputsGroup chosen={!!s.graph} loading={s.validating} def={s.def} values={s.values} onChange={s.setValue} />
-        <OptionsGroup def={s.def} capabilities={s.capabilities} concurrency={s.concurrency} locked={s.busy} onStep={s.stepConcurrency} />
+        <OptionsGroup def={s.def} capabilities={s.capabilities} concurrency={s.concurrency} locked={locked} onStep={s.stepConcurrency} />
       </section>
-      <Preflight s={s} />
+      {s.reviewing && agentWorkspace(s.def).agents > 0 ? (
+        <aside className="nr-pre" aria-label={t('newrun.confirm.title')} data-testid="preflight-card">
+          <AgentSummary s={s} />
+          <ul className="nr-chks">{s.startError && <StartRefusalRow failure={s.startError} fallbackTitle={t('newrun.check.start.failed')} />}</ul>
+        </aside>
+      ) : (
+        <Preflight s={s} />
+      )}
     </div>
   )
 }
@@ -240,6 +250,10 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
   const summary = [t('newrun.summary.passed', { count: counts.passed }), ...(counts.warnings ? [t('newrun.summary.warnings', { count: counts.warnings })] : []), ...(counts.failed ? [t('newrun.summary.failed', { count: counts.failed })] : [])].join(', ')
   const graphCheck = checks[0]!
   const pending = hasPending(s.def, s.pending)
+  // An Agent graph opens its confirmation summary; only Start there sends the run (F2.14 requirement 11).
+  const agents = agentWorkspace(s.def).agents > 0
+  // An Agent workspace that is empty or not in the repository list blocks Start (F2.14 requirement 9).
+  const blockedBy = blockingRowId(unlistedAgentNodes(s.def, s.repositories), s.repositories !== null)
   return (
     <aside className="nr-pre" aria-label={t('newrun.preflight')} data-testid="preflight-card">
       <div>
@@ -257,14 +271,14 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
           <CheckRow key={c.id} tone={c.tone} title={t(c.title, c.titleParams)} detail={checkDetail(t, c)} mono={!!c.detail && 'raw' in c.detail && c.detail.mono} testId={`check-${c.id}`} />
         ))}
         <RepositoryRows s={s} />
-        {s.startError && <CheckRow tone="bad" title={t(s.startError.code === CONCURRENCY_ABOVE_LIMIT ? 'newrun.check.start.concurrency' : 'newrun.check.start.failed')} detail={s.startError.message} testId="start-error" />}
+        {s.startError && <StartRefusalRow failure={s.startError} fallbackTitle={t(s.startError.code === CONCURRENCY_ABOVE_LIMIT ? 'newrun.check.start.concurrency' : 'newrun.check.start.failed')} />}
         {s.startError?.diagnostics.map((d, i) => (
           <DiagnosticRow key={`start-${i}`} d={d} />
         ))}
       </ul>
       <div className="nr-go">
         <span className="nr-sum mu">{s.graph && !s.validating ? summary : ''}</span>
-        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending} aria-describedby={pending ? 'nr-repo-pending' : undefined} onClick={() => void s.run()}>
+        <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending || blockedBy !== undefined} aria-describedby={pending ? 'nr-repo-pending' : blockedBy} onClick={agents ? s.review : s.run}>
           {t('newrun.run')}
         </button>
       </div>
