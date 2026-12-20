@@ -88,7 +88,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
-| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 0/2 | #184, #187, #330 |
+| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 0/2 | #184, #187, #330, #331 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | F3.11 | Local Diagnostics | P1 | in_progress | 0/1 |  |
 

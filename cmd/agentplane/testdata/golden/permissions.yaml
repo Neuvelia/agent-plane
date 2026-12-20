@@ -1,0 +1,50 @@
+schema_version: 0
+id: golden-permissions
+inputs: {}
+secrets:
+  token: {secret_ref: env/AGENTPLANE_GOLDEN_TOKEN}
+policy:
+  mode: audit
+  defaults:
+    network: off
+nodes:
+  build:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: [built]
+      secret_env: {TOKEN: token}
+      policy:
+        paths: {write: ["bin/**"]}
+        commands: [/usr/bin/printf]
+        shell: on
+    outputs:
+      stdout: {type: string}
+  plain:
+    type: shell
+    config: {command: /usr/bin/printf, args: [plain]}
+    outputs:
+      stdout: {type: string}
+  coder:
+    type: agent
+    config:
+      adapter: codex
+      workspace: /work/repo
+      task: write code
+      allowed_paths: ["src/**"]
+      isolation: worktree
+      policy:
+        paths: {write: ["src/**"]}
+    outputs: {summary: {type: string, required: true}}
+    loop:
+      max_attempts: 1
+      gate:
+        inputs: {candidate: {type: string, required: true}}
+        config: {check_id: scope-coder, kind: changed_files_scope, input: candidate, mode: warn, workspace: /work/repo, allowed_paths: ["src/**"]}
+      bindings:
+        - {from: candidate.outputs.summary, to: gate.inputs.candidate}
+edges: []
+outputs:
+  built: {from: build.outputs.stdout}
+  plain: {from: plain.outputs.stdout}
+  summary: {from: coder.outputs.summary}

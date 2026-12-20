@@ -1,0 +1,105 @@
+// Package permissions builds the permissions report of a graph (F3.9a T3,
+// ADR-0029): for every node, which permissions the graph requests and, for the
+// machine it would run on, whether each can be prevented, contained, delegated,
+// detected or only recorded. It reads a definition and platform facts and
+// performs no I/O; nothing here enforces anything.
+package permissions
+
+import (
+	"context"
+
+	"agentplane/internal/domain/events"
+)
+
+// Facts are what the machine can do, as reported by a Prober. The zero value
+// means nothing is available, which is also what a failing probe yields.
+type Facts struct {
+	// Landlock is true when the kernel offers Landlock filesystem rules.
+	Landlock bool
+	// UserNamespaces is true when unprivileged user and network namespaces work.
+	UserNamespaces bool
+	// GitEvidence is true when Git-observed changes (F1.8) can be read here.
+	GitEvidence bool
+}
+
+// Prober reports platform facts. It must be side-effect free and bounded.
+type Prober interface {
+	Probe(ctx context.Context) (Facts, error)
+}
+
+// Mechanisms names the kernel confinement the running build implements. A fact
+// alone never makes a permission preventable: F3.9a ships none, F3.9b adds the
+// Landlock helper and the namespaces, and each flips one field.
+type Mechanisms struct {
+	ShellWriteConfinement bool
+	ShellNetworkIsolation bool
+}
+
+// ProbeFacts asks prober for facts. A probe that fails, or a nil prober, means
+// nothing is available: the state is never assumed enforced.
+func ProbeFacts(ctx context.Context, prober Prober) Facts {
+	if prober == nil {
+		return Facts{}
+	}
+	facts, err := prober.Probe(ctx)
+	if err != nil {
+		return Facts{}
+	}
+	return facts
+}
+
+// subject is one node as the decision table sees it.
+type subject struct {
+	nodeType  string
+	worktree  bool // Agent with isolation: worktree
+	facts     Facts
+	mechanism Mechanisms
+}
+
+// state is the enforcement state of one requested permission on this machine,
+// following the platform matrix of the spec (section D, "F3.9a consequences").
+func (s subject) state(permission string) string {
+	if s.nodeType == "agent" {
+		return s.agentState(permission)
+	}
+	switch permission {
+	case events.PolicyPermissionShell, events.PolicyPermissionCommands:
+		return events.PolicyStatePrevented // the launcher, on every platform
+	case events.PolicyPermissionPathsWrite:
+		if s.mechanism.ShellWriteConfinement && s.facts.Landlock {
+			return events.PolicyStatePrevented
+		}
+		return s.afterTheFact()
+	default:
+		if s.mechanism.ShellNetworkIsolation && s.facts.UserNamespaces {
+			return events.PolicyStatePrevented
+		}
+		return events.PolicyStateUnenforceable
+	}
+}
+
+// agentState: network is unenforceable until the Codex pin exists (T10), shell
+// and commands are unenforceable for an agent whose purpose is running commands.
+func (s subject) agentState(permission string) string {
+	if permission != events.PolicyPermissionPathsWrite {
+		return events.PolicyStateUnenforceable
+	}
+	if s.worktree {
+		return events.PolicyStateContained
+	}
+	return s.afterTheFact()
+}
+
+// afterTheFact is the state of a write request nothing prevents: detected when
+// Git evidence works here, unobserved otherwise.
+func (s subject) afterTheFact() string {
+	if s.facts.GitEvidence {
+		return events.PolicyStateDetected
+	}
+	return events.PolicyStateUnobserved
+}
+
+// applicable reports whether a mode-enforced state actually blocks or confines.
+func applicable(state string) bool {
+	return state == events.PolicyStatePrevented || state == events.PolicyStateContained || state == events.PolicyStateDelegated
+}
