@@ -19,6 +19,7 @@ spec before changing an IPC or API boundary.
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
 | `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11; deprecated fallback under F2.14) | `capabilities.cjs` |
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
+| Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
 | Settings, Agents state: rows, dialog choice, model, extra names, `{name, set}` (F2.14) | `agentSettings.cjs` |
 | Sidecar adapter flags, environment and `--redact-env`, exit-2 fallback, restart gate (ADR-0060, ADR-0062) | `agentSidecar.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
@@ -101,7 +102,11 @@ spec before changing an IPC or API boundary.
   entry or id outside the engine's table ignores the whole file (nothing
   configured, `ignored` in the view). It never holds an environment value. The
   adapter table comes from `agentplane adapters --json` before each start; the
-  desktop keeps no copy. The sidecar gets an explicit environment: main's minus
+  desktop keeps no copy of the table. Its only copy of names is
+  `knownProviderEnv.json`, the provider catalogue's names, pinned to the engine
+  by `cmd/agentplane/knownproviderenv_test.go` and used only when that read
+  fails: the sidecar then starts with no adapter and without every one of those
+  names, never with main's environment unchanged. The sidecar gets an explicit environment: main's minus
   every provider-catalogue name, plus the set agent environment names (provider
   plus extra names) of configured adapters; extra names are never removed.
   Each set agent name is passed once as `--redact-env`, deduplicated with the

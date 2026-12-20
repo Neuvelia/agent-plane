@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseCatalogue } from '../electron/agents.cjs'
+import { catalogueNames, KNOWN_PROVIDER_ENV, parseCatalogue } from '../electron/agents.cjs'
 import type { AgentConfig } from '../electron/agents.cjs'
 import { activeRuns, createRestartGate, sidecarPlan, startWithFallback } from '../electron/agentSidecar.cjs'
 import type { SidecarPlan } from '../electron/agentSidecar.cjs'
@@ -92,10 +92,32 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
     expect(new Set(redacted(p.args)).size).toBe(redacted(p.args).length)
   })
 
-  it('[F2.14-AC4] without the engine table no adapter is passed (catalogue names cannot be identified)', () => {
+  it('[F2.14-AC4] without the engine table no adapter is passed and every known catalogue name is removed', () => {
     const p = sidecarPlan({ catalogue: null, config: { adapters: { claude: { path: '/opt/claude' } } }, env: mainEnv(), recording: OFF, exclude: new Set() })
     expect(p.args).toEqual([])
     expect(p.configured).toEqual([])
+    expect(p.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone' })
+    expect(JSON.stringify(p.env)).not.toContain(MARKER)
+  })
+
+  it('[F2.14-AC4] without the engine table the plan equals one with the table and no adapter configured', () => {
+    const recording: RecordingPreference = { enabled: true, redactEnv: ['ANTHROPIC_API_KEY', 'HOME'], diffs: false }
+    const config: AgentConfig = { adapters: { claude: { path: '/opt/claude', env: ['HOME'] } } }
+    const failed = sidecarPlan({ catalogue: null, config, env: mainEnv(), recording, exclude: new Set() })
+    const unconfigured = plan({ adapters: {} }, { recording })
+    expect(failed).toEqual(unconfigured)
+    expect(redacted(failed.args)).toEqual(['HOME'])
+    expect(failed.recording.missing).toEqual(['ANTHROPIC_API_KEY'])
+  })
+
+  it('[F2.14-AC4] the known catalogue names are exactly the names of the recorded engine table', () => {
+    expect([...KNOWN_PROVIDER_ENV].sort()).toEqual(catalogueNames(catalogue).sort())
+  })
+
+  it('with the engine table, only its names are removed, not the known list', () => {
+    const table = catalogue.filter((row) => row.id !== 'claude')
+    const p = sidecarPlan({ catalogue: table, config: { adapters: {} }, env: mainEnv(), recording: OFF, exclude: new Set() })
+    expect(p.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone', ANTHROPIC_API_KEY: `${MARKER}-anthropic` })
   })
 
   it('the OpenCode model is passed only with its binary', () => {
