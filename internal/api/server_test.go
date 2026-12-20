@@ -191,7 +191,7 @@ func TestStoredRecordedValuesReplayThroughTheEventsRoute(t *testing.T) {
 func TestStreamReplaysThenFollowsWithoutGapsOrDuplicates(t *testing.T) {
 	release := make(chan struct{})
 	midway := make(chan struct{})
-	_, ts := newServer(t, func(ctx context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	_, ts := newServer(t, func(_ context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		persist(fakeEvent(2, events.NodeReady, events.NodeReadyPayload{}))
 		close(midway)
