@@ -8,6 +8,7 @@ const { createGraphHandlers } = require('./graphs.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings, serveFlags } = require('./recording.cjs')
+const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { codexBinFlags } = require('./capabilities.cjs')
 const { resolveSidecar } = require('./sidecar.cjs')
@@ -25,7 +26,7 @@ const streams = new Map() // subId -> { controller, sender }
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
-let session = { recording: false, diffs: false, missing: [] }
+let session = { recording: false, diffs: false, shellLogs: false, missing: [] }
 
 function startSidecar() {
   return new Promise((resolve, reject) => {
@@ -34,7 +35,7 @@ function startSidecar() {
       return
     }
     const flags = serveFlags(recordingSettings.load(), process.env)
-    session = { recording: flags.recording, diffs: flags.diffs, missing: flags.missing }
+    session = { recording: flags.recording, diffs: flags.diffs, shellLogs: flags.shellLogs, missing: flags.missing }
     // --codex-bin only for an absolute AGENTPLANE_CODEX_BIN, used by capability
     // detection alone (F2.11); the value is never logged.
     const child = spawn(binary, ['serve', '--store-dir', storeDir, ...flags.args, ...codexBinFlags(process.env)], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -165,12 +166,22 @@ ipcMain.handle('ap:removeRepository', (_e, id) => repositories.remove(id))
 ipcMain.handle('ap:recheckRepositories', () => repositories.recheck())
 // The renderer reads and changes only the preference; it learns whether this
 // session records and which configured names are unset, never their values.
-const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, missing: [...session.missing] })
+const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, shellLogsActive: session.shellLogs, missing: [...session.missing] })
 ipcMain.handle('ap:recordingSettings', () => recordingView(recordingSettings.load()))
 ipcMain.handle('ap:setRecordingSettings', (_e, input) => {
   const result = recordingSettings.save(input)
   return result.ok ? { ok: true, settings: recordingView(result.settings) } : result
 })
+// A stored artifact (F3.5, ADR-0074): the renderer names a run and an artifact
+// id only; main validates both, sends its own Range and returns at most 1 MiB as text.
+const artifacts = createArtifactReader({
+  endpoint: async () => {
+    await ready
+    return api
+  },
+  fetch: (url, init) => fetch(url, init),
+})
+ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runId, artifactId))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
 

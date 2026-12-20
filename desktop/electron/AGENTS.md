@@ -15,7 +15,8 @@ spec before changing an IPC or API boundary.
 | Recent graph paths held in main-process user data | `recents.cjs` |
 | Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
-| "Record run values" and "Record file diffs" preferences and `serve` flags (ADR-0023, ADR-0071) | `recording.cjs` |
+| "Record run values", "Record file diffs" and "Keep full Shell logs" preferences and `serve` flags (ADR-0023, ADR-0071, ADR-0074) | `recording.cjs` |
+| Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
 | `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11) | `capabilities.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
 | Go API routes, grant checks and run decisions | `internal/api/AGENTS.md` |
@@ -78,6 +79,16 @@ spec before changing an IPC or API boundary.
   renderer gets the preference, whether this session records values and diffs
   and the unset names, never environment values; it uses the dedicated
   `ap:recordingSettings`/`ap:setRecordingSettings` IPC, not `ap:request`.
+  "Keep full Shell logs" (ADR-0074, F3.5) is a third boolean `shellLogs`
+  (absent reads as off) and adds `--keep-shell-logs` under the same rule.
+- A stored artifact (F3.5, ADR-0074) is read through `ap:readArtifact(runId,
+  artifactId)`, never `ap:request`: main checks the run id against the
+  allowlist `ID` pattern (at most 128 characters) and the artifact id against
+  `^sha256-[0-9a-f]{64}$`, builds the route, sends its own token and
+  `Range: bytes=0-1048575`, reads at most 1 MiB of the body whatever the engine
+  sends and returns it as text with `{state, status, truncated}`. It takes no
+  path, header or range from the renderer; the content route stays off the
+  generic allowlist.
 - Keep the sidecar's stdin connected for shutdown, cancel streams before
   quit, and retain the bounded forced-kill fallback. Sidecar/API failures
   must remain visible as connection or request errors rather than a guessed
@@ -97,6 +108,7 @@ requirements, when describing implemented behavior.
 - Recent-list privacy, ordering and failure: `desktop/test/recents.test.ts`.
 - Repository list, persistence, re-registration, id-only bridge: `desktop/test/repositories.test.ts`.
 - Recording preference, validation and `serve` flags: `desktop/test/recording.test.tsx`.
+- Artifact read handler (ids, own Range, 1 MiB cap, states): `desktop/test/artifact-read.test.ts`.
 - Capability routes and `--codex-bin`: `desktop/test/allowlist.test.ts`,
   `desktop/test/capabilities-flags.test.ts`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.

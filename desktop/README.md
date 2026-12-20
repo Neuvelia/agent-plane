@@ -169,6 +169,15 @@ outside the palette (G I only when no text field has focus). Spec:
   variable keeps recording off for that session. The renderer reaches it only
   through `recordingSettings`/`setRecordingSettings` and never sees environment
   values.
+- **Keeping full Shell logs is opt-in (F3.5, ADR-0074).** Settings -> Recording
+  has a "Keep full Shell logs" switch, off by default, kept in the same file;
+  main adds `--keep-shell-logs` under the same rule (only when no listed variable
+  is unset) and the change applies at the next app start. The run inspector's
+  Log tab of a Shell step lists the stored logs from `artifacts[]` of
+  `GET /runs/{id}` with their state (`available`, `missing`, `corrupt`) and opens
+  one through `readArtifact(runId, artifactId)`: main validates both ids, sends
+  its own `Range` for the first MiB and returns at most 1 MiB as text
+  (`electron/artifacts.cjs`); the content route is not on the generic allowlist.
 - **Welcome and capability list (F2.11, ADR-0025).** On first launch (no
   `agentplane.welcome.v1` in renderer `localStorage`) the app opens "Welcome and
   setup", also reachable from the sidebar. It lists the engine (with the engine

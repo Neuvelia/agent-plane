@@ -47,4 +47,7 @@ contextBridge.exposeInMainWorld('agentplane', {
   // takes effect when the engine next starts. No environment values pass here.
   recordingSettings: () => ipcRenderer.invoke('ap:recordingSettings'),
   setRecordingSettings: (settings) => ipcRenderer.invoke('ap:setRecordingSettings', settings),
+  // A stored artifact (F3.5): ids only; main builds the route and the Range and
+  // returns at most the first MiB as text with its state.
+  readArtifact: (runId, artifactId) => ipcRenderer.invoke('ap:readArtifact', runId, artifactId),
 })
