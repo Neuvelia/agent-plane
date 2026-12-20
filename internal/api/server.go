@@ -268,6 +268,9 @@ type errorBody struct {
 	CurrentHash string `json:"current_hash,omitempty"`
 	// State is the artifact state of a refused artifact read (F3.5).
 	State store.ArtifactState `json:"state,omitempty"`
+	// RootLabel is the base name of the working tree's root in a
+	// not_repository_root repository refusal (F2.13); never a path.
+	RootLabel string `json:"root_label,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

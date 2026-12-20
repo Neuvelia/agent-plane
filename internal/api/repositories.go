@@ -41,6 +41,13 @@ type workspaceFailure interface {
 	WorkspaceFailure() string
 }
 
+// workspaceRootNamer is implemented by gitstate.WorkspaceError: the base name
+// of the working tree's root for a not_repository_root refusal.
+type workspaceRootNamer interface {
+	error
+	WorkspaceRootName() string
+}
+
 type repositoryBody struct {
 	Path string `json:"path"`
 }
@@ -95,8 +102,7 @@ func (s *Server) registerRepository(w http.ResponseWriter, r *http.Request) {
 	root, err := s.ValidateRepository(r.Context(), body.Path)
 	if err != nil {
 		s.repos.drop(body.Path)
-		code, message := repositoryRefusal(err)
-		writeError(w, http.StatusUnprocessableEntity, code, message)
+		writeRepositoryRefusal(w, err)
 		return
 	}
 	id, err := s.repos.hold(body.Path, root)
@@ -177,6 +183,26 @@ func newGrantID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(raw[:]), nil
+}
+
+// writeRepositoryRefusal answers 422 with the refusal's code and fixed
+// message. A not_repository_root refusal also carries root_label, the base
+// name of the working tree's root (F2.13 requirement 3, ADR-0063 decision 6):
+// one path element, never the path, and omitted when it is not a plain name.
+func writeRepositoryRefusal(w http.ResponseWriter, err error) {
+	var b errorBody
+	b.Error.Code, b.Error.Message = repositoryRefusal(err)
+	var namer workspaceRootNamer
+	if b.Error.Code == "not_repository_root" && errors.As(err, &namer) && plainName(namer.WorkspaceRootName()) {
+		b.RootLabel = namer.WorkspaceRootName()
+	}
+	writeJSON(w, http.StatusUnprocessableEntity, b)
+}
+
+// plainName reports whether name is one path element: no separator, no NUL.
+func plainName(name string) bool {
+	return name != "" && name != "." && name != ".." && utf8.ValidString(name) &&
+		!strings.ContainsAny(name, "/\\\x00") && filepath.Base(name) == name
 }
 
 // repositoryRefusal maps a gitstate failure kind to the API code and a fixed
