@@ -186,12 +186,14 @@ export class NewRunSession {
     return !this.disposed && this.state.graph?.grant === g.grant
   }
 
-  // Nothing was written: the file is read again, quietly, and the save stays under way until
-  // that read has answered. Only then is Save offered again, so the next Save uses the fresh
-  // hash instead of the one that just conflicted, and the pick stays.
-  private async afterConflict(g: ChosenGraph): Promise<void> {
-    await this.inspect(g, true)
-    if (this.isCurrent(g)) this.set({ saving: false, saveProblem: { kind: 'conflict' } })
+  // Nothing was written. The hash that just conflicted is forgotten at once, so a Save clicked
+  // before the file has been read again sends nothing rather than a second stale write; the
+  // quiet re-read restores the fresh hash and the pick stays. The conflict is shown and the
+  // save ends now, whether that read answers, fails or never answers.
+  private afterConflict(g: ChosenGraph): void {
+    this.document = null
+    this.set({ saving: false, saveProblem: { kind: 'conflict' } })
+    void this.inspect(g, true)
   }
 
   private async writePending(g: ChosenGraph, doc: { text: string; hash: string }, ops: Op[]): Promise<SaveProblem | null> {
