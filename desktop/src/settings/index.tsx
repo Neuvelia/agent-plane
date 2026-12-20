@@ -8,6 +8,7 @@ import { EngineGroup, ExecutionGroup, GeneralGroup } from './groups'
 import { SoonTag } from './parts'
 import { RecordingGroup, useRecording } from './recording'
 import { RepositoriesGroup } from './repositories'
+import { useAgentSettings } from './useAgentSettings'
 import { useEngineReport } from './useEngineReport'
 
 export { parseNames } from './recording'
@@ -57,6 +58,9 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
   const [ring, setRing] = useState<{ id: GroupId; n: number } | null>(null)
   const engine = useEngineReport()
   const recording = useRecording()
+  // Agent settings live above the panes so a change in flight survives switching panes;
+  // an engine restart reads the capability report again (F2.14 requirement 4).
+  const agents = useAgentSettings(engine.reload)
   const spyLock = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const nav = useRef<HTMLElement>(null)
@@ -103,10 +107,14 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
   // The engine came back after the app saw it lost: read the report again.
   const wasLost = useRef(lost)
   const { reload } = engine
+  const { reload: reloadAgents } = agents
   useEffect(() => {
-    if (wasLost.current && !lost) reload()
+    if (wasLost.current && !lost) {
+      reload()
+      reloadAgents()
+    }
     wasLost.current = lost
-  }, [lost, reload])
+  }, [lost, reload, reloadAgents])
 
   useScrollSpy(pane === 'main', spyLock, setActive)
   const markY = useMarker(nav, active, locale)
@@ -143,7 +151,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
           </div>
         )}
-        {pane === 'agents' && <AgentsPane view={engine.view} lost={lost} onCheck={engine.check} onRetry={engine.reload} />}
+        {pane === 'agents' && <AgentsPane view={engine.view} lost={lost} onCheck={engine.check} onRetry={engine.reload} agents={agents} />}
         {pane === 'about' && <AboutPane view={engine.view} lost={lost} />}
       </div>
     </div>
