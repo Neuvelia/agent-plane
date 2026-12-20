@@ -53,15 +53,16 @@ Phase 3:
 F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
 
-F3.4 cancellation and timeouts (proposed):
+F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 D2):
 [ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
 amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278),
-amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190).
+amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
+extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
 
-F3.7 run export JSON/CSV (proposed):
+F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
 Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):

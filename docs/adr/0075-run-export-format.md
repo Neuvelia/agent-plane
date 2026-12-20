@@ -1,6 +1,6 @@
 # ADR-0075 - Run export format: JSON and CSV from the event log
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-12-17
 
 ## Context
@@ -17,6 +17,8 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
 `internal/domain/events/value.go:41`) when the run used `--record-values`.
 
 ## Decision
+
+Accepted by the owner on 2026-12-20, including its amendments.
 
 1. **Command.** `agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]`; stdout
    by default; a `running` run is refused with exit 2 and a clear message. Interrupted and terminal runs

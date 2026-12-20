@@ -60,12 +60,18 @@ export interface ApiFailure {
   diagnostics: Diagnostic[]
   /** The engine's stable error code (`error.code`) when it sent one; branch on this, never on `message`. */
   code?: string
+  /** The node ids a refusal is about, as the engine sorted them (`nodes`, F2.14 ADR-0060 decision 4); never a path. */
+  nodes?: string[]
 }
-type ErrorBody = { error?: { code?: string; message?: string }; diagnostics?: Diagnostic[] }
+type ErrorBody = { error?: { code?: string; message?: string }; diagnostics?: Diagnostic[]; nodes?: unknown }
+
+// Only a list of strings is a node list; anything else is dropped rather than shown.
+const nodeIds = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every((n) => typeof n === 'string') ? v : undefined)
 
 function failure(r: ApiResponse<ErrorBody>): ApiFailure {
   const code = r.body?.error?.code
-  return { message: r.body?.error?.message ?? `request failed (${r.status})`, diagnostics: r.body?.diagnostics ?? [], ...(typeof code === 'string' ? { code } : {}) }
+  const nodes = nodeIds(r.body?.nodes)
+  return { message: r.body?.error?.message ?? `request failed (${r.status})`, diagnostics: r.body?.diagnostics ?? [], ...(typeof code === 'string' ? { code } : {}), ...(nodes ? { nodes } : {}) }
 }
 
 /** Validates the granted file as it is on disk. */

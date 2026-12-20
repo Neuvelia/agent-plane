@@ -955,11 +955,15 @@ features:
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079"]
     divergences:
-      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D6 (cancel z API zapisany przed wykonaniem)."
+      - text: "Brak trasy anulowania w loopback API: user_cancel z API/desktopu niewdrożony; trasa POST /runs/{id}/cancel zaakceptowana w ADR-0079 (#334 D1 = A), wdrożenie oczekuje."
+        adr: ADR-0079
+        issue: 334
+      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D6 (cancel z API zapisany przed wykonaniem; kolejność zapis-potem-anulowanie zaakceptowana w ADR-0079)."
         issue: 190
-    tasks: [190, 278, 335]
+    tasks: [190, 278, 334, 335]
+    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343)."
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -1059,7 +1063,7 @@ features:
     decisions: ["ADR-0075"]
     divergences: []
     tasks: [326, 327]
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 is still proposed (owner item: accept it); canonical-spec §1 is not updated with the command until it is accepted."
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 accepted by the owner on 2026-12-20, including its amendments (decision 3: 12 CSV columns, F3.7-Q2; decision 5: run.reason, #335); canonical-spec §1 lists runs export."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -3505,7 +3509,7 @@ features:
         note: "Electron half done: agents.json rules, choose/change/clear through a stubbed native dialog, the id-only bridge and handlers. Renderer half done: Settings, Agents lists the engine table's adapters in table order joined with their Detect row from GET /capabilities (read again after a restart), with choose/change/clear by id, the OpenCode model, extra names, {name, set} pairs and the ADR-0062 remedies, the restart notice and Restart engine (the capability report is read again after any restart, applied or failed), and the table-read failure notice (spec Failure behavior); the rows are read from main again after a refresh, and unsaved model and names drafts survive a pane switch. Stays open for the e2e step (F2.14-AC8)."
       - id: F2.14-AC2
         text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
-        status: open
+        status: met
         evidence:
           - "cmd/agentplane/serve_adapters_test.go::TestServeRunsAnAgentGraphLikeRun"
           - "scripts/roadmapcheck/verification_test.go::TestVerificationSourceThatAgreesWithTheRegistryPasses"
@@ -3513,16 +3517,19 @@ features:
           - "cmd/agentplane/agentverification_test.go::TestAgentVerificationCoversTheAdapterTable"
           - "cmd/agentplane/agentverification_test.go::TestAgentVerificationNamesEachAdaptersOwnProof"
           - "scripts/roadmapcheck/verification_test.go::TestMissingVerificationSourceFailsWhereTheDesktopExists"
-        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry, names an unknown criterion/feature or the file is missing, and cmd/agentplane tests fail when the ids differ from the adapter table or an adapter names another adapter's proof (the missing-adapter half of requirement 12 is checked by go test inside make check, not by roadmapcheck, which cannot import the table). Stays open until the New run summary renders the badge (desktop slice S5)."
+          - "desktop/test/new-run-summary.test.tsx::F2.14-AC2"
+          - "desktop/test/new-run-session.test.ts::F2.14-AC2"
+        note: "Engine half done: a served Agent graph with --claude-bin emits the same event types and node_evidence as agentplane run. Badge source done (requirement 12): desktop/src/agentVerification.json maps each adapter id to its AC10 (codex: verified_by F1.2), roadmapcheck fails when a met flag disagrees with the registry, names an unknown criterion/feature or the file is missing, and cmd/agentplane tests fail when the ids differ from the adapter table or an adapter names another adapter's proof (the missing-adapter half of requirement 12 is checked by go test inside make check, not by roadmapcheck, which cannot import the table). Renderer half done: for a graph with an Agent node, Run on New run opens the confirmation summary instead of starting (requirement 11): per adapter its name, the engine's version (or its status), the nodes naming it, each agent environment name with set or not set and the ADR-0062 remedies, and 'Real CLI not yet verified' with the open criterion read from agentVerification.json (never a list in code); per Agent node its workspace (the listed repository when its root equals it), and its isolation with the shared-mode warning. Opening the summary reads the capability report and main's agent settings again; only Start sends POST /runs ('Checking agents…' while the engine checks), Back returns without starting. Requirement 9 is enforced on New run: an Agent node whose workspace is empty or not a listed root, or a repository list not read yet, disables Run (pointing at the failed row, which offers 'Use a repository from your list') and Start in an open summary, and the session refuses to open the summary or start; a graph without Agent nodes is unaffected. The real-Electron flow end to end is F2.14-AC8."
       - id: F2.14-AC3
         text: "An adapter that is not registered or whose Detect is not available refuses POST /runs with 422, reason code and remedy; no run directory and no event exist afterwards."
-        status: open
+        status: met
         evidence:
           - "cmd/agentplane/serve_adapters_test.go::TestServeRefusesAnAdapterItWasStartedWithout"
           - "cmd/agentplane/serve_adapters_test.go::TestServeRefusesAnAdapterWhoseDetectIsNotAvailable"
           - "cmd/agentplane/serve_adapters_test.go::TestDetectProbesRunConcurrentlyAndAreNotCached"
           - "cmd/agentplane/serve_adapters_test.go::TestStarterCreatesNoRunWhenTheRequestIsCancelledDuringDetect"
-        note: "Engine half done (ADR-0060 decisions 4.3 and 4.4 in the serve start path); stays open until New run renders the refusal (desktop slice)."
+          - "desktop/test/new-run-summary.test.tsx::F2.14-AC3"
+        note: "Engine half done (ADR-0060 decisions 4.3 and 4.4 in the serve start path). Desktop half done: New run renders adapter_not_registered and adapter_unavailable by error.code (never the message text) with the refused node ids, a localized remedy and the engine's message as received, then reads the capability report and main's agent settings again."
       - id: F2.14-AC4
         text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
         status: open
@@ -3532,7 +3539,8 @@ features:
           - "desktop/test/sidecar-env.test.ts::F2.14-AC4"
           - "desktop/test/agents.test.ts::F2.14-AC4"
           - "cmd/agentplane/knownproviderenv_test.go::TestKnownProviderEnvMatchesTheAdapterTable"
-        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. When agentplane adapters --json fails, the sidecar starts with no adapter and main still removes every known provider-catalogue name (desktop/electron/knownProviderEnv.json, pinned to the engine table by a Go test), as with a table and no adapter configured; no cached table and no refusal to start (owner decision 2026-12-20, superseding option C of PR #340, which left an unredacted key readable by Shell nodes; spec Failure behavior, ADR-0062). Stays open for the e2e marker scan."
+          - "desktop/test/new-run-summary.test.tsx::F2.14-AC4"
+        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. When agentplane adapters --json fails, the sidecar starts with no adapter and main still removes every known provider-catalogue name (desktop/electron/knownProviderEnv.json, pinned to the engine table by a Go test), as with a table and no adapter configured; no cached table and no refusal to start (owner decision 2026-12-20, superseding option C of PR #340, which left an unredacted key readable by Shell nodes; spec Failure behavior, ADR-0062). New run renders the agent_environment_not_redacted refusal by its code with the names from the engine's message and the fix step. Stays open for the e2e marker scan."
       - id: F2.14-AC5
         text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
         status: open
@@ -3556,7 +3564,7 @@ features:
         evidence: []
       - id: F2.14-AC9
         text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
-        status: open
+        status: met
         evidence:
           - "cmd/agentplane/serve_workspace_test.go::TestServeRefusesAnAgentWorkspaceTheSidecarDoesNotHold"
           - "cmd/agentplane/serve_workspace_test.go::TestServeAdmitsARegisteredAgentWorkspace"
@@ -3572,7 +3580,8 @@ features:
           - "internal/api/start_refusal_test.go::TestRequestCancelledBeforeTheRunBeganCancelsTheStartContext"
           - "internal/api/start_refusal_test.go::TestRegisteredRepositoriesIsASnapshotOfTheSet"
           - "internal/api/start_refusal_test.go::TestBeginRunAndAbandonDecideOnce"
-        note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set; stays open until the New run vitest half (desktop slice) lands."
+          - "desktop/test/new-run-summary.test.tsx::F2.14-AC9"
+        note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set. Desktop half done: New run renders workspace_not_registered by its code with the sorted node ids from the body, the localized remedy and no path, and reads the repository list again."
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."
