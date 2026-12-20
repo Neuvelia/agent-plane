@@ -66,6 +66,58 @@
      "none",
      "worktree"
     ]
+   },
+   {
+    "id": "node.config.policy",
+    "key": "policy",
+    "kind": "group",
+    "fields": [
+     {
+      "id": "node.config.policy.paths",
+      "key": "paths",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "node.config.policy.paths.write",
+        "key": "write",
+        "kind": "path_list",
+        "item": {
+         "id": "node.config.policy.paths.write.item",
+         "kind": "string",
+         "format": "scope_pattern"
+        }
+       }
+      ]
+     },
+     {
+      "id": "node.config.policy.network",
+      "key": "network",
+      "kind": "enum",
+      "enum": [
+       "on",
+       "off"
+      ]
+     },
+     {
+      "id": "node.config.policy.shell",
+      "key": "shell",
+      "kind": "enum",
+      "enum": [
+       "on",
+       "off"
+      ]
+     },
+     {
+      "id": "node.config.policy.commands",
+      "key": "commands",
+      "kind": "list",
+      "item": {
+       "id": "node.config.policy.commands.item",
+       "kind": "string",
+       "format": "command"
+      }
+     }
+    ]
    }
   ],
   "outputs": [
@@ -690,6 +742,58 @@
     "key": "stdout_json",
     "kind": "bool",
     "default": false
+   },
+   {
+    "id": "node.config.policy",
+    "key": "policy",
+    "kind": "group",
+    "fields": [
+     {
+      "id": "node.config.policy.paths",
+      "key": "paths",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "node.config.policy.paths.write",
+        "key": "write",
+        "kind": "path_list",
+        "item": {
+         "id": "node.config.policy.paths.write.item",
+         "kind": "string",
+         "format": "scope_pattern"
+        }
+       }
+      ]
+     },
+     {
+      "id": "node.config.policy.network",
+      "key": "network",
+      "kind": "enum",
+      "enum": [
+       "on",
+       "off"
+      ]
+     },
+     {
+      "id": "node.config.policy.shell",
+      "key": "shell",
+      "kind": "enum",
+      "enum": [
+       "on",
+       "off"
+      ]
+     },
+     {
+      "id": "node.config.policy.commands",
+      "key": "commands",
+      "kind": "list",
+      "item": {
+       "id": "node.config.policy.commands.item",
+       "kind": "string",
+       "format": "command"
+      }
+     }
+    ]
    }
   ],
   "outputs": [
