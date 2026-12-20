@@ -24,6 +24,10 @@ type runPreparation struct {
 	isolation     isolationPlan
 	diffs         *diffRecorder
 	limit         int
+	// runCtx is the run context and cancelRun cancels it with a typed cause
+	// (runContext); both are set by Run before the run is initialized.
+	runCtx    context.Context
+	cancelRun context.CancelCauseFunc
 }
 
 // redactionPreparationError passes a structured preflight diagnostic through
@@ -160,6 +164,11 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	if err != nil {
 		return nil, nil, err
 	}
+	// The run context and the cancel handle are in place before run_started, so
+	// a client that saw run_started can always cancel the run (ADR-0079).
+	machine.ctx, machine.cancelRun = prepared.runCtx, prepared.cancelRun
+	options.CancelHandle.attach(machine)
+	machine.record("", "", string(run.RunRunning))
 	machine.definition = definition
 	machine.decisions = options.Decisions
 	// Graph inputs are recorded directly after run_started, before any other fact.

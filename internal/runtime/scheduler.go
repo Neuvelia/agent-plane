@@ -140,6 +140,9 @@ type Options struct {
 	// TimeLimits tunes the authored-second unit and the abandon bound of
 	// timeouts (F3.4). The zero value is the production behaviour.
 	TimeLimits TimeLimits
+	// CancelHandle, when set, lets a caller stop this run with the cause
+	// user_cancel after recording it (ADR-0079). Nil offers no such cancel.
+	CancelHandle *CancelHandle
 }
 
 // IDGenerator is the engine's source of identifiers; the composition root
@@ -200,10 +203,16 @@ type runMachine struct {
 	clock       trace.Clock
 	// ctx is the run context, including the run deadline. It is read only to
 	// derive the typed cancel cause for terminal reasons (ADR-0028).
-	ctx        context.Context
-	cancelMu   sync.Mutex
-	cancelSent bool
-	runEnded   bool
+	ctx context.Context
+	// cancelRun cancels ctx with a typed cause; it does nothing when the run has
+	// neither a deadline nor a cancel handle.
+	cancelRun context.CancelCauseFunc
+	// cancelMu orders the run-scoped cancel_requested against run_finished.
+	// cancelReason is the reason of the cancel_requested that was sent.
+	cancelMu     sync.Mutex
+	cancelSent   bool
+	cancelReason run.CancelReason
+	runEnded     bool
 	// grants is the in-memory secret environment per assigned node; read only by
 	// secretEnvFor.
 	grants map[string]secrets.Env
@@ -227,23 +236,17 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 		return run.Result{}, err
 	}
 	defer prepared.diffs.close() // every exit path, including a panic, removes scratch
+	// The run deadline and a cancel handle cancel a derived run context with a
+	// typed cause. The emitter keeps the caller's context (live delivery).
+	runCtx, cancelRun := runContext(ctx, definition, options)
+	defer cancelRun(nil)
+	prepared.runCtx, prepared.cancelRun = runCtx, cancelRun
 	machine, dependencies, err := initializeRun(ctx, definition, options, prepared)
 	if err != nil {
 		return run.Result{}, err
 	}
-	// The run deadline (F3.4) cancels a derived run context with a typed cause.
-	// It starts after run_started so it measures the run, not preflight. Without
-	// a limit the caller's context is used unchanged.
-	if runLimit, ok := options.TimeLimits.runTimeout(definition); ok {
-		var cancelRun context.CancelCauseFunc
-		ctx, cancelRun = context.WithCancelCause(ctx)
-		defer cancelRun(nil)
-		timer := time.AfterFunc(runLimit, func() {
-			cancelRun(run.CancelCause{Reason: run.CancelRunTimeout})
-		})
-		defer timer.Stop()
-	}
-	machine.ctx = ctx
+	defer armRunDeadline(definition, options, cancelRun)()
+	ctx = runCtx
 	defer context.AfterFunc(ctx, machine.requestRunCancel)()
 	plan := prepared.plan
 	graphInputs := prepared.graphInputs
@@ -385,7 +388,6 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 	if options.RunMetadata != nil {
 		m.metadata = collectMetadata(ctx, options.RunMetadata)
 	}
-	m.record("", "", string(run.RunRunning))
 	return m, nil
 }
 

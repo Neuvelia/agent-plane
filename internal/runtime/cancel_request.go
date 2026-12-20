@@ -35,11 +35,17 @@ func (m *runMachine) requestRunCancel() {
 	if m.cancelSent || m.runEnded {
 		return
 	}
-	reason := m.causeReason()
-	if reason == "" {
-		return
+	if reason := m.causeReason(); reason != "" {
+		m.emitRunCancel(reason)
 	}
-	m.cancelSent = true
+}
+
+// emitRunCancel appends the run-scoped cancel_requested for reason and marks it
+// sent. The caller holds cancelMu and has checked that none was sent and the
+// run has not ended. The fact is marked sent even when persisting it failed, so
+// the run never holds two.
+func (m *runMachine) emitRunCancel(reason run.CancelReason) {
+	m.cancelSent, m.cancelReason = true, reason
 	source := events.CancelSourceSignal
 	switch reason {
 	case run.CancelRunTimeout, run.CancelNodeTimeout:
