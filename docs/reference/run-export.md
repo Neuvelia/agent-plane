@@ -1,6 +1,6 @@
 # Run export format v1
 
-This is the schema of the run export (F3.7, [ADR-0075](../adr/0075-run-export-format.md), proposed). One run is
+This is the schema of the run export (F3.7, [ADR-0075](../adr/0075-run-export-format.md), accepted). One run is
 exported as a JSON document or a CSV table. Both are derived from the run's retained events and the node types
 of its graph snapshot. They contain metadata only: no log text, no recorded values (except the validated usage
 members below), no diffs, no approval prompts or comments, no artifact content.

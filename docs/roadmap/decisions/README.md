@@ -30,6 +30,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | #283 (F2.14) | `serve` executes Agent nodes with adapters configured at sidecar start; provider keys from the app's login environment, redacted | [ADR-0060](../../adr/0060-serve-executes-agent-nodes-with-start-configured-adapters.md), [ADR-0062](../../adr/0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03, D2=A, D3=A) |
 | #200 (F3.5) | Local artifact store in the run directory; opt-in `--keep-shell-logs`; pruned with the run (D1=A, D2=A) | [ADR-0074](../../adr/0074-local-artifact-store-in-the-run-directory.md) (accepted) |
 | F2.5g (PR #260) | Run inspector, revised: the run told as a story; timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView` (D1=A), keeping the F2.7 check facts | [ADR-0072](../../adr/0072-run-inspector-as-a-story.md) (accepted 2026-12-19, D2) |
+| F3.7 (F3.7-Q2, #335) | Run export format: `runs export` JSON and CSV from the event log, export schema v1; 12 CSV columns; top-level JSON `run.reason` | [ADR-0075](../../adr/0075-run-export-format.md) (accepted 2026-12-20, including its amendments) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.
