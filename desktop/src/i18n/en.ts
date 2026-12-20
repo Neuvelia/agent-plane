@@ -1131,7 +1131,7 @@ export const en = {
   'cap.meaning.error': 'The check could not finish; the reason code is shown as the engine sent it.',
   'cap.meaning.unknown': 'The engine reported a status this version of the app does not know; it is shown as received.',
   'cap.still.shell': 'Still works: shell, gate and human graphs.',
-  'cap.still.noDesktopAgents': 'Still works: everything except agent nodes in the desktop.',
+  'cap.still.noDesktopAgents': 'Still works: everything except this agent\'s nodes in the desktop.',
   'cap.still.noShell': 'Still works: human and gate graphs without shell steps.',
   'cap.still.cli': 'Still works: everything except running this CLI.',
   'cap.reason.no_binary_configured': 'No binary path was given to the engine.',

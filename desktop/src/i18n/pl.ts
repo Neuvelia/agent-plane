@@ -1129,7 +1129,7 @@ export const pl: Record<MessageKey, string> = {
   'cap.meaning.error': 'Sprawdzanie się nie zakończyło; kod powodu jest pokazany tak, jak przysłał go silnik.',
   'cap.meaning.unknown': 'Silnik zgłosił stan, którego ta wersja aplikacji nie zna; jest pokazany tak, jak go otrzymano.',
   'cap.still.shell': 'Nadal działa: grafy z krokami shell, bramka i człowiek.',
-  'cap.still.noDesktopAgents': 'Nadal działa: wszystko poza węzłami agentów w aplikacji.',
+  'cap.still.noDesktopAgents': 'Nadal działa: wszystko poza węzłami tego agenta w aplikacji.',
   'cap.still.noShell': 'Nadal działa: grafy z krokami człowiek i bramka bez kroków shell.',
   'cap.still.cli': 'Nadal działa: wszystko poza uruchamianiem tego CLI.',
   'cap.reason.no_binary_configured': 'Silnik nie dostał ścieżki do pliku.',

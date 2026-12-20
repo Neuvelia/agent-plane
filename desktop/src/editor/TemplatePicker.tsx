@@ -170,7 +170,7 @@ function Entry({ entry, report, checked, onPick, onKey }: { entry: TemplateEntry
 export function NoticeText({ n }: { n: Notice }) {
   const { t } = useI18n()
   if (n.kind === 'platform') return <>{t('picker.platform')}</>
-  if (n.kind === 'cliOnly') return <>{t('picker.cliOnly')}</>
+  if (n.kind === 'agentSetup') return <>{t('picker.cliOnly')}</>
   const r = n.tool ? rowText(n.tool) : null
   const nm = toolName(n.id)
   const name = 'key' in nm ? t(nm.key) : nm.raw

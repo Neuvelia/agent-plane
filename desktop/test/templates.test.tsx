@@ -116,14 +116,14 @@ describe('notices from the capability report', () => {
 
   it('give the status of every required tool, and the CLI-only note for Codex', () => {
     const n = noticesFor(entry('agent-scoped-approval'), linux)
-    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'cliOnly'])
+    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'agentSetup'])
     expect(n[0]).toMatchObject({ id: 'git', checked: true, tool: { id: 'git' } })
     expect(n[1]).toMatchObject({ id: 'codex', checked: true, tool: { id: 'codex', status: 'not_configured' } })
   })
 
   it('give the CLI-only note for Claude Code too (ADR-0052)', () => {
     const n = noticesFor(entry('fix-issue-claude'), linux)
-    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'cliOnly'])
+    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'agentSetup'])
     expect(n[1]).toMatchObject({ id: 'claude', checked: true })
   })
 
@@ -131,7 +131,7 @@ describe('notices from the capability report', () => {
     expect(noticesFor(entry('agent-scoped-approval'), null)).toEqual([
       { kind: 'requires', id: 'git', tool: undefined, checked: false },
       { kind: 'requires', id: 'codex', tool: undefined, checked: false },
-      { kind: 'cliOnly' },
+      { kind: 'agentSetup' },
     ])
     const n = noticesFor(entry('agent-scoped-approval'), { ...linux, tools: linux.tools.filter((t) => t.id !== 'git') })
     expect(n[0]).toMatchObject({ id: 'git', tool: undefined, checked: true })
