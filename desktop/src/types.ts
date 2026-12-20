@@ -142,9 +142,9 @@ export type RecordingSaveResult = { ok: true; settings: RecordingSettings } | { 
 /** Repository list (F2.13, ADR-0063). `unknown`: the engine has not answered; never shown as ready. */
 export type RepositoryStatus = 'ready' | 'missing' | 'not_accessible' | 'not_git_repository' | 'not_repository_root' | 'no_commit' | 'git_unavailable' | 'unknown'
 
-/** What a not_repository_root refusal adds (F2.13 requirement 3). Main drops either part when it could name a path. */
+/** What a typed refusal adds (F2.13 requirement 3). Main drops either part when it could name a path. */
 export interface RepositoryRefusalDetail {
-  /** The base name of the working tree's root: one path element, never a path. */
+  /** not_repository_root only: the base name of the working tree's root, one path element, never a path. */
   rootLabel?: string
   /** The engine's refusal message, shown as received, as text. */
   message?: string

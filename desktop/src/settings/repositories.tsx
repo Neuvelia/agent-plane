@@ -73,7 +73,7 @@ export interface Repositories {
   loadFailed: boolean
   busy: boolean
   failure: Failure | null
-  /** The root folder name and engine message of the last refused add (not_repository_root only). */
+  /** The engine message (and, for not_repository_root, the root folder name) of the last refused add. */
   detail: RepositoryRefusalDetail
   add: () => void
   remove: (id: string) => void

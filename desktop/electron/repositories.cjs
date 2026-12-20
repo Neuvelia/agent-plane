@@ -24,11 +24,13 @@ const DETAIL_MAX = 512
 const plainName = (v) => isText(v) && v.length <= DETAIL_MAX && v !== '.' && v !== '..' && !/[/\\\0]/.test(v)
 const plainMessage = (v) => isText(v) && v.length <= DETAIL_MAX && !/[/\\\0]/.test(v)
 
-/** What a not_repository_root refusal adds (F2.13 requirement 3): the root folder's name and the engine message, as received. */
+/**
+ * What a typed refusal adds (F2.13 requirement 3): the engine message, as
+ * received, for every code, and the root folder's name for not_repository_root.
+ */
 function refusalDetail(code, body) {
-  if (code !== 'not_repository_root') return {}
   const detail = {}
-  if (plainName(body.root_label)) detail.rootLabel = body.root_label
+  if (code === 'not_repository_root' && plainName(body.root_label)) detail.rootLabel = body.root_label
   if (plainMessage(body.error.message)) detail.message = body.error.message
   return detail
 }

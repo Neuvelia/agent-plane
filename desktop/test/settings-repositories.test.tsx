@@ -225,6 +225,14 @@ describe('Repositories section', () => {
     expect(q('repository-engine-message')).toBeNull()
   })
 
+  it('another refusal shows its generic remedy and the engine message as received, with no root name [F2.13-AC2]', async () => {
+    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'no_commit', message: 'the repository has no commit yet' })
+    await mount()
+    await click(q('repositories-add'))
+    expect(q('repositories-failure')!.textContent).toContain('Make a first commit.')
+    expect(q('repository-engine-message')!.textContent).toBe(' Engine: the repository has no commit yet')
+  })
+
   it('a listed entry that is no longer the root names the root folder and the engine message in its row [F2.13-AC5]', async () => {
     const stale = { ...entry('a', 'not_repository_root', 'src'), rootLabel: 'agent-plane', message: ENGINE_MESSAGE }
     bridge.repositories.mockResolvedValue({ items: [stale], notice: null })

@@ -137,8 +137,8 @@ describe('repository list: add (main process)', () => {
     const { repos, file } = setup({ picks: ['/p/a', '/p/b', '/p/c', '/p/d', '/p/e', '/p/f', '/p/g'], refuse: { '/p/a': 'missing', '/p/b': 'not_accessible', '/p/c': 'not_git_repository', '/p/d': 'not_repository_root', '/p/e': 'no_commit', '/p/f': 'git_unavailable', '/p/g': 'too_many' } })
     const reasons: unknown[] = []
     for (let i = 0; i < 7; i++) reasons.push((await repos.add()) as unknown)
-    // The fake engine's message is the code; only not_repository_root passes it on (F2.13 requirement 3).
-    const detail = (reason: string) => (reason === 'not_repository_root' ? { message: reason } : {})
+    // The fake engine's message is the code; every typed refusal passes it on as received (F2.13 requirement 3).
+    const detail = (reason: string) => (reason === 'too_many' ? {} : { message: reason })
     expect(reasons).toEqual(['missing', 'not_accessible', 'not_git_repository', 'not_repository_root', 'no_commit', 'git_unavailable', 'too_many'].map((reason) => ({ ok: false, reason, ...detail(reason) })))
     expect(repos.list().items).toEqual([])
     expect(existsSync(file)).toBe(false)
@@ -376,8 +376,8 @@ describe('repository list: persistence (main process)', () => {
     const { repos } = setup({ picks: ['/w/a', '/w/a'], refuse })
     await repos.add()
     refuse['/w/a'] = 'not_accessible'
-    expect(await repos.add()).toEqual({ ok: false, reason: 'not_accessible' })
-    expect(repos.list().items).toEqual([{ id: 'id1', label: 'a', status: 'not_accessible', path: '/w/a' }])
+    expect(await repos.add()).toEqual({ ok: false, reason: 'not_accessible', message: 'not_accessible' })
+    expect(repos.list().items).toEqual([{ id: 'id1', label: 'a', status: 'not_accessible', path: '/w/a', message: 'not_accessible' }])
     expect(repos.rootOf('id1')).toBeUndefined()
   })
 })

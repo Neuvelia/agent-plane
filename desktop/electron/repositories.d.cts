@@ -11,9 +11,9 @@ export interface RepositoryEntry extends RepositoryRefusalDetail {
   path: string
 }
 
-/** What a not_repository_root refusal adds (F2.13 requirement 3); each part is dropped when it could name a path. */
+/** What a typed refusal adds (F2.13 requirement 3); each part is dropped when it could name a path. */
 export interface RepositoryRefusalDetail {
-  /** The base name of the working tree's root: one path element, never a path. */
+  /** not_repository_root only: the base name of the working tree's root, one path element, never a path. */
   rootLabel?: string
   /** The engine's refusal message, as received. */
   message?: string
