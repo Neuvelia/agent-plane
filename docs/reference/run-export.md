@@ -68,6 +68,7 @@ UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps
 | `event_schema` | object | `min` and `max` event schema seen in the log |
 | `truncated` | boolean | the log ended with a torn line |
 | `nodes` | array | nodes with at least one event, ordered by first event |
+| `reason` | string | the terminal cause from `run_finished.reason`: `interrupt`, `user_cancel`, `run_timeout`, `sibling_failed` or `node_timeout`; the last member, after `nodes`; omitted when the run recorded none (a run without a cause, a log older than event schema 13, an interrupted run) or the value is outside that list. Added 2026-12-20 without a version bump (ADR-0075 decision 5 amendment, #335) |
 
 `nodes[]`:
 
@@ -120,7 +121,7 @@ this order:
 | 11 | `usage_output_tokens` | empty when unknown |
 | 12 | `usage_cost` | empty when unknown |
 
-`model_name` and the currency have no CSV column. The owner decided on 2026-12-19 (F3.7-Q2, ADR-0075 decision 3
+`model_name`, the currency and the run `reason` have no CSV column. The owner decided on 2026-12-19 (F3.7-Q2, ADR-0075 decision 3
 amendment) that v1 has 12 columns without `usage_currency`: read a cost's currency from the JSON export's
 `usage.currency`. A currency column may only be added later as an appended column 13.
 
@@ -135,4 +136,5 @@ and the graph snapshot are read as untrusted data (a hand-edited log could carry
 ## Limits
 
 Redaction is best effort (F3.8): a secret the redactor did not know about is in the event log and could appear
-in the few free-text fields (`reason`, `reason_code`, `failure_kind`). The export adds no new source of text.
+in the few free-text fields (check `reason`, `reason_code`, `failure_kind`). The run `reason` is not free text:
+only a code from the closed cause list is exported. The export adds no new source of text.
