@@ -176,11 +176,23 @@ outside the palette (G I only when no text field has focus). Spec:
   the agent CLIs without an adapter (Claude Code, Cursor Agent, Gemini CLI), as
   reported by `GET /capabilities`; "Check again" calls `POST /capabilities/check`.
   The CLIs are only looked up on the engine's `PATH`, never run. Main passes
-  `--codex-bin` only when `AGENTPLANE_CODEX_BIN` is an absolute path
-  (`electron/capabilities.cjs`). The screen is a four-step setup (ADR-0048):
+  `--codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` only when `agents.json`
+  has no Codex path (deprecated fallback, F2.14 requirement 5;
+  `electron/capabilities.cjs`, `electron/agentSettings.cjs`). The screen is a four-step setup (ADR-0048):
   Welcome, Check this computer (the list above), Agent nodes (the CLI command)
   and First graph, whose primary action creates the picked template directly;
   "Skip setup" is always in its header.
+- **Agent adapters (F2.14 main slice, ADR-0060, ADR-0062).** Before each
+  sidecar start main runs `agentplane adapters --json` (empty environment, 10 s,
+  64 KiB) and reads `agents.json` from user data (`electron/agents.cjs`). For each
+  adapter with a chosen binary it passes `serve --<id>-bin PATH` (plus
+  `--opencode-model`), starts the sidecar with an explicit environment that lacks
+  every provider-catalogue name except those a configured adapter needs, and
+  passes `--redact-env` for each set agent environment name
+  (`electron/agentSidecar.cjs`). The bridge methods `agentSettings`,
+  `chooseAgentBinary`, `clearAgentBinary`, `setAgentModel`, `setAgentExtraNames`
+  and `restartEngine` carry ids, names and set/not-set flags only. The Settings,
+  Agents screen is not built yet.
 - **Local only.** The sidecar binds `127.0.0.1`, requires a bearer token and
   exits when the app closes its stdin.
 

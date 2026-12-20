@@ -16,7 +16,10 @@ spec before changing an IPC or API boundary.
 | Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
 | "Record run values" and "Record file diffs" preferences and `serve` flags (ADR-0023, ADR-0071) | `recording.cjs` |
-| `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11) | `capabilities.cjs` |
+| `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11; deprecated fallback under F2.14) | `capabilities.cjs` |
+| `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
+| Settings, Agents state: rows, dialog choice, model, extra names, `{name, set}` (F2.14) | `agentSettings.cjs` |
+| Sidecar adapter flags, environment and `--redact-env`, exit-2 fallback, restart gate (ADR-0060, ADR-0062) | `agentSidecar.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
 | Go API routes, grant checks and run decisions | `internal/api/AGENTS.md` |
 
@@ -75,6 +78,28 @@ spec before changing an IPC or API boundary.
   renderer gets the preference, whether this session records values and diffs
   and the unset names, never environment values; it uses the dedicated
   `ap:recordingSettings`/`ap:setRecordingSettings` IPC, not `ap:request`.
+- Agent adapters (F2.14, ADR-0060, ADR-0062). `agents.json` in user data is
+  `{"version":1,"adapters":{"<id>":{"path","model","env"}}}`: `path` absolute
+  (Go's rule), no NUL, at most 4096 characters; `model` only on a row with an
+  option (OpenCode); `env` at most 16 names of the recording rule; at most
+  64 KiB, mode 0600, temp file and rename. Any unknown key, wrong type, invalid
+  entry or id outside the engine's table ignores the whole file (nothing
+  configured, `ignored` in the view). It never holds an environment value. The
+  adapter table comes from `agentplane adapters --json` before each start; the
+  desktop keeps no copy. The sidecar gets an explicit environment: main's minus
+  every provider-catalogue name, plus the set agent environment names (provider
+  plus extra names) of configured adapters; extra names are never removed.
+  Each set agent name is passed once as `--redact-env`, deduplicated with the
+  recording list, whose names are checked against the sidecar's environment.
+  A binary path enters only from main's file dialog; the bridge carries ids,
+  base names, names, the model and `{name, set}` pairs, never a path or value.
+  A saved change restarts the sidecar at once only when `GET /runs` shows no
+  `running` run; otherwise it is `pending` until `restartEngine`, which is
+  refused while runs are active or unknown. A restart drops graph grants and
+  SSE streams; repositories are registered again. When `serve` exits 2 before
+  its announcement, main starts it again without one adapter at a time (rows
+  with an option first), then without any, and marks the dropped rows
+  `invalid`; it does not read `serve`'s stderr.
 - Keep the sidecar's stdin connected for shutdown, cancel streams before
   quit, and retain the bounded forced-kill fallback. Sidecar/API failures
   must remain visible as connection or request errors rather than a guessed
@@ -96,6 +121,8 @@ requirements, when describing implemented behavior.
 - Recording preference, validation and `serve` flags: `desktop/test/recording.test.tsx`.
 - Capability routes and `--codex-bin`: `desktop/test/allowlist.test.ts`,
   `desktop/test/capabilities-flags.test.ts`.
+- `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
+- Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.
 - API auth, SSE and grant checks: `internal/api/server_test.go`,
   `internal/api/docs_test.go`.

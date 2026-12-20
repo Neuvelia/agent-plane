@@ -47,4 +47,13 @@ contextBridge.exposeInMainWorld('agentplane', {
   // takes effect when the engine next starts. No environment values pass here.
   recordingSettings: () => ipcRenderer.invoke('ap:recordingSettings'),
   setRecordingSettings: (settings) => ipcRenderer.invoke('ap:setRecordingSettings', settings),
+  // Settings, Agents (F2.14): rows are addressed by adapter id. The binary is
+  // chosen in main's native dialog; no method takes or returns a path or an
+  // environment value, only base names, names and set/not-set flags.
+  agentSettings: () => ipcRenderer.invoke('ap:agentSettings'),
+  chooseAgentBinary: (id) => ipcRenderer.invoke('ap:chooseAgentBinary', id),
+  clearAgentBinary: (id) => ipcRenderer.invoke('ap:clearAgentBinary', id),
+  setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
+  setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),
+  restartEngine: () => ipcRenderer.invoke('ap:restartEngine'),
 })
