@@ -85,9 +85,9 @@ export function EditorScreen({ g, onRun }: { g: GraphDocument; onRun?: (runId: s
       {picker && (
         <TemplatePicker
           onCancel={() => setPicker(false)}
-          onChoose={(draft) => {
+          onChoose={(draft, fill) => {
             setPicker(false)
-            g.create(draft)
+            g.create(draft, fill)
           }}
         />
       )}
