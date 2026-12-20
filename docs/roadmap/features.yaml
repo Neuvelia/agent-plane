@@ -790,14 +790,14 @@ features:
           - "cmd/agentplane/templates_test.go::TestRunnableTemplatesRunUnedited"
           - "cmd/agentplane/selfcheck_test.go::TestSelfCheckPassesAndWritesNothing"
         issue: 188
-        note: "szablony shell (w tym modify-test-approve) działają bez edycji; starter agentowy nadal wymaga workspace i AGENTPLANE_CODEX_BIN (F2.13, F2.14)"
+        note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); uruchomienie agenta nadal wymaga AGENTPLANE_CODEX_BIN i CLI (F2.14)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
     decisions: ["ADR-0025", "ADR-0048"]
     divergences:
-      - text: "Brak listy repozytoriów i agentów w silniku desktopu; starter agentowy wymaga ręcznego workspace."
-        issue: 188
-        deferred_to: F2.13
+      - text: "Brak agentów w silniku desktopu: starter agentowy uruchamia się tylko przez CLI. Część dotycząca workspace zamknięta przez F2.13 (wybór repozytorium w szablonie, F2.13-AC6)."
+        issue: 283
+        deferred_to: F2.14
       - text: "Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie."
         deferred_to: F2.15
     tasks: [188, 85]
@@ -3397,8 +3397,12 @@ features:
         note: "Main half covered by desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx ([F2.13-AC5]: missing / not_accessible rows keep their remedy, Check again renders the returned statuses); inspector half in desktop/test/inspector-workspace-picker.test.tsx ([F2.13-AC5]: non-ready entries are listed disabled, not offered as a workspace); Go half is slice A."
       - id: F2.13-AC6
         text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic"
+          - "desktop/test/template-repository.test.tsx::F2.13-AC6"
+          - "desktop/test/no-graph-rules.test.ts::the template repository fill reads only the index"
+        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation leaves only the declared warnings, sets every workspace to the root and changes only the placeholder lines (the # FILL: comment is kept). Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Fill in later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Fill in later and an empty list send no edit and keep the draft byte-identical. The e2e (create with a stubbed repository) stays with slice D's demo.cjs work."
       - id: F2.13-AC7
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: met

@@ -338,6 +338,8 @@ main:focus{outline:none}
 .picker-title{display:flex;gap:var(--space-8);align-items:center;font-weight:600}
 .picker-meta{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-top:2px}
 .picker-notice{color:var(--warn)}
+/* F2.13 template "Repository" choice: in the picker and in setup's first-graph step. */
+.repo-choice{display:flex;flex-direction:column;gap:var(--space-4);margin:0 0 var(--space-8);text-align:left;width:100%}
 .picker-actions{justify-content:flex-end;position:sticky;bottom:0;margin:0 calc(-1 * var(--space-14));padding:var(--space-10) var(--space-14) var(--space-12);background:var(--surface);border-top:1px solid var(--hairline)}
 .picker-entry input[type=radio]{appearance:none;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);display:inline-flex;align-items:center;justify-content:center;margin-top:3px}
 .picker-entry input[type=radio]:checked{border-color:var(--fg)}

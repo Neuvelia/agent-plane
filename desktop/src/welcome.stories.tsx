@@ -36,6 +36,12 @@ export const StepFirstGraph: S = story({ report: linux }, {}, 'graph')
 export const StepFirstGraphWindows: S = story({ report: windows }, {}, 'graph', async ({ canvasElement }) => {
   await settled(canvasElement, '[data-testid="setup-needs"]')
 })
+// F2.13 requirement 11: the agent card offers the "Repository" choice from the repository list.
+export const StepFirstGraphRepositoryChoice: S = story({ report: linux }, { repositories: { items: [{ id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' }] } }, 'graph', async ({ canvasElement }) => {
+  await settled(canvasElement, '[data-testid="setup-template-dependency-update"]')
+  canvasElement.querySelector<HTMLInputElement>('[data-testid="setup-template-dependency-update"]')?.click()
+  await settled(canvasElement, '[data-testid="template-repository"]')
+})
 export const StepFirstGraphBlankPicked: S = story({ report: linux }, {}, 'graph', async ({ canvasElement }) => {
   await settled(canvasElement, '[data-testid="setup-template-blank"]')
   canvasElement.querySelector<HTMLInputElement>('[data-testid="setup-template-blank"]')?.click()

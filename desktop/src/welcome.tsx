@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConnectionReport } from './connection'
-import type { DraftMaker } from './editor/TemplatePicker'
+import type { RepositoryChoiceState } from './editor/RepositoryChoice'
+import type { Op } from './editor/types'
+import type { CreateChoice } from './editor/TemplatePicker'
 import { formatDateTime } from './i18n'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import { useEngineReport } from './settings/useEngineReport'
+import { readyRoot, useListedRepositories } from './repositoryList'
 import { BLANK, SETUP_STEPS, setupCards, setupDraft, type SetupStep } from './setup'
 import { CapabilityPanel } from './setupCheck'
 import { Arrow } from './setupIcons'
 import { AgentsStep, GraphStep, StepHead, WelcomeStep } from './setupSteps'
+import { offersRepository, repositoryFill } from './templateFill'
 import { SUGGESTED } from './templates'
 
 export { CapabilityPanel } from './setupCheck'
@@ -19,8 +23,8 @@ export { CapabilityPanel } from './setupCheck'
 // step. Creating or opening a graph, or skipping, marks setup completed.
 
 export interface WelcomeActions {
-  /** Create a new graph: Blank (undefined) or a template's draft. */
-  onCreate: (make: DraftMaker | undefined) => void
+  /** Create a new graph: Blank (undefined) or a template's draft, with the edits that fill its workspace (F2.13). */
+  onCreate: CreateChoice
   onOpen: () => void
   onSkip: () => void
   /** The engine connection is lost; setup hides the global bar, so its header says so instead. */
@@ -37,6 +41,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
   const [step, setStep] = useState(SETUP_STEPS.indexOf(initialStep))
   const [choice, setChoice] = useState<string>(SUGGESTED)
   const check = useCapabilities()
+  const repository = useRepositoryChoice(choice)
   const title = useRef<HTMLHeadingElement>(null)
   const stepHead = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
@@ -56,7 +61,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
   const cards = useMemo(() => setupCards(report), [report])
   const draft = setupDraft(choice)
   const create = () => {
-    if (draft.usable) onCreate(draft.make)
+    if (draft.usable) onCreate(draft.make, repository?.fill ?? [])
   }
   const last = step === SETUP_STEPS.length - 1
   const hint = name === 'check' && check.view.state !== 'loaded' ? 'setup.hint.continue' : HINTS[name]
@@ -102,7 +107,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
           </div>
         )}
         {name === 'agents' && <AgentsStep headRef={stepHead} />}
-        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setChoice} onOpen={onOpen} />}
+        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setChoice} onOpen={onOpen} repository={repository?.state} />}
       </div>
       <footer className="su-foot">
         {step > 0 && (
@@ -126,6 +131,18 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
       </footer>
     </section>
   )
+}
+
+/**
+ * The F2.13 repository choice of the last step: offered only for a template with
+ * a workspace placeholder (undefined otherwise), "Fill in later" by default, and
+ * the edits a chosen ready repository makes to the new draft.
+ */
+function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fill: Op[] } | undefined {
+  const items = useListedRepositories()
+  const [value, setValue] = useState('')
+  if (!offersRepository(choice)) return undefined
+  return { state: { items, value, onChange: setValue }, fill: repositoryFill(choice, readyRoot(items, value)) }
 }
 
 function appVersion(): string {
