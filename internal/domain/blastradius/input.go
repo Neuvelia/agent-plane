@@ -1,0 +1,78 @@
+package blastradius
+
+// Kind is the closed set of node shapes the table distinguishes. The zero
+// value is not a kind; Compute maps it to L3 computation_failed.
+type Kind int
+
+// Node kinds. A read-only Gate observes the workspace without running a
+// command; a command Gate (test_command) runs one, so its effects are unknown.
+const (
+	KindAgent Kind = iota + 1
+	KindShell
+	KindHuman
+	KindReadOnlyGate
+	KindCommandGate
+)
+
+// Isolation is where a producer's accepted changes land. The zero value is the
+// shared workspace, the conservative default.
+type Isolation int
+
+// Isolation values. IsolationWorktree is F3.1 `isolation: worktree`: accepted
+// units reach only the run's integrated ref, never the source workspace
+// (ADR-0024).
+const (
+	IsolationShared Isolation = iota
+	IsolationWorktree
+)
+
+// Provenance tells an observed changed file from a provider claim (F1.8).
+type Provenance string
+
+// Changed file provenances. Only ProvenanceObserved counts (F3.9d FR2).
+const (
+	ProvenanceObserved Provenance = "observed"
+	ProvenanceReported Provenance = "reported"
+)
+
+// ChangedFile is one node_evidence changed_files entry.
+type ChangedFile struct {
+	Path       string
+	Provenance Provenance
+}
+
+// Evidence is the node_evidence a producer recorded. A nil *Evidence means no
+// node_evidence was recorded (Shell producers today), which is a missing fact.
+type Evidence struct {
+	ChangedFiles []ChangedFile
+}
+
+// ScopeCheck is a changed_files_scope check that covered the attempt. Its
+// AllowedPaths is the declared scope. Ran is false when the check could not run
+// (Git state undeterminable), which is a missing fact.
+type ScopeCheck struct {
+	AllowedPaths []string
+	Ran          bool
+}
+
+// Permissions are a node's F3.9 permission declarations (T5). A nil
+// *Permissions means no F3.9 data, so a producer stays at least L2.
+type Permissions struct {
+	Network                bool
+	Secrets                bool
+	WritesOutsideWorkspace bool
+}
+
+// Node holds the deterministic facts about one covered node (F3.9d FR2).
+// SecretEnv and EnvironmentRefs hold names only, never values.
+type Node struct {
+	ID              string
+	Kind            Kind
+	Isolation       Isolation
+	AllowedPaths    []string
+	ScopeCheck      *ScopeCheck
+	Evidence        *Evidence
+	SecretEnv       []string
+	EnvironmentRefs []string
+	Permissions     *Permissions
+}
