@@ -83,11 +83,12 @@ export function templateDraft(t: Pick<TemplateEntry, 'id' | 'text'>, label: stri
   return lines.join('\n')
 }
 
-// Agent adapters that run only through `agentplane run` in this version (F2.14
-// moves them into the desktop); a template requiring one gets the cliOnly notice.
-const CLI_ONLY_AGENTS = new Set(['codex', 'claude'])
+// Agent adapters the bundled templates require. A template requiring one gets
+// the agentSetup notice: since F2.14 its agent nodes run from the desktop once the
+// agent's program is chosen in Settings, Agents, or through `agentplane run`.
+const AGENT_SETUP_IDS = new Set(['codex', 'claude'])
 
-export type Notice = { kind: 'platform' } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'cliOnly' }
+export type Notice = { kind: 'platform' } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'agentSetup' }
 
 /** Notices for a template from the capability report (null when none is available). They inform; nothing is disabled. */
 export function noticesFor(t: TemplateEntry, report: CapabilityReport | null): Notice[] {
@@ -95,7 +96,7 @@ export function noticesFor(t: TemplateEntry, report: CapabilityReport | null): N
   if (report && !t.platforms.includes(report.engine.os)) out.push({ kind: 'platform' })
   for (const id of t.requires) {
     out.push({ kind: 'requires', id, tool: statusOf(report, id), checked: report !== null })
-    if (CLI_ONLY_AGENTS.has(id)) out.push({ kind: 'cliOnly' })
+    if (AGENT_SETUP_IDS.has(id)) out.push({ kind: 'agentSetup' })
   }
   return out
 }
