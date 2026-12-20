@@ -59,6 +59,7 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
   return {
     ...state,
     setValue: (name: string, value: string) => session.setValue(name, value),
+    stepConcurrency: (delta: 1 | -1) => session.stepConcurrency(delta),
     chooseFile: () => void session.chooseFile(),
     chooseRecent: (r: Parameters<NewRunSession['chooseRecent']>[0]) => void session.chooseRecent(r),
     pickRepository: (node: string, root: string) => session.pickRepository(node, root),

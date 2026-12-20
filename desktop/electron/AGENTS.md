@@ -63,7 +63,8 @@ spec before changing an IPC or API boundary.
 - New run chooses its graph with `openGraph()` and holds only the grant;
   there is no bridge call that returns a path. `isBodyAllowed` (in
   `allowlist.cjs`) forwards `POST /runs` and `POST /graphs/validate` only with
-  the body keys `graph_grant`, `inputs` and `grant`, `text`; keep it a key
+  the body keys `graph_grant`, `inputs`, `max_concurrency` (the per-run,
+  lower-only bound of ADR-0064; the engine checks the value) and `grant`, `text`; keep it a key
   allow-list, since the Go decoder matches JSON keys case-insensitively. The Go
   API still accepts `graph_path`/`path` for non-renderer clients (tests,
   scripts), so do not remove them from it. Keep graph-document writes

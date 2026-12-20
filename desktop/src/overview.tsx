@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { recordedConcurrency } from './concurrency'
 import type { CriticalPath } from './criticalPath'
 import { formatDateTime, type Locale, type MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
@@ -18,7 +19,10 @@ export const clockTime = (locale: Locale, iso: string) => new Intl.DateTimeForma
 
 const VERSION_CHARS = 12
 
-/** Run ID, start time and the first 12 characters of the graph version; each is unknown when absent. */
+/**
+ * Run ID, start time, the first 12 characters of the graph version and the recorded max concurrency;
+ * each is unknown when absent. A run below event schema 19 did not record its max concurrency (ADR-0064).
+ */
 export function RunIdentity({ run }: { run: RunView }) {
   const { t, locale } = useI18n()
   const unknown = t('kpi.unknown')
@@ -33,8 +37,16 @@ export function RunIdentity({ run }: { run: RunView }) {
       <span>
         {t('run.graphVersion')}: <span className="mono" data-testid="run-version">{run.graphVersion ? run.graphVersion.slice(0, VERSION_CHARS) : unknown}</span>
       </span>
+      <span>
+        {t('run.maxConcurrency')}: <span data-testid="run-concurrency">{concurrencyText(recordedConcurrency(run), t('run.maxConcurrency.notRecorded'), unknown)}</span>
+      </span>
     </div>
   )
+}
+
+function concurrencyText(recorded: ReturnType<typeof recordedConcurrency>, notRecorded: string, unknown: string): string {
+  if (recorded.kind === 'value') return String(recorded.value)
+  return recorded.kind === 'notRecorded' ? notRecorded : unknown
 }
 
 export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph: GraphSummary | null; path: CriticalPath | undefined; lost: boolean }) {

@@ -1,5 +1,6 @@
 import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
+import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, keptConcurrency, requestedConcurrency, steppedConcurrency } from './concurrency'
 import type { EditOutcome } from './editor/api'
 import type { Definition, Op, SaveOutcome } from './editor/types'
 import { agentRepoRows, agentWorkspace, hasPending, inputFields, inputLines, pendingChanges, pendingOps, prunePending } from './newRunModel'
@@ -15,7 +16,9 @@ import type { ChosenGraph, GraphGrantResult, RecentGraph, RepositoryEntry, Valid
 //   chosen one when the screen is left;
 // - the graph cannot change while a run is being started;
 // - a repository picked for an Agent node is only pending: the file is written by
-//   savePending alone, with the hash last seen, and Run waits while any is pending.
+//   savePending alone, with the hash last seen, and Run waits while any is pending;
+// - the chosen max concurrency stays within the bounds of the newest capability read
+//   (ADR-0064); a start the engine refuses as above its limit reads the report again.
 
 /** What the session needs from the engine and the main process. */
 export interface NewRunPorts {
@@ -32,7 +35,8 @@ export interface NewRunPorts {
   edit(grant: string, text: string, ops: Op[]): Promise<EditOutcome>
   /** Writes the file if it still has `baseHash`. */
   save(grant: string, baseHash: string, text: string): Promise<SaveOutcome>
-  start(grant: string, inputs: string[]): Promise<{ runId: string } | ApiFailure>
+  /** `maxConcurrency` is absent for the engine default (ADR-0064). */
+  start(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure>
   capabilities(): Promise<CapabilityResult>
 }
 
@@ -63,6 +67,8 @@ export interface NewRunState {
   startError: ApiFailure | null
   busy: boolean
   capabilities: CapabilityResult | 'loading' | null
+  /** The max concurrency chosen for this run; null means the engine default. Never outside the report's bounds. */
+  concurrency: number | null
   /** The listed repositories; null until one read has succeeded (never shown as a match). */
   repositories: RepositoryEntry[] | null
   /** Repository roots picked per Agent node, not yet saved. The file and `def` are unchanged. */
@@ -83,13 +89,14 @@ export class NewRunSession {
   private started = false
   private document: { text: string; hash: string } | null = null
   private repositoryRead = 0
+  private capabilityRead = 0
 
   constructor(
     private readonly ports: NewRunPorts,
     private readonly initial?: ChosenGraph,
   ) {
     // A graph passed in is checked as soon as the screen starts: its first frame already says so.
-    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, repositories: null, pending: {}, saving: false, saveProblem: null }
+    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, concurrency: null, repositories: null, pending: {}, saving: false, saveProblem: null }
   }
 
   readonly snapshot = (): NewRunState => this.state
@@ -119,6 +126,13 @@ export class NewRunSession {
 
   setValue(name: string, value: string): void {
     this.set({ values: { ...this.state.values, [name]: value } })
+  }
+
+  /** One step down (-1) or up (+1), from 1 to the engine's limit. Nothing happens while the bounds are unknown or a run is starting. */
+  stepConcurrency(delta: 1 | -1): void {
+    if (this.state.busy || this.disposed) return
+    const next = steppedConcurrency(this.state.concurrency, concurrencyBounds(this.state.capabilities), delta)
+    if (next !== null) this.set({ concurrency: next })
   }
 
   /** Picks a listed root for an Agent node. Changes nothing on disk and nothing in the open document. */
@@ -166,11 +180,14 @@ export class NewRunSession {
     const g = this.state.graph
     if (!g || this.state.busy || this.state.saving || hasPending(this.state.def, this.state.pending)) return
     this.set({ busy: true, startError: null })
-    const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values)).catch(unreachable)
+    const maxConcurrency = requestedConcurrency(this.state.concurrency, concurrencyBounds(this.state.capabilities))
+    const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values), maxConcurrency).catch(unreachable)
     if (this.disposed) return
     this.set({ busy: false })
-    if ('message' in r) this.set({ startError: r })
-    else onStarted(r.runId)
+    if (!('message' in r)) return onStarted(r.runId)
+    this.set({ startError: r })
+    // The engine's limit is lower than the report this screen read (the engine restarted): read it again.
+    if (r.code === CONCURRENCY_ABOVE_LIMIT) void this.rereadCapabilities()
   }
 
   private set(patch: Partial<NewRunState>): void {
@@ -276,7 +293,19 @@ export class NewRunSession {
   private async readCapabilities(): Promise<void> {
     if (this.state.capabilities !== null || this.disposed) return
     this.set({ capabilities: 'loading' })
+    await this.applyCapabilities()
+  }
+
+  // After a refused start: the shown report stays until the new one arrives.
+  private async rereadCapabilities(): Promise<void> {
+    if (!this.disposed) await this.applyCapabilities()
+  }
+
+  // Only the newest read is applied; the chosen value is dropped when the new bounds no longer hold it.
+  private async applyCapabilities(): Promise<void> {
+    const read = ++this.capabilityRead
     const r = await this.ports.capabilities().catch((): CapabilityResult => ({ kind: 'unreachable' }))
-    if (!this.disposed) this.set({ capabilities: r })
+    if (this.disposed || read !== this.capabilityRead) return
+    this.set({ capabilities: r, concurrency: keptConcurrency(this.state.concurrency, concurrencyBounds(r)) })
   }
 }

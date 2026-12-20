@@ -29,7 +29,8 @@ function isAllowed(method, requestPath) {
 // by path. This is a key allow-list, not a deny-list: the Go API decodes JSON keys
 // case-insensitively, so "GRAPH_PATH" would reach `graph_path`.
 const GRAPH_BODIES = [
-  ['POST', /^\/runs$/, ['graph_grant', 'inputs']],
+  // max_concurrency: the per-run, lower-only bound of ADR-0064; the engine checks its value.
+  ['POST', /^\/runs$/, ['graph_grant', 'inputs', 'max_concurrency']],
   ['POST', /^\/graphs\/validate$/, ['grant', 'text']],
 ]
 

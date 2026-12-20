@@ -148,7 +148,7 @@ describe('run identity', () => {
 
   it('shows unknown for a stream without them and no filesystem path', () => {
     const out = render(<RunIdentity run={initialRun()} />)
-    expect((out.match(/unknown/g) ?? []).length).toBe(3)
+    expect((out.match(/unknown/g) ?? []).length).toBe(4)
     expect(out).not.toMatch(/\/home|\\\\|file:/)
   })
 })
