@@ -946,14 +946,19 @@ features:
           - "internal/runtime/run_timeout_cap_test.go::TestRunTimeoutCapDoesNotExtendTheGraphLimit"
           - "cmd/agentplane/durable_cancel_test.go::TestCancelAndTerminationFactsRebuildFromTheStoreAlone"
           - "cmd/agentplane/durable_cancel_test.go::TestLeakedCountAndAbandonedExecutorRebuildFromTheStore"
+          - "cmd/agentplane/export_reason_test.go::TestRunsExportShowsTheReasonOfARealCancelledOrTimedOutRun"
+          - "internal/adapter/runexport/reason_test.go::TestBuildRunReasonIsTheRecordedTerminalCause"
+          - "internal/adapter/runexport/reason_test.go::TestBuildRunReasonFromStoredSchemaFixtures"
+          - "internal/adapter/runexport/reason_test.go::TestJSONRunReasonIsAppendedAfterNodesAndOmittedWhenNone"
+          - "internal/adapter/runexport/reason_test.go::TestCSVOfACancelledRunKeepsTwelveColumns"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061"]
     divergences:
-      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D5 (historia i eksport, F3.7), D6 (cancel z API zapisany przed wykonaniem)."
+      - text: "Brak user_cancel z API/desktopu, Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8), D6 (cancel z API zapisany przed wykonaniem)."
         issue: 190
-    tasks: [190, 278]
+    tasks: [190, 278, 335]
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -1040,7 +1045,7 @@ features:
     decisions: ["ADR-0075"]
     divergences: []
     tasks: [326, 327]
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. ADR-0075 is still proposed (owner item: accept it); canonical-spec §1 is not updated with the command until it is accepted."
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 is still proposed (owner item: accept it); canonical-spec §1 is not updated with the command until it is accepted."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
