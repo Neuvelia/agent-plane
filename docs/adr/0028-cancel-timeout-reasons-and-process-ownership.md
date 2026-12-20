@@ -1,12 +1,14 @@
 # ADR-0028 - Cancel and Timeout Reasons, Cross-Platform Process Ownership
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-11-17
 **Amended by:** [ADR-0061](0061-executor-abandoned-for-every-cancel-cause.md)
 (2026-12-03): an executor that ignores any typed cancel is abandoned after the
 bound; and [ADR-0059](0059-process-liveness-judged-per-thread.md)
 (2026-12-02): "verify empty" judges a member's liveness per thread; a process
 is dead only when all its threads are zombies or it is gone.
+**Extended by:** [ADR-0079](0079-loopback-api-cancel-route.md) (accepted 2026-12-20): the
+loopback API route that requests `user_cancel`.
 
 Product name: Tarmind (in code today: agentplane).
 
@@ -22,6 +24,9 @@ F3.4 adds time limits and a uniform cancel. Two durable contracts change:
    release, so a tree-ownership model is needed there.
 
 ## Decision
+
+Accepted by the owner on 2026-12-20 (#334 D2). The schema "N+1" below became
+event schema 13 (canonical-spec §3).
 
 1. **No new terminal status.** `cancelled` and `failed` stay the only
    non-success terminal states. A typed, closed `reason` is added to
