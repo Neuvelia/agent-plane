@@ -86,6 +86,11 @@ func (b *builder) runStarted(e events.Event, p events.RunStartedPayload) {
 func (b *builder) runFinished(e events.Event, p events.RunFinishedPayload) {
 	t, d := e.Timestamp, p.DurationMS
 	b.summary.FinishedAt, b.summary.DurationMS, b.summary.Status = &t, &d, p.Status
+	// Only a code from the closed vocabulary is exported, so no free text
+	// from a hand-edited log reaches the document (ADR-0075 amendment, #335).
+	if events.ValidReason(p.Reason) {
+		b.summary.Reason = p.Reason
+	}
 }
 
 func (b *builder) node(e events.Event) *nodeAccumulator {

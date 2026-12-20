@@ -47,6 +47,14 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    fields are documented as minor changes without a version bump. A new CSV column may only be appended after
    the last existing column; inserting, reordering, removing or renaming a column, or removing or renaming a
    JSON field, bumps the version. Reason: consumers are external scripts that must not break on event schema bumps.
+
+   *Amendment 2026-12-20 (owner decision #335 D1 = A):* appended `run.reason`, no version bump. The JSON
+   document gains a top-level `reason` member after `nodes`: the closed terminal cause recorded in
+   `run_finished.reason` (ADR-0028: `interrupt`, `user_cancel`, `run_timeout`, `sibling_failed`,
+   `node_timeout`). It is omitted, following the unknown-value rule, when the run recorded no reason (a run
+   that succeeded or failed without a cause, a log older than event schema 13, an interrupted run without
+   `run_finished`) and when the recorded value is outside that closed vocabulary, so no free text reaches it.
+   `export_schema_version` stays `1`, and the CSV keeps its 12 columns (decision 3 amendment).
 6. **Artifact bundle manifest** (roadmap "opcjonalny") and every export of artifact or other content are
    out of v1 and deferred to the derived feature **F3.7b** (registered `not_started`, depends on F3.5 and
    F3.7). F3.7b also owns the `runs artifact` command and the artifact content export that ADR-0074 (decision D5) defers to F3.7b. The `serve`
