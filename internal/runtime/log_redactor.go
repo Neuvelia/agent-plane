@@ -16,6 +16,9 @@ type logRedactor struct {
 	eager   bool
 	marker  []byte
 	pending map[events.Stream][]byte
+	// replaced counts replacements per stream; it never changes the output and
+	// feeds artifact_recorded.redactions_applied (F3.5 requirement 5).
+	replaced map[events.Stream]int
 }
 
 func newLogRedactor(values []string) (*logRedactor, error) {
@@ -31,7 +34,7 @@ func newLogRedactor(values []string) (*logRedactor, error) {
 // newByteRedactor builds a redactor for non-empty byte strings. The marker is
 // chosen from bytes absent from every one of them.
 func newByteRedactor(values [][]byte) (*logRedactor, error) {
-	r := &logRedactor{pending: make(map[events.Stream][]byte, 2)}
+	r := &logRedactor{pending: make(map[events.Stream][]byte, 2), replaced: make(map[events.Stream]int, 2)}
 	var used [256]bool
 	for _, secret := range values {
 		r.secrets = append(r.secrets, secret)
@@ -81,7 +84,12 @@ func safeMarker(used *[256]bool) ([]byte, bool) {
 }
 
 func (r *logRedactor) clone() *logRedactor {
-	return &logRedactor{secrets: r.secrets, maxLen: r.maxLen, marker: r.marker, pending: make(map[events.Stream][]byte, 2)}
+	return &logRedactor{secrets: r.secrets, maxLen: r.maxLen, marker: r.marker, pending: make(map[events.Stream][]byte, 2), replaced: make(map[events.Stream]int, 2)}
+}
+
+// redacted reports whether any replacement happened in stream since the clone.
+func (r *logRedactor) redacted(stream events.Stream) bool {
+	return r.replaced[stream] > 0
 }
 
 // Write returns only bytes that can no longer be part of a future secret.
@@ -122,6 +130,7 @@ func (r *logRedactor) resolve(stream events.Stream, final bool) []byte {
 		for _, secret := range r.secrets {
 			if bytes.HasPrefix(data[i:], secret) {
 				output = append(output, r.marker...)
+				r.replaced[stream]++
 				i += len(secret)
 				matched = true
 				break
