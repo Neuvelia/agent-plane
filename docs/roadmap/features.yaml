@@ -3495,7 +3495,8 @@ features:
         status: open
         evidence:
           - "desktop/test/agents.test.ts::F2.14-AC1"
-        note: "Electron half done: agents.json rules, choose/change/clear through a stubbed native dialog, the id-only bridge and handlers. Stays open for the Settings, Agents rows (vitest) and the e2e step."
+          - "desktop/test/settings-agents.test.tsx::F2.14-AC1"
+        note: "Electron half done: agents.json rules, choose/change/clear through a stubbed native dialog, the id-only bridge and handlers. Renderer half done: Settings, Agents lists the engine table's adapters in table order joined with their Detect row from GET /capabilities (read again after a restart), with choose/change/clear by id, the OpenCode model, extra names, {name, set} pairs and the ADR-0062 remedies, the restart notice and Restart engine (the capability report is read again after any restart, applied or failed), and the table-read failure notice (spec Failure behavior); the rows are read from main again after a refresh, and unsaved model and names drafts survive a pane switch. Stays open for the e2e step (F2.14-AC8)."
       - id: F2.14-AC2
         text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
         status: open
@@ -3538,10 +3539,11 @@ features:
         evidence: []
       - id: F2.14-AC7
         text: "AGENTPLANE_CODEX_BIN is no longer required; for one release it is a read-only fallback when Settings has no Codex path, and a chosen path wins."
-        status: open
+        status: met
         evidence:
           - "desktop/test/sidecar-env.test.ts::F2.14-AC7"
-        note: "Electron half done (flags: env only, chosen only, both with the chosen path winning). Stays open for the Settings vitest showing the deprecated read-only source."
+          - "desktop/test/settings-agents.test.tsx::F2.14-AC7"
+        note: "Electron half (flags: env only, chosen only, both with the chosen path winning) and Settings half (the Codex row shows 'from AGENTPLANE_CODEX_BIN (deprecated)', read only with no Clear, and a chosen program replaces it) done. Removing the fallback in the release after F2.14 ships stays a task of this entry."
       - id: F2.14-AC8
         text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
         status: open
