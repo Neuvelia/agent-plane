@@ -8,6 +8,7 @@ const { createGraphHandlers } = require('./graphs.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings } = require('./recording.cjs')
+const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { createAgentSettings } = require('./agentSettings.cjs')
@@ -27,7 +28,7 @@ const streams = new Map() // subId -> { controller, sender }
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
-let session = { recording: false, diffs: false, missing: [] }
+let session = { recording: false, diffs: false, shellLogs: false, missing: [] }
 // Agent adapters (F2.14, ADR-0060, ADR-0062): agents.json holds the chosen
 // binaries and extra names; values stay in this process and the sidecar.
 const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'agents.json'), {
@@ -212,12 +213,22 @@ ipcMain.handle('ap:removeRepository', (_e, id) => repositories.remove(id))
 ipcMain.handle('ap:recheckRepositories', () => repositories.recheck())
 // The renderer reads and changes only the preference; it learns whether this
 // session records and which configured names are unset, never their values.
-const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, missing: [...session.missing] })
+const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, shellLogsActive: session.shellLogs, missing: [...session.missing] })
 ipcMain.handle('ap:recordingSettings', () => recordingView(recordingSettings.load()))
 ipcMain.handle('ap:setRecordingSettings', (_e, input) => {
   const result = recordingSettings.save(input)
   return result.ok ? { ok: true, settings: recordingView(result.settings) } : result
 })
+// A stored artifact (F3.5, ADR-0074): the renderer names a run and an artifact
+// id only; main validates both, sends its own Range and returns at most 1 MiB as text.
+const artifacts = createArtifactReader({
+  endpoint: async () => {
+    await ready
+    return api
+  },
+  fetch: (url, init) => fetch(url, init),
+})
+ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runId, artifactId))
 // Settings, Agents (F2.14): ids, names and booleans cross the bridge; a binary
 // path only enters from the native dialog and no environment value leaves main.
 // A saved change restarts the sidecar at once when no run is active, else it

@@ -8,7 +8,7 @@ import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
 import { Sidebar, type NavEntry } from './ui/shell'
 import type { ReactNode } from 'react'
-import type { ApEvent, GraphSummary } from './types'
+import type { ApEvent, GraphSummary, RunArtifact } from './types'
 
 const meta: Meta = { title: 'Screens' }
 
@@ -120,6 +120,24 @@ export const InspectorRevisedRunning: S = {
 export const InspectorRevisedRunningLight: S = { ...inspectorOf(fixIssueLive, 'light'), play: InspectorRevisedRunning.play }
 export const InspectorRevisedFirstAttempt: S = { ...inspectorOf(fixIssue), play: openAttempt(1) }
 export const InspectorRevisedAttemptLog: S = { ...inspectorOf(fixIssue), play: openAttempt(3, 'tab-log') }
+// F3.5: the full Shell log of a stored run, one stdout log available and one stderr log deleted (missing).
+const fullLogId = (n: string) => `sha256-${n.repeat(64)}`
+const fullLogOf = (over: Partial<RunArtifact>): RunArtifact => ({
+  artifact_id: fullLogId('1'), type: 'log', media_type: 'text/plain; charset=utf-8', size_bytes: 3145728, sha256: '1'.repeat(64), stream: 'stdout', truncated: false, omitted_bytes: 0,
+  redactions_applied: true, node_id: 'read-issue', node_run_id: '', attempt_id: '', sequence: 7, state: 'available', ...over,
+})
+const fullLogRun: BridgeRun = {
+  ...fixIssue,
+  artifacts: [fullLogOf({}), fullLogOf({ artifact_id: fullLogId('2'), sha256: '2'.repeat(64), stream: 'stderr', size_bytes: 120, sequence: 8, state: 'missing' })],
+  artifactReads: { [fullLogId('1')]: { state: 'available', status: 206, text: '#142 Range parser drops an open upper bound\n'.repeat(40), shownBytes: 1048576, sizeBytes: 3145728, truncated: true } },
+}
+export const InspectorFullShellLog: S = {
+  ...inspectorOf(fullLogRun),
+  play: async (ctx) => {
+    await openStep('read-issue', 'tab-log')!(ctx)
+    await clickTestId('full-log-open')!(ctx)
+  },
+}
 export const InspectorRevisedNotStarted: S = { ...inspectorOf(fixIssue), play: openStep('review') }
 export const InspectorRevisedSucceededStep: S = { ...inspectorOf(fixIssue), play: openStep('read-issue') }
 export const InspectorRevisedCompare: S = { ...inspectorOf(fixIssue), play: openAttempt(3, 'tab-compare') }

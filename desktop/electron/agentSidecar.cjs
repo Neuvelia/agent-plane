@@ -53,7 +53,7 @@ function sidecarPlan(input) {
   return {
     args: [...recording.args, ...rows.flatMap((r) => r.args), ...redact.flatMap((name) => ['--redact-env', name])],
     env,
-    recording: { recording: recording.recording, diffs: recording.diffs, missing: recording.missing },
+    recording: { recording: recording.recording, diffs: recording.diffs, shellLogs: recording.shellLogs, missing: recording.missing },
     configured: rows.map(({ id, source, hasOption }) => ({ id, source, hasOption })),
   }
 }
