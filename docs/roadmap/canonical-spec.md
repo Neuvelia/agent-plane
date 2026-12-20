@@ -28,6 +28,7 @@ agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]..
 agentplane serve [--store-dir DIR] [--keep-shell-logs] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
+agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
 agentplane version
 ```
 
