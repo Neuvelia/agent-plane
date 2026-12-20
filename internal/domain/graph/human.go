@@ -13,6 +13,9 @@ const (
 	humanContextLimit = 8
 )
 
+// nodeTypeHuman is the Human node type (ADR-0017).
+const nodeTypeHuman = "human"
+
 // Values of human config.on_reject (ADR-0043). The default, absent or "fail",
 // is the ADR-0017 behavior: a rejection fails the node and the run.
 const (
@@ -26,7 +29,7 @@ const (
 func (v *definitionValidator) validateHumanNodes() {
 	for _, id := range v.sortedNodes() {
 		n := v.definition.Nodes[id]
-		if n.Type != "human" {
+		if n.Type != nodeTypeHuman {
 			continue
 		}
 		loc := DiagnosticLocation{NodeID: id, Path: "nodes." + id}

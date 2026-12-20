@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"agentplane/internal/domain/blastradius"
 	"agentplane/internal/domain/scope"
 )
 
@@ -55,10 +56,12 @@ const (
 	policyKeyNetwork  = "network"
 	policyKeyShell    = "shell"
 	policyKeyCommands = "commands"
+	// policyKeyHumanGateAt is the F3.9d threshold (FR5, ADR-0078 decision 4).
+	policyKeyHumanGateAt = "human_gate_at"
 )
 
 var (
-	graphPolicyKeys = []string{policyKeyMode, policyKeyDefaults}
+	graphPolicyKeys = []string{policyKeyMode, policyKeyDefaults, policyKeyHumanGateAt}
 	permissionKeys  = []string{policyKeyPaths, policyKeyNetwork, policyKeyShell, policyKeyCommands}
 	pathsKeys       = []string{policyKeyWrite}
 )
@@ -75,7 +78,27 @@ func (r *policyReader) graphPolicy(config PolicyConfig) Policy {
 	if raw, present := config[policyKeyDefaults]; present {
 		policy.Defaults = r.permissions(raw, policyKeyDefaults)
 	}
+	if raw, present := config[policyKeyHumanGateAt]; present {
+		policy.HumanGateAt = r.humanGateAt(raw)
+	}
 	return policy
+}
+
+// humanGateLevels are the values human_gate_at accepts, in level order.
+func humanGateLevels() []string {
+	return []string{blastradius.L2.String(), blastradius.L3.String()}
+}
+
+// humanGateAt reads the threshold. Only L2 and L3 are thresholds: at L1 every
+// Human node would itself need a Human node downstream.
+func (r *policyReader) humanGateAt(raw any) blastradius.Level {
+	text, _ := raw.(string)
+	if level, ok := blastradius.ParseLevel(text); ok && level >= blastradius.L2 {
+		return level
+	}
+	r.report("E_POLICY_VALUE_INVALID", policyKeyHumanGateAt, "must be L2 or L3",
+		"write human_gate_at: L2 (every agent, shell and test_command gate node) or L3 (nodes with secret_env or environment_refs)")
+	return 0
 }
 
 func (r *policyReader) mode(raw any) PolicyMode {

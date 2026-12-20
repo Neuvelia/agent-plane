@@ -66,6 +66,14 @@ func TestDiagnosticsNeverQuoteInvalidAuthorText(t *testing.T) {
 				"paths": map[string]any{"write": []any{"../" + s, "/" + s}}, "commands": []any{"./" + s}}}
 			d.Nodes["a"] = node
 		}},
+		{"human_gate_at value", func(d *Definition) {
+			d.Policy = PolicyConfig{"human_gate_at": s}
+		}},
+		{"human_gate_at over an invalid node id and graph output", func(d *Definition) {
+			d.Policy = PolicyConfig{"human_gate_at": "L2"}
+			d.Nodes[s] = NodeDefinition{Type: "shell", Config: NodeConfig{"command": "/bin/true"}, Outputs: map[string]PortDefinition{"o": {Type: ValueTypeString}}}
+			d.Outputs[s] = OutputDefinition{From: NodeOutputReference(s + ".outputs.o")}
+		}},
 		{"policy on a node with an invalid id and type", func(d *Definition) {
 			d.Nodes[s] = NodeDefinition{Type: s, Config: NodeConfig{policyKey: map[string]any{"network": "off"}}}
 		}},

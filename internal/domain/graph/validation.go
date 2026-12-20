@@ -80,6 +80,7 @@ func Validate(definition *Definition) ValidationResult {
 	validator.validateGraphOutputs()
 	validator.validateRequiredInputs()
 	validator.validateCycles()
+	validator.validateHumanGateThreshold()
 	validator.validateUnusedOutputs()
 	return validator.result()
 }

@@ -73,8 +73,8 @@ func (v *definitionValidator) rejectEmbeddedGatePolicy(nodeID string, node NodeD
 const policyNotEvaluatedCode = "W_POLICY_NOT_EVALUATED"
 
 // warnPolicyNotEvaluated emits policyNotEvaluatedCode once per graph when the
-// graph declares a non-empty top-level policy or any node a non-empty
-// config.policy. It names where the first declaration is and never a value.
+// graph declares a top-level policy with more than human_gate_at or any node a
+// non-empty config.policy. It names where the first declaration is and never a value.
 func (v *definitionValidator) warnPolicyNotEvaluated() {
 	path, declared := v.firstPolicyDeclaration()
 	if !declared {
@@ -85,10 +85,14 @@ func (v *definitionValidator) warnPolicyNotEvaluated() {
 }
 
 // firstPolicyDeclaration returns the path of the top-level policy, or else of
-// the first node (in id order) whose config.policy is declared.
+// the first node (in id order) whose config.policy is declared. A top-level
+// block that holds only human_gate_at does not count: validation evaluates
+// that threshold in full (F3.9d T2), so nothing in it waits for T4.
 func (v *definitionValidator) firstPolicyDeclaration() (string, bool) {
-	if len(v.definition.Policy) > 0 {
-		return policyKey, true
+	for key := range v.definition.Policy {
+		if key != policyKeyHumanGateAt {
+			return policyKey, true
+		}
 	}
 	for _, nodeID := range v.sortedNodes() {
 		raw, present := v.definition.Nodes[nodeID].Config[policyKey]

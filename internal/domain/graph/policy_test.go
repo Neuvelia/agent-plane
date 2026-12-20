@@ -161,7 +161,7 @@ func TestPolicyUnknownKeyAndWrongTypeAreRejected(t *testing.T) {
 		graph            PolicyConfig
 		node             any
 	}{
-		{"graph unknown key", "E_POLICY_KEY_UNKNOWN", "policy", PolicyConfig{"human_gate_at": "x"}, nil},
+		{"graph unknown key", "E_POLICY_KEY_UNKNOWN", "policy", PolicyConfig{"approvals": "x"}, nil},
 		{"graph mode", "E_POLICY_VALUE_INVALID", "policy.mode", PolicyConfig{"mode": "strict"}, nil},
 		{"graph mode wrong type", "E_POLICY_VALUE_INVALID", "policy.mode", PolicyConfig{"mode": true}, nil},
 		{"defaults not a mapping", "E_POLICY_INVALID", "policy.defaults", PolicyConfig{"defaults": []any{"x"}}, nil},

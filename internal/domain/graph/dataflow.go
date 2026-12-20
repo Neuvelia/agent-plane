@@ -7,7 +7,8 @@ import (
 
 // ValidateDataflow runs only the passes of Validate that read edges, graph
 // input bindings or the input providers they create: edge references and types,
-// secret flow to agents, graph input bindings, required inputs and cycles. It
+// secret flow to agents, graph input bindings, required inputs, cycles and the
+// policy.human_gate_at threshold (F3.9d), which walks the edges. It
 // runs them in Validate's order and reports their diagnostics exactly as
 // Validate does.
 //
@@ -32,6 +33,7 @@ func ValidateDataflow(definition *Definition) ValidationResult {
 	validator.validateGraphInputBindings()
 	validator.validateRequiredInputs()
 	validator.validateCycles()
+	validator.validateHumanGateThreshold()
 	return validator.result()
 }
 

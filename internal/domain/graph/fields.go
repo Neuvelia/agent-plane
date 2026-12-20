@@ -97,10 +97,12 @@ func NodePolicyField() fields.Field {
 }
 
 // PolicyFields describes the top-level policy block: its mode (default
-// audit, Open question 6) and the defaults every node inherits.
+// audit, Open question 6), the defaults every node inherits and the optional
+// F3.9d human_gate_at threshold.
 func PolicyFields() []fields.Field {
 	return []fields.Field{
 		{ID: "policy.mode", Key: policyKeyMode, Kind: fields.Enum, Enum: []string{string(PolicyModeAudit), string(PolicyModeEnforce)}, Default: string(PolicyModeAudit)},
 		{ID: "policy.defaults", Key: policyKeyDefaults, Kind: fields.Group, Fields: permissionFields("policy.defaults")},
+		{ID: "policy.human_gate_at", Key: policyKeyHumanGateAt, Kind: fields.Enum, Enum: humanGateLevels()},
 	}
 }
