@@ -181,6 +181,62 @@ func TestUserCancelAfterADeadlineKeepsTheDeadlineReason(t *testing.T) {
 	}
 }
 
+// An interrupt that arrives while the API cancel's fact is being persisted
+// cannot overtake it: the fact came first, so the node and run_finished say
+// user_cancel like the fact, and no second cancel_requested is written.
+//
+// roadmap: F3.4-AC2
+func TestInterruptDuringUserCancelPersistKeepsTheRecordedReason(t *testing.T) {
+	parent, interrupt := context.WithCancelCause(context.Background())
+	defer interrupt(nil)
+	log := &persistLog{}
+	r := startUserCancelRun(t, parent, log)
+	execCtx := <-r.exec.started
+	log.mu.Lock()
+	log.onCancel = func() { interrupt(run.CancelCause{Reason: run.CancelInterrupt}) }
+	log.mu.Unlock()
+	outcome, err := r.handle.RequestUserCancel()
+	if err != nil || outcome != (CancelOutcome{Status: CancelRecorded, Reason: run.CancelUserCancel}) {
+		t.Fatalf("outcome %+v, err %v", outcome, err)
+	}
+	<-execCtx.Done()
+	close(r.exec.release)
+	result := <-r.done
+	if result.State != run.RunCancelled || result.Reason != run.CancelUserCancel {
+		t.Fatalf("run %s/%s", result.State, result.Reason)
+	}
+	if a := nodeResult(t, result, "a"); a.Reason != run.CancelUserCancel {
+		t.Fatalf("node a = %+v", a)
+	}
+	if facts := runCancelFacts(result); len(facts) != 1 || facts[0].Reason != events.ReasonUserCancel {
+		t.Fatalf("cancel_requested facts %+v", facts)
+	}
+}
+
+// A user cancel that arrives while another cause's fact is pending records
+// that cause; when its persist fails nothing is claimed.
+//
+// roadmap: F3.4-AC2
+func TestUserCancelDoesNotClaimAnotherCauseItCouldNotRecord(t *testing.T) {
+	parent, interrupt := context.WithCancelCause(context.Background())
+	defer interrupt(nil)
+	log := &persistLog{failCancel: true}
+	r := startUserCancelRun(t, parent, log)
+	execCtx := <-r.exec.started
+	// Hold the cancel lock so the interrupt reaches the run context but its
+	// own cancel_requested cannot be emitted before the user cancel runs.
+	machine := r.handle.machine
+	machine.cancelMu.Lock()
+	machine.cancelRun(run.CancelCause{Reason: run.CancelInterrupt})
+	machine.cancelMu.Unlock()
+	<-execCtx.Done()
+	if outcome, err := r.handle.RequestUserCancel(); !errors.Is(err, ErrCancelNotRecorded) {
+		t.Fatalf("outcome %+v, err %v; want ErrCancelNotRecorded", outcome, err)
+	}
+	close(r.exec.release)
+	<-r.done
+}
+
 // A repeated API cancel is answered "already requested" with user_cancel and
 // records exactly one fact.
 //

@@ -423,7 +423,7 @@ func (m *runMachine) record(id, from, to string) {
 			failureKind, _ := eventFailure(m.result.Failure)
 			switch {
 			case to == string(run.RunCancelled):
-				m.result.Reason = m.causeReason()
+				m.result.Reason = m.runCancelReason()
 			case failureKind == string(run.FailureTimeout):
 				m.result.Reason = run.CancelNodeTimeout
 			}

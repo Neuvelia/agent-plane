@@ -68,7 +68,11 @@ func (h *CancelHandle) attach(m *runMachine) {
 // or a request after another cause was recorded, writes nothing and reports the
 // reason recorded first; a request after run_finished reports CancelRunEnded.
 // When the fact cannot be persisted it returns ErrCancelNotRecorded and cancels
-// nothing. It never waits for the run to stop. A nil handle has no run.
+// nothing; once the run's log has failed every request, a repeat included,
+// returns it, because no outcome of the run can be recorded any more. The
+// unpersisted fact stays in the in-memory result, which the Options.Persist
+// contract already marks not durable. It never waits for the run to stop. A
+// nil handle has no run.
 func (h *CancelHandle) RequestUserCancel() (CancelOutcome, error) {
 	if h == nil {
 		return CancelOutcome{}, ErrRunNotAttached
@@ -124,8 +128,12 @@ func (m *runMachine) requestUserCancel() (CancelOutcome, error) {
 	}
 	if reason := m.causeReason(); reason != "" {
 		// Another cause won the race but its fact is not out yet: record it now
-		// (first cause wins, F3.4 precedence rule 3).
+		// (first cause wins, F3.4 precedence rule 3). A fact that could not be
+		// persisted is not claimed.
 		m.emitRunCancel(reason)
+		if m.emitter.PersistError() != nil {
+			return CancelOutcome{}, ErrCancelNotRecorded
+		}
 		return CancelOutcome{Status: CancelAlreadyRequested, Reason: reason}, nil
 	}
 	// A run stopped without a typed cause (serve stops it that way when its log

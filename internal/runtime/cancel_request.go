@@ -17,11 +17,26 @@ func (m *runMachine) causeReason() run.CancelReason {
 	return reason
 }
 
-// cancelledNodeReason explains a cancelled node: the run cause, or a failed
-// sibling when the run context is still live.
+// runCancelReason is the reason of the cancelled run: the reason of the
+// run-scoped cancel_requested when one was sent, else the context cause. They
+// differ only when another cause cancelled the context while a user cancel's
+// fact was being persisted; the recorded fact came first and wins (F3.4
+// precedence rule 3), so the terminal facts agree with it. The caller must not
+// hold cancelMu.
+func (m *runMachine) runCancelReason() run.CancelReason {
+	m.cancelMu.Lock()
+	defer m.cancelMu.Unlock()
+	if m.cancelSent {
+		return m.cancelReason
+	}
+	return m.causeReason()
+}
+
+// cancelledNodeReason explains a cancelled node: the run's cancel reason, or a
+// failed sibling when the run context is still live.
 func (m *runMachine) cancelledNodeReason() run.CancelReason {
 	if m.ctx != nil && m.ctx.Err() != nil {
-		return m.causeReason()
+		return m.runCancelReason()
 	}
 	return run.CancelSiblingFailed
 }

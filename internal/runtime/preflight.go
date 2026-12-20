@@ -165,8 +165,12 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 		return nil, nil, err
 	}
 	// The run context and the cancel handle are in place before run_started, so
-	// a client that saw run_started can always cancel the run (ADR-0079).
+	// a client that saw run_started can always cancel the run (ADR-0079). The
+	// cancel lock is held until the graph inputs are recorded, so a cancel that
+	// arrives meanwhile waits and never precedes run_started or splits it from
+	// the graph inputs.
 	machine.ctx, machine.cancelRun = prepared.runCtx, prepared.cancelRun
+	machine.cancelMu.Lock()
 	options.CancelHandle.attach(machine)
 	machine.record("", "", string(run.RunRunning))
 	machine.definition = definition
@@ -178,6 +182,7 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.grants = prepared.grants
 	machine.scanner = options.WorkspaceScanner
 	machine.recordGraphInputs(prepared.graphInputs)
+	machine.cancelMu.Unlock()
 	for _, id := range definition.Units {
 		if err := machine.units.register(id, machine.result.RunID, machine.nodes[id].NodeRunID, machine.result.GraphVersion, prepared.scopes[id], prepared.scopeRedacted[id]); err != nil {
 			return nil, nil, err

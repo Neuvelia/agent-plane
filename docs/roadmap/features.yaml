@@ -926,6 +926,7 @@ features:
           - "cmd/agentplane/cancelgrace_test.go::TestPolicyReachesEveryExecutorAndAdapter"
           - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
+          - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
         note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
@@ -957,6 +958,8 @@ features:
           - "internal/runtime/cancel_handle_test.go::TestFailedUserCancelPersistCancelsNothing"
           - "internal/runtime/cancel_handle_test.go::TestUserCancelAfterADeadlineKeepsTheDeadlineReason"
           - "internal/runtime/cancel_handle_test.go::TestRepeatedUserCancelIsIdempotent"
+          - "internal/runtime/cancel_handle_test.go::TestInterruptDuringUserCancelPersistKeepsTheRecordedReason"
+          - "internal/runtime/cancel_handle_test.go::TestUserCancelDoesNotClaimAnotherCauseItCouldNotRecord"
           - "internal/api/cancel_test.go::TestCancelRouteAnswers202OnceTheFactIsStored"
           - "internal/api/cancel_test.go::TestCancelRouteIsIdempotent"
           - "internal/api/cancel_test.go::TestCancelRouteAfterAnInterruptReportsTheInterrupt"
@@ -964,6 +967,7 @@ features:
           - "internal/api/cancel_test.go::TestCancelRouteOfARunThisServerDoesNotExecuteIs409NotActive"
           - "internal/api/cancel_test.go::TestCancelRouteThatCannotStoreTheFactIs500AndCancelsNothing"
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
+          - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
@@ -3556,9 +3560,10 @@ features:
       - id: F2.14-AC5
         text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
         status: open
-        evidence: []
+        evidence:
+          - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
         issue: 190
-        note: "wymaga anulowania przez API z F3.4 (#190)"
+        note: "Połowa Go zrobiona: serwowany węzeł Agent z fałszywym CLI Claude Code ignorującym SIGTERM, anulowany przez POST /runs/{id}/cancel (ADR-0079), kończy się cancelled/user_cancel bez żadnego procesu (cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess). Otwarte: akcja Cancel w desktopie (ADR-0079 zadanie 3)."
       - id: F2.14-AC6
         text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
         status: open
