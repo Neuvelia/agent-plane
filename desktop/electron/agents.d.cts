@@ -25,6 +25,8 @@ type ExecFile = (file: string, args: string[], options: { env: Record<string, st
 export function parseCatalogue(text: string): CatalogueRow[] | null
 export function readCatalogue(binary: string, deps?: { execFile?: ExecFile }): Promise<CatalogueRow[] | null>
 export function catalogueNames(catalogue: CatalogueRow[]): string[]
+/** The provider catalogue's names, stripped from the sidecar's environment when the table read failed. */
+export const KNOWN_PROVIDER_ENV: readonly string[]
 export function normalizeNames(names: unknown): string[] | null
 export function validPath(value: unknown): boolean
 export function validModel(value: unknown): boolean
