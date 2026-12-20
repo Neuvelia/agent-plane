@@ -36,6 +36,11 @@ type Run struct {
 	Truncated      bool
 	// Nodes are ordered by the sequence of each node's first event.
 	Nodes []Node
+	// Reason is the terminal cause recorded in run_finished.reason (F3.4,
+	// ADR-0028), for example run_timeout. It is empty when the run recorded
+	// none (an older schema, a success or no run_finished) or when the value
+	// is outside the closed cause vocabulary.
+	Reason string
 }
 
 // Repo is the repository provenance of a run; empty members were not recorded.
