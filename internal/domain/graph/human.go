@@ -45,6 +45,9 @@ func (v *definitionValidator) validateHumanNodes() {
 		// order would reorder them between runs.
 		for _, key := range sortedKeys(n.Config) {
 			value := n.Config[key]
+			if key == policyKey {
+				continue // E_POLICY_NODE_TYPE reports it (validatePolicy)
+			}
 			if !allowed[key] {
 				fail(fmt.Sprintf("unsupported human config key %s", quotedKey(key)), "use only prompt, context_inputs and on_reject")
 				continue
