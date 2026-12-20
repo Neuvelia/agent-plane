@@ -2761,7 +2761,7 @@ features:
           - "internal/api/capabilities_test.go::F2.5e-AC2"
           - "cmd/agentplane/serve_capabilities_test.go::F2.5e-AC2"
       - id: F2.5e-AC3
-        text: "New run shows the engine's max concurrency default from the capability report in the disabled stepper, '—' when the report is missing, failed or its engine.max_concurrency is absent or not two positive integers with default <= limit; Settings > Execution shows the same default and keeps the serve default when unknown (ADR-0064, read only)."
+        text: "New run shows the engine's max concurrency default from the capability report in the stepper, '—' when the report is missing, failed or its engine.max_concurrency is absent or not two positive integers with default <= limit; Settings > Execution shows the same default and keeps the serve default when unknown (ADR-0064; met read only by #292, the stepper is enabled by F2.5e-AC5)."
         status: met
         evidence:
           - "desktop/test/new-run.test.tsx::F2.5e-AC3"
@@ -2773,12 +2773,18 @@ features:
           - "desktop/test/preflight-workspace.test.ts::F2.5e-AC4"
           - "desktop/test/new-run-session.test.ts::F2.5e-AC4"
           - "desktop/test/api.test.ts::F2.5e-AC4"
+      - id: F2.5e-AC5
+        text: "The New run max concurrency stepper steps integers from 1 to the engine limit (buttons disabled while the bounds are unknown, at their bound and while a run is starting); POST /runs carries max_concurrency (forwarded by Electron main's key allow-list, which still refuses a path) only when it differs from the default; the engine's 422 max_concurrency_above_limit is recognised by its code, shown with the engine message, re-reads the report and drops a value the new limit no longer allows; the choice is not kept between screens; a run shows its recorded run_started.max_concurrency, 'not recorded' below event schema 19 and 'unknown' before run_started (desktop slice of ADR-0064, #209)."
+        status: met
+        evidence:
+          - "desktop/test/new-run-concurrency.test.tsx::F2.5e-AC5"
+          - "desktop/test/new-run.test.tsx::F2.5e-AC5"
     out_of_scope:
-      - "Per-run max concurrency (#209) in the desktop: enabling the New run stepper, the Electron allowlist key and \"not recorded\" for runs below event schema 19 (the desktop slice of ADR-0064; slices A and B landed in the engine; the read-only display is F2.5e-AC3); Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13)."
+      - "Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13); a global max concurrency across runs, raising it above serve --max-concurrency and keeping a chosen value between screens (ADR-0064 non-goals)."
     decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only; Options are shown disabled until the API accepts them. #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities, the desktop shows it read only (New run stepper, Settings > Execution); slice B landed: POST /runs takes an optional lower-only max_concurrency (400 non-integer or below 1, 422 max_concurrency_above_limit above serve --max-concurrency, checked before the grant lookup; internal/api/concurrency_test.go: TestStartPassesTheRequestedMaxConcurrency, TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting, TestStartChecksMaxConcurrencyBetweenTheGraphFieldsAndTheGrant) and run and serve record the effective value in run_started.max_concurrency at event schema 19 (internal/domain/events/concurrency_test.go, internal/runtime TestRunStartedRecordsTheEffectiveMaxConcurrency, cmd/agentplane/serve_concurrency_test.go, internal/store/testdata/schemas/v19.jsonl); enabling the stepper is the desktop slice. #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
+    note: "Presentation only, except the max_concurrency key of POST /runs in Electron main's allow-list (ADR-0064); the Agent workspace option is shown disabled until the API accepts it (#210). #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities (Settings > Execution shows it read only); slice B landed: POST /runs takes an optional lower-only max_concurrency (400 non-integer or below 1, 422 max_concurrency_above_limit above serve --max-concurrency, checked before the grant lookup; internal/api/concurrency_test.go: TestStartPassesTheRequestedMaxConcurrency, TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting, TestStartChecksMaxConcurrencyBetweenTheGraphFieldsAndTheGrant) and run and serve record the effective value in run_started.max_concurrency at event schema 19 (internal/domain/events/concurrency_test.go, internal/runtime TestRunStartedRecordsTheEffectiveMaxConcurrency, cmd/agentplane/serve_concurrency_test.go, internal/store/testdata/schemas/v19.jsonl); the desktop slice landed: the New run stepper chooses a value from 1 to the limit, POST /runs carries it when it differs from the default, the typed 422 re-reads the report, and the run overview shows the recorded value or 'not recorded' below schema 19 (desktop/test/new-run-concurrency.test.tsx). #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived

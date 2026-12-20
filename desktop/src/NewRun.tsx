@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { engineMaxConcurrency, type CapabilityResult } from './capabilities'
+import type { CapabilityResult } from './capabilities'
+import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, shownConcurrency } from './concurrency'
 import { useI18n } from './i18n/context'
 import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
@@ -27,7 +28,7 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
         <h1>{t('config.title')}</h1>
         <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={s.busy} pickError={s.pickError} onRecent={s.chooseRecent} onFile={s.chooseFile} />
         <InputsGroup chosen={!!s.graph} loading={s.validating} def={s.def} values={s.values} onChange={s.setValue} />
-        <OptionsGroup def={s.def} capabilities={s.capabilities} />
+        <OptionsGroup def={s.def} capabilities={s.capabilities} concurrency={s.concurrency} locked={s.busy} onStep={s.stepConcurrency} />
       </section>
       <Preflight s={s} />
     </div>
@@ -143,37 +144,17 @@ function InputsGroup({ chosen, loading, def, values, onChange }: { chosen: boole
   )
 }
 
-// The engine has no per-run setting for either option yet (issues linked from the F2.5e spec):
-// both are shown as they will be, disabled, with where the value comes from today.
-export function OptionsGroup({ def, capabilities }: { def: Definition | null; capabilities: CapabilityResult | 'loading' | null }) {
+// Max concurrency is set per run (ADR-0064): a stepper from 1 to the engine's limit, starting at
+// the engine default, disabled while the capability report gives no usable value (a dash).
+// The Agent workspace has no per-run setting (#210): it is shown as the graph file declares it.
+export function OptionsGroup({ def, capabilities, concurrency, locked, onStep }: { def: Definition | null; capabilities: CapabilityResult | 'loading' | null; concurrency: number | null; locked: boolean; onStep: (delta: 1 | -1) => void }) {
   const { t } = useI18n()
-  // The engine's value (ADR-0064), read only until the per-run request field exists; unknown stays a dash.
-  const concurrency = capabilities && capabilities !== 'loading' && capabilities.kind === 'ok' ? engineMaxConcurrency(capabilities.report) : null
   const { agents, isolated } = agentWorkspace(def)
   const worktree = agents > 0 && isolated === agents
   return (
     <Group title={t('newrun.options')} lede={t('newrun.options.lede')}>
       <div className="nr-sets">
-        <div className="nr-set">
-          <div className="nr-set-text">
-            <b id="nr-conc">{t('newrun.options.concurrency')}</b>
-            <span>{t('newrun.options.concurrencyDetail')}</span>
-          </div>
-          <div className="nr-step" role="group" aria-labelledby="nr-conc">
-            <button type="button" aria-label={t('newrun.options.decrease')} disabled>
-              −
-            </button>
-            <span className="mono">
-              <span aria-hidden={concurrency ? undefined : 'true'} data-testid="nr-conc-value">
-                {concurrency ? concurrency.default : '—'}
-              </span>
-              <span className="sr-only">{t('newrun.options.engineValue')}</span>
-            </span>
-            <button type="button" aria-label={t('newrun.options.increase')} disabled>
-              +
-            </button>
-          </div>
-        </div>
+        <ConcurrencyStepper capabilities={capabilities} concurrency={concurrency} locked={locked} onStep={onStep} />
         <div className="nr-set">
           <div className="nr-set-text">
             <b id="nr-ws">{t('newrun.options.workspace')}</b>
@@ -190,6 +171,35 @@ export function OptionsGroup({ def, capabilities }: { def: Definition | null; ca
         </div>
       </div>
     </Group>
+  )
+}
+
+function ConcurrencyStepper({ capabilities, concurrency, locked, onStep }: { capabilities: CapabilityResult | 'loading' | null; concurrency: number | null; locked: boolean; onStep: (delta: 1 | -1) => void }) {
+  const { t } = useI18n()
+  const bounds = concurrencyBounds(capabilities)
+  const shown = shownConcurrency(concurrency, bounds)
+  const detail = bounds ? t('newrun.options.concurrencyRange', { default: bounds.default, limit: bounds.limit }) : t('newrun.options.concurrencyDetail')
+  return (
+    <div className="nr-set">
+      <div className="nr-set-text">
+        <b id="nr-conc">{t('newrun.options.concurrency')}</b>
+        <span data-testid="nr-conc-detail">{detail}</span>
+      </div>
+      <div className="nr-step" role="group" aria-labelledby="nr-conc">
+        <button type="button" aria-label={t('newrun.options.decrease')} data-testid="nr-conc-down" disabled={shown === null || locked || shown <= 1} onClick={() => onStep(-1)}>
+          −
+        </button>
+        <span className="mono" aria-live="polite">
+          <span aria-hidden={shown === null ? 'true' : undefined} data-testid="nr-conc-value">
+            {shown ?? '—'}
+          </span>
+          <span className="sr-only">{t(shown !== null && shown !== bounds?.default ? 'newrun.options.runValue' : 'newrun.options.engineValue')}</span>
+        </span>
+        <button type="button" aria-label={t('newrun.options.increase')} data-testid="nr-conc-up" disabled={shown === null || locked || bounds === null || shown >= bounds.limit} onClick={() => onStep(1)}>
+          +
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -247,7 +257,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
           <CheckRow key={c.id} tone={c.tone} title={t(c.title, c.titleParams)} detail={checkDetail(t, c)} mono={!!c.detail && 'raw' in c.detail && c.detail.mono} testId={`check-${c.id}`} />
         ))}
         <RepositoryRows s={s} />
-        {s.startError && <CheckRow tone="bad" title={t('newrun.check.start.failed')} detail={s.startError.message} testId="start-error" />}
+        {s.startError && <CheckRow tone="bad" title={t(s.startError.code === CONCURRENCY_ABOVE_LIMIT ? 'newrun.check.start.concurrency' : 'newrun.check.start.failed')} detail={s.startError.message} testId="start-error" />}
         {s.startError?.diagnostics.map((d, i) => (
           <DiagnosticRow key={`start-${i}`} d={d} />
         ))}

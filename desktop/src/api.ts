@@ -58,11 +58,14 @@ export const listApprovals = (): Promise<PendingApproval[]> => getList<'approval
 export interface ApiFailure {
   message: string
   diagnostics: Diagnostic[]
+  /** The engine's stable error code (`error.code`) when it sent one; branch on this, never on `message`. */
+  code?: string
 }
 type ErrorBody = { error?: { code?: string; message?: string }; diagnostics?: Diagnostic[] }
 
 function failure(r: ApiResponse<ErrorBody>): ApiFailure {
-  return { message: r.body?.error?.message ?? `request failed (${r.status})`, diagnostics: r.body?.diagnostics ?? [] }
+  const code = r.body?.error?.code
+  return { message: r.body?.error?.message ?? `request failed (${r.status})`, diagnostics: r.body?.diagnostics ?? [], ...(typeof code === 'string' ? { code } : {}) }
 }
 
 /** Validates the granted file as it is on disk. */
@@ -72,9 +75,14 @@ export async function validateGraph(grant: string): Promise<ValidationResult | A
   return failure(r as ApiResponse<ErrorBody>)
 }
 
-/** Starts a run from the saved bytes of the granted file. */
-export async function startRun(grant: string, inputs: string[]): Promise<{ runId: string } | ApiFailure> {
-  const r = await bridge().request<{ run_id: string } & ErrorBody>('POST', '/runs', { graph_grant: grant, inputs })
+/**
+ * Starts a run from the saved bytes of the granted file. `maxConcurrency` is sent only when given
+ * (ADR-0064: absent means the engine default); the engine refuses a value above its limit with a
+ * 422 whose `code` is `max_concurrency_above_limit`.
+ */
+export async function startRun(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure> {
+  const body = { graph_grant: grant, inputs, ...(maxConcurrency === undefined ? {} : { max_concurrency: maxConcurrency }) }
+  const r = await bridge().request<{ run_id: string } & ErrorBody>('POST', '/runs', body)
   if (r.status === 202 && r.body && 'run_id' in r.body) return { runId: r.body.run_id }
   return failure(r as ApiResponse<ErrorBody>)
 }

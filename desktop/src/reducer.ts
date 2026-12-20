@@ -213,6 +213,10 @@ export interface RunView {
   failureKind?: string
   /** Event schema version of the newest event (event_schema_version). */
   schemaVersion?: number
+  /** Event schema version of run_started; undefined until it arrives. */
+  startedSchema?: number
+  /** run_started.max_concurrency as received (schema 19, ADR-0064); read it through `recordedConcurrency` in concurrency.ts. */
+  maxConcurrency?: number
   /** The engine's progress_omitted marker: part of the run's progress was not recorded. */
   progressOmitted?: ProgressOmitted
 }
@@ -308,6 +312,8 @@ function apply(state: RunView, event: ApEvent): RunView {
     case 'run_started':
       state.nodeCount = num(p.node_count)
       state.startedAt = event.timestamp
+      state.startedSchema = event.event_schema_version
+      if (typeof p.max_concurrency === 'number') state.maxConcurrency = p.max_concurrency
       break
     case 'run_finished':
       state.status = (str(p.status) as RunStatus) || 'failed'
