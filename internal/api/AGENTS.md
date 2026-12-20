@@ -26,7 +26,12 @@ document or event contract.
   state transitions. `StartFunc` and `ValidateDefinition` are composition
   seams. Keep execution decisions and concrete executor wiring out of this
   package. `POST /runs` accepts exactly one of `graph_path` and `graph_grant`;
-  a grant resolves to the saved file, not unsaved editor text.
+  a grant resolves to the saved file, not unsaved editor text. Its optional
+  `max_concurrency` (ADR-0064, `concurrency.go`) may only lower
+  `Server.MaxConcurrency` (the `serve --max-concurrency` value): 400 for a
+  non-integer or a value below 1, 422 `max_concurrency_above_limit` above it,
+  checked after the graph fields and before the grant lookup. The `StartFunc`
+  gets it in `StartRequest`; zero means the default.
 - Keep the listener on `127.0.0.1` with an ephemeral port, every route behind
   the bearer-token and exact `Host` checks, and responses without CORS headers.
   Keep request bodies bounded and reject unknown JSON fields. Do not log the
@@ -119,6 +124,8 @@ authentication mechanism.
 ## Choose regression tests
 
 - Auth, routes, lifecycle, store/SSE and decisions: `server_test.go`.
+- `POST /runs` `max_concurrency` contract and check order: `concurrency_test.go`;
+  served and CLI runs recording it: `cmd/agentplane/serve_concurrency_test.go`.
 - Run state the store derives (`interrupted_at_sequence`, `running` for a run
   live in another process, `unsupported` runs and their typed 422
   `unsupported_schema`): `runstate_test.go`. The hub overlay only ever upgrades
