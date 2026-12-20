@@ -53,9 +53,12 @@ func requireRunContextSchema(e Event, what string) error {
 	return nil
 }
 
-// validateRunStarted rejects provenance fields below schema 15 and bounds them.
-// repo_name is a base name, never a path.
+// validateRunStarted rejects provenance fields below schema 15 and bounds them,
+// and max_concurrency below schema 19. repo_name is a base name, never a path.
 func validateRunStarted(e Event, p RunStartedPayload) error {
+	if err := validateRunMaxConcurrency(e, p); err != nil {
+		return err
+	}
 	fields := []string{p.RepoName, p.RepoID, p.RepoBranch, p.RepoCommit, p.RuntimeVersion}
 	if strings.Join(fields, "") == "" {
 		return nil
