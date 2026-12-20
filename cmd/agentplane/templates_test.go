@@ -305,7 +305,7 @@ func TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic(t *testing.T) {
 	}
 }
 
-// workspaceFillOps is what desktop/src/templates.ts workspaceFill sends: one
+// workspaceFillOps is what desktop/src/templateFill.ts repositoryFill sends: one
 // set_config of config.workspace per placeholder.
 func workspaceFillOps(t *testing.T, entry templateEntry, value json.RawMessage) []edit.Op {
 	t.Helper()

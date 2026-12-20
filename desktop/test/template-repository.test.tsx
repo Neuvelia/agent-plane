@@ -257,7 +257,7 @@ describe('creating a draft with fill edits', () => {
     expect(g.doc!.draft).toBe(draftOf('mine.yaml'))
   })
 
-  it('keeps the F2.12 draft and reports the refusal when the fill edit fails', async () => {
+  it('[F2.13-AC6] keeps the F2.12 draft and reports the refusal when the fill edit fails', async () => {
     const { asked } = await create(repositoryFill(AGENT, ROOT), { status: 422, body: { code: 'invalid', message: 'refused' } })
     await act(async () => asked)
     await settle()

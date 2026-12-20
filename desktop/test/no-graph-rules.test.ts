@@ -52,6 +52,9 @@ describe('no graph rules in the renderer', () => {
     const fill = sources.find((s) => s.p.endsWith('templateFill.ts'))!
     expect(fill.text).toMatch(/from '\.\.\/\.\.\/\.agents\/templates\/index\.json'/)
     expect(fill.text).not.toMatch(/\.yaml|from ['"](yaml|js-yaml|@codemirror\/lang-yaml)['"]|YAML\.parse|JSON\.parse|\.type\s*[!=]==?|from ['"]\.\/templates['"]/)
+    // The one config key it may name is the Agent workspace of requirement 11.
+    const keys = [...fill.text.matchAll(/config\\?\.(\w+)|path: \['(\w+)'\]/g)].map((m) => m[1] ?? m[2])
+    expect(new Set(keys)).toEqual(new Set(['workspace']))
   })
 
   // F2.3: the bindings files read the engine's answers (list_connections, diagnostics, the batch itself).

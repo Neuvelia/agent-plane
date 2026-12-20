@@ -199,7 +199,7 @@ export function useGraphDocument(): GraphDocument {
       else setError({ kind: 'save', message: outcome.message })
       return false
     },
-    [refreshRecent, fillNew],
+    [refreshRecent],
   )
 
   const save = useCallback(async () => {
