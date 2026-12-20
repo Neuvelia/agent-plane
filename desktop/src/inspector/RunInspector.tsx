@@ -4,12 +4,9 @@ import { useConnectionReport } from '../connection'
 import { useRunStream } from '../hooks'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n/context'
-import { nodeView } from '../reducer'
-import { AttemptDetail, LiveAttempt, StepDetail } from './Detail'
+import { InspectorBody } from './Body'
 import { Check, Cross, Spinner } from './glyphs'
-import { clock, resolveSelection, retryNote, runAdapter, runDuration, steps, verdict, type Selection, type Verdict } from './model'
-import { RunOverview } from './Overview'
-import { Timeline } from './Timeline'
+import { clock, runAdapter, runDuration, steps, verdict, type Verdict } from './model'
 import './inspector.css'
 
 // Run inspector, revised (F2.5g, ADR-0072): the run told as a story. Verdict
@@ -84,15 +81,10 @@ function CopyId({ id }: { id: string }) {
 export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSettings }: RunInspectorProps) {
   const { t, locale } = useI18n()
   const { run, graph, yaml, following, notFound, unsupported, lost, reconnect } = useRunStream(runId)
-  const [chosen, setChosen] = useState<Selection | null>(null)
   const list = useMemo(() => steps(run, graph), [run, graph])
   useConnectionReport('run', lost !== null)
-  const selection = resolveSelection(chosen, list)
   const v = verdict(run, list, lost !== null)
   const active = run.status === 'running' && lost === null
-  const note = retryNote(list, graph)
-  const kindOf = (id: string) => graph?.nodes.find((n) => n.id === id)?.type
-  const openNode = (id: string) => setChosen({ kind: 'node', node: id })
 
   const bar = (
     <header className="ri-bar">
@@ -138,9 +130,6 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSe
       </section>
     )
 
-  const sel = selection
-  const step = sel && sel.kind !== 'overview' ? list.find((s) => s.id === sel.node) : undefined
-  const attempt = sel?.kind === 'attempt' && step ? nodeView(run, step.id).attempts.find((a) => a.id === sel.attempt) : undefined
   const duration = clock(runDuration(run))
   const adapter = runAdapter(run)
 
@@ -192,17 +181,7 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSe
           </div>
         </div>
       </section>
-      <div className="ri-body">
-        <Timeline list={list} selection={selection} onSelect={setChosen} note={note} runActive={active} />
-        <section className="ri-det" aria-label={t('ri.detail')}>
-          <div className="ri-swap" key={sel ? (sel.kind === 'overview' ? 'overview' : sel.kind === 'attempt' ? sel.attempt : sel.node) : 'none'}>
-            {!sel && <p className="ri-p">{t('ri.noSteps')}</p>}
-            {sel?.kind === 'overview' && <RunOverview run={run} graph={graph} yaml={yaml} lost={lost !== null} focus={null} onOpenNode={openNode} />}
-            {step && attempt && (attempt.outcome === undefined && run.status === 'running' ? <LiveAttempt run={run} step={step} attempt={attempt} kind={kindOf(step.id)} /> : <AttemptDetail run={run} step={step} attempt={attempt} kind={kindOf(step.id)} graph={graph} onOpenSettings={onOpenSettings} />)}
-            {step && !attempt && <StepDetail run={run} step={step} graph={graph} lost={lost !== null} onOpenNode={openNode} onOpenSettings={onOpenSettings} />}
-          </div>
-        </section>
-      </div>
+      <InspectorBody run={run} graph={graph} yaml={yaml} lost={lost !== null} onOpenSettings={onOpenSettings} />
     </section>
   )
 }

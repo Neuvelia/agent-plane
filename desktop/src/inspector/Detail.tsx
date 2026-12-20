@@ -288,7 +288,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
               </Section>
             )}
             {node.check && (
-              <Section title={t('ri.check.said', { check: node.check.checkId })}>
+              <Section title={t('ri.check.said', { check: node.check.checkId })} testId="ri-check-sec">
                 <CheckCard check={node.check} />
               </Section>
             )}
