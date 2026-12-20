@@ -13,6 +13,7 @@ it does not execute graphs or define event payloads.
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
+| Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
 | Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
 | Served-run persistence and client-visible failure handling | `cmd/agentplane/serve.go`, `internal/api/server.go` |
 | Event schema, retention and sequence assignment | `internal/events/AGENTS.md`, `internal/events/emitter.go` |
@@ -101,6 +102,7 @@ the root policy.
   the run lock as seen by another process: `cmd/agentplane/crash_test.go`.
 - Served-run persistence, corrupt lists and storage failure delivery:
   `cmd/agentplane/serve_test.go`, `internal/api/server_test.go`.
+- Artifact listing states and lookup by id: `artifact_list_test.go`.
 - Artifact layout, caps, dedupe, read states, symlink refusal and prune with
   artifacts: `artifact_test.go`; a Windows junction in place of `artifacts/`:
   `artifact_windows_test.go`.
