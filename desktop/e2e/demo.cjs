@@ -118,6 +118,97 @@ async function startDemo(app, page) {
   await page.waitForSelector('[data-testid="ri-timeline"]')
 }
 
+// The fake Claude Code CLI of the cancel step: the probe answers of cmd/agentplane's fakeClaudeHelp,
+// then a TERM-ignoring tree whose grandchild publishes its PID atomically.
+const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare'
+const stubbornClaude = (pidFile) => `#!/bin/sh
+case "$*" in
+ *--version*) echo '2.1.332 (Claude Code)'; exit;;
+ *--help*) echo '${fakeClaudeHelp}'; exit;;
+esac
+trap '' TERM
+/bin/sh -c 'trap "" TERM; echo $$ >"$1.tmp" && /bin/mv "$1.tmp" "$1"; while :; do /bin/sleep 1; done' grandchild ${q(pidFile)} &
+wait
+`
+// Alive only when kill(pid, 0) succeeds and ps shows a state other than zombie: an orphan the
+// container's init has not reaped yet is dead (internal/testenv ProcessAlive, #274).
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+  } catch (err) {
+    if (err.code !== 'EPERM') return false
+  }
+  const ps = require('node:child_process').spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' })
+  const state = ps.stdout.trim()
+  return state !== '' && !state.startsWith('Z')
+}
+async function until(what, check, timeout = 20000) {
+  for (const end = Date.now() + timeout; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (check()) return
+  throw new Error(`timed out waiting for ${what}`)
+}
+
+// Configure the fake CLI in Settings, register a repository, start an Agent graph through the
+// New run summary, then Stop run… in the run inspector (F2.14 requirement 14, ADR-0079).
+async function cancelAgentRun(app, page, graphDir) {
+  const run = require('node:child_process').execFileSync
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(work, 'repo-')))
+  run('git', ['init', '-q'], { cwd: repo })
+  run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: repo })
+  const pidFile = path.join(work, 'agent-grandchild.pid')
+  const fake = path.join(work, 'claude')
+  fs.writeFileSync(fake, stubbornClaude(pidFile), { mode: 0o700 })
+  await stubOpenDialog(app, fake)
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await page.waitForSelector('[data-testid="agent-claude"][data-status="available"]', { timeout: 20000 })
+  await stubOpenDialog(app, repo)
+  await page.click('[data-testid="settings-nav-repositories"]')
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForSelector('[data-testid="repository-status"][data-status="ready"]', { timeout: 20000 })
+  const agentGraph = path.join(graphDir, 'agent-cancel.yaml')
+  fs.writeFileSync(agentGraph, `schema_version: 0\nid: agent-cancel\ninputs: {}\nnodes:\n  work:\n    type: agent\n    config:\n      adapter: claude\n      workspace: ${q(repo)}\n      task: wait until cancelled\n    outputs:\n      summary: {type: string}\nedges: []\noutputs:\n  summary: {from: work.outputs.summary}\n`)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  // Ready with warnings: the shared-workspace and Codex notes do not block an Agent graph.
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await until('the agent grandchild', () => fs.existsSync(pidFile))
+  const grandchild = Number(fs.readFileSync(pidFile, 'utf8').trim())
+  assert.equal(alive(grandchild), true)
+  // Stop run… asks first; the request is pending until the engine's events end the run.
+  await page.click('[data-testid="run-stop"]')
+  await page.click('[data-testid="run-stop-confirm"]')
+  await page.waitForSelector('[data-testid="run-cancel"][data-state="pending"]')
+  assert.equal(await runStatus(page), 'running', 'a 202 is a request, not a cancelled run')
+  await shot(page, '6b-cancel-pending')
+  await waitRunStatus(page, 'cancelled', 30000)
+  assert.equal(await page.textContent('[data-testid="ri-why-code"]'), 'user_cancel')
+  assert.equal(await status(page, 'work'), 'cancelled')
+  assert.equal(await page.locator('[data-testid="run-cancel"]').count(), 0)
+  assert.equal(alive(grandchild), false, 'the TERM-ignoring grandchild survived the cancel')
+  await shot(page, '6c-cancelled')
+  // The stored log: one cancel_requested{run, user_cancel, api}, before process_terminated and the run's end.
+  const runId = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'agent-cancel').run_id
+  const stored = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const cancels = stored.filter((e) => e.type === 'cancel_requested')
+  assert.deepEqual(cancels.map((e) => e.payload), [{ scope: 'run', reason: 'user_cancel', source: 'api' }])
+  const at = (type) => stored.findIndex((e) => e.type === type)
+  assert.ok(at('cancel_requested') < at('process_terminated') && at('process_terminated') < at('run_finished'))
+  assert.deepEqual([stored[at('run_finished')].payload.status, stored[at('run_finished')].payload.reason], ['cancelled', 'user_cancel'])
+  // A repeat is a 409 with the recorded outcome; a body never leaves main.
+  const again = await page.evaluate((id) => window.agentplane.request('POST', `/runs/${id}/cancel`), runId)
+  assert.deepEqual([again.status, again.body.error.code, again.body.run.status, again.body.run.reason], [409, 'run_finished', 'cancelled', 'user_cancel'])
+  const withBody = await page.evaluate((id) => window.agentplane.request('POST', `/runs/${id}/cancel`, {}), runId)
+  assert.deepEqual([withBody.status, withBody.body.error.message], [400, 'body not allowed'])
+}
+
 ;(async () => {
   let { app, page } = await launch()
   try {
@@ -999,9 +1090,9 @@ async function startDemo(app, page) {
     await shot(page, '1-waiting-for-human')
 
     // roadmap: F2.5g-AC4
-    // F2.5g: the verdict names the waiting step; Stop is drawn but not available yet.
+    // F2.5g: the verdict names the waiting step; Stop is offered on a running run (ADR-0079).
     assert.match(await page.textContent('[data-testid="run-status"]'), /Waiting for you: approve/)
-    assert.equal(await page.getAttribute('[data-testid="run-stop"]', 'aria-disabled'), 'true')
+    assert.equal(await page.getAttribute('[data-testid="run-stop"]', 'aria-disabled'), null)
 
     // 2. Only the failing node was retried; its red check has reason + evidence.
     // roadmap: F2.5g-AC2
@@ -1324,6 +1415,12 @@ async function startDemo(app, page) {
     }
     const afterRefusals = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
     assert.equal(afterRefusals.length, listed.length, 'a refused path starts no run')
+
+    // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step)
+    // ADR-0079: an Agent run cancelled from the run inspector. The fake Claude Code CLI answers the
+    // capability probes, then ignores SIGTERM and starts a grandchild that ignores it too, so the
+    // engine has to force the tree after the grace. No provider, no network.
+    if (!win) await cancelAgentRun(app, page, graphDir)
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.
