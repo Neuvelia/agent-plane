@@ -13,7 +13,7 @@ import type { GraphDocument } from './useGraphDocument'
 import { LoadingState } from '../states'
 import { useValuesPicker } from '../useRunValues'
 import { TemplatePicker } from './TemplatePicker'
-import { MOD } from './Menu'
+import { chord } from './Menu'
 
 // The graph editor v2: one header row, a full-bleed canvas, the inspector on the
 // right, and problems in a status bar that opens a drawer. The document, its
@@ -142,7 +142,7 @@ function Start({ g, onNew }: { g: GraphDocument; onNew: () => void }) {
         <div className="row">
           <button type="button" className="btn pr" onClick={g.open} disabled={g.busy === 'opening'} data-testid="editor-open">
             <Glyph name="folder" />
-            {g.busy === 'opening' ? t('editor.opening') : t('editor.open')} <kbd>{MOD}O</kbd>
+            {g.busy === 'opening' ? t('editor.opening') : t('editor.open')} <kbd>{chord('O')}</kbd>
           </button>
           <button type="button" className="btn" onClick={onNew} data-testid="editor-new">
             <Glyph name="plus" />
