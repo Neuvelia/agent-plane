@@ -40,6 +40,48 @@ function demoGraph() {
 }
 const graph = demoGraph()
 
+// Bounded waits (F2.5f, #379). Playwright's own waits time out after 30 s, but Electron main-process
+// calls (clipboard, app.close) have no timeout and a hang there stalls CI with no clue where.
+const callTimeout = 30000
+const watchdogMs = 15 * 60 * 1000
+let lastStep = 'start'
+const markStep = (step) => { lastStep = step }
+async function bounded(promise, what, ms = callTimeout) {
+  let timer
+  const expired = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`e2e step "${what}" timed out after ${ms} ms (last step reached: ${lastStep})`)), ms) })
+  try { return await Promise.race([promise, expired]) } finally { clearTimeout(timer) }
+}
+const readClipboard = (app, what) => bounded(app.evaluate(({ clipboard }) => clipboard.readText()), `read the clipboard (${what})`)
+// The pids of a process and everything below it, from one process table snapshot.
+function descendants(rootPid) {
+  const run = require('node:child_process').execFileSync
+  const rows = run('ps', ['-e', '-o', 'pid=,ppid='], { encoding: 'utf8' }).split('\n').map((l) => l.trim().split(/\s+/).map(Number)).filter((f) => f.length === 2 && f.every(Number.isInteger))
+  const found = [rootPid]
+  for (let i = 0; i < found.length; i++) for (const [pid, ppid] of rows) if (ppid === found[i] && !found.includes(pid)) found.push(pid)
+  return found
+}
+function killTree(pid) {
+  if (win) { try { require('node:child_process').execFileSync('taskkill', ['/PID', String(pid), '/T', '/F']) } catch {} return }
+  for (const p of descendants(pid).reverse()) { try { process.kill(p, 'SIGKILL') } catch {} }
+}
+// Closes the app; when it does not exit in time, kills its process tree so later steps and CI cleanup cannot hang.
+async function closeApp(app, what) {
+  const pid = app.process().pid
+  try {
+    await bounded(app.close(), `close the app (${what})`)
+  } catch (err) {
+    killTree(pid)
+    throw err
+  }
+}
+function startWatchdog() {
+  const timer = setTimeout(() => {
+    console.error(`desktop e2e: watchdog expired after ${watchdogMs} ms; last step reached: ${lastStep}`)
+    process.exit(1)
+  }, watchdogMs)
+  timer.unref()
+}
+
 async function launch() {
   const app = await _electron.launch({
     executablePath: require('electron'),
@@ -94,7 +136,7 @@ async function settledBox(page, selector) {
   )
   return handle.boundingBox()
 }
-const shot = async (page, name) => shots && (fs.mkdirSync(shots, { recursive: true }), page.screenshot({ path: path.join(shots, name + '.png') }))
+const shot = async (page, name) => markStep(name) || shots && (fs.mkdirSync(shots, { recursive: true }), page.screenshot({ path: path.join(shots, name + '.png') }))
 // F2.5g: node status is read from the run inspector's timeline ("What happened").
 const status = (page, id) => page.locator(`[data-testid="ri-step-${id}"]`).getAttribute('data-status')
 const waitStatus = (page, id, want) =>
@@ -697,7 +739,7 @@ async function repositoryList(app, page, graphDir) {
   const copied = async (button, result) => {
     await page.click(button)
     await page.waitForFunction((sel) => /copied/i.test(document.querySelector(sel)?.textContent ?? ''), result)
-    const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+    const text = await readClipboard(app, 'copied ' + button)
     assert.ok(text.length > 0 && !text.includes(marker) && !text.includes(base), text)
   }
   await page.click('[data-testid="nav-settings"]')
@@ -728,6 +770,7 @@ async function repositoryList(app, page, graphDir) {
 }
 
 ;(async () => {
+  startWatchdog()
   let { app, page } = await launch()
   try {
     // The renderer has no direct access to the sidecar, filesystem or process.
@@ -1602,6 +1645,7 @@ async function repositoryList(app, page, graphDir) {
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
     await page.click('[data-testid="nav-runs"]')
 
+    markStep('scenario 1')
     // 1. Run: two branches in parallel, one red -> retry, then a human gate.
     await startDemo(app, page)
     await waitStatus(page, 'approve', 'waiting_human')
@@ -1617,6 +1661,7 @@ async function repositoryList(app, page, graphDir) {
     assert.match(await page.textContent('[data-testid="run-status"]'), /Waiting for you: approve/)
     assert.equal(await page.getAttribute('[data-testid="run-stop"]', 'aria-disabled'), null)
 
+    markStep('scenario 2')
     // 2. Only the failing node was retried; its red check has reason + evidence.
     // roadmap: F2.5g-AC2
     await openAttempt(page, 'flaky', 2)
@@ -1700,6 +1745,7 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(await page.locator('[data-testid="inbox-recent"] .s-b').count() >= 1, true)
     assert.equal(await page.isVisible('[data-testid="inbox-detail"][data-kind="approval"] >> [data-testid="inbox-approve"]'), true)
 
+    markStep('scenario 3')
     // 3. The graph stops at the human gate until Approve is clicked (here, in the Inbox).
     await page.fill('[data-testid="inbox-decide"] input', 'ship it')
     await page.click('[data-testid="inbox-approve"]')
@@ -1774,6 +1820,7 @@ async function repositoryList(app, page, graphDir) {
     await app.close()
 
     // roadmap: F2.9-AC1, F2.5-AC2
+    markStep('scenario 4')
     // 4. History survives an application restart and the map is rebuilt from events.
     ;({ app, page } = await launch())
     // After Skip, a relaunch opens the Inbox, not the welcome screen.
@@ -1809,6 +1856,7 @@ async function repositoryList(app, page, graphDir) {
     await shot(page, '5-after-restart')
 
     // roadmap: F2.10-AC2
+    markStep('scenario 5')
     // 5. Reject: the run fails, the dependent node is skipped.
     await startDemo(app, page)
     await waitStatus(page, 'approve', 'waiting_human')
@@ -1850,11 +1898,11 @@ async function repositoryList(app, page, graphDir) {
     // Copy is an explicit click, writes exactly the displayed text and is announced.
     await page.click('[data-testid="edge-value-copy"]')
     await page.waitForFunction(() => /Copied/.test(document.querySelector('[data-testid="edge-value-copy-status"]')?.textContent ?? ''))
-    assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), '{"ready":true}\n')
+    assert.equal(await readClipboard(app, 'raw edge value'), '{"ready":true}\n')
     await page.click('[data-testid="edge-value-formatted"]')
     await page.click('[data-testid="edge-value-copy"]')
     await page.waitForFunction(() => /Copied/.test(document.querySelector('[data-testid="edge-value-copy-status"]')?.textContent ?? ''))
-    assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), formatted)
+    assert.equal(await readClipboard(app, 'formatted edge value'), formatted)
     await shot(page, '11-edge-values')
     // The canvas path: clicking an edge selects it and opens the same inspector.
     await page.locator('.react-flow__edge').first().dispatchEvent('click')
@@ -1885,7 +1933,7 @@ async function repositoryList(app, page, graphDir) {
     await inGraphMenu('editor-close')
     await page.click('[data-testid="nav-inbox"]')
     // Restart: the same values come back from the run store.
-    await app.close()
+    await closeApp(app, 'edge values restart')
     ;({ app, page } = await launch())
     await page.waitForSelector('[data-testid="inbox"]')
     await openForValues(valuesGraph)
@@ -1990,6 +2038,7 @@ async function repositoryList(app, page, graphDir) {
     if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
 
+    markStep('scenario 6')
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.
     await startDemo(app, page)
