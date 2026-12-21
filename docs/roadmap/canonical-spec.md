@@ -83,7 +83,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **19**, ADR-0064), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **20**, ADR-0078), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -172,6 +172,22 @@ is the `serve --max-concurrency` default; a non-integer or a value below 1 is
 after `graph_path`/`graph_grant` and before the grant lookup, so a refusal
 creates no run. A reader rejects the field below schema 19 and a value below 1;
 a log written before 19 decodes without it ("not recorded").
+
+Schema 20 (ADR-0078 decision 3, F3.9d T3) adds the optional
+`approval_requested.blast_radius`: `{level: "L1"|"L2"|"L3", reasons: [{code,
+node_id, path?}], omitted_reasons?}`. The engine computes it when the Human node
+builds the request, over every transitive upstream node not already behind an
+earlier Human node, from recorded facts only (node type, declared scope,
+isolation, Shell `secret_env` and Agent `environment_refs` names, observed
+`changed_files` and the `changed_files_scope` check); a missing fact is at least
+L2. `code` is from a closed list of eleven, at most 8 reasons are kept and the
+rest counted in `omitted_reasons`; `path` appears only on `scope_violation`,
+workspace-relative, redacted and at most 1024 bytes. `run.ApprovalRequest` and
+`GET /approvals` (`api.PendingApproval`) carry the same object, so a decision
+provider and the Inbox receive it. The level is advisory: it never approves,
+skips a Human node or changes a Check Result. A reader rejects the field below
+schema 20 and an unknown level or code; a log written before 20 decodes without
+it ("not computed").
 
 ## 4. Graph format (ADR-0033)
 

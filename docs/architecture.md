@@ -380,6 +380,12 @@ instead of failing on an unknown field.
   effective per-run bound on concurrently running nodes: the `run` or `serve`
   `--max-concurrency` flag, or a lower value from `POST /runs`. Readers reject
   it below 19; it is at least 1 when present.
+- **`approval_requested.blast_radius` (F3.9d T3, schema 20, ADR-0078).** The
+  advisory level (L1-L3) and up to 8 reasons the engine computed for the
+  approval request from recorded facts of the nodes the Human node covers
+  (`internal/domain/blastradius`, called from `internal/runtime/human.go`).
+  `run.ApprovalRequest` and `GET /approvals` carry it. Readers reject it below
+  20; a request without it was not computed.
 
 ## Selected values (schema 16)
 
