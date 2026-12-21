@@ -370,9 +370,8 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   scan()
 
   // roadmap: F2.14-AC1, F2.14-AC6
-  // An app restart (no run is active): the Agents row shows its Detect status read again from
+  // An app restart (no run is active, the same environment): the Agents row shows its Detect status read again from
   // GET /capabilities, and the run reads from the store exactly as it was shown before.
-  delete env.ANTHROPIC_API_KEY
   await app.close()
   ;({ app, page } = await launch())
   await page.waitForSelector('[data-testid="inbox"]')
@@ -384,6 +383,41 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   await page.waitForFunction(() => /2\.1\.400/.test(document.querySelector('[data-testid="agent-claude"] .st-agent-head')?.textContent ?? ''), null, { timeout: 20000 })
   await keepDom()
   assert.deepEqual(await shown(), before, 'the run reads the same after the app restart')
+  scan()
+  // roadmap: F2.14-AC6
+  // Owner decision 2026-12-21 (N2 = A): an app quit while an Agent run is active ends it either
+  // cancelled with reason interrupt (serve finished within main's bound) or with no run_finished,
+  // which reads interrupted. After the restart the store and the inspector show one of the two.
+  fs.rmSync(release)
+  fs.rmSync(seenKey)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await until('the second agent process', () => fs.existsSync(seenKey))
+  const quitRun = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run' && r.run_id !== runId[0]).map((r) => r.run_id)
+  assert.equal(quitRun.length, 1)
+  delete env.ANTHROPIC_API_KEY
+  await app.close()
+  // A fake the quit left behind (main killed serve before its bounded shutdown) ends here.
+  fs.writeFileSync(release, '')
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const quitEvents = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, quitRun[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const quitEnd = quitEvents.filter((e) => e.type === 'run_finished').map((e) => [e.payload.status, e.payload.reason])
+  assert.ok(quitEnd.length === 0 || (quitEnd.length === 1 && quitEnd[0][0] === 'cancelled' && quitEnd[0][1] === 'interrupt'), `the quit run ended ${JSON.stringify(quitEnd)}`)
+  const quitStatus = quitEnd.length === 0 ? 'interrupted' : 'cancelled'
+  assert.equal((await request('GET', '/runs')).body.runs.find((r) => r.run_id === quitRun[0]).status, quitStatus)
+  await page.click('[data-testid="nav-runs"]')
+  await page.locator('[data-testid="run-row"]', { hasText: quitRun[0].slice(0, 8) }).locator('[data-testid="run-open"]').click()
+  await waitRunStatus(page, quitStatus)
+  if (quitStatus === 'cancelled') assert.equal(await page.textContent('[data-testid="ri-why-code"]'), 'interrupt')
+  await keepDom()
   scan()
   // Restore the cancel step's program for the steps after this one.
   await page.click('[data-testid="nav-settings"]')
