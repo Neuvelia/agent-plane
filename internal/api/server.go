@@ -95,6 +95,10 @@ type StartRequest struct {
 	// MaxConcurrency is the per-run bound the request chose, already checked to
 	// be between 1 and Server.MaxConcurrency. Zero means the engine default.
 	MaxConcurrency int
+	// Cancel is the run's cancel handle for POST /runs/{id}/cancel (ADR-0079).
+	// The StartFunc passes it as runtime.Options.CancelHandle; a run started
+	// without it answers that route with 409 run_not_active.
+	Cancel *runtime.CancelHandle
 }
 
 // StartFunc runs one graph to completion, calling persist for every retained
@@ -220,6 +224,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /runs/{id}/events", s.streamEvents)
 	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
+	mux.HandleFunc("POST /runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
 	mux.HandleFunc("POST /graphs/grants", s.grants)
@@ -384,6 +389,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	// The hub sink runs after StartFunc's own store write, so anything a client
 	// can see is already durable.
 	slot := s.Hub.NewSlot(nil)
+	slot.cancel = runtime.NewCancelHandle()
 	failed := make(chan error, 1)
 	s.mu.Lock()
 	if s.draining {
@@ -403,7 +409,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer s.active.Done()
 		defer release()
-		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency}, slot.Sink, s.Hub)
+		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel}, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged

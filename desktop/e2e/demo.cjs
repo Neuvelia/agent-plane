@@ -1126,7 +1126,7 @@ async function startDemo(app, page) {
     await page.keyboard.press('Space')
     await page.waitForSelector('[data-testid="values-saved"]')
     assert.equal(await page.isChecked('[data-testid="values-record"]'), true)
-    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [] })
+    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [], diffs: false, shellLogs: false })
     assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'NOT_SAVED_YET', 'a toggle must not discard a typed draft')
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'values-record', 'focus stays on the switch')
     await page.fill('[data-testid="values-redact-env"]', 'not a name!')

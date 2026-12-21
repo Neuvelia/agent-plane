@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/runtime"
 )
 
 // Errors returned by Submit; the HTTP layer maps them to status codes.
@@ -48,6 +49,9 @@ type LiveRun struct {
 	done    bool
 	err     string // set when the run could not be persisted; the run is stopped
 	changed chan struct{}
+	// cancel stops the run with the cause user_cancel (ADR-0079); nil when the
+	// StartFunc offers no cancel.
+	cancel *runtime.CancelHandle
 }
 
 // Finished reports whether the run reached run_finished or failed to persist.
@@ -128,6 +132,7 @@ type Slot struct {
 	hub     *Hub
 	next    func(events.Event) error
 	live    *LiveRun
+	cancel  *runtime.CancelHandle
 	Started chan struct{}
 	once    sync.Once
 	runID   string
@@ -149,7 +154,7 @@ func (s *Slot) Sink(e events.Event) error {
 	}
 	s.once.Do(func() {
 		s.runID = string(e.RunID)
-		s.live = &LiveRun{id: s.runID, changed: make(chan struct{})}
+		s.live = &LiveRun{id: s.runID, changed: make(chan struct{}), cancel: s.cancel}
 		s.hub.mu.Lock()
 		s.hub.runs[s.runID] = s.live
 		s.hub.mu.Unlock()

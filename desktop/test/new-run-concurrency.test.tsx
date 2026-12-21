@@ -13,7 +13,8 @@ import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
 import { concurrencyBounds, keptConcurrency, recordedConcurrency, requestedConcurrency, shownConcurrency, steppedConcurrency } from '../src/concurrency'
 import { I18nProvider } from '../src/i18n/context'
 import { NewRun } from '../src/NewRun'
-import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
+import type { NewRunPorts } from '../src/newRunPorts'
+import { NewRunSession } from '../src/newRunSession'
 import { RunIdentity } from '../src/overview'
 import { reduceAll } from '../src/reducer'
 import type { ApEvent } from '../src/types'
@@ -281,6 +282,7 @@ describe('[F2.5e-AC5] the session keeps the chosen value while a run is being st
         return new Promise((r) => (answer = r))
       },
       capabilities: async () => ok({ default: 4, limit: 4 }),
+      agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [] }),
     }
     const s = new NewRunSession(ports)
     s.start()

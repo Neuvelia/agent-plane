@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { startRun, validateGraph } from './api'
 import { getCapabilities } from './capabilities'
 import { editDocument, openDocument, recentGraphs, saveDocument } from './editor/api'
-import { NewRunSession, type NewRunPorts } from './newRunSession'
+import type { NewRunPorts } from './newRunPorts'
+import { NewRunSession } from './newRunSession'
 import type { ChosenGraph } from './types'
 
 // F2.5e: binds a NewRunSession to the component's lifetime and to the bridge.
@@ -23,6 +24,8 @@ const bridgePorts = (): NewRunPorts => ({
   save: saveDocument,
   start: startRun,
   capabilities: getCapabilities,
+  // async: a bridge without the call (an older main) is a failed read, not a throw.
+  agentSettings: async () => window.agentplane.agentSettings(),
 })
 
 /** The window's focus events, as attachSession uses them. */
@@ -65,6 +68,8 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
     pickRepository: (node: string, root: string) => session.pickRepository(node, root),
     cancelPending: () => session.cancelPending(),
     savePending: () => void session.savePending(),
+    review: () => session.review(),
+    back: () => session.back(),
     run: () => void session.run(onStarted),
   }
 }

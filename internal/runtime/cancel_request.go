@@ -17,11 +17,26 @@ func (m *runMachine) causeReason() run.CancelReason {
 	return reason
 }
 
-// cancelledNodeReason explains a cancelled node: the run cause, or a failed
-// sibling when the run context is still live.
+// runCancelReason is the reason of the cancelled run: the reason of the
+// run-scoped cancel_requested when one was sent, else the context cause. They
+// differ only when another cause cancelled the context while a user cancel's
+// fact was being persisted; the recorded fact came first and wins (F3.4
+// precedence rule 3), so the terminal facts agree with it. The caller must not
+// hold cancelMu.
+func (m *runMachine) runCancelReason() run.CancelReason {
+	m.cancelMu.Lock()
+	defer m.cancelMu.Unlock()
+	if m.cancelSent {
+		return m.cancelReason
+	}
+	return m.causeReason()
+}
+
+// cancelledNodeReason explains a cancelled node: the run's cancel reason, or a
+// failed sibling when the run context is still live.
 func (m *runMachine) cancelledNodeReason() run.CancelReason {
 	if m.ctx != nil && m.ctx.Err() != nil {
-		return m.causeReason()
+		return m.runCancelReason()
 	}
 	return run.CancelSiblingFailed
 }
@@ -35,11 +50,17 @@ func (m *runMachine) requestRunCancel() {
 	if m.cancelSent || m.runEnded {
 		return
 	}
-	reason := m.causeReason()
-	if reason == "" {
-		return
+	if reason := m.causeReason(); reason != "" {
+		m.emitRunCancel(reason)
 	}
-	m.cancelSent = true
+}
+
+// emitRunCancel appends the run-scoped cancel_requested for reason and marks it
+// sent. The caller holds cancelMu and has checked that none was sent and the
+// run has not ended. The fact is marked sent even when persisting it failed, so
+// the run never holds two.
+func (m *runMachine) emitRunCancel(reason run.CancelReason) {
+	m.cancelSent, m.cancelReason = true, reason
 	source := events.CancelSourceSignal
 	switch reason {
 	case run.CancelRunTimeout, run.CancelNodeTimeout:

@@ -231,3 +231,13 @@ export function prunePending(def: Definition | null, pending: Readonly<Record<st
 
 /** The one question behind both "Run is disabled" and the pending block: does any pick still change the document? */
 export const hasPending = (def: Definition | null, pending: Readonly<Record<string, string>>): boolean => pendingChanges(agentRepoRows(def, []), pending).length > 0
+
+/**
+ * F2.14 requirement 9: the Agent nodes whose `workspace` is empty or not a listed root, in node
+ * order. Each one blocks Start on New run. Until the list has been read once (`null`) no node
+ * can be matched, so every Agent node is returned. The engine checks every start again (9a).
+ */
+export const unlistedAgentNodes = (def: Definition | null, repos: readonly RepositoryEntry[] | null): string[] =>
+  agentRepoRows(def, repos ?? [])
+    .filter((r) => r.listed === null)
+    .map((r) => r.node)
