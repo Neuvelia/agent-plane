@@ -158,11 +158,11 @@ func TestRunsShowWithoutArtifactsAddsNothing(t *testing.T) {
 	}
 }
 
-// startBuiltServe starts the built binary's `serve` on dir and returns its base
-// URL and token. Closing its stdin stops it at cleanup.
-func startBuiltServe(t *testing.T, dir string) (string, string) {
+// startBuiltServe starts binary's `serve` on dir and returns its base URL and
+// token. Closing its stdin stops it at cleanup.
+func startBuiltServe(t *testing.T, binary, dir string) (string, string) {
 	t.Helper()
-	cmd := exec.Command(builtCLI(t), "serve", "--store-dir", dir)
+	cmd := exec.Command(binary, "serve", "--store-dir", dir)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func startBuiltServe(t *testing.T, dir string) (string, string) {
 func TestFreshBuiltServeReturnsAStoredArtifact(t *testing.T) {
 	dir := t.TempDir()
 	id, _ := seedArtifactStore(t, dir)
-	base, token := startBuiltServe(t, dir)
+	base, token := startBuiltServe(t, builtCLI(t), dir)
 	req, _ := http.NewRequest("GET", base+"/runs/"+artifactRunID+"/artifacts/"+id, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := http.DefaultClient.Do(req)

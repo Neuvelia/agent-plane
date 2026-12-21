@@ -136,6 +136,17 @@ describe('full Shell log in the run inspector', () => {
     expect(q('[data-testid="run-status"]')).not.toBeNull()
   })
 
+  it('[F3.5-AC2] renders a log that could not be written as missing, with the rest of the run and no alert', async () => {
+    const failed = artifact({ artifact_id: undefined, sha256: undefined, size_bytes: 0, truncated: true, omitted_bytes: 5, failure: 'write_failed', state: 'missing' })
+    await openStoredRun({ artifacts: [failed] })
+    expect(q('[data-testid="full-log-state"]')!.dataset.state).toBe('missing')
+    expect(q('[data-testid="full-log-notice"]')!.textContent).toBe('The log could not be written while the run ran.')
+    expect(q('[data-testid="full-log-open"]')).toBeNull()
+    expect(q('[data-testid="node-log"]')!.textContent).toBe('#142 Range parser drops an open upper bound')
+    expect(q('[data-testid="run-status"]')!.textContent).toBe('Stopped: implement failed its tests 3 of 3 times')
+    expect(q('[role="alert"]')).toBeNull()
+  })
+
   it('says no full log was kept when the run has none', async () => {
     await openStoredRun({})
     expect(q('[data-testid="full-log-none"]')!.textContent).toMatch(/Keep full Shell logs/)
