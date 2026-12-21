@@ -3,6 +3,7 @@ package events
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -103,7 +104,10 @@ func (r BlastRadiusReason) validate() error {
 	if !blastRadiusCodes[r.Code] {
 		return fmt.Errorf("unknown blast radius reason code %q", r.Code)
 	}
-	if !validText(r.NodeID, 256) {
+	// A graph node ID has no length bound (graph identifier rule), so only
+	// presence and UTF-8 are checked: a bound here would make a valid graph's
+	// approval_requested invalid at emission.
+	if strings.TrimSpace(r.NodeID) == "" || !utf8.ValidString(r.NodeID) {
 		return errors.New("blast radius reason requires a node ID")
 	}
 	if r.Path == "" {

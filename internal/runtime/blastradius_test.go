@@ -118,3 +118,26 @@ func TestBlastNodeReadsNamesNeverValues(t *testing.T) {
 		t.Fatal("a test_command Gate runs a command; other Gate kinds are read-only")
 	}
 }
+
+// A graph node ID has no length bound, so a reason must accept any ID the
+// graph accepts: a long producer ID behind a Human node must not make the
+// recorded approval_requested invalid (appendEvent would panic).
+func TestBlastRadiusAcceptsAnyGraphNodeID(t *testing.T) {
+	long := "build" + strings.Repeat("x", 300)
+	d := definition(map[string]graph.NodeDefinition{
+		long:      {Type: "shell", Outputs: map[string]graph.PortDefinition{"text": {Type: graph.ValueTypeString, Required: true}}},
+		"approve": {Type: "human", Config: map[string]any{"prompt": "ship it?"}, Inputs: map[string]graph.PortDefinition{"text": {Type: graph.ValueTypeString, Required: true}}, Outputs: map[string]graph.PortDefinition{"decision": {Type: graph.ValueTypeString, Required: true}}},
+	}, graph.EdgeDefinition{From: graph.NodeOutputReference(long + ".outputs.text"), To: "approve.inputs.text"})
+	approve := providerFunc(func(context.Context, run.ApprovalRequest) (run.Decision, error) {
+		return run.Decision{Approve: true}, nil
+	})
+	result, err := Run(context.Background(), d, nil, shellOutputs(), Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, Decisions: approve})
+	if err != nil || result.State != run.RunSucceeded {
+		t.Fatalf("run = %+v, err = %v", result, err)
+	}
+	requested, _ := humanEvents(result)
+	recorded := requested[0].Payload.(events.ApprovalRequestedPayload).BlastRadius
+	if recorded == nil || len(recorded.Reasons) != 1 || recorded.Reasons[0].NodeID != long {
+		t.Fatalf("recorded blast_radius = %+v", recorded)
+	}
+}
