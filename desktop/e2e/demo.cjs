@@ -720,7 +720,12 @@ async function cancelAgentRun(app, page, graphDir) {
       ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'],
     )
     // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
-    assert.match(await page.textContent('[data-testid="picker-entry-agent-scoped-approval"]'), /Needs Codex: Not configured\./)
+    // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
+    const codexNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    await page
+      .waitForFunction((sel) => /Needs Codex: Not configured\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
+      .catch(() => undefined)
+    assert.match(await page.textContent(codexNotice), /Needs Codex: Not configured\./)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
