@@ -55,6 +55,15 @@ describe('[F2.5i-AC1] execution.json format, validation and atomic write', () =>
     expect(calls).toEqual(['write true 600', 'rename true'])
   })
 
+  it('replaces a leftover temporary file with a new one of mode 0600', () => {
+    const tmp = `${file}.${process.pid}.tmp`
+    writeFileSync(tmp, 'left over', { mode: 0o644 })
+    expect(store(8).save(4)).toEqual({ ok: true })
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, maxConcurrency: 4 })
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600)
+    expect(readdirSync(dir)).toEqual(['execution.json'])
+  })
+
   it('a failed write keeps the old file and answers save_failed', () => {
     writeFileSync(file, JSON.stringify({ version: 1, maxConcurrency: 5 }))
     const before = snapshot()

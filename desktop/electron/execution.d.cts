@@ -34,7 +34,7 @@ export type ExecutionApply =
 /** The file-system calls the store makes; node:fs by default. */
 export interface ExecutionFs {
   readFileSync(file: string, encoding: 'utf8'): string
-  writeFileSync(file: string, data: string, options: { mode: number }): void
+  writeFileSync(file: string, data: string, options: { mode: number; flag: 'wx' }): void
   renameSync(from: string, to: string): void
   mkdirSync(dir: string, options: { recursive: true }): unknown
   rmSync(file: string, options: { force: true }): void

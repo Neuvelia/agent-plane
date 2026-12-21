@@ -1448,6 +1448,18 @@ async function cancelAgentRun(app, page, graphDir) {
     await waitRunStatus(page, 'succeeded', 20000)
     await page.click('[data-testid="ri-overview"]')
     await page.waitForFunction(() => document.querySelector('[data-testid="run-concurrency"]')?.textContent === '1')
+    // Restore the serve default (2) for the steps below; there is no reset action, so 2 is saved
+    // (spec non-goal: "saving 2 has the same effect"). A one-core runner cannot go above 1 and keeps it.
+    const { cores } = await page.evaluate(() => window.agentplane.executionSettings())
+    if (cores >= 2) {
+      await page.click('[data-testid="nav-settings"]')
+      await page.click('[data-testid="settings-nav-execution"]')
+      await page.click('[data-testid="settings-concurrency-up"]:not([disabled])')
+      // Settings may still show the first save's notice: wait until this save is answered (not busy).
+      await page.waitForFunction(() => document.querySelector('[data-testid="settings-concurrency-value"]')?.textContent === '2' && !!document.querySelector('[data-testid="concurrency-restarted"]') && document.querySelector('[data-testid="settings-concurrency-down"]')?.disabled === false, null, { timeout: 20000 })
+      assert.deepEqual(JSON.parse(fs.readFileSync(executionFile, 'utf8')), { version: 1, maxConcurrency: 2 })
+      assert.deepEqual(await page.evaluate(() => window.agentplane.executionSettings()), { saved: 2, file: 'ok', cores, used: 2, clamped: false, pending: false })
+    }
 
     // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step), F2.14-AC10
     // ADR-0079: an Agent run cancelled from the run inspector. The fake Claude Code CLI answers the

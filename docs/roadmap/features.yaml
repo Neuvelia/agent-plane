@@ -2979,7 +2979,7 @@ features:
     status: done
     owner_package: ui
     spec: docs/features/F2.5i-settings-default-max-concurrency.md
-    depends_on: ["F2.5e", "F2.5f", "F2.14"]
+    depends_on: ["F2.5e", "F2.5f"]
     acceptance:
       - id: F2.5i-AC1
         text: "Electron main keeps the value in userData/execution.json as {version: 1, maxConcurrency: N}, written only after validation, mode 0600, through a temporary file and a rename (a failed write keeps the old file); a missing file is no value, and unreadable data, bad JSON, another version or an absent, non-integer or below-1 maxConcurrency is no value with the file left untouched."
@@ -3044,7 +3044,7 @@ features:
     decisions: ["ADR-0064", "ADR-0060"]
     divergences: []
     tasks: [360]
-    note: "#360: D1 = A ticked 2026-12-20; D2 revised by the owner in chat on 2026-12-20 (the ticked D2 = A named an engine hard limit that does not exist): the desktop bounds the Settings value to 1..logical CPU cores, the engine is unchanged, and the configured value becomes serve --max-concurrency, that is the default and the limit, so New run stays lower-only. Owner answers in chat on 2026-12-21: a saved value above the core count is clamped for the session with a visible warning and the file kept (AC7); a one-core computer with no saved value keeps the serve default 2 (AC8). Enables the max concurrency row F2.5f draws as Soon."
+    note: "#360: D1 = A ticked 2026-12-20; D2 revised by the owner in chat on 2026-12-20 (the ticked D2 = A named an engine hard limit that does not exist): the desktop bounds the Settings value to 1..logical CPU cores, the engine is unchanged, and the configured value becomes serve --max-concurrency, that is the default and the limit, so New run stays lower-only. Owner answers in chat on 2026-12-21: a saved value above the core count is clamped for the session with a visible warning and the file kept (AC7); a one-core computer with no saved value keeps the serve default 2 (AC8). Enables the max concurrency row F2.5f draws as Soon. Uses only the F2.14 restart gate already on main (createRestartGate, ap:restartEngine, ADR-0060 decision 6), not F2.14's open criteria, so F2.14 is not a depends_on (spec Clarifications 2026-12-21)."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived

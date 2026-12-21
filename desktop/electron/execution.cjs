@@ -60,12 +60,17 @@ function concurrencyFlag(saved, bound) {
   return { args: [FLAG, String(used)], used, clamped: saved.value > bound }
 }
 
-/** Writes `{"version":1,"maxConcurrency":N}` with mode 0600 through a temporary file and a rename. */
+/**
+ * Writes `{"version":1,"maxConcurrency":N}` with mode 0600 through a temporary
+ * file and a rename. A leftover temporary file is removed first and the new one
+ * is created exclusively (`wx`), so its mode is always 0600 (as agents.cjs does).
+ */
 function writeSaved(fs, file, value) {
   const tmp = `${file}.${process.pid}.tmp`
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(tmp, JSON.stringify({ version: VERSION, maxConcurrency: value }), { mode: 0o600 })
+    fs.rmSync(tmp, { force: true })
+    fs.writeFileSync(tmp, JSON.stringify({ version: VERSION, maxConcurrency: value }), { mode: 0o600, flag: 'wx' })
     fs.renameSync(tmp, file)
     return true
   } catch {
