@@ -31,9 +31,12 @@ type ApprovalContext struct {
 	Truncated bool   `json:"truncated,omitempty"`
 }
 
+// ApprovalRequestedPayload is what the Human node asked. BlastRadius exists
+// from SchemaBlastRadius (F3.9d, ADR-0078); nil means not computed.
 type ApprovalRequestedPayload struct {
-	Prompt  string            `json:"prompt"`
-	Context []ApprovalContext `json:"context"`
+	Prompt      string            `json:"prompt"`
+	Context     []ApprovalContext `json:"context"`
+	BlastRadius *BlastRadius      `json:"blast_radius,omitempty"`
 }
 
 type ApprovalDecidedPayload struct {
@@ -58,6 +61,9 @@ func (p ApprovalRequestedPayload) Validate() error {
 		if c.Name == "" || len(c.Value) > MaxApprovalContextValue {
 			return errors.New("invalid approval context item")
 		}
+	}
+	if p.BlastRadius != nil {
+		return p.BlastRadius.Validate()
 	}
 	return nil
 }

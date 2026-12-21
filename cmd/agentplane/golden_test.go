@@ -100,6 +100,11 @@ func compareGolden(t *testing.T, name string, got []byte) {
 	}
 }
 
+// The golden graphs have no Human node, so a change that adds a fact only to
+// approval_requested (F3.9d T3, schema 20) leaves them identical apart from
+// event_schema_version.
+//
+// roadmap: F3.9d-AC6
 func TestGoldenRunJSON(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
