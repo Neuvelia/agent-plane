@@ -2,6 +2,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme } = require('electron')
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
@@ -13,6 +14,7 @@ const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { createAgentSettings } = require('./agentSettings.cjs')
 const { activeRuns, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
+const { applyMaxConcurrency, createExecutionSettings } = require('./execution.cjs')
 const { resolveSidecar } = require('./sidecar.cjs')
 
 // The sidecar is the Go engine. The renderer is only a client of its API.
@@ -35,6 +37,9 @@ const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'ag
   env: process.env,
   pickBinary: () => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, { title: 'Choose the agent CLI', properties: ['openFile'] }),
 })
+// Default max concurrency (F2.5i, ADR-0064 amendment): execution.json holds the
+// value; it is bounded by this computer's logical cores and read at each start.
+const executionSettings = createExecutionSettings(path.join(app.getPath('userData'), 'execution.json'), { os })
 
 // One sidecar process for a plan: its flags and explicit environment. Rejects
 // with `exitCode` when serve exits before its announcement line.
@@ -85,10 +90,12 @@ async function launch() {
   agentSettings.setCatalogue(catalogue)
   const recording = recordingSettings.load()
   const config = agentSettings.config()
-  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude })
+  const concurrency = executionSettings.startFlag()
+  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude, concurrency: concurrency.args })
   const { plan, invalid } = await startWithFallback(planFor, startSidecar)
   session = plan.recording
   agentSettings.started(invalid, config)
+  executionSettings.started(concurrency)
 }
 
 // Closing stdin makes serve cancel its runs and exit; the forced kill is the bounded fallback.
@@ -245,6 +252,10 @@ ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await 
 ipcMain.handle('ap:clearAgentBinary', (_e, id) => applyAgentChange(agentSettings.clearBinary(id)))
 ipcMain.handle('ap:setAgentModel', (_e, id, model) => applyAgentChange(agentSettings.setModel(id, model)))
 ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agentSettings.setExtraNames(id, names)))
+// Settings, Execution (F2.5i): a number crosses the bridge, main validates it
+// against the core bound and applies it through the same restart gate.
+ipcMain.handle('ap:executionSettings', () => executionSettings.view())
+ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(executionSettings, restartGate, value))
 ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
