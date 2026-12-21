@@ -261,7 +261,9 @@ func getRunArtifacts(t *testing.T, ts *httptest.Server) []listedArtifact {
 }
 
 // GET /runs/{id} lists every artifact_recorded record with its state; a write
-// failure has no file and lists as missing.
+// failure has no file and lists as missing (F3.5 criterion 17, listing part).
+//
+// roadmap: F3.5-AC2
 func TestGetRunListsArtifactsWithTheirState(t *testing.T) {
 	s, ts := newServer(t, nil)
 	failed := events.ArtifactRecordedPayload{Type: events.ArtifactLog, MediaType: "text/plain; charset=utf-8", Stream: events.Stderr, Truncated: true, OmittedBytes: 7, Failure: events.ArtifactFailureWriteFailed}
