@@ -126,3 +126,10 @@ Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).
 F3.9d: [ADR-0078 - Blast radius levels v0](0078-blast-radius-levels-v0.md) (accepted 2026-12-18; builds on ADR-0071).
+
+Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the owner 2026-12-21 in PR #208, none implemented):
+[ADR-0066 - Tool-less model adapter and tier ladder in the correction loop](0066-tool-less-model-adapter-and-tier-ladder.md) (F1.6b, #203),
+[ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),
+[ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205),
+[ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
+[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207).
