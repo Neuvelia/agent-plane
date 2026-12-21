@@ -19,6 +19,8 @@ export interface PlanInput {
   env: Record<string, string | undefined>
   recording: RecordingPreference
   exclude: Set<string>
+  /** The `--max-concurrency N` pair of F2.5i, or none. */
+  concurrency?: string[]
 }
 
 export type RestartResult = { ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }
