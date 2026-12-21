@@ -38,7 +38,8 @@ function sidecarEnv(env, providerNames, agentNames) {
 
 /**
  * The arguments after `serve --store-dir DIR` and the environment for one start.
- * input: { catalogue (null when `adapters --json` failed), config, env, recording, exclude (Set of ids) }.
+ * input: { catalogue (null when `adapters --json` failed), config, env, recording, exclude (Set of ids),
+ * concurrency (optional `--max-concurrency N` pair, F2.5i) }.
  * Without a table no adapter is configured, and the known catalogue names
  * (KNOWN_PROVIDER_ENV) are removed exactly as the table's would be.
  * Recording's --redact-env names are checked against the sidecar's own
@@ -54,7 +55,7 @@ function sidecarPlan(input) {
   const already = redactedBy(recording.args)
   const redact = agentNames.filter((name) => isSet(env, name) && !already.includes(name))
   return {
-    args: [...recording.args, ...rows.flatMap((r) => r.args), ...redact.flatMap((name) => ['--redact-env', name])],
+    args: [...recording.args, ...(input.concurrency ?? []), ...rows.flatMap((r) => r.args), ...redact.flatMap((name) => ['--redact-env', name])],
     env,
     recording: { recording: recording.recording, diffs: recording.diffs, shellLogs: recording.shellLogs, missing: recording.missing },
     configured: rows.map(({ id, source, hasOption }) => ({ id, source, hasOption })),
@@ -141,7 +142,7 @@ function createRestartGate(deps) {
   }
   /** Sends one run start through send(), or answers 409 `engine_restarting` while a restart is pending. */
   async function startRun(send) {
-    if (busy) return { status: 409, body: { error: { code: 'engine_restarting', message: 'the engine is restarting to apply the agent settings; start the run again when it is back' } } }
+    if (busy) return { status: 409, body: { error: { code: 'engine_restarting', message: 'the engine is restarting to apply settings; start the run again when it is back' } } }
     starting++
     try {
       return await send()
