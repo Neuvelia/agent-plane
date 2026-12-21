@@ -3919,7 +3919,7 @@ features:
     decisions: ["ADR-0060", "ADR-0062", "ADR-0079"]
     divergences: []
     tasks: [283, 188, 333, 334, 370]
-    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. Wszystkie kryteria spełnione (#370); status in_progress, bo zostają: ręczne sprawdzenie remediów środowiska na macOS (spec, Required tests; docs/validation/F2.14-desktop-agents.md jeszcze nie istnieje) i usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future
