@@ -10,6 +10,7 @@ import { RecordingGroup, useRecording } from './recording'
 import { RepositoriesGroup } from './repositories'
 import { useAgentSettings } from './useAgentSettings'
 import { useEngineReport } from './useEngineReport'
+import { useExecutionSettings } from './useExecutionSettings'
 
 export { parseNames } from './recording'
 
@@ -61,6 +62,15 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
   // Agent settings live above the panes so a change in flight survives switching panes;
   // an engine restart reads the capability report again (F2.14 requirement 4).
   const agents = useAgentSettings(engine.reload)
+  // Default max concurrency (F2.5i): a restart it caused reads the report and main's agent view again.
+  const { reload: reloadEngine } = engine
+  const { reload: reloadAgentView } = agents
+  const execution = useExecutionSettings(
+    useCallback(() => {
+      reloadEngine()
+      reloadAgentView()
+    }, [reloadEngine, reloadAgentView]),
+  )
   const spyLock = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const nav = useRef<HTMLElement>(null)
@@ -116,6 +126,12 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
     wasLost.current = lost
   }, [lost, reload, reloadAgents])
 
+  // A restart from another pane (Agents) may have applied a pending value: read main's view again.
+  const { reload: reloadExecution } = execution
+  useEffect(() => {
+    if (pane === 'main') reloadExecution()
+  }, [pane, reloadExecution])
+
   useScrollSpy(pane === 'main', spyLock, setActive)
   const markY = useMarker(nav, active, locale)
   const endRing = useCallback(() => setRing(null), [])
@@ -147,7 +163,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
             <GeneralGroup {...groupProps('general')} />
             <RepositoriesGroup {...groupProps('repositories')} lost={lost} />
             <RecordingGroup recording={recording} {...groupProps('recording')} />
-            <ExecutionGroup view={engine.view} {...groupProps('execution')} />
+            <ExecutionGroup view={engine.view} execution={execution} {...groupProps('execution')} />
             <EngineGroup view={engine.view} lost={lost} {...groupProps('engine')} />
           </div>
         )}

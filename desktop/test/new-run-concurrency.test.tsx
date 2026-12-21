@@ -297,3 +297,34 @@ describe('[F2.5e-AC5] the session keeps the chosen value while a run is being st
     expect(sent).toEqual([3])
   })
 })
+
+// F2.5i: the Settings value becomes `serve --max-concurrency N`, so the report says {default: N, limit: N}
+// after the restart and New run, which reads the report each time it opens, follows it, lower-only.
+describe('[F2.5i-AC5] New run follows the configured default and stays lower-only', () => {
+  it('opened after a restart with N = 3 starts at 3, steps only from 1 to 3 and sends no value at 3', async () => {
+    const bridge = makeBridge([ok({ default: 2, limit: 2 }), ok({ default: 3, limit: 3 })], accepted)
+    await mount(bridge)
+    expect(value()).toBe('2')
+    // The engine restarted with --max-concurrency 3; New run is opened anew and reads the report again.
+    act(() => root.unmount())
+    root = createRoot(host)
+    await mount(bridge)
+    expect(bridge.reads()).toBe(2)
+    expect(value()).toBe('3')
+    expect((q('nr-conc-up') as HTMLButtonElement).disabled).toBe(true)
+    for (let i = 0; i < 4; i++) await click('nr-conc-down')
+    expect(value()).toBe('1')
+    for (let i = 0; i < 4; i++) if (!(q('nr-conc-up') as HTMLButtonElement).disabled) await click('nr-conc-up')
+    expect(value()).toBe('3')
+    await click('run')
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [] }])
+  })
+
+  it('a lowered value is sent for that run only', async () => {
+    const bridge = makeBridge([ok({ default: 3, limit: 3 })], accepted)
+    await mount(bridge)
+    await click('nr-conc-down')
+    await click('run')
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [], max_concurrency: 2 }])
+  })
+})

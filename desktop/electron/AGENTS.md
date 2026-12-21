@@ -16,6 +16,7 @@ spec before changing an IPC or API boundary.
 | Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
 | "Record run values", "Record file diffs" and "Keep full Shell logs" preferences and `serve` flags (ADR-0023, ADR-0071, ADR-0074) | `recording.cjs` |
+| "Default max concurrency" (F2.5i): `execution.json`, the logical-core bound, the `--max-concurrency` argument and the save through the restart gate | `execution.cjs` |
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
 | `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11; deprecated fallback under F2.14) | `capabilities.cjs` |
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
@@ -127,6 +128,20 @@ spec before changing an IPC or API boundary.
   its announcement, main starts it again without one adapter at a time (rows
   with an option first), then without any, and marks the dropped rows
   `invalid`; it does not read `serve`'s stderr.
+- "Default max concurrency" (F2.5i, ADR-0064 amendment of 2026-12-20) is
+  `execution.json` in user data: `{"version":1,"maxConcurrency":N}`, N an
+  integer of at least 1, mode 0600, temp file and rename, written only by
+  `ap:setMaxConcurrency` after main checks an integer from 1 to the core bound
+  (`os.availableParallelism()`, `os.cpus().length` only when that is absent;
+  unknown when not a positive integer: nothing is saved or passed). A missing or
+  invalid file passes no flag (serve's default 2, also on a one-core computer);
+  a saved value above the bound passes the bound and is reported `clamped`,
+  and the file is never rewritten on load. The value is read at each sidecar
+  start and a save applies through the same restart gate as an Agents change
+  (`restarted`, `pending` with the gate's reason, or `failed`); `pending` is
+  derived from the file against the value the running sidecar was started
+  with. Only a number crosses the bridge; the core count comes back in the
+  `ap:executionSettings` view.
 - Keep the sidecar's stdin connected for shutdown, cancel streams before
   quit, and retain the bounded forced-kill fallback. Sidecar/API failures
   must remain visible as connection or request errors rather than a guessed
@@ -151,6 +166,7 @@ requirements, when describing implemented behavior.
   `desktop/test/capabilities-flags.test.ts`.
 - `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
+- `execution.json`, the core bound, the `--max-concurrency` argument and the save through the gate: `desktop/test/execution-settings.test.ts`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.
 - API auth, SSE and grant checks: `internal/api/server_test.go`,
   `internal/api/docs_test.go`.

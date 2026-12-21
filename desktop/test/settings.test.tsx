@@ -11,6 +11,7 @@ import { AboutPane, diagnosticsText } from '../src/settings/about'
 import { translate } from '../src/i18n'
 import { AgentsPane, agentRows } from '../src/settings/agents'
 import { EngineGroup, ExecutionGroup } from '../src/settings/groups'
+import type { ExecutionSettingsState } from '../src/settings/useExecutionSettings'
 import { diffsSessionKey, draftAfterToggle, namesDirty, noticeOf, sessionKey, shellLogsSessionKey } from '../src/settings/recording'
 
 const linux = recorded as CapabilityReport
@@ -56,6 +57,10 @@ describe('rows without a backing contract', () => {
       expect(row, id).toContain('Soon')
       expect(row, id).toMatch(/disabled=""/)
     }
+    // F2.5i: Default max concurrency has a backing contract (main's execution.json), so it is not Soon;
+    // before main's view has answered its stepper waits, disabled, on the serve default.
+    const concurrency = rows.find((r) => r.includes('data-testid="settings-concurrency-row"')) ?? ''
+    expect(concurrency).not.toContain('Soon')
     expect(out).toMatch(/data-testid="settings-concurrency"[\s\S]*?<button[^>]*disabled=""[\s\S]*?>2<[\s\S]*?<button[^>]*disabled=""/)
     expect(out).toMatch(/data-testid="settings-retry">3 attempts</)
   })
@@ -263,10 +268,14 @@ describe('Settings screen-reader announcements (#239)', () => {
 })
 
 describe('Execution shows the engine max concurrency [#209] [F2.5e-AC3]', () => {
-  const stepperValue = (view: CapabilityView) => />(\d+)<\/span>/.exec(/data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} ring={null} onRingEnd={noop} />))?.[0] ?? '')?.[1]
+  // F2.5i: the row is enabled; with no saved value it shows the engine's reported default.
+  const execution: ExecutionSettingsState = { settings: { saved: null, file: 'none', cores: 8, used: null, clamped: false, pending: false }, loadFailed: false, busy: false, outcome: null, step: noop, restartEngine: noop, reload: noop }
+  const markup = (view: CapabilityView) => /data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} execution={execution} ring={null} onRingEnd={noop} />))?.[0] ?? ''
+  const stepperValue = (view: CapabilityView) => />(\d+)<\/span>/.exec(markup(view))?.[1]
   const loaded = (m: unknown): CapabilityView => ({ state: 'loaded', refreshing: false, report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
-  it('uses the engine default when the report has it', () => {
+  it('uses the engine default when the report has it, in an enabled stepper', () => {
     expect(stepperValue(loaded({ default: 5, limit: 8 }))).toBe('5')
+    expect(markup(loaded({ default: 5, limit: 8 }))).not.toContain('disabled')
   })
   it('falls back to the serve default when unknown or invalid', () => {
     for (const v of [{ state: 'loading' }, { state: 'disconnected' }, { state: 'failed', status: 500 }, loaded(undefined), loaded({ default: 0, limit: 8 }), loaded({ default: '5', limit: 8 })] as CapabilityView[]) expect(stepperValue(v)).toBe('2')
