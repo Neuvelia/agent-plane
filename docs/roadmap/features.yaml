@@ -2979,50 +2979,67 @@ features:
     parent: F2.5
     phase: 2
     priority: P1
-    status: not_started
+    status: done
     owner_package: ui
     spec: docs/features/F2.5i-settings-default-max-concurrency.md
     depends_on: ["F2.5e", "F2.5f", "F2.14"]
     acceptance:
       - id: F2.5i-AC1
         text: "Electron main keeps the value in userData/execution.json as {version: 1, maxConcurrency: N}, written only after validation, mode 0600, through a temporary file and a rename (a failed write keeps the old file); a missing file is no value, and unreadable data, bad JSON, another version or an absent, non-integer or below-1 maxConcurrency is no value with the file left untouched."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/execution-settings.test.ts::F2.5i-AC1"
         issue: 360
       - id: F2.5i-AC2
         text: "The bound is os.availableParallelism() (os.cpus().length only when that function is absent; unknown when not a positive integer); serve gets no --max-concurrency for no value, an invalid file or an unknown bound, and --max-concurrency N with clamped false for N <= bound (N above the bound is F2.5i-AC7)."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/execution-settings.test.ts::F2.5i-AC2"
         issue: 360
       - id: F2.5i-AC3
         text: "Saving refuses a non-integer, 0, a value above the bound or a non-number in main and writes nothing; a valid save goes through the F2.14 restart gate and answers restarted, pending (runs active, unknown, busy, a start in flight) or failed, never cancelling a run; pending is derived from the saved value against the value the sidecar was started with and is reported the same after a renderer reload."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/execution-settings.test.ts::F2.5i-AC3"
+          - "desktop/test/settings-execution.test.tsx::F2.5i-AC3"
         issue: 360
       - id: F2.5i-AC4
         text: "Settings > Execution shows an enabled Default max concurrency stepper (no Soon) with the saved value or the reported engine default, stepping from 1 to the core bound with buttons disabled at their bound, while busy and while the bound is unknown; restarted, pending (with Restart engine), failed, clamped, invalid-file, bound-unknown and refused-save notices render in EN and PL, with stories that pass the story smoke."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/settings-execution.test.tsx::F2.5i-AC4"
+          - "desktop/test/settings.test.tsx::F2.5e-AC3"
+          - "desktop/src/settings/settings.stories.tsx"
+          - "desktop/scripts/stories-smoke.cjs"
         issue: 360
       - id: F2.5i-AC5
         text: "After a restart with N the renderer reads GET /capabilities again; with engine.max_concurrency {default: N, limit: N} the New run stepper starts at N, steps only from 1 to N and sends no max_concurrency at N (lower-only, F2.5e-AC5 unchanged)."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/settings-execution.test.tsx::F2.5i-AC5"
+          - "desktop/test/new-run-concurrency.test.tsx::F2.5i-AC5"
         issue: 360
       - id: F2.5i-AC6
         text: "The real-Electron e2e saves 1 in Settings with no run active, sees the engine restart, starts a run from New run with the stepper at 1 and sees the run overview show the recorded run_started.max_concurrency 1."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/e2e/demo.cjs"
         issue: 360
       - id: F2.5i-AC7
         text: "Owner decision 2026-12-21: with execution.json holding maxConcurrency 8 and a bound of 4, the sidecar start passes exactly --max-concurrency 4, executionSettings reports saved 8, used 4, clamped true, the file's bytes and mode are identical before and after the start, and Settings renders the clamped warning naming 8 and 4 in EN and PL (with a bound of 8 or more: --max-concurrency 8, clamped false, no warning)."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/execution-settings.test.ts::F2.5i-AC7"
+          - "desktop/test/settings-execution.test.tsx::F2.5i-AC7"
+          - "desktop/src/settings/settings.stories.tsx"
         issue: 360
       - id: F2.5i-AC8
         text: "Owner decision 2026-12-21: with no execution.json and a bound of 1, the sidecar start passes no --max-concurrency (serve default 2), executionSettings reports saved null, file none, cores 1, used null, clamped false, no file is created, and Settings shows 2 with only the minus button enabled and no clamped warning."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/execution-settings.test.ts::F2.5i-AC8"
+          - "desktop/test/settings-execution.test.tsx::F2.5i-AC8"
+          - "desktop/src/settings/settings.stories.tsx"
         issue: 360
     out_of_scope:
       - "Any engine, HTTP API, capability report, event or run-store change; a hard engine limit separate from serve --max-concurrency (ADR-0064 amendment 2026-12-20)."
