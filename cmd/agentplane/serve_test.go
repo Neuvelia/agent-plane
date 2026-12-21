@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -24,6 +25,9 @@ type servedAPI struct {
 	closeStdin  func()
 	exit        chan int
 	dir         string
+	// stderr is everything serve wrote to its standard error; read it only
+	// after serve has exited (after a receive from exit).
+	stderr *bytes.Buffer
 }
 
 // startServe runs `serve --store-dir DIR` plus extra flags. An extra
@@ -42,13 +46,14 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 	serveStdin = stdinR
 	t.Cleanup(func() { serveStdin = old })
 	exit := make(chan int, 1)
+	stderr := &bytes.Buffer{}
 	exited := make(chan struct{}) // closed once serve has returned, whoever reads exit
 	hubc := make(chan *api.Hub, 1)
 	oldHook := onServe
 	onServe = func(srv *api.Server) { hubc <- srv.Hub }
 	t.Cleanup(func() { onServe = oldHook })
 	go func() {
-		exit <- runCommand(context.Background(), append([]string{"serve", "--store-dir", dir}, extra...), stdoutW, io.Discard)
+		exit <- runCommand(context.Background(), append([]string{"serve", "--store-dir", dir}, extra...), stdoutW, stderr)
 		close(exited)
 		stdoutW.Close()
 	}()
@@ -64,7 +69,7 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 		t.Fatalf("announce %q: %v", line, err)
 	}
 	closed := false
-	s := &servedAPI{hub: <-hubc, base: "http://127.0.0.1:" + itoa(info.Port), token: info.Token, exit: exit, dir: dir, closeStdin: func() {
+	s := &servedAPI{hub: <-hubc, base: "http://127.0.0.1:" + itoa(info.Port), token: info.Token, exit: exit, dir: dir, stderr: stderr, closeStdin: func() {
 		if !closed {
 			closed = true
 			stdinW.Close()

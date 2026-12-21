@@ -209,6 +209,235 @@ async function cancelAgentRun(app, page, graphDir) {
   assert.deepEqual([withBody.status, withBody.body.error.message], [400, 'body not allowed'])
 }
 
+// F2.14 (#370): a cooperative fake Claude Code CLI from Settings to a restart. It answers the probes
+// like fakeClaudeHelp, then prints the stream-json records of cmd/agentplane's claudeFixture and
+// edits actual.txt, so the node succeeds. It holds the result until the test releases it, so its
+// progress can be seen while it runs. No provider, no network.
+async function agentRunToSuccess(app, page, graphDir) {
+  const run = require('node:child_process').execFileSync
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(work, 'repo-')))
+  run('git', ['init', '-q'], { cwd: repo })
+  run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: repo })
+  const release = path.join(work, 'agent-release')
+  const seenKey = path.join(work, 'agent-seen-key')
+  const pids = path.join(work, 'agent-pids')
+  const fake = path.join(work, 'claude-e2e')
+  fs.writeFileSync(fake, `#!/bin/sh
+case "$*" in
+ *--version*) echo '2.1.400 (Claude Code)'; exit;;
+ *--help*) echo '${fakeClaudeHelp}'; exit;;
+esac
+cat >/dev/null
+printf '%s %s' "$PPID" "$$" >${q(pids)}
+printf '%s' "$ANTHROPIC_API_KEY" >${q(seenKey)}.tmp && /bin/mv ${q(seenKey)}.tmp ${q(seenKey)}
+printf '%s\\n' '{"type":"system","subtype":"init"}'
+while [ ! -e ${q(release)} ]; do /bin/sleep 0.1; done
+printf edited >actual.txt
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structured_output":{"summary":"done","artifacts":[]}}'
+`, { mode: 0o700 })
+  const agentsFile = path.join(work, 'user', 'agents.json')
+  const savedClaude = () => JSON.parse(fs.readFileSync(agentsFile, 'utf8')).adapters.claude
+  const claudeRow = '[data-testid="agent-claude"]'
+  const rowFollows = (file, status) =>
+    page.waitForFunction(([f, s]) => document.querySelector('[data-testid="agent-file-claude"]')?.textContent === f && document.querySelector('[data-testid="agent-claude"]')?.getAttribute('data-status') === s, [file, status], { timeout: 20000 })
+  // roadmap: F2.14-AC4
+  // The marker is only in the app's environment, under a catalogue name of the configured adapter:
+  // main keeps it, passes it as --redact-env, and the graph's Agent node names it in environment_refs.
+  const marker = `ap-e2e-marker-${process.pid}-${Date.now()}`
+  const priorKey = env.ANTHROPIC_API_KEY
+  env.ANTHROPIC_API_KEY = marker
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const read = []
+  const request = async (method, route) => {
+    const answer = await page.evaluate(([m, r]) => window.agentplane.request(m, r), [method, route])
+    read.push(JSON.stringify(answer))
+    return answer
+  }
+  const dom = []
+  const keepDom = async () => dom.push(await page.content(), await page.evaluate(() => document.body.innerText))
+
+  // roadmap: F2.14-AC1
+  // Change, clear and choose again: the row follows each change after its sidecar restart, and
+  // agents.json holds the chosen absolute path. The dialog is main's; no path crosses the bridge.
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await rowFollows('claude', 'available')
+  assert.deepEqual(await page.$$eval('[data-testid="agent-env-claude"] li', (ls) => ls.map((l) => [l.textContent.includes('ANTHROPIC_API_KEY'), l.dataset.set])).then((ls) => ls.filter(([named]) => named)), [[true, 'true']])
+  await keepDom()
+  await stubOpenDialog(app, fake)
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await rowFollows('claude-e2e', 'available')
+  await page.waitForFunction(() => /2\.1\.400/.test(document.querySelector('[data-testid="agent-claude"] .st-agent-head')?.textContent ?? ''), null, { timeout: 20000 })
+  assert.deepEqual(savedClaude(), { path: fake })
+  await page.click('[data-testid="agent-clear-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await page.waitForSelector(`${claudeRow}[data-status="not_configured"]`, { timeout: 20000 })
+  assert.equal(await page.locator('[data-testid="agent-clear-claude"]').count(), 0)
+  assert.equal(JSON.parse(fs.readFileSync(agentsFile, 'utf8')).adapters.claude, undefined)
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await rowFollows('claude-e2e', 'available')
+  assert.deepEqual(savedClaude(), { path: fake })
+  await keepDom()
+
+  // roadmap: F2.14-AC8
+  // Register a repository, start through the New run summary and Start, watch the node's progress.
+  await stubOpenDialog(app, repo)
+  await page.click('[data-testid="settings-nav-repositories"]')
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForFunction((base) => [...document.querySelectorAll('[data-testid^="repository-"]')].some((r) => r.textContent.includes(base) && r.querySelector('[data-testid="repository-status"][data-status="ready"]')), path.basename(repo), { timeout: 20000 })
+  const agentGraph = path.join(graphDir, 'agent-run.yaml')
+  fs.writeFileSync(agentGraph, `schema_version: 0\nid: agent-e2e-run\ninputs: {}\nnodes:\n  work:\n    type: agent\n    config:\n      adapter: claude\n      workspace: ${q(repo)}\n      task: edit actual.txt\n      environment_refs: [ANTHROPIC_API_KEY]\n    outputs:\n      summary: {type: string, required: true}\n  probe:\n    type: shell\n    config:\n      command: /bin/sh\n      args: ["-c", "printf '%s' \\"\${ANTHROPIC_API_KEY:-absent}\\""]\n    outputs:\n      stdout: {type: string}\nedges: []\noutputs:\n  summary: {from: work.outputs.summary}\n`)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await keepDom()
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await openStep(page, 'work')
+  await page.click('[data-testid="tab-activity"]')
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="activity-item"][data-kind="status"]')].some((i) => i.textContent.includes('session_started')), null, { timeout: 20000 })
+  assert.equal(await status(page, 'work'), 'running', 'progress is seen while the agent runs')
+  await keepDom()
+  await shot(page, '6d-agent-progress')
+  // roadmap: F2.14-AC4
+  // The key reached the Agent node's process, and the Shell node that does not name it never saw it.
+  await until('the agent process', () => fs.existsSync(seenKey))
+  assert.equal(fs.readFileSync(seenKey, 'utf8'), marker, 'the Agent node received the key it names')
+  fs.writeFileSync(release, '')
+  await waitRunStatus(page, 'succeeded', 30000)
+  const runId = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run').map((r) => r.run_id)
+  assert.equal(runId.length, 1)
+  const stored = () => fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, runId[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const evidence = stored().filter((e) => e.type === 'node_evidence').map((e) => e.payload)
+  assert.equal(evidence.length, 1)
+  assert.deepEqual([evidence[0].adapter_id, evidence[0].adapter_version, evidence[0].changed_files.map((f) => f.path)], ['claude', '2.1.400', ['actual.txt']])
+  await openStep(page, 'probe')
+  await page.click('[data-testid="tab-log"]')
+  assert.equal(await page.textContent('[data-testid="node-log"]'), 'absent', 'a Shell node that does not name the key has none')
+  // roadmap: F2.14-AC8, F2.14-AC6
+  // The evidence in the inspector, recorded as the view to compare after the app restart.
+  const recordingFile = path.join(work, 'user', 'recording.json')
+  const recording = fs.existsSync(recordingFile) && JSON.parse(fs.readFileSync(recordingFile, 'utf8')).enabled
+  const shown = async () => {
+    await page.click('[data-testid="nav-runs"]')
+    const row = page.locator('[data-testid="run-row"]', { has: page.locator('[data-testid="run-open"]', { hasText: /^agent-e2e-run$/ }) })
+    await row.waitFor({ timeout: 15000 })
+    const listed = await row.textContent()
+    await row.locator('[data-testid="run-open"]').click()
+    await waitRunStatus(page, 'succeeded')
+    await page.click('[data-testid="ri-overview"]')
+    await page.waitForSelector('[data-testid="event-log"]')
+    const trace = [await page.textContent('[data-testid="event-count"]'), await page.textContent('[data-testid="event-log"]')]
+    await openStep(page, 'work')
+    await page.waitForSelector('[data-testid="ri-values"], [data-testid="ri-values-none"]', { timeout: 15000 })
+    const summary = await page.textContent('[data-testid="node-panel"]')
+    await page.click('[data-testid="tab-activity"]')
+    const activity = await page.textContent('[data-testid="activity"]')
+    await page.click('[data-testid="tab-facts"]')
+    const facts = [await page.textContent('[data-testid="fact-adapter"]'), await page.$$eval('[data-testid="observed-file"]', (fs) => fs.map((f) => f.textContent))]
+    await keepDom()
+    return { listed, trace, summary, activity, facts }
+  }
+  const before = await shown()
+  assert.match(before.listed, /Succeeded/)
+  assert.match(before.trace[1], /node_evidence/)
+  assert.ok(before.summary.includes('actual.txt'), 'the changed file is in the node summary')
+  if (recording) assert.ok(before.summary.includes('done'), "the Agent's recorded output is shown")
+  assert.match(before.activity, /session_started/)
+  assert.deepEqual(before.facts, ['claude 2.1.400', ['actual.txt']])
+  await request('GET', `/runs/${runId[0]}`)
+  await request('GET', '/approvals')
+  await request('GET', '/capabilities')
+  await shot(page, '6e-agent-evidence')
+
+  // roadmap: F2.14-AC4
+  // The marker is in no stored file, no API answer read through the bridge, no file main wrote
+  // (agents.json among them) and no text of the renderer. Electron main never forwards the
+  // sidecar's stdout or stderr, so those are covered by the Go tests, not here.
+  const filesUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : []))
+  const mainFiles = fs.readdirSync(path.join(work, 'user'), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(work, 'user', d.name))
+  assert.ok(mainFiles.includes(agentsFile))
+  const scan = () => {
+    for (const file of [...filesUnder(env.AGENTPLANE_STORE_DIR), ...mainFiles]) assert.equal(fs.readFileSync(file).includes(marker), false, `the marker leaked into ${file}`)
+    read.forEach((body, i) => assert.equal(body.includes(marker), false, `the marker leaked into API answer ${i}`))
+    dom.forEach((text, i) => assert.equal(text.includes(marker), false, `the marker leaked into the renderer (${i})`))
+  }
+  scan()
+
+  // roadmap: F2.14-AC1, F2.14-AC6
+  // An app restart (no run is active, the same environment): the Agents row shows its Detect status read again from
+  // GET /capabilities, and the run reads from the store exactly as it was shown before.
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const report = (await request('GET', '/capabilities')).body
+  assert.deepEqual(report.tools.filter((t) => t.id === 'claude').map((t) => [t.status, t.version]), [['available', '2.1.400']], "GET /capabilities reports the fake's own Detect")
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await rowFollows('claude-e2e', 'available')
+  await page.waitForFunction(() => /2\.1\.400/.test(document.querySelector('[data-testid="agent-claude"] .st-agent-head')?.textContent ?? ''), null, { timeout: 20000 })
+  await keepDom()
+  assert.deepEqual(await shown(), before, 'the run reads the same after the app restart')
+  scan()
+  // roadmap: F2.14-AC6
+  // Owner decision 2026-12-21 (N2 = A): an app quit while an Agent run is active ends it either
+  // cancelled with reason interrupt (serve finished within main's bound) or with no run_finished,
+  // which reads interrupted. After the restart the store and the inspector show one of the two.
+  fs.rmSync(release)
+  fs.rmSync(seenKey)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await until('the second agent process', () => fs.existsSync(seenKey))
+  const quitRun = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run' && r.run_id !== runId[0]).map((r) => r.run_id)
+  assert.equal(quitRun.length, 1)
+  // The fake's parent is the sidecar: wait until the quit app's engine is gone, so the store is
+  // final before it is read, then release a fake that outlived it and wait until that is gone too.
+  const [engine, agent] = fs.readFileSync(pids, 'utf8').split(' ').map(Number)
+  assert.equal(engine, sidecarPid(app), "the fake's parent is the app's sidecar")
+  if (priorKey === undefined) delete env.ANTHROPIC_API_KEY
+  else env.ANTHROPIC_API_KEY = priorKey
+  await app.close()
+  await until('the engine of the quit app to exit', () => !alive(engine))
+  fs.writeFileSync(release, '')
+  await until('the agent of the quit run to exit', () => !alive(agent))
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const quitEvents = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, quitRun[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const quitEnd = quitEvents.filter((e) => e.type === 'run_finished').map((e) => [e.payload.status, e.payload.reason])
+  assert.ok(quitEnd.length === 0 || (quitEnd.length === 1 && quitEnd[0][0] === 'cancelled' && quitEnd[0][1] === 'interrupt'), `the quit run ended ${JSON.stringify(quitEnd)}`)
+  const quitStatus = quitEnd.length === 0 ? 'interrupted' : 'cancelled'
+  assert.equal((await request('GET', '/runs')).body.runs.find((r) => r.run_id === quitRun[0]).status, quitStatus)
+  await page.click('[data-testid="nav-runs"]')
+  await page.locator('[data-testid="run-row"]', { hasText: quitRun[0].slice(0, 8) }).locator('[data-testid="run-open"]').click()
+  await waitRunStatus(page, quitStatus)
+  if (quitStatus === 'cancelled') assert.equal(await page.textContent('[data-testid="ri-why-code"]'), 'interrupt')
+  await keepDom()
+  scan()
+  // Restore the cancel step's program for the steps after this one.
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await stubOpenDialog(app, path.join(work, 'claude'))
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await rowFollows('claude', 'available')
+  return { app, page }
+}
+
 // F3.5 T6 (ADR-0074): Settings -> Recording "Keep full Shell logs" applies at the next start. A small Shell
 // graph keeps one stdout log per step; the run inspector's Log tab opens it as text, and again after an app
 // restart; a deleted log file reads missing and a changed one damaged, with the rest of the run shown and no
@@ -1557,6 +1786,9 @@ async function keptShellLog(app, page, graphDir) {
     // engine has to force the tree after the grace. No provider, no network.
     if (!win) await cancelAgentRun(app, page, graphDir)
     if (!win) ({ app, page } = await keptShellLog(app, page, graphDir))
+
+    // roadmap: F2.14-AC1, F2.14-AC4, F2.14-AC6, F2.14-AC8
+    if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.
