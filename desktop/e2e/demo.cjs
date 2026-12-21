@@ -209,6 +209,202 @@ async function cancelAgentRun(app, page, graphDir) {
   assert.deepEqual([withBody.status, withBody.body.error.message], [400, 'body not allowed'])
 }
 
+// F2.13 slice D: the repository list end to end, with its own repositories (ADR-0063). One path holds
+// a marker that must never reach the run store, the capability report or "Copy diagnostics".
+// Relaunches the app twice and returns the new one; every entry it adds is removed again.
+async function repositoryList(app, page, graphDir) {
+  const run = require('node:child_process').execFileSync
+  const marker = 'ap-f213-marker'
+  const base = fs.realpathSync(work)
+  const gitRepo = (dir) => {
+    fs.mkdirSync(dir, { recursive: true })
+    run('git', ['init', '-q'], { cwd: dir })
+    run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: dir })
+    return fs.realpathSync(dir)
+  }
+  const marked = gitRepo(path.join(base, marker, 'marked'))
+  const doomed = gitRepo(path.join(base, 'f213-doomed'))
+  const unlisted = gitRepo(path.join(base, 'f213-unlisted'))
+  const link = path.join(base, 'f213-marked-link')
+  fs.symlinkSync(marked, link)
+  const stored = path.join(work, 'user', 'repositories.json')
+  const storedIds = () => JSON.parse(fs.readFileSync(stored, 'utf8')).items.map((i) => i.id)
+  const list = async () => (await page.evaluate(() => window.agentplane.repositories())).items
+  const before = await list() // entries of other steps stay as they are
+  const ours = async () => (await list()).filter((e) => !before.some((b) => b.id === e.id))
+  const rows = '[data-testid="settings-repositories"] .st-row[data-testid^="repository-"]'
+  const rowIds = () => page.$$eval(rows, (els) => els.map((e) => e.getAttribute('data-testid').replace('repository-', '')))
+  const openRepositories = async () => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-repositories"]')
+    await page.waitForSelector('[data-testid="repositories-check"]:not([aria-disabled])')
+  }
+  const graphMenu = async (id) => {
+    if (!(await page.isVisible(`[data-testid="${id}"]`))) await page.click('[data-testid="graph-menu"]')
+    await page.click(`[data-testid="${id}"]`)
+  }
+  const pressOn = async (testId) => {
+    await page.focus(`[data-testid="${testId}"]`)
+    await page.keyboard.press('Enter')
+  }
+  // Main registers every stored entry again at each sidecar start; until it answers an entry is unknown.
+  const registered = async () => {
+    for (let i = 0; i < 400; i++, await page.waitForTimeout(50)) {
+      const items = await list()
+      if (items.every((e) => e.status !== 'unknown')) return items
+    }
+    throw new Error('the repository list stayed unknown after the sidecar started')
+  }
+  const relaunch = async () => {
+    await app.close()
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+    return registered()
+  }
+
+  // roadmap: F2.13-AC1
+  // A cancelled dialog adds nothing; the chosen root is one ready entry labelled with its folder name.
+  await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
+  assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: false, reason: 'cancelled' })
+  assert.deepEqual(await list(), before, 'a cancelled dialog changes nothing')
+  await openRepositories()
+  await stubOpenDialog(app, marked)
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length === n, [rows, before.length + 1])
+  const [entry] = await ours()
+  assert.deepEqual(entry, { id: entry.id, label: 'marked', status: 'ready', path: marked }, 'the renderer gets id, label, status and the canonical root as text')
+  assert.equal(await page.textContent(`[data-testid="repository-${entry.id}"] b`), 'marked')
+  assert.equal(await page.getAttribute(`[data-testid="repository-${entry.id}"] [data-testid="repository-status"]`, 'data-status'), 'ready')
+
+  // roadmap: F2.13-AC8
+  // The same root again, and once through a symlink, is the existing entry: still one.
+  for (const folder of [marked, link]) {
+    await stubOpenDialog(app, folder)
+    assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: true, entry }, folder)
+  }
+  assert.deepEqual(await ours(), [entry])
+  assert.equal(storedIds().filter((id) => id === entry.id).length, 1)
+  await stubOpenDialog(app, doomed)
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length === n, [rows, before.length + 2])
+  const doomedEntry = (await ours()).find((e) => e.path === doomed)
+  assert.equal(doomedEntry?.status, 'ready')
+
+  // roadmap: F2.13-AC6 (e2e note)
+  // agent-scoped-approval created with the repository chosen: the placeholder diagnostic is gone without a keystroke.
+  const filled = path.join(graphDir, 'repo-filled')
+  await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
+  await page.click('[data-testid="nav-editor"]')
+  await graphMenu('editor-new')
+  await page.check('[data-testid="template-agent-scoped-approval"]')
+  await page.selectOption('[data-testid="template-repository-select"]', entry.id)
+  await page.click('[data-testid="picker-create"]')
+  await page.waitForFunction((p) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(p), marked)
+  await page.waitForSelector('[data-testid="issues-empty"]', { state: 'attached', timeout: 15000 })
+  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 0)
+  await page.click('[data-testid="editor-save"]')
+  await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+  const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: repo-filled').split('\n')
+  const filledBytes = fs.readFileSync(`${filled}.yaml`)
+  const changed = filledBytes.toString('utf8').split('\n').map((l, i) => [l, template[i]]).filter(([l, t]) => l !== t)
+  assert.equal(changed.length, 1, 'only the workspace line differs from the template')
+  assert.ok(changed[0][0].includes(marked) && changed[0][0].includes('# FILL:') && /workspace: ""/.test(changed[0][1]), changed[0][0])
+  const cli = require('node:child_process').spawnSync(engine, ['graph', 'validate', `${filled}.yaml`, '--json'], { encoding: 'utf8', timeout: 60000 })
+  assert.equal(JSON.parse(cli.stdout).diagnostics.some((d) => d.code === 'E_NODE_CONFIG_INVALID'), false, cli.stdout)
+  await graphMenu('editor-close')
+
+  // roadmap: F2.13-AC3
+  // A relaunch with the same user-data directory lists the same ids and labels in the same order.
+  const listed = (await list()).map(({ id, label }) => ({ id, label }))
+  assert.deepEqual(JSON.parse(fs.readFileSync(stored, 'utf8')).version, 1)
+  assert.equal(fs.statSync(stored).mode & 0o777, 0o600)
+  const afterRestart = await relaunch()
+  assert.deepEqual(afterRestart.map(({ id, label }) => ({ id, label })), listed)
+  assert.deepEqual((await ours()).map((e) => e.status), ['ready', 'ready'], 'the new sidecar holds both again')
+  await openRepositories()
+  assert.deepEqual(await rowIds(), listed.map((e) => e.id))
+
+  // roadmap: F2.13-AC5
+  // A deleted folder is missing after Check again, stays listed and is not offered as a workspace.
+  // (not_accessible needs chmod 000, which root reads anyway: covered by vitest and Go, not here.)
+  fs.rmSync(doomed, { recursive: true, force: true })
+  await page.click('[data-testid="repositories-check"]')
+  await page.waitForSelector(`[data-testid="repository-${doomedEntry.id}"] [data-testid="repository-status"][data-status="missing"]`)
+  assert.deepEqual((await ours()).map((e) => [e.id, e.status]), [[entry.id, 'ready'], [doomedEntry.id, 'missing']])
+  assert.ok(storedIds().includes(doomedEntry.id), 'a missing entry keeps its place in the file')
+  const offered = async (sel) => {
+    const options = await page.$$eval(`${sel} option`, (os) => os.map((o) => ({ value: o.value, disabled: o.disabled })))
+    assert.deepEqual(options.find((o) => o.value === doomed), { value: doomed, disabled: true }, `${sel}: a missing entry is not offered`)
+    assert.deepEqual(options.find((o) => o.value === marked), { value: marked, disabled: false }, sel)
+  }
+  await stubOpenDialog(app, `${filled}.yaml`)
+  await page.click('[data-testid="nav-editor"]')
+  await graphMenu('editor-open')
+  await page.waitForSelector('[data-testid="node-implement"]')
+  await pressOn('find-step')
+  await pressOn('list-node-implement')
+  await page.waitForSelector('[data-testid="workspace-picker-select"]')
+  await offered('[data-testid="workspace-picker-select"]')
+  assert.match(await page.textContent('[data-testid="workspace-picker-from"]'), /marked/)
+  await graphMenu('editor-close')
+  const offerGraph = path.join(graphDir, 'repo-offer.yaml')
+  fs.writeFileSync(offerGraph, `schema_version: 0\nid: repo-offer\ninputs: {}\nnodes:\n  work:\n    type: agent\n    config:\n      adapter: claude\n      workspace: ${q(unlisted)}\n      task: never started\n    outputs:\n      summary: {type: string}\nedges: []\noutputs:\n  summary: {from: work.outputs.summary}\n`)
+  await stubOpenDialog(app, offerGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForSelector('[data-testid="repo-pick-work"]', { timeout: 15000 })
+  await offered('[data-testid="repo-pick-work"]')
+
+  // roadmap: F2.13-AC10
+  // With the marked root registered, a run, the stored files, the capability report and both
+  // "Copy diagnostics" texts hold no part of its path.
+  const privacyGraph = path.join(graphDir, 'repo-privacy.yaml')
+  fs.writeFileSync(privacyGraph, `schema_version: 0\nid: repo-privacy\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: {command: /usr/bin/printf, args: ["private\\n"]}\nedges: []\noutputs: {}\n`)
+  await stubOpenDialog(app, privacyGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+  const files = fs.readdirSync(env.AGENTPLANE_STORE_DIR, { recursive: true }).map((f) => path.join(env.AGENTPLANE_STORE_DIR, f)).filter((f) => fs.statSync(f).isFile())
+  assert.ok(files.some((f) => f.endsWith('events.jsonl')))
+  for (const f of files) assert.equal(fs.readFileSync(f, 'utf8').includes(marker), false, `${f} names the marked repository`)
+  const caps = await page.evaluate(() => window.agentplane.request('GET', '/capabilities'))
+  assert.equal(caps.status, 200)
+  assert.equal(JSON.stringify(caps.body).includes(marker), false, 'the capability report names the marked repository')
+  const copied = async (button, result) => {
+    await page.click(button)
+    await page.waitForFunction((sel) => /copied/i.test(document.querySelector(sel)?.textContent ?? ''), result)
+    const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+    assert.ok(text.length > 0 && !text.includes(marker) && !text.includes(base), text)
+  }
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-about"]')
+  await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid="about-engine"]')?.textContent ?? ''))
+  await copied('[data-testid="settings-about"] [data-testid="about-copy"]', '[data-testid="about-copy-result"]')
+  await page.click('[data-testid="profile"]')
+  await page.click('[data-testid="profile-about"]')
+  await page.waitForSelector('[data-testid="about-dialog"] [data-testid="about-copy"]:not([disabled])')
+  await copied('[data-testid="about-dialog"] [data-testid="about-copy"]', '[data-testid="about-copy-status"]')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-testid="about-dialog"]', { state: 'detached' })
+
+  // roadmap: F2.13-AC4
+  // Remove: gone from the screen and the file, a second remove is not_found, a graph naming the
+  // root is byte-identical, and a relaunch does not bring it back. The missing entry goes too.
+  await openRepositories()
+  for (const gone of [entry, doomedEntry]) {
+    await page.click(`[data-testid="repository-${gone.id}"] [data-testid="repository-remove"]`)
+    await page.waitForSelector(`[data-testid="repository-${gone.id}"]`, { state: 'detached' })
+    assert.deepEqual(await page.evaluate((id) => window.agentplane.removeRepository(id), gone.id), { ok: false, reason: 'not_found' })
+    assert.equal(storedIds().includes(gone.id), false)
+  }
+  assert.ok(fs.readFileSync(`${filled}.yaml`).equals(filledBytes), 'Remove does not change a graph file naming the root')
+  assert.deepEqual((await relaunch()).map((e) => e.id), before.map((e) => e.id))
+  assert.deepEqual(await ours(), [])
+  return { app, page }
+}
+
 ;(async () => {
   let { app, page } = await launch()
   try {
@@ -1426,6 +1622,7 @@ async function cancelAgentRun(app, page, graphDir) {
     // capability probes, then ignores SIGTERM and starts a grandchild that ignores it too, so the
     // engine has to force the tree after the grace. No provider, no network.
     if (!win) await cancelAgentRun(app, page, graphDir)
+    if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.

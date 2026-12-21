@@ -203,6 +203,36 @@ func TestServeRefusesARevokedWorkspace(t *testing.T) {
 	}
 }
 
+// roadmap: F2.13-AC10
+// Registering, refusing, revoking and a refused run on a marked repository path leave
+// serve's stdout at its announce line: no registered path reaches the parent process.
+func TestServeStdoutNamesNoRegisteredRepository(t *testing.T) {
+	repo := wsRepo(t, "stdout")
+	sub := filepath.Join(repo, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s := startServe(t)
+	grant := s.register(t, repo)
+	if code, body := s.call(t, "POST", "/repositories/grants", `{"path":`+quote(sub)+`}`); code != http.StatusUnprocessableEntity {
+		t.Fatalf("subfolder: %d %s", code, body)
+	}
+	if code, body := s.call(t, "DELETE", "/repositories/grants/"+grant, ""); code != http.StatusNoContent {
+		t.Fatalf("revoke %d %s", code, body)
+	}
+	if code, _, body := s.start(t, agentGraph(t, false, "a", repo)); code != http.StatusUnprocessableEntity {
+		t.Fatalf("revoked workspace: %d %s", code, body)
+	}
+	s.closeStdin()
+	if code := <-s.exit; code != 0 {
+		t.Fatalf("serve exit %d", code)
+	}
+	rest := <-s.rest
+	if rest != "" || strings.Contains(s.announce, pathMarker) {
+		t.Fatalf("serve stdout after the announce line: %q (announce %q)", rest, s.announce)
+	}
+}
+
 // roadmap: F2.14-AC9
 func TestServeRefusesAnInvalidWorkspaceWithoutNamingIt(t *testing.T) {
 	repo := wsRepo(t, "repo")
