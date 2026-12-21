@@ -212,6 +212,7 @@ async function cancelAgentRun(app, page, graphDir) {
 // F2.13 slice D: the repository list end to end, with its own repositories (ADR-0063). One path holds
 // a marker that must never reach the run store, the capability report or "Copy diagnostics".
 // Relaunches the app twice and returns the new one; every entry it adds is removed again.
+// Not run on Windows: F2.13 and the Agent path are Linux/macOS only (spec non-goals, F3.4a).
 async function repositoryList(app, page, graphDir) {
   const run = require('node:child_process').execFileSync
   const marker = 'ap-f213-marker'
@@ -255,7 +256,9 @@ async function repositoryList(app, page, graphDir) {
     }
     throw new Error('the repository list stayed unknown after the sidecar started')
   }
+  // A relaunch drops the page whose requests the final check reads, so check this one first.
   const relaunch = async () => {
+    assert.deepEqual(page.external, [], 'no request may leave the app')
     await app.close()
     ;({ app, page } = await launch())
     await page.waitForSelector('[data-testid="inbox"]')
