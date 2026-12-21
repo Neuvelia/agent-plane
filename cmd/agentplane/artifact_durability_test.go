@@ -44,9 +44,9 @@ type builtRun struct {
 	stderr *bufio.Reader
 }
 
-func startBuiltRun(t *testing.T, args ...string) *builtRun {
+func startBuiltRun(t *testing.T, binary string, args ...string) *builtRun {
 	t.Helper()
-	cmd := exec.Command(builtCLI(t), append([]string{"run"}, args...)...)
+	cmd := exec.Command(binary, append([]string{"run"}, args...)...)
 	pipe, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,8 @@ func TestKillNineDuringAKeptShellLogLeavesAnUnlistedTempFile(t *testing.T) {
 		t.Skip("the kill and lock case is proven on Linux only (F3.5 spec, Platform; ADR-0027 Windows)")
 	}
 	dir := t.TempDir()
-	running := startBuiltRun(t, graphFile(t, heldShellGraph), "--keep-shell-logs", "--store-dir", dir, "--watch")
+	binary := builtCLI(t)
+	running := startBuiltRun(t, binary, graphFile(t, heldShellGraph), "--keep-shell-logs", "--store-dir", dir, "--watch")
 	node := running.awaitNodePID(t)
 	t.Cleanup(func() {
 		if p, err := os.FindProcess(node); err == nil {
@@ -160,7 +161,7 @@ func TestKillNineDuringAKeptShellLogLeavesAnUnlistedTempFile(t *testing.T) {
 	if temps := tempArtifacts(t, dir, runID); len(temps) != 1 {
 		t.Fatalf("the orphan temp file is the case under test, found %v", temps)
 	}
-	base, token := startBuiltServe(t, dir)
+	base, token := startBuiltServe(t, binary, dir)
 	if served := getServedRun(t, base, token, runID); served.Run.Status != string(store.StatusInterrupted) || len(served.Artifacts) != 0 {
 		t.Fatalf("a fresh serve lists %+v", served)
 	}
