@@ -220,6 +220,7 @@ async function agentRunToSuccess(app, page, graphDir) {
   run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: repo })
   const release = path.join(work, 'agent-release')
   const seenKey = path.join(work, 'agent-seen-key')
+  const pids = path.join(work, 'agent-pids')
   const fake = path.join(work, 'claude-e2e')
   fs.writeFileSync(fake, `#!/bin/sh
 case "$*" in
@@ -227,7 +228,8 @@ case "$*" in
  *--help*) echo '${fakeClaudeHelp}'; exit;;
 esac
 cat >/dev/null
-printf '%s' "$ANTHROPIC_API_KEY" >${q(seenKey)}
+printf '%s %s' "$PPID" "$$" >${q(pids)}
+printf '%s' "$ANTHROPIC_API_KEY" >${q(seenKey)}.tmp && /bin/mv ${q(seenKey)}.tmp ${q(seenKey)}
 printf '%s\\n' '{"type":"system","subtype":"init"}'
 while [ ! -e ${q(release)} ]; do /bin/sleep 0.1; done
 printf edited >actual.txt
@@ -242,6 +244,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   // The marker is only in the app's environment, under a catalogue name of the configured adapter:
   // main keeps it, passes it as --redact-env, and the graph's Agent node names it in environment_refs.
   const marker = `ap-e2e-marker-${process.pid}-${Date.now()}`
+  const priorKey = env.ANTHROPIC_API_KEY
   env.ANTHROPIC_API_KEY = marker
   await app.close()
   ;({ app, page } = await launch())
@@ -402,10 +405,16 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   await until('the second agent process', () => fs.existsSync(seenKey))
   const quitRun = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run' && r.run_id !== runId[0]).map((r) => r.run_id)
   assert.equal(quitRun.length, 1)
-  delete env.ANTHROPIC_API_KEY
+  // The fake's parent is the sidecar: wait until the quit app's engine is gone, so the store is
+  // final before it is read, then release a fake that outlived it and wait until that is gone too.
+  const [engine, agent] = fs.readFileSync(pids, 'utf8').split(' ').map(Number)
+  assert.equal(engine, sidecarPid(app), "the fake's parent is the app's sidecar")
+  if (priorKey === undefined) delete env.ANTHROPIC_API_KEY
+  else env.ANTHROPIC_API_KEY = priorKey
   await app.close()
-  // A fake the quit left behind (main killed serve before its bounded shutdown) ends here.
+  await until('the engine of the quit app to exit', () => !alive(engine))
   fs.writeFileSync(release, '')
+  await until('the agent of the quit run to exit', () => !alive(agent))
   ;({ app, page } = await launch())
   await page.waitForSelector('[data-testid="inbox"]')
   const quitEvents = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, quitRun[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))

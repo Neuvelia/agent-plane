@@ -120,6 +120,13 @@ Facts this decision rests on, each read in the code on 2026-12-03:
 9. **Platforms.** Every adapter fails closed outside Linux and macOS with `unsupported_platform`. On Windows, decision
    4 refuses the start, and Settings shows the existing status.
 
+Owner decision (2026-12-21, #370, N2 = A): a desktop-started run that is active when the app quits ends as
+decision 6 describes for a restart: main closes `serve`'s stdin (and sends it SIGTERM after 1.5 s), and `serve`
+cancels the run with reason `interrupt`. If `serve` stops before it records a `run_finished` (for example, it is
+killed hard or crashes), the run has no terminal event and reads `interrupted` (derived, F3.2, ADR-0027). After the
+app restarts, either outcome counts as the interrupted run being shown. F2.14-AC6 and requirement 15 were reworded
+to match; the earlier "reads `interrupted`" did not allow for `serve`'s bounded shutdown. No contract changes.
+
 ## Alternatives considered
 
 ### Alternative A: let the API set adapter binaries at runtime (#283 D3=B)
