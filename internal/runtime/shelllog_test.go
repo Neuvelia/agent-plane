@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"agentplane/internal/adapter/system"
@@ -28,9 +29,10 @@ type memoryLogs struct {
 }
 
 type memoryLog struct {
-	owner *memoryLogs
-	data  bytes.Buffer
-	seen  int64
+	owner    *memoryLogs
+	data     bytes.Buffer
+	seen     int64
+	finished bool
 }
 
 var errFakeDisk = errors.New("fake disk failure")
@@ -59,6 +61,7 @@ func (l *memoryLog) Write(data []byte) (int, error) {
 }
 
 func (l *memoryLog) Finish() (StoredLog, error) {
+	l.finished = true
 	if l.owner.failWrite {
 		return StoredLog{}, errFakeDisk
 	}
@@ -259,4 +262,61 @@ func TestShellLogKeepsTheBytesReceivedBeforeCancellation(t *testing.T) {
 		t.Fatalf("payload = %#v", p)
 	}
 	assertArtifactsBetweenLogsAndTerminal(t, result.Events)
+}
+
+// closingSink is an event sink that accepts events until it is closed and
+// refuses every later one, as a run store whose log can no longer be appended.
+type closingSink struct {
+	mu        sync.Mutex
+	closed    atomic.Bool
+	persisted []events.Event
+}
+
+var errSinkClosed = errors.New("event sink is closed")
+
+func (s *closingSink) persist(e events.Event) error {
+	if s.closed.Load() {
+		return errSinkClosed
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.persisted = append(s.persisted, e)
+	return nil
+}
+
+// F3.5 criterion 12, closed-sink half: when the event sink is already closed
+// as the cancelled node ends, its log is still sealed (the file stays, inert),
+// but no artifact_recorded reaches the sink, so the run lists no artifact.
+func TestShellLogOfACancelledNodeIsNotAnnouncedOnceTheSinkIsClosed(t *testing.T) {
+	logs := &memoryLogs{}
+	sink := &closingSink{}
+	def := definition(map[string]graph.NodeDefinition{"worker": {Type: "shell"}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	exec := streamingExecutorFunc(func(ctx context.Context, _ string, _ graph.NodeDefinition, _ map[string]graph.Value, observe func(string, []byte)) (map[string]graph.Value, error) {
+		observe("stdout", []byte("partial output"))
+		sink.closed.Store(true)
+		cancel()
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	options := shellLogOptions(logs)
+	options.Persist = sink.persist
+	result, _ := Run(ctx, def, nil, exec, options)
+	if !errors.Is(result.PersistError, errSinkClosed) {
+		t.Fatalf("persist error = %v, the sink must have refused the later events", result.PersistError)
+	}
+	if got := logs.contents(); len(got) != 1 || got[0] != "partial output" || !logs.streams[0].finished {
+		t.Fatalf("the received bytes must still be sealed: %q", got)
+	}
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	for _, e := range sink.persisted {
+		if e.Type == events.ArtifactRecorded {
+			t.Fatalf("a closed sink received %#v", e)
+		}
+	}
+	if len(sink.persisted) == 0 || sink.persisted[0].Type != events.RunStarted {
+		t.Fatalf("the sink must have accepted the events before it closed: %#v", sink.persisted)
+	}
 }

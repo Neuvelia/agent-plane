@@ -15,7 +15,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
 | 2 | Local IDE | 6/9 (66%) +2 diverged | 2/3 (66%) +1 diverged | - | partial |
-| 3 | Local Production Ready | 3/9 (33%) | 0/2 (0%) | - | not_met |
+| 3 | Local Production Ready | 4/9 (44%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -84,7 +84,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | F3.3 | Resume / Recovery | P0 | not_started | 0/2 |  |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #334, #335 |
-| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | in_progress | 0/2 | #200, #328, #329 |
+| [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | done | 2/2 | #200, #328, #329, #369 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
@@ -204,8 +204,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F3.5-AC1 | Run inspector otwiera artifact po restarcie. |  | T4: spec criteria 2 and 3 (fresh built serve returns the exact bytes as a plain-text attachment; token, Host, unknown, malformed and symlinked ids). T5: spec criterion 4 (desktop/test/artifact-read.test.ts: the ap:readArtifact handler in main validates both ids, sends its own token and Range for the first MiB, caps the text at 1 MiB even when the engine ignores the Range, takes no header or path from the renderer; desktop/test/full-log.test.tsx: a fresh inspector over a stored run lists the log from GET /runs/{id} and shows it as text only). Open until the e2e restart read (T6). |
-| F3.5-AC2 | Usunięty artifact jest pokazany jako expired/missing, nie powoduje crasha. |  | T4: API and runs show parts of spec criteria 5 and 6 (deleted file is missing, changed byte is 409 corrupt also through a Range, appended byte lists corrupt). T5: desktop part of criteria 5 and 17 (a deleted or write-failed log shows as missing, a damaged one as damaged, with no text, no alert and the rest of the run rendered). Open until the e2e (T6). |
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  |  |
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
