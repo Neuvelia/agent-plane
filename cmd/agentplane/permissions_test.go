@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -25,11 +26,14 @@ func TestGraphPermissionsJSONGolden(t *testing.T) {
 }
 
 func TestGraphPermissionsHoldsNoSecretValue(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("golden fixtures use POSIX commands")
+	}
 	const secretValue = "s3cr3t-value-for-permissions-test"
 	t.Setenv("AGENTPLANE_GOLDEN_TOKEN", secretValue)
 	for _, args := range [][]string{{"--json"}, {}} {
 		var stdout, stderr bytes.Buffer
-		code := runCommand(t.Context(), append([]string{"graph", "permissions", filepath.Join("testdata", "golden", permissionsFixture)}, args...), &stdout, &stderr)
+		code := runCommand(context.Background(), append([]string{"graph", "permissions", filepath.Join("testdata", "golden", permissionsFixture)}, args...), &stdout, &stderr)
 		if code != exitOK {
 			t.Fatalf("exit %d: %s", code, stderr.String())
 		}
@@ -43,8 +47,11 @@ func TestGraphPermissionsHoldsNoSecretValue(t *testing.T) {
 }
 
 func TestGraphPermissionsTextListsEveryNode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("golden fixtures use POSIX commands")
+	}
 	var stdout, stderr bytes.Buffer
-	if code := runCommand(t.Context(), []string{"graph", "permissions", filepath.Join("testdata", "golden", permissionsFixture)}, &stdout, &stderr); code != exitOK {
+	if code := runCommand(context.Background(), []string{"graph", "permissions", filepath.Join("testdata", "golden", permissionsFixture)}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	for _, want := range []string{"Policy mode: audit", "Node build (shell)", "Node coder (agent)", "Node plain (shell)", "unrestricted (not declared)", "state=contained"} {
@@ -60,7 +67,7 @@ func TestGraphPermissionsRefusesAnInvalidGraph(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	if code := runCommand(t.Context(), []string{"graph", "permissions", path, "--json"}, &stdout, &stderr); code != exitGraph {
+	if code := runCommand(context.Background(), []string{"graph", "permissions", path, "--json"}, &stdout, &stderr); code != exitGraph {
 		t.Fatalf("exit %d, want %d", code, exitGraph)
 	}
 	var document struct {
@@ -77,7 +84,7 @@ func TestGraphPermissionsRefusesAnInvalidGraph(t *testing.T) {
 
 func TestGraphPermissionsNeedsAPath(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := runCommand(t.Context(), []string{"graph", "permissions"}, &stdout, &stderr); code != exitUsage {
+	if code := runCommand(context.Background(), []string{"graph", "permissions"}, &stdout, &stderr); code != exitUsage {
 		t.Fatalf("exit %d, want %d", code, exitUsage)
 	}
 }
