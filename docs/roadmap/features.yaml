@@ -2974,7 +2974,7 @@ features:
         evidence: []
         issue: 360
       - id: F2.5i-AC2
-        text: "The bound is os.availableParallelism() (os.cpus().length only when that function is absent; unknown when not a positive integer); serve gets no --max-concurrency for no value, an invalid file or an unknown bound, --max-concurrency N for N <= bound, and --max-concurrency <bound> with a visible clamped state for N above it, the file unchanged."
+        text: "The bound is os.availableParallelism() (os.cpus().length only when that function is absent; unknown when not a positive integer); serve gets no --max-concurrency for no value, an invalid file or an unknown bound, and --max-concurrency N with clamped false for N <= bound (N above the bound is F2.5i-AC7)."
         status: open
         evidence: []
         issue: 360
@@ -2998,13 +2998,23 @@ features:
         status: open
         evidence: []
         issue: 360
+      - id: F2.5i-AC7
+        text: "Owner decision 2026-12-21: with execution.json holding maxConcurrency 8 and a bound of 4, the sidecar start passes exactly --max-concurrency 4, executionSettings reports saved 8, used 4, clamped true, the file's bytes and mode are identical before and after the start, and Settings renders the clamped warning naming 8 and 4 in EN and PL (with a bound of 8 or more: --max-concurrency 8, clamped false, no warning)."
+        status: open
+        evidence: []
+        issue: 360
+      - id: F2.5i-AC8
+        text: "Owner decision 2026-12-21: with no execution.json and a bound of 1, the sidecar start passes no --max-concurrency (serve default 2), executionSettings reports saved null, file none, cores 1, used null, clamped false, no file is created, and Settings shows 2 with only the minus button enabled and no clamped warning."
+        status: open
+        evidence: []
+        issue: 360
     out_of_scope:
       - "Any engine, HTTP API, capability report, event or run-store change; a hard engine limit separate from serve --max-concurrency (ADR-0064 amendment 2026-12-20)."
       - "Raising a single run above the configured value (New run stays lower-only), a global cap across runs, changing a running run or a running sidecar without a restart, a reset action, and the other Soon rows of Settings > Execution."
     decisions: ["ADR-0064", "ADR-0060"]
     divergences: []
     tasks: [360]
-    note: "#360: D1 = A ticked 2026-12-20; D2 revised by the owner in chat on 2026-12-20 (the ticked D2 = A named an engine hard limit that does not exist): the desktop bounds the Settings value to 1..logical CPU cores, the engine is unchanged, and the configured value becomes serve --max-concurrency, that is the default and the limit, so New run stays lower-only. Open questions in the spec: clamp or refuse a saved value above the core count (clamp recommended), and the one-core computer without a saved value. Enables the max concurrency row F2.5f draws as Soon."
+    note: "#360: D1 = A ticked 2026-12-20; D2 revised by the owner in chat on 2026-12-20 (the ticked D2 = A named an engine hard limit that does not exist): the desktop bounds the Settings value to 1..logical CPU cores, the engine is unchanged, and the configured value becomes serve --max-concurrency, that is the default and the limit, so New run stays lower-only. Owner answers in chat on 2026-12-21: a saved value above the core count is clamped for the session with a visible warning and the file kept (AC7); a one-core computer with no saved value keeps the serve default 2 (AC8). Enables the max concurrency row F2.5f draws as Soon."
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived

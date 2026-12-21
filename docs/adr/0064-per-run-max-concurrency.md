@@ -21,8 +21,10 @@ desktop-side bound of logical CPU cores).** Feature F2.5i
   engine's existing hard limit") assumed one; the owner replaced it in chat with the bound below.
 - The desktop bounds what it passes: 1 to the number of logical CPU cores of the computer
   (`os.availableParallelism()`, falling back to `os.cpus().length`). Main validates the value; the
-  renderer is not trusted. A saved value above this computer's bound is never used silently (F2.5i
-  requirement 4 and open question 1).
+  renderer is not trusted. A saved value above this computer's bound is clamped to the bound for that
+  session with a visible warning, and the saved file is kept unchanged (owner decision 2026-12-21;
+  F2.5i requirements 4 and 11). With no saved value no flag is passed, so serve keeps its default 2,
+  also on a one-core computer where 2 is above the bound (owner decision 2026-12-21).
 - Per-run stays lower-only. The configured value becomes the flag, so it is the default and the
   limit that `GET /capabilities` reports and that `POST /runs` checks (422
   `max_concurrency_above_limit`); the New run stepper can only lower it for one run. "Raising above
