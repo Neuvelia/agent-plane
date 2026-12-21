@@ -11,25 +11,31 @@ spec before changing a screen, API wrapper or event view. The sibling
 | --- | --- |
 | Bridge types and thin API calls | `types.ts`, `api.ts`; editor calls in `editor/api.ts` |
 | Event-derived node/run/approval detail | `reducer.ts` |
-| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` |
-| Node detail (F2.7): facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
+| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` (evidence list) |
+| Node detail (F2.7), shown in the run inspector's step and attempt detail: facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
 | Node detail Data tab (F2.7 D): declared ports joined with bindings and recorded values; states shared with the edge inspector (`sourceValueView`) | `nodeData.ts` (pure model), `nodeDataView.tsx` |
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
-| Runs, inspector and approvals screens | `views.tsx`, `GraphMap.tsx`, `NodePanel.tsx` |
-| New run with preflight (F2.5e): view, state, pure preflight model | `NewRun.tsx`, `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts` |
+| Runs list and approvals screens | `views.tsx`, `approvalBox.tsx` (approval box and upstream context, shared with the run inspector) |
+| Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
+| New run with preflight (F2.5e): view, state, pure preflight model; the per-run max concurrency (ADR-0064): stepper bounds, request value, the typed 422 and the value a run recorded (`concurrency.ts`, shown in `RunIdentity` in `overview.tsx`) | `NewRun.tsx`, `concurrency.ts`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change, the F2.14 requirement 9 block), `newRunPorts.ts` (the session's ports, state and the pending-change write), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts`; the confirmation summary of an Agent graph and the typed Agent start refusals (F2.14 requirements 7, 8, 9a, 11, 12): `NewRunSummary.tsx`, `runSummaryModel.ts` (pure), `agentRefusal.ts` (by `error.code`), `agentVerification.ts` (badge from `agentVerification.json`, never a list in code) |
+| Cancel of a running run (ADR-0079): typed outcome of `POST /runs/{id}/cancel` by `error.code`, the control derived from the run's `cancel_requested`/`run_finished` and the view phase, one request per click, shown in the run inspector bar and the Inbox's running item | `cancelModel.ts` (pure), `useRunCancel.ts`, `RunCancel.tsx`; `cancelRun` in `api.ts` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
+| Recorded blast radius of an approval request (F3.9d T4, ADR-0078): read from `approval_requested` or `GET /approvals`, shown as text in the approval panel and the Inbox, never computed | `blastRadius.ts` (pure), `blastRadiusView.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
-| Shared controls, design and language | `ui/`, `design/`, `i18n/` |
-| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values" switch | `settings/` (recording preference held by Electron main; capability report via `settings/useEngineReport.ts`) |
+| Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and language | `ui/`, `design/`, `i18n/` |
+| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values", "Record file diffs" and "Keep full Shell logs" switches | `settings/` (recording preference held by Electron main; Settings, Agents rows (F2.14): main's agent settings joined with the report in `settings/agentConfig.ts` (pure), `settings/useAgentSettings.ts`, `settings/agentRowConfig.tsx`, by adapter id only, never a path or value; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, also bounds the New run stepper) |
+| Settings, Execution, Default max concurrency (F2.5i): main's view (`ap:executionSettings`), the step that saves at once through `ap:setMaxConcurrency`, its notices and Restart engine; a restart it causes reads `GET /capabilities` again | `settings/executionModel.ts` (pure), `settings/useExecutionSettings.ts`, `settings/execution.tsx`; tests `desktop/test/settings-execution.test.tsx` |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
+| Local profile name (F2.5h): the `agentplane.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |
+| Full Shell log of a step (F3.5, ADR-0074): artifact list from `GET /runs/{id}`, states, first-MiB text through `readArtifact` | `artifacts.ts` (pure), `useRunArtifacts.ts`, `inspector/FullLog.tsx` (in the Log tab of `inspector/Detail.tsx`) |
 | Recorded run values and "Show values from run" (F2.3 E5b.1) | `values.ts`, `valuePicker.ts`, `useRunValues.ts`, `ValuePickerView.tsx` |
 | Edge inspector: states, safe value text, Copy, session recording hint (F2.3 E5b.2) | `editor/edgeValue.ts`, `editor/EdgeInspector.tsx`, `editor/EdgeValueBox.tsx`, `editor/valueText.ts`, `useSessionRecording.ts` |
 | JSON field select on bindings (F2.3b): the field for json sources, `set_edge_select`, the selected value on the target | `editor/selectable.ts`, `editor/SelectEditor.tsx`, `editor/AddBindingForm.tsx`, `selectedInputSlot` in `values.ts`; tests `desktop/test/select.test.tsx` |
-| Welcome screen as four-step setup (F2.11, ADR-0048): screen and capability hook, pure step/card/verdict/timing rules, check step, step panels, icons, Create outcome, styles | `welcome.tsx`, `setup.ts`, `setupCheck.tsx`, `setupSteps.tsx`, `setupIcons.tsx`, `setupCreate.ts`, `setup.css`; capability report and first-run flag in `capabilities.ts` |
+| Welcome screen as four-step setup (F2.11, ADR-0048): screen and capability hook, pure step/card/verdict/timing rules, check step, step panels, icons, Create outcome, styles | `welcome.tsx`, `setup.ts`, `setupCheck.tsx`, `setupSteps.tsx`, `setupIcons.tsx`, `setupCreate.ts`, `setup.css`; capability report, the shared `CapabilityView` type, the one row-tone mapping `rowTone` (Welcome and Settings, #220) and first-run flag in `capabilities.ts` |
 | New graph picker, bundled templates, draft and notices (F2.12) | `editor/TemplatePicker.tsx`, `templates.ts` |
 | Command palette and global shortcuts, one listener for every app chord (F2.5d) | `palette.ts` (pure model), `ui/CommandPalette.tsx`, `useShortcuts.ts`, wiring in `App.tsx` |
 | Story fixtures and bridge substitute | `screens.stories.tsx`, `storybook/bridge.tsx`, `storybook/fixtures.ts` |
@@ -88,16 +94,18 @@ as implemented merely because the full spec describes it.
 
 ## Choose regression tests
 
+- Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/agentplane/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
 - Event reduction, replay and stream loss: `desktop/test/reducer.test.ts`;
   schema-10 `value_recorded` streams leave run views unchanged:
   `desktop/test/schema10.test.ts`.
 - Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
-  Settings sections, Soon rows, save notices, Agents order and diagnostics (F2.5f):
-  `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`.
+  Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
+  `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`;
+  Settings, Agents rows (F2.14: table order, Detect join, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure, AGENTPLANE_CODEX_BIN source): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
 - Run overview selectors and views (F2.6: waits, critical path, outcome, node filters, timeline segments): `desktop/test/overview.test.ts`, `desktop/test/overview.test.tsx`.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.
-- Welcome screen, capability text and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
+- Welcome screen, capability text, the shared row tone and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
 - Template picker, draft (only the `id` line changes), notices and EN/PL keys: `desktop/test/templates.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
 - Attempt compare model and view: `desktop/test/compare.test.tsx`.
 - Node detail (F2.7: facts, check scope, files and diff summary, activity and its bounds, attempt input, log cut marker, replay equality): `desktop/test/node-detail.test.tsx` (jsdom), `desktop/test/node-detail-model.test.ts`; fixture `test/fixtures/agent-progress.json` is recorded by `internal/runtime/desktop_progress_fixture_test.go`. Data tab states: `desktop/test/node-data.test.tsx` (jsdom); values stay out of `reducer.ts`.
@@ -105,8 +113,11 @@ as implemented merely because the full spec describes it.
 - API/list/preflight failures: `desktop/test/api.test.ts`,
   `desktop/test/preflight.test.ts`; New run inputs, preflight rows and headline over
   recorded engine answers: `desktop/test/new-run.test.tsx`; pick and grant ordering:
-  `desktop/test/new-run-session.test.ts`; stories `NewRun.stories.tsx`.
+  `desktop/test/new-run-session.test.ts`; the max concurrency stepper, request, typed 422 and
+  "not recorded" below schema 19: `desktop/test/new-run-concurrency.test.tsx`; the Agent confirmation summary, badge and
+  start refusals (F2.14): `desktop/test/new-run-summary.test.tsx`; stories `NewRun.stories.tsx` (`AgentSummary*`, `AgentRefused*`).
 - Inbox queue and detail selectors (F2.5b): `desktop/test/inbox.test.ts`; stories `Screens/Inbox*`.
+- Blast radius in the approval panel and the Inbox (F3.9d T4): `desktop/test/blast-radius.test.tsx`; stories `Screens/Blast radius` (`blastRadius.stories.tsx`).
 - Timeline and bounded event detail:
   `desktop/test/insight.test.ts`.
 - Editor draft/layout and absence of local graph rules: `desktop/test/editor-doc.test.ts`,
@@ -117,6 +128,7 @@ as implemented merely because the full spec describes it.
 - Profile menu, theme and language preferences, shortcuts and About (F2.5c):
   `desktop/test/profile-menu.test.tsx`, `desktop/test/shell-dialogs.test.tsx`;
   the menu's keyboard model runs in a real browser in `npm run stories:test`.
+- Local profile name (F2.5h: normalisation, storage that throws, initials, fallback in EN and PL, long-name ellipsis, no hard-coded identity, story coverage): `desktop/test/profile-name.test.tsx`; typing on the welcome screen and in Settings, Skip, live update of the sidebar row and menu header, reload: `desktop/test/profile-name-dom.test.tsx`. The name is renderer-only: it never goes through `api.ts` or `window.agentplane`; stories pin it with the `profileName` parameter.
 - Language, design, accessibility and stories: `desktop/test/i18n.test.ts`,
   `desktop/test/tokens.test.ts`, `desktop/test/contrast.test.ts`,
   `desktop/test/a11y-static.test.ts`, `desktop/test/stories.test.ts`.

@@ -11,9 +11,10 @@ node state, retry and event emission.
 | --- | --- |
 | Gate config, required ports, supported kinds and path rules | `config.go` |
 | Verdict execution, predicate and reported-file comparison | `executor.go` |
-| Restricted read-only `/usr/bin/diff` comparison | `command.go` |
+| Restricted read-only `/usr/bin/diff` comparison | `command.go` (shared), `command_unix.go` (diff process), `command_windows.go` (in-process compare), `command_other.go` (fail closed) |
 | Test command loop check and its side-effect policy | `test_command.go` |
 | Git-observed changed-file scope, warn/deny and evidence budget | `changed_files.go` |
+| `changed_files_scope` rule grammar and path matching (F1.8, shared with policy) | `internal/domain/scope` |
 | Shared Git baseline capture and path observation | `internal/gitstate/AGENTS.md` |
 | Check Result schema and legacy decoding | `internal/events/AGENTS.md` |
 | Observation validation, trace order and loop feedback | `internal/runtime/AGENTS.md` |
@@ -48,6 +49,13 @@ node state, retry and event emission.
   `commandEvidenceBound` (30 s, `Executor.EvidenceBound` in tests); exceeding
   it is an operational error wrapping `context.DeadlineExceeded`, never a red
   verdict. `Executor.diffPath` is a test-only seam.
+  On Windows (F3.4a) the same config (`command: /usr/bin/diff`, which names
+  the semantics) compares the two opened files in process, bounded by the same
+  evidence bound and checked between 64 KiB chunks: exit 0 green, 1 red, no
+  stdout/stderr, no diff text. Other platforms fail closed. Platform choice is
+  by build tag (`compareFiles`), never `runtime.GOOS`. Junctions and other
+  reparse points (`ModeIrregular`) are rejected like symlinks, in the operand
+  path and in every component of `cwd`.
   Capture/redact bounded stdout and stderr with omitted-byte counts. Path
   preflight does not protect against hostile concurrent filesystem mutation
   and is not a general process sandbox.

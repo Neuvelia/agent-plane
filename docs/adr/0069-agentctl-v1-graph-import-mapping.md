@@ -1,7 +1,11 @@
 # ADR-0069 - Importing agentctl YAML v1 graphs into schema v0
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-11-27
+**Accepted:** by the owner on 2026-12-21 (PR #208), together with the F0.1a spec decisions:
+ordering-only `depends_on` becomes the `exit_code → after_X` edge (alternative A); `expect_status` is not
+translated automatically in v1 (the report suggests an F1.6a loop). Open: whether `--allow-weaker` must name
+each weakened kind.
 **Feature:** F0.1a (issue #206)
 **Respects:** ADR-0033 (schema v0 canonical; `depends_on`, `foreach`, `{{ }}` excluded), AGENTS.md rule 4 (edges are data dependencies)
 

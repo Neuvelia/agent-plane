@@ -95,9 +95,15 @@ async function settledBox(page, selector) {
   return handle.boundingBox()
 }
 const shot = async (page, name) => shots && (fs.mkdirSync(shots, { recursive: true }), page.screenshot({ path: path.join(shots, name + '.png') }))
-const status = (page, id) => page.locator(`[data-testid="node-${id}"]`).getAttribute('data-status')
+// F2.5g: node status is read from the run inspector's timeline ("What happened").
+const status = (page, id) => page.locator(`[data-testid="ri-step-${id}"]`).getAttribute('data-status')
 const waitStatus = (page, id, want) =>
-  page.waitForFunction(([i, w]) => document.querySelector(`[data-testid="node-${i}"]`)?.getAttribute('data-status') === w, [id, want], { timeout: 15000 })
+  page.waitForFunction(([i, w]) => document.querySelector(`[data-testid="ri-step-${i}"]`)?.getAttribute('data-status') === w, [id, want], { timeout: 15000 })
+const runStatus = (page) => page.getAttribute('[data-testid="run-status"]', 'data-run-status')
+const waitRunStatus = (page, want, timeout = 15000) =>
+  page.waitForFunction((w) => document.querySelector('[data-testid="run-status"]')?.getAttribute('data-run-status') === w, want, { timeout })
+const openStep = (page, id) => page.click(`[data-testid="ri-step-${id}"] > button`)
+const openAttempt = (page, id, n) => page.click(`[data-testid="ri-step-${id}"] [data-testid="ri-attempt-${n}"]`)
 
 // The native dialog is replaced in the main process, from this test process only: a renderer cannot reach it.
 const stubOpenDialog = (app, file) => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, file)
@@ -109,7 +115,616 @@ async function startDemo(app, page) {
   // F2.5e: the preflight headline is always shown; choosing the graph checks it.
   await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
   await page.click('[data-testid="run"]')
-  await page.waitForSelector('[data-testid="graph-map"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]')
+}
+
+// The fake Claude Code CLI of the cancel step: the probe answers of cmd/agentplane's fakeClaudeHelp,
+// then a TERM-ignoring tree whose grandchild publishes its PID atomically.
+const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare'
+const stubbornClaude = (pidFile) => `#!/bin/sh
+case "$*" in
+ *--version*) echo '2.1.332 (Claude Code)'; exit;;
+ *--help*) echo '${fakeClaudeHelp}'; exit;;
+esac
+trap '' TERM
+/bin/sh -c 'trap "" TERM; echo $$ >"$1.tmp" && /bin/mv "$1.tmp" "$1"; while :; do /bin/sleep 1; done' grandchild ${q(pidFile)} &
+wait
+`
+// Alive only when kill(pid, 0) succeeds and ps shows a state other than zombie: an orphan the
+// container's init has not reaped yet is dead (internal/testenv ProcessAlive, #274).
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+  } catch (err) {
+    if (err.code !== 'EPERM') return false
+  }
+  const ps = require('node:child_process').spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' })
+  const state = ps.stdout.trim()
+  return state !== '' && !state.startsWith('Z')
+}
+async function until(what, check, timeout = 20000) {
+  for (const end = Date.now() + timeout; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (check()) return
+  throw new Error(`timed out waiting for ${what}`)
+}
+
+// Configure the fake CLI in Settings, register a repository, start an Agent graph through the
+// New run summary, then Stop run… in the run inspector (F2.14 requirement 14, ADR-0079).
+async function cancelAgentRun(app, page, graphDir) {
+  const run = require('node:child_process').execFileSync
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(work, 'repo-')))
+  run('git', ['init', '-q'], { cwd: repo })
+  run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: repo })
+  const pidFile = path.join(work, 'agent-grandchild.pid')
+  const fake = path.join(work, 'claude')
+  fs.writeFileSync(fake, stubbornClaude(pidFile), { mode: 0o700 })
+  await stubOpenDialog(app, fake)
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await page.waitForSelector('[data-testid="agent-claude"][data-status="available"]', { timeout: 20000 })
+  await stubOpenDialog(app, repo)
+  await page.click('[data-testid="settings-nav-repositories"]')
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForSelector('[data-testid="repository-status"][data-status="ready"]', { timeout: 20000 })
+  const agentGraph = path.join(graphDir, 'agent-cancel.yaml')
+  fs.writeFileSync(agentGraph, `schema_version: 0\nid: agent-cancel\ninputs: {}\nnodes:\n  work:\n    type: agent\n    config:\n      adapter: claude\n      workspace: ${q(repo)}\n      task: wait until cancelled\n    outputs:\n      summary: {type: string}\nedges: []\noutputs:\n  summary: {from: work.outputs.summary}\n`)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  // Ready with warnings: the shared-workspace and Codex notes do not block an Agent graph.
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await until('the agent grandchild', () => fs.existsSync(pidFile))
+  const grandchild = Number(fs.readFileSync(pidFile, 'utf8').trim())
+  assert.equal(alive(grandchild), true)
+  // Stop run… asks first; the request is pending until the engine's events end the run.
+  await page.click('[data-testid="run-stop"]')
+  await page.click('[data-testid="run-stop-confirm"]')
+  await page.waitForSelector('[data-testid="run-cancel"][data-state="pending"]')
+  assert.equal(await runStatus(page), 'running', 'a 202 is a request, not a cancelled run')
+  await shot(page, '6b-cancel-pending')
+  await waitRunStatus(page, 'cancelled', 30000)
+  assert.equal(await page.textContent('[data-testid="ri-why-code"]'), 'user_cancel')
+  assert.equal(await status(page, 'work'), 'cancelled')
+  assert.equal(await page.locator('[data-testid="run-cancel"]').count(), 0)
+  assert.equal(alive(grandchild), false, 'the TERM-ignoring grandchild survived the cancel')
+  await shot(page, '6c-cancelled')
+  // The stored log: one cancel_requested{run, user_cancel, api}, before process_terminated and the run's end.
+  const runId = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'agent-cancel').run_id
+  const stored = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const cancels = stored.filter((e) => e.type === 'cancel_requested')
+  assert.deepEqual(cancels.map((e) => e.payload), [{ scope: 'run', reason: 'user_cancel', source: 'api' }])
+  const at = (type) => stored.findIndex((e) => e.type === type)
+  assert.ok(at('cancel_requested') < at('process_terminated') && at('process_terminated') < at('run_finished'))
+  assert.deepEqual([stored[at('run_finished')].payload.status, stored[at('run_finished')].payload.reason], ['cancelled', 'user_cancel'])
+  // A repeat is a 409 with the recorded outcome; a body never leaves main.
+  const again = await page.evaluate((id) => window.agentplane.request('POST', `/runs/${id}/cancel`), runId)
+  assert.deepEqual([again.status, again.body.error.code, again.body.run.status, again.body.run.reason], [409, 'run_finished', 'cancelled', 'user_cancel'])
+  const withBody = await page.evaluate((id) => window.agentplane.request('POST', `/runs/${id}/cancel`, {}), runId)
+  assert.deepEqual([withBody.status, withBody.body.error.message], [400, 'body not allowed'])
+}
+
+// F2.14 (#370): a cooperative fake Claude Code CLI from Settings to a restart. It answers the probes
+// like fakeClaudeHelp, then prints the stream-json records of cmd/agentplane's claudeFixture and
+// edits actual.txt, so the node succeeds. It holds the result until the test releases it, so its
+// progress can be seen while it runs. No provider, no network.
+async function agentRunToSuccess(app, page, graphDir) {
+  const run = require('node:child_process').execFileSync
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(work, 'repo-')))
+  run('git', ['init', '-q'], { cwd: repo })
+  run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: repo })
+  const release = path.join(work, 'agent-release')
+  const seenKey = path.join(work, 'agent-seen-key')
+  const pids = path.join(work, 'agent-pids')
+  const fake = path.join(work, 'claude-e2e')
+  fs.writeFileSync(fake, `#!/bin/sh
+case "$*" in
+ *--version*) echo '2.1.400 (Claude Code)'; exit;;
+ *--help*) echo '${fakeClaudeHelp}'; exit;;
+esac
+cat >/dev/null
+printf '%s %s' "$PPID" "$$" >${q(pids)}
+printf '%s' "$ANTHROPIC_API_KEY" >${q(seenKey)}.tmp && /bin/mv ${q(seenKey)}.tmp ${q(seenKey)}
+printf '%s\\n' '{"type":"system","subtype":"init"}'
+while [ ! -e ${q(release)} ]; do /bin/sleep 0.1; done
+printf edited >actual.txt
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structured_output":{"summary":"done","artifacts":[]}}'
+`, { mode: 0o700 })
+  const agentsFile = path.join(work, 'user', 'agents.json')
+  const savedClaude = () => JSON.parse(fs.readFileSync(agentsFile, 'utf8')).adapters.claude
+  const claudeRow = '[data-testid="agent-claude"]'
+  const rowFollows = (file, status) =>
+    page.waitForFunction(([f, s]) => document.querySelector('[data-testid="agent-file-claude"]')?.textContent === f && document.querySelector('[data-testid="agent-claude"]')?.getAttribute('data-status') === s, [file, status], { timeout: 20000 })
+  // roadmap: F2.14-AC4
+  // The marker is only in the app's environment, under a catalogue name of the configured adapter:
+  // main keeps it, passes it as --redact-env, and the graph's Agent node names it in environment_refs.
+  const marker = `ap-e2e-marker-${process.pid}-${Date.now()}`
+  const priorKey = env.ANTHROPIC_API_KEY
+  env.ANTHROPIC_API_KEY = marker
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const read = []
+  const request = async (method, route) => {
+    const answer = await page.evaluate(([m, r]) => window.agentplane.request(m, r), [method, route])
+    read.push(JSON.stringify(answer))
+    return answer
+  }
+  const dom = []
+  const keepDom = async () => dom.push(await page.content(), await page.evaluate(() => document.body.innerText))
+
+  // roadmap: F2.14-AC1
+  // Change, clear and choose again: the row follows each change after its sidecar restart, and
+  // agents.json holds the chosen absolute path. The dialog is main's; no path crosses the bridge.
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await rowFollows('claude', 'available')
+  assert.deepEqual(await page.$$eval('[data-testid="agent-env-claude"] li', (ls) => ls.map((l) => [l.textContent.includes('ANTHROPIC_API_KEY'), l.dataset.set])).then((ls) => ls.filter(([named]) => named)), [[true, 'true']])
+  await keepDom()
+  await stubOpenDialog(app, fake)
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await rowFollows('claude-e2e', 'available')
+  await page.waitForFunction(() => /2\.1\.400/.test(document.querySelector('[data-testid="agent-claude"] .st-agent-head')?.textContent ?? ''), null, { timeout: 20000 })
+  assert.deepEqual(savedClaude(), { path: fake })
+  await page.click('[data-testid="agent-clear-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await page.waitForSelector(`${claudeRow}[data-status="not_configured"]`, { timeout: 20000 })
+  assert.equal(await page.locator('[data-testid="agent-clear-claude"]').count(), 0)
+  assert.equal(JSON.parse(fs.readFileSync(agentsFile, 'utf8')).adapters.claude, undefined)
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await rowFollows('claude-e2e', 'available')
+  assert.deepEqual(savedClaude(), { path: fake })
+  await keepDom()
+
+  // roadmap: F2.14-AC8
+  // Register a repository, start through the New run summary and Start, watch the node's progress.
+  await stubOpenDialog(app, repo)
+  await page.click('[data-testid="settings-nav-repositories"]')
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForFunction((base) => [...document.querySelectorAll('[data-testid^="repository-"]')].some((r) => r.textContent.includes(base) && r.querySelector('[data-testid="repository-status"][data-status="ready"]')), path.basename(repo), { timeout: 20000 })
+  const agentGraph = path.join(graphDir, 'agent-run.yaml')
+  fs.writeFileSync(agentGraph, `schema_version: 0\nid: agent-e2e-run\ninputs: {}\nnodes:\n  work:\n    type: agent\n    config:\n      adapter: claude\n      workspace: ${q(repo)}\n      task: edit actual.txt\n      environment_refs: [ANTHROPIC_API_KEY]\n    outputs:\n      summary: {type: string, required: true}\n  probe:\n    type: shell\n    config:\n      command: /bin/sh\n      args: ["-c", "printf '%s' \\"\${ANTHROPIC_API_KEY:-absent}\\""]\n    outputs:\n      stdout: {type: string}\nedges: []\noutputs:\n  summary: {from: work.outputs.summary}\n`)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await keepDom()
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await openStep(page, 'work')
+  await page.click('[data-testid="tab-activity"]')
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="activity-item"][data-kind="status"]')].some((i) => i.textContent.includes('session_started')), null, { timeout: 20000 })
+  assert.equal(await status(page, 'work'), 'running', 'progress is seen while the agent runs')
+  await keepDom()
+  await shot(page, '6d-agent-progress')
+  // roadmap: F2.14-AC4
+  // The key reached the Agent node's process, and the Shell node that does not name it never saw it.
+  await until('the agent process', () => fs.existsSync(seenKey))
+  assert.equal(fs.readFileSync(seenKey, 'utf8'), marker, 'the Agent node received the key it names')
+  fs.writeFileSync(release, '')
+  await waitRunStatus(page, 'succeeded', 30000)
+  const runId = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run').map((r) => r.run_id)
+  assert.equal(runId.length, 1)
+  const stored = () => fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, runId[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const evidence = stored().filter((e) => e.type === 'node_evidence').map((e) => e.payload)
+  assert.equal(evidence.length, 1)
+  assert.deepEqual([evidence[0].adapter_id, evidence[0].adapter_version, evidence[0].changed_files.map((f) => f.path)], ['claude', '2.1.400', ['actual.txt']])
+  await openStep(page, 'probe')
+  await page.click('[data-testid="tab-log"]')
+  assert.equal(await page.textContent('[data-testid="node-log"]'), 'absent', 'a Shell node that does not name the key has none')
+  // roadmap: F2.14-AC8, F2.14-AC6
+  // The evidence in the inspector, recorded as the view to compare after the app restart.
+  const recordingFile = path.join(work, 'user', 'recording.json')
+  const recording = fs.existsSync(recordingFile) && JSON.parse(fs.readFileSync(recordingFile, 'utf8')).enabled
+  const shown = async () => {
+    await page.click('[data-testid="nav-runs"]')
+    const row = page.locator('[data-testid="run-row"]', { has: page.locator('[data-testid="run-open"]', { hasText: /^agent-e2e-run$/ }) })
+    await row.waitFor({ timeout: 15000 })
+    const listed = await row.textContent()
+    await row.locator('[data-testid="run-open"]').click()
+    await waitRunStatus(page, 'succeeded')
+    await page.click('[data-testid="ri-overview"]')
+    await page.waitForSelector('[data-testid="event-log"]')
+    const trace = [await page.textContent('[data-testid="event-count"]'), await page.textContent('[data-testid="event-log"]')]
+    await openStep(page, 'work')
+    await page.waitForSelector('[data-testid="ri-values"], [data-testid="ri-values-none"]', { timeout: 15000 })
+    const summary = await page.textContent('[data-testid="node-panel"]')
+    await page.click('[data-testid="tab-activity"]')
+    const activity = await page.textContent('[data-testid="activity"]')
+    await page.click('[data-testid="tab-facts"]')
+    const facts = [await page.textContent('[data-testid="fact-adapter"]'), await page.$$eval('[data-testid="observed-file"]', (fs) => fs.map((f) => f.textContent))]
+    await keepDom()
+    return { listed, trace, summary, activity, facts }
+  }
+  const before = await shown()
+  assert.match(before.listed, /Succeeded/)
+  assert.match(before.trace[1], /node_evidence/)
+  assert.ok(before.summary.includes('actual.txt'), 'the changed file is in the node summary')
+  if (recording) assert.ok(before.summary.includes('done'), "the Agent's recorded output is shown")
+  assert.match(before.activity, /session_started/)
+  assert.deepEqual(before.facts, ['claude 2.1.400', ['actual.txt']])
+  await request('GET', `/runs/${runId[0]}`)
+  await request('GET', '/approvals')
+  await request('GET', '/capabilities')
+  await shot(page, '6e-agent-evidence')
+
+  // roadmap: F2.14-AC4
+  // The marker is in no stored file, no API answer read through the bridge, no file main wrote
+  // (agents.json among them) and no text of the renderer. Electron main never forwards the
+  // sidecar's stdout or stderr, so those are covered by the Go tests, not here.
+  const filesUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : []))
+  const mainFiles = fs.readdirSync(path.join(work, 'user'), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(work, 'user', d.name))
+  assert.ok(mainFiles.includes(agentsFile))
+  const scan = () => {
+    for (const file of [...filesUnder(env.AGENTPLANE_STORE_DIR), ...mainFiles]) assert.equal(fs.readFileSync(file).includes(marker), false, `the marker leaked into ${file}`)
+    read.forEach((body, i) => assert.equal(body.includes(marker), false, `the marker leaked into API answer ${i}`))
+    dom.forEach((text, i) => assert.equal(text.includes(marker), false, `the marker leaked into the renderer (${i})`))
+  }
+  scan()
+
+  // roadmap: F2.14-AC1, F2.14-AC6
+  // An app restart (no run is active, the same environment): the Agents row shows its Detect status read again from
+  // GET /capabilities, and the run reads from the store exactly as it was shown before.
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const report = (await request('GET', '/capabilities')).body
+  assert.deepEqual(report.tools.filter((t) => t.id === 'claude').map((t) => [t.status, t.version]), [['available', '2.1.400']], "GET /capabilities reports the fake's own Detect")
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await rowFollows('claude-e2e', 'available')
+  await page.waitForFunction(() => /2\.1\.400/.test(document.querySelector('[data-testid="agent-claude"] .st-agent-head')?.textContent ?? ''), null, { timeout: 20000 })
+  await keepDom()
+  assert.deepEqual(await shown(), before, 'the run reads the same after the app restart')
+  scan()
+  // roadmap: F2.14-AC6
+  // Owner decision 2026-12-21 (N2 = A): an app quit while an Agent run is active ends it either
+  // cancelled with reason interrupt (serve finished within main's bound) or with no run_finished,
+  // which reads interrupted. After the restart the store and the inspector show one of the two.
+  fs.rmSync(release)
+  fs.rmSync(seenKey)
+  await stubOpenDialog(app, agentGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => /^Ready/.test(document.querySelector('[data-testid="preflight-status"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await page.waitForSelector('[data-testid="summary-start"]:not([disabled])', { timeout: 20000 })
+  await page.click('[data-testid="summary-start"]')
+  await page.waitForSelector('[data-testid="ri-timeline"]', { timeout: 20000 })
+  await waitStatus(page, 'work', 'running')
+  await until('the second agent process', () => fs.existsSync(seenKey))
+  const quitRun = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run' && r.run_id !== runId[0]).map((r) => r.run_id)
+  assert.equal(quitRun.length, 1)
+  // The fake's parent is the sidecar: wait until the quit app's engine is gone, so the store is
+  // final before it is read, then release a fake that outlived it and wait until that is gone too.
+  const [engine, agent] = fs.readFileSync(pids, 'utf8').split(' ').map(Number)
+  assert.equal(engine, sidecarPid(app), "the fake's parent is the app's sidecar")
+  if (priorKey === undefined) delete env.ANTHROPIC_API_KEY
+  else env.ANTHROPIC_API_KEY = priorKey
+  await app.close()
+  await until('the engine of the quit app to exit', () => !alive(engine))
+  fs.writeFileSync(release, '')
+  await until('the agent of the quit run to exit', () => !alive(agent))
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  const quitEvents = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, quitRun[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const quitEnd = quitEvents.filter((e) => e.type === 'run_finished').map((e) => [e.payload.status, e.payload.reason])
+  assert.ok(quitEnd.length === 0 || (quitEnd.length === 1 && quitEnd[0][0] === 'cancelled' && quitEnd[0][1] === 'interrupt'), `the quit run ended ${JSON.stringify(quitEnd)}`)
+  const quitStatus = quitEnd.length === 0 ? 'interrupted' : 'cancelled'
+  assert.equal((await request('GET', '/runs')).body.runs.find((r) => r.run_id === quitRun[0]).status, quitStatus)
+  await page.click('[data-testid="nav-runs"]')
+  await page.locator('[data-testid="run-row"]', { hasText: quitRun[0].slice(0, 8) }).locator('[data-testid="run-open"]').click()
+  await waitRunStatus(page, quitStatus)
+  if (quitStatus === 'cancelled') assert.equal(await page.textContent('[data-testid="ri-why-code"]'), 'interrupt')
+  await keepDom()
+  scan()
+  // Restore the cancel step's program for the steps after this one.
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-agents"]')
+  await stubOpenDialog(app, path.join(work, 'claude'))
+  await page.click('[data-testid="agent-choose-claude"]')
+  await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
+  await rowFollows('claude', 'available')
+  return { app, page }
+}
+
+// F3.5 T6 (ADR-0074): Settings -> Recording "Keep full Shell logs" applies at the next start. A small Shell
+// graph keeps one stdout log per step; the run inspector's Log tab opens it as text, and again after an app
+// restart; a deleted log file reads missing and a changed one damaged, with the rest of the run shown and no
+// alert. The switch is turned off again and the app restarted, so later steps run without it.
+async function keptShellLog(app, page, graphDir) {
+  const recordingFile = path.join(work, 'user', 'recording.json')
+  const shellLogsSaved = (want) => until(`shellLogs ${want} saved`, () => JSON.parse(fs.readFileSync(recordingFile, 'utf8')).shellLogs === want)
+  const setShellLogs = async (want) => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.waitForSelector('[data-testid="shell-logs-record"]:not([disabled])')
+    assert.equal(await page.isChecked('[data-testid="shell-logs-record"]'), !want)
+    await page.focus('[data-testid="shell-logs-record"]')
+    await page.keyboard.press('Space')
+    await shellLogsSaved(want)
+    await app.close()
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+  }
+  await setShellLogs(true)
+  // No listed --redact-env name is unset, so this session's serve keeps the logs (criterion 15).
+  assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')).redactEnv, [])
+  await page.click('[data-testid="nav-settings"]')
+  assert.equal(await page.textContent('[data-testid="shell-logs-session"]'), 'Full Shell logs are kept in this session.')
+  const printNode = (id, text) => `  ${id}:\n    type: shell\n    config: {command: /usr/bin/printf, args: [${q(text + '\\n')}]}\n`
+  const logGraph = path.join(graphDir, 'kept-shell-log.yaml')
+  fs.writeFileSync(logGraph, `schema_version: 0\nid: kept-shell-log\ninputs: {}\nnodes:\n${printNode('first', 'first kept line')}${printNode('second', 'second kept line')}edges: []\noutputs: {}\n`)
+  await stubOpenDialog(app, logGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+  const openRun = async () => {
+    await page.click('[data-testid="nav-runs"]')
+    await page.locator('[data-testid="run-open"]', { hasText: 'kept-shell-log' }).click()
+    await waitRunStatus(page, 'succeeded')
+  }
+  const openLog = async (step) => {
+    await openStep(page, step)
+    await page.click('[data-testid="tab-log"]')
+    await page.waitForSelector('[data-testid="full-log-state"]', { timeout: 15000 })
+    return page.getAttribute('[data-testid="full-log-state"]', 'data-state')
+  }
+  const readLog = async (step) => {
+    assert.equal(await openLog(step), 'available')
+    await page.click('[data-testid="full-log-open"]')
+    await page.waitForSelector('[data-testid="full-log-text"], [data-testid="full-log-read-notice"]', { timeout: 15000 })
+  }
+  const logText = () => page.textContent('[data-testid="full-log-text"]')
+  await readLog('first')
+  assert.equal(await logText(), 'first kept line\n')
+  // roadmap: F3.5-AC1
+  // The same log opens as text after an app restart, from the run store through a new engine.
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  await openRun()
+  await readLog('first')
+  assert.equal(await logText(), 'first kept line\n', 'the log read after a restart equals the log read live')
+  await shot(page, '6d-full-log-after-restart')
+  // roadmap: F3.5-AC2
+  // Delete the first step's log file and change one byte of the second's (same size, so it lists as
+  // stored and is refused as damaged when read).
+  const runId = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'kept-shell-log').run_id
+  const listed = (await page.evaluate((id) => window.agentplane.request('GET', `/runs/${id}`), runId)).body.artifacts
+  const fileOf = (step) => {
+    const found = listed.filter((a) => a.node_id === step)
+    assert.equal(found.length, 1, `one stored log for ${step}`)
+    return path.join(env.AGENTPLANE_STORE_DIR, runId, 'artifacts', found[0].sha256)
+  }
+  fs.rmSync(fileOf('first'))
+  const changed = fs.readFileSync(fileOf('second'))
+  changed[0] ^= 0x20
+  fs.writeFileSync(fileOf('second'), changed)
+  await openRun()
+  assert.equal(await openLog('first'), 'missing')
+  assert.equal(await page.locator('[data-testid="full-log-open"]').count(), 0, 'a missing log offers no read')
+  assert.equal(await status(page, 'first'), 'succeeded')
+  assert.equal(await status(page, 'second'), 'succeeded')
+  assert.equal(await page.locator('[role="alert"]:visible').count(), 0, 'a missing log raises no error')
+  await shot(page, '6e-full-log-missing')
+  await readLog('second')
+  assert.equal(await page.getAttribute('[data-testid="full-log-read-notice"]', 'data-state'), 'corrupt')
+  assert.equal(await page.locator('[data-testid="full-log-text"]').count(), 0, 'no byte of a damaged log is shown')
+  assert.equal(await page.locator('[role="alert"]:visible').count(), 0, 'a damaged log raises no error')
+  assert.equal(await runStatus(page), 'succeeded')
+  await setShellLogs(false)
+  return { app, page }
+}
+
+// F2.13 slice D: the repository list end to end, with its own repositories (ADR-0063). One path holds
+// a marker that must never reach the run store, the capability report or "Copy diagnostics".
+// Relaunches the app twice and returns the new one; every entry it adds is removed again.
+// Not run on Windows: F2.13 and the Agent path are Linux/macOS only (spec non-goals, F3.4a).
+async function repositoryList(app, page, graphDir) {
+  const run = require('node:child_process').execFileSync
+  const marker = 'ap-f213-marker'
+  const base = fs.realpathSync(work)
+  const gitRepo = (dir) => {
+    fs.mkdirSync(dir, { recursive: true })
+    run('git', ['init', '-q'], { cwd: dir })
+    run('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', 'commit', '--allow-empty', '-qm', 'base'], { cwd: dir })
+    return fs.realpathSync(dir)
+  }
+  const marked = gitRepo(path.join(base, marker, 'marked'))
+  const doomed = gitRepo(path.join(base, 'f213-doomed'))
+  const unlisted = gitRepo(path.join(base, 'f213-unlisted'))
+  const link = path.join(base, 'f213-marked-link')
+  fs.symlinkSync(marked, link)
+  const stored = path.join(work, 'user', 'repositories.json')
+  const storedIds = () => JSON.parse(fs.readFileSync(stored, 'utf8')).items.map((i) => i.id)
+  const list = async () => (await page.evaluate(() => window.agentplane.repositories())).items
+  const before = await list() // entries of other steps stay as they are
+  const ours = async () => (await list()).filter((e) => !before.some((b) => b.id === e.id))
+  const rows = '[data-testid="settings-repositories"] .st-row[data-testid^="repository-"]'
+  const rowIds = () => page.$$eval(rows, (els) => els.map((e) => e.getAttribute('data-testid').replace('repository-', '')))
+  const openRepositories = async () => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-repositories"]')
+    await page.waitForSelector('[data-testid="repositories-check"]:not([aria-disabled])')
+  }
+  const graphMenu = async (id) => {
+    if (!(await page.isVisible(`[data-testid="${id}"]`))) await page.click('[data-testid="graph-menu"]')
+    await page.click(`[data-testid="${id}"]`)
+  }
+  const pressOn = async (testId) => {
+    await page.focus(`[data-testid="${testId}"]`)
+    await page.keyboard.press('Enter')
+  }
+  // Main registers every stored entry again at each sidecar start; until it answers an entry is unknown.
+  const registered = async () => {
+    for (let i = 0; i < 400; i++, await page.waitForTimeout(50)) {
+      const items = await list()
+      if (items.every((e) => e.status !== 'unknown')) return items
+    }
+    throw new Error('the repository list stayed unknown after the sidecar started')
+  }
+  // A relaunch drops the page whose requests the final check reads, so check this one first.
+  const relaunch = async () => {
+    assert.deepEqual(page.external, [], 'no request may leave the app')
+    await app.close()
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+    return registered()
+  }
+
+  // roadmap: F2.13-AC1
+  // A cancelled dialog adds nothing; the chosen root is one ready entry labelled with its folder name.
+  await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
+  assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: false, reason: 'cancelled' })
+  assert.deepEqual(await list(), before, 'a cancelled dialog changes nothing')
+  await openRepositories()
+  await stubOpenDialog(app, marked)
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length === n, [rows, before.length + 1])
+  const [entry] = await ours()
+  assert.deepEqual(entry, { id: entry.id, label: 'marked', status: 'ready', path: marked }, 'the renderer gets id, label, status and the canonical root as text')
+  assert.equal(await page.textContent(`[data-testid="repository-${entry.id}"] b`), 'marked')
+  assert.equal(await page.getAttribute(`[data-testid="repository-${entry.id}"] [data-testid="repository-status"]`, 'data-status'), 'ready')
+
+  // roadmap: F2.13-AC8
+  // The same root again, and once through a symlink, is the existing entry: still one.
+  for (const folder of [marked, link]) {
+    await stubOpenDialog(app, folder)
+    assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: true, entry }, folder)
+  }
+  assert.deepEqual(await ours(), [entry])
+  assert.equal(storedIds().filter((id) => id === entry.id).length, 1)
+  await stubOpenDialog(app, doomed)
+  await page.click('[data-testid="repositories-add"]')
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length === n, [rows, before.length + 2])
+  const doomedEntry = (await ours()).find((e) => e.path === doomed)
+  assert.equal(doomedEntry?.status, 'ready')
+
+  // roadmap: F2.13-AC6 (e2e note)
+  // agent-scoped-approval created with the repository chosen: the placeholder diagnostic is gone without a keystroke.
+  const filled = path.join(graphDir, 'repo-filled')
+  await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
+  await page.click('[data-testid="nav-editor"]')
+  await graphMenu('editor-new')
+  await page.check('[data-testid="template-agent-scoped-approval"]')
+  await page.selectOption('[data-testid="template-repository-select"]', entry.id)
+  await page.click('[data-testid="picker-create"]')
+  await page.waitForFunction((p) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(p), marked)
+  await page.waitForSelector('[data-testid="issues-empty"]', { state: 'attached', timeout: 15000 })
+  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 0)
+  await page.click('[data-testid="editor-save"]')
+  await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+  const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: repo-filled').split('\n')
+  const filledBytes = fs.readFileSync(`${filled}.yaml`)
+  const changed = filledBytes.toString('utf8').split('\n').map((l, i) => [l, template[i]]).filter(([l, t]) => l !== t)
+  assert.equal(changed.length, 1, 'only the workspace line differs from the template')
+  assert.ok(changed[0][0].includes(marked) && changed[0][0].includes('# FILL:') && /workspace: ""/.test(changed[0][1]), changed[0][0])
+  const cli = require('node:child_process').spawnSync(engine, ['graph', 'validate', `${filled}.yaml`, '--json'], { encoding: 'utf8', timeout: 60000 })
+  assert.equal(JSON.parse(cli.stdout).diagnostics.some((d) => d.code === 'E_NODE_CONFIG_INVALID'), false, cli.stdout)
+  await graphMenu('editor-close')
+
+  // roadmap: F2.13-AC3
+  // A relaunch with the same user-data directory lists the same ids and labels in the same order.
+  const listed = (await list()).map(({ id, label }) => ({ id, label }))
+  assert.deepEqual(JSON.parse(fs.readFileSync(stored, 'utf8')).version, 1)
+  assert.equal(fs.statSync(stored).mode & 0o777, 0o600)
+  const afterRestart = await relaunch()
+  assert.deepEqual(afterRestart.map(({ id, label }) => ({ id, label })), listed)
+  assert.deepEqual((await ours()).map((e) => e.status), ['ready', 'ready'], 'the new sidecar holds both again')
+  await openRepositories()
+  assert.deepEqual(await rowIds(), listed.map((e) => e.id))
+
+  // roadmap: F2.13-AC5
+  // A deleted folder is missing after Check again, stays listed and is not offered as a workspace.
+  // (not_accessible needs chmod 000, which root reads anyway: covered by vitest and Go, not here.)
+  fs.rmSync(doomed, { recursive: true, force: true })
+  await page.click('[data-testid="repositories-check"]')
+  await page.waitForSelector(`[data-testid="repository-${doomedEntry.id}"] [data-testid="repository-status"][data-status="missing"]`)
+  assert.deepEqual((await ours()).map((e) => [e.id, e.status]), [[entry.id, 'ready'], [doomedEntry.id, 'missing']])
+  assert.ok(storedIds().includes(doomedEntry.id), 'a missing entry keeps its place in the file')
+  const offered = async (sel) => {
+    const options = await page.$$eval(`${sel} option`, (os) => os.map((o) => ({ value: o.value, disabled: o.disabled })))
+    assert.deepEqual(options.find((o) => o.value === doomed), { value: doomed, disabled: true }, `${sel}: a missing entry is not offered`)
+    assert.deepEqual(options.find((o) => o.value === marked), { value: marked, disabled: false }, sel)
+  }
+  await stubOpenDialog(app, `${filled}.yaml`)
+  await page.click('[data-testid="nav-editor"]')
+  await graphMenu('editor-open')
+  await page.waitForSelector('[data-testid="node-implement"]')
+  await pressOn('find-step')
+  await pressOn('list-node-implement')
+  await page.waitForSelector('[data-testid="workspace-picker-select"]')
+  await offered('[data-testid="workspace-picker-select"]')
+  assert.match(await page.textContent('[data-testid="workspace-picker-from"]'), /marked/)
+  await graphMenu('editor-close')
+  const offerGraph = path.join(graphDir, 'repo-offer.yaml')
+  fs.writeFileSync(offerGraph, `schema_version: 0\nid: repo-offer\ninputs: {}\nnodes:\n  work:\n    type: agent\n    config:\n      adapter: claude\n      workspace: ${q(unlisted)}\n      task: never started\n    outputs:\n      summary: {type: string}\nedges: []\noutputs:\n  summary: {from: work.outputs.summary}\n`)
+  await stubOpenDialog(app, offerGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForSelector('[data-testid="repo-pick-work"]', { timeout: 15000 })
+  await offered('[data-testid="repo-pick-work"]')
+
+  // roadmap: F2.13-AC10
+  // With the marked root registered, a run, the stored files, the capability report and both
+  // "Copy diagnostics" texts hold no part of its path.
+  const privacyGraph = path.join(graphDir, 'repo-privacy.yaml')
+  fs.writeFileSync(privacyGraph, `schema_version: 0\nid: repo-privacy\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: {command: /usr/bin/printf, args: ["private\\n"]}\nedges: []\noutputs: {}\n`)
+  await stubOpenDialog(app, privacyGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+  const files = fs.readdirSync(env.AGENTPLANE_STORE_DIR, { recursive: true }).map((f) => path.join(env.AGENTPLANE_STORE_DIR, f)).filter((f) => fs.statSync(f).isFile())
+  assert.ok(files.some((f) => f.endsWith('events.jsonl')))
+  for (const f of files) assert.equal(fs.readFileSync(f, 'utf8').includes(marker), false, `${f} names the marked repository`)
+  const caps = await page.evaluate(() => window.agentplane.request('GET', '/capabilities'))
+  assert.equal(caps.status, 200)
+  assert.equal(JSON.stringify(caps.body).includes(marker), false, 'the capability report names the marked repository')
+  const copied = async (button, result) => {
+    await page.click(button)
+    await page.waitForFunction((sel) => /copied/i.test(document.querySelector(sel)?.textContent ?? ''), result)
+    const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+    assert.ok(text.length > 0 && !text.includes(marker) && !text.includes(base), text)
+  }
+  await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-about"]')
+  await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid="about-engine"]')?.textContent ?? ''))
+  await copied('[data-testid="settings-about"] [data-testid="about-copy"]', '[data-testid="about-copy-result"]')
+  await page.click('[data-testid="profile"]')
+  await page.click('[data-testid="profile-about"]')
+  await page.waitForSelector('[data-testid="about-dialog"] [data-testid="about-copy"]:not([disabled])')
+  await copied('[data-testid="about-dialog"] [data-testid="about-copy"]', '[data-testid="about-copy-status"]')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-testid="about-dialog"]', { state: 'detached' })
+
+  // roadmap: F2.13-AC4
+  // Remove: gone from the screen and the file, a second remove is not_found, a graph naming the
+  // root is byte-identical, and a relaunch does not bring it back. The missing entry goes too.
+  await openRepositories()
+  for (const gone of [entry, doomedEntry]) {
+    await page.click(`[data-testid="repository-${gone.id}"] [data-testid="repository-remove"]`)
+    await page.waitForSelector(`[data-testid="repository-${gone.id}"]`, { state: 'detached' })
+    assert.deepEqual(await page.evaluate((id) => window.agentplane.removeRepository(id), gone.id), { ok: false, reason: 'not_found' })
+    assert.equal(storedIds().includes(gone.id), false)
+  }
+  assert.ok(fs.readFileSync(`${filled}.yaml`).equals(filledBytes), 'Remove does not change a graph file naming the root')
+  assert.deepEqual((await relaunch()).map((e) => e.id), before.map((e) => e.id))
+  assert.deepEqual(await ours(), [])
+  return { app, page }
 }
 
 ;(async () => {
@@ -130,12 +745,20 @@ async function startDemo(app, page) {
     const engineVersion = require('node:child_process').execFileSync(env.AGENTPLANE_BIN, ['version'], { encoding: 'utf8' }).trim()
     assert.ok((await page.textContent('[data-testid="cap-engine-version"]')).includes(engineVersion.split(/\s+/).pop()), 'Engine row shows the sidecar version')
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cap-list"] > li')].map((li) => [li.dataset.testid, li.dataset.status]))
-    assert.deepEqual(rows.map((r) => r[0]), ['cap-engine', 'cap-git', 'cap-codex', 'cap-claude', 'cap-cursor-agent', 'cap-gemini', 'cap-shell', 'cap-docker'])
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(rows[1][1]), `git status ${rows[1][1]}`)
-    assert.equal(rows[2][1], 'not_configured')
-    for (const [, st] of rows.slice(3, 6)) assert.ok(['missing', 'detected_no_adapter'].includes(st), st)
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(rows[6][1]), `shell status ${rows[6][1]}`)
-    assert.ok(['available', 'missing'].includes(rows[7][1]), `docker status ${rows[7][1]}`)
+    // The engine's row order (cmd/agentplane TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs):
+    // git, the adapter rows in adapter-table order (adapters not in capability.AgentCLIs, so codex and copilot),
+    // the PATH-only agent CLIs in capability.AgentCLIs order, then the shell and Docker.
+    const adapters = ['codex', 'copilot']
+    const agentCLIs = ['claude', 'cursor-agent', 'gemini', 'grok', 'opencode']
+    const ids = ['engine', 'git', ...adapters, ...agentCLIs, 'shell', 'docker']
+    assert.deepEqual(rows.map((r) => r[0]), ids.map((id) => `cap-${id}`))
+    const statusOf = Object.fromEntries(rows.map(([id, st]) => [id.replace(/^cap-/, ''), st]))
+    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.git), `git status ${statusOf.git}`)
+    // The desktop engine is started without adapter binaries.
+    for (const id of adapters) assert.equal(statusOf[id], 'not_configured', `${id} status`)
+    for (const id of agentCLIs) assert.ok(['missing', 'detected_no_adapter'].includes(statusOf[id]), `${id} status ${statusOf[id]}`)
+    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.shell), `shell status ${statusOf.shell}`)
+    assert.ok(['available', 'missing'].includes(statusOf.docker), `docker status ${statusOf.docker}`)
     const firstCheck = await page.textContent('[data-testid="cap-announce"]')
     assert.match(firstCheck, /Check finished/)
     await page.keyboard.press('Tab')
@@ -561,8 +1184,10 @@ async function startDemo(app, page) {
     await page.waitForFunction(() => !document.querySelector('[data-testid="run-blocked"]'))
     await page.click('[data-testid="editor-save-run"]')
     await page.waitForSelector('[data-testid="run-status"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
-    const exec = require('node:child_process').execFileSync
+    await waitRunStatus(page, 'succeeded', 20000)
+    // A synchronous call blocks the event loop, so no Playwright timeout can fire while it runs:
+    // bound it, so an engine call that never returns fails with its command instead of hanging the demo.
+    const exec = (file, args, options = {}) => require('node:child_process').execFileSync(file, args, { timeout: 60000, killSignal: 'SIGKILL', ...options })
     const bin = engine
     exec(bin, ['graph', 'validate', path.join(graphDir, 'roundtrip.yaml')])
     exec(bin, ['run', path.join(graphDir, 'roundtrip.yaml'), '--store-dir', path.join(work, 'cli-runs')])
@@ -613,7 +1238,12 @@ async function startDemo(app, page) {
       ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'],
     )
     // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
-    assert.match(await page.textContent('[data-testid="picker-entry-agent-scoped-approval"]'), /Needs Codex: Not configured\./)
+    // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
+    const codexNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    await page
+      .waitForFunction((sel) => /Needs Codex: Not configured\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
+      .catch(() => undefined)
+    assert.match(await page.textContent(codexNotice), /Needs Codex: Not configured\./)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
@@ -638,7 +1268,7 @@ async function startDemo(app, page) {
     await page.focus('[data-testid="editor-save-run"]')
     await page.keyboard.press('Enter')
     await page.waitForSelector('[data-testid="run-status"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
+    await waitRunStatus(page, 'succeeded', 20000)
     assert.equal(fs.readFileSync(path.join(graphDir, 'from-template.yaml'), 'utf8'), readTemplate('parallel-shell').replace(/^id: parallel-shell$/m, 'id: from-template'))
     exec(bin, ['graph', 'validate', path.join(graphDir, 'from-template.yaml')])
     // The desktop does not show output values; the same saved file run through the CLI yields the template's result.
@@ -930,7 +1560,7 @@ async function startDemo(app, page) {
     for (const id of ['projects', 'runners', 'docs']) await page.click(`[data-testid="nav-${id}"]`, { force: true })
     assert.equal(await page.isVisible('[data-testid="inbox"]'), true, 'a disabled entry must not navigate')
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
-    assert.match(await page.textContent('[data-testid="profile"]'), /^KW\s*Kacper\s*Local$/)
+    assert.match(await page.textContent('[data-testid="profile"]'), /^Local user\s*Local$/)
     assert.equal(await page.isVisible('[data-testid="nav-approvals"]'), true)
 
     // roadmap: F2.5c-AC4
@@ -978,35 +1608,29 @@ async function startDemo(app, page) {
     assert.equal(await status(page, 'fast'), 'succeeded')
     assert.equal(await status(page, 'flaky'), 'succeeded')
     assert.equal(await status(page, 'apply'), 'pending')
-    assert.equal(await page.textContent('[data-testid="run-status"]'), 'Running')
+    assert.equal(await runStatus(page), 'running')
     assert.equal(await page.textContent('[data-testid="approvals-badge"]'), '1')
     await shot(page, '1-waiting-for-human')
 
-    // R3 motion: the flowing edge animates normally and stops under reduced motion.
-    await page.waitForSelector('.react-flow__edge.animated path', { state: 'attached' })
-    // Regression: React Flow draws no edges at all if node objects are replaced per event batch.
-    assert.equal(await page.locator('.react-flow__edge').count(), 3)
-    const edgeAnimation = () => page.evaluate(() => getComputedStyle(document.querySelector('.react-flow__edge.animated path')).animationName)
-    assert.notEqual(await edgeAnimation(), 'none')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    assert.equal(await edgeAnimation(), 'none')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    // roadmap: F2.5g-AC4
+    // F2.5g: the verdict names the waiting step; Stop is offered on a running run (ADR-0079).
+    assert.match(await page.textContent('[data-testid="run-status"]'), /Waiting for you: approve/)
+    assert.equal(await page.getAttribute('[data-testid="run-stop"]', 'aria-disabled'), null)
 
     // 2. Only the failing node was retried; its red check has reason + evidence.
-    await page.click('[data-testid="node-flaky"]')
-    // One attempt is shown at a time; the segmented control picks it (latest by default).
+    // roadmap: F2.5g-AC2
+    await openAttempt(page, 'flaky', 2)
     const attempt = page.locator('[data-testid="attempt"]')
     assert.equal(await attempt.count(), 1)
-    assert.match(await attempt.textContent(), /accepted/)
-    await page.click('[data-testid="attempt-tab-1"]')
-    assert.match(await attempt.textContent(), /rejected/)
+    assert.match(await page.textContent('[data-testid="ri-told"]'), /Accepted/)
+    await openAttempt(page, 'flaky', 1)
     // roadmap: F2.7-AC1
-    assert.match(await attempt.locator('[data-testid="check-reason"]').textContent(), /predicate mismatch/)
-    await page.click('[data-testid="attempt-tab-2"]')
-    assert.match(await attempt.textContent(), /accepted/)
+    assert.match(await page.textContent('[data-testid="ri-check-reason"]'), /predicate mismatch/)
+    assert.match(await page.textContent('[data-testid="ri-told"]'), /So attempt 2 was told/)
+    await openAttempt(page, 'flaky', 2)
     // roadmap: F2.7 (node detail facts and changed files)
-    // Facts header and changed files render for a finished node; a Shell producer is "not observed", never "0 files".
-    assert.match(await page.textContent('[data-testid="attempt-tab-2"]'), /Attempt 2, accepted/)
+    // Facts and changed files render for a finished node; a Shell producer is "not observed", never "0 files".
+    await page.click('[data-testid="tab-facts"]')
     const flakyFacts = await page.textContent('[data-testid="node-facts"]')
     assert.match(flakyFacts, /Node run/)
     assert.doesNotMatch(await page.textContent('[data-testid="fact-duration"]'), /running|unknown/)
@@ -1018,8 +1642,16 @@ async function startDemo(app, page) {
     await page.waitForSelector('[data-testid="data-output"] [data-testid="data-state"][data-state="not_recorded"]')
     assert.match(await page.textContent('[data-testid="data-output"]'), /json/)
     assert.equal(await page.locator('[data-testid="data-open-settings"]').count(), 1)
-    await page.click('[data-testid="tab-attempts"]')
-    // View switch: YAML replaces the map, Split shows both.
+    await page.click('[data-testid="tab-summary"]')
+    // roadmap: F2.5g-AC5
+    // "Graph, timeline and events": the live graph with its view switch, the F2.6 overview and the event log.
+    await page.click('[data-testid="ri-overview"]')
+    await page.waitForSelector('[data-testid="graph-map"]')
+    // R3 motion: the flowing edge stops under reduced motion (the run still waits for a person).
+    assert.equal(await page.locator('.react-flow__edge').count(), 3)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.react-flow__edge.animated path')].every((p) => getComputedStyle(p).animationName === 'none')), true)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.click('[data-testid="view-yaml"]')
     assert.match(await page.textContent('[data-testid="graph-yaml"]'), /demo-vertical/)
     assert.equal(await page.locator('[data-testid="graph-map"]').count(), 0)
@@ -1027,24 +1659,24 @@ async function startDemo(app, page) {
     await page.waitForSelector('[data-testid="graph-map"]')
     assert.equal(await page.locator('[data-testid="graph-yaml"]').count(), 1)
     await page.click('[data-testid="view-map"]')
+    // A map node opens that step in the inspector.
     await page.click('[data-testid="node-fast"]')
-    assert.match(await page.textContent('[data-testid="node-panel"]'), /no correction loop/)
-    await page.click('[data-testid="node-flaky"]')
-    // F2.6: the overview. A succeeded run has no outcome card; a timeline row selects its node; the Retried filter leaves flaky.
+    assert.match(await page.textContent('[data-testid="node-panel"]'), /Ran and succeeded/)
+    await page.click('[data-testid="ri-overview"]')
+    // F2.6: a running run without a failure has no outcome card; a timeline row opens its step; the Retried filter leaves flaky.
     assert.equal(await page.locator('[data-testid="run-outcome"]').count(), 0)
     assert.match(await page.textContent('[data-testid="critical-path-nodes"]'), /approve/)
     await page.click('[data-testid="timeline-row-fast"]')
-    assert.equal(await page.locator('[data-testid="node-fast"].sel').count(), 1)
+    assert.equal(await page.getAttribute('[data-testid="ri-step-fast"] > button', 'aria-current'), 'step')
+    await page.click('[data-testid="ri-overview"]')
     await page.click('[data-testid="nodes-retried"]')
     assert.equal(await page.locator('[data-testid="node-apply"][data-dimmed="true"]').count(), 1)
     assert.equal(await page.locator('[data-testid="timeline-row-flaky"]').count(), 1)
-    assert.equal(await page.locator('[data-testid="timeline-row-apply"]').count(), 0)
+    assert.equal(await page.locator('[data-testid="timeline-row-fast"]').count(), 0)
     await page.click('[data-testid="nodes-all"]')
-    await page.click('[data-testid="node-flaky"]')
     await shot(page, '2-attempts-reason-evidence')
 
     // R2: run summary, timeline and event log come from the event stream.
-    await page.click('[data-testid="node-fast"]')
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Wall clock/)
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Tokens/)
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Retries\s*1/)
@@ -1087,10 +1719,12 @@ async function startDemo(app, page) {
     await page.click('[data-testid="nav-runs"]')
     await page.click('[data-testid="run-row"]')
     await waitStatus(page, 'apply', 'succeeded')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded')
-    await page.click('[data-testid="node-approve"]')
+    await waitRunStatus(page, 'succeeded')
+    assert.match(await page.textContent('[data-testid="run-status"]'), /Finished: all 4 steps succeeded/)
+    await openStep(page, 'approve')
     assert.match(await page.textContent('[data-testid="decision"]'), /approved.*ship it/i)
     await shot(page, '4-succeeded')
+    await page.click('[data-testid="ri-overview"]')
     const finishedEvents = await page.textContent('[data-testid="event-count"]')
 
     // roadmap: F2.5f-AC3
@@ -1106,7 +1740,7 @@ async function startDemo(app, page) {
     await page.keyboard.press('Space')
     await page.waitForSelector('[data-testid="values-saved"]')
     assert.equal(await page.isChecked('[data-testid="values-record"]'), true)
-    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [] })
+    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [], diffs: false, shellLogs: false })
     assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'NOT_SAVED_YET', 'a toggle must not discard a typed draft')
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'values-record', 'focus stays on the switch')
     await page.fill('[data-testid="values-redact-env"]', 'not a name!')
@@ -1159,15 +1793,17 @@ async function startDemo(app, page) {
     assert.match(await page.textContent('[data-testid="run-row"]'), /Succeeded/)
     await page.click('[data-testid="run-row"]')
     await waitStatus(page, 'apply', 'succeeded')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded')
+    await waitRunStatus(page, 'succeeded')
+    await page.click('[data-testid="ri-overview"]')
     assert.equal(await page.textContent('[data-testid="event-count"]'), finishedEvents)
     // Summary, timeline and event log are rebuilt from the stored events too.
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Wall clock/)
     assert.match(await page.textContent('[data-testid="event-log"]'), /run_finished/)
-    await page.click('[data-testid="node-flaky"]')
-    // Both attempts are rebuilt from the stored events (one tab each).
-    assert.equal(await page.locator('[data-testid^="attempt-tab-"]').count(), 2)
+    // Both attempts are rebuilt from the stored events (one row each).
+    assert.equal(await page.locator('[data-testid="ri-step-flaky"] [data-testid^="ri-attempt-"]').count(), 2)
     // roadmap: F2.7 (the same node detail after a restart, from stored events)
+    await openAttempt(page, 'flaky', 2)
+    await page.click('[data-testid="tab-facts"]')
     assert.equal(await page.textContent('[data-testid="node-facts"]'), flakyFacts)
     assert.match(await page.textContent('[data-testid="files-not-observed"]'), /Shell/)
     await shot(page, '5-after-restart')
@@ -1176,9 +1812,9 @@ async function startDemo(app, page) {
     // 5. Reject: the run fails, the dependent node is skipped.
     await startDemo(app, page)
     await waitStatus(page, 'approve', 'waiting_human')
-    await page.click('[data-testid="node-approve"]')
+    await openStep(page, 'approve')
     await page.click('[data-testid="approval-box"] button.danger')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Failed')
+    await waitRunStatus(page, 'failed')
     assert.equal(await status(page, 'approve'), 'failed')
     assert.equal(await status(page, 'apply'), 'skipped')
     await shot(page, '6-rejected')
@@ -1288,7 +1924,7 @@ async function startDemo(app, page) {
     // The file is saved again after it was chosen and checked: the run reads the saved bytes.
     fs.writeFileSync(chosen, say('second'))
     await page.click('[data-testid="run"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="run-status"]')?.textContent === 'Succeeded', null, { timeout: 20000 })
+    await waitRunStatus(page, 'succeeded', 20000)
     const listed = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
     const started = listed.filter((r) => r.graph_id === 'newrun')
     assert.equal(started.length, 1)
@@ -1303,6 +1939,57 @@ async function startDemo(app, page) {
     const afterRefusals = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
     assert.equal(afterRefusals.length, listed.length, 'a refused path starts no run')
 
+    // roadmap: F2.5i-AC6
+    // F2.5i: with no run active, Settings saves the default max concurrency 1; main writes execution.json
+    // and restarts the engine with --max-concurrency 1, so New run starts at 1 with both buttons at their
+    // bound and the run records run_started.max_concurrency 1.
+    const executionFile = path.join(work, 'user', 'execution.json')
+    assert.equal(fs.existsSync(executionFile), false, 'nothing is saved before the field is used')
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-execution"]')
+    await page.waitForSelector('[data-testid="settings-concurrency-down"]:not([disabled])')
+    assert.equal(await page.textContent('[data-testid="settings-concurrency-value"]'), '2', 'no saved value: the serve default')
+    await page.click('[data-testid="settings-concurrency-down"]')
+    await page.waitForSelector('[data-testid="concurrency-restarted"]', { timeout: 20000 })
+    assert.equal(await page.textContent('[data-testid="concurrency-restarted"]'), 'Applied: the engine restarted.')
+    assert.equal(await page.textContent('[data-testid="settings-concurrency-value"]'), '1')
+    assert.deepEqual(JSON.parse(fs.readFileSync(executionFile, 'utf8')), { version: 1, maxConcurrency: 1 })
+    if (!win) assert.equal(fs.statSync(executionFile).mode & 0o777, 0o600)
+    await stubOpenDialog(app, chosen)
+    await page.click('[data-testid="nav-new"]')
+    await page.click('[data-testid="choose"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+    await page.waitForFunction(() => document.querySelector('[data-testid="nr-conc-value"]')?.textContent === '1')
+    assert.equal(await page.isDisabled('[data-testid="nr-conc-down"]'), true, 'minus is at 1')
+    assert.equal(await page.isDisabled('[data-testid="nr-conc-up"]'), true, 'plus is at the configured limit')
+    await page.click('[data-testid="run"]')
+    await waitRunStatus(page, 'succeeded', 20000)
+    await page.click('[data-testid="ri-overview"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="run-concurrency"]')?.textContent === '1')
+    // Restore the serve default (2) for the steps below; there is no reset action, so 2 is saved
+    // (spec non-goal: "saving 2 has the same effect"). A one-core runner cannot go above 1 and keeps it.
+    const { cores } = await page.evaluate(() => window.agentplane.executionSettings())
+    if (cores >= 2) {
+      await page.click('[data-testid="nav-settings"]')
+      await page.click('[data-testid="settings-nav-execution"]')
+      await page.click('[data-testid="settings-concurrency-up"]:not([disabled])')
+      // Settings may still show the first save's notice: wait until this save is answered (not busy).
+      await page.waitForFunction(() => document.querySelector('[data-testid="settings-concurrency-value"]')?.textContent === '2' && !!document.querySelector('[data-testid="concurrency-restarted"]') && document.querySelector('[data-testid="settings-concurrency-down"]')?.disabled === false, null, { timeout: 20000 })
+      assert.deepEqual(JSON.parse(fs.readFileSync(executionFile, 'utf8')), { version: 1, maxConcurrency: 2 })
+      assert.deepEqual(await page.evaluate(() => window.agentplane.executionSettings()), { saved: 2, file: 'ok', cores, used: 2, clamped: false, pending: false })
+    }
+
+    // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step), F2.14-AC10
+    // ADR-0079: an Agent run cancelled from the run inspector. The fake Claude Code CLI answers the
+    // capability probes, then ignores SIGTERM and starts a grandchild that ignores it too, so the
+    // engine has to force the tree after the grace. No provider, no network.
+    if (!win) await cancelAgentRun(app, page, graphDir)
+    if (!win) ({ app, page } = await keptShellLog(app, page, graphDir))
+
+    // roadmap: F2.14-AC1, F2.14-AC4, F2.14-AC6, F2.14-AC8
+    if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
+    if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
+
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.
     await startDemo(app, page)
@@ -1311,12 +1998,15 @@ async function startDemo(app, page) {
     // Only the sidecar this app started is killed: it is the engine child of the Electron main process.
     process.kill(sidecarPid(app), 'SIGKILL')
     await page.waitForSelector('[data-testid="connection-lost"]', { timeout: 15000 })
-    assert.equal(await page.textContent('[data-testid="run-status"]'), 'Connection lost')
+    assert.equal(await runStatus(page), 'lost')
+    assert.match(await page.textContent('[data-testid="run-status"]'), /Connection lost/)
     assert.equal(await status(page, 'approve'), 'waiting_human')
     assert.equal(await status(page, 'apply'), 'pending')
     assert.equal(await page.locator('[data-testid="approval-box"] button.primary').isDisabled(), true)
     await shot(page, '7-connection-lost')
-    assert.match(await page.textContent('[data-testid="connection-indicator"]'), /Connection lost/)
+    // The inspector is full-bleed (F2.5g); the global bar of the next screen says the engine is gone.
+    await page.click('[data-testid="nav-inbox"]')
+    await page.waitForFunction(() => /Connection lost/.test(document.querySelector('[data-testid="connection-indicator"]')?.textContent || ''), null, { timeout: 15000 })
     assert.deepEqual(page.external, [], 'no request may leave the app')
     console.log('desktop e2e: OK')
   } finally {

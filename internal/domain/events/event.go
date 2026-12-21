@@ -7,7 +7,7 @@ import (
 
 // SchemaVersion is the event schema new events are stamped with. Readers
 // accept every earlier schema with its historical shape.
-const SchemaVersion = SchemaSelectedValue
+const SchemaVersion = SchemaBlastRadius
 
 type RunID string
 type NodeRunID string
@@ -55,6 +55,11 @@ type RunStartedPayload struct {
 	RepoCommit string `json:"repo_commit,omitempty"`
 	// RuntimeVersion is the engine version that produced the run.
 	RuntimeVersion string `json:"runtime_version,omitempty"`
+	// MaxConcurrency is the bound on concurrently running nodes the run used
+	// (ADR-0064): the CLI or serve flag, or a lower per-run value from
+	// POST /runs. It exists from SchemaRunMaxConcurrency; zero means not
+	// recorded (an older log) and is omitted.
+	MaxConcurrency int `json:"max_concurrency,omitempty"`
 }
 type ChangedFile struct {
 	Path       string `json:"path"`

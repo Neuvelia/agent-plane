@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
-import { checkCapabilities, getCapabilities, markWelcomeDone, reasonKey, rowText, welcomeDone, WELCOME_KEY, type CapabilityReport, type CapabilityTool } from '../src/capabilities'
+import { checkCapabilities, getCapabilities, markWelcomeDone, reasonKey, rowText, rowTone, welcomeDone, WELCOME_KEY, type CapabilityReport, type CapabilityTool, type CapabilityView } from '../src/capabilities'
 import { catalogues } from '../src/i18n'
 import { I18nProvider } from '../src/i18n/context'
-import { CapabilityPanel, type CapabilityView } from '../src/welcome'
+import { CapabilityPanel } from '../src/welcome'
 
 // The closed sets of internal/capability (F2.11 requirements 2 and 5).
 const STATUSES = ['available', 'missing', 'not_configured', 'unsupported_platform', 'unsupported_version', 'detected_no_adapter', 'error']
@@ -25,13 +25,14 @@ describe('capability rows', () => {
   })
 
   it('maps the agent CLI and Codex states the owner decision names', () => {
-    expect(rowText(tool({ id: 'claude', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◐', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
+    expect(rowText(tool({ id: 'claude', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◇', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
     expect(rowText(tool({ id: 'gemini', kind: 'agent_cli', status: 'missing' }))).toMatchObject({ glyph: '✕', meaning: 'cap.meaning.cli.missing' })
     expect(rowText(tool({ id: 'codex', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.codex.foundOnPath')
     expect(rowText(tool({ id: 'codex', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.codex.notConfigured')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.claude.available' })
-    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.unknown') // unreachable: serve reports claude as agent_cli without --claude-bin
-    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.unknown')
+    // serve reports claude as agent_cli without --claude-bin; Settings, Agents shows that row as not configured (F2.14).
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.claude.foundOnPath')
+    expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.claude.notConfigured')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'missing' })).meaning).toBe('cap.meaning.claude.missing')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.claude.version')
     expect(rowText(tool({ id: 'claude', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.claude.platform')
@@ -52,7 +53,7 @@ describe('capability rows', () => {
   })
 
   it('maps the cursor-agent adapter row and names it Cursor CLI in both languages (F1.2d)', () => {
-    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◐', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
+    expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◇', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.cursor-agent.available' })
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.cursor-agent.foundOnPath')
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'no_binary_configured' })).meaning).toBe('cap.meaning.cursor-agent.notConfigured')
@@ -150,6 +151,20 @@ describe('capability panel states', () => {
     for (const id of ['engine', 'git', 'codex', 'claude', 'cursor-agent', 'gemini', 'shell', 'docker']) expect(out).toContain(`data-testid="cap-${id}"`)
     expect(out).toContain('Not configured')
   })
+  it('agent CLI and unconfigured adapter rows point to Settings, Agents in both languages', () => {
+    const report = recorded as CapabilityReport
+    const tools = [...report.tools, { id: 'grok', kind: 'agent_cli', status: 'detected_no_adapter', version: '', reason: '' }]
+    const view: CapabilityView = { state: 'loaded', report: { ...report, tools }, refreshing: false }
+    const en = html(view)
+    expect(en).toContain('Found on PATH, but no program is chosen for it, so the engine cannot run it yet. Choose it in Settings, Agents; the engine restarts with it.')
+    expect(en).toContain('Not found on the engine&#x27;s PATH, and no program is chosen for it. Install it, then choose it in Settings, Agents; the engine restarts with it.')
+    expect(en).toContain('No Codex program is chosen. Choose it in Settings, Agents; the engine restarts with it.')
+    expect(en).toContain('Still works: everything except this agent&#x27;s nodes in the desktop.')
+    const pl = html(view, 'pl')
+    expect(pl).toContain('Znaleziono w PATH, ale nie wybrano dla niego programu, więc silnik jeszcze go nie uruchomi. Wybierz go w Ustawieniach, w sekcji Agenci; silnik uruchomi się ponownie z nim.')
+    expect(pl).toContain('Nie znaleziono w PATH silnika i nie wybrano dla niego programu. Zainstaluj go, a potem wybierz w Ustawieniach, w sekcji Agenci; silnik uruchomi się ponownie z nim.')
+    expect(pl).toContain('Nadal działa: wszystko poza węzłami tego agenta w aplikacji.')
+  })
   it('loading and re-checking mark the list busy; re-checking keeps the previous rows', () => {
     expect(html({ state: 'loading' })).toContain('aria-busy="true"')
     const out = html({ state: 'loaded', report: recorded as CapabilityReport, refreshing: true }, 'pl')
@@ -159,9 +174,22 @@ describe('capability panel states', () => {
   })
 })
 
+describe('capability row tone (shared by Welcome and Settings, #220 D1)', () => {
+  it('never treats an unknown status as available', () => {
+    expect(rowTone({ id: 'git', kind: 'tool', status: 'brand_new' })).toBe('off')
+  })
+  it('warns for a missing tool or agent adapter, but not for an agent CLI without adapter or the optional Docker [F2.5f-AC6]', () => {
+    expect(rowTone({ id: 'git', kind: 'tool', status: 'missing' })).toBe('warn')
+    expect(rowTone({ id: 'codex', kind: 'agent_adapter', status: 'missing' })).toBe('warn')
+    expect(rowTone({ id: 'claude', kind: 'agent_cli', status: 'missing' })).toBe('off')
+    expect(rowTone({ id: 'docker', kind: 'tool', status: 'missing' })).toBe('off')
+    expect(rowTone({ id: 'codex', kind: 'agent_adapter', status: 'error' })).toBe('bad')
+  })
+})
+
 describe('no direct network access in the welcome code', () => {
   it('uses only the preload bridge', () => {
-    for (const f of ['capabilities.ts', 'welcome.tsx', 'setup.ts', 'setupCheck.tsx', 'setupSteps.tsx']) {
+    for (const f of ['capabilities.ts', 'welcome.tsx', 'setup.ts', 'setupCheck.tsx', 'setupSteps.tsx', 'settings/useEngineReport.ts']) {
       const text = readFileSync(join(__dirname, '..', 'src', f), 'utf8')
       expect(text, f).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|EventSource/)
     }

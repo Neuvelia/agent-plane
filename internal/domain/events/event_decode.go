@@ -78,6 +78,8 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		payload = ProcessTerminatedPayload{}
 	case ExecutorAbandoned:
 		payload = ExecutorAbandonedPayload{}
+	case ArtifactRecorded:
+		payload = ArtifactRecordedPayload{}
 	case AttemptDiff:
 		payload = AttemptDiffPayload{}
 	case AttemptStarted:
@@ -195,6 +197,11 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		}
 		payload = p
 	case ExecutorAbandonedPayload:
+		if err := decodePayload(wire.Payload, &p); err != nil {
+			return err
+		}
+		payload = p
+	case ArtifactRecordedPayload:
 		if err := decodePayload(wire.Payload, &p); err != nil {
 			return err
 		}

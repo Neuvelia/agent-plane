@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -59,9 +58,6 @@ func exitCodeOf(t *testing.T, err error) int {
 //
 // roadmap: F3.4-AC2
 func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the wait helper is terminated with Unix process-tree semantics")
-	}
 	binary := builtCLI(t)
 	graph := strings.Replace(oneNode, `"echo"]`, `"wait"]`, 1)
 	graph = strings.Replace(graph, "inputs: {}\n", "inputs: {}\nlimits: {run_timeout_seconds: 1}\n", 1)
@@ -90,13 +86,10 @@ func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
 	}
 }
 
-// SIGINT during a --json run exits 130 with reason interrupt in the document.
+// An interrupt (SIGINT, or CTRL_BREAK on Windows) during a --json run exits 130 with reason interrupt in the document.
 //
-// roadmap: F3.4-AC2
+// roadmap: F3.4-AC2, F3.4a-AC3
 func TestBuiltBinaryInterruptReportsInterruptReasonInJSON(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("interrupt test uses Unix process signals")
-	}
 	binary := builtCLI(t)
 	ready := filepath.Join(t.TempDir(), "ready")
 	graph := strings.Replace(oneNode, `"echo"]`, `"write-wait", `+jsonString(ready)+`]`, 1)
@@ -106,14 +99,13 @@ func TestBuiltBinaryInterruptReportsInterruptReasonInJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	command := exec.CommandContext(ctx, binary, "run", path, "--json")
 	command.Stdout, command.Stderr = &stdout, &stderr
+	prepareInterruptible(t, command)
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = command.Process.Kill() })
 	awaitFile(ctx, t, ready)
-	if err := command.Process.Signal(os.Interrupt); err != nil {
-		t.Fatal(err)
-	}
+	interruptProcess(t, command)
 	if code := exitCodeOf(t, command.Wait()); code != exitInterrupted {
 		t.Fatalf("exit %d, want %d; stderr=%q", code, exitInterrupted, stderr.String())
 	}

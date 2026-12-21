@@ -1,14 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { reasonKey, rowText, type CapabilityReport, type CapabilityTool, type RowText } from './capabilities'
+import { reasonKey, rowText, rowTone, type CapabilityReport, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from './capabilities'
 import { useI18n } from './i18n/context'
-import { rowTone, scanDelay, verdictDelay, verdictOf, type CheckState, type RowTone } from './setup'
+import { scanDelay, verdictDelay, verdictOf } from './setup'
 import { StatusGlyph, Tick } from './setupIcons'
 
 // Step 2 of setup: the engine's capability report (F2.11) as a scan. Rows land
 // one by one (spinner to glyph), then the verdict. Every row keeps its status
 // word, meaning and guidance; the order and wording come from the report.
-
-export type CapabilityView = CheckState
 
 type T = ReturnType<typeof useI18n>['t']
 const TONE_TEXT: Record<RowTone, string> = { ok: 'su-ok', warn: 'su-wn', off: 'su-mu', bad: 'su-bd' }
@@ -97,7 +95,8 @@ function timing(index: number, rows: number) {
   const d = scanDelay(index, rows)
   return {
     row: { animationDelay: `${d.row}s` } as CSSProperties,
-    spin: { animation: `su-rot .7s linear infinite, su-gone ${(d.settle - d.row).toFixed(2)}s ${d.row}s both` } as CSSProperties,
+    // The spinner turns only until it is gone: a bounded count, not infinite (no hidden animation keeps running).
+    spin: { animation: `su-rot .7s linear ${Math.ceil(d.settle / 0.7) + 1}, su-gone ${(d.settle - d.row).toFixed(2)}s ${d.row}s both` } as CSSProperties,
     land: { animationDelay: `${d.settle}s` } as CSSProperties,
   }
 }

@@ -1,14 +1,19 @@
 # ADR-0066 - Tool-less model adapter and tier ladder in the correction loop
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-11-27
+**Accepted:** by the owner on 2026-12-21 (PR #208), together with the F1.6b spec decisions: no
+free format retry in v1; a correction starts from the last attempt (ranking is a separate entry); egress
+consent is per node, and a run flag only lists the nodes that will send data. Open: whether `claude` can be
+a tool-less top tier (follows #202).
 **Feature:** F1.6b (issue #203)
 **Amends:** ADR-0014 (the loop may switch adapters between attempts); conforms to ADR-0034
 
 ## Context
 
-The F1.6 loop retries one adapter. Every adapter today (Codex, and Claude Code
-in #202) is a full coding agent: it plans, runs tools and edits the workspace
+The F1.6 loop retries one adapter. Every adapter today (Codex, and the installed Claude Code, Cursor, Gemini, Grok Build, Copilot and
+OpenCode CLI adapters of F1.2b-F1.2g)
+is a full coding agent: it plans, runs tools and edits the workspace
 itself. That is the right tool for open-ended work, but it is expensive and
 slow for small, scoped edits, where a single chat completion often suffices.
 

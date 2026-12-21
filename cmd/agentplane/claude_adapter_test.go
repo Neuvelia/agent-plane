@@ -151,7 +151,7 @@ func TestClaudeRemediesNameTheEntryPointFlags(t *testing.T) {
 	if got := installedAdapters().registeredRemedy("claude"); strings.Contains(got, "--adapter") || !strings.Contains(got, "--claude-bin") {
 		t.Fatalf("registered claude remedy = %q", got)
 	}
-	if got := installedAdapters().serveRemedy("claude"); !strings.Contains(got, "desktop engine") || !strings.Contains(got, "agentplane run --adapter claude --claude-bin ABSOLUTE_PATH") {
+	if got := installedAdapters().serveRemedy("claude"); !strings.Contains(got, "started without --claude-bin; in the desktop") {
 		t.Fatalf("serve remedy = %q", got)
 	}
 }

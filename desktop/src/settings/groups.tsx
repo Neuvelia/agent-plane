@@ -1,14 +1,18 @@
+import { useId } from 'react'
+import type { CapabilityView } from '../capabilities'
 import { LOCALES } from '../i18n'
 import { useI18n, type LocaleChoice } from '../i18n/context'
+import { useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
-import { Button } from '../ui/primitives'
-import type { CapabilityView } from '../welcome'
-import { Group, Row, Segmented, Stepper } from './parts'
+import { Button, SegmentedControl } from '../ui/primitives'
+import { ConcurrencyNotices, ConcurrencyRow } from './execution'
+import { Group, Row } from './parts'
+import type { ExecutionSettingsState } from './useExecutionSettings'
 
 const NAME: Record<(typeof LOCALES)[number], string> = { en: 'English', pl: 'Polski' }
 
-/** Values the desktop engine runs with today: `agentplane serve` defaults and the loop default (internal/domain/graph). */
-const ENGINE_DEFAULTS = Object.freeze({ maxConcurrency: 2, maxAttempts: 3 })
+/** The loop default of the engine (internal/domain/graph). */
+const ENGINE_DEFAULTS = Object.freeze({ maxAttempts: 3 })
 
 const THEME_LABEL = { system: 'choice.system', light: 'theme.light', dark: 'theme.dark' } as const satisfies Record<ThemeChoice, string>
 
@@ -28,11 +32,12 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
   const themes = THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL[c]), testId: `settings-theme-${c}` }))
   return (
     <Group id="general" title={t('settings.nav.general')} description={t('settings.general.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-application">
+      <ProfileNameRow />
       <Row title={t('settings.language')} hint={t('settings.languageHint')}>
-        <Segmented label={t('settings.language')} value={languageChoice} options={languages} onChange={setLanguageChoice} />
+        <SegmentedControl label={t('settings.language')} value={languageChoice} segments={languages} onChange={setLanguageChoice} />
       </Row>
       <Row title={t('settings.appearance')} hint={t('settings.appearanceHint')}>
-        <Segmented label={t('settings.appearance')} value={themeChoice} options={themes} onChange={setThemeChoice} />
+        <SegmentedControl label={t('settings.appearance')} value={themeChoice} segments={themes} onChange={setThemeChoice} />
       </Row>
       {/* No folder preference exists and the renderer never sees paths. */}
       <Row title={t('settings.graphFolder')} hint={t('settings.graphFolderHint')} soon testId="settings-graph-folder">
@@ -44,26 +49,53 @@ export function GeneralGroup({ ring, onRingEnd }: Ring) {
   )
 }
 
-// Execution defaults are flags of `agentplane serve` and graph fields; the
-// desktop has no setting for them yet, so they show today's values, read only.
-export function ExecutionGroup({ ring, onRingEnd }: Ring) {
+/** F2.5h: the local profile name, saved as it is typed; clearing it returns the neutral "Local user". */
+function ProfileNameRow() {
+  const { t } = useI18n()
+  const field = useProfileNameField()
+  const id = useId()
+  const hintId = useId()
+  return (
+    <Row title={<label htmlFor={id}>{t('settings.profileName')}</label>} hint={t('settings.profileNameHint')} hintId={hintId}>
+      <div className="st-names">
+        <input
+          id={id}
+          className="st-text"
+          type="text"
+          value={field.text}
+          dir="auto"
+          placeholder={t('profile.localUser')}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={hintId}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          data-testid="settings-profile-name"
+        />
+      </div>
+    </Row>
+  )
+}
+
+// Execution defaults: the default max concurrency is main's setting passed to
+// `agentplane serve` (F2.5i); the retry budget and workspace are graph fields
+// and show today's values, read only.
+export function ExecutionGroup({ view, execution, ring, onRingEnd }: Ring & { view: CapabilityView; execution: ExecutionSettingsState }) {
   const { t } = useI18n()
   return (
-    <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-execution">
-      <Row title={t('settings.concurrency')} hint={t('settings.concurrencyHint')} soon>
-        <Stepper value={ENGINE_DEFAULTS.maxConcurrency} label={t('settings.concurrency')} testId="settings-concurrency" />
-      </Row>
+    <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} footer={<ConcurrencyNotices execution={execution} />} testId="settings-execution">
+      <ConcurrencyRow view={view} execution={execution} />
       <Row title={t('settings.retry')} hint={t('settings.retryHint')}>
         <span className="st-pill" data-testid="settings-retry">
           {t('settings.retryValue', { count: ENGINE_DEFAULTS.maxAttempts })}
         </span>
       </Row>
       <Row title={t('settings.workspace')} hint={t('settings.workspaceHint')} soon>
-        <Segmented
+        <SegmentedControl
           label={t('settings.workspace')}
           value="shared"
           disabled
-          options={[
+          segments={[
             { value: 'shared', label: t('settings.workspace.shared') },
             { value: 'worktree', label: t('settings.workspace.worktree') },
           ]}

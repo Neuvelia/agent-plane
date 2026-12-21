@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
 
 // Building blocks of the Settings screen (F2.5f): a titled group, a list of
@@ -63,64 +63,28 @@ export function Switch(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'
   return <input type="checkbox" className="st-switch" {...props} />
 }
 
-export interface SegmentOption<T extends string> {
-  value: T
-  label: ReactNode
-  testId?: string
+/** Which of a stepper's buttons may be pressed now. */
+export interface StepperEnabled {
+  down: boolean
+  up: boolean
 }
 
 /**
- * Single choice with a thumb that slides to the picked segment. The thumb is
- * measured from the picked button after layout; before that (and without a
- * DOM) the picked button draws its own background, so nothing depends on it.
+ * A number with − and + buttons. Without `onStep` both buttons are disabled
+ * (a value shown read only); otherwise `enabled` says which one may be pressed.
  */
-export function Segmented<T extends string>({ label, value, options, onChange, disabled = false }: { label: string; value: T; options: SegmentOption<T>[]; onChange?: (v: T) => void; disabled?: boolean }) {
-  const keys = options.map((o) => o.value).join('|')
-  const group = useRef<HTMLDivElement>(null)
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null)
-  // Re-measured when the value changes, when the group resizes (a label that
-  // changes width) and once the bundled font has loaded.
-  useLayoutEffect(() => {
-    const el = group.current
-    if (!el) return
-    const measure = () => {
-      const picked = el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-      if (!picked || picked.offsetWidth === 0) return
-      const next = { left: picked.offsetLeft, width: picked.offsetWidth }
-      setThumb((t) => (t && t.left === next.left && t.width === next.width ? t : next))
-    }
-    measure()
-    let alive = true
-    void document.fonts?.ready.then(() => alive && measure())
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
-    el.querySelectorAll('button').forEach((b) => resize?.observe(b))
-    return () => {
-      alive = false
-      resize?.disconnect()
-    }
-  }, [value, keys])
-  return (
-    <div ref={group} className={thumb ? 'st-seg measured' : 'st-seg'} role="group" aria-label={label}>
-      {thumb && <span className="st-seg-thumb" aria-hidden="true" style={{ transform: `translateX(${thumb.left}px)`, width: thumb.width }} />}
-      {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} disabled={disabled} onClick={() => onChange?.(o.value)} data-testid={o.testId}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/** A read-only number with disabled − and + buttons: the engine setting is not editable yet. */
-export function Stepper({ value, label, testId }: { value: number; label: string; testId?: string }) {
+export function Stepper({ value, label, testId, enabled = { down: false, up: false }, onStep, busy = false, describedBy }: { value: number; label: string; testId?: string; enabled?: StepperEnabled; onStep?: (delta: 1 | -1) => void; busy?: boolean; describedBy?: string }) {
   const { t } = useI18n()
+  const part = (name: string) => (testId ? `${testId}-${name}` : undefined)
   return (
-    <div className="st-step" role="group" aria-label={label} data-testid={testId}>
-      <button type="button" aria-label={t('settings.decrease')} disabled>
+    <div className="st-step" role="group" aria-label={label} aria-describedby={describedBy} aria-busy={busy || undefined} data-testid={testId}>
+      <button type="button" aria-label={t('settings.decrease')} disabled={!onStep || !enabled.down} onClick={() => onStep?.(-1)} data-testid={part('down')}>
         −
       </button>
-      <span className="mono">{value}</span>
-      <button type="button" aria-label={t('settings.increase')} disabled>
+      <span className="mono" aria-live="polite" data-testid={part('value')}>
+        {value}
+      </span>
+      <button type="button" aria-label={t('settings.increase')} disabled={!onStep || !enabled.up} onClick={() => onStep?.(1)} data-testid={part('up')}>
         +
       </button>
     </div>

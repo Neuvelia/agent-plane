@@ -7,7 +7,7 @@ import type { CapabilityReport, CapabilityTool } from '../capabilities'
 // (internal/capability tests pin each mapping), so every screen state can be shown.
 export const linux = recorded as CapabilityReport
 
-const withRows = (base: CapabilityReport, rows: Record<string, Partial<CapabilityTool>>, engine: Partial<CapabilityReport['engine']> = {}): CapabilityReport => ({
+export const withRows = (base: CapabilityReport, rows: Record<string, Partial<CapabilityTool>>, engine: Partial<CapabilityReport['engine']> = {}): CapabilityReport => ({
   ...base,
   engine: { ...base.engine, ...engine },
   tools: base.tools.map((t) => ({ ...t, ...(rows[t.id] ?? {}) })),
@@ -18,6 +18,8 @@ export const gitMissing = withRows(linux, { git: { status: 'missing', version: '
 export const codexFoundOnPath = withRows(linux, { codex: { reason: 'found_on_path' } })
 export const clisFound = withRows(linux, { claude: { status: 'detected_no_adapter' }, gemini: { status: 'detected_no_adapter' } })
 export const codexUnsupportedVersion = withRows(linux, { codex: { status: 'unsupported_version', reason: 'missing_required_flags' } })
+// An adapter whose binary is gone (a warning), next to an agent CLI that is missing (neutral): #220 D1.
+export const codexMissing = withRows(linux, { codex: { status: 'missing', reason: 'not_executable' }, claude: { status: 'missing' } })
 export const windows = withRows(
   linux,
   { git: { status: 'unsupported_platform', version: '', reason: 'platform_not_supported' }, codex: { status: 'unsupported_platform', reason: 'platform_not_supported' }, shell: { status: 'unsupported_platform', reason: 'platform_not_supported' }, claude: { status: 'detected_no_adapter' } },
@@ -25,3 +27,6 @@ export const windows = withRows(
 )
 export const detectionError = withRows(linux, { git: { status: 'error', version: '', reason: 'probe_timeout' }, codex: { status: 'error', reason: 'probe_failed' } })
 export const shellMissing = withRows(linux, { shell: { status: 'missing', version: '' } })
+
+/** A report whose engine states its max concurrency (ADR-0064). */
+export const withMaxConcurrency = withRows(linux, {}, { max_concurrency: { default: 4, limit: 4 } })

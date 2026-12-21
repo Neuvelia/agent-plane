@@ -240,7 +240,7 @@ export const RunAfterSaveConflict: S = story({ ...base, save: 'conflict' }, asyn
   await until(root, '[data-testid="conflict-banner"]')
 })
 export const OpeningGraph: S = {
-  parameters: { bridge: { runs: [], graph: base, hang: true } },
+  parameters: { bridge: { runs: [], graph: base, hang: true }, bleed: true },
   render: () => <Harness />,
   play: async ({ canvasElement }) => {
     await click(canvasElement, 'editor-open')

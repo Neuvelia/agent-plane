@@ -79,7 +79,7 @@ lock that separates `running` from `interrupted` (derived, no new event), a
 rebuildable `summary.json`, `store.json` and explicit `runs prune` retention.
 Implemented on Linux; the Windows tests have not been run.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
-nodes as `attempt_diff` events (event schema 12, ADR-0026); the desktop diff panel is not implemented.
+nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, while the Attempt Compare diff panel is not implemented. Blast radius is the derived entry F3.9d.
 A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded
 loop to Shell nodes (ADR-0018), F2.10 adds the `human` node and local approval
 events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, and
@@ -92,7 +92,10 @@ Dashboard with the Inbox triage queue: approvals, stopped and running runs besid
 selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
 profile menu at the foot of the sidebar, a System/Light/Dark theme with light
 values for every colour token, and the Keyboard shortcuts and About windows. F2.1b (ADR-0050, presentation only) adds the graph editor v2 layout:
-step cards, graph and step menus, a tool dock and a problems drawer. Slice E6 of F2.3 adds
+step cards, graph and step menus, a tool dock and a problems drawer. F2.5g (ADR-0072, presentation
+only) revises the run inspector: a verdict, one "What happened" timeline with attempts nested and the
+selected attempt told as changed, checked, told; it reduces `attempt_diff` (schema 12) in the desktop,
+and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run is drawn disabled (no route). Slice E6 of F2.3 adds
 opt-in, bounded and redacted `value_recorded` events (event schema 10,
 ADR-0023 accepted, `--record-values`) and a desktop Settings switch that
 starts the sidecar with it; the E5b.1 values reducer and run picker and the E5b.2 edge inspector (the recorded value of a selected edge or graph input binding, shown as text only) are implemented in the renderer. The graph

@@ -37,8 +37,30 @@ contextBridge.exposeInMainWorld('agentplane', {
   openRecentGraph: (id) => ipcRenderer.invoke('ap:openRecentGraph', id),
   touchRecent: (grant) => ipcRenderer.invoke('ap:touchRecent', grant),
   closeGraph: (grant) => ipcRenderer.invoke('ap:closeGraph', grant),
+  // Repository list (F2.13): the folder dialog runs in main and entries are addressed
+  // by id. No method here takes a path; the renderer only reads each root as display text.
+  repositories: () => ipcRenderer.invoke('ap:repositories'),
+  addRepository: () => ipcRenderer.invoke('ap:addRepository'),
+  removeRepository: (id) => ipcRenderer.invoke('ap:removeRepository', id),
+  recheckRepositories: () => ipcRenderer.invoke('ap:recheckRepositories'),
   // "Record run values" (ADR-0023): a preference held by the main process that
   // takes effect when the engine next starts. No environment values pass here.
   recordingSettings: () => ipcRenderer.invoke('ap:recordingSettings'),
   setRecordingSettings: (settings) => ipcRenderer.invoke('ap:setRecordingSettings', settings),
+  // A stored artifact (F3.5): ids only; main builds the route and the Range and
+  // returns at most the first MiB as text with its state.
+  readArtifact: (runId, artifactId) => ipcRenderer.invoke('ap:readArtifact', runId, artifactId),
+  // Settings, Agents (F2.14): rows are addressed by adapter id. The binary is
+  // chosen in main's native dialog; no method takes or returns a path or an
+  // environment value, only base names, names and set/not-set flags.
+  agentSettings: () => ipcRenderer.invoke('ap:agentSettings'),
+  chooseAgentBinary: (id) => ipcRenderer.invoke('ap:chooseAgentBinary', id),
+  clearAgentBinary: (id) => ipcRenderer.invoke('ap:clearAgentBinary', id),
+  setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
+  setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),
+  restartEngine: () => ipcRenderer.invoke('ap:restartEngine'),
+  // Settings, Execution (F2.5i): the default max concurrency, a number only;
+  // main validates it against the core bound and keeps the file.
+  executionSettings: () => ipcRenderer.invoke('ap:executionSettings'),
+  setMaxConcurrency: (value) => ipcRenderer.invoke('ap:setMaxConcurrency', value),
 })

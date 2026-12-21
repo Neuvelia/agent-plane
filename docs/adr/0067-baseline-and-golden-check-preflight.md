@@ -1,7 +1,10 @@
 # ADR-0067 - Baseline and golden preflight for loop checks
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-11-27
+**Accepted:** by the owner on 2026-12-21 (PR #208), together with the F1.4c spec decisions: a green
+baseline stays a failure in v1 (alternative B rejected); exit 126/127 inside the loop becomes `check_broken`
+only through a follow-up amendment of ADR-0042 (alternative C), not in F1.4c.
 **Feature:** F1.4c (issue #204)
 **Extends:** ADR-0042 (test_command), ADR-0014 (loop); relies on ADR-0015 (acceptance only from a producer)
 
@@ -84,8 +87,8 @@ Cons:
 
 - Amends ADR-0042 semantics inside the loop.
 
-Recommended as a follow-up amendment, kept out of this decision so that
-F1.4c stays additive.
+Accepted by the owner (2026-12-21) as a follow-up amendment to ADR-0042,
+kept out of this decision so that F1.4c stays additive.
 
 ## Consequences
 

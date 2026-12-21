@@ -17,9 +17,12 @@ the CLI, local run store, loopback API and desktop client.
 | Human approval facts and bounded text | `approval.go` |
 | Opt-in recorded run values (schema 10; selected values, schema 16, ADR-0040) and their bounds | `value.go` |
 | Secret and execution-policy facts, closed vocabularies (schema 14) | `policy.go` |
-| Run provenance, `test_command` check kind and `executor_abandoned` (schema 15, ADR-0044) | `runcontext.go` |
+| Run provenance, `test_command` check kind and `executor_abandoned` (schema 15, ADR-0044; any cancel reason from schema 17, ADR-0061) | `runcontext.go` |
 | Workspace isolation facts, closed reason vocabulary, path bounding | `workspace.go` |
 | Opt-in attempt diff facts (schema 12), bounds and closed vocabularies | `diff.go` |
+| Artifact metadata fact `artifact_recorded` (schema 18, ADR-0074), closed type vocabulary | `artifact.go` |
+| `run_started.max_concurrency` (schema 19, ADR-0064) | `concurrency.go` |
+| `approval_requested.blast_radius` (schema 20, ADR-0078), closed level and code vocabularies, bounds | `blastradius.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts
@@ -30,7 +33,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 16 (`SchemaSelectedValue`). JSON readers accept schemas 1 through 16
+- New events use `SchemaVersion` 20 (`SchemaBlastRadius`). JSON readers accept schemas 1 through 20
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct

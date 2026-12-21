@@ -1,7 +1,9 @@
-import { useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
+import { RepositoryChoice, type RepositoryChoiceState } from './editor/RepositoryChoice'
 import { NoticeText } from './editor/TemplatePicker'
+import { useProfileNameField } from './profileName'
 import { CLI_COMMAND, type SetupCard } from './setup'
 import { Lock, Monitor, NodeGlyph, Prompt, StatusGlyph, Tick } from './setupIcons'
 
@@ -33,8 +35,8 @@ const EXAMPLE: { kind: string; label: MessageKey; id: string; pop: number; glow:
   { kind: 'human', label: 'setup.kind.human', id: 'review', pop: 1.05, glow: 5.6 },
 ]
 
-/** Step 1: the four node kinds pop in as a graph and a pulse flows through them. */
-export function WelcomeStep({ headRef }: { headRef: HeadRef }) {
+/** Step 1: the four node kinds pop in as a graph and a pulse flows through them; then the optional name (F2.5h). */
+export function WelcomeStep({ headRef, onNext }: { headRef: HeadRef; onNext: () => void }) {
   const { t } = useI18n()
   return (
     <div className="su-col" data-testid="setup-step-welcome">
@@ -59,6 +61,44 @@ export function WelcomeStep({ headRef }: { headRef: HeadRef }) {
           {t('setup.welcome.private')}
         </li>
       </ul>
+      <NameRow onNext={onNext} />
+    </div>
+  )
+}
+
+/**
+ * F2.5h: an optional row, not a numbered step. The name is saved as it is typed (the sidebar shows it
+ * at once); Leaving it empty is skipping it; Enter goes on to the next step (not while an IME composes).
+ */
+function NameRow({ onNext }: { onNext: () => void }) {
+  const { t } = useI18n()
+  const field = useProfileNameField()
+  const id = useId()
+  const hint = useId()
+  return (
+    <div className="su-name su-a" style={delay(1.85)} data-testid="setup-name">
+      <label htmlFor={id}>{t('setup.name.label')}</label>
+      <div className="su-name-row">
+        <input
+          id={id}
+          type="text"
+          value={field.text}
+          dir="auto"
+          placeholder={t('setup.name.field')}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={hint}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) onNext()
+          }}
+          data-testid="setup-name-input"
+        />
+      </div>
+      <p id={hint} className="su-name-hint">
+        {t('setup.name.hint')}
+      </p>
     </div>
   )
 }
@@ -165,8 +205,18 @@ function metaText(t: ReturnType<typeof useI18n>['t'], card: SetupCard, blank: bo
   return card.placeholders > 0 ? t('setup.graph.fill', { count: card.placeholders }) : t('setup.graph.runsAsIs')
 }
 
+interface GraphStepProps {
+  headRef: HeadRef
+  cards: SetupCard[]
+  choice: string
+  onChoice: (id: string) => void
+  onOpen: () => void
+  /** The F2.13 repository choice for an agent template; absent: not offered. */
+  repository?: RepositoryChoiceState
+}
+
 /** Step 4: template cards that show their steps as icons; the picked one plays its flow. */
-export function GraphStep({ headRef, cards, choice, onChoice, onOpen }: { headRef: HeadRef; cards: SetupCard[]; choice: string; onChoice: (id: string) => void; onOpen: () => void }) {
+export function GraphStep({ headRef, cards, choice, onChoice, onOpen, repository }: GraphStepProps) {
   const { t } = useI18n()
   return (
     <div className="su-col" data-testid="setup-step-graph">
@@ -177,6 +227,7 @@ export function GraphStep({ headRef, cards, choice, onChoice, onOpen }: { headRe
           <TemplateCard key={c.id} card={c} on={c.id === choice} at={0.05 + i * 0.05} onPick={() => onChoice(c.id)} />
         ))}
       </fieldset>
+      {repository && <RepositoryChoice {...repository} />}
       <button type="button" className="su-btn ghost su-a" style={delay(0.1)} onClick={onOpen} data-testid="welcome-open">
         {t('setup.graph.open')}
       </button>

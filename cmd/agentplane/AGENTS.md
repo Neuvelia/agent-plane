@@ -9,7 +9,8 @@ graph semantics, scheduler transitions or event schemas.
 
 | Concern | Start here |
 | --- | --- |
-| Process entry, signals and broken pipes | `main.go` |
+| Process entry and broken pipes | `main.go` |
+| Signal counting (1st interrupt, 2nd escalate, 3rd default), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
@@ -23,6 +24,7 @@ graph semantics, scheduler transitions or event schemas.
 | `runs list/show` and stored-run replay | `runs.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
+| `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
 
 ## Preserve these contracts
 
@@ -36,8 +38,31 @@ graph semantics, scheduler transitions or event schemas.
   graph must not start a process.
 - Preserve exit codes 0 success, 1 internal or presentation failure, 2
   usage, 3 graph/preflight error, 4 started-run failure and 130 signal
-  cancellation. `main.go` turns SIGINT/SIGTERM into context cancellation
-  and ignores SIGPIPE so closed output pipes become reportable write errors.
+  cancellation. `main.go` ignores SIGPIPE so closed output pipes become reportable write
+  errors. `signals.go` counts SIGINT/SIGTERM: the first cancels the context
+  with the typed cause `interrupt` (ADR-0028) and starts the graceful stop, the
+  second closes the escalation channel (`proctree.Policy.Escalate`, skips the
+  rest of the grace) and restores default signal handling so the third ends the
+  process. `run` and `serve` take `--cancel-grace` (default 5s, at most 10m)
+  and hand one `proctree.Policy` to every Shell, Gate and adapter row
+  (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s. On Windows the grace applies to Shell nodes (CTRL_BREAK, then `TerminateJobObject`; capped at 0.5s without a console; F3.4a); Agent adapters do not run there yet.
+  `serve` cancels its runs with the `interrupt` cause when it stops, never a
+  bare cancel.
+  `serve` registers an adapter only through `--<id>-bin` (and `--opencode-model` for
+  the OpenCode row), built by the same `adapterRow.runAdapter` as `run` (ADR-0060);
+  the set is fixed at start (`serveAdapters`). `POST /runs` composes the Agent start
+  checks in `agentchecks.go` and `workspacecheck.go` (4.1 redaction, 4.2 workspace,
+  4.3 registration, 4.4 `Detect`, in that order); `internal/api` holds none of them.
+  `agentplane adapters --json` prints the table as names only (ADR-0062): it reads no
+  environment value and runs no adapter.
+  `run` (not `serve`) takes `--run-timeout`, a cap that can only shorten the
+  graph's `limits.run_timeout_seconds` (`TimeLimits.RunTimeoutCap`, effective
+  limit = the shorter of the two; a longer flag has no effect; a non-positive
+  or malformed value is a usage error, exit 2). The graph file and its hash are
+  untouched; the run ends `cancelled` with reason `run_timeout`, exit 124, like
+  a graph limit. The human renderer adds `, forced after N.Ns` to a node's
+  terminal line when its `process_terminated` event has method `forced`
+  (N = `elapsed_ms`, request to verified empty); `--json` is unchanged.
   `--json` emits one final `cli_schema_version: 1` document; it cannot be
   combined with `--watch`. Keep human text off JSON stdout, typed outputs
   explicit, and empty diagnostics/output collections stable. The renderer
@@ -71,11 +96,10 @@ graph semantics, scheduler transitions or event schemas.
   `serve` exits when stdin closes and cancels active runs. `run` selects
   adapters with the repeatable `--adapter codex|claude|cursor-agent|gemini|grok|copilot|opencode`, each paired with its
   `--codex-bin`, `--claude-bin`, `--cursor-agent-bin`, `--gemini-bin`, `--grok-bin`, `--copilot-bin` or `--opencode-bin` (a bare bin flag or an empty `--adapter` is a
-  usage error); `opencode` also requires `--opencode-model PROVIDER/MODEL` (an adapter-table `option`, ADR-0057; `serve` never registers it);
-  `serve` has no Agent adapter in
-  this slice (its `--<id>-bin` flags feed capability detection
-  only), so Agent nodes cannot execute through the server; its `--redact-env`
-  only redacts recorded values and run results (ADR-0023). Preserve the narrow Electron/API boundary in the owning
+  usage error); `opencode` also requires `--opencode-model PROVIDER/MODEL` (an adapter-table `option`, ADR-0057);
+  `serve` registers adapters as described above (ADR-0060); its `--redact-env`
+  redacts recorded values and run results (ADR-0023) and is the set that start
+  check 4.1 reads (ADR-0058). Preserve the narrow Electron/API boundary in the owning
   packages when changing this composition.
 
 - Workspace isolation (F3.1) is composed only here: `workspaces.go` adapts

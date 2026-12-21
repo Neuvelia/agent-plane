@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/runtime"
 )
 
 // Errors returned by Submit; the HTTP layer maps them to status codes.
@@ -18,13 +19,16 @@ var (
 	ErrInvalidComment = errors.New("comment is too long or not valid UTF-8")
 )
 
-// PendingApproval is what the approvals inbox shows.
+// PendingApproval is what the approvals inbox shows. BlastRadius is the
+// engine-computed level of the request (F3.9d, ADR-0078), absent when the
+// engine did not compute one; clients render it and never derive it.
 type PendingApproval struct {
-	RunID     string                   `json:"run_id"`
-	NodeID    string                   `json:"node_id"`
-	NodeRunID events.NodeRunID         `json:"node_run_id"`
-	Prompt    string                   `json:"prompt"`
-	Context   []events.ApprovalContext `json:"context"`
+	RunID       string                   `json:"run_id"`
+	NodeID      string                   `json:"node_id"`
+	NodeRunID   events.NodeRunID         `json:"node_run_id"`
+	Prompt      string                   `json:"prompt"`
+	Context     []events.ApprovalContext `json:"context"`
+	BlastRadius *events.BlastRadius      `json:"blast_radius,omitempty"`
 }
 
 // Recorded is the first decision for a node run. It is returned unchanged for
@@ -48,6 +52,9 @@ type LiveRun struct {
 	done    bool
 	err     string // set when the run could not be persisted; the run is stopped
 	changed chan struct{}
+	// cancel stops the run with the cause user_cancel (ADR-0079); nil when the
+	// StartFunc offers no cancel.
+	cancel *runtime.CancelHandle
 }
 
 // Finished reports whether the run reached run_finished or failed to persist.
@@ -128,6 +135,7 @@ type Slot struct {
 	hub     *Hub
 	next    func(events.Event) error
 	live    *LiveRun
+	cancel  *runtime.CancelHandle
 	Started chan struct{}
 	once    sync.Once
 	runID   string
@@ -149,7 +157,7 @@ func (s *Slot) Sink(e events.Event) error {
 	}
 	s.once.Do(func() {
 		s.runID = string(e.RunID)
-		s.live = &LiveRun{id: s.runID, changed: make(chan struct{})}
+		s.live = &LiveRun{id: s.runID, changed: make(chan struct{}), cancel: s.cancel}
 		s.hub.mu.Lock()
 		s.hub.runs[s.runID] = s.live
 		s.hub.mu.Unlock()
@@ -208,7 +216,7 @@ func (h *Hub) Pending() []PendingApproval {
 
 // Decide implements runtime.DecisionProvider.
 func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision, error) {
-	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...)}}
+	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...), BlastRadius: req.BlastRadius.Clone()}}
 	h.mu.Lock()
 	h.pending[req.NodeRunID] = p
 	old := h.registered

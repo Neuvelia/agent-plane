@@ -1,9 +1,10 @@
-// Wire shapes of the AgentPlane event stream (event schema 11; schemas 1-10 are
+// Wire shapes of the AgentPlane event stream (event schema 15; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
-// value_recorded events (ADR-0023) and schema 11 workspace isolation facts
-// (ADR-0024); the run views display neither.
+// value_recorded events (ADR-0023), schema 11 workspace isolation facts
+// (ADR-0024) and schema 12 opt-in attempt_diff events (ADR-0026), which the
+// human gate panel shows for the attempt being approved (F2.10).
 export interface ApEvent {
   event_schema_version: number
   type: string
@@ -70,6 +71,18 @@ export interface PendingApproval {
   node_run_id: string
   prompt: string
   context: { name: string; value: string; truncated?: boolean }[]
+  /** The engine's recorded level and reasons (F3.9d, ADR-0078); absent when not computed. Read with readBlastRadius, never trusted as typed. */
+  blast_radius?: unknown
+}
+
+/** `node_info[id].workspace_state` of a granted validate (ADR-0073): counted, or unknown (never 0). No path or Git text. */
+export type WorkspaceState = { status: 'counted'; modified: number; untracked: number } | { status: 'unknown'; reason: string }
+
+/** The engine's answer to validating a granted graph; `node_info` is present only for Agent nodes sharing a working tree. */
+export interface ValidationResult {
+  status: string
+  diagnostics: Diagnostic[]
+  node_info?: Record<string, { workspace_state?: WorkspaceState; [other: string]: unknown }>
 }
 
 export interface Diagnostic {
@@ -105,18 +118,155 @@ export interface RecentGraph {
 }
 
 /**
- * "Record run values" (ADR-0023). `enabled` and `redactEnv` are the saved
- * preference; `active` and `missing` describe the running engine, which keeps
- * its flags until the app restarts. Environment values are never exposed.
+ * "Record run values" (ADR-0023), "Record file diffs" (ADR-0026) and "Keep full
+ * Shell logs" (ADR-0074). `enabled`, `diffs`, `shellLogs` and `redactEnv` are the
+ * saved preference; `active`, `diffsActive`, `shellLogsActive` and `missing`
+ * describe the running engine, which keeps its flags until the app restarts.
+ * Environment values are never exposed.
  */
 export interface RecordingSettings {
   enabled: boolean
   redactEnv: string[]
+  diffs: boolean
+  shellLogs: boolean
   active: boolean
+  diffsActive: boolean
+  shellLogsActive: boolean
   missing: string[]
 }
 
+/** What the renderer saves; the main process validates it. */
+export interface RecordingPreference {
+  enabled: boolean
+  redactEnv: string[]
+  diffs: boolean
+  shellLogs: boolean
+}
+
+/** The state of a stored artifact's file (F3.5 requirement 9). `expired` is reserved and never sent in v1. */
+export type ArtifactState = 'available' | 'missing' | 'corrupt'
+
+/**
+ * One `artifacts[]` entry of `GET /runs/{id}` (F3.5, ADR-0074): metadata of an
+ * `artifact_recorded` fact and the state of its file, never content or a path.
+ * `artifact_id` and `sha256` are absent for a record with no file.
+ */
+export interface RunArtifact {
+  artifact_id?: string
+  type: string
+  media_type: string
+  size_bytes: number
+  sha256?: string
+  stream?: string
+  truncated: boolean
+  omitted_bytes: number
+  redactions_applied: boolean
+  failure?: string
+  node_id: string
+  node_run_id: string
+  /** Empty for a plain Shell node run (ADR-0074 amendment of 2026-12-20). */
+  attempt_id: string
+  sequence: number
+  state: ArtifactState
+}
+
+/**
+ * What `readArtifact` returns (main, `electron/artifacts.cjs`): at most the first
+ * MiB as text, or why there is none. `unknown`: no event of the run names the id;
+ * `invalid`: main refused the ids before any request; `unavailable`: the engine
+ * did not answer or failed.
+ */
+export type ArtifactRead =
+  | { state: 'available'; status: number; text: string; shownBytes: number; sizeBytes: number; truncated: boolean }
+  | { state: 'missing' | 'corrupt' | 'unknown' | 'invalid' | 'unavailable'; status: number }
+
 export type RecordingSaveResult = { ok: true; settings: RecordingSettings } | { ok: false; code: 'invalid' | 'save_failed'; name?: string }
+
+/** Repository list (F2.13, ADR-0063). `unknown`: the engine has not answered; never shown as ready. */
+export type RepositoryStatus = 'ready' | 'missing' | 'not_accessible' | 'not_git_repository' | 'not_repository_root' | 'no_commit' | 'git_unavailable' | 'unknown'
+
+/** What a typed refusal adds (F2.13 requirement 3). Main drops either part when it could name a path. */
+export interface RepositoryRefusalDetail {
+  /** not_repository_root only: the base name of the working tree's root, one path element, never a path. */
+  rootLabel?: string
+  /** The engine's refusal message, shown as received, as text. */
+  message?: string
+}
+
+export interface RepositoryEntry extends RepositoryRefusalDetail {
+  id: string
+  label: string
+  status: RepositoryStatus
+  /** The canonical root, display text only: no bridge method takes a path. */
+  path: string
+}
+
+export interface RepositoryList {
+  items: RepositoryEntry[]
+  /** `reset`: the stored file was unreadable or corrupt and loaded as empty; cleared by the next successful write. */
+  notice: 'reset' | null
+}
+
+export type RepositoryAddResult =
+  | { ok: true; entry: RepositoryEntry }
+  | ({ ok: false; reason: 'cancelled' | 'unknown' | 'too_many' | 'not_saved' | Exclude<RepositoryStatus, 'ready' | 'unknown'> } & RepositoryRefusalDetail)
+
+export type RepositoryRemoveResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_saved' }
+
+/**
+ * Settings, Agents (F2.14, ADR-0060, ADR-0062). Rows are addressed by adapter id.
+ * `file` is the binary's base name; no path and no environment value reaches the renderer.
+ */
+export interface AgentRow {
+  id: string
+  display: string
+  file: string | null
+  /** `env_fallback`: from AGENTPLANE_CODEX_BIN (deprecated, read-only). */
+  source: 'chosen' | 'env_fallback' | 'none'
+  option: { placeholder: string } | null
+  model: string | null
+  extraNames: string[]
+  env: { name: string; set: boolean }[]
+  /** The engine refused this row's configuration at the last start; it runs without it. */
+  invalid: boolean
+}
+
+export interface AgentSettings {
+  catalogue: 'unread' | 'ok' | 'failed'
+  ignored: boolean
+  pending: boolean
+  adapters: AgentRow[]
+}
+
+export type AgentChangeResult =
+  | { ok: true; applied: 'restarted' | 'pending' | 'failed'; settings: AgentSettings }
+  | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'invalid' | 'no_option' | 'not_saved' }
+
+export type EngineRestartResult = ({ ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }) & { settings: AgentSettings }
+
+/**
+ * Settings, Execution (F2.5i, ADR-0064 amendment of 2026-12-20): main's view of
+ * the default max concurrency. `saved` is execution.json's value; `cores` the
+ * logical-core bound (null: unknown); `used` what the running engine was started
+ * with (null: no flag, the serve default 2); `clamped` the saved value is above
+ * the bound and the engine uses the bound; `pending` a saved change waits for a restart.
+ */
+export interface ExecutionSettings {
+  saved: number | null
+  file: 'none' | 'ok' | 'invalid'
+  cores: number | null
+  used: number | null
+  clamped: boolean
+  pending: boolean
+}
+
+export type ExecutionSaveRefusal = 'invalid' | 'save_failed' | 'bound_unknown'
+
+/** What `setMaxConcurrency` answers. `reason` says why a saved change is pending. */
+export type ExecutionSaveResult =
+  | { ok: true; applied: 'restarted' | 'failed'; settings: ExecutionSettings }
+  | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown'; settings: ExecutionSettings }
+  | { ok: false; code: ExecutionSaveRefusal }
 
 declare global {
   interface Window {
@@ -131,8 +281,21 @@ declare global {
       openRecentGraph: (id: string) => Promise<GraphGrantResult>
       touchRecent: (grant: string) => Promise<boolean>
       closeGraph: (grant: string) => Promise<boolean>
+      repositories: () => Promise<RepositoryList>
+      addRepository: () => Promise<RepositoryAddResult>
+      removeRepository: (id: string) => Promise<RepositoryRemoveResult>
+      recheckRepositories: () => Promise<RepositoryList>
       recordingSettings: () => Promise<RecordingSettings>
-      setRecordingSettings: (settings: { enabled: boolean; redactEnv: string[] }) => Promise<RecordingSaveResult>
+      setRecordingSettings: (settings: RecordingPreference) => Promise<RecordingSaveResult>
+      readArtifact: (runId: string, artifactId: string) => Promise<ArtifactRead>
+      agentSettings: () => Promise<AgentSettings>
+      chooseAgentBinary: (id: string) => Promise<AgentChangeResult>
+      clearAgentBinary: (id: string) => Promise<AgentChangeResult>
+      setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
+      setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
+      restartEngine: () => Promise<EngineRestartResult>
+      executionSettings: () => Promise<ExecutionSettings>
+      setMaxConcurrency: (value: number) => Promise<ExecutionSaveResult>
     }
   }
 }

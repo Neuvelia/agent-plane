@@ -129,7 +129,7 @@ func TestRequestBodiesAreStrict(t *testing.T) {
 
 func TestStartErrorsMapToStatusAndDiagnostics(t *testing.T) {
 	diag := []graph.Diagnostic{{Severity: graph.SeverityError, Code: "E_X", Message: "bad"}}
-	_, ts := newServer(t, func(context.Context, string, []string, func(events.Event) error, runtime.DecisionProvider) error {
+	_, ts := newServer(t, func(context.Context, StartRequest, func(events.Event) error, runtime.DecisionProvider) error {
 		return &StartError{Status: http.StatusUnprocessableEntity, Message: "graph is invalid", Diagnostics: diag}
 	})
 	resp, body := do(t, ts, "POST", "/runs", `{"graph_path":"/x"}`, true)
@@ -191,7 +191,7 @@ func TestStoredRecordedValuesReplayThroughTheEventsRoute(t *testing.T) {
 func TestStreamReplaysThenFollowsWithoutGapsOrDuplicates(t *testing.T) {
 	release := make(chan struct{})
 	midway := make(chan struct{})
-	_, ts := newServer(t, func(ctx context.Context, _ string, _ []string, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	_, ts := newServer(t, func(_ context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		persist(fakeEvent(2, events.NodeReady, events.NodeReadyPayload{}))
 		close(midway)
@@ -400,7 +400,7 @@ func TestDecisionForAnotherRunNeverRevealsAnEarlierDecision(t *testing.T) {
 // A run that cannot be stored is stopped and flagged; a stream must end with an
 // error event, never with a normal end (the UI shows "connection lost").
 func TestUnstorableRunEndsStreamWithErrorAndIsFlagged(t *testing.T) {
-	s, ts := newServer(t, func(_ context.Context, _ string, _ []string, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	s, ts := newServer(t, func(_ context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		return &StorageError{Err: errors.New("disk full")}
 	})
@@ -449,7 +449,7 @@ func TestListShowsCorruptRunsInsteadOfDroppingThem(t *testing.T) {
 // Only a storage failure may claim "could not be stored"; any other error after
 // a run began is not mislabelled.
 func TestNonStorageFailureAfterStartIsNotFlaggedAsUnstored(t *testing.T) {
-	s, ts := newServer(t, func(_ context.Context, _ string, _ []string, persist func(events.Event) error, _ runtime.DecisionProvider) error {
+	s, ts := newServer(t, func(_ context.Context, _ StartRequest, persist func(events.Event) error, _ runtime.DecisionProvider) error {
 		persist(fakeEvent(1, events.RunStarted, events.RunStartedPayload{NodeCount: 1}))
 		persist(fakeEvent(2, events.RunFinished, events.RunFinishedPayload{Status: "failed"}))
 		return errors.New("something else broke")
@@ -466,7 +466,7 @@ func TestNonStorageFailureAfterStartIsNotFlaggedAsUnstored(t *testing.T) {
 
 func TestNoNewRunIsAdmittedOnceShutdownBegan(t *testing.T) {
 	started := false
-	s, ts := newServer(t, func(context.Context, string, []string, func(events.Event) error, runtime.DecisionProvider) error {
+	s, ts := newServer(t, func(context.Context, StartRequest, func(events.Event) error, runtime.DecisionProvider) error {
 		started = true
 		return nil
 	})
@@ -475,5 +475,35 @@ func TestNoNewRunIsAdmittedOnceShutdownBegan(t *testing.T) {
 	s.mu.Unlock()
 	if resp, body := do(t, ts, "POST", "/runs", `{"graph_path":"/x"}`, true); resp.StatusCode != http.StatusServiceUnavailable || started {
 		t.Fatalf("%d %s started=%v", resp.StatusCode, body, started)
+	}
+}
+
+// Shutdown waits for cancelled runs only as long as DrainBound, so a run that
+// never returns cannot hold serve past the bound the CLI derives from
+// --cancel-grace (F3.4 task 2).
+func TestServeStopsWaitingForRunsAfterTheDrainBound(t *testing.T) {
+	s := &Server{Token: token, Store: store.Store{Dir: t.TempDir()}, Hub: NewHub(), DrainBound: 50 * time.Millisecond}
+	s.active.Add(1) // a run that never records its terminal event
+	t.Cleanup(s.active.Done)
+	l, err := Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	begun := time.Now()
+	if err := s.Serve(ctx, l); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(begun); elapsed < s.DrainBound || elapsed >= defaultDrainBound {
+		t.Fatalf("Serve returned after %s, want the drain bound %s, not the default %s", elapsed, s.DrainBound, defaultDrainBound)
+	}
+}
+
+func TestUnsetDrainBoundFallsBackToTheDefault(t *testing.T) {
+	for _, bound := range []time.Duration{0, -time.Second} {
+		if got := (&Server{DrainBound: bound}).drainBound(); got != defaultDrainBound {
+			t.Errorf("DrainBound %s: drainBound() = %s, want %s", bound, got, defaultDrainBound)
+		}
 	}
 }

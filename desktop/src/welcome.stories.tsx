@@ -28,11 +28,19 @@ const settled = async (root: HTMLElement, selector: string) => {
 }
 
 export const StepWelcome: S = story({ report: linux }, {}, 'welcome')
+// F2.5h: the optional name row of step 1, empty (above) and filled.
+export const StepWelcomeNameEntered: S = { ...story({ report: linux }, {}, 'welcome'), parameters: { profileName: 'Ada Lovelace', bridge: { runs: [], capabilities: { report: linux } } satisfies BridgeData } }
 export const StepAgents: S = story({ report: linux }, {}, 'agents')
 export const StepFirstGraph: S = story({ report: linux }, {}, 'graph')
 // The F2.12 notices: commands that need Linux or macOS, and each tool a template needs.
 export const StepFirstGraphWindows: S = story({ report: windows }, {}, 'graph', async ({ canvasElement }) => {
   await settled(canvasElement, '[data-testid="setup-needs"]')
+})
+// F2.13 requirement 11: the agent card offers the "Repository" choice from the repository list.
+export const StepFirstGraphRepositoryChoice: S = story({ report: linux }, { repositories: { items: [{ id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' }] } }, 'graph', async ({ canvasElement }) => {
+  await settled(canvasElement, '[data-testid="setup-template-dependency-update"]')
+  canvasElement.querySelector<HTMLInputElement>('[data-testid="setup-template-dependency-update"]')?.click()
+  await settled(canvasElement, '[data-testid="template-repository"]')
 })
 export const StepFirstGraphBlankPicked: S = story({ report: linux }, {}, 'graph', async ({ canvasElement }) => {
   await settled(canvasElement, '[data-testid="setup-template-blank"]')

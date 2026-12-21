@@ -1,35 +1,37 @@
 import { useId } from 'react'
-import { reasonKey, rowText, type CapabilityReport, type CapabilityTool, type RowText } from '../capabilities'
+import { reasonKey, rowText, rowTone, toolName, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from '../capabilities'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n/context'
+import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
-import type { CapabilityView } from '../welcome'
+import { agentLines, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
+import { AgentRowConfig } from './agentRowConfig'
+import type { AgentSettingsState } from './useAgentSettings'
 
-// Settings, Agents (F2.5f): the agent rows of the F2.11 capability report.
-// The report carries no paths, so the design's Program and "Used by" rows and
-// the path chooser are not drawn; Codex is still given through AGENTPLANE_CODEX_BIN.
+export { agentRows } from './agentOrder'
 
-const ORDER = ['codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode']
-const PILL: Record<string, string> = { available: 'ok', detected_no_adapter: 'bl', not_configured: 'wn', missing: 'nt', unsupported_platform: 'nt', unsupported_version: 'wn', error: 'bad' }
+// Settings, Agents (F2.5f, F2.14): one card per adapter of the engine's table
+// (read by Electron main with `agentplane adapters --json`), joined with its
+// row of the capability report, then the report's other agent rows. The
+// status is always the engine's `Detect` result; the program, model and extra
+// names are main's `agents.json` (no path or environment value reaches here).
 
-/** Agent rows only (adapters and CLIs), known agents in the design's order, unknown ones after them as received. */
-export function agentRows(report: CapabilityReport): CapabilityTool[] {
-  const agents = report.tools.filter((t) => t.kind === 'agent_adapter' || t.kind === 'agent_cli')
-  const rank = (t: CapabilityTool) => (ORDER.includes(t.id) ? ORDER.indexOf(t.id) : ORDER.length)
-  return agents.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(({ t }) => t)
-}
+// The tone comes from `rowTone`, the mapping Welcome uses too (F2.5f, D1).
+const PILL: Record<RowTone, string> = { ok: 'ok', warn: 'wn', off: 'nt', bad: 'bad' }
 
-export function AgentsPane({ view: reported, lost = false, onCheck, onRetry }: { view: CapabilityView; lost?: boolean; onCheck: () => void; onRetry: () => void }) {
+/** `agents` is main's agent settings (F2.14); without it the pane shows the report's rows only. */
+export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, agents }: { view: CapabilityView; lost?: boolean; onCheck: () => void; onRetry: () => void; agents?: AgentSettingsState }) {
   const { t } = useI18n()
   const checkAllId = useId()
   // A report read before the connection was lost is out of date: show the disconnected card instead.
   const view: CapabilityView = lost ? { state: 'disconnected' } : reported
   const busy = view.state === 'loaded' && view.refreshing
-  const rows = view.state === 'loaded' ? agentRows(view.report) : []
+  const lines = agentLines(agents?.settings ?? null, view.state === 'loaded' ? view.report : null)
   return (
     <div className="st-body" data-testid="settings-agents">
       <h1>{t('settings.nav.agents')}</h1>
       <p className="st-lede">{t('settings.agents.lede')}</p>
+      {agents && <AgentsNotices agents={agents} />}
       {view.state === 'loading' && (
         <p className="st-card-state mu" role="status" data-testid="agents-loading">
           {t('welcome.checking')}
@@ -43,17 +45,17 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry }: {
           </Button>
         </div>
       )}
-      {view.state === 'loaded' && (
-        <div className="st-agents" aria-busy={view.refreshing}>
-          {view.refreshing && (
+      {(view.state === 'loaded' || lines.length > 0) && (
+        <div className="st-agents" aria-busy={busy}>
+          {busy && (
             <p className="mu st-note" role="status" data-testid="agents-refreshing">
               {t('welcome.refreshing')}
             </p>
           )}
-          {rows.map((tool) => (
-            <AgentCard key={`${tool.kind}:${tool.id}`} tool={tool} checkAllId={checkAllId} checkedAt={view.report.checked_at} busy={busy} onCheck={onCheck} />
+          {lines.map((line) => (
+            <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} busy={busy} onCheck={onCheck} />
           ))}
-          {rows.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
+          {lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
       )}
       <p className="st-note">{t('settings.agents.order')}</p>
@@ -64,40 +66,112 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry }: {
   )
 }
 
+/**
+ * The pane's notices: main's view could not be read, the adapter table read
+ * failed (spec Failure behavior) or is not read yet, agents.json
+ * was ignored, a change waits for a restart, and the last restart's outcome.
+ * One Restart engine action, enabled whenever main may restart the engine;
+ * main refuses it while a run is active (ADR-0060 decision 6).
+ */
+function AgentsNotices({ agents }: { agents: AgentSettingsState }) {
+  const { t } = useI18n()
+  const { settings, restart } = agents
+  const table = settings && tableNotice(settings)
+  const offerRestart = !!settings && (settings.pending || settings.catalogue === 'failed')
+  return (
+    <div className="st-agents-notices">
+      {agents.loadFailed && (
+        <p className="st-card-state bad" role="alert" data-testid="agents-settings-failed">
+          {t('settings.agents.loadFailed')}
+        </p>
+      )}
+      {settings && table && (
+        <p className={settings.catalogue === 'unread' ? 'st-card-state mu' : 'st-card-state bad'} role={settings.catalogue === 'unread' ? 'status' : 'alert'} data-testid={`agents-table-${settings.catalogue === 'ok' ? 'ignored' : settings.catalogue}`}>
+          {t(table)}
+        </p>
+      )}
+      {settings?.pending && (
+        <p className="st-card-state" role="status" data-testid="agents-pending">
+          {t('settings.agents.pending')}
+        </p>
+      )}
+      {restart && (
+        <p className={restart === 'applied' ? 'st-notice' : 'st-notice err'} role={restart === 'applied' ? 'status' : 'alert'} data-testid={`agents-restart-${restart}`}>
+          {t(RESTART_TEXT[restart])}
+        </p>
+      )}
+      {offerRestart && (
+        <div className="st-actions">
+          <Button size="sm" onClick={() => !agents.busy && agents.restartEngine()} aria-disabled={agents.busy || undefined} data-testid="agents-restart">
+            {t('settings.agents.restart')}
+          </Button>
+          <span className="st-note">{t('settings.agents.restartHint')}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function word(t: ReturnType<typeof useI18n>['t'], x: RowText['name'] | RowText['status']): string {
   return 'key' in x ? t(x.key) : x.raw
 }
 
-function AgentCard({ tool, checkAllId, checkedAt, busy, onCheck }: { tool: CapabilityTool; checkAllId: string; checkedAt: string; busy: boolean; onCheck: () => void }) {
+/** The card's name: the localized product name, else the table's display name, else the id as received. */
+function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
+  const known = toolName(id)
+  return 'key' in known || !config ? known : { raw: config.display }
+}
+
+function AgentCard({ line, agents, checkAllId, checkedAt, busy, onCheck }: { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; busy: boolean; onCheck: () => void }) {
+  const { t } = useI18n()
+  // The id comes from the engine and may hold any character: not used in an element id.
+  const headId = useId()
+  const { tool, config } = line
+  return (
+    <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${line.id}`} data-status={tool?.status}>
+      <div className="st-agent-head">
+        <b id={headId}>{word(t, nameOf(line.id, config))}</b>
+        {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
+      </div>
+      <div className="st-agent-body">
+        {tool && <ToolBody tool={tool} checkedAt={checkedAt} />}
+        {config && agents && <AgentRowConfig row={config} agents={agents} describedBy={headId} />}
+      </div>
+    </section>
+  )
+}
+
+function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: CapabilityTool; headId: string; checkAllId: string; busy: boolean; onCheck: () => void }) {
+  const { t } = useI18n()
+  const r = rowText(tool)
+  return (
+    <>
+      <span className={`st-pl ${r.known ? PILL[rowTone(tool)] : 'nt'}`} data-testid={`agent-status-${tool.id}`}>
+        <span aria-hidden="true">{r.glyph}</span>
+        {word(t, r.status)}
+      </span>
+      {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
+      {tool.reason && <span className="st-tg">{t('welcome.reason', { reason: tool.reason })}</span>}
+      <span className="st-sp" />
+      {/* aria-disabled, not disabled, while checking: keyboard focus stays on the button. */}
+      <Button size="sm" onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-describedby={`${headId} ${checkAllId}`} data-testid={`agent-check-${tool.id}`}>
+        {busy ? t('welcome.checking') : t('welcome.check')}
+      </Button>
+    </>
+  )
+}
+
+function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string }) {
   const { t, locale } = useI18n()
   const r = rowText(tool)
   const reason = tool.reason ? reasonKey(tool.reason) : undefined
-  // The id comes from the engine and may hold any character: not used in an element id.
-  const headId = useId()
-  const available = tool.status === 'available'
   return (
-    <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${tool.id}`} data-status={tool.status}>
-      <div className="st-agent-head">
-        <b id={headId}>{word(t, r.name)}</b>
-        <span className={`st-pl ${r.known ? (PILL[tool.status] ?? 'nt') : 'nt'}`}>
-          <span aria-hidden="true">{r.glyph}</span>
-          {word(t, r.status)}
-        </span>
-        {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
-        {tool.reason && <span className="st-tg">{t('welcome.reason', { reason: tool.reason })}</span>}
-        <span className="st-sp" />
-        {/* aria-disabled, not disabled, while checking: keyboard focus stays on the button. */}
-        <Button size="sm" onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-describedby={`${headId} ${checkAllId}`} data-testid={`agent-check-${tool.id}`}>
-          {busy ? t('welcome.checking') : t('welcome.check')}
-        </Button>
-      </div>
-      <div className="st-agent-body">
-        {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : <p>{t(r.meaning)}</p>}
-        {reason && <p>{t(reason)}</p>}
-        {available && <AvailableChecks checkedAt={formatDateTime(locale, checkedAt)} codex={tool.id === 'codex'} />}
-        {r.still && <p className="st-note">{t(r.still)}</p>}
-      </div>
-    </section>
+    <>
+      {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : <p>{t(r.meaning)}</p>}
+      {reason && <p>{t(reason)}</p>}
+      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(locale, checkedAt)} codex={tool.id === 'codex'} />}
+      {r.still && <p className="st-note">{t(r.still)}</p>}
+    </>
   )
 }
 

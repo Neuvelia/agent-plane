@@ -1,3 +1,4 @@
+import { useFlowAriaLabels } from '../flowLabels'
 import { Background, BackgroundVariant, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, applyNodeChanges, useNodesInitialized, useReactFlow, type Connection, type Edge, type Node, type NodeChange, type OnConnectStart } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -109,6 +110,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
     setSel({ kind: 'node', id })
     setMenu((m) => (m?.id === id && m.anchor.kind === 'element' ? null : { id, anchor: { kind: 'element', el, align: 'start' }, focus }))
   }, [setSel])
+  const ariaLabels = useFlowAriaLabels()
   const ctx = useMemo<CanvasState>(
     () => ({ def, nodeTypes: doc.analysis.nodeTypes, selectedNode: outlined, badges, focusPort, readOnly, reasons, menuFor: menu?.id ?? null, openMenu }),
     [def, doc.analysis.nodeTypes, outlined, badges, focusPort, readOnly, reasons, menu?.id, openMenu],
@@ -285,6 +287,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
       <div className="ed-flow" ref={wrap} data-testid="editor-canvas" role="region" aria-label={t('editor.canvasLabel')}>
         <CanvasCtx.Provider value={ctx}>
           <ReactFlow
+            ariaLabelConfig={ariaLabels}
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}

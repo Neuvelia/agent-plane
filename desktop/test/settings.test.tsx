@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
-import type { CapabilityReport, CapabilityTool } from '../src/capabilities'
+import type { CapabilityReport, CapabilityTool, CapabilityView } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { ThemeProvider } from '../src/theme'
 import type { Locale } from '../src/i18n'
@@ -10,9 +10,9 @@ import { SECTIONS, Settings } from '../src/settings'
 import { AboutPane, diagnosticsText } from '../src/settings/about'
 import { translate } from '../src/i18n'
 import { AgentsPane, agentRows } from '../src/settings/agents'
-import { EngineGroup } from '../src/settings/groups'
-import { draftAfterToggle, namesDirty, noticeOf, sessionKey } from '../src/settings/recording'
-import type { CapabilityView } from '../src/welcome'
+import { EngineGroup, ExecutionGroup } from '../src/settings/groups'
+import type { ExecutionSettingsState } from '../src/settings/useExecutionSettings'
+import { diffsSessionKey, draftAfterToggle, namesDirty, noticeOf, sessionKey, shellLogsSessionKey } from '../src/settings/recording'
 
 const linux = recorded as CapabilityReport
 const withTools = (tools: Partial<CapabilityTool>[]): CapabilityReport => ({ ...linux, tools: tools.map((t) => ({ id: 'x', kind: 'agent_cli', status: 'missing', version: '', reason: '', ...t })) })
@@ -25,8 +25,8 @@ const render = (node: ReactNode, locale: Locale = 'en') =>
 const noop = () => undefined
 
 describe('Settings sections', () => {
-  it('lists the eight design sections in order, with Secrets and Policy inert [F2.5f-AC1]', () => {
-    expect(SECTIONS.map((s) => s.id)).toEqual(['general', 'recording', 'execution', 'agents', 'engine', 'secrets', 'policy', 'about'])
+  it('lists the nine sections in order (Repositories second), with Secrets and Policy inert [F2.5f-AC1]', () => {
+    expect(SECTIONS.map((s) => s.id)).toEqual(['general', 'repositories', 'recording', 'execution', 'agents', 'engine', 'secrets', 'policy', 'about'])
     const out = render(<Settings />)
     for (const id of ['secrets', 'policy']) {
       const entry = new RegExp(`<(\\w+)[^>]*data-testid="settings-nav-${id}"[^>]*>`).exec(out)
@@ -52,11 +52,15 @@ describe('rows without a backing contract', () => {
   it('are disabled and say Soon; the retry budget shows the loop default [F2.5f-AC2]', () => {
     const out = render(<Settings />)
     const rows = out.split('<div class="st-row')
-    for (const id of ['settings-graph-folder', 'settings-diffs', 'settings-store']) {
+    for (const id of ['settings-graph-folder', 'settings-store']) {
       const row = rows.find((r) => r.includes(`data-testid="${id}"`)) ?? ''
       expect(row, id).toContain('Soon')
       expect(row, id).toMatch(/disabled=""/)
     }
+    // F2.5i: Default max concurrency has a backing contract (main's execution.json), so it is not Soon;
+    // before main's view has answered its stepper waits, disabled, on the serve default.
+    const concurrency = rows.find((r) => r.includes('data-testid="settings-concurrency-row"')) ?? ''
+    expect(concurrency).not.toContain('Soon')
     expect(out).toMatch(/data-testid="settings-concurrency"[\s\S]*?<button[^>]*disabled=""[\s\S]*?>2<[\s\S]*?<button[^>]*disabled=""/)
     expect(out).toMatch(/data-testid="settings-retry">3 attempts</)
   })
@@ -72,7 +76,7 @@ describe('record run values', () => {
     expect(out).toContain(`for="${id}"`)
   })
   it('maps save results and never reports a failed save as saved [F2.5f-AC3]', () => {
-    expect(noticeOf({ ok: true, settings: { enabled: true, redactEnv: [], active: false, missing: [] } })).toEqual({ kind: 'saved' })
+    expect(noticeOf({ ok: true, settings: { enabled: true, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] } })).toEqual({ kind: 'saved' })
     expect(noticeOf({ ok: false, code: 'invalid', name: 'A=B' })).toEqual({ kind: 'invalid', name: 'A=B' })
     expect(noticeOf({ ok: false, code: 'save_failed' })).toEqual({ kind: 'failed' })
     expect(noticeOf(null)).toEqual({ kind: 'failed' })
@@ -102,9 +106,55 @@ describe('record run values', () => {
     }
   })
   it('reports the session the running engine has', () => {
-    expect(sessionKey({ enabled: true, redactEnv: [], active: true, missing: [] })).toBe('settings.values.sessionOn')
-    expect(sessionKey({ enabled: true, redactEnv: ['A'], active: false, missing: ['A'] })).toBe('settings.values.sessionMissing')
-    expect(sessionKey({ enabled: false, redactEnv: [], active: false, missing: [] })).toBe('settings.values.sessionOff')
+    expect(sessionKey({ enabled: true, redactEnv: [], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, missing: [] })).toBe('settings.values.sessionOn')
+    expect(sessionKey({ enabled: true, redactEnv: ['A'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: ['A'] })).toBe('settings.values.sessionMissing')
+    expect(sessionKey({ enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] })).toBe('settings.values.sessionOff')
+  })
+  it('[F2.10-AC3] offers "Record file diffs" as its own labelled checkbox, off, with the content warning in its description', () => {
+    for (const [locale, text] of [['en', 'saved as it is'], ['pl', 'zapisany bez zmian']] as const) {
+      const out = render(<Settings />, locale)
+      const box = /<input[^>]*data-testid="diffs-record"[^>]*>/.exec(out)?.[0] ?? ''
+      expect(box).toContain('type="checkbox"')
+      expect(box).not.toMatch(/\schecked/)
+      expect(out).toContain(`for="${/id="([^"]+)"/.exec(box)?.[1]}"`)
+      const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
+      const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+      expect(warning, locale).toContain(text)
+    }
+  })
+  it('[F2.10-AC3] reports the diff recording of the running engine on its own line', () => {
+    expect(diffsSessionKey({ enabled: false, redactEnv: [], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, missing: [] })).toBe('settings.diffs.sessionOn')
+    expect(diffsSessionKey({ enabled: false, redactEnv: ['A'], diffs: true, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: ['A'] })).toBe('settings.diffs.sessionMissing')
+    expect(diffsSessionKey({ enabled: true, redactEnv: ['A'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: ['A'] })).toBe('settings.diffs.sessionOff')
+    expect(sessionKey({ enabled: false, redactEnv: ['A'], diffs: true, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: ['A'] })).toBe('settings.values.sessionOff')
+  })
+})
+
+describe('keep full Shell logs (F3.5 requirement 10, criterion 15)', () => {
+  it('is a native, labelled checkbox that starts off, described with what it stores and that the store grows until runs prune', () => {
+    for (const [locale, label, warning, grows] of [
+      ['en', 'Keep full Shell logs', 'complete stdout and stderr', 'runs prune'],
+      ['pl', 'Zachowuj pełne logi węzłów Shell', 'pełne stdout i stderr', 'runs prune'],
+    ] as const) {
+      const out = render(<Settings />, locale)
+      const box = /<input[^>]*data-testid="shell-logs-record"[^>]*>/.exec(out)?.[0] ?? ''
+      expect(box, locale).toContain('type="checkbox"')
+      expect(box, locale).not.toMatch(/\schecked/)
+      const id = /id="([^"]+)"/.exec(box)?.[1]
+      expect(out, locale).toContain(`<label for="${id}">${label}</label>`)
+      const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
+      expect(described.length, locale).toBe(2)
+      const hint = new RegExp(`id="${described[0]}"[^>]*>([^<]+)<`).exec(out)?.[1] ?? ''
+      expect(hint, locale).toContain(grows)
+      const warn = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+      expect(warn, locale).toContain(warning)
+    }
+  })
+  it('reports whether the running engine keeps Shell logs on its own line', () => {
+    const base = { enabled: false, redactEnv: ['A'], diffs: false, active: false, diffsActive: false }
+    expect(shellLogsSessionKey({ ...base, shellLogs: true, shellLogsActive: true, missing: [] })).toBe('settings.shellLogs.sessionOn')
+    expect(shellLogsSessionKey({ ...base, shellLogs: true, shellLogsActive: false, missing: ['A'] })).toBe('settings.shellLogs.sessionMissing')
+    expect(shellLogsSessionKey({ ...base, shellLogs: false, shellLogsActive: false, missing: ['A'] })).toBe('settings.shellLogs.sessionOff')
   })
 })
 
@@ -145,6 +195,14 @@ describe('Agents', () => {
     expect(codex).toContain('cannot check that you are signed in')
     const claude = /data-testid="agent-claude"[\s\S]*?<\/section>/.exec(out)?.[0] ?? ''
     expect(claude).not.toContain('The file exists and can be run')
+  })
+  it('draws a missing adapter as a warning and a missing agent CLI as neutral, as Welcome does (#220 D1) [F2.5f-AC6]', () => {
+    const report = withTools([{ id: 'codex', kind: 'agent_adapter', status: 'missing' }, { id: 'claude', kind: 'agent_cli', status: 'missing' }, { id: 'gemini', kind: 'agent_cli', status: 'error' }])
+    const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
+    const pill = (id: string) => /class="st-pl ([a-z]+)"/.exec(new RegExp(String.raw`data-testid="agent-${id}"[\s\S]*?</section>`).exec(out)?.[0] ?? '')?.[1]
+    expect(pill('codex')).toBe('wn')
+    expect(pill('claude')).toBe('nt')
+    expect(pill('gemini')).toBe('bad')
   })
   it('says when the engine cannot be reached, with Retry', () => {
     const out = render(<AgentsPane view={{ state: 'disconnected' }} onCheck={noop} onRetry={noop} />)
@@ -206,5 +264,20 @@ describe('Settings screen-reader announcements (#239)', () => {
   it('has the check-all sentence in EN and PL', () => {
     expect(translate('en', 'settings.agents.checkAll')).toContain('Check again')
     expect(translate('pl', 'settings.agents.checkAll')).toContain('Sprawdź ponownie')
+  })
+})
+
+describe('Execution shows the engine max concurrency [#209] [F2.5e-AC3]', () => {
+  // F2.5i: the row is enabled; with no saved value it shows the engine's reported default.
+  const execution: ExecutionSettingsState = { settings: { saved: null, file: 'none', cores: 8, used: null, clamped: false, pending: false }, loadFailed: false, busy: false, outcome: null, step: noop, restartEngine: noop, reload: noop }
+  const markup = (view: CapabilityView) => /data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} execution={execution} ring={null} onRingEnd={noop} />))?.[0] ?? ''
+  const stepperValue = (view: CapabilityView) => />(\d+)<\/span>/.exec(markup(view))?.[1]
+  const loaded = (m: unknown): CapabilityView => ({ state: 'loaded', refreshing: false, report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
+  it('uses the engine default when the report has it, in an enabled stepper', () => {
+    expect(stepperValue(loaded({ default: 5, limit: 8 }))).toBe('5')
+    expect(markup(loaded({ default: 5, limit: 8 }))).not.toContain('disabled')
+  })
+  it('falls back to the serve default when unknown or invalid', () => {
+    for (const v of [{ state: 'loading' }, { state: 'disconnected' }, { state: 'failed', status: 500 }, loaded(undefined), loaded({ default: 0, limit: 8 }), loaded({ default: '5', limit: 8 })] as CapabilityView[]) expect(stepperValue(v)).toBe('2')
   })
 })

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
@@ -49,10 +50,14 @@ type eventRenderer struct {
 	stderr  io.Writer
 	live    bool
 	pending map[logKey]string
+	// forced holds, per node, how long its process tree took from the cancel
+	// request to a forced kill (process_terminated), until the node's terminal
+	// line is printed.
+	forced map[string]time.Duration
 }
 
 func newEventRenderer(stdout, stderr io.Writer, live bool) *eventRenderer {
-	return &eventRenderer{stdout: stdout, stderr: stderr, live: live, pending: make(map[logKey]string)}
+	return &eventRenderer{stdout: stdout, stderr: stderr, live: live, pending: make(map[logKey]string), forced: make(map[string]time.Duration)}
 }
 
 // Live delivery is a prefix of the retained stream. Replay restores the
@@ -77,7 +82,10 @@ func renderWatchEvents(renderer *eventRenderer, live <-chan events.Event, replay
 	return renderErr
 }
 
+// Event renders one event. Forced kills are tracked first so the node's
+// terminal line can name them.
 func (r *eventRenderer) Event(event events.Event) error {
+	r.trackForced(event)
 	switch event.Type {
 	case events.RunStarted:
 		_, err := fmt.Fprintf(r.stderr, "Run started: %s\n", event.RunID)
@@ -209,10 +217,10 @@ func (r *eventRenderer) Event(event events.Event) error {
 		}
 		payload := event.Payload.(events.NodeFinishedPayload)
 		if payload.DurationMS != nil {
-			_, err := fmt.Fprintf(r.stderr, "%s %s %dms\n", event.NodeID, withReason(payload.Status, payload.Reason), *payload.DurationMS)
+			_, err := fmt.Fprintf(r.stderr, "%s %s %dms\n", event.NodeID, r.terminalText(event.NodeID, payload.Status, payload.Reason), *payload.DurationMS)
 			return err
 		} else {
-			_, err := fmt.Fprintf(r.stderr, "%s %s\n", event.NodeID, withReason(payload.Status, payload.Reason))
+			_, err := fmt.Fprintf(r.stderr, "%s %s\n", event.NodeID, r.terminalText(event.NodeID, payload.Status, payload.Reason))
 			return err
 		}
 	case events.NodeTerminated:
@@ -220,7 +228,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 			return err
 		}
 		payload := event.Payload.(events.NodeTerminatedPayload)
-		_, err := fmt.Fprintf(r.stderr, "%s %s\n", event.NodeID, withReason(payload.Status, payload.Reason))
+		_, err := fmt.Fprintf(r.stderr, "%s %s\n", event.NodeID, r.terminalText(event.NodeID, payload.Status, payload.Reason))
 		return err
 	case events.RunFinished:
 		if err := r.flushAll(); err != nil {
@@ -241,6 +249,33 @@ func withReason(status, reason string) string {
 		return status
 	}
 	return status + " (" + reason + ")"
+}
+
+// trackForced remembers a forced kill of a node's process tree until the node's
+// terminal line. Graceful and already-exited terminations are not remembered, so
+// they get no suffix, and a new attempt forgets the kill of the previous one.
+func (r *eventRenderer) trackForced(event events.Event) {
+	switch p := event.Payload.(type) {
+	case events.AttemptStartedPayload:
+		delete(r.forced, event.NodeID)
+	case events.ProcessTerminatedPayload:
+		if p.Method == events.ProcessForced {
+			r.forced[event.NodeID] = time.Duration(p.ElapsedMS) * time.Millisecond
+		}
+	}
+}
+
+// terminalText is the status of a node's terminal line with its reason and, when
+// its process tree was force-killed, "forced after Ns": the time from the cancel
+// request to the kill as process_terminated recorded it (F3.4).
+func (r *eventRenderer) terminalText(node, status, reason string) string {
+	text := withReason(status, reason)
+	elapsed, ok := r.forced[node]
+	if !ok {
+		return text
+	}
+	delete(r.forced, node)
+	return fmt.Sprintf("%s, forced after %.1fs", text, elapsed.Seconds())
 }
 
 func (r *eventRenderer) logLine(key logKey, content string) error {

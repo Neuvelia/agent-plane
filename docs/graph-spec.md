@@ -752,6 +752,97 @@ secrets:
   is not resolved and so is not checked. Agent
   nodes cannot be granted secrets, and policy denial is F3.9.
 
+## Execution policy (F3.9a T1, ADR-0029)
+
+**Nothing enforces or evaluates a policy yet.** T1 only parses and validates the
+surface below. Preflight, the permissions report, `policy_evaluated` and
+`--policy-mode` are F3.9a T3-T4; launcher enforcement is T5; violations are T6;
+the Agent isolation requirement is T7. Until T4 lands, a graph may declare
+`policy`, including `mode: enforce`, and it runs exactly as it would without one:
+no write, network, shell or command is prevented, detected or recorded because of
+it. Until then `graph validate`, `run` and the API validate path report one
+non-blocking warning per graph that declares a `policy` with more than
+`human_gate_at` (below) or any non-empty `config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
+(F3.9a T4)", located at `policy` or else at the first such node's `config.policy`
+(owner decision D1 of #330, option A). T4 removes the warning. A `policy` holding
+only `human_gate_at` does not draw it, because validation applies that key in
+full: this interprets D1=A for the F3.9d key (owner decision 2026-12-20).
+
+A graph may declare an optional top-level `policy` and a Shell or Agent node an
+optional `config.policy`. Both are additive: no `schema_version` bump, and a graph
+without `policy` keeps its normalized bytes and semantic version exactly. An empty
+`policy: {}` (or a null `policy:`) is the same graph as none.
+
+```yaml
+policy:
+  mode: audit            # audit | enforce, default audit
+  defaults:
+    network: off
+nodes:
+  build:
+    type: shell
+    config:
+      command: go
+      args: [build, ./...]
+      policy:
+        paths: {write: ["bin/**"]}
+        commands: [go]
+        shell: on
+```
+
+- Top-level keys: `mode` (`audit` or `enforce`, default `audit`), `defaults`, a
+  permissions mapping every node inherits, and `human_gate_at` (F3.9d, below).
+- Permission keys, all optional, in `defaults` and in `config.policy`:
+  `paths.write` (a list of workspace-relative patterns in the F1.8 grammar, through
+  `internal/domain/scope`; an empty list means no writes), `network` (`on` or `off`),
+  `shell` (`on` or `off`) and `commands` (a list of bare command names or clean
+  absolute paths; an empty list allows none). An absent key requests no
+  restriction. `on` and `off` are strings: `true` and `false` are refused.
+- A node key replaces the default for that node; a key the node leaves out keeps
+  the default. A node may only be stricter: a subset of the default patterns
+  (by pattern coverage), `off` where the default is `off`, a subset of the default
+  commands (exact names). A wider value is `E_POLICY_WIDENS_DEFAULT`, naming the
+  node and the key. Without a default any value is accepted.
+- The effective mode of a run is the stronger of the runner's mode and the
+  graph's (`graph.EffectiveMode`): a graph can raise the mode, never lower it. The
+  runner flag that sets it (`--policy-mode`) is T4.
+- Errors name the node and the key and never quote an invalid pattern, command
+  or value: `E_POLICY_INVALID` (a block that is not a mapping),
+  `E_POLICY_KEY_UNKNOWN`, `E_POLICY_VALUE_INVALID` (wrong type or not in the
+  enum), `E_POLICY_PATTERN_INVALID` (absolute, `..`, drive, UNC, stream, NUL or
+  outside the F1.8 grammar), `E_POLICY_COMMAND_INVALID` (a relative path with a
+  separator, `..`, UNC or a drive-relative form), `E_POLICY_WIDENS_DEFAULT` and
+  `E_POLICY_NODE_TYPE` (`config.policy` on a Gate, a Human node, a loop's embedded
+  Gate or an unknown type). A top-level `policy` that is not a mapping is a parse
+  error that describes the shape only. A policy cannot grant secrets: a
+  `secrets` key is unknown.
+- `human_gate_at: L2|L3` (F3.9d T2, ADR-0078 decision 4) is a static check that
+  validation applies in full; nothing is evaluated or blocked at run time. Each node
+  gets a static level from the graph file (`blastradius.StaticLevel`): a Shell node
+  with a non-empty `secret_env` or an Agent with non-empty `environment_refs` is L3;
+  any other Agent or Shell node, and a `test_command` Gate, is L2; Human nodes and
+  the other Gate kinds are L1; an unknown node type counts as L3. Every node at or
+  above the threshold must have a Human node among its transitive dependents. A
+  graph output whose source node is that node or one of its transitive dependents
+  is allowed only when the source waits for an approval that covers it: the source
+  is, or transitively depends on, a Human node that transitively depends on the
+  node (rule B, owner decision 2026-12-20). An output fed by the node without
+  waiting for the Human node is refused even though the Human node exists (for
+  example with `on_reject: continue`). Otherwise validation reports
+  `E_POLICY_HUMAN_GATE_MISSING` at `nodes.<id>`, naming the node, its level, the
+  key and, for an output, the output and its source node; the hint is to make the
+  source depend on the Human node's `decision`. Graph input bindings are not
+  edges and never count. Because a node at the threshold cannot wait for a Human
+  node downstream of itself, a graph output at threshold L2 comes from a Human
+  node or a read-only Gate (L1) that waits for the approval. Any other value (including `L1`, under which every Human node
+  would need another one downstream) is `E_POLICY_VALUE_INVALID` at
+  `policy.human_gate_at`. The check walks the edges, so `ValidateDataflow` runs it
+  too. A v0 Human gate approves a producer's result before downstream use; it does
+  not prevent the producer's own side effects (pre-execution approval is F5.9).
+- The Shell and Agent executors accept `config.policy` and read it with the same
+  graph-owned reader, and the editor receives its descriptors
+  (`node.config.policy`, a keyed group shown as YAML under Advanced).
+
 ## Validation categories
 
 ### Blocking errors
@@ -779,6 +870,10 @@ other graph error, rather than failing later at run time.
 F0.2 reports a warning for a declared node output that is not consumed by a
 valid, type-compatible edge or exposed as a graph output. Invalid edges do not
 count as consumers. This warning does not block execution.
+
+`W_POLICY_NOT_EVALUATED` (F3.9a T1, interim until T4) reports, once per graph,
+that a declared `policy` or `config.policy` is parsed but not evaluated; see
+"Execution policy".
 
 `W_EDGE_INPUT_UNUSED` (F0.2 and F2.3, #180) reports an edge whose target node
 never reads the input the edge delivers, for example a Shell input with no
@@ -849,10 +944,10 @@ segment. Dot/repeated separators normalize; directory prefixes match segment
 boundaries. Scope evidence is always `source: reported`, sorted/deduplicated,
 and bounded with an omitted count; it does not assert Git verification.
 
-Command checks support Darwin/Linux trusted `/usr/bin/diff` only. No args,
+Command checks support Darwin/Linux trusted `/usr/bin/diff`; `command: /usr/bin/diff` is the only accepted value on every platform and on Windows it names the semantics, where the Gate compares the two opened files in process (exit 0 match, 1 differ, no diff text). No args,
 options, alternate binary, scripts, shell or caller environment may be supplied.
 Both files must be regular and confined under a symlink-free explicit cwd.
-The implementation preopens them read-only and supplies only `/dev/fd/3` and
+On Darwin/Linux the implementation preopens them read-only and supplies only `/dev/fd/3` and
 `/dev/fd/4` operands, `LC_ALL=C`, context termination and a one-second pipe-drain
 limit. Exit 0 is green, 1 red; other exits/start/cancellation are errors.
 This is a restricted read-only operation trusting OS binary integrity, not a

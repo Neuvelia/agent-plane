@@ -1,4 +1,5 @@
-import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunSummary } from './types'
+import { cancelOutcome, type CancelOutcome } from './cancelModel'
+import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
 // network: the main process owns the sidecar address and token.
@@ -42,28 +43,53 @@ export async function getRun(id: string): Promise<{ summary: GraphSummary; graph
   return found.kind === 'found' ? { summary: found.summary, graph: found.graph, run: found.run } : null
 }
 
+/**
+ * The artifacts of a run with the state of each file (F3.5 requirement 8), from
+ * `GET /runs/{id}`. A run from an engine without artifacts reads as none; null
+ * means the engine could not read the run.
+ */
+export async function listArtifacts(id: string): Promise<RunArtifact[] | null> {
+  const r = await bridge().request<{ run: RunSummary; artifacts?: RunArtifact[] }>('GET', `/runs/${encodeURIComponent(id)}`)
+  if (r.status !== 200 || !r.body || !('run' in r.body)) return null
+  return Array.isArray(r.body.artifacts) ? r.body.artifacts : []
+}
+
 export const listApprovals = (): Promise<PendingApproval[]> => getList<'approvals', PendingApproval>('/approvals', 'approvals')
 
 export interface ApiFailure {
   message: string
   diagnostics: Diagnostic[]
+  /** The engine's stable error code (`error.code`) when it sent one; branch on this, never on `message`. */
+  code?: string
+  /** The node ids a refusal is about, as the engine sorted them (`nodes`, F2.14 ADR-0060 decision 4); never a path. */
+  nodes?: string[]
 }
-type ErrorBody = { error?: { code?: string; message?: string }; diagnostics?: Diagnostic[] }
+type ErrorBody = { error?: { code?: string; message?: string }; diagnostics?: Diagnostic[]; nodes?: unknown }
+
+// Only a list of strings is a node list; anything else is dropped rather than shown.
+const nodeIds = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every((n) => typeof n === 'string') ? v : undefined)
 
 function failure(r: ApiResponse<ErrorBody>): ApiFailure {
-  return { message: r.body?.error?.message ?? `request failed (${r.status})`, diagnostics: r.body?.diagnostics ?? [] }
+  const code = r.body?.error?.code
+  const nodes = nodeIds(r.body?.nodes)
+  return { message: r.body?.error?.message ?? `request failed (${r.status})`, diagnostics: r.body?.diagnostics ?? [], ...(typeof code === 'string' ? { code } : {}), ...(nodes ? { nodes } : {}) }
 }
 
 /** Validates the granted file as it is on disk. */
-export async function validateGraph(grant: string): Promise<{ status: string; diagnostics: Diagnostic[] } | ApiFailure> {
-  const r = await bridge().request<{ status: string; diagnostics: Diagnostic[] } & ErrorBody>('POST', '/graphs/validate', { grant })
-  if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics }
+export async function validateGraph(grant: string): Promise<ValidationResult | ApiFailure> {
+  const r = await bridge().request<ValidationResult & ErrorBody>('POST', '/graphs/validate', { grant })
+  if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics, ...(r.body.node_info ? { node_info: r.body.node_info } : {}) }
   return failure(r as ApiResponse<ErrorBody>)
 }
 
-/** Starts a run from the saved bytes of the granted file. */
-export async function startRun(grant: string, inputs: string[]): Promise<{ runId: string } | ApiFailure> {
-  const r = await bridge().request<{ run_id: string } & ErrorBody>('POST', '/runs', { graph_grant: grant, inputs })
+/**
+ * Starts a run from the saved bytes of the granted file. `maxConcurrency` is sent only when given
+ * (ADR-0064: absent means the engine default); the engine refuses a value above its limit with a
+ * 422 whose `code` is `max_concurrency_above_limit`.
+ */
+export async function startRun(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure> {
+  const body = { graph_grant: grant, inputs, ...(maxConcurrency === undefined ? {} : { max_concurrency: maxConcurrency }) }
+  const r = await bridge().request<{ run_id: string } & ErrorBody>('POST', '/runs', body)
   if (r.status === 202 && r.body && 'run_id' in r.body) return { runId: r.body.run_id }
   return failure(r as ApiResponse<ErrorBody>)
 }
@@ -75,4 +101,18 @@ export async function decide(runId: string, nodeRunId: string, approve: boolean,
   })
   // 409 means somebody decided first: not an error for the person clicking.
   return r.status === 200 || r.status === 409 ? null : failure(r)
+}
+
+/**
+ * Asks the engine to cancel one run (ADR-0079). The request has no body; the
+ * answer is a typed outcome. A 202 means the request is recorded, not that the
+ * run has stopped: that arrives as run_finished on the event stream.
+ */
+export async function cancelRun(runId: string): Promise<CancelOutcome> {
+  try {
+    const r = await bridge().request<unknown>('POST', `/runs/${encodeURIComponent(runId)}/cancel`)
+    return cancelOutcome(r.status, r.body)
+  } catch {
+    return { kind: 'unreachable' }
+  }
 }

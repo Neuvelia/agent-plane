@@ -18,7 +18,7 @@ Implementation should not begin for a non-trivial roadmap feature until its spec
 - `F0.6-event-model.md`
 - `F0.7-cli-runner.md`
 
-Derived draft: `F0.1a-agentctl-graph-import.md` (ADR-0069 proposed; one-way import of agentctl YAML v1 graphs, #206).
+Derived draft: `F0.1a-agentctl-graph-import.md` (ADR-0069 accepted 2026-12-21; one-way import of agentctl YAML v1 graphs, #206).
 
 ## Phase 1 - Agent Loop
 
@@ -44,8 +44,8 @@ feature contract.
 | `F1.7-return-envelope-scoped-retry.md` | Implemented; ADR-0015 |
 | `F1.8-changed-files-scope-check.md` | Implemented; ADR-0016 |
 | `F1.4b-test-command-loop-check.md` | Implemented; ADR-0042 (accepted) |
-| `F1.4c-baseline-and-golden-preflight.md` | Draft; ADR-0067 proposed; zero-attempt baseline and golden-patch classification of `test_command` checks (#204) |
-| `F1.6b-tiered-model-ladder.md` | Draft; ADR-0066 proposed; loop tiers and the tool-less `model` adapter (#203) |
+| `F1.4c-baseline-and-golden-preflight.md` | Draft; ADR-0067 accepted 2026-12-21; zero-attempt baseline and golden-patch classification of `test_command` checks (#204) |
+| `F1.6b-tiered-model-ladder.md` | Draft; ADR-0066 accepted 2026-12-21; loop tiers and the tool-less `model` adapter (#203) |
 
 ## Phase 2 - Local IDE and vertical slice
 
@@ -73,12 +73,16 @@ feature contract.
 | --- | --- |
 | `F3.1-workspace-isolation.md` | Implemented (opt-in Agent worktree isolation, ADR-0024; event schema 11); real-Codex demo passed once, see `docs/validation/F3.1-real-codex-demo.md` |
 | `F3.2-durable-run-state.md` | Implemented on Linux (Windows tests not run); ADR-0027 accepted (JSONL, no SQLite) |
-| `F3.4-cancellation-and-timeouts.md` (+ `F3.4a-windows-process-tree-termination.md`) | In progress: tasks 1-6 merged (process-tree termination on Unix, cancel/timeout event types, `timeout_seconds` parsed); runtime enforcement and cancel/timeout events not emitted yet; ADR-0028 proposed |
+| `F3.4-cancellation-and-timeouts.md` (+ `F3.4a-windows-process-tree-termination.md`) | In progress: tasks 1-6 merged (process-tree termination on Unix, cancel/timeout event types, `timeout_seconds` parsed); runtime enforcement and cancel/timeout events not emitted yet; ADR-0028 accepted (owner, 2026-12-20); API cancel route accepted in ADR-0079 (owner, 2026-12-20), not implemented yet |
+| `F3.5-artifact-store-local.md` | Implemented; ADR-0074 accepted (owner, 2026-12-19); opt-in full Shell log as a run-directory artifact (#200); T1-T6 implemented, every criterion met (#369) |
+| `F3.7-export.md` | Implemented (`runs export` JSON/CSV, export schema v1; T1-T5, #326, #327); ADR-0075 accepted (owner, 2026-12-20, including its amendments); evidence source for F3.8-AC1 and F3.10-AC2 |
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
 | `F3.9-execution-policy-v0.md` | Draft; event types `policy_evaluated`/`policy_violation` (schema 14) exist but are not emitted; ADR-0029 accepted (shared with F3.8) |
-| `F3.3-resume-recovery.md` | Draft; ADR-0070 proposed; resumable runs persist accepted values outside events (#207) |
-| `F3.9f-check-confinement.md` | Draft; ADR-0068 proposed; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
+| `F3.3-resume-recovery.md` | Draft; ADR-0070 accepted 2026-12-21; resumable runs persist accepted values outside events (#207) |
+| `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
+| `F3.9d-blast-radius-v0.md` | Draft; ADR-0078 accepted (owner decisions 2026-12-18); consequence levels L1-L3 computed by the engine, shown in the approval panel and Inbox; depends on F3.9 for L3 inputs (#187) |
+| `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
 | `F3.1c-shell-workspace-isolation.md` | Draft; ADR-0041 proposed; extends ADR-0024 to loop Shell producers (#189) |
 | `F2.3b-json-field-selection.md` | Draft; ADR-0040 proposed (needs owner choice vs. future Code node; #185) |
 
@@ -91,7 +95,7 @@ feature contract.
 
 ## Later phases
 
-F3.5, F3.6, F3.7, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
+F3.6, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
 IDs and priorities are tracked in `docs/roadmap.md`; implementation specs are
 created when a feature becomes active.
 

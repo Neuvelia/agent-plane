@@ -1,5 +1,6 @@
 import { attemptInput, checkView, decode, num, str } from './eventPayloads'
 import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
+import { readBlastRadius, type BlastRadiusView } from './blastRadius'
 import type { ApEvent } from './types'
 
 // All run state shown by the UI is a pure function of the event stream. No
@@ -98,11 +99,50 @@ export interface Attempt {
   previousCheckId?: string
   /** Summary of the attempt's input; undefined when no attempt_input was recorded. */
   input?: AttemptInputView
+  /**
+   * What this attempt changed, from its attempt_diff events (schema 12, ADR-0026). Undefined means
+   * not recorded: recording was off, the stream predates schema 12, or the node is not a loop Agent.
+   */
+  diff?: AttemptDiffView
+}
+
+/** One changed file of an attempt. Without `patch`, `omittedReason` says why (binary, too_large, ignored, budget, unreadable). */
+export interface DiffFileView {
+  path: string
+  change: string
+  binary: boolean
+  /** Configured secrets were masked before diffing, so a secret-to-secret edit can show no line change. */
+  redacted: boolean
+  truncated: boolean
+  addedLines: number
+  deletedLines: number
+  patch?: string
+  omittedReason?: string
+}
+
+/** The attempt summary event: totals, files beyond the listed ones, and a capture diagnostic. */
+export interface DiffSummaryView {
+  files: number
+  omittedFiles: number
+  addedLines: number
+  deletedLines: number
+  /** Set when capture was incomplete (E_DIFF_*); the listed files may then be partial. */
+  diagnosticCode?: string
+}
+
+export interface AttemptDiffView {
+  files: DiffFileView[]
+  /** Absent until the summary event arrives (it is emitted last), or if the stream ended before it. */
+  summary?: DiffSummaryView
+  /** Listed files the view did not keep because it already held MAX_DIFF_FILES. */
+  droppedFiles?: number
 }
 
 export interface ApprovalView {
   prompt: string
   context: { name: string; value: string; truncated?: boolean }[]
+  /** The level the engine recorded on approval_requested (F3.9d, schema 20); undefined: not computed. Never derived here. */
+  blastRadius?: BlastRadiusView
   decision?: string
   comment?: string
 }
@@ -171,13 +211,27 @@ export interface RunView {
   finishedAt?: string
   /** Timestamp of the newest applied event: "now" for a run that is still going. */
   lastEventAt?: string
-  /** The newest MAX_EVENT_ROWS events, oldest first. log_chunk (Log view) and value_recorded (edge values) are excluded. */
+  /** The newest MAX_EVENT_ROWS events, oldest first. log_chunk (Log view), value_recorded (edge values) and attempt_diff (diff view) are excluded. */
   tail: EventSummary[]
   failureKind?: string
   /** Event schema version of the newest event (event_schema_version). */
   schemaVersion?: number
+  /** Event schema version of run_started; undefined until it arrives. */
+  startedSchema?: number
+  /** run_started.max_concurrency as received (schema 19, ADR-0064); read it through `recordedConcurrency` in concurrency.ts. */
+  maxConcurrency?: number
   /** The engine's progress_omitted marker: part of the run's progress was not recorded. */
   progressOmitted?: ProgressOmitted
+  /** The first run-scoped cancel_requested (F3.4, ADR-0028/0079): the run is being stopped until run_finished. */
+  cancelRequested?: CancelRequestView
+  /** run_finished.reason as recorded (F3.4), e.g. user_cancel for a cancelled run. */
+  finishReason?: string
+}
+
+/** A run-scoped stop request as cancel_requested recorded it: closed-enum reason and source. */
+export interface CancelRequestView {
+  reason: string
+  source: string
 }
 
 export const MAX_LOG_CHARS = 64 * 1024
@@ -206,6 +260,37 @@ function appendLog(n: NodeView, text: string): void {
   n.log = bounded(joined)
 }
 
+// The engine lists at most 256 files per attempt (ADR-0026 Q3); the view never keeps more.
+export const MAX_DIFF_FILES = 256
+
+function diffEntry(a: Attempt, p: Record<string, unknown>): void {
+  const diff = (a.diff ??= { files: [] })
+  if (str(p.path) === '') {
+    diff.summary = {
+      files: num(p.files),
+      omittedFiles: num(p.omitted_files),
+      addedLines: num(p.added_lines),
+      deletedLines: num(p.deleted_lines),
+      diagnosticCode: str(p.diagnostic_code) || undefined,
+    }
+    return
+  }
+  if (diff.files.length >= MAX_DIFF_FILES) {
+    diff.droppedFiles = (diff.droppedFiles ?? 0) + 1
+    return
+  }
+  diff.files.push({
+    path: str(p.path),
+    change: str(p.change),
+    binary: p.binary === true,
+    redacted: p.redacted === true,
+    truncated: p.truncated === true,
+    addedLines: num(p.added_lines),
+    deletedLines: num(p.deleted_lines),
+    patch: str(p.patch) || undefined,
+    omittedReason: str(p.omitted_reason) || undefined,
+  })
+}
 
 function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undefined {
   if (attemptId) {
@@ -220,7 +305,12 @@ function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undef
 // replay-then-follow (and reconnects) idempotent.
 export function reduce(previous: RunView, event: ApEvent): RunView {
   if (event.sequence <= previous.lastSequence) return previous
-  const state: RunView = structuredClone(previous)
+  return apply(structuredClone(previous), event)
+}
+
+// apply folds one event into `state` in place and returns it. Callers own
+// `state` (a fresh clone); only reduce and reduceAll call it.
+function apply(state: RunView, event: ApEvent): RunView {
   state.lastSequence = event.sequence
   state.eventCount += 1
   state.runId = event.run_id
@@ -235,11 +325,18 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
     case 'run_started':
       state.nodeCount = num(p.node_count)
       state.startedAt = event.timestamp
+      state.startedSchema = event.event_schema_version
+      if (typeof p.max_concurrency === 'number') state.maxConcurrency = p.max_concurrency
       break
     case 'run_finished':
       state.status = (str(p.status) as RunStatus) || 'failed'
       state.finishedAt = event.timestamp
       if (p.failure_kind) state.failureKind = str(p.failure_kind)
+      if (p.reason) state.finishReason = str(p.reason)
+      break
+    case 'cancel_requested':
+      // The first run-scoped request wins (F3.4 precedence); a node-scoped one stops only its node.
+      if (p.scope === 'run' && !state.cancelRequested) state.cancelRequested = { reason: str(p.reason), source: str(p.source) }
       break
     case 'node_ready':
       if (id) {
@@ -296,6 +393,13 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         }
       }
       break
+    case 'attempt_diff':
+      // Only an exact attempt match: a diff must never be shown under another attempt.
+      if (id && event.attempt_id) {
+        const a = node(state, id).attempts.find((x) => x.id === event.attempt_id)
+        if (a) diffEntry(a, p)
+      }
+      break
     case 'node_evidence':
       // Evidence without an attempt ID belongs to a non-loop node: it is kept on the node.
       if (id) {
@@ -341,6 +445,7 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
         n.approval = {
           prompt: str(p.prompt),
           context: (Array.isArray(p.context) ? p.context : []) as ApprovalView['context'],
+          blastRadius: readBlastRadius(p.blast_radius),
         }
       }
       break
@@ -375,11 +480,12 @@ export function reduce(previous: RunView, event: ApEvent): RunView {
 // summarize is the one place that decides what an event looks like in the EventLog.
 // Unknown event types are kept (by type) and simply have no detail or filter kind.
 // value_recorded (schema 10, ADR-0023) carries user data for the edge inspector
-// (F2.3 E5b); like log_chunk it has its own view and never becomes an EventLog row.
+// (F2.3 E5b) and attempt_diff (schema 12, ADR-0026) carries file contents for
+// the diff view; like log_chunk they have their own view and never become EventLog rows.
 // Normalized progress (F2.7 FR9) belongs to the Activity view; progress_omitted
 // stays a row so the omission is visible in the log as well.
 function summarize(event: ApEvent): EventSummary | null {
-  if (event.type === 'log_chunk' || event.type === 'value_recorded' || NORMALIZED_PROGRESS.has(event.type)) return null
+  if (event.type === 'log_chunk' || event.type === 'value_recorded' || event.type === 'attempt_diff' || NORMALIZED_PROGRESS.has(event.type)) return null
   const p = event.payload
   const row: EventSummary = { sequence: event.sequence, timestamp: event.timestamp, type: event.type, node: event.node_id }
   switch (event.type) {
@@ -405,6 +511,9 @@ function summarize(event: ApEvent): EventSummary | null {
       row.detail = str(p.reason) || undefined
       row.kind = 'failed'
       break
+    case 'cancel_requested':
+      row.detail = str(p.reason) || undefined
+      break
     case 'approval_requested':
       row.kind = 'human'
       break
@@ -418,8 +527,17 @@ function summarize(event: ApEvent): EventSummary | null {
   return row
 }
 
+// reduceAll replays events over `from` with a single clone, so a replay is
+// linear in the event count. Same result as events.reduce(reduce, from),
+// including identity: `from` itself comes back when no event is newer (a stale
+// or empty batch), otherwise a state that shares nothing with `from`.
 export function reduceAll(events: ApEvent[], from: RunView = initialRun()): RunView {
-  return events.reduce(reduce, from)
+  if (!events.some((e) => e.sequence > from.lastSequence)) return from
+  const state: RunView = structuredClone(from)
+  for (const event of events) {
+    if (event.sequence > state.lastSequence) apply(state, event)
+  }
+  return state
 }
 
 // nodeView is how the UI reads a node: a node that no event has mentioned yet

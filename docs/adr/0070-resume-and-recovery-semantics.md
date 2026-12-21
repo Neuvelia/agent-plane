@@ -1,7 +1,10 @@
 # ADR-0070 - Resume and recovery semantics for interrupted runs
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-11-27
+**Accepted:** by the owner on 2026-12-21 (PR #208), together with the F3.3 spec decisions: value
+persistence is opt-in with `--resumable` (alternative C rejected); no `recovery: replay` declaration in v1;
+no resume with a changed graph (a later feature, with an ADR).
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -86,7 +89,7 @@ Cons:
 - Sensitive outputs land on disk for every run.
 - Disk use grows.
 
-Kept as an open owner decision; opt-in is the recommendation.
+Rejected by the owner (2026-12-21): persistence is opt-in.
 
 ### D. Resume as a new run that copies kept results
 

@@ -366,8 +366,26 @@ instead of failing on an unknown field.
   - Collection is best effort and bounded at 2 seconds before `run_started`.
 - **Gate check kind `test_command` (F1.4b, ADR-0042).** Valid only in a loop.
   Graph validation and the Gate executor both refuse it standalone.
-- **`executor_abandoned` (F3.4).** Emitted when an executor ignored a timeout
-  past the abandon bound. It precedes the node's terminal event.
+- **`executor_abandoned` (F3.4).** Emitted when an executor ignored a typed
+  cancellation past the abandon bound. It precedes the node's terminal event.
+  Schema 17 (ADR-0061) allows every cancel reason; schema 15 allowed only the
+  two timeouts, and readers reject the new reasons below 17.
+- **`artifact_recorded` (F3.5, schema 18, ADR-0074).** Metadata of one stored
+  run artifact (id, type, media type, size, hash, stream, truncation,
+  redaction flag, optional `write_failed`), never content. Readers reject it
+  below 18. The Shell producer behind `--keep-shell-logs` on `run` and `serve` (T3) emits it per
+  Shell attempt and stream after the final redactor flush and before the node's
+  terminal event; the producer is the envelope as on `log_chunk`.
+- **`run_started.max_concurrency` (#209 slice B, schema 19, ADR-0064).** The
+  effective per-run bound on concurrently running nodes: the `run` or `serve`
+  `--max-concurrency` flag, or a lower value from `POST /runs`. Readers reject
+  it below 19; it is at least 1 when present.
+- **`approval_requested.blast_radius` (F3.9d T3, schema 20, ADR-0078).** The
+  advisory level (L1-L3) and up to 8 reasons the engine computed for the
+  approval request from recorded facts of the nodes the Human node covers
+  (`internal/domain/blastradius`, called from `internal/runtime/human.go`).
+  `run.ApprovalRequest` and `GET /approvals` carry it. Readers reject it below
+  20; a request without it was not computed.
 
 ## Selected values (schema 16)
 

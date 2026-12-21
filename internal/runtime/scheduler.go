@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"agentplane/internal/app/trace"
+	"agentplane/internal/domain/blastradius"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/domain/secrets"
 	"context"
@@ -96,6 +97,12 @@ type Options struct {
 	// Git or filesystem work. LogRedactions apply to file content and paths and
 	// must be valid UTF-8 when it is set.
 	AttemptDiffs AttemptDiffer
+	// ShellLogs keeps the complete, redacted stdout and stderr of every Shell
+	// attempt as artifacts announced by artifact_recorded (F3.5, ADR-0074). Nil,
+	// the default, keeps nothing and emits no such event; other node types never
+	// produce one. A failed write is recorded as write_failed and never changes a
+	// node's result.
+	ShellLogs ShellLogs
 	// Workspaces serves nodes with isolation: worktree (ADR-0024). A graph that
 	// asks for isolation and has no manager fails preflight; a graph that does
 	// not ask never touches it.
@@ -134,6 +141,9 @@ type Options struct {
 	// TimeLimits tunes the authored-second unit and the abandon bound of
 	// timeouts (F3.4). The zero value is the production behaviour.
 	TimeLimits TimeLimits
+	// CancelHandle, when set, lets a caller stop this run with the cause
+	// user_cancel after recording it (ADR-0079). Nil offers no such cancel.
+	CancelHandle *CancelHandle
 }
 
 // IDGenerator is the engine's source of identifiers; the composition root
@@ -167,21 +177,25 @@ type completedNode struct {
 const maxEventLogChunk = 16 * 1024
 
 type runMachine struct {
-	units       unitRegistry
-	workspaces  map[string]workspaceIdentity
-	isolation   isolationPlan
-	worktrees   map[string]*isolatedWorkspace
-	tipRef      string
-	tipCommit   string
-	definition  *graph.Definition
-	ids         []string
-	nodes       map[string]*run.NodeResult
-	resolved    map[string]map[string]graph.Value
-	outputs     map[string]map[string]graph.Value
-	result      run.Result
-	emitter     *trace.Collector
-	startedAt   time.Time
-	metadata    RunMetadata
+	units      unitRegistry
+	workspaces map[string]workspaceIdentity
+	isolation  isolationPlan
+	worktrees  map[string]*isolatedWorkspace
+	tipRef     string
+	tipCommit  string
+	definition *graph.Definition
+	ids        []string
+	nodes      map[string]*run.NodeResult
+	resolved   map[string]map[string]graph.Value
+	outputs    map[string]map[string]graph.Value
+	result     run.Result
+	emitter    *trace.Collector
+	startedAt  time.Time
+	metadata   RunMetadata
+	// concurrency is the effective per-run bound recorded in run_started.
+	concurrency int
+	// shellLogs is Options.ShellLogs; nil keeps no Shell log artifact.
+	shellLogs   ShellLogs
 	nodeStarted map[string]time.Time
 	decisions   DecisionProvider
 	values      *valueRecorder
@@ -190,10 +204,16 @@ type runMachine struct {
 	clock       trace.Clock
 	// ctx is the run context, including the run deadline. It is read only to
 	// derive the typed cancel cause for terminal reasons (ADR-0028).
-	ctx        context.Context
-	cancelMu   sync.Mutex
-	cancelSent bool
-	runEnded   bool
+	ctx context.Context
+	// cancelRun cancels ctx with a typed cause; it does nothing when the run has
+	// neither a deadline nor a cancel handle.
+	cancelRun context.CancelCauseFunc
+	// cancelMu orders the run-scoped cancel_requested against run_finished.
+	// cancelReason is the reason of the cancel_requested that was sent.
+	cancelMu     sync.Mutex
+	cancelSent   bool
+	cancelReason run.CancelReason
+	runEnded     bool
 	// grants is the in-memory secret environment per assigned node; read only by
 	// secretEnvFor.
 	grants map[string]secrets.Env
@@ -204,6 +224,11 @@ type runMachine struct {
 	resultRedactor *resultRedactor
 	// limits applies the authored timeouts (Options.TimeLimits).
 	limits TimeLimits
+	// upstream maps each node to its direct producers; facts keeps what the
+	// trace recorded about each node. Both feed the blast radius of an
+	// approval request (F3.9d, blastradius.go).
+	upstream blastradius.Dependencies
+	facts    blastFacts
 }
 
 // Run executes one validated graph in memory. A non-nil error means preflight
@@ -217,23 +242,17 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 		return run.Result{}, err
 	}
 	defer prepared.diffs.close() // every exit path, including a panic, removes scratch
+	// The run deadline and a cancel handle cancel a derived run context with a
+	// typed cause. The emitter keeps the caller's context (live delivery).
+	runCtx, cancelRun := runContext(ctx, definition, options)
+	defer cancelRun(nil)
+	prepared.runCtx, prepared.cancelRun = runCtx, cancelRun
 	machine, dependencies, err := initializeRun(ctx, definition, options, prepared)
 	if err != nil {
 		return run.Result{}, err
 	}
-	// The run deadline (F3.4) cancels a derived run context with a typed cause.
-	// It starts after run_started so it measures the run, not preflight. Without
-	// a limit the caller's context is used unchanged.
-	if definition.Limits != nil && definition.Limits.RunTimeoutSeconds != nil {
-		var cancelRun context.CancelCauseFunc
-		ctx, cancelRun = context.WithCancelCause(ctx)
-		defer cancelRun(nil)
-		timer := time.AfterFunc(options.TimeLimits.seconds(*definition.Limits.RunTimeoutSeconds), func() {
-			cancelRun(run.CancelCause{Reason: run.CancelRunTimeout})
-		})
-		defer timer.Stop()
-	}
-	machine.ctx = ctx
+	defer armRunDeadline(definition, options, cancelRun)()
+	ctx = runCtx
 	defer context.AfterFunc(ctx, machine.requestRunCancel)()
 	plan := prepared.plan
 	graphInputs := prepared.graphInputs
@@ -360,6 +379,8 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		clock:       options.Clock,
 		worktrees:   map[string]*isolatedWorkspace{},
 		limits:      options.TimeLimits,
+		concurrency: effectiveConcurrency(options),
+		shellLogs:   options.ShellLogs,
 	}
 	for _, id := range ids {
 		nodeRunID, err := options.IDs.NewNodeRunID()
@@ -373,7 +394,6 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 	if options.RunMetadata != nil {
 		m.metadata = collectMetadata(ctx, options.RunMetadata)
 	}
-	m.record("", "", string(run.RunRunning))
 	return m, nil
 }
 
@@ -382,6 +402,7 @@ func (m *runMachine) appendEvent(event events.Event) events.Event {
 	if err != nil {
 		panic(fmt.Errorf("scheduler event invariant: %w", err))
 	}
+	m.facts.observe(recorded)
 	return recorded
 }
 
@@ -390,7 +411,7 @@ func (m *runMachine) record(id, from, to string) {
 	if id == "" {
 		if from == "" {
 			event.Type = events.RunStarted
-			event.Payload = events.RunStartedPayload{NodeCount: len(m.ids), RepoName: m.metadata.RepoName, RepoID: m.metadata.RepoID, RepoBranch: m.metadata.RepoBranch, RepoCommit: m.metadata.RepoCommit, RuntimeVersion: m.metadata.RuntimeVersion}
+			event.Payload = events.RunStartedPayload{NodeCount: len(m.ids), RepoName: m.metadata.RepoName, RepoID: m.metadata.RepoID, RepoBranch: m.metadata.RepoBranch, RepoCommit: m.metadata.RepoCommit, RuntimeVersion: m.metadata.RuntimeVersion, MaxConcurrency: m.concurrency}
 		} else {
 			event.Type = events.RunFinished
 			counts := events.NodeCounts{}
@@ -409,7 +430,7 @@ func (m *runMachine) record(id, from, to string) {
 			failureKind, _ := eventFailure(m.result.Failure)
 			switch {
 			case to == string(run.RunCancelled):
-				m.result.Reason = m.causeReason()
+				m.result.Reason = m.runCancelReason()
 			case failureKind == string(run.FailureTimeout):
 				m.result.Reason = run.CancelNodeTimeout
 			}
@@ -681,6 +702,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	observed, hasObserved := executor.(ObservedExecutor)
 	if hasLogs || hasObserved {
 		redactor := redactionTemplate.clone()
+		logs := newShellLogTap(m.shellLogs, m.result.RunID, node.Type)
 		var logMu sync.Mutex
 		closed := false
 		emitLog := func(stream events.Stream, data []byte) {
@@ -712,7 +734,9 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 				logMu.Unlock()
 				return
 			}
-			emitLog(events.Stream(stream), redactor.Write(events.Stream(stream), data))
+			redacted := redactor.Write(events.Stream(stream), data)
+			logs.write(events.Stream(stream), redacted)
+			emitLog(events.Stream(stream), redacted)
 			logMu.Unlock()
 		}
 		observeCheck := func(p events.GateCheckPayload) {
@@ -744,11 +768,15 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 			})
 		}
 		logMu.Lock()
-		emitLog(events.Stdout, redactor.Flush(events.Stdout))
-		emitLog(events.Stderr, redactor.Flush(events.Stderr))
+		for _, stream := range []events.Stream{events.Stdout, events.Stderr} {
+			tail := redactor.Flush(stream)
+			logs.write(stream, tail)
+			emitLog(stream, tail)
+		}
 		progress.flush()
 		closed = true
 		logMu.Unlock()
+		m.recordShellLogs(id, nodeRunID, attemptID, logs, redactor)
 	} else if correlated, ok := executor.(CorrelatedExecutor); ok {
 		call(func() execOutcome {
 			o, e := correlated.ExecuteNodeWithCorrelation(ctx, id, node, resolved, run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID})

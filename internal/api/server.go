@@ -26,12 +26,57 @@ import (
 
 // StartError carries a client-facing reason for a run that could not start.
 type StartError struct {
-	Status      int
-	Message     string
+	Status  int
+	Message string
+	// Code replaces the generic "cannot_start" reason code when set, and Nodes
+	// names the graph nodes a refusal is about. Neither may carry a path.
+	Code        string
+	Nodes       []string
 	Diagnostics []graph.Diagnostic
 }
 
 func (e *StartError) Error() string { return e.Message }
+
+// startGate decides once whether a start is abandoned by its client or has
+// begun. Whichever comes first wins, so a run that began is never cancelled by
+// the request that started it, and an abandoned start never begins.
+type startGate struct {
+	mu               sync.Mutex
+	begun, abandoned bool
+	cancel           context.CancelFunc
+}
+
+type startGateKey struct{}
+
+func (g *startGate) abandon() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.begun {
+		g.abandoned = true
+		g.cancel()
+	}
+}
+
+func (g *startGate) begin() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.abandoned {
+		return context.Canceled
+	}
+	g.begun = true
+	return nil
+}
+
+// BeginRun marks the start as begun: a StartFunc calls it right before it
+// creates the run. It returns context.Canceled when the client already left,
+// in which case the StartFunc must create nothing. A context that did not come
+// from POST /runs has no gate and always begins.
+func BeginRun(ctx context.Context) error {
+	if g, ok := ctx.Value(startGateKey{}).(*startGate); ok {
+		return g.begin()
+	}
+	return nil
+}
 
 // StorageError wraps a failure to persist a run's events. Only this kind of
 // error marks a started run as "could not be stored"; any other failure after a
@@ -41,10 +86,26 @@ type StorageError struct{ Err error }
 func (e *StorageError) Error() string { return e.Err.Error() }
 func (e *StorageError) Unwrap() error { return e.Err }
 
+// StartRequest is what POST /runs asks a StartFunc to run (ADR-0064 decision 2).
+type StartRequest struct {
+	// GraphPath is the graph file: the request's graph_path or the granted file.
+	GraphPath string
+	// Inputs are the request's graph input flags, unparsed.
+	Inputs []string
+	// MaxConcurrency is the per-run bound the request chose, already checked to
+	// be between 1 and Server.MaxConcurrency. Zero means the engine default.
+	MaxConcurrency int
+	// Cancel is the run's cancel handle for POST /runs/{id}/cancel (ADR-0079).
+	// The StartFunc passes it as runtime.Options.CancelHandle; a run started
+	// without it answers that route with 409 run_not_active.
+	Cancel *runtime.CancelHandle
+}
+
 // StartFunc runs one graph to completion, calling persist for every retained
 // event and decisions for human nodes. It returns an error only if the run did
-// not start (a *StartError) or failed to persist.
-type StartFunc func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error
+// not start (a *StartError) or failed to persist. It calls BeginRun before it
+// persists its first event.
+type StartFunc func(ctx context.Context, request StartRequest, persist func(events.Event) error, decisions runtime.DecisionProvider) error
 
 // ValidateFunc validates a graph file for the preflight screen.
 type ValidateFunc func(path string) (status string, diagnostics []graph.Diagnostic, err error)
@@ -56,6 +117,10 @@ type Server struct {
 	Hub      *Hub
 	Start    StartFunc
 	Validate ValidateFunc
+	// MaxConcurrency is the `serve --max-concurrency` value: the default and the
+	// ceiling of a per-run max_concurrency on POST /runs (ADR-0064). A request
+	// may only lower it; with zero every requested value is above the ceiling.
+	MaxConcurrency int
 	// ValidateDefinition is the full validation of a parsed graph: graph rules
 	// plus each node's static configuration. Nil means graph rules only.
 	ValidateDefinition func(*graph.Definition) []graph.Diagnostic
@@ -67,8 +132,20 @@ type Server struct {
 	// Capabilities serves the read-only capability report (ADR-0025); nil
 	// answers 503.
 	Capabilities *capability.Service
+	// ValidateRepository canonicalises and checks a Git working-tree root for
+	// POST /repositories/grants (ADR-0063); nil answers 503. The composition
+	// root injects gitstate.CanonicalWorkspace so delivery imports no adapter.
+	ValidateRepository RepositoryValidator
+	// DrainBound is how long Serve waits for cancelled runs to record their
+	// terminal event once shutdown begins. Zero means defaultDrainBound.
+	DrainBound time.Duration
+	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
+	// for a granted validation (ADR-0073), built by the composition root over
+	// internal/gitstate. Nil omits workspace_state.
+	WorkspaceCount WorkspaceCountFunc
 
-	docs     docState // graph document grants (ADR-0021)
+	docs     docState  // graph document grants (ADR-0021)
+	repos    repoState // repository grants (ADR-0063)
 	baseCtx  context.Context
 	addr     string
 	active   sync.WaitGroup // runs started through the API and not yet returned
@@ -93,6 +170,17 @@ func NewToken() (string, error) {
 // way to choose another address (ADR-0019).
 func Listen() (net.Listener, error) { return net.Listen("tcp4", "127.0.0.1:0") }
 
+// defaultDrainBound is the shutdown wait for cancelled runs when DrainBound is
+// unset.
+const defaultDrainBound = 5 * time.Second
+
+func (s *Server) drainBound() time.Duration {
+	if s.DrainBound <= 0 {
+		return defaultDrainBound
+	}
+	return s.DrainBound
+}
+
 // Serve blocks until ctx ends, then shuts down and returns. Runs started
 // through the API are cancelled with ctx.
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
@@ -116,7 +204,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		go func() { s.active.Wait(); close(drained) }()
 		select {
 		case <-drained:
-		case <-time.After(5 * time.Second):
+		case <-time.After(s.drainBound()):
 		}
 		return nil
 	case err := <-errc:
@@ -134,11 +222,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /runs", s.startRun)
 	mux.HandleFunc("GET /runs/{id}", s.getRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.streamEvents)
+	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
+	mux.HandleFunc("POST /runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
 	mux.HandleFunc("POST /graphs/grants", s.grants)
 	mux.HandleFunc("DELETE /graphs/grants/{id}", s.revokeGrant)
+	mux.HandleFunc("POST /repositories/grants", s.registerRepository)
+	mux.HandleFunc("DELETE /repositories/grants/{grant}", s.revokeRepository)
 	mux.HandleFunc("POST /graphs/open", s.openDoc)
 	mux.HandleFunc("POST /graphs/stat", s.statDoc)
 	mux.HandleFunc("POST /graphs/edit", s.editDoc)
@@ -173,10 +265,17 @@ type errorBody struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Diagnostics []graph.Diagnostic `json:"diagnostics,omitempty"`
+	// Nodes lists the ids of the graph nodes a refused start is about.
+	Nodes []string `json:"nodes,omitempty"`
 	// Detail carries the structured editing error; CurrentHash the hash a stale
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
 	CurrentHash string `json:"current_hash,omitempty"`
+	// State is the artifact state of a refused artifact read (F3.5).
+	State store.ArtifactState `json:"state,omitempty"`
+	// RootLabel is the base name of the working tree's root in a
+	// not_repository_root repository refusal (F2.13); never a path.
+	RootLabel string `json:"root_label,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -236,13 +335,26 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 			rec.Summary.Status = "running"
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph)})
+	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)})
 }
 
 type startBody struct {
-	GraphPath  string   `json:"graph_path"`
-	GraphGrant string   `json:"graph_grant"`
-	Inputs     []string `json:"inputs"`
+	GraphPath      string           `json:"graph_path"`
+	GraphGrant     string           `json:"graph_grant"`
+	Inputs         []string         `json:"inputs"`
+	MaxConcurrency concurrencyField `json:"max_concurrency"`
+}
+
+// refusalBody is the error envelope of a refused start; Code overrides the
+// generic reason and Nodes is omitted when empty.
+func refusalBody(se *StartError) errorBody {
+	var b errorBody
+	b.Error.Code, b.Error.Message = "cannot_start", se.Message
+	if se.Code != "" {
+		b.Error.Code = se.Code
+	}
+	b.Nodes, b.Diagnostics = se.Nodes, se.Diagnostics
+	return b
 }
 
 func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
@@ -252,6 +364,13 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if (body.GraphPath == "") == (body.GraphGrant == "") {
 		writeError(w, http.StatusBadRequest, "bad_request", "exactly one of graph_path and graph_grant is required")
+		return
+	}
+	// ADR-0064 decision 2: the value is checked before any grant is resolved
+	// or a run exists.
+	concurrency, refusal := body.MaxConcurrency.check(s.MaxConcurrency)
+	if refusal != nil {
+		writeError(w, refusal.status, refusal.code, refusal.message)
 		return
 	}
 	graphPath := body.GraphPath
@@ -270,6 +389,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	// The hub sink runs after StartFunc's own store write, so anything a client
 	// can see is already durable.
 	slot := s.Hub.NewSlot(nil)
+	slot.cancel = runtime.NewCancelHandle()
 	failed := make(chan error, 1)
 	s.mu.Lock()
 	if s.draining {
@@ -279,9 +399,17 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	}
 	s.active.Add(1)
 	s.mu.Unlock()
+	// A client that leaves before the run began abandons the start: the checks
+	// the StartFunc still runs see a cancelled context and no run is created.
+	// The StartFunc calls BeginRun right before it creates the run; from then
+	// on the run outlives the request, and the latch decides that exactly once.
+	baseCtx, release := context.WithCancel(s.baseCtx)
+	gate := &startGate{cancel: release}
+	startCtx := context.WithValue(baseCtx, startGateKey{}, gate)
 	go func() {
 		defer s.active.Done()
-		err := s.Start(s.baseCtx, graphPath, body.Inputs, slot.Sink, s.Hub)
+		defer release()
+		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel}, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged
@@ -300,10 +428,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		var se *StartError
 		if errors.As(err, &se) {
-			var b errorBody
-			b.Error.Code, b.Error.Message = "cannot_start", se.Message
-			b.Diagnostics = se.Diagnostics
-			writeJSON(w, se.Status, b)
+			writeJSON(w, se.Status, refusalBody(se))
 			return
 		}
 		if err != nil {
@@ -312,6 +437,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, "internal", "run ended without events")
 	case <-r.Context().Done():
+		gate.abandon()
 	}
 }
 
@@ -427,7 +553,9 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	out["diagnostics"] = withLines(text, diags)
 	out["definition"] = toDefinitionDTO(def)
 	out["node_types"] = s.nodeTypesFor(def, false)
-	out["node_info"] = s.nodeInfo(text, def)
+	info := s.nodeInfo(text, def)
+	s.addWorkspaceStates(r.Context(), info, def, body.Grant)
+	out["node_info"] = info
 	out["status"] = "valid"
 	for _, d := range diags {
 		if d.Severity == graph.SeverityError {

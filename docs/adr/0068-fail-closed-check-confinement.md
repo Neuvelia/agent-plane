@@ -1,7 +1,11 @@
 # ADR-0068 - Fail-closed confinement for test_command checks
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-11-27
+**Accepted:** by the owner on 2026-12-21 (PR #208), together with the F3.9f spec decisions: if F3.9f
+lands before F3.9 it creates the shared helper with exactly the F3.9 FR13/FR14 semantics and F3.9 extends it;
+`required` is not made the default for Agent-producer loops now (decided after one release of real use,
+through a new ADR); no structured `confinement` field on `gate_check` now (waits for F3.9 `policy_evaluated`).
 **Feature:** F3.9f (issue #205)
 **Amends:** ADR-0029 / F3.9 v0 scope (adds read masking of a fixed credential list); ADR-0042 (an opt-in confined mode)
 
@@ -111,8 +115,8 @@ Cons:
 
 ### Negative / trade-offs
 
-- Linux only. macOS and Windows users cannot use `required` until F3.9b or a
-  later decision.
+- Linux only. macOS and Windows users cannot use `required` until a later
+  decision (Windows confinement is F3.9e).
 - Distributions that restrict unprivileged user namespaces (for example
   through AppArmor) need a sysctl or profile change. Docs must say so.
 - A fixed list can miss a tool's credential location. The list is

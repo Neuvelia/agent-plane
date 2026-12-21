@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -24,6 +25,13 @@ type servedAPI struct {
 	closeStdin  func()
 	exit        chan int
 	dir         string
+	// announce is serve's first stdout line; rest receives everything serve
+	// writes to stdout after it, once serve has closed its stdout.
+	announce string
+	rest     chan string
+	// stderr is everything serve wrote to its standard error; read it only
+	// after serve has exited (after a receive from exit).
+	stderr *bytes.Buffer
 }
 
 // startServe runs `serve --store-dir DIR` plus extra flags. An extra
@@ -42,20 +50,28 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 	serveStdin = stdinR
 	t.Cleanup(func() { serveStdin = old })
 	exit := make(chan int, 1)
+	stderr := &bytes.Buffer{}
 	exited := make(chan struct{}) // closed once serve has returned, whoever reads exit
 	hubc := make(chan *api.Hub, 1)
 	oldHook := onServe
 	onServe = func(srv *api.Server) { hubc <- srv.Hub }
 	t.Cleanup(func() { onServe = oldHook })
 	go func() {
-		exit <- runCommand(context.Background(), append([]string{"serve", "--store-dir", dir}, extra...), stdoutW, io.Discard)
+		exit <- runCommand(context.Background(), append([]string{"serve", "--store-dir", dir}, extra...), stdoutW, stderr)
 		close(exited)
 		stdoutW.Close()
 	}()
-	line, err := bufio.NewReader(stdoutR).ReadString('\n')
+	stdout := bufio.NewReader(stdoutR)
+	line, err := stdout.ReadString('\n')
 	if err != nil {
 		t.Fatalf("no announce line: %v", err)
 	}
+	// Drain the rest so a later write cannot block serve; the reader ends when serve closes stdout.
+	rest := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(stdout)
+		rest <- string(b)
+	}()
 	var info struct {
 		Port  int    `json:"port"`
 		Token string `json:"token"`
@@ -64,7 +80,7 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 		t.Fatalf("announce %q: %v", line, err)
 	}
 	closed := false
-	s := &servedAPI{hub: <-hubc, base: "http://127.0.0.1:" + itoa(info.Port), token: info.Token, exit: exit, dir: dir, closeStdin: func() {
+	s := &servedAPI{hub: <-hubc, base: "http://127.0.0.1:" + itoa(info.Port), token: info.Token, exit: exit, dir: dir, announce: line, rest: rest, stderr: stderr, closeStdin: func() {
 		if !closed {
 			closed = true
 			stdinW.Close()
@@ -118,7 +134,9 @@ func TestServeRunsTheDemoThroughTheAPIAndPersistsIt(t *testing.T) {
 	var started struct {
 		RunID string `json:"run_id"`
 	}
-	json.Unmarshal([]byte(body), &started)
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("POST /runs answered %q (%v)", body, err)
+	}
 	waitForApproval(t, s.hub)
 	var approval struct {
 		Approvals []struct {
@@ -213,7 +231,9 @@ func TestServeStopWhileWaitingForApprovalCancelsAndFinishesTheRun(t *testing.T) 
 	var started struct {
 		RunID string `json:"run_id"`
 	}
-	json.Unmarshal([]byte(body), &started)
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("POST /runs answered %q (%v)", body, err)
+	}
 	waitForApproval(t, s.hub)
 	// While it waits, the run is reported as running.
 	if _, b := s.call(t, "GET", "/runs", ""); !strings.Contains(b, `"status":"running"`) {
@@ -342,5 +362,42 @@ func TestServeEditsAndSavesAGraphThroughGrants(t *testing.T) {
 	}
 	if got := decode(body)["graph"].(string); got != edited["text"].(string) {
 		t.Errorf("the run executed %q, not the saved file", got)
+	}
+}
+
+// Stopping the server cancels its runs with the typed cause "interrupt", so the
+// stored run_finished carries that reason rather than a bare cancel (F3.4
+// task 2, ADR-0028).
+// roadmap: F3.4-AC2
+func TestServeStopCancelsRunsWithTheInterruptCause(t *testing.T) {
+	requireDemoTools(t)
+	s := startServe(t)
+	graphPath, _ := filepath.Abs(filepath.Join("..", "..", ".agents", "graphs", "demo-vertical.yaml"))
+	_, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(graphPath)+`}`)
+	var started struct {
+		RunID string `json:"run_id"`
+	}
+	if err := json.Unmarshal([]byte(body), &started); err != nil || started.RunID == "" {
+		t.Fatalf("POST /runs answered %q (%v)", body, err)
+	}
+	waitForApproval(t, s.hub)
+	s.closeStdin()
+	select {
+	case <-s.exit:
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not exit")
+	}
+	log, err := os.ReadFile(filepath.Join(s.dir, started.RunID, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := ""
+	for _, line := range strings.Split(string(log), "\n") {
+		if strings.Contains(line, `"type":"run_finished"`) {
+			finished = line
+		}
+	}
+	if !strings.Contains(finished, `"reason":"interrupt"`) {
+		t.Fatalf("run_finished must carry reason interrupt: %q", finished)
 	}
 }

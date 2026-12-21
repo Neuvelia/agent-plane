@@ -30,7 +30,7 @@ phases:
     exit_status: partial
     exit_evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output/diff (F2.7, F2.8)."
+    note: "Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output (F2.7)."
   - id: 3
     name: "Local Production Ready"
     release: "v0.4"
@@ -85,7 +85,7 @@ demos:
     status: partial
     evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Brak input/output/diff w node detail (F2.7, F2.8b)."
+    note: "Brak input/output w node detail (F2.7)."
   - id: D
     name: "Produkcyjność lokalna"
     text: "W połowie runa proces runnera zostaje zabity. Po restarcie accepted work nie jest powtarzany, niepewny side effect wymaga decyzji, a trace zachowuje historię sprzed awarii."

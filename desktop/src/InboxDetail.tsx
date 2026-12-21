@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { decide } from './api'
 import { approvalContext } from './approvalContext'
+import { readBlastRadius } from './blastRadius'
+import { BlastRadiusSummary } from './blastRadiusView'
 import { useConnectionReport } from './connection'
+import { DiffFiles } from './diffView'
 import { useRunStream } from './hooks'
+import { RunCancel, type RunCancelLook } from './RunCancel'
 import type { InboxItem, InboxKind } from './inbox'
 import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode } from './inboxRun'
 import type { MessageKey } from './i18n'
@@ -22,6 +26,8 @@ import { Pill } from './ui/primitives'
 type T = ReturnType<typeof useI18n>['t']
 
 export const KIND_GLYPH: Record<InboxKind, GlyphKind> = { approval: 'approval', failed: 'bad', interrupted: 'paused', running: 'running' }
+
+const CANCEL_LOOK: RunCancelLook = { danger: 'ib-btn bad', plain: 'ib-btn' }
 
 function Section({ title, children, testId }: { title: ReactNode; children: ReactNode; testId?: string }) {
   return (
@@ -70,21 +76,40 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
 
 const verdictGlyph = (verdict: string): GlyphKind => (verdict === 'green' ? 'ok' : verdict === 'red' ? 'bad' : 'idle')
 
-/** What the gate depends on (F2.10 approval context): the changed files and the check of each direct dependency's last attempt. */
+/**
+ * What the gate depends on (F2.10 approval context): the recorded blast radius as GET /approvals
+ * returned it (F3.9d), then the changed files, the recorded diff and the check of each direct
+ * dependency's last attempt.
+ */
 function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; graph: GraphSummary | null }) {
   const { t } = useI18n()
   const node = item.approval?.node_id ?? ''
   const upstream = approvalContext(run, graph ? graph.edges.filter((e) => e.to === node).map((e) => e.from) : [])
   const observed = upstream.filter((u) => u.files && u.files.length > 0)
+  // Only recorded diffs get a section here; "not recorded" is said in the node panel.
+  const recorded = upstream.filter((u) => u.diff)
   const context = item.approval?.context ?? []
   return (
     <>
+      <Section title={t('blast.title')} testId="inbox-blast">
+        <BlastRadiusSummary value={readBlastRadius(item.approval?.blast_radius)} />
+      </Section>
       {observed.length > 0 && (
         <Section title={t('inbox.sec.changed')} testId="inbox-changed">
           <ul className="inbox-lines">
             {observed.flatMap((u) => (u.files ?? []).map((f) => <Line key={`${u.nodeId}:${f}`} name={f}><span className="inbox-line-value mu">{u.nodeId}</span></Line>))}
             {observed.filter((u) => u.moreFiles > 0).map((u) => <Line key={`${u.nodeId}:more`} name={u.nodeId} muted><span className="inbox-line-value mu">{t('approval.context.more', { count: u.moreFiles })}</span></Line>)}
           </ul>
+        </Section>
+      )}
+      {recorded.length > 0 && (
+        <Section title={t('inbox.sec.diff')} testId="inbox-diff">
+          {recorded.map((u) => (
+            <div key={u.nodeId} className="stack">
+              <span className="mono mu">{u.nodeId}</span>
+              <DiffFiles diff={u.diff!} />
+            </div>
+          ))}
         </Section>
       )}
       {upstream.length > 0 && (
@@ -261,7 +286,8 @@ function DecidedBar({ decision, focusNext, onNext }: { decision: string; focusNe
 /** How long "Copied" stays before the button reads "Copy summary" again. */
 const COPIED_MS = 2000
 
-function OpenBar({ summary, onOpen }: { summary: string; onOpen: () => void }) {
+/** `actions` sit before Open run: the Cancel control of a running run (ADR-0079). */
+function OpenBar({ summary, onOpen, actions }: { summary: string; onOpen: () => void; actions?: ReactNode }) {
   const { t } = useI18n()
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle')
   useEffect(() => {
@@ -284,6 +310,7 @@ function OpenBar({ summary, onOpen }: { summary: string; onOpen: () => void }) {
       </button>
       {copy === 'failed' && <span className="err inbox-small" role="alert">{t('inbox.copyFailed')}</span>}
       <span className="inbox-bar-gap" />
+      {actions}
       <button type="button" className="ib-btn pr" onClick={onOpen} data-testid="inbox-open-run">{t('approval.openRun')}</button>
     </div>
   )
@@ -365,7 +392,11 @@ export function InboxDetail({ item, age, onOpenRun, onDecided, onSettled, onNext
           onNext={onNext}
         />
       ) : (
-        <OpenBar summary={`${kind}: ${title}\n${lede}\n${item.graphId} · ${item.runId}`} onOpen={() => onOpenRun(item.runId)} />
+        <OpenBar
+          summary={`${kind}: ${title}\n${lede}\n${item.graphId} · ${item.runId}`}
+          onOpen={() => onOpenRun(item.runId)}
+          actions={item.kind === 'running' && !unreadable && lost === null ? <RunCancel runId={item.runId} run={run} look={CANCEL_LOOK} /> : undefined}
+        />
       )}
     </article>
   )

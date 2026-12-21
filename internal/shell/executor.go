@@ -248,6 +248,13 @@ func (Executor) ValidateNodeConfig(id string, node graph.NodeDefinition) error {
 	if _, err := parseConfig(node); err != nil {
 		return fmt.Errorf("shell node %s: %w", keyText(id), err)
 	}
+	if raw, present := node.Config["policy"]; present {
+		// The graph-owned reader, so this accepts exactly what graph validation
+		// accepts; nothing evaluates a policy until F3.9a T4.
+		if _, err := graph.ReadNodePolicy(raw); err != nil {
+			return fmt.Errorf("shell node %s: %w", keyText(id), err)
+		}
+	}
 	return nil
 }
 

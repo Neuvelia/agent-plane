@@ -55,7 +55,10 @@ ReviewWarrior is therefore skipped, with a passing status.
    absolute, starts with `~` or climbs with `..`, because `git diff`
    with a path outside the repository silently reads that file. Deny patterns
    on the command text are a second layer.
-   Model, effort and CLI version are fixed in the workflow.
+   Model, effort and CLI version are fixed in the workflow. When the CLI
+   fails, the run log shows its exit code, stderr and the error from its JSON
+   output, with the API key and key-shaped text redacted; the failure
+   status names the CLI's `terminal_reason` (such as `api_error`).
 5. **Check.** `reviewwarrior check` accounts for every line of the review:
    the four headings exactly, at column 0 and in order, with nothing before
    the first, no other heading at column 0 and no workflow marker anywhere
