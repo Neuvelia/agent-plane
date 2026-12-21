@@ -3378,8 +3378,14 @@ features:
       - id: F3.9d-AC3
         text: "approval_requested, run.ApprovalRequest and GET /approvals carry the level and reasons (present and absent); an earlier-schema stream renders \"not computed\"."
         status: open
-        evidence: []
-        note: "T3"
+        evidence:
+          - "internal/runtime/blastradius_test.go::TestApprovalRequestedCarriesBlastRadius"
+          - "internal/domain/events/blastradius_test.go::TestApprovalRequestedBlastRadiusRoundTripsAtSchema20"
+          - "internal/domain/events/blastradius_test.go::TestOldApprovalStreamHasNoLevel"
+          - "internal/api/approvals_blastradius_test.go::TestApprovalsListCarriesTheBlastRadiusWhenComputed"
+          - "internal/store/read_test.go::TestSchemaFixturesRoundTrip"
+        issue: 368
+        note: "T3 (#368): silnik liczy poziom i zapisuje go w approval_requested (schemat zdarzeń 20), run.ApprovalRequest i GET /approvals; strumień sprzed schematu 20 dekoduje się bez pola. Otwarte: renderowanie \"not computed\" w desktopie (T4)."
       - id: F3.9d-AC4
         text: "The approval panel and Inbox render the recorded level and reasons and do not compute them (a fixture with a level the renderer could not derive)."
         status: open
@@ -3407,19 +3413,24 @@ features:
         note: "T2: policy.human_gate_at (L2|L3) sprawdzany tylko statycznie, kod E_POLICY_HUMAN_GATE_MISSING; brak oceny i blokady w runtime (F5.9). Wyjścia grafu według reguły B (decyzja właściciela 2026-12-20, poprawka ADR-0078): źródło wyjścia musi czekać na węzeł Human zależny od producenta. Polityka zawierająca tylko human_gate_at nie daje W_POLICY_NOT_EVALUATED (interpretacja D1=A z #330, decyzja 2026-12-20)."
       - id: F3.9d-AC6
         text: "A graph without a Human node produces the same events as main apart from event_schema_version."
-        status: open
-        evidence: []
-        note: "T3"
+        status: met
+        evidence:
+          - "cmd/agentplane/golden_test.go::TestGoldenRunJSON"
+        issue: 368
+        note: "T3 (#368): złote pliki chain/fail (grafy bez węzła Human) różnią się od main tylko event_schema_version 19 -> 20."
       - id: F3.9d-AC7
         text: "An agent -> gate -> human and an agent -> shell -> human chain surface the producer's level; observed out-of-scope paths yield L3 with the path (real Git worktree)."
-        status: open
-        evidence: []
-        note: "część domenowa w T1 (covered_test.go::TestBlastRadiusChainsSurfaceTheProducer); integracja z prawdziwym worktree Git w T3"
+        status: met
+        evidence:
+          - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
+          - "internal/runtime/blastradius_chain_test.go::TestChainsBehindAReadOnlyNodeSurfaceTheProducerLevel"
+        issue: 368
+        note: "T1: część domenowa; T3 (#368): runtime w prawdziwym repozytorium Git, zmiana poza zakresem obserwowana przez Git daje L3 ze ścieżką w obu łańcuchach."
       - id: F3.9d-AC8
         text: "go test -race passes for every touched package."
         status: open
         evidence: []
-        note: "spełnione dla internal/domain/blastradius (T1) oraz internal/domain/graph i cmd/agentplane (T2); zamykane po T3-T5"
+        note: "spełnione dla internal/domain/blastradius (T1), internal/domain/graph i cmd/agentplane (T2) oraz internal/domain/events, internal/runtime, internal/api i internal/store (T3); zamykane po T4-T5"
     out_of_scope:
       - "Język polityk, polityki organizacji, łańcuchy zatwierdzeń i role (F5.9, F6.4)."
       - "Egzekwowanie uprawnień i izolacja (F3.9a/F3.9b); F3.9d tylko raportuje poziom."
@@ -3428,8 +3439,8 @@ features:
       - "Semantyczny blast radius z analizy AST / grafu wywołań; więcej niż trzy poziomy lub wynik liczbowy; poziom per węzeł na mapie live."
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
-    tasks: [187, 332]
-    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius, bez podłączenia do runtime; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
+    tasks: [187, 332, 368]
+    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): poziom liczony w runtime przy węźle Human i zapisany w approval_requested (schemat zdarzeń 20), run.ApprovalRequest i GET /approvals; T4-T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5)."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
