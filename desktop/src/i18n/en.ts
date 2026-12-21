@@ -600,7 +600,7 @@ export const en = {
   'blast.level.L3': 'L3 · high',
   'blast.levelHint.L1': 'Nothing was written, or the writes stayed in an isolated worktree.',
   'blast.levelHint.L2': 'Writes stayed in scope in the shared workspace, or some facts are unknown.',
-  'blast.levelHint.L3': 'A write outside the declared scope, a secret, an environment reference or a declared permission.',
+  'blast.levelHint.L3': 'A write outside the declared scope or with no scope declared, a secret, an environment reference or a declared permission.',
   'blast.levelUnknown': 'Unrecognised level “{level}”',
   'blast.reason.read_only': 'Read only: no changes were observed, or the step does not write (a Human node or a read-only Gate)',
   'blast.reason.contained': 'Changes in scope, kept in an isolated worktree',

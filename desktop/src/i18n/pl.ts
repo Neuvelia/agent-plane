@@ -600,7 +600,7 @@ export const pl: Record<MessageKey, string> = {
   'blast.level.L3': 'L3 · wysoki',
   'blast.levelHint.L1': 'Nic nie zapisano albo zapisy zostały w izolowanym drzewie roboczym.',
   'blast.levelHint.L2': 'Zapisy zostały w zakresie we wspólnym obszarze roboczym albo część faktów jest nieznana.',
-  'blast.levelHint.L3': 'Zapis poza zadeklarowanym zakresem, sekret, odwołanie do środowiska albo zadeklarowane uprawnienie.',
+  'blast.levelHint.L3': 'Zapis poza zadeklarowanym zakresem lub bez zadeklarowanego zakresu, sekret, odwołanie do środowiska albo zadeklarowane uprawnienie.',
   'blast.levelUnknown': 'Nierozpoznany poziom „{level}”',
   'blast.reason.read_only': 'Tylko odczyt: nie zaobserwowano zmian albo krok niczego nie zapisuje (węzeł Human lub bramka tylko do odczytu)',
   'blast.reason.contained': 'Zmiany w zakresie, zamknięte w izolowanym drzewie roboczym',

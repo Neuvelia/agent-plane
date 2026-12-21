@@ -39,7 +39,7 @@ export interface BlastRadiusView {
   /** As recorded. A value outside BLAST_LEVELS is shown as its own text, never mapped to a level. */
   level: string
   reasons: BlastReasonView[]
-  /** Reasons the engine counted but did not list, plus any listed past MAX_BLAST_REASONS. */
+  /** Reasons the engine counted but did not list, plus any listed that could not be read or lie past MAX_BLAST_REASONS. */
   omitted: number
 }
 
