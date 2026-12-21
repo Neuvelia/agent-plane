@@ -59,6 +59,8 @@ async function bounded(step, promise, ms) {
     clearTimeout(timer)
   }
 }
+// A main-process evaluate bounded and named after the current step and what it does there.
+const inMain = (app, what, fn, arg) => bounded(`${lastStep}: ${what}`, app.evaluate(fn, arg), mainEvaluateMs)
 const clipboardText = (app, step) => (stepReached(step), bounded(step, app.evaluate(({ clipboard }) => clipboard.readText()), mainEvaluateMs))
 // SIGKILL to the launched Electron process and every descendant (the sidecar and anything it started).
 function killTree(app) {
@@ -649,7 +651,7 @@ async function repositoryList(app, page, graphDir) {
 
   // roadmap: F2.13-AC1
   // A cancelled dialog adds nothing; the chosen root is one ready entry labelled with its folder name.
-  await app.evaluate(({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
+  await inMain(app, 'cancelled open dialog stub', ({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
   assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: false, reason: 'cancelled' })
   assert.deepEqual(await list(), before, 'a cancelled dialog changes nothing')
   await openRepositories()
@@ -678,7 +680,7 @@ async function repositoryList(app, page, graphDir) {
   // roadmap: F2.13-AC6 (e2e note)
   // agent-scoped-approval created with the repository chosen: the placeholder diagnostic is gone without a keystroke.
   const filled = path.join(graphDir, 'repo-filled')
-  await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
+  await inMain(app, 'save dialog stub', ({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
   await page.click('[data-testid="nav-editor"]')
   await graphMenu('editor-new')
   await page.check('[data-testid="template-agent-scoped-approval"]')
@@ -873,7 +875,7 @@ async function repositoryList(app, page, graphDir) {
     const editable = path.join(graphDir, 'demo.yaml')
     fs.writeFileSync(editable, original)
     const stubOpen = (p) => stubOpenDialog(app, p)
-    const stubSave = (p) => app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }) }, p)
+    const stubSave = (p) => inMain(app, 'save dialog stub', ({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }) }, p)
     await stubOpen(editable)
     const opened = await page.evaluate(() => window.agentplane.openGraph())
     assert.equal(opened.ok, true)
@@ -1270,7 +1272,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="setup-template-dependency-update"]')
     assert.match(await page.textContent('[data-testid="welcome-template"]'), /dependency-update/)
     // A cancelled save dialog leaves the person on setup, not on an empty editor.
-    await app.evaluate(({ dialog }) => {
+    await inMain(app, 'cancelled save dialog stub', ({ dialog }) => {
       globalThis.cancelledSaves = 0
       dialog.showSaveDialog = async () => {
         globalThis.cancelledSaves++
@@ -1278,8 +1280,8 @@ async function repositoryList(app, page, graphDir) {
       }
     })
     await page.click('[data-testid="welcome-template"]')
-    for (let i = 0; i < 200 && (await app.evaluate(() => globalThis.cancelledSaves)) === 0; i++) await page.waitForTimeout(25) // the dialog was asked for
-    assert.equal(await app.evaluate(() => globalThis.cancelledSaves), 1)
+    for (let i = 0; i < 200 && (await inMain(app, 'cancelled saves count', () => globalThis.cancelledSaves)) === 0; i++) await page.waitForTimeout(25) // the dialog was asked for
+    assert.equal(await inMain(app, 'cancelled saves count', () => globalThis.cancelledSaves), 1)
     assert.equal(await page.isVisible('[data-testid="setup-step-graph"]'), true, 'cancel stays on setup')
     // A chosen file opens the editor; nothing is written before the first save, and the save is the template with only its id line changed.
     await stubSave(path.join(graphDir, 'from-setup'))
@@ -1405,7 +1407,8 @@ async function repositoryList(app, page, graphDir) {
     await page.keyboard.press(`${mod}+End`)
     await page.keyboard.type('x: [')
     // Measured inside the page, from the last keystroke to the issue being in the DOM (Playwright's own polling is not part of the product).
-    const parseMs = await page.evaluate(
+    // A page evaluate has no timeout of its own, and this one waits for the issue to appear.
+    const parseMs = await bounded(`${lastStep}: parse error shown`, page.evaluate(
       () =>
         new Promise((resolve) => {
           const t0 = performance.now()
@@ -1414,7 +1417,7 @@ async function repositoryList(app, page, graphDir) {
           obs.observe(document.body, { childList: true, subtree: true })
           document.execCommand('insertText', false, '\n')
         }),
-    )
+    ), mainEvaluateMs)
     assert.ok(parseMs < 500, `the parse error must show within 500 ms of the last keystroke, took ${parseMs} ms`)
     assert.equal(await page.locator('[data-testid="issue"]').count(), 1, 'a text that does not parse has one issue')
     assert.match(await page.textContent('[data-testid="issue"]'), /line \d+/)
