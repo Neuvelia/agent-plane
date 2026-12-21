@@ -3611,11 +3611,12 @@ features:
     acceptance:
       - id: F2.14-AC1
         text: "Settings → Agents sets, changes and clears an absolute binary path per adapter through main's native dialog (no path crosses the bridge), stores it in agents.json, and after a sidecar or app restart shows the adapter's own Detect status from GET /capabilities."
-        status: open
+        status: met
         evidence:
           - "desktop/test/agents.test.ts::F2.14-AC1"
           - "desktop/test/settings-agents.test.tsx::F2.14-AC1"
-        note: "Electron half done: agents.json rules, choose/change/clear through a stubbed native dialog, the id-only bridge and handlers. Renderer half done: Settings, Agents lists the engine table's adapters in table order joined with their Detect row from GET /capabilities (read again after a restart), with choose/change/clear by id, the OpenCode model, extra names, {name, set} pairs and the ADR-0062 remedies, the restart notice and Restart engine (the capability report is read again after any restart, applied or failed), and the table-read failure notice (spec Failure behavior); the rows are read from main again after a refresh, and unsaved model and names drafts survive a pane switch. Stays open for the e2e step (F2.14-AC8)."
+          - "desktop/e2e/demo.cjs::F2.14-AC1"
+        note: "Electron half done: agents.json rules, choose/change/clear through a stubbed native dialog, the id-only bridge and handlers. Renderer half done: Settings, Agents lists the engine table's adapters in table order joined with their Detect row from GET /capabilities (read again after a restart), with choose/change/clear by id, the OpenCode model, extra names, {name, set} pairs and the ADR-0062 remedies, the restart notice and Restart engine (the capability report is read again after any restart, applied or failed), and the table-read failure notice (spec Failure behavior); the rows are read from main again after a refresh, and unsaved model and names drafts survive a pane switch. e2e half done (#370): in the real app the Claude Code row is changed to a second fake CLI, cleared and chosen again through main's stubbed dialog; after each sidecar restart the row shows the program's base name and the Detect status and version of GET /capabilities (not_configured once cleared), and agents.json holds the chosen absolute path (no entry once cleared). After an app restart GET /capabilities reports the fake available with its version and the row shows the same."
       - id: F2.14-AC2
         text: "An Agent graph with its workspace from the repository list, started from New run through the confirmation summary (adapter and version, workspace, isolation, environment names set or not, 'real CLI not yet verified' while the adapter's AC10 is open) and an explicit Start, runs through serve with the configured adapter; its event types and node_evidence equal a CLI run of the same graph, with no event schema change."
         status: met
@@ -3641,7 +3642,7 @@ features:
         note: "Engine half done (ADR-0060 decisions 4.3 and 4.4 in the serve start path). Desktop half done: New run renders adapter_not_registered and adapter_unavailable by error.code (never the message text) with the refused node ids, a localized remedy and the engine's message as received, then reads the capability report and main's agent settings again."
       - id: F2.14-AC4
         text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
-        status: open
+        status: met
         evidence:
           - "cmd/agentplane/serve_adapters_test.go::TestServeRefusesASetButUnredactedEnvironmentRef"
           - "cmd/agentplane/serve_adapters_test.go::TestServeReportsTheEarliestFailingAgentCheck"
@@ -3649,7 +3650,9 @@ features:
           - "desktop/test/agents.test.ts::F2.14-AC4"
           - "cmd/agentplane/knownproviderenv_test.go::TestKnownProviderEnvMatchesTheAdapterTable"
           - "desktop/test/new-run-summary.test.tsx::F2.14-AC4"
-        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. When agentplane adapters --json fails, the sidecar starts with no adapter and main still removes every known provider-catalogue name (desktop/electron/knownProviderEnv.json, pinned to the engine table by a Go test), as with a table and no adapter configured; no cached table and no refusal to start (owner decision 2026-12-20, superseding option C of PR #340, which left an unredacted key readable by Shell nodes; spec Failure behavior, ADR-0062). New run renders the agent_environment_not_redacted refusal by its code with the names from the engine's message and the fix step. Stays open for the e2e marker scan."
+          - "cmd/agentplane/serve_agent_store_test.go::TestServedAgentRunKeepsItsKeyOutOfServeOutputAnswersAndStore"
+          - "desktop/e2e/demo.cjs::F2.14-AC4"
+        note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. When agentplane adapters --json fails, the sidecar starts with no adapter and main still removes every known provider-catalogue name (desktop/electron/knownProviderEnv.json, pinned to the engine table by a Go test), as with a table and no adapter configured; no cached table and no refusal to start (owner decision 2026-12-20, superseding option C of PR #340, which left an unredacted key readable by Shell nodes; spec Failure behavior, ADR-0062). New run renders the agent_environment_not_redacted refusal by its code with the names from the engine's message and the fix step. e2e marker scan done (#370): the app is launched with a marker value in ANTHROPIC_API_KEY (kept and redacted because Claude Code is configured) and an Agent node names it in environment_refs; the fake CLI receives exactly the marker, a Shell node of the same run that does not name it reads it as absent, and afterwards the marker is in no file under the store directory, no file main wrote in user data (agents.json among them), no API answer the test read through the bridge and no DOM text of the renderer, also after an app restart. Electron main never forwards the sidecar's stdout or stderr, so serve's standard error, its API answers and its store are scanned by a Go test with a served Agent run instead."
       - id: F2.14-AC5
         text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
         status: met
@@ -3659,9 +3662,12 @@ features:
         issue: 190
         note: "Go half: a served Agent node whose fake Claude Code CLI ignores SIGTERM, cancelled through POST /runs/{id}/cancel (ADR-0079), ends cancelled/user_cancel with no process left. UI half (ADR-0079 tasks 3 and 4; the desktop control itself is F2.14-AC10): the real-Electron e2e cancels a running Agent node (fake Claude Code CLI with a TERM-ignoring grandchild) from the run inspector: the run ends cancelled with user_cancel, the grandchild is gone and the store holds one cancel_requested{api} before process_terminated. In v1 the UI cancels the whole run that contains the node (ADR-0079 decision 6)."
       - id: F2.14-AC6
-        text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
-        status: open
-        evidence: []
+        text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run the app quit interrupted reads, from the store, either cancelled with reason interrupt or interrupted (no run_finished)."
+        status: met
+        evidence:
+          - "cmd/agentplane/serve_agent_store_test.go::TestServedAgentRunReadsTheSameFromTheStoreAfterARestart"
+          - "desktop/e2e/demo.cjs::F2.14-AC6"
+        note: "Owner decision 2026-12-21 (N2 = A): the criterion was reworded; recorded as a dated amendment to ADR-0060. On quit, main closes serve's stdin and sends it SIGTERM after 1.5 s, and serve cancels an active run with reason interrupt; a serve that stops before it records run_finished (killed hard, crashed) leaves the run with no terminal event, which reads interrupted (derived, F3.2). Either counts as shown. Durability half done (#370): the real-Electron e2e records the run list row, the trace (event count and event log), the Agent node's summary with its changed file and output, its activity and its node_evidence (adapter id and version, observed files) of a desktop-started fake-CLI run, restarts the app with the same user data, and reads the same from the store; a Go test reads a served Agent run back through a new serve on the same store and gets byte-equal GET /runs, GET /runs/{id} and event stream answers. Interrupted half done (#370): the e2e quits the app while a second fake-CLI Agent run is active, relaunches it, and accepts only a stored run_finished cancelled/interrupt (then the inspector shows cancelled with the interrupt code) or no run_finished (then GET /runs and the inspector read interrupted); local runs ended cancelled/interrupt."
       - id: F2.14-AC7
         text: "AGENTPLANE_CODEX_BIN is no longer required; for one release it is a read-only fallback when Settings has no Codex path, and a chosen path wins."
         status: met
@@ -3671,10 +3677,10 @@ features:
         note: "Electron half (flags: env only, chosen only, both with the chosen path winning) and Settings half (the Codex row shows 'from AGENTPLANE_CODEX_BIN (deprecated)', read only with no Clear, and a chosen program replaces it) done. Removing the fallback in the release after F2.14 ships stays a task of this entry."
       - id: F2.14-AC8
         text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
-        status: open
+        status: met
         evidence:
           - "desktop/e2e/demo.cjs::F2.14-AC8"
-        note: "Cancel step done (ADR-0079 task 4): the e2e chooses a fake Claude Code CLI in Settings, Agents through main's stubbed dialog and sees it available after the restart, registers a repository, starts an Agent graph through the New run summary, sees the node running, stops the run from the run inspector and sees it cancelled with user_cancel and its process tree gone. Open: observing Agent progress and node_evidence of a fake CLI run in the same e2e."
+        note: "Cancel step done (ADR-0079 task 4): the e2e chooses a fake Claude Code CLI in Settings, Agents through main's stubbed dialog and sees it available after the restart, registers a repository, starts an Agent graph through the New run summary, sees the node running, stops the run from the run inspector and sees it cancelled with user_cancel and its process tree gone. Observe step done (#370): with a cooperative fake Claude Code CLI (the probe answers and the stream-json records of cmd/agentplane's claudeFixture, holding its result until the test releases it), the e2e registers a repository, starts an Agent graph through the New run summary and Start, sees the node's session_started progress in the Activity tab while it runs, and after success sees its node_evidence in the inspector (adapter claude with the fake's version, the changed actual.txt), as stored in the run's node_evidence event."
       - id: F2.14-AC9
         text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
         status: met
@@ -3712,8 +3718,8 @@ features:
       - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
     decisions: ["ADR-0060", "ADR-0062", "ADR-0079"]
     divergences: []
-    tasks: [283, 188, 333, 334]
-    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
+    tasks: [283, 188, 333, 334, 370]
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. Wszystkie kryteria spełnione (#370); status in_progress, bo zostają: ręczne sprawdzenie remediów środowiska na macOS (spec, Required tests; docs/validation/F2.14-desktop-agents.md jeszcze nie istnieje) i usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future
