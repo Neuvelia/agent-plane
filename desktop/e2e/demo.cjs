@@ -209,6 +209,96 @@ async function cancelAgentRun(app, page, graphDir) {
   assert.deepEqual([withBody.status, withBody.body.error.message], [400, 'body not allowed'])
 }
 
+// F3.5 T6 (ADR-0074): Settings -> Recording "Keep full Shell logs" applies at the next start. A small Shell
+// graph keeps one stdout log per step; the run inspector's Log tab opens it as text, and again after an app
+// restart; a deleted log file reads missing and a changed one damaged, with the rest of the run shown and no
+// alert. The switch is turned off again and the app restarted, so later steps run without it.
+async function keptShellLog(app, page, graphDir) {
+  const recordingFile = path.join(work, 'user', 'recording.json')
+  const shellLogsSaved = (want) => until(`shellLogs ${want} saved`, () => JSON.parse(fs.readFileSync(recordingFile, 'utf8')).shellLogs === want)
+  const setShellLogs = async (want) => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.waitForSelector('[data-testid="shell-logs-record"]:not([disabled])')
+    assert.equal(await page.isChecked('[data-testid="shell-logs-record"]'), !want)
+    await page.focus('[data-testid="shell-logs-record"]')
+    await page.keyboard.press('Space')
+    await shellLogsSaved(want)
+    await app.close()
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+  }
+  await setShellLogs(true)
+  // No listed --redact-env name is unset, so this session's serve keeps the logs (criterion 15).
+  assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')).redactEnv, [])
+  await page.click('[data-testid="nav-settings"]')
+  assert.equal(await page.textContent('[data-testid="shell-logs-session"]'), 'Full Shell logs are kept in this session.')
+  const printNode = (id, text) => `  ${id}:\n    type: shell\n    config: {command: /usr/bin/printf, args: [${q(text + '\\n')}]}\n`
+  const logGraph = path.join(graphDir, 'kept-shell-log.yaml')
+  fs.writeFileSync(logGraph, `schema_version: 0\nid: kept-shell-log\ninputs: {}\nnodes:\n${printNode('first', 'first kept line')}${printNode('second', 'second kept line')}edges: []\noutputs: {}\n`)
+  await stubOpenDialog(app, logGraph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+  const openRun = async () => {
+    await page.click('[data-testid="nav-runs"]')
+    await page.locator('[data-testid="run-open"]', { hasText: 'kept-shell-log' }).click()
+    await waitRunStatus(page, 'succeeded')
+  }
+  const openLog = async (step) => {
+    await openStep(page, step)
+    await page.click('[data-testid="tab-log"]')
+    await page.waitForSelector('[data-testid="full-log-state"]', { timeout: 15000 })
+    return page.getAttribute('[data-testid="full-log-state"]', 'data-state')
+  }
+  const readLog = async (step) => {
+    assert.equal(await openLog(step), 'available')
+    await page.click('[data-testid="full-log-open"]')
+    await page.waitForSelector('[data-testid="full-log-text"], [data-testid="full-log-read-notice"]', { timeout: 15000 })
+  }
+  const logText = () => page.textContent('[data-testid="full-log-text"]')
+  await readLog('first')
+  assert.equal(await logText(), 'first kept line\n')
+  // roadmap: F3.5-AC1
+  // The same log opens as text after an app restart, from the run store through a new engine.
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
+  await openRun()
+  await readLog('first')
+  assert.equal(await logText(), 'first kept line\n', 'the log read after a restart equals the log read live')
+  await shot(page, '6d-full-log-after-restart')
+  // roadmap: F3.5-AC2
+  // Delete the first step's log file and change one byte of the second's (same size, so it lists as
+  // stored and is refused as damaged when read).
+  const runId = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'kept-shell-log').run_id
+  const listed = (await page.evaluate((id) => window.agentplane.request('GET', `/runs/${id}`), runId)).body.artifacts
+  const fileOf = (step) => {
+    const found = listed.filter((a) => a.node_id === step)
+    assert.equal(found.length, 1, `one stored log for ${step}`)
+    return path.join(env.AGENTPLANE_STORE_DIR, runId, 'artifacts', found[0].sha256)
+  }
+  fs.rmSync(fileOf('first'))
+  const changed = fs.readFileSync(fileOf('second'))
+  changed[0] ^= 0x20
+  fs.writeFileSync(fileOf('second'), changed)
+  await openRun()
+  assert.equal(await openLog('first'), 'missing')
+  assert.equal(await page.locator('[data-testid="full-log-open"]').count(), 0, 'a missing log offers no read')
+  assert.equal(await status(page, 'first'), 'succeeded')
+  assert.equal(await status(page, 'second'), 'succeeded')
+  assert.equal(await page.locator('[role="alert"]:visible').count(), 0, 'a missing log raises no error')
+  await shot(page, '6e-full-log-missing')
+  await readLog('second')
+  assert.equal(await page.getAttribute('[data-testid="full-log-read-notice"]', 'data-state'), 'corrupt')
+  assert.equal(await page.locator('[data-testid="full-log-text"]').count(), 0, 'no byte of a damaged log is shown')
+  assert.equal(await page.locator('[role="alert"]:visible').count(), 0, 'a damaged log raises no error')
+  assert.equal(await runStatus(page), 'succeeded')
+  await setShellLogs(false)
+  return { app, page }
+}
+
 ;(async () => {
   let { app, page } = await launch()
   try {
@@ -1426,6 +1516,7 @@ async function cancelAgentRun(app, page, graphDir) {
     // capability probes, then ignores SIGTERM and starts a grandchild that ignores it too, so the
     // engine has to force the tree after the grace. No provider, no network.
     if (!win) await cancelAgentRun(app, page, graphDir)
+    if (!win) ({ app, page } = await keptShellLog(app, page, graphDir))
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.
