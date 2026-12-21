@@ -25,6 +25,10 @@ type servedAPI struct {
 	closeStdin  func()
 	exit        chan int
 	dir         string
+	// announce is serve's first stdout line; rest receives everything serve
+	// writes to stdout after it, once serve has closed its stdout.
+	announce string
+	rest     chan string
 	// stderr is everything serve wrote to its standard error; read it only
 	// after serve has exited (after a receive from exit).
 	stderr *bytes.Buffer
@@ -57,10 +61,17 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 		close(exited)
 		stdoutW.Close()
 	}()
-	line, err := bufio.NewReader(stdoutR).ReadString('\n')
+	stdout := bufio.NewReader(stdoutR)
+	line, err := stdout.ReadString('\n')
 	if err != nil {
 		t.Fatalf("no announce line: %v", err)
 	}
+	// Drain the rest so a later write cannot block serve; the reader ends when serve closes stdout.
+	rest := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(stdout)
+		rest <- string(b)
+	}()
 	var info struct {
 		Port  int    `json:"port"`
 		Token string `json:"token"`
@@ -69,7 +80,7 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 		t.Fatalf("announce %q: %v", line, err)
 	}
 	closed := false
-	s := &servedAPI{hub: <-hubc, base: "http://127.0.0.1:" + itoa(info.Port), token: info.Token, exit: exit, dir: dir, stderr: stderr, closeStdin: func() {
+	s := &servedAPI{hub: <-hubc, base: "http://127.0.0.1:" + itoa(info.Port), token: info.Token, exit: exit, dir: dir, announce: line, rest: rest, stderr: stderr, closeStdin: func() {
 		if !closed {
 			closed = true
 			stdinW.Close()

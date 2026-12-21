@@ -164,7 +164,7 @@ func TestRepositoryRegistrationRefusesWithTypedCodesAndHoldsNothing(t *testing.T
 	}
 }
 
-// roadmap: F2.13-AC2
+// roadmap: F2.13-AC2, F2.13-AC5
 func TestRepositoryRegistrationUnreadableFolderIsNotAccessible(t *testing.T) {
 	testenv.RequireUnixPermissions(t)
 	if os.Geteuid() == 0 {
@@ -249,7 +249,7 @@ func TestRepositoryReregistrationReturnsTheSameGrant(t *testing.T) {
 	}
 }
 
-// roadmap: F2.13-AC9
+// roadmap: F2.13-AC9, F2.13-AC8
 func TestRepositoryReregistrationThroughASymlinkReturnsTheSameGrant(t *testing.T) {
 	gitForTests(t)
 	parent := canonicalTemp(t)
@@ -356,7 +356,7 @@ func TestRepositoryFailedRecheckDropsTheRoot(t *testing.T) {
 	}
 }
 
-// roadmap: F2.13-AC9
+// roadmap: F2.13-AC9, F2.13-AC4
 func TestRepositoryRevokeIsOnceOnly(t *testing.T) {
 	gitForTests(t)
 	root := newRepo(t, canonicalTemp(t), "repo")
@@ -374,7 +374,7 @@ func TestRepositoryRevokeIsOnceOnly(t *testing.T) {
 	}
 }
 
-// roadmap: F2.13-AC9
+// roadmap: F2.13-AC9, F2.13-AC8
 func TestRepositoryFiftyFirstDistinctRootIsTooMany(t *testing.T) {
 	gitForTests(t)
 	parent := canonicalTemp(t)
