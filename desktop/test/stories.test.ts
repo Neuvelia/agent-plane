@@ -67,3 +67,11 @@ describe('Inbox stories (F2.5b)', () => {
   })
 })
 
+describe('blast radius stories (F3.9d T4)', () => {
+  // roadmap: F3.9d-AC4
+  it('[F3.9d-AC4] the story smoke requires every level, the omitted count and "not computed", in the panel and the Inbox', () => {
+    const smoke = readFileSync(fileURLToPath(new URL('../scripts/stories-smoke.cjs', import.meta.url)), 'utf8')
+    for (const where of ['panel', 'inbox'])
+      for (const state of ['l-1', 'l-2', 'l-3', 'l-3-restored-file', 'omitted-reasons', 'not-computed', 'older-engine']) expect(smoke).toContain(`'screens-blast-radius--${where}-${state}'`)
+  })
+})

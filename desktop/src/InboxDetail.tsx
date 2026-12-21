@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { decide } from './api'
 import { approvalContext } from './approvalContext'
+import { readBlastRadius } from './blastRadius'
+import { BlastRadiusSummary } from './blastRadiusView'
 import { useConnectionReport } from './connection'
 import { DiffFiles } from './diffView'
 import { useRunStream } from './hooks'
@@ -74,7 +76,11 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
 
 const verdictGlyph = (verdict: string): GlyphKind => (verdict === 'green' ? 'ok' : verdict === 'red' ? 'bad' : 'idle')
 
-/** What the gate depends on (F2.10 approval context): the changed files, the recorded diff and the check of each direct dependency's last attempt. */
+/**
+ * What the gate depends on (F2.10 approval context): the recorded blast radius as GET /approvals
+ * returned it (F3.9d), then the changed files, the recorded diff and the check of each direct
+ * dependency's last attempt.
+ */
 function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; graph: GraphSummary | null }) {
   const { t } = useI18n()
   const node = item.approval?.node_id ?? ''
@@ -85,6 +91,9 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
   const context = item.approval?.context ?? []
   return (
     <>
+      <Section title={t('blast.title')} testId="inbox-blast">
+        <BlastRadiusSummary value={readBlastRadius(item.approval?.blast_radius)} />
+      </Section>
       {observed.length > 0 && (
         <Section title={t('inbox.sec.changed')} testId="inbox-changed">
           <ul className="inbox-lines">

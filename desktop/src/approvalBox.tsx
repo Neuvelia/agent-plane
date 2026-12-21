@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { decide } from './api'
 import type { UpstreamContext } from './approvalContext'
+import type { BlastRadiusView } from './blastRadius'
+import { BlastRadiusSummary } from './blastRadiusView'
 import { DiffFiles } from './diffView'
 import { useI18n } from './i18n/context'
 import { VerdictPill } from './status'
@@ -64,7 +66,11 @@ function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOp
   )
 }
 
-/** The prompt, context and Approve/Reject of a waiting human node; the decision arrives as an event. */
+/**
+ * The prompt, recorded blast radius, context and Approve/Reject of a waiting human node; the
+ * decision arrives as an event. The blast radius only adds attention (F3.9d FR7): the buttons
+ * and the request they send are the same for every level.
+ */
 export function ApprovalBox({
   runId,
   nodeRunId,
@@ -73,6 +79,7 @@ export function ApprovalBox({
   disabled = false,
   upstream = [],
   onOpenNode,
+  blastRadius,
 }: {
   runId: string
   nodeRunId: string
@@ -81,6 +88,8 @@ export function ApprovalBox({
   disabled?: boolean
   upstream?: UpstreamContext[]
   onOpenNode?: (nodeId: string) => void
+  /** As recorded on the request; undefined renders "not computed". */
+  blastRadius?: BlastRadiusView
 }) {
   const { t } = useI18n()
   const [comment, setComment] = useState('')
@@ -100,6 +109,10 @@ export function ApprovalBox({
       <div className="lb">{t('approval.needed')}</div>
       <div className="mu">{t('approval.reason')}</div>
       <p>{prompt || t('approval.defaultPrompt')}</p>
+      <div className="stack" data-testid="approval-blast">
+        <div className="lb">{t('blast.title')}</div>
+        <BlastRadiusSummary value={blastRadius} />
+      </div>
       <ApprovalContext items={upstream} onOpenNode={onOpenNode} />
       {context.length > 0 && <KeyValue rows={context.map((c) => ({ name: c.name, value: c.value }))} />}
       <textarea aria-label={t('approval.comment')} placeholder={t('approval.commentPlaceholder')} value={comment} maxLength={2048} onChange={(e) => setComment(e.target.value)} />
