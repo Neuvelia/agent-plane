@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"agentplane/internal/app/trace"
+	"agentplane/internal/domain/blastradius"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/domain/secrets"
 	"context"
@@ -223,6 +224,11 @@ type runMachine struct {
 	resultRedactor *resultRedactor
 	// limits applies the authored timeouts (Options.TimeLimits).
 	limits TimeLimits
+	// upstream maps each node to its direct producers; facts keeps what the
+	// trace recorded about each node. Both feed the blast radius of an
+	// approval request (F3.9d, blastradius.go).
+	upstream blastradius.Dependencies
+	facts    blastFacts
 }
 
 // Run executes one validated graph in memory. A non-nil error means preflight
@@ -396,6 +402,7 @@ func (m *runMachine) appendEvent(event events.Event) events.Event {
 	if err != nil {
 		panic(fmt.Errorf("scheduler event invariant: %w", err))
 	}
+	m.facts.observe(recorded)
 	return recorded
 }
 

@@ -200,5 +200,6 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	for _, id := range machine.ids {
 		dependencies[id], _ = prepared.plan.Dependencies(id) // CompileBindings validated every node.
 	}
+	machine.upstream = dependencies
 	return machine, dependencies, nil
 }

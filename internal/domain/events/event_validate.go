@@ -52,6 +52,9 @@ func (e Event) Validate() error {
 		if err := validateApproval(e); err != nil {
 			return err
 		}
+		if err := validateBlastRadiusSchema(e, p); err != nil {
+			return err
+		}
 		if err := p.Validate(); err != nil {
 			return err
 		}

@@ -5,6 +5,10 @@
 # Agent adapter ("fake") and the real attempt diff recorder. Attempt 1 changed
 # outside.go and src/a.go (red: outside scope); attempt 2 restored outside.go and
 # added src/b.go and the binary src/logo.bin (green); the person then approved.
+# The approval request records blast_radius L3 scope_violation on outside.go
+# (event schema 20, F3.9d): an installed adapter observes changes against a
+# snapshot taken before each attempt, so restoring outside.go in attempt 2 is an
+# observed write outside the scope even though the scope check is green.
 # The events are the engine's own output; this YAML documents the graph shape and
 # is not runnable with the real CLI (no "fake" adapter there).
 # The recorder is internal/runtime/desktop_diff_fixture_test.go; `go test ./...`
