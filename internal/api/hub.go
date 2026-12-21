@@ -19,13 +19,16 @@ var (
 	ErrInvalidComment = errors.New("comment is too long or not valid UTF-8")
 )
 
-// PendingApproval is what the approvals inbox shows.
+// PendingApproval is what the approvals inbox shows. BlastRadius is the
+// engine-computed level of the request (F3.9d, ADR-0078), absent when the
+// engine did not compute one; clients render it and never derive it.
 type PendingApproval struct {
-	RunID     string                   `json:"run_id"`
-	NodeID    string                   `json:"node_id"`
-	NodeRunID events.NodeRunID         `json:"node_run_id"`
-	Prompt    string                   `json:"prompt"`
-	Context   []events.ApprovalContext `json:"context"`
+	RunID       string                   `json:"run_id"`
+	NodeID      string                   `json:"node_id"`
+	NodeRunID   events.NodeRunID         `json:"node_run_id"`
+	Prompt      string                   `json:"prompt"`
+	Context     []events.ApprovalContext `json:"context"`
+	BlastRadius *events.BlastRadius      `json:"blast_radius,omitempty"`
 }
 
 // Recorded is the first decision for a node run. It is returned unchanged for
@@ -213,7 +216,7 @@ func (h *Hub) Pending() []PendingApproval {
 
 // Decide implements runtime.DecisionProvider.
 func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision, error) {
-	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...)}}
+	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...), BlastRadius: req.BlastRadius.Clone()}}
 	h.mu.Lock()
 	h.pending[req.NodeRunID] = p
 	old := h.registered

@@ -100,6 +100,10 @@ document or event contract.
   decision, while a different run gets 404. Cancellation must not discard a
   decision already accepted by the provider. The runtime emits the approval
   facts; the API must not invent state from the HTTP response.
+- `GET /approvals` returns each pending `PendingApproval` with the optional
+  `blast_radius` the engine computed (F3.9d, ADR-0078), copied from
+  `run.ApprovalRequest`. The API never computes or changes it and omits it
+  when the engine did not compute one (`approvals_blastradius_test.go`).
 - A graph-document grant is an opaque, bounded, process-local capability for
   a path Electron main registers after a native file choice or from its
   recent-graphs list. The sidecar checks paths, regular files and symlinks;
