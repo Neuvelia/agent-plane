@@ -21,6 +21,9 @@ import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
 // Recorded by cmd/agentplane/run_inspector_fixture_test.go: a fake Codex fails a real test script three times, with --record-diffs.
 import fixIssue from '../../test/fixtures/fix-issue-failed.json'
 import fixIssueYaml from '../../test/fixtures/fix-issue-failed.yaml?raw'
+// Recorded from `agentplane serve` with POST /runs/{id}/cancel (ADR-0079; see the YAML header).
+import cancelled from '../../test/fixtures/cancelled.json'
+import cancelYaml from '../../test/fixtures/cancelled.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
 import type { ApEvent, GraphSummary, PendingApproval, RunSummary } from '../types'
 
@@ -174,3 +177,15 @@ export function asRun(events: ApEvent[], runId: string): ApEvent[] {
 
 /** The same run while attempt 2 works on the feedback of attempt 1 (up to attempt 2's attempt_input). */
 export const fixIssueRunning = until(fixIssueFailed, (e) => e.type === 'attempt_input' && e.sequence > 10)
+
+// ADR-0079: a Shell step cancelled through the loopback cancel route, cut at three moments.
+export const cancelRecorded = cancelled as unknown as ApEvent[]
+const cancelAt = cancelRecorded.findIndex((e) => e.type === 'cancel_requested')
+/** Running, before anyone asked it to stop. */
+export const cancelRunning = cancelRecorded.slice(0, cancelAt)
+/** cancel_requested is recorded; run_finished has not arrived (what a refresh reads while it stops). */
+export const cancelStopping = cancelRecorded.slice(0, cancelAt + 1)
+/** What the engine appends once the request is on disk. */
+export const cancelAfter = cancelRecorded.slice(cancelAt)
+export const cancelGraph: GraphSummary = { nodes: [{ id: 'quick', type: 'shell' }, { id: 'long', type: 'shell' }], edges: [{ from: 'quick', to: 'long' }] }
+export { cancelYaml }

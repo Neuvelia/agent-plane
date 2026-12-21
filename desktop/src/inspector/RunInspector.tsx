@@ -4,6 +4,7 @@ import { useConnectionReport } from '../connection'
 import { useRunStream } from '../hooks'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n/context'
+import { RunCancel, type RunCancelLook } from '../RunCancel'
 import { InspectorBody } from './Body'
 import { Check, Cross, Spinner } from './glyphs'
 import { clock, runAdapter, runDuration, steps, verdict, type Verdict } from './model'
@@ -24,6 +25,8 @@ export interface RunInspectorProps {
   /** Opens Settings at Recording, from the Data tab of a run without recorded values (F2.7). */
   onOpenSettings?: () => void
 }
+
+const CANCEL_LOOK: RunCancelLook = { danger: 'btn danger hit', plain: 'btn hit' }
 
 function VerdictIcon({ tone }: { tone: Verdict['tone'] }) {
   return (
@@ -100,10 +103,7 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSe
       </nav>
       <span className="ri-sp" />
       {!notFound && !unsupported && (active ? (
-        <button type="button" className="btn danger hit" aria-disabled="true" title={t('ri.stopSoon')} data-testid="run-stop">
-          {t('ri.stop')}
-          <span className="v2-soon">{t('nav.soon')}</span>
-        </button>
+        <RunCancel runId={runId} run={run} look={CANCEL_LOOK} />
       ) : (
         <>
           <button type="button" className="btn hit" onClick={onOpenEditor} data-testid="run-open-editor">

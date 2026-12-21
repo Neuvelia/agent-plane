@@ -21,6 +21,18 @@ export interface BridgeRun {
   artifacts?: RunArtifact[]
   /** What readArtifact answers per artifact id; an unlisted id reads as unknown. */
   artifactReads?: Record<string, ArtifactRead>
+  /** How POST /runs/{id}/cancel answers (ADR-0079); default 202. */
+  cancel?: CancelStory
+}
+
+/** A cancel in a story: the engine's answer and the recorded events that follow it on the live stream. */
+export interface CancelStory {
+  /** Never answers: the "sending" state. */
+  hang?: boolean
+  status?: number
+  body?: unknown
+  /** cancel_requested onward, delivered to live subscribers after the answer. */
+  after?: ApEvent[]
 }
 
 /** What the graph document API answers in a story (ADR-0021). Responses are recorded from the real API. */
@@ -111,6 +123,18 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     queueMicrotask(() => listeners.get(runId)?.forEach((on) => events.forEach(on)))
   }
   const respond = <T,>(status: number, body: T): ApiResponse<T> => ({ status, body })
+  // The engine's answer to a cancel; the run's own events then say what happened (ADR-0079).
+  const cancelled = (runId: string): Promise<ApiResponse<unknown>> => {
+    const r = data.runs.find((x) => x.summary.run_id === runId)
+    const story = r?.cancel ?? {}
+    if (story.hang) return new Promise(() => undefined)
+    if (!r) return Promise.resolve(respond(404, { error: { code: 'not_found', message: 'run not found' } }))
+    const events = story.after ?? []
+    r.cancel = { ...story, after: [] }
+    r.events = [...r.events, ...events]
+    queueMicrotask(() => listeners.get(runId)?.forEach((on) => events.forEach(on)))
+    return Promise.resolve(respond(story.status ?? 202, story.body ?? { cancel: { run_id: runId, reason: 'user_cancel', already_requested: false } }))
+  }
   return {
     appVersion: '0.0.0-story',
     request: async <T,>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<ApiResponse<T>> => {
@@ -166,6 +190,8 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       }
       if (method === 'POST' && path === '/graphs/validate') return respond(200, data.validate ?? { status: 'valid', diagnostics: [] }) as ApiResponse<T>
       if (method === 'POST' && path === '/runs') return respond(202, { run_id: data.runs[0]?.summary.run_id ?? 'story' }) as ApiResponse<T>
+      const cancel = /^\/runs\/([^/]+)\/cancel$/.exec(path)
+      if (method === 'POST' && cancel) return cancelled(decodeURIComponent(cancel[1]!)) as Promise<ApiResponse<T>>
       if (method === 'POST' && path.startsWith('/runs/') && data.decisionFailure) return respond(data.decisionFailure.status, { error: { message: data.decisionFailure.message } }) as ApiResponse<T>
       const decision = /^\/runs\/([^/]+)\/decisions\/([^/]+)$/.exec(path)
       if (method === 'POST' && decision) {

@@ -162,6 +162,12 @@ outside the palette (G I only when no text field has focus). Spec:
   (the Go API still accepts them for non-renderer clients). Recently opened
   graphs, including those chosen on New run, are kept by main in the user data
   directory (`electron/recents.cjs`).
+- **Stop run (ADR-0079).** A running run offers "Stop run…" in the run inspector
+  and on its Inbox item. It asks once, then sends `POST /runs/{id}/cancel`,
+  which main forwards only without a body. A 202 shows "Stopping…"; the run
+  ends cancelled (`user_cancel`) only when its events say so, and a refresh
+  shows a stopping run from its `cancel_requested` event. Every other answer
+  is shown by its `error.code`.
 - **Recording run values is opt-in.** Settings has a "Record run values" switch,
   off by default (ADR-0023). Main keeps it in user data (`electron/recording.cjs`)
   and starts the sidecar with `--record-values` and `--redact-env NAME` for the
