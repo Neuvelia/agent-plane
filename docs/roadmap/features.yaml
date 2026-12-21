@@ -973,13 +973,10 @@ features:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079"]
     divergences:
-      - text: "Anulowanie z desktopu niewdrożone: silnik ma trasę POST /runs/{id}/cancel (ADR-0079 zadania 1 i 2: operacja runtime zapisuje cancel_requested{api, user_cancel} z fsync przed anulowaniem; odpowiedzi 202/409/404/422/500 jak w ADR-0079); oczekują wpis na liście dozwolonych tras Electron i akcja Cancel w rendererze (zadanie 3) oraz krok e2e F2.14-AC8 (zadanie 4)."
-        adr: ADR-0079
-        issue: 334
       - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8)."
         issue: 190
     tasks: [190, 278, 334, 335]
-    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) wdrożone; desktop i e2e oczekują."
+    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent)."
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -2892,7 +2889,7 @@ features:
           - "desktop/test/run-inspector-model.test.ts::F2.5g-AC3"
           - "cmd/agentplane/run_inspector_fixture_test.go"
       - id: F2.5g-AC4
-        text: "A running run shows the live attempt, the placeholder attempt and Stop as unavailable."
+        text: "A running run shows the live attempt, the placeholder attempt and Stop run… in its bar (met with Stop unavailable by F2.5g; since ADR-0079 the Stop action itself is F2.14-AC10)."
         status: met
         evidence:
           - "desktop/test/run-inspector.test.tsx::F2.5g-AC4"
@@ -3634,11 +3631,12 @@ features:
         note: "Engine half done for the set but unredacted refusal (ADR-0058, ADR-0060 decision 4.1). Electron half done: the sidecar environment drops catalogue names of unconfigured adapters, keeps and redacts set agent names, never removes extra names, and no marker value reaches the arguments, the bridge view or agents.json. When agentplane adapters --json fails, the sidecar starts with no adapter and main still removes every known provider-catalogue name (desktop/electron/knownProviderEnv.json, pinned to the engine table by a Go test), as with a table and no adapter configured; no cached table and no refusal to start (owner decision 2026-12-20, superseding option C of PR #340, which left an unredacted key readable by Shell nodes; spec Failure behavior, ADR-0062). New run renders the agent_environment_not_redacted refusal by its code with the names from the engine's message and the fix step. Stays open for the e2e marker scan."
       - id: F2.14-AC5
         text: "Cancelling a running Agent node from the UI ends its whole process tree within the bounded shutdown (F3.4, ADR-0059)."
-        status: open
+        status: met
         evidence:
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
+          - "desktop/e2e/demo.cjs::F2.14-AC5"
         issue: 190
-        note: "Połowa Go zrobiona: serwowany węzeł Agent z fałszywym CLI Claude Code ignorującym SIGTERM, anulowany przez POST /runs/{id}/cancel (ADR-0079), kończy się cancelled/user_cancel bez żadnego procesu (cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess). Otwarte: akcja Cancel w desktopie (ADR-0079 zadanie 3)."
+        note: "Go half: a served Agent node whose fake Claude Code CLI ignores SIGTERM, cancelled through POST /runs/{id}/cancel (ADR-0079), ends cancelled/user_cancel with no process left. UI half (ADR-0079 tasks 3 and 4; the desktop control itself is F2.14-AC10): the real-Electron e2e cancels a running Agent node (fake Claude Code CLI with a TERM-ignoring grandchild) from the run inspector: the run ends cancelled with user_cancel, the grandchild is gone and the store holds one cancel_requested{api} before process_terminated. In v1 the UI cancels the whole run that contains the node (ADR-0079 decision 6)."
       - id: F2.14-AC6
         text: "Run history, trace and evidence of a desktop-started Agent run survive an app restart (store-backed, F3.2); a run interrupted by the restart reads interrupted."
         status: open
@@ -3653,7 +3651,9 @@ features:
       - id: F2.14-AC8
         text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
         status: open
-        evidence: []
+        evidence:
+          - "desktop/e2e/demo.cjs::F2.14-AC8"
+        note: "Cancel step done (ADR-0079 task 4): the e2e chooses a fake Claude Code CLI in Settings, Agents through main's stubbed dialog and sees it available after the restart, registers a repository, starts an Agent graph through the New run summary, sees the node running, stops the run from the run inspector and sees it cancelled with user_cancel and its process tree gone. Open: observing Agent progress and node_evidence of a fake CLI run in the same e2e."
       - id: F2.14-AC9
         text: "POST /runs refuses a graph whose Agent workspace is not a repository registered in the sidecar (never registered, revoked, a subfolder of a root, or an empty set) with 422 workspace_not_registered, the sorted node ids, the remedy and no path, before a run exists; only a registered root passes; an unregistered linked worktree of a registered root is refused, whatever the isolation (F2.13 decision 2=A, ADR-0060 decision 4.2)."
         status: met
@@ -3674,6 +3674,14 @@ features:
           - "internal/api/start_refusal_test.go::TestBeginRunAndAbandonDecideOnce"
           - "desktop/test/new-run-summary.test.tsx::F2.14-AC9"
         note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set. Desktop half done: New run renders workspace_not_registered by its code with the sorted node ids from the body, the localized remedy and no path, and reads the repository list again."
+      - id: F2.14-AC10
+        text: "The desktop cancel control of ADR-0079 decision 6: Electron main allows exactly POST /runs/{id}/cancel (the decision route's id pattern) and forwards it only without a body; Stop run… on a running run in the run inspector and on a running Inbox item asks once (Keep running or Escape steps back, focus follows), sends one request on a double click, shows a 202 as pending and never as cancelled, renders each answer of the ADR-0079 table as a typed outcome by status and error.code (offering Stop again only after 500 cancel_not_recorded, another code or an unreachable engine), takes cancelled and its reason only from run_finished, and after a refresh shows a run with a run-scoped cancel_requested and no run_finished as stopping, with nothing to send."
+        status: met
+        evidence:
+          - "desktop/test/allowlist.test.ts::F2.14-AC10"
+          - "desktop/test/run-cancel.test.tsx::F2.14-AC10"
+          - "desktop/e2e/demo.cjs::F2.14-AC10"
+        issue: 334
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."
@@ -3681,9 +3689,9 @@ features:
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
       - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
-    decisions: ["ADR-0060", "ADR-0062"]
+    decisions: ["ADR-0060", "ADR-0062", "ADR-0079"]
     divergences: []
-    tasks: [283, 188, 333]
+    tasks: [283, 188, 333, 334]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210."
   - id: F2.15
     name: "Desktop runner self-check"

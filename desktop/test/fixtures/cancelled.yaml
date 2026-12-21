@@ -1,0 +1,31 @@
+# Fixture graph for Storybook/tests (ADR-0079): a Shell step that runs until it is
+# cancelled. Recorded from `agentplane serve --cancel-grace 300ms`: POST /runs with
+# this graph, POST /runs/{id}/cancel once `long` had started, then the run's
+# events.jsonl from the store as a JSON array (scratch recorder, not in the repo):
+#   cancelled.json: run_started .. node_started, cancel_requested{run, user_cancel, api},
+#   process_terminated, node_finished cancelled, run_finished cancelled/user_cancel.
+schema_version: 0
+id: cancel-demo
+inputs: {}
+nodes:
+  quick:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: ["ready"]
+    outputs:
+      stdout: {type: string}
+  long:
+    type: shell
+    config:
+      command: /bin/sleep
+      args: ["600"]
+      input_env: {ready: READY}
+    inputs:
+      ready: {type: string, required: true}
+    outputs:
+      stdout: {type: string}
+edges:
+  - {from: quick.outputs.stdout, to: long.inputs.ready}
+outputs:
+  waited: {from: long.outputs.stdout}

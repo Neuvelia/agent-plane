@@ -180,12 +180,14 @@ export function verdict(run: RunView, list: readonly Step[], lost: boolean): Ver
     case 'succeeded':
       return { tone: 'ok', title: { key: 'ri.verdict.succeeded', params: { count: list.length } } }
     case 'cancelled':
-      return { tone: 'mute', title: { key: 'ri.verdict.cancelled', params: {} } }
+      return { tone: 'mute', title: { key: 'ri.verdict.cancelled', params: {} }, why: run.finishReason ? { key: 'ri.verdict.reason', params: {} } : undefined, code: run.finishReason }
     case 'interrupted': {
       const at = list.find((s) => s.status === 'interrupted')
       return { tone: 'mute', title: at ? { key: 'ri.verdict.interruptedAt', params: { node: at.id } } : { key: 'ri.verdict.interrupted', params: {} }, why: { key: 'ri.verdict.interruptedWhy', params: {} } }
     }
     default:
+      // A recorded stop request (cancel_requested) is shown until run_finished arrives.
+      if (run.cancelRequested) return { tone: 'run', title: { key: 'ri.verdict.stopping', params: {} }, why: { key: 'ri.verdict.reason', params: {} }, code: run.cancelRequested.reason }
       return runningVerdict(list)
   }
 }
