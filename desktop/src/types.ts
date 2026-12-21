@@ -242,6 +242,30 @@ export type AgentChangeResult =
 
 export type EngineRestartResult = ({ ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }) & { settings: AgentSettings }
 
+/**
+ * Settings, Execution (F2.5i, ADR-0064 amendment of 2026-12-20): main's view of
+ * the default max concurrency. `saved` is execution.json's value; `cores` the
+ * logical-core bound (null: unknown); `used` what the running engine was started
+ * with (null: no flag, the serve default 2); `clamped` the saved value is above
+ * the bound and the engine uses the bound; `pending` a saved change waits for a restart.
+ */
+export interface ExecutionSettings {
+  saved: number | null
+  file: 'none' | 'ok' | 'invalid'
+  cores: number | null
+  used: number | null
+  clamped: boolean
+  pending: boolean
+}
+
+export type ExecutionSaveRefusal = 'invalid' | 'save_failed' | 'bound_unknown'
+
+/** What `setMaxConcurrency` answers. `reason` says why a saved change is pending. */
+export type ExecutionSaveResult =
+  | { ok: true; applied: 'restarted' | 'failed'; settings: ExecutionSettings }
+  | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown'; settings: ExecutionSettings }
+  | { ok: false; code: ExecutionSaveRefusal }
+
 declare global {
   interface Window {
     agentplane: {
@@ -268,6 +292,8 @@ declare global {
       setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
       setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
       restartEngine: () => Promise<EngineRestartResult>
+      executionSettings: () => Promise<ExecutionSettings>
+      setMaxConcurrency: (value: number) => Promise<ExecutionSaveResult>
     }
   }
 }
