@@ -1,5 +1,5 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
-import type { AgentChangeResult, AgentSettings, ApEvent, ApiResponse, ArtifactRead, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunArtifact, RunSummary } from '../types'
+import type { AgentChangeResult, AgentSettings, ApEvent, ApiResponse, ArtifactRead, ExecutionSaveResult, ExecutionSettings, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunArtifact, RunSummary } from '../types'
 
 // In-memory stand-in for the Electron preload bridge (window.agentplane).
 // It replays recorded fixtures: no sidecar, no network, no filesystem.
@@ -88,9 +88,15 @@ export interface BridgeData {
   repositories?: { items?: RepositoryEntry[]; notice?: 'reset'; add?: RepositoryAddResult; recheck?: RepositoryEntry[] }
   /** F2.14 Settings, Agents: main's view and what every change answers (default: the dialog is cancelled). Restart answers ok with the view. */
   agents?: { settings?: AgentSettings; change?: AgentChangeResult }
+  /**
+   * F2.5i Settings, Execution: main's view, what a save answers (default: restarted with the value
+   * applied) and whether reading the view fails. Restart engine answers ok and clears `pending`.
+   */
+  execution?: { settings?: ExecutionSettings; save?: ExecutionSaveResult; loadFails?: boolean }
 }
 
 const noAgents: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [] }
+const noExecution: ExecutionSettings = { saved: null, file: 'none', cores: 4, used: null, clamped: false, pending: false }
 
 // The bodies `agentplane serve` answers for a refused Agent start (cmd/agentplane/agentchecks.go, workspacecheck.go).
 const AGENT_REFUSALS = {
@@ -108,6 +114,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     runs: input.runs.map((r) => ({ ...r, events: [...r.events] })),
     approvals: input.approvals && [...input.approvals],
     recording: input.recording && structuredClone(input.recording),
+    execution: input.execution && structuredClone(input.execution),
   }
   let approvalReads = 0
   const repos: { items: RepositoryEntry[]; notice: 'reset' | null } = { items: structuredClone(input.repositories?.items ?? []), notice: input.repositories?.notice ?? null }
@@ -255,7 +262,22 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     clearAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentModel: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentExtraNames: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
-    restartEngine: async () => ({ ok: true, settings: structuredClone({ ...(data.agents?.settings ?? noAgents), pending: false }) }),
+    restartEngine: async () => {
+      if (data.execution?.settings) data.execution.settings = { ...data.execution.settings, used: data.execution.settings.saved, pending: false }
+      return { ok: true, settings: structuredClone({ ...(data.agents?.settings ?? noAgents), pending: false }) }
+    },
+    // Settings, Execution (F2.5i): a number only; the story's answer, else the value applied at once.
+    executionSettings: async () => {
+      if (data.execution?.loadFails) throw new Error('the execution settings could not be read')
+      return structuredClone(data.execution?.settings ?? noExecution)
+    },
+    setMaxConcurrency: async (value) => {
+      const answer = data.execution?.save
+      if (answer) return structuredClone(answer)
+      const settings: ExecutionSettings = { ...(data.execution?.settings ?? noExecution), saved: value, file: 'ok', used: value, clamped: false, pending: false }
+      data.execution = { ...data.execution, settings }
+      return { ok: true, applied: 'restarted', settings: structuredClone(settings) }
+    },
     setRecordingSettings: async (s) => {
       if (data.recordingSaveThrows) throw new Error('the main process did not answer')
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }

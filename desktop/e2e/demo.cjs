@@ -1617,6 +1617,46 @@ async function repositoryList(app, page, graphDir) {
     const afterRefusals = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
     assert.equal(afterRefusals.length, listed.length, 'a refused path starts no run')
 
+    // roadmap: F2.5i-AC6
+    // F2.5i: with no run active, Settings saves the default max concurrency 1; main writes execution.json
+    // and restarts the engine with --max-concurrency 1, so New run starts at 1 with both buttons at their
+    // bound and the run records run_started.max_concurrency 1.
+    const executionFile = path.join(work, 'user', 'execution.json')
+    assert.equal(fs.existsSync(executionFile), false, 'nothing is saved before the field is used')
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-execution"]')
+    await page.waitForSelector('[data-testid="settings-concurrency-down"]:not([disabled])')
+    assert.equal(await page.textContent('[data-testid="settings-concurrency-value"]'), '2', 'no saved value: the serve default')
+    await page.click('[data-testid="settings-concurrency-down"]')
+    await page.waitForSelector('[data-testid="concurrency-restarted"]', { timeout: 20000 })
+    assert.equal(await page.textContent('[data-testid="concurrency-restarted"]'), 'Applied: the engine restarted.')
+    assert.equal(await page.textContent('[data-testid="settings-concurrency-value"]'), '1')
+    assert.deepEqual(JSON.parse(fs.readFileSync(executionFile, 'utf8')), { version: 1, maxConcurrency: 1 })
+    if (!win) assert.equal(fs.statSync(executionFile).mode & 0o777, 0o600)
+    await stubOpenDialog(app, chosen)
+    await page.click('[data-testid="nav-new"]')
+    await page.click('[data-testid="choose"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+    await page.waitForFunction(() => document.querySelector('[data-testid="nr-conc-value"]')?.textContent === '1')
+    assert.equal(await page.isDisabled('[data-testid="nr-conc-down"]'), true, 'minus is at 1')
+    assert.equal(await page.isDisabled('[data-testid="nr-conc-up"]'), true, 'plus is at the configured limit')
+    await page.click('[data-testid="run"]')
+    await waitRunStatus(page, 'succeeded', 20000)
+    await page.click('[data-testid="ri-overview"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="run-concurrency"]')?.textContent === '1')
+    // Restore the serve default (2) for the steps below; there is no reset action, so 2 is saved
+    // (spec non-goal: "saving 2 has the same effect"). A one-core runner cannot go above 1 and keeps it.
+    const { cores } = await page.evaluate(() => window.agentplane.executionSettings())
+    if (cores >= 2) {
+      await page.click('[data-testid="nav-settings"]')
+      await page.click('[data-testid="settings-nav-execution"]')
+      await page.click('[data-testid="settings-concurrency-up"]:not([disabled])')
+      // Settings may still show the first save's notice: wait until this save is answered (not busy).
+      await page.waitForFunction(() => document.querySelector('[data-testid="settings-concurrency-value"]')?.textContent === '2' && !!document.querySelector('[data-testid="concurrency-restarted"]') && document.querySelector('[data-testid="settings-concurrency-down"]')?.disabled === false, null, { timeout: 20000 })
+      assert.deepEqual(JSON.parse(fs.readFileSync(executionFile, 'utf8')), { version: 1, maxConcurrency: 2 })
+      assert.deepEqual(await page.evaluate(() => window.agentplane.executionSettings()), { saved: 2, file: 'ok', cores, used: 2, clamped: false, pending: false })
+    }
+
     // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step), F2.14-AC10
     // ADR-0079: an Agent run cancelled from the run inspector. The fake Claude Code CLI answers the
     // capability probes, then ignores SIGTERM and starts a grandchild that ignores it too, so the
