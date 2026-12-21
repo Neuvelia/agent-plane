@@ -1,5 +1,6 @@
 import { attemptInput, checkView, decode, num, str } from './eventPayloads'
 import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
+import { readBlastRadius, type BlastRadiusView } from './blastRadius'
 import type { ApEvent } from './types'
 
 // All run state shown by the UI is a pure function of the event stream. No
@@ -140,6 +141,8 @@ export interface AttemptDiffView {
 export interface ApprovalView {
   prompt: string
   context: { name: string; value: string; truncated?: boolean }[]
+  /** The level the engine recorded on approval_requested (F3.9d, schema 20); undefined: not computed. Never derived here. */
+  blastRadius?: BlastRadiusView
   decision?: string
   comment?: string
 }
@@ -442,6 +445,7 @@ function apply(state: RunView, event: ApEvent): RunView {
         n.approval = {
           prompt: str(p.prompt),
           context: (Array.isArray(p.context) ? p.context : []) as ApprovalView['context'],
+          blastRadius: readBlastRadius(p.blast_radius),
         }
       }
       break

@@ -187,6 +187,11 @@ table.runs{width:100%;border-collapse:collapse}
 .approval p{margin:0}
 .approval-context{border-top:1px solid var(--hairline);padding-top:var(--space-8)}
 .approval-context ul{margin:4px 0 0;padding-left:18px;word-break:break-all}
+.blast{display:flex;flex-direction:column;gap:var(--space-6);min-width:0}
+.approval .blast .row{justify-content:flex-start}
+.blast-reasons{margin:0;padding-left:18px;overflow-wrap:anywhere}
+.blast-reasons li{margin:2px 0}
+.blast-reasons li>span+span{margin-left:var(--space-6)}
 .diff-file summary{cursor:pointer;word-break:break-all}
 .diff-file>.log.diff{max-height:240px;margin:var(--space-4) 0 0}
 .diff-add{display:block;background:var(--ok-soft)}
@@ -575,6 +580,7 @@ main:has(>.inbox){padding:0}
 .inbox-lede{margin:0;max-width:60ch;color:var(--muted);font-size:var(--type-lede-size);line-height:var(--type-lede-line);overflow-wrap:anywhere;white-space:pre-wrap}
 .inbox-sec{display:flex;flex-direction:column}
 .inbox-sec h3{padding-bottom:var(--space-8)}
+.inbox-sec .blast{padding-bottom:var(--space-10);border-bottom:1px solid var(--hairline)}
 .inbox-lines{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--hairline)}
 .inbox-line{display:flex;align-items:center;gap:var(--space-12);min-height:36px;padding:var(--space-4) 0;border-top:1px solid var(--hairline);font-size:var(--type-small-size)}
 .inbox-line-glyph{width:12px;flex:none;display:flex}

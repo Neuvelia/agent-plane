@@ -6,6 +6,7 @@ import { usePoll } from './hooks'
 import { formatDateTime } from './i18n'
 import { useI18n } from './i18n/context'
 import { ApprovalBox } from './approvalBox'
+import { readBlastRadius } from './blastRadius'
 import { formatDuration } from './insight'
 import { filterRuns, groupRuns, NO_REPO, repoLabels, repoOf, runDurationMs, shortVersion, sortedUnique, sourceLabel, type RunFilter, type RunGroupBy } from './runsFilter'
 import { RunPill } from './status'
@@ -175,7 +176,7 @@ export function Approvals({ onOpen }: { onOpen: (runId: string) => void }) {
           action={<Button size="sm" onClick={() => onOpen(current.run_id)}>{t('approval.openRun')}</Button>}
           testId="approval-card"
         >
-          <ApprovalBox runId={current.run_id} nodeRunId={current.node_run_id} prompt={current.prompt} context={current.context} />
+          <ApprovalBox runId={current.run_id} nodeRunId={current.node_run_id} prompt={current.prompt} context={current.context} blastRadius={readBlastRadius(current.blast_radius)} />
         </Card>
       </div>
     </section>

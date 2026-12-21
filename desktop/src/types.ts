@@ -71,6 +71,8 @@ export interface PendingApproval {
   node_run_id: string
   prompt: string
   context: { name: string; value: string; truncated?: boolean }[]
+  /** The engine's recorded level and reasons (F3.9d, ADR-0078); absent when not computed. Read with readBlastRadius, never trusted as typed. */
+  blast_radius?: unknown
 }
 
 /** `node_info[id].workspace_state` of a granted validate (ADR-0073): counted, or unknown (never 0). No path or Git text. */
