@@ -8,11 +8,10 @@ import (
 	"unicode/utf8"
 )
 
-// SchemaResume is the first event schema (21, ADR-0070, F3.3 T2) with three
-// additions made for resuming an interrupted run: the run_resumed event, the
-// optional node_finished.value_ref, and the terminal reason
-// uncertain_side_effect. A reader of schema 20 or older rejects a newer log as
-// an unsupported schema (ADR-0027 decision 3).
+// SchemaResume is the first event schema (21, ADR-0070, F3.3 T2) with two
+// additions made for resuming an interrupted run: the run_resumed event and the
+// optional node_finished.value_ref. A reader of schema 20 or older rejects a
+// newer log as an unsupported schema (ADR-0027 decision 3).
 const SchemaResume = 21
 
 // RunResumed is appended first by a new process that continues an interrupted
@@ -20,20 +19,8 @@ const SchemaResume = 21
 // it before the resume entry point exists (F3.3 T4b).
 const RunResumed Type = "run_resumed"
 
-// ReasonUncertainSideEffect is the terminal reason of a node (and of the run it
-// ends) that was started, never reached a terminal event and is not replayed on
-// resume (F3.3 FR3). It is valid only on a failed node_finished or run_finished
-// with failure_kind needs_intervention (an uncertain node entered running, so
-// never on node_terminated) and is deliberately not part of ValidReason, the
-// cancel-cause vocabulary.
-const ReasonUncertainSideEffect = "uncertain_side_effect"
-
 // MaxRuntimeVersion bounds run_resumed.runtime_version in bytes.
 const MaxRuntimeVersion = MaxRunContextText
-
-// failureNeedsIntervention is the failure_kind a node or run gets when it
-// needs an operator (run.FailureNeedsIntervention; events cannot import run).
-const failureNeedsIntervention = "needs_intervention"
 
 var valueRefPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -42,7 +29,9 @@ var valueRefPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // never a value or a path. Every list is present (empty when no node is in
 // it) and holds each node ID at most once. Kept, Pending, Uncertain and Waiting
 // are disjoint (a node has one class); Retried is a subset of Uncertain (an
-// uncertain node runs again only with --retry).
+// uncertain node runs again only with --retry). The two may differ: a resume
+// that only finishes the run, such as after an expired run deadline, starts no
+// node and needs no --retry (F3.3 FR2).
 type RunResumedPayload struct {
 	RuntimeVersion string   `json:"runtime_version"`
 	Kept           []string `json:"kept"`
@@ -162,18 +151,6 @@ func validateValueRef(e Event, p NodeFinishedPayload) error {
 		if !validPortIdentifier(port) || !valueRefPattern.MatchString(hash) {
 			return errors.New("invalid value_ref entry")
 		}
-	}
-	return nil
-}
-
-// validateUncertainReason checks the schema-21 terminal reason: it needs the
-// schema and a needs_intervention failure on a failed node or run.
-func validateUncertainReason(e Event, status, failureKind string) error {
-	if e.SchemaVersion != 0 && e.SchemaVersion < SchemaResume {
-		return fmt.Errorf("terminal reason %s requires schema %d", ReasonUncertainSideEffect, SchemaResume)
-	}
-	if status != "failed" || failureKind != failureNeedsIntervention {
-		return errors.New("uncertain_side_effect is only valid on a failed needs_intervention terminal")
 	}
 	return nil
 }

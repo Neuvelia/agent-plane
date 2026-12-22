@@ -242,9 +242,6 @@ func (e Event) Validate() error {
 		}
 	case NodeTerminatedPayload:
 		payloadType = NodeTerminated
-		if p.Reason == ReasonUncertainSideEffect {
-			return errors.New("uncertain_side_effect requires node_finished")
-		}
 		if err := validateTerminalReason(e, p.Status, p.FailureKind, p.Reason); err != nil {
 			return err
 		}

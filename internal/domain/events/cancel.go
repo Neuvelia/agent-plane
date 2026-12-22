@@ -87,9 +87,6 @@ func validateTerminalReason(e Event, status, failureKind, reason string) error {
 	if reason == "" {
 		return nil
 	}
-	if reason == ReasonUncertainSideEffect {
-		return validateUncertainReason(e, status, failureKind)
-	}
 	if err := requireCancelSchema(e, "terminal reason"); err != nil {
 		return err
 	}

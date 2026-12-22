@@ -23,7 +23,7 @@ the CLI, local run store, loopback API and desktop client.
 | Artifact metadata fact `artifact_recorded` (schema 18, ADR-0074), closed type vocabulary | `artifact.go` |
 | `run_started.max_concurrency` (schema 19, ADR-0064) | `concurrency.go` |
 | `approval_requested.blast_radius` (schema 20, ADR-0078), closed level and code vocabularies, bounds | `blastradius.go` |
-| `run_resumed`, `node_finished.value_ref`, terminal reason `uncertain_side_effect` (schema 21, ADR-0070) | `resume.go` |
+| `run_resumed`, `node_finished.value_ref` (schema 21, ADR-0070) | `resume.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts

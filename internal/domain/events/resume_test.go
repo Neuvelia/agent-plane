@@ -8,11 +8,12 @@ import (
 	"time"
 )
 
-// F3.3 T2, ADR-0070: schema 21 adds run_resumed, node_finished.value_ref and
-// the terminal reason uncertain_side_effect.
+// F3.3 T2, ADR-0070: schema 21 adds run_resumed and node_finished.value_ref.
 
 var testValueHash = strings.Repeat("ab", 32)
 
+// resumedPayload has an uncertain node that is not retried: valid, because a
+// resume that only finishes the run needs no --retry (F3.3 FR2).
 func resumedPayload() RunResumedPayload {
 	return RunResumedPayload{
 		RuntimeVersion: "v1.2.3", Kept: []string{"a"}, Pending: []string{"c"},
@@ -181,54 +182,6 @@ func TestValueRefRejectsValuesOutsideTheContract(t *testing.T) {
 				t.Fatal("an invalid value_ref was written")
 			}
 		})
-	}
-}
-
-func TestUncertainSideEffectReason(t *testing.T) {
-	uncertain := NodeFinishedPayload{Status: "failed", FailureKind: "needs_intervention", Reason: ReasonUncertainSideEffect}
-	data, err := json.Marshal(finishedEvent(SchemaResume, uncertain))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var back Event
-	if err := json.Unmarshal(data, &back); err != nil || back.Payload.(NodeFinishedPayload).Reason != ReasonUncertainSideEffect {
-		t.Fatalf("round trip: %v %+v", err, back.Payload)
-	}
-	run := Event{SchemaVersion: SchemaResume, Type: RunFinished, Timestamp: time.Unix(1, 0).UTC(), Sequence: 9, RunID: "run", GraphID: "g", GraphVersion: "sha256-v0:x",
-		Payload: RunFinishedPayload{Status: "failed", FailureKind: "needs_intervention", Reason: ReasonUncertainSideEffect}}
-	if _, err := json.Marshal(run); err != nil {
-		t.Fatalf("run_finished with uncertain_side_effect: %v", err)
-	}
-	if _, err := json.Marshal(finishedEvent(SchemaResume-1, uncertain)); err == nil {
-		t.Fatal("uncertain_side_effect was written under schema 20")
-	}
-	terminated := Event{SchemaVersion: SchemaResume, Type: NodeTerminated, Timestamp: time.Unix(1, 0).UTC(), Sequence: 3, RunID: "run", GraphID: "g", GraphVersion: "sha256-v0:x", NodeID: "a", NodeRunID: "nr",
-		Payload: NodeTerminatedPayload{Status: "failed", FailureKind: "needs_intervention", Reason: ReasonUncertainSideEffect}}
-	if _, err := json.Marshal(terminated); err == nil {
-		t.Fatal("uncertain_side_effect was accepted on node_terminated")
-	}
-	older := strings.Replace(string(data), `"event_schema_version":21`, `"event_schema_version":20`, 1)
-	if json.Unmarshal([]byte(older), &back) == nil {
-		t.Fatal("uncertain_side_effect decoded under schema 20")
-	}
-	for name, p := range map[string]NodeFinishedPayload{
-		"other failure": {Status: "failed", FailureKind: "execution_error", Reason: ReasonUncertainSideEffect},
-		"cancelled":     {Status: "cancelled", Reason: ReasonUncertainSideEffect},
-		"succeeded":     {Status: "succeeded", Reason: ReasonUncertainSideEffect},
-	} {
-		if _, err := json.Marshal(finishedEvent(SchemaResume, p)); err == nil {
-			t.Fatalf("%s: uncertain_side_effect was accepted", name)
-		}
-	}
-}
-
-func TestUncertainSideEffectIsNotACancelCause(t *testing.T) {
-	if ValidReason(ReasonUncertainSideEffect) {
-		t.Fatal("uncertain_side_effect must stay out of the cancel-cause vocabulary")
-	}
-	cancel := cancelEvent(SchemaResume, CancelRequested, false, CancelRequestedPayload{Scope: CancelScopeRun, Reason: ReasonUncertainSideEffect, Source: CancelSourceSignal})
-	if _, err := json.Marshal(cancel); err == nil {
-		t.Fatal("cancel_requested accepted uncertain_side_effect")
 	}
 }
 

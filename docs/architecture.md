@@ -390,12 +390,12 @@ instead of failing on an unknown field.
   version and the kept / pending / uncertain / retried / waiting node IDs;
   the classes kept, pending, uncertain and waiting are disjoint and retried
   is a subset of uncertain),
-  the optional `node_finished.value_ref` (output port to the SHA-256 of its
-  private value file, never a value) and the terminal reason
-  `uncertain_side_effect`. Readers reject them below 21. Nothing emits them
-  yet: the resume entry point is a later F3.3 task, and the use of
-  `uncertain_side_effect` (vocabulary from ADR-0070 decisions 3 and 6) is
-  pending F3.3-Q8.
+  and the optional `node_finished.value_ref` (output port to the SHA-256 of its
+  private value file, never a value). Readers reject them below 21. Nothing
+  emits them yet: the resume entry point is a later F3.3 task. An uncertain node
+  without `--retry` adds no fact: resume refuses with
+  `E_RESUME_UNCERTAIN_NODES` before any append and the run stays `interrupted`
+  (ADR-0070, amendment 2026-12-22).
 
 ## Selected values (schema 16)
 
