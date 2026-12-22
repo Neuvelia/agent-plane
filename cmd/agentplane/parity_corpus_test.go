@@ -62,6 +62,8 @@ var corpus = map[string]string{
 	"E_LOOP_INVALID":                  corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n    loop:\n      max_attempts: 2\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\nedges: []\noutputs: {}\n",
 	"E_LOOP_TIERS_BUDGET":             tiersCorpus("[{adapter: codex, attempts: 1}, {adapter: claude, attempts: 1}]"),
 	"E_LOOP_TIERS_ADAPTER":            tiersCorpus("[{adapter: codex, attempts: 2}, {adapter: model, attempts: 1}]"),
+	"E_BASELINE_NEEDS_CANDIDATE":      baselineCorpus("{require: red}", "{type: string, required: true}"),
+	"E_BASELINE_GOLDEN_UNSUPPORTED":   baselineCorpus("{require: red, golden_patch: /p.diff}", "{type: string}"),
 	"E_NODE_CONFIG_INVALID":           corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: \"\"}\nedges: []\noutputs: {}\n",
 	"E_TIMEOUT_INVALID":               corpusHead + "inputs: {}\nlimits: {run_timeout_seconds: 0}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
 	"E_BINDING_SELECT_SCHEMA_VERSION": corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: json}\n") + nodeShell("b", "    inputs:\n      i: {type: number}\n") + "edges:\n  - {from: a.outputs.o, to: b.inputs.i, select: /n}\noutputs: {}\n",
@@ -237,6 +239,16 @@ func TestNoStaticCodeIsMissingFromTheCorpus(t *testing.T) {
 // policyNodeCorpus is a graph whose one Shell node declares config.policy.
 func policyNodeCorpus(policy string) string {
 	return corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, policy: " + policy + "}\nedges: []\noutputs: {}\n"
+}
+
+// baselineCorpus is a Shell loop with the given baseline whose Gate has a
+// required own input and the given candidate input.
+func baselineCorpus(baseline, candidate string) string {
+	return corpusHead + "inputs:\n  task: {type: string, required: true}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n" +
+		"    inputs: {task: {type: string, required: true}}\n    outputs: {stdout: {type: string, required: true}}\n    loop:\n      baseline: " + baseline + "\n" +
+		"      gate:\n        inputs: {task: {type: string, required: true}, candidate: " + candidate + "}\n        config: {check_id: tests, kind: test_command, cwd: " + filepath.Clean(testenv.AbsPath("/w")) + ", command: /usr/bin/true, side_effects: none, input: task}\n" +
+		"      bindings: [{from: node.inputs.task, to: gate.inputs.task}, {from: candidate.outputs.stdout, to: gate.inputs.candidate}]\n" +
+		"graph_input_bindings:\n  - {from: inputs.task, to: a.inputs.task}\nedges: []\noutputs: {}\n"
 }
 
 // tiersCorpus is a graph whose one Agent loop has a budget of 3 and the given tiers.
