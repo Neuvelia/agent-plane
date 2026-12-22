@@ -855,7 +855,9 @@ features:
         adr: ADR-0041
       - text: "Tylko Linux i macOS; Windows proponowany w ADR-0082."
         issue: 324
-    tasks: [189, 324]
+      - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); Agent, który w trakcie próby podmieni ten katalog na symlink, nadal może przekierować test_command."
+        adr: ADR-0024
+    tasks: [189, 324, 404]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap

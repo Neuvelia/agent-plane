@@ -1,9 +1,9 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
-	"strings"
 
 	"agentplane/internal/domain/graph"
 )
@@ -12,71 +12,89 @@ import (
 // directory of the source repository.
 func isolatedGateKeys() []string { return []string{"workspace", "cwd"} }
 
-// isolatedNode is the node a worker executes: the same definition with the
-// Agent pointed at the worktree and each Gate directory moved to the same
-// place inside the worktree, so a cwd of <root>/service runs in
-// <path>/service. preflightIsolation has checked that every such directory is
-// inside root. The graph and its semantic version are never modified.
-func isolatedNode(n graph.NodeDefinition, root, path string) graph.NodeDefinition {
+// nodePlacement holds the repository-relative directories preflight resolved
+// for one isolated node: the one its producer works in, under the config key
+// that names it, and those its embedded Gate names.
+type nodePlacement struct {
+	key      string
+	producer string
+	gate     map[string]string
+}
+
+// apply returns the node a worker executes: the same definition with every
+// directory moved to the same place inside the worktree at path, so a Gate cwd
+// of <root>/service runs in <path>/service. The graph and its semantic version
+// are never modified, and command and args are never rewritten.
+func (p nodePlacement) apply(n graph.NodeDefinition, path string) graph.NodeDefinition {
 	n.Config = cloneConfig(n.Config)
-	n.Config["workspace"] = path
-	if n.Loop != nil {
-		loop := *n.Loop
-		loop.Gate.Config = cloneConfig(loop.Gate.Config)
-		for _, key := range isolatedGateKeys() {
-			if dir, ok := loop.Gate.Config[key].(string); ok {
-				if rel, inside := relativeToRoot(root, dir); inside {
-					loop.Gate.Config[key] = filepath.Join(path, rel)
-				}
-			}
-		}
-		n.Loop = &loop
+	n.Config[p.key] = filepath.Join(path, p.producer)
+	loop := *n.Loop
+	loop.Gate.Config = cloneConfig(loop.Gate.Config)
+	for key, relative := range p.gate {
+		loop.Gate.Config[key] = filepath.Join(path, relative)
 	}
+	n.Loop = &loop
 	return n
 }
 
-// relativeToRoot returns dir relative to root when dir is root or below it.
-// root is symlink-resolved (gitstate.CanonicalWorkspace), so an authored dir
-// that reaches the repository through a symlink (/tmp -> /private/tmp on
-// macOS) is compared resolved when its lexical form falls outside root.
-func relativeToRoot(root, dir string) (string, bool) {
-	if rel, inside := lexicallyBelow(root, dir); inside {
-		return rel, true
-	}
-	resolved, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return "", false
-	}
-	return lexicallyBelow(root, resolved)
-}
-
-func lexicallyBelow(root, dir string) (string, bool) {
-	rel, err := filepath.Rel(root, dir)
-	if err != nil || !filepath.IsAbs(dir) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", false
-	}
-	return rel, true
-}
-
-// checkIsolatedGateDirs rejects an embedded Gate directory outside the source
-// repository: inside a worktree it would check the source checkout, not the
-// isolated candidate.
-func checkIsolatedGateDirs(d *graph.Definition, ids []string, root string) error {
+// placeNodes resolves the directories of every isolated node.
+func placeNodes(ctx context.Context, d *graph.Definition, ids []string, plan isolationPlan) (map[string]nodePlacement, error) {
+	placements := make(map[string]nodePlacement, len(ids))
 	for _, id := range ids {
-		if d.Nodes[id].Type == nodeTypeShell {
-			continue // placeShells applies the stricter Shell rule
+		placement, err := placeProducer(ctx, d.Nodes[id], plan)
+		if err == nil {
+			placement.gate, err = placeGate(ctx, d.Nodes[id].Loop.Gate, plan)
 		}
-		for _, key := range isolatedGateKeys() {
-			dir, ok := d.Nodes[id].Loop.Gate.Config[key].(string)
-			if !ok {
-				continue
-			}
-			if _, inside := relativeToRoot(root, dir); !inside {
-				return isolationFailure(d, id, fmt.Sprintf("node %q: loop.gate.config.%s must be inside the source repository %s when isolation is worktree", id, key, root))
-			}
+		if err != nil {
+			return nil, isolationFailure(d, id, fmt.Sprintf("node %q: %v", id, err))
 		}
+		placements[id] = placement
 	}
-	return nil
+	return placements, nil
+}
+
+// placeProducer places an Agent at the worktree root, because its workspace is
+// the root of the source repository, and a Shell in its cwd.
+func placeProducer(ctx context.Context, n graph.NodeDefinition, plan isolationPlan) (nodePlacement, error) {
+	if n.Type != nodeTypeShell {
+		return nodePlacement{key: "workspace", producer: "."}, nil
+	}
+	cwd, _ := n.Config["cwd"].(string)
+	relative, err := plan.directory(ctx, "config.cwd", cwd)
+	return nodePlacement{key: "cwd", producer: relative}, err
+}
+
+// placeGate resolves the directories an embedded Gate names. A directory
+// reached through a tracked symlink to the source checkout would otherwise
+// check the source instead of the isolated candidate (#404).
+func placeGate(ctx context.Context, gate graph.LoopGateDefinition, plan isolationPlan) (map[string]string, error) {
+	placed := map[string]string{}
+	for _, key := range isolatedGateKeys() {
+		dir, ok := gate.Config[key].(string)
+		if !ok {
+			continue
+		}
+		relative, err := plan.directory(ctx, "loop.gate.config."+key, dir)
+		if err != nil {
+			return nil, err
+		}
+		placed[key] = relative
+	}
+	return placed, nil
+}
+
+// directory maps dir, the value of the named config key, to its path relative
+// to the source root.
+func (p isolationPlan) directory(ctx context.Context, key, dir string) (string, error) {
+	directories, ok := p.manager.(WorkspaceDirectories)
+	if !ok {
+		return "", fmt.Errorf("%s cannot be mapped into an isolated worktree: the configured workspace manager cannot map directories", key)
+	}
+	relative, err := directories.Directory(ctx, p.source, dir)
+	if err != nil {
+		return "", fmt.Errorf("%s cannot be mapped into an isolated worktree: %w", key, err)
+	}
+	return relative, nil
 }
 
 func cloneConfig(config graph.NodeConfig) graph.NodeConfig {

@@ -1195,9 +1195,18 @@ observes the source checkout before `run_started` and again before
 `run_finished` and emits `source_workspace_changed` (sorted, bounded paths, or
 `indeterminate: true` if the inspection could not complete); it is a diagnostic
 and never fails the run. Agent task text must not ask the agent to stage or
-commit, because the worktree index lives outside the sandbox's writable root. A
-command Gate's `cwd` and a changed-files Gate's `workspace` are both pointed at
-the node's worktree. Linux and macOS only.
+commit, because the worktree index lives outside the sandbox's writable root. Linux and macOS only.
+
+The embedded Gate's `cwd` (`command`, `test_command`) or `workspace`
+(`changed_files_scope`) is moved to the same directory of the node's worktree
+(#404, ADR-0024 amendment of 2026-12-22). Symlinks are resolved in the source
+first, so a tracked symlink to an absolute path of the source checkout leads to
+the worktree's own copy. Preflight fails, naming the node and the key, when the
+directory is outside the repository, does not exist in the source checkout, or is
+not a directory of the base commit; an untracked or ignored directory, or one the
+Agent is expected to create, therefore cannot be a Gate directory. The directory
+is resolved once, before the run: an Agent that replaces it with a symlink during
+its attempt can still redirect a `test_command`.
 
 A Shell has no `workspace`, so its `cwd` decides (F3.1c, ADR-0041). An absolute
 `cwd` selects the Git worktree that contains it; a relative or absent `cwd`

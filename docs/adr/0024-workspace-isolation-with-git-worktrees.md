@@ -1,6 +1,6 @@
 # ADR-0024 - Workspace isolation with Git worktrees and deterministic integration
 
-**Status:** accepted (2026-11-16; Codex spike passed, see "Validation")
+**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404)
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -330,3 +330,27 @@ Outcome: the linked-worktree mechanism is kept; Alternative A stays a documented
 fallback only. Residual risks not covered by the spike: other Codex versions and
 platforms (Linux was not run), very large repositories, and LFS (rejected in
 preflight).
+
+## Amendment (accepted, 2026-12-22): directories of the embedded Gate
+
+**Decided by:** the owner, #404 D1 = A.
+
+**Why.** Decision 1 gives the embedded Gate the worktree, but a Gate `cwd` or `workspace` was mapped by comparing path
+text. A tracked symlink whose target is an absolute path of the source checkout is textually inside the repository and
+is checked out unchanged, so the Gate judged the source instead of the candidate.
+
+**Change.** The directories an isolated Agent's Gate names follow the rule ADR-0041 set for Shell nodes: resolve symlinks
+in the source, require a directory of the base commit, use the same path in the worktree, otherwise fail preflight
+naming the node and the key. The Agent's own `workspace` is unchanged: it must be the repository root.
+
+**Consequences.**
+
+- Refused now, accepted by preflight before: a Gate directory that is untracked, ignored, empty or missing in the source
+  (including one the Agent was expected to create), a file, `.git`, a dangling symlink, and a symlink inside the
+  repository that leads out of it.
+- A Gate directory behind a symlink is fixed when the run starts. An Agent that retargets a relative symlink in its
+  worktree no longer moves the Gate.
+- Not covered: an Agent that replaces the directory itself with a symlink during its attempt. Preflight cannot see it,
+  and a `test_command` follows it. The same holds for Shell nodes (ADR-0041); a check at Gate time needs its own
+  decision.
+- No graph schema, semantic hash, event or CLI envelope change.
