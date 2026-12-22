@@ -244,7 +244,12 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      # electron-builder skips signing in pull-request builds. The identity is
+      # ad-hoc ('-', no certificate and no secret), so sign as `make
+      # desktop-package` does on a Mac.
       - name: Package
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
         run: make desktop-package
       - name: Check the package
         shell: bash
