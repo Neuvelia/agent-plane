@@ -1,6 +1,6 @@
 # ADR-0083 - Owned-process record and orphans after a runner crash
 
-**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); not implemented
+**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); task O1 implemented, O2-O7 not
 **Date:** 2026-12-22
 **Features:** F3.4 (#190), durable criterion D3
 **Extends:** [ADR-0027](0027-durable-run-state.md) (one more non-authoritative file in the run directory) and
@@ -10,7 +10,7 @@ not start)
 [ADR-0070](0070-resume-and-recovery-semantics.md) (resume), [ADR-0079](0079-loopback-api-cancel-route.md)
 (no route addresses a process)
 
-Nothing here is implemented yet; tasks O1-O7 in the F3.4 spec implement it. Product name: Tarmind (in code today: agentplane).
+Tasks O1-O7 in the F3.4 spec implement this; their state is recorded there. Product name: Tarmind (in code today: agentplane).
 
 ## Context
 
