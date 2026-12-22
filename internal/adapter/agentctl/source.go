@@ -201,6 +201,9 @@ func readRun(n *sourceNode, value *yaml.Node, report *Report) {
 // it, and the YAML encoder of the graph cannot write such a string faithfully.
 func trimScript(n *sourceNode, script string, report *Report) {
 	n.script = strings.TrimLeft(script, " \t\n")
+	if strings.HasPrefix(n.script, "\u2028") || strings.HasPrefix(n.script, "\u2029") {
+		report.refuse(n.at("run"), "the script starts with a Unicode line separator, which the graph cannot store faithfully", "")
+	}
 	if removed := script[:len(script)-len(n.script)]; removed != "" {
 		if strings.HasPrefix(n.script, "-") || strings.HasPrefix(n.script, "+") {
 			report.refuse(n.at("run"), "without the blank space in front, the script would be read as an option", "")

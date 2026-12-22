@@ -246,7 +246,7 @@ func TestImportOutputModesAndExitCodes(t *testing.T) {
 }
 
 func FuzzImportedScriptSurvivesSerialization(f *testing.F) {
-	for _, seed := range []string{"echo a", "\techo", "\n\tx", "  x\ny", "a\r\nb", "a \n\n\n", "x\u0085y\u2028z", "\ufeffx", "- a: b", "|", "true", "null"} {
+	for _, seed := range []string{"echo a", "\techo", "\n\tx", "  x\ny", "a\r\nb", "a \n\n\n", "x\u0085y\u2028z", "\ufeffx", "\u2028\n0", "- a: b", "|", "true", "null"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, script string) {

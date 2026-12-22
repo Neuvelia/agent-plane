@@ -126,3 +126,14 @@ func TestCustomTagsOnCollectionsAreRefused(t *testing.T) {
 	wantRefused(t, source("  a: {type: shell, run: x}\n  b: {type: shell, run: x, depends_on: !weird [a]}\n"), "line 5", "custom YAML tag")
 	wantRefused(t, []byte("!weird\nversion: 1\nname: g\nnodes:\n  a: {type: shell, run: x}\n"), "line 1", "custom YAML tag")
 }
+
+// yaml.v3 cannot write every string that starts with one of these, and the
+// shell does not treat them as blank, so they cannot be trimmed away.
+func TestLeadingUnicodeLineSeparatorIsRefused(t *testing.T) {
+	for _, run := range []string{`\u2028\n0`, `\u2029\n\t`, ` \n\u2028echo x`} {
+		wantRefused(t, source("  a: {type: shell, run: \""+run+"\"}\n"), "a.run", "Unicode line separator")
+	}
+	if definition, report := Import(source("  a: {type: shell, run: \"echo x\\u2028y\"}\n")); definition == nil {
+		t.Errorf("a separator inside a script is refused: %q", refusals(report))
+	}
+}
