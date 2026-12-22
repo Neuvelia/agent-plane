@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
 func TestDiffTrackedModifiedStagedUntrackedDeletedAndModeOnly(t *testing.T) {
@@ -49,7 +50,8 @@ func TestDiffTrackedModifiedStagedUntrackedDeletedAndModeOnly(t *testing.T) {
 
 // supportsExecBit probes the file system under the test: NTFS has no executable
 // bit, so a chmod 0755 leaves a file indistinguishable from the original and a
-// mode-only change cannot be produced there.
+// mode-only change cannot be produced there. Elsewhere a missing bit fails t, so
+// Linux and macOS never drop the case silently.
 func supportsExecBit(t *testing.T) bool {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "probe")
@@ -57,10 +59,17 @@ func supportsExecBit(t *testing.T) bool {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(p, 0o755); err != nil {
-		return false
+		t.Fatal(err)
 	}
 	info, err := os.Stat(p)
-	return err == nil && info.Mode().Perm()&0o111 != 0
+	if err != nil {
+		t.Fatal(err)
+	}
+	supported := info.Mode().Perm()&0o111 != 0
+	if !supported && testenv.HasUnixPermissions() {
+		t.Fatalf("chmod 0755 left mode %v on a platform with Unix permissions", info.Mode().Perm())
+	}
+	return supported
 }
 
 func TestDiffRenameIsDeletionPlusAddition(t *testing.T) {

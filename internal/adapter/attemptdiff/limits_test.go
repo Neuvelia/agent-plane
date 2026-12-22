@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
 func TestDiffBinaryAndNonUTF8HashesOnly(t *testing.T) {
@@ -147,21 +149,30 @@ func TestDiffUnrepresentablePathIsCountedNotListed(t *testing.T) {
 }
 
 // hasLiteralColonName probes whether a file named "colon:name.txt" appears
-// under exactly that name in a directory listing.
+// under exactly that name in a directory listing. Only Windows may lack it:
+// elsewhere a false result fails t, so Linux and macOS never skip silently.
 func hasLiteralColonName(t *testing.T) bool {
 	t.Helper()
 	probe := t.TempDir()
-	if os.WriteFile(filepath.Join(probe, "colon:name.txt"), []byte("x"), 0o644) != nil {
-		return false
-	}
+	writeErr := os.WriteFile(filepath.Join(probe, "colon:name.txt"), []byte("x"), 0o644)
 	entries, err := os.ReadDir(probe)
-	return err == nil && len(entries) == 1 && entries[0].Name() == "colon:name.txt"
+	if err != nil {
+		t.Fatal(err)
+	}
+	literal := writeErr == nil && len(entries) == 1 && entries[0].Name() == "colon:name.txt"
+	if !literal && testenv.HasUnixPermissions() {
+		t.Fatalf("a ':' file name must be literal on this platform: write error %v, entries %v", writeErr, entries)
+	}
+	return literal
 }
 
 func TestDiffOverlongPathIsCountedNotListed(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS PATH_MAX is 1024 bytes, so a path over MaxAttemptDiffPathBytes (1024) cannot be created")
+	}
 	dir := newRepo(t, nil)
 	gitIn(t, dir, "config", "core.longpaths", "true") // Git for Windows; ignored elsewhere
-	seg := strings.Repeat("a", 250)                   // <= NAME_MAX on Linux/macOS
+	seg := strings.Repeat("a", 250)                   // below the 255 limit per name on Linux and Windows
 	long := strings.Join([]string{seg, seg, seg, seg, seg, "f.txt"}, "/")
 	if len(long) <= events.MaxAttemptDiffPathBytes {
 		t.Fatalf("fixture path is only %d bytes", len(long))

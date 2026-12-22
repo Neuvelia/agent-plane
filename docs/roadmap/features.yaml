@@ -3135,9 +3135,11 @@ features:
           - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
-    divergences: []
-    tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Windows TestDiffOverlongPathIsCountedNotListed. Luka produktowa (Windows): silnik nie nadaje katalogowi scratch własnych uprawnień — os.MkdirTemp ignoruje 0700, a Chmod 0600 zmienia tylko atrybut tylko-do-odczytu; dostęp wynika z ACL dziedziczonych z katalogu TEMP. Przy domyślnym %TEMP% w profilu są to SYSTEM, Administratorzy i użytkownik; przy TMP/TEMP wskazującym katalog współdzielony kopie mogą być czytelne dla innych użytkowników."
+    divergences:
+      - text: "Windows: katalog scratch nie ma prywatnych uprawnień wymaganych przez ADR-0026 (katalog 0700, pliki 0600) — os.MkdirTemp ignoruje 0700, a Chmod 0600 zmienia tylko atrybut tylko-do-odczytu; dostęp wynika z ACL dziedziczonych z katalogu TEMP. Przy domyślnym %TEMP% w profilu są to SYSTEM, Administratorzy i użytkownik; przy TMP/TEMP wskazującym katalog współdzielony kopie mogą być czytelne dla innych użytkowników."
+        issue: 324
+    tasks: [84, 324]
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Linuksie i Windows TestDiffOverlongPathIsCountedNotListed (na macOS pomijany: PATH_MAX to 1024 bajty)."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
