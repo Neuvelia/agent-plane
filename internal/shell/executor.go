@@ -125,7 +125,7 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 		return result, &ExecutionError{NodeID: nodeID, Kind: FailureConfig, Result: result, Cause: err}
 	}
 
-	path, launchErr := launchPath(ctx, cfg, request.Launch)
+	path, launchErr := launchPath(ctx, cfg, request.Launch, request.Audit)
 	if launchErr != nil {
 		launchErr.NodeID, launchErr.Result = nodeID, result
 		return result, launchErr

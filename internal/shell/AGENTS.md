@@ -111,13 +111,21 @@ feature spec and, where root policy requires it, an ADR.
 
 - `Request.Launch` carries the launcher restrictions a run enforces (F3.9
   requirement 12). `shell: off`, a `commands` allowlist that does not match the
-  resolved path (bare entries resolved through the same lookup, both sides
-  compared after `EvalSymlinks`; on Windows without case, and UNC, verbatim,
-  device and stream forms refused) and a mechanism that is no longer
-  available (`enforcement_unavailable`, fail closed) end with `FailurePolicy`
-  and a `*LaunchRefusal` before the process starts. Nothing in the runtime
-  sets it until T6 enables it together with `policy_blocked` (owner decision
-  D2=A of #407).
+  resolved path and a mechanism that is no longer available
+  (`enforcement_unavailable`, fail closed) end with `FailurePolicy` and a
+  `*LaunchRefusal` before the process starts. A bare entry is resolved through
+  the same lookup. On POSIX both sides are compared as the absolute path the
+  lookup found, without evaluating symbolic links, so each alias of a
+  multi-call binary (busybox-style links) is its own entry and an alias that is
+  not listed is refused; "." elements are removed and a path with a ".."
+  element matches nothing (owner decision 2026-12-22 on #414). On Windows both
+  sides are compared after `EvalSymlinks` without case, and UNC, verbatim,
+  device and stream forms are refused. `Request.Audit` carries the rules an
+  audit run only records: the process starts and `Audit.Record` receives each
+  refusal first. `LaunchRefusal.PolicyViolation` reports a refusal as a
+  `policy_violation` payload without an outcome (the checked path as evidence);
+  the runtime decides `blocked` (failure kind `policy_blocked`) or `recorded`
+  (F3.9a T6a).
 
 ## Choose regression tests
 
