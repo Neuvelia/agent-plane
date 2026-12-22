@@ -92,6 +92,7 @@ func (a Adapter) ExecuteWithNormalizedProgress(ctx context.Context, in agent.Age
 type invocation struct {
 	workspace string
 	prompt    string
+	args      []string
 	env       []string
 	private   string
 	observed  Observation
@@ -128,7 +129,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stream := newProgress(a.Workspaces, inv.workspace, normalized, cancel)
-	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: arguments(), Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
+	runErr := runProcess(pctx, cliproc.Spec{Binary: a.Binary, Args: inv.args, Env: inv.env, Dir: inv.workspace, Stdin: strings.NewReader(inv.prompt), Stdout: stream, Policy: a.Termination})
 	if err := a.evidence().Verify(ctx, inv.guard); err != nil {
 		return out, cliproc.WithTermination(err, runErr)
 	}
@@ -160,12 +161,19 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
+	mode, err := authModeFor(in.EnvironmentRefs)
+	if err != nil {
+		return inv, err
+	}
 	env, err := environment(in.EnvironmentRefs)
 	if err != nil {
 		return inv, err
 	}
 	workspace, err := a.evidence().Canonical(ctx, in.Workspace)
 	if err != nil {
+		return inv, err
+	}
+	if err := accountTokenGuard(mode, workspace); err != nil {
 		return inv, err
 	}
 	observed, err := a.evidence().Begin(ctx, workspace)
@@ -180,7 +188,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	return invocation{workspace: workspace, prompt: prompt, env: append(env, adapterEnvironment(home)...), private: home, observed: observed, guard: guard}, nil
+	return invocation{workspace: workspace, prompt: prompt, args: arguments(mode), env: append(env, modeEnvironment(mode, home)...), private: home, observed: observed, guard: guard}, nil
 }
 
 // processFailure maps a stream rejection or a process failure to a safe error.

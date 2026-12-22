@@ -27,7 +27,7 @@ func providerCatalogue() []string {
 	return names
 }
 
-// roadmap: F2.14-AC4
+// roadmap: F2.14-AC4, F1.2b-AC14
 func TestKnownProviderEnvMatchesTheAdapterTable(t *testing.T) {
 	data, err := os.ReadFile(knownProviderEnvPath)
 	if err != nil {

@@ -6,8 +6,10 @@
 #     --redact-env ANTHROPIC_API_KEY --redact-env PATH
 # Authentication is ANTHROPIC_API_KEY, named in environment_refs (ADR-0051 D6). run refuses an
 # Agent graph unless --redact-env names every set environment_refs variable (ADR-0058), so
-# its value is masked in events and results. Subscription/OAuth sign-in does not work: the
-# adapter runs with a private HOME and --bare.
+# its value is masked in events and results. With a Claude account (Pro, Max, Team) and no API
+# key, name CLAUDE_CODE_OAUTH_TOKEN instead, a token created with `claude setup-token`, in
+# environment_refs and --redact-env (ADR-0081); naming both is refused. A `/login` sign-in is
+# never seen: the adapter runs with a private HOME.
 # HOME is reserved by the adapter (a private HOME is always supplied) and must not be listed.
 # Bash is disabled in v1; only file tools (Read, Edit, Write, Glob, Grep) are enabled.
 schema_version: 0
