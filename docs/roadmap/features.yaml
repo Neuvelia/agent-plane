@@ -3984,11 +3984,11 @@ features:
     acceptance:
       - id: REL1-AC1
         text: "make desktop-package on an Apple silicon Mac builds an unsigned macOS arm64 .dmg whose AgentPlane.app holds the darwin/arm64 sidecar at Contents/Resources/bin/agentplane, reporting the app's version, and whose app.asar holds no sources, typings, tests, e2e, Storybook, source maps or node_modules; the package has no publish target and only the arm64 dmg target."
-        status: open
+        status: met
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC1"
           - ".github/workflows/ci.yml::desktop-package-macos"
-        note: "First step (#384). The configuration half is pinned by the vitest (arm64 dmg only, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link."
+        note: "First step (#384). The configuration half is pinned by the vitest (arm64 dmg only, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link. Green on the macos-arm64 runner on 2026-12-22 (PR #386): AgentPlane-0.0.0-arm64.dmg, 31 files in app.asar, ad-hoc signature verified."
       - id: REL1-AC2
         text: "In a packaged app main resolves the sidecar only from process.resourcesPath, also when AGENTPLANE_BIN names another binary; a missing bundled sidecar is an error with no fallback; an unpackaged app keeps AGENTPLANE_BIN and the repository default."
         status: met
@@ -4013,7 +4013,7 @@ features:
         evidence:
           - ".github/workflows/ci.yml::Start the packaged app"
           - "README.md::Install / run from a .dmg"
-        note: "README section done. The advisory CI job starts the app with open (LaunchServices, as the Finder or Dock) with AGENTPLANE_BIN=/usr/bin/false, waits for the bundled serve and checks that none is left after quitting. Open until the owner's manual check on a Mac (Finder, Dock, Gatekeeper approval of a quarantined copy) is recorded."
+        note: "README section done. The advisory CI job starts the app with open (LaunchServices, as the Finder or Dock) with AGENTPLANE_BIN=/usr/bin/false, waits for the bundled serve and checks that none is left after quitting (green on 2026-12-22, PR #386: the bundled serve ran with the store directory from --env while AGENTPLANE_BIN=/usr/bin/false). Open until the owner's manual check on a Mac (Finder, Dock, Gatekeeper approval of a quarantined copy) is recorded."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
