@@ -89,7 +89,7 @@ func evaluateNodes(definition *graph.Definition, plan graph.SecretPlan, report p
 	evaluated := map[string]events.PolicyEvaluatedPayload{}
 	var faults []permissions.Fault
 	for _, node := range report.Nodes {
-		if !declared && len(plan.Grants[node.ID]) == 0 || node.Type != "shell" && node.Type != "agent" {
+		if !declared && len(plan.Grants[node.ID]) == 0 || node.Type != nodeTypeShell && node.Type != nodeTypeAgent {
 			continue
 		}
 		payload := events.PolicyEvaluatedPayload{Mode: report.Mode, Applied: report.Mode == events.PolicyModeEnforce, Permissions: []events.PolicyPermission{}, Secrets: policySecrets(plan, node.ID)}
@@ -143,7 +143,7 @@ func policySecrets(plan graph.SecretPlan, nodeID string) []events.PolicySecret {
 // checkout of the workspace, so its patterns are checked there.
 func scopeRoot(node graph.NodeDefinition, reported permissions.NodeReport, paths PathResolver) (string, string, *permissions.Fault) {
 	kind, base := events.PolicyRootCWD, configText(node.Config, "cwd")
-	if reported.Type == "agent" {
+	if reported.Type == nodeTypeAgent {
 		kind, base = events.PolicyRootWorkspace, configText(node.Config, "workspace")
 		if node.Config["isolation"] == "worktree" {
 			kind = events.PolicyRootWorktree
