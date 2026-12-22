@@ -124,7 +124,7 @@ function NamesLine({ row, agents }: { row: AgentRow; agents: AgentSettingsState 
   )
 }
 
-/** ADR-0062 decision 7: for each agent environment name only "set" or "not set", and the remedies when one is not. */
+/** ADR-0062 decision 7: for each agent environment name only "set" or "not set" (with the login shell's failure, ADR-0080), and the remedies when one is not. */
 export function EnvLines({ row }: { row: AgentRow }) {
   const { t } = useI18n()
   if (row.env.length === 0) return null
@@ -140,6 +140,11 @@ export function EnvLines({ row }: { row: AgentRow }) {
               <span aria-hidden="true">{e.set ? '✓' : '○'} </span>
               {e.set ? t('settings.agents.env.set') : t('settings.agents.env.notSet')}
             </span>
+            {!e.set && e.reason && (
+              <span className="st-env-reason" data-testid={`agent-env-reason-${row.id}-${e.name}`}>
+                {t(`settings.agents.env.reason.${e.reason}`)}
+              </span>
+            )}
           </li>
         ))}
       </ul>

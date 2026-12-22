@@ -117,7 +117,8 @@ F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-open
 
 F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository set](0063-main-process-repository-routes.md) (accepted 2026-12-03 by the owner, #286 decision 1=A; builds on ADR-0019 and ADR-0021 without amending them).
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
-[ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
+[ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A),
+amended by [ADR-0080 - The desktop reads missing agent environment names from the login shell](0080-desktop-agent-keys-from-the-login-shell.md) (accepted 2026-12-22 by the owner, #385 decisions 1-3 = A; F2.14a).
 F2.5e: [ADR-0064 - Per-run max concurrency, lower-only](0064-per-run-max-concurrency.md) (accepted 2026-12-03: owner decision-maker took D1 = A and D2 = A on #209; slice A reports `engine.max_concurrency`, the `POST /runs` field and an event schema bump follow; 18 went to F3.5, amendment 2026-12-19; amendment 2026-12-20 for F2.5i, #360: the desktop sets the flag from Settings, bounded to the logical CPU cores; the engine is unchanged).
 F2.5e follow-up (#211): [ADR-0073 - Validate reports uncommitted-file counts for shared Agent workspaces](0073-validate-reports-uncommitted-workspace-counts.md) (accepted 2026-12-03: owner ticked D1 = A and D2 = A on #211; amends ADR-0021).
 

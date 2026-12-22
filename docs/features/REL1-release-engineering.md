@@ -221,8 +221,9 @@ acceptance of REL1 as a whole):
 - REL1-AC5: on an Apple silicon Mac the `.app` copied from the `.dmg` starts from the
   Finder or the Dock (after the one-time Gatekeeper approval for a quarantined
   copy) and runs its bundled sidecar; quitting it leaves no sidecar process; the
-  root README documents the build, the approval steps and that keys exported only
-  in a shell startup file are not seen (ADR-0062, #385).
+  root README documents the build, the approval steps and how provider keys reach a
+  Dock-started app (read from the login shell, `launchctl setenv` as an override;
+  ADR-0062 as amended by ADR-0080, F2.14a, #385).
 
 Left for later REL1 steps (still open above): the `tarmind` rename, the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a

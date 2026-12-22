@@ -16,6 +16,10 @@ const engine = path.join(root, 'bin', binaryName(process.platform))
 const env = { ...process.env, AGENTPLANE_BIN: engine, AGENTPLANE_STORE_DIR: path.join(work, 'runs') }
 delete env.NODE_OPTIONS
 delete env.AGENTPLANE_CODEX_BIN
+// F2.14a (ADR-0080): the app asks $SHELL for agent keys it lacks. Without SHELL it reads none, so no
+// step runs the developer's own login shell or picks up a key from their startup files; loginShellKeys
+// sets a fake one for its own launches.
+delete env.SHELL
 const win = process.platform === 'win32'
 const q = JSON.stringify
 // The demo graph and the editor round trip run POSIX tools by absolute path. Windows has none,
@@ -498,6 +502,69 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   await page.click('[data-testid="agent-choose-claude"]')
   await page.waitForSelector('[data-testid="agents-restart-applied"]', { timeout: 20000 })
   await rowFollows('claude', 'available')
+  return { app, page }
+}
+
+// F2.14a (ADR-0080): with Claude Code configured and ANTHROPIC_API_KEY not in the app's environment,
+// main asks the login shell ($SHELL, here a fake `zsh` that prints noise around the real /bin/sh) for
+// it. Then a fake shell that never finishes: the name reads not set with the reason, and the shell's
+// process group is gone. SHELL and the key are restored and the app restarted for later steps.
+async function loginShellKeys(app, page) {
+  stepReached('login shell keys')
+  const priorShell = env.SHELL
+  const priorKey = env.ANTHROPIC_API_KEY
+  const marker = `ap-e2e-shell-marker-${process.pid}-${Date.now()}`
+  const fakeShell = (dir, body) => {
+    fs.mkdirSync(dir)
+    fs.writeFileSync(path.join(dir, 'zsh'), `#!/bin/sh\n${body}\n`, { mode: 0o700 })
+    return path.join(dir, 'zsh')
+  }
+  const keyRow = () => page.$$eval('[data-testid="agent-env-claude"] li', (ls) => ls.filter((l) => l.textContent.includes('ANTHROPIC_API_KEY')).map((l) => l.dataset.set))
+  const openAgents = async () => {
+    // A request waits for main's sidecar start, which follows the login shell read.
+    await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-agents"]')
+    await page.waitForSelector('[data-testid="agent-env-claude"]', { timeout: 20000 })
+  }
+  delete env.ANTHROPIC_API_KEY
+  env.SHELL = fakeShell(path.join(work, 'login-ok'), `echo "Last login: noise"\nexport ANTHROPIC_API_KEY='${marker}'\nshift 2\n/bin/sh "$@"\nstatus=$?\necho "noise after"\nexit $status`)
+  await closeApp(app, 'login shell keys: restart with the key only in the login shell')
+  ;({ app, page } = await launch())
+  // roadmap: F2.14a-AC8
+  await openAgents()
+  assert.deepEqual(await keyRow(), ['true'], 'the key exported only in the login shell reads set')
+  assert.equal(await page.locator('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]').count(), 0)
+  const sidecar = sidecarPid(app)
+  const args = require('node:child_process').execFileSync('ps', ['-o', 'args=', '-p', String(sidecar)], { encoding: 'utf8', ...syncBound })
+  assert.match(args, /--redact-env ANTHROPIC_API_KEY/, 'the shell-sourced key is redacted')
+  assert.equal(args.includes(marker), false)
+  const environ = `/proc/${sidecar}/environ`
+  if (fs.existsSync(environ)) assert.ok(fs.readFileSync(environ, 'utf8').split('\0').includes(`ANTHROPIC_API_KEY=${marker}`), 'the sidecar received the shell value')
+  const userFiles = fs.readdirSync(path.join(work, 'user'), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(work, 'user', d.name))
+  for (const file of userFiles) assert.equal(fs.readFileSync(file).includes(marker), false, `the shell value leaked into ${file}`)
+  const views = [await page.content(), JSON.stringify(await page.evaluate(() => window.agentplane.agentSettings()))]
+  views.forEach((text, i) => assert.equal(text.includes(marker), false, `the shell value reached the renderer (${i})`))
+  await shot(page, '6f-login-shell-set')
+
+  // roadmap: F2.14a-AC8
+  const pidFile = path.join(work, 'login-hang.pid')
+  env.SHELL = fakeShell(path.join(work, 'login-hang'), `echo $$ >${q(pidFile)}.tmp && /bin/mv ${q(pidFile)}.tmp ${q(pidFile)}\nexec /bin/sleep 60`)
+  await closeApp(app, 'login shell keys: restart with a login shell that never finishes')
+  ;({ app, page } = await launch())
+  await openAgents()
+  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { timeout: 20000 })
+  assert.deepEqual(await keyRow(), ['false'])
+  assert.match(await page.textContent('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]'), /did not finish within 5 seconds/)
+  await until('the hung login shell to be killed', () => fs.existsSync(pidFile) && !alive(Number(fs.readFileSync(pidFile, 'utf8').trim())))
+  await shot(page, '6g-login-shell-timed-out')
+
+  if (priorShell === undefined) delete env.SHELL
+  else env.SHELL = priorShell
+  if (priorKey !== undefined) env.ANTHROPIC_API_KEY = priorKey
+  await closeApp(app, 'login shell keys: restart with the environment restored')
+  ;({ app, page } = await launch())
+  await page.waitForSelector('[data-testid="inbox"]')
   return { app, page }
 }
 
@@ -2074,6 +2141,7 @@ async function repositoryList(app, page, graphDir) {
 
     // roadmap: F2.14-AC1, F2.14-AC4, F2.14-AC6, F2.14-AC8
     if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
+    if (!win) ({ app, page } = await loginShellKeys(app, page))
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps

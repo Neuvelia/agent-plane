@@ -214,7 +214,12 @@ outside the palette (G I only when no text field has focus). Spec:
   `--opencode-model`), starts the sidecar with an explicit environment that lacks
   every provider-catalogue name except those a configured adapter needs, and
   passes `--redact-env` for each set agent environment name
-  (`electron/agentSidecar.cjs`). When the table read fails, the sidecar starts
+  (`electron/agentSidecar.cjs`). A name main's own environment lacks is asked,
+  once per app run, of the login shell (`$SHELL -l -i`, 5 s, only the needed
+  names, between random markers; F2.14a, ADR-0080, `electron/loginShell.cjs`),
+  so a key exported in `~/.zshrc` works from the Dock without `launchctl`;
+  main's environment wins, and a failed read shows the name not set with a
+  reason code. When the table read fails, the sidecar starts
   with no adapter and main still removes every name of
   `electron/knownProviderEnv.json`, a copy of the catalogue's names that a Go
   test pins to the engine's table. The bridge methods `agentSettings`,

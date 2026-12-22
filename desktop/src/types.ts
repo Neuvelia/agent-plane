@@ -213,6 +213,16 @@ export type RepositoryAddResult =
 
 export type RepositoryRemoveResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_saved' }
 
+/** Why main could not read the login shell (F2.14a, ADR-0080 decision 3). */
+export type LoginShellReason = 'no_shell' | 'unsupported_shell' | 'timed_out' | 'exit_failed' | 'unreadable'
+
+/** One agent environment name: set or not, never a value. */
+export interface AgentEnvName {
+  name: string
+  set: boolean
+  reason?: LoginShellReason
+}
+
 /**
  * Settings, Agents (F2.14, ADR-0060, ADR-0062). Rows are addressed by adapter id.
  * `file` is the binary's base name; no path and no environment value reaches the renderer.
@@ -226,7 +236,8 @@ export interface AgentRow {
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]
-  env: { name: string; set: boolean }[]
+  /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080 decision 3). */
+  env: AgentEnvName[]
   /** The engine refused this row's configuration at the last start; it runs without it. */
   invalid: boolean
 }

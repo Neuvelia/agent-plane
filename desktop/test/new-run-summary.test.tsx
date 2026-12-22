@@ -218,6 +218,14 @@ describe('[F2.14-AC2] New run confirms an Agent graph before it starts', () => {
     expect(bridge.reads.agents).toBe(before.agents + 1)
   })
 
+  it('[F2.14a-AC7] shows why the login shell gave nothing for a name that is not set', async () => {
+    const settings = settingsWith(row('claude', 'Claude Code', [{ name: 'ANTHROPIC_API_KEY', set: false, reason: 'exit_failed' }]))
+    const bridge = makeBridge({ graph: agentGraph('claude'), settings })
+    await openSummary(bridge)
+    expect(q('agent-env-reason-claude-ANTHROPIC_API_KEY')!.textContent).toBe('The login shell exited with an error. Check your shell startup files.')
+    expect(q('agent-env-help-claude')!.textContent).toContain('launchctl setenv NAME')
+  })
+
   it('shows no badge for an adapter whose real CLI is verified, and the worktree isolation as the graph asks', async () => {
     const bridge = makeBridge({ graph: agentGraph('codex', 'worktree'), settings: settingsWith(row('codex', 'Codex', [])) })
     await openSummary(bridge)
