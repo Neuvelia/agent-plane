@@ -41,11 +41,11 @@ describe('breakParts', () => {
 })
 
 describe('Breakable', () => {
-  it.each(['changed_files_outside_scope', './src/../a_b.go', 'noseparators', '<b>_x</b>', 'zażółć_gęślą/jaźń', ''])('keeps the text of %j exactly, with one <wbr> per break', (text) => {
+  it.each(['changed_files_outside_scope', './src/../a_b.go', 'noseparators', '<b>_x</b>', 'zażółć_gęślą/jaźń', ''])('keeps the text of %j exactly, with one hidden <wbr> per break', (text) => {
     const host = mount(<Breakable text={text} />)
     expect(host.textContent).toBe(text)
     expect(host.querySelectorAll('wbr')).toHaveLength(breakParts(text).length - 1)
-    expect(host.querySelectorAll(':not(wbr)')).toHaveLength(0)
+    expect(host.querySelectorAll(':not(wbr[aria-hidden="true"])')).toHaveLength(0)
   })
 })
 
@@ -64,6 +64,8 @@ describe('where identifiers are shown', () => {
     expect(reason.querySelectorAll('wbr')).toHaveLength(3)
     const path = 'src/internal/very_long_package_name/changed_files_scope_test.go'
     expect(host.querySelector('[data-testid="check-evidence"]')!.textContent).toBe(`json_predicate path=${path} diff=unavailable (git_inspection_failed)`)
+    // A bare <wbr> is a space in the accessible name Chromium computes (the story smoke checks the name itself).
+    expect(host.querySelectorAll('wbr:not([aria-hidden="true"])')).toHaveLength(0)
     expect(host.querySelector('[data-testid="changed-file"] .mono')!.textContent).toBe(path)
     expect(host.querySelector('[data-testid="cmp-previous-check"]')!.textContent).toBe('Previous check: changed_files_scope_check')
   })

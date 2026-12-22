@@ -7,6 +7,7 @@
 //   - a missing required story (screen states of F2.5a 6c, every primitive),
 //   - any request that is not served by the static Storybook itself,
 //   - a page error or console error, or a play function that fails or never finishes,
+//   - an identifier whose break points (<wbr>) put spaces into an accessible name (#232),
 //   - an axe-core accessibility violation (reduced motion; the screens-welcome stories also once with motion on),
 //   - a broken profile menu interaction (keyboard, focus, theme switch, motion).
 // AP_STORIES_THEMES=dark,light limits the themes (default: both).
@@ -159,6 +160,7 @@ async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS)
   const painted = await page.evaluate(() => document.documentElement.dataset.theme)
   const wanted = /theme:light/.test(globals) || /-light$/.test(id) ? 'light' : 'dark'
   if (painted !== wanted) fail(`theme ${painted} painted, ${wanted} expected`)
+  await checkBreakPoints(page, fail)
   await page.addScriptTag({ content: axeSource })
   // The Storybook a11y addon runs its own axe on render; wait for it to finish.
   let result
@@ -173,6 +175,21 @@ async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS)
   }
   if (!result) return fail('axe never became available')
   for (const v of result.violations) fail(`axe ${v.id}: ${v.help} (${v.nodes.length} nodes) e.g. ${v.nodes[0].html.slice(0, 160)} -> ${(v.nodes[0].any[0] || v.nodes[0].all[0] || {}).message}`)
+}
+
+/** No accessible name may hold a space where the text only has a <wbr>. Playwright's own snapshot hides such spaces, so this asks the browser. */
+async function checkBreakPoints(page, fail) {
+  const gaps = await page.evaluate(() => {
+    const word = (node, pattern) => pattern.exec(node?.textContent ?? '')?.[0] ?? ''
+    return [...new Set([...document.querySelectorAll('#storybook-root wbr')].map((w) => `${word(w.previousSibling, /\S+$/)} ${word(w.nextSibling, /^\S+/)}`))]
+  })
+  if (gaps.length === 0) return
+  const cdp = await page.context().newCDPSession(page)
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+  await cdp.detach()
+  const names = nodes.map((n) => String(n.name?.value ?? ''))
+  const spoken = gaps.filter((g) => names.some((n) => n.includes(g)))
+  if (spoken.length) fail(`a break point is a space in an accessible name: ${spoken.slice(0, 3).map((g) => JSON.stringify(g)).join(', ')}`)
 }
 
 /**
