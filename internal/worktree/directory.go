@@ -56,7 +56,7 @@ func Directory(ctx context.Context, src Source, cwd string) (string, error) {
 	}
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", fail(CodeDirectory, "the directory does not exist in the source repository", err)
+		return "", fail(CodeDirectory, "the directory does not exist in the source repository; it must exist in the base commit, before the run starts", err)
 	}
 	if !within(src.Root, resolved) {
 		return "", fail(CodeDirectory, "the directory is outside the source repository", nil)

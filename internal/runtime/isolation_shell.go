@@ -13,6 +13,8 @@ import (
 // needs it when its embedded Gate names a directory (#404). Such a graph fails
 // preflight when the manager lacks it. Implementations only read, resolve
 // symlinks before they compare paths, and return errors that are safe to show.
+// An error about the named directory itself has a DirectoryRefused() bool method
+// that returns true, so that preflight can suggest how to choose another one.
 type WorkspaceDirectories interface {
 	// Repository returns the canonical root of the Git worktree that contains
 	// an absolute cwd, or the runner's working directory for any other cwd.

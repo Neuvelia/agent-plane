@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,7 +205,7 @@ func TestIsolatedAgentGateDirectoriesThatCannotBeMappedAreRefused(t *testing.T) 
 		{"a sibling that shares the root prefix", siblingOf(t, src), "outside the source repository"},
 		{"a link to outside", filepath.Join(src, "outside"), "outside the source repository"},
 		{"a dangling link", filepath.Join(src, "dangling"), "does not exist"},
-		{"a missing directory", filepath.Join(src, "none"), "does not exist"},
+		{"a missing directory", filepath.Join(src, "none"), "must exist in the base commit"},
 		{"an untracked directory", filepath.Join(src, "untracked"), "not part of the base commit"},
 		{"a file", filepath.Join(src, "a.txt"), "not part of the base commit"},
 		{"Git metadata", filepath.Join(src, ".git"), "not part of the base commit"},
@@ -214,6 +215,92 @@ func TestIsolatedAgentGateDirectoriesThatCannotBeMappedAreRefused(t *testing.T) 
 			mention := "loop.gate.config.cwd cannot be mapped into an isolated worktree: worktree: the directory "
 			requireShellPreflightFailure(t, d, newGitWorkspaces(t), mention)
 			requireShellPreflightFailure(t, d, newGitWorkspaces(t), tc.reason)
+			requireDirectorySuggestion(t, d)
+		})
+	}
+}
+
+// requireDirectorySuggestion proves that a refused directory is answered with
+// how to choose another one, not with the conditions for using isolation.
+func requireDirectorySuggestion(t *testing.T, d *graph.Definition) {
+	t.Helper()
+	got := preflightSuggestion(t, d, newGitWorkspaces(t))
+	if !strings.Contains(got, "in the base commit: commit a file in it, or point the key at a parent directory") || strings.Contains(got, "units") {
+		t.Fatalf("suggestion %q does not say how to choose a directory", got)
+	}
+}
+
+func preflightSuggestion(t *testing.T, d *graph.Definition, workspaces runtime.WorkspaceManager) string {
+	t.Helper()
+	_, err := runtime.Run(context.Background(), d, nil, shellRunner{agents: compose(newLoopAdapter())}, gitOptions(workspaces, ""))
+	var preflight *run.PreflightError
+	if !errors.As(err, &preflight) {
+		t.Fatalf("want a PreflightError, got %v", err)
+	}
+	return preflight.Diagnostics.Diagnostics[0].Suggestion
+}
+
+func TestIsolationFailuresNotAboutADirectoryKeepTheGeneralSuggestion(t *testing.T) {
+	notEnrolled := testCommandAgent(isoRepo(t), t.TempDir(), "true")
+	notEnrolled.Units = nil
+	for name, tc := range map[string]struct {
+		d          *graph.Definition
+		workspaces runtime.WorkspaceManager
+	}{
+		"not in units":                      {notEnrolled, newGitWorkspaces(t)},
+		"manager without directory support": {testCommandAgent(t.TempDir(), t.TempDir(), "true"), &fakeWorkspaces{}},
+		"cwd in no repository":              {shellUnits(map[string]graph.NodeDefinition{"a": isolatedShell(t.TempDir(), "true", 1)}), newGitWorkspaces(t)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := preflightSuggestion(t, tc.d, tc.workspaces); !strings.Contains(got, "listed in units, in a clean Git repository") {
+				t.Fatalf("suggestion %q", got)
+			}
+		})
+	}
+}
+
+// Both remedies of the suggestion, for a package the Agent creates: the check
+// is red, not an operational error, until the package is there, and then green.
+func TestIsolatedAgentGateReachesADirectoryTheAgentCreates(t *testing.T) {
+	for name, tc := range map[string]struct {
+		committed   bool
+		cwd, script string
+	}{
+		"from a committed parent": {false, "", `cd newpkg && pwd -P && test "$(cat f)" = made`},
+		"committed beforehand":    {true, "newpkg", `pwd -P; test "$(cat f)" = made`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := isoRepo(t)
+			if tc.committed {
+				if err := os.Mkdir(filepath.Join(src, "newpkg"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				isoWrite(t, filepath.Join(src, "newpkg"), ".gitkeep", "")
+				isoGit(t, src, "add", ".")
+				isoGit(t, src, "commit", "-q", "-m", "newpkg")
+			}
+			d := testCommandAgent(src, filepath.Join(src, tc.cwd), tc.script)
+			d.Nodes["a"].Loop.MaxAttempts = 2
+			creator, _ := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, attempt int) bool {
+				if attempt == 1 {
+					return true
+				}
+				if err := os.MkdirAll(filepath.Join(in.Workspace, "newpkg"), 0o755); err != nil {
+					t.Error(err)
+				}
+				isoWrite(t, filepath.Join(in.Workspace, "newpkg"), "f", "made\n")
+				return true
+			})
+			result := runAgents(t, d, compose(creator))
+			requireSucceeded(t, result)
+			checks := eventsOf(result, events.GateCheck)
+			if len(checks) != 2 || checks[0].Payload.(events.CheckResult).Verdict != events.CheckRed {
+				t.Fatalf("want a red check and then a green one, got %+v", checks)
+			}
+			got := strings.TrimSpace(string(checks[1].Payload.(events.CheckResult).Evidence[0].Stdout))
+			if want := filepath.Join(preparedPath(t, result), "newpkg"); got != want {
+				t.Fatalf("the check ran in %q, want %q", got, want)
+			}
 		})
 	}
 }
