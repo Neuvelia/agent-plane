@@ -38,7 +38,8 @@ func TestAReadersSharedProbeNeverMakesTheWriterFailToStart(t *testing.T) {
 	fs := &sharedHoldFS{held: make(chan struct{})}
 	s := Store{Dir: t.TempDir(), fs: fs}
 	done := make(chan error, 1)
-	go func() { done <- s.NewWriter(nil).Append(started(runA, time.Now().UTC())) }()
+	w := s.NewWriter(nil)
+	go func() { done <- w.Append(started(runA, time.Now().UTC())) }()
 	<-fs.held
 	// Give a writer that fails fast every chance to report it; one that waits
 	// for the probe stays pending until the shared lock is released below.
@@ -58,6 +59,9 @@ func TestAReadersSharedProbeNeverMakesTheWriterFailToStart(t *testing.T) {
 	}
 	if err := <-done; err != nil {
 		t.Fatalf("a reader's momentary probe made the writer fail: %v", err)
+	}
+	if err := w.Close(); err != nil { // release events.jsonl so Windows can remove the directory
+		t.Fatal(err)
 	}
 }
 
