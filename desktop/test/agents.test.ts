@@ -99,8 +99,7 @@ describe('agents.json (F2.14 requirement 2)', () => {
     expect(readdirSync(dirname(file))).toEqual(['agents.json'])
   })
 
-  it('[F2.14-AC1] a stale temporary file with a wider mode does not widen the written file', () => {
-    if (process.platform === 'win32') return
+  it.skipIf(process.platform === 'win32')('[F2.14-AC1] a stale temporary file with a wider mode does not widen the written file', () => {
     const file = tempFile()
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(`${file}.${process.pid}.tmp`, 'stale', { mode: 0o644 })
@@ -194,7 +193,8 @@ describe('Settings, Agents in main (F2.14 requirements 1 and 5)', () => {
       { name: 'UNSET_NAME', set: false },
     ])
     const text = JSON.stringify(view)
-    for (const forbidden of [MARKER, '/home/someone', '/secret/dir']) expect(text).not.toContain(forbidden)
+    // The view is searched as JSON text, where a backslash is doubled.
+    for (const forbidden of [MARKER, '/home/someone', JSON.stringify(absPath('/secret/dir')).slice(1, -1)]) expect(text).not.toContain(forbidden)
     expect(readFileSync(file, 'utf8')).not.toContain(MARKER)
   })
 
