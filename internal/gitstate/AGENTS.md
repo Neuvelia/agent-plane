@@ -62,12 +62,20 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   (`-c core.longpaths=true`, `observe.go`): without it Git omits untracked
   files past `MAX_PATH` and still exits 0. `Run` itself does not add it
   (worktree creation is ADR-0082 task W-T2) and nothing is written to config.
+  Git's own path limit stays: on Git 2.51.2.windows.1 an untracked relative
+  path of 4021 characters was listed, 4272 and 5025 were dropped with no error.
+- Git for Windows opens a folder `dot.` as `dot`, lists nothing below it and
+  exits 0, so on Windows `CheckNames` (`observe.go`) reads the real names:
+  every snapshot (`observeIndex`, Gate and adapter alike), the working-tree
+  count and attemptdiff's `Snapshot` call it. It covers wholly ignored folders
+  in all of them, so their verdicts agree, and enters neither `.git` nor a
+  symlink or junction. Do not replace it with a check of Git's listing.
 - `ConfinedPath` rejects absolute, empty, invalid UTF-8 and NUL paths, dot
   or parent segments, `.git` in any letter case, and symlink or non-directory
   ancestors. On Windows it also rejects a component Win32 would rewrite
-  (trailing dot or space, reserved device name, or a colon), so such a file is
-  an inspection error, never silently skipped or read as its sibling; these
-  names are ordinary elsewhere. Validate each listed path before inspection; do not replace
+  (trailing dot or space, reserved device name, a colon or a backslash), also
+  for a path that is only in the index, so it is an inspection error, never
+  silently skipped or read as its sibling; these names are ordinary elsewhere. Validate each listed path before inspection; do not replace
   this with string prefix matching. These checks handle untrusted Git paths
   but do not make concurrent workspace writes safe or provide a filesystem
   sandbox.

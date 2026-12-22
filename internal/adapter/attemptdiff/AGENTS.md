@@ -33,7 +33,8 @@ never changes an execution outcome.
 - Open files with the Lstat/Fstat `SameFile` check, never follow symlinks and
   confine every path with `gitstate.ConfinedPath`. An entry that cannot be
   observed is `unreadable`, never fatal. On Windows a name `ConfinedPath`
-  refuses because Win32 would rewrite it is `E_DIFF_UNSUPPORTED_ENTRY`.
+  refuses because Win32 would rewrite it is `E_DIFF_UNSUPPORTED_ENTRY`, and so
+  is one only `gitstate.CheckNames` sees (below a folder Git cannot open).
 - Bounds: 1 MiB per side, 16 KiB patch per file, 256 KiB per attempt,
   256 listed files, 20,000 ignored entries, 64 MiB scratch, 60 s per snapshot.
 

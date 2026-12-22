@@ -76,11 +76,29 @@ func CountWorkingTree(ctx context.Context, workspace string) (WorkingTreeCount, 
 	if err := rejectFilterDrivers(ctx, root); err != nil {
 		return WorkingTreeCount{}, err
 	}
+	if err := checkCountNames(ctx, root); err != nil {
+		return WorkingTreeCount{}, err
+	}
 	out, err := countRun(ctx, root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty")
 	if err != nil {
 		return WorkingTreeCount{}, err
 	}
 	return parseStatus(out), nil
+}
+
+// checkCountNames makes the count unknown, never too low, when the tree holds a
+// name Git cannot observe (CheckNames), under the same bound as one Git call.
+func checkCountNames(ctx context.Context, root string) error {
+	ctx, cancel := context.WithTimeout(ctx, countTimeout)
+	defer cancel()
+	err := CheckNames(ctx, root)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return &CountError{Reason: CountTimeout, cause: err}
+	}
+	return &CountError{Reason: CountFailed, cause: err}
 }
 
 func requireWorktreeRoot(ctx context.Context, root string) error {

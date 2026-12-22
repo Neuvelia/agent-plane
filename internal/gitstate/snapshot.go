@@ -70,6 +70,15 @@ func snapshot(ctx context.Context, dir string) (gitSnapshot, error) {
 	return snapshotAfter(ctx, dir, nil, nil, false)
 }
 
+// observeIndex refuses names Git's listing may hide before it lists the index,
+// so every snapshot, of the Gate and of an adapter, fails on the same names.
+func observeIndex(ctx context.Context, dir string) ([]byte, error) {
+	if err := CheckNames(ctx, dir); err != nil {
+		return nil, err
+	}
+	return git(ctx, dir, "ls-files", "--stage", "-z")
+}
+
 // Ignored contents stay unread. Directory prefixes make unknown initial state
 // explicit without enumerating or hashing the contents of ignored trees.
 func ignoredInventory(ctx context.Context, dir string) (map[string]bool, error) {
@@ -92,7 +101,7 @@ func ignoredInventory(ctx context.Context, dir string) (map[string]bool, error) 
 }
 
 func snapshotAfter(ctx context.Context, dir string, baseline gitSnapshot, ignored map[string]bool, includeIgnored bool) (gitSnapshot, error) {
-	entries, err := git(ctx, dir, "ls-files", "--stage", "-z")
+	entries, err := observeIndex(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +232,7 @@ func checkComponents(components []string) error {
 			return fail("git", "unsafe Git path", nil)
 		}
 		if rewrittenByWin32(p) {
-			return fail("git", "the workspace holds a file or folder whose name Windows rewrites (it ends in a dot or a space, is a reserved device name or contains a colon); rename it", nil)
+			return fail("git", rewrittenNameMessage, nil)
 		}
 	}
 	return nil
