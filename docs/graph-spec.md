@@ -1204,9 +1204,17 @@ first, so a tracked symlink to an absolute path of the source checkout leads to
 the worktree's own copy. Preflight fails, naming the node and the key, when the
 directory is outside the repository, does not exist in the source checkout, or is
 not a directory of the base commit; an untracked or ignored directory, or one the
-Agent is expected to create, therefore cannot be a Gate directory. The directory
-is resolved once, before the run: an Agent that replaces it with a symlink during
-its attempt can still redirect a `test_command`.
+Agent is expected to create, therefore cannot be a Gate directory.
+
+The mapped directories of an isolated Agent or Shell must stay real directories
+(#425, ADR-0024 amendment). Before every attempt, before the Gate and before the
+snapshot the runtime checks that neither the directory, a parent nor the worktree
+root was replaced with a symlink and that the worktree's `.git` file is unchanged.
+A replacement fails the node with `E_WORKSPACE_REPLACED`, naming the node and the
+key; it is not a red verdict and is not retried. Symlinks elsewhere in the
+worktree are allowed, and deleting the directory is an ordinary change. The check
+is not confinement: a symlinked file inside the directory, an absolute path or a
+process left running can still reach the source checkout.
 
 A Shell has no `workspace`, so its `cwd` decides (F3.1c, ADR-0041). An absolute
 `cwd` selects the Git worktree that contains it; a relative or absent `cwd`

@@ -80,11 +80,11 @@ type scanRequest struct {
 	// endsLoop forecasts whether a red check ends the loop (batchState.forecast);
 	// nil for a node without a loop.
 	endsLoop func(*events.GateCheckPayload) bool
-	// worktree is the isolated node's whole worktree, or empty. Its non-ignored
-	// files are integrated wherever they are, so all of it is scanned even when
+	// isolated holds the isolated node's worktree. Its non-ignored files are
+	// integrated wherever they are, so all of it is scanned even when
 	// the Shell cwd is a subdirectory. The scan also covers ignored files, which
 	// are not integrated and go with the worktree under the default retention.
-	worktree string
+	isolated isolatedDirectories
 }
 
 // scanned wraps one worker cycle. A node without a grant runs untouched: no
@@ -99,7 +99,7 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 		return produce()
 	}
 	if _, open := m.scans.lookup(request.id); !open {
-		m.scans.store(request.id, m.beginScan(ctx, scanRoot(request)))
+		m.scans.store(request.id, m.beginScan(ctx, request))
 	}
 	work := produce()
 	if ctx.Err() != nil {
@@ -109,7 +109,11 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 	if attemptWillRetry(ctx, request, work) {
 		return work
 	}
-	check := m.finishScan(ctx, m.scans.take(request.id), targets, request.redactor)
+	session := m.scans.take(request.id)
+	if session.err == nil {
+		session.err = request.isolated.checkRoot()
+	}
+	check := m.finishScan(ctx, session, targets, request.redactor)
 	work.scan = &check
 	return work
 }
@@ -117,8 +121,8 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 // scanRoot is the directory a node works in: its isolated worktree, the Agent
 // workspace or the Shell cwd. Empty means the runner's own.
 func scanRoot(request scanRequest) string {
-	if request.worktree != "" {
-		return request.worktree
+	if root := request.isolated.root(); root != "" {
+		return root
 	}
 	for _, key := range []string{"workspace", "cwd"} {
 		if root, ok := request.node.Config[key].(string); ok {
@@ -128,13 +132,16 @@ func scanRoot(request scanRequest) string {
 	return ""
 }
 
-func (m *runMachine) beginScan(ctx context.Context, root string) scanSession {
+func (m *runMachine) beginScan(ctx context.Context, request scanRequest) scanSession {
 	if m.scanner == nil {
 		return scanSession{err: errScannerNotConfigured}
 	}
+	if err := request.isolated.checkRoot(); err != nil {
+		return scanSession{err: err}
+	}
 	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
 	defer cancel()
-	window, err := m.scanner.Begin(ctx, root)
+	window, err := m.scanner.Begin(ctx, scanRoot(request))
 	if err == nil && window == nil {
 		err = errors.New("workspace scanner returned no window")
 	}

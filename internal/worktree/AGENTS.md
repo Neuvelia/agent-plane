@@ -14,6 +14,7 @@ sandbox.
 | --- | --- |
 | Source/root validation, base commit, Git version, dirty-tracked, submodule and filter-driver rejection | `preflight.go` |
 | Root directory, `Create`, `Snapshot`, `Remove`, handle ownership | `worktree.go` |
+| Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
@@ -39,6 +40,12 @@ sandbox.
   symlinks are resolved in the source. Do not relax it to a lexical check: a
   tracked symlink with an absolute target would lead a worktree back to the
   source checkout.
+- `CheckDirectory` proves that a mapped directory is still the worktree's own.
+  `Snapshot` checks the root and the `.git` file first, because `git add --all` in
+  a replaced root writes the source index; `Remove` and `Create` refuse a
+  redirected path. Check before any new Git command that runs in a worktree. A
+  missing directory is not a replacement. A process still running can defeat the
+  check.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
@@ -67,6 +74,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Preflight rejections and read-only behavior: `preflight_test.go`.
 - Root permissions, create, hooks, hostile IDs, snapshot, removal and the
   `gitstate` linked-worktree check: `manager_test.go`.
+- Replaced directories, roots and `.git` files: `replaced_test.go`.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
