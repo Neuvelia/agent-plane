@@ -348,7 +348,10 @@ count) and `policy_violation` (permission, closed reason, `blocked` or
 `execution_policy` and `secret_in_workspace`. Evidence of a `secret_in_workspace`
 result may carry an optional `secret_name` (the secret's name, never its value;
 rejected on every other kind). No payload can hold a secret
-value. The runtime does not emit `policy_evaluated` or `policy_violation` yet (F3.9); it does emit the
+value. The runtime emits `policy_evaluated` once per node run of a graph with a policy or secrets
+(F3.9a T4), and `policy_violation` for a Shell launch that the node's `shell`/`commands` policy refuses
+(F3.9a T6a): `blocked` in enforce mode, followed by a red `execution_policy` Check Result and failure kind
+`policy_blocked`, `recorded` in audit mode with the outcome unchanged. It also emits the
 `secret_in_workspace` Check Result, one per granted node run, as an audit fact that changes no outcome
 (F3.8 requirement 13, ADR-0029).
 
