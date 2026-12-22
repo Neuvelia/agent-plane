@@ -229,8 +229,9 @@ func TestAuditPermissionsAreNeverApplied(t *testing.T) {
 	}
 }
 
-// Owner decision D2=A of #376: until the launcher check (T5) exists, Shell
-// `shell: off` and `commands` are unenforceable and never applied.
+// Owner decisions D2=A of #376 and D2=A of #407: until T6 enables the launcher
+// check (built in T5) together with policy_blocked, Shell `shell: off` and
+// `commands` are unenforceable and never applied.
 func TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks(t *testing.T) {
 	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
 	shellOff := strings.Replace(reportGraph, "shell: on", "shell: off", 1)

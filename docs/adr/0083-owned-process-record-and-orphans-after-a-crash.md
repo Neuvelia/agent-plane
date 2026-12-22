@@ -1,7 +1,9 @@
 # ADR-0083 - Owned-process record and orphans after a runner crash
 
-**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); not implemented
+**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); task O1 implemented, O2-O7 not
 **Date:** 2026-12-22
+**Amended:** 2026-12-22 by the owner (option A): a `runner` line may carry pid 1. Decision 6 below was edited to say
+so and records what it replaces.
 **Features:** F3.4 (#190), durable criterion D3
 **Extends:** [ADR-0027](0027-durable-run-state.md) (one more non-authoritative file in the run directory) and
 [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md) (termination of a process group this process did
@@ -10,7 +12,7 @@ not start)
 [ADR-0070](0070-resume-and-recovery-semantics.md) (resume), [ADR-0079](0079-loopback-api-cancel-route.md)
 (no route addresses a process)
 
-Nothing here is implemented yet; tasks O1-O7 in the F3.4 spec implement it. Product name: Tarmind (in code today: agentplane).
+Tasks O1-O7 in the F3.4 spec implement this; their state is recorded there. Product name: Tarmind (in code today: agentplane).
 
 ## Context
 
@@ -218,10 +220,13 @@ ADR-0079 decision 7 (no route addresses a process) stands.
   is excluded from `runs export` (built from events, `internal/adapter/runexport/build.go:27`) and must stay out of
   the F3.11 bundle.
 - **The file is untrusted input.** A node process runs as the same user and could write to it. The reader accepts
-  only a regular file (no symlink) up to 4 MiB. It refuses a pid below 2, which `kill` would read as "my own group"
-  or "every process", and never signals the group of the command itself or of its parent. A forged entry can still
+  only a regular file (no symlink) up to 4 MiB. It refuses a `started` pid below 2, which `kill` would read as "my
+  own group" or "every process", and a `runner` pid below 1. Pid 1 is valid for a runner: it can be pid 1 of a
+  container, and its pid is only compared, never signalled. The reader never signals the group of the command itself or of its parent. A forged entry can still
   name another process of the same user with its correct start time; the forger could kill that process directly, so
   this grants nothing new. Termination is explicit and names each pid.
+  *Amendment 2026-12-22 (owner):* this replaces "It refuses a pid below 2" for every line, which would have refused
+  the record of a runner that is pid 1 of its container.
 - `EPERM` is reported as `unverifiable`. There is no privilege escalation.
 
 ### 7. Resume (Q4)

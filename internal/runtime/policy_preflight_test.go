@@ -226,14 +226,15 @@ func TestEnforceShellPathsWriteWithoutMechanismFailsPreflight(t *testing.T) {
 	}
 }
 
-// Owner decision D2=A of #376: until the T5 launcher check, Shell shell and
-// commands are unenforceable in enforce mode and never applied.
+// Owner decisions D2=A of #376 and D2=A of #407: until T6 enables the launcher
+// check together with policy_blocked, Shell shell and commands are
+// unenforceable in enforce mode and never applied.
 func TestEnforceShellLauncherKeysAreUnenforceableBeforeLauncherChecks(t *testing.T) {
 	for _, policy := range []map[string]any{{"shell": "off"}, {"commands": []any{"true"}}} {
 		sink, exec := &persisted{}, newReceiver()
 		def := withPolicy(definition(map[string]graph.NodeDefinition{"a": {Type: "shell", Config: map[string]any{"command": "/bin/true"}}}), "a", policy)
 		diagnostics := requirePolicyPreflight(t, def, policyOptions(nil, sink, graph.PolicyModeEnforce, permissions.Facts{}), sink, exec, "policy_unenforceable")
-		if !strings.Contains(diagnostics[0].Suggestion, "T5") {
+		if !strings.Contains(diagnostics[0].Suggestion, "T6") {
 			t.Errorf("remedy must name the launcher check: %+v", diagnostics[0])
 		}
 	}
