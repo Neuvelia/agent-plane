@@ -28,7 +28,7 @@ function Entry({ e }: { e: NavEntry }) {
   }
   return (
     <button type="button" className={e.active ? 'nav on' : 'nav'} aria-current={e.active ? 'page' : undefined} onClick={e.onSelect} data-testid={`nav-${e.id}`}>
-      <Icon name={e.icon} size={15} />
+      <Icon name={e.icon} size={17} />
       <span className="nav-label">{t(e.label)}</span>
       {e.badge ? (
         <span className="nav-count" data-testid="approvals-badge">
@@ -73,14 +73,14 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
       </div>
       {recent}
       {deferred.length > 0 && (
-        <>
-          <div className="side-sec" id="side-later">{t('nav.later')}</div>
+        <details className="side-fold">
+          <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}</summary>
           <div className="side-group" role="group" aria-labelledby="side-later">
             {deferred.map((e) => (
               <Entry key={e.id} e={{ ...e, disabled: true }} />
             ))}
           </div>
-        </>
+        </details>
       )}
       <div className="side-foot">
         {footer.map((e) => (
@@ -145,9 +145,13 @@ export function GlobalBar({ lost, crumbs, search }: { lost: boolean; crumbs?: Re
           {lost ? t('topbar.lost') : t('topbar.connected')}
         </span>
         {search && (
-          <button type="button" className="ib-btn ghost sm" onClick={search.onOpen} aria-label={t('palette.triggerLabel')} aria-keyshortcuts={search.ariaKeys} aria-haspopup="dialog" title={`${t('palette.triggerLabel')} (${search.keys})`} data-testid="palette-open">
-            {t('palette.trigger')}
-          </button>
+          <span className="search-trigger">
+            <button type="button" className="ib-btn ghost sm" onClick={search.onOpen} aria-label={t('palette.triggerLabel')} aria-keyshortcuts={search.ariaKeys} aria-haspopup="dialog" title={`${t('palette.triggerLabel')} (${search.keys})`} data-testid="palette-open">
+              <Icon name="search" size={14} />
+              {t('palette.trigger')}
+            </button>
+            <kbd aria-hidden="true">{search.keys}</kbd>
+          </span>
         )}
       </div>
     </header>

@@ -36,6 +36,7 @@ func validateGraph(def *graph.Definition) graph.ValidationResult {
 	executor := nodeExecutor{}
 	ids := sortedNodeIDs(def)
 	result.Diagnostics = append(result.Diagnostics, nodeTypeDiagnostics(def, ids)...)
+	result.Diagnostics = append(result.Diagnostics, tierAdapterDiagnostics(def, ids)...)
 	for _, id := range ids {
 		n := def.Nodes[id]
 		if n.Type != "shell" && n.Type != "gate" && n.Type != "agent" {
@@ -44,8 +45,12 @@ func validateGraph(def *graph.Definition) graph.ValidationResult {
 		report := func(err error, field string) {
 			result.Diagnostics = append(result.Diagnostics, nodeConfigDiagnostic(def.ID, id, field, err))
 		}
-		if err := executor.ValidateNodeConfig(id, n); err != nil {
-			report(err, "config")
+		for _, view := range n.TierNodes() {
+			// Tier nodes differ only in their adapter: one finding covers them.
+			if err := executor.ValidateNodeConfig(id, view); err != nil {
+				report(err, "config")
+				break
+			}
 		}
 		if n.Loop != nil {
 			if err := executor.ValidateNodeConfig(id, n.Loop.GateNode()); err != nil {
@@ -209,12 +214,14 @@ func unusedEdgeInputDiagnostic(graphID string, edge edgeInput, suggestion string
 }
 
 // validateForRun is the gate before a run starts, for the CLI and `serve`: the
-// graph rules and the node types, then the non-blocking unused-edge-input
+// graph rules, the node types and the adapters of loop tiers, then the non-blocking unused-edge-input
 // warnings. Node configuration is left to the executors, which report it as a
 // run failure.
 func validateForRun(def *graph.Definition) graph.ValidationResult {
 	result := graph.Validate(def)
-	result.Diagnostics = append(result.Diagnostics, nodeTypeDiagnostics(def, sortedNodeIDs(def))...)
+	ids := sortedNodeIDs(def)
+	result.Diagnostics = append(result.Diagnostics, nodeTypeDiagnostics(def, ids)...)
+	result.Diagnostics = append(result.Diagnostics, tierAdapterDiagnostics(def, ids)...)
 	result.Diagnostics = append(result.Diagnostics, unusedEdgeInputDiagnostics(def, result.Diagnostics)...)
 	return result
 }

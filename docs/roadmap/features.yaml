@@ -4,6 +4,12 @@
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
 needs_decision:
+  - id: F1.6b-Q1
+    feature: F1.6b
+    text: "Egress consent for a remote model endpoint: ADR-0066 decision 5 (accepted) puts it on the node (data_egress: remote); the owner's later tick on #203 D3 (2026-12-22) chooses consent per run (--allow-remote-model). Decide which one holds; consent per run needs a new ADR. It blocks the model adapter (F1.6b sections B and C), not the implemented tier ladder."
+  - id: F1.6b-Q2
+    feature: F1.6b
+    text: "Early escalation compares only the Check Result evidence (ADR-0066 decision 3), so a json_predicate Gate, whose evidence is constant, always ends a tier after its second consecutive red, even with two different reasons and also on the last tier. Options: (a) add the Check Result reason to the fingerprint (recommended; amends ADR-0066; no effect on the Windows command Gate, whose red reason is constant too), or (b) keep evidence only. See docs/features/F1.6b-tiered-model-ladder.md, open question 2."
   - id: F3.1-Q10
     feature: F3.1
     text: "Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the default root %LOCALAPPDATA%\\agentplane\\wt with hashed directory names; the line-endings rule, Windows only (core.autocrlf/core.eol read at preflight, passed with -c); the event schema number when event paths also accept absolute Windows paths (recommended: keep 20, validation only accepts more, as in ADR-0074; alternative: take the next number); the platform-neutral preflight codes (symlinks_unsupported, path_too_long, case_collision which also changes macOS, unrepresentable_path); the W-T1..W-T6 split in the F3.1 spec. Once accepted, ADR-0082 supersedes the Windows lines of F3.1b-AC13, the F3.1b/F3.1c specs and ADR-0041 (they cite a platform message that does not exist)."
@@ -13,27 +19,9 @@ needs_decision:
   - id: F3.3-Q7
     feature: F3.3
     text: "Launch context of a resume. 7.1: are the versioned private manifest resume.json and graph-input value files part of FR4/FR5 (recommended: yes; amends ADR-0070 decision 4)? 7.2: is every run without --resumable refused (recommended; amends ADR-0070), or is a manifest written for every stored run? See docs/features/F3.3-resume-recovery.md, T0 open question 7."
-  - id: F3.3-Q8
-    feature: F3.3
-    text: "runs resume without --retry for an uncertain node: (a) refuse before any append and list the uncertain nodes (recommended; changes acceptance criterion 2 wording and ADR-0070 decision 3), (b) record the block but keep the run resumable, or (c) end the run needs_intervention by design with a documented warning, after which --retry is refused. See docs/features/F3.3-resume-recovery.md, T0 open question 8."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.4-Q9
-    feature: F3.4
-    text: "D3, Unix orphans after a runner crash: (a) report by default and terminate only with the explicit command runs orphans RUN_ID --terminate (recommended), (b) report only, or (c) terminate automatically at serve start and resume. See docs/adr/0083-owned-process-record-and-orphans-after-a-crash.md (proposed), Q1; accepting the ADR is part of this decision."
-  - id: F3.4-Q10
-    feature: F3.4
-    text: "D3, where the owned-process record lives: (a) a private file processes.jsonl in the run directory (recommended) or (b) an event with pid and start time (event schema bump). See ADR-0083, Q2."
-  - id: F3.4-Q11
-    feature: F3.4
-    text: "D3, a process group whose leader is gone cannot be proven ours: (a) report only, never signal (recommended) or (b) allow termination with a second explicit flag. See ADR-0083, Q3."
-  - id: F3.4-Q12
-    feature: F3.4
-    text: "D3 and F3.3, resume of a run while a confirmed orphan is alive: (a) refuse with E_RESUME_ORPHAN_ALIVE (recommended) or (b) allow with a warning. A recorded runner that is itself alive refuses the resume under both answers. See ADR-0083, Q4."
-  - id: F3.4-Q13
-    feature: F3.4
-    text: "D3, which processes are recorded: (a) Shell nodes, agent CLIs, command Gates and the mutating Git helpers of worktree isolation (recommended) or (b) the same without Git helpers, which narrows D3. See ADR-0083, Q5."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -912,7 +900,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: execution-core
     spec: docs/features/F3.3-resume-recovery.md
     depends_on: ["F3.1", "F3.2", "F2.10"]
@@ -930,7 +918,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22; kod nie rozpoczęty."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6 i Q7 pozostają otwarte. Kryteria pozostają otwarte (T3-T9)."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
@@ -1003,7 +991,7 @@ features:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083"]
     divergences:
-      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 proposed, bez kodu, czeka na decyzje F3.4-Q9 do F3.4-Q13, plan O1-O7 w specu."
+      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), bez kodu, plan O1-O7 w specu."
         issue: 190
     tasks: [190, 278, 334, 335]
     note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent)."
@@ -3123,6 +3111,42 @@ features:
     divergences: []
     tasks: [360]
     note: "#360: D1 = A ticked 2026-12-20; D2 revised by the owner in chat on 2026-12-20 (the ticked D2 = A named an engine hard limit that does not exist): the desktop bounds the Settings value to 1..logical CPU cores, the engine is unchanged, and the configured value becomes serve --max-concurrency, that is the default and the limit, so New run stays lower-only. Owner answers in chat on 2026-12-21: a saved value above the core count is clamped for the session with a visible warning and the file kept (AC7); a one-core computer with no saved value keeps the serve default 2 (AC8). Enables the max concurrency row F2.5f draws as Soon. Uses only the F2.14 restart gate already on main (createRestartGate, ap:restartEngine, ADR-0060 decision 6), not F2.14's open criteria, so F2.14 is not a depends_on (spec Clarifications 2026-12-21)."
+  - id: F2.5j
+    name: "Desktop navigation and visual hierarchy"
+    kind: derived
+    parent: F2.5
+    phase: 2
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F2.5j-desktop-navigation.md
+    depends_on: ["F2.5b", "F2.5c", "F2.5d", "F2.5e", "F2.5f", "F2.5g", "F2.9", "F2.1b"]
+    acceptance:
+      - id: F2.5j-AC1
+        text: "Recent and Later fold independently. Disabled routes stay inert and search shows its shortcut."
+        status: met
+        evidence:
+          - "desktop/test/palette-view.test.tsx::F2.5j-AC1"
+          - "desktop/src/screens.stories.tsx"
+          - "desktop/e2e/demo.cjs::F2.5j-AC1"
+      - id: F2.5j-AC2
+        text: "Inspector return restores the source and list choices using fresh list data."
+        status: met
+        evidence:
+          - "desktop/src/screens.stories.tsx"
+          - "desktop/e2e/demo.cjs::F2.5j-AC2"
+      - id: F2.5j-AC3
+        text: "Both themes pass contrast checks. Navigation and selection respect reduced motion in PL and EN."
+        status: met
+        evidence:
+          - "desktop/test/contrast.test.ts::F2.5j-AC3"
+          - "desktop/src/screens.stories.tsx"
+          - "desktop/scripts/stories-smoke.cjs"
+    out_of_scope: ["Execution, persistent history, new preferences and new IPC."]
+    decisions: ["ADR-0081"]
+    divergences: []
+    tasks: []
+
   - id: F2.8a
     name: "Attempt compare (desktop)"
     kind: derived
@@ -3501,7 +3525,7 @@ features:
     parent: F1.6
     phase: 1
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: adapters
     spec: docs/features/F1.6b-tiered-model-ladder.md
     depends_on: ["F1.1", "F1.6", "F1.8", "F3.8", "F3.10"]
@@ -3509,11 +3533,15 @@ features:
       - id: F1.6b-AC1
         text: "Tiery [model x2, fake-agent x1] przy stale czerwonym Gate dają dokładnie 3 attempty na tierach 1, 1, 2 i needs_intervention."
         status: open
-        evidence: []
+        evidence:
+          - "internal/runtime/tiers_test.go::TestTiersRunInOrderAndExhaustToNeedsIntervention"
+          - "cmd/agentplane/tiers_test.go::TestCLILadderExhaustsWithExitFour"
       - id: F1.6b-AC2
         text: "Dwa kolejne red z identycznym evidence eskalują do następnego tieru z powodem identical_evidence."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/tiers_test.go::TestIdenticalEvidenceEscalatesAfterTheSecondRed"
+          - "cmd/agentplane/tiers_test.go::TestCLILadderEscalatesOnIdenticalEvidenceToTheNextAdapter"
       - id: F1.6b-AC3
         text: "Edycja poza allowed_paths lub nieparsowalna odpowiedź nie zapisuje pliku i daje red edit_out_of_scope / edit_format."
         status: open
@@ -3536,14 +3564,16 @@ features:
         evidence: []
       - id: F1.6b-AC8
         text: "Grafy bez loop.tiers zachowują semantic hash i zachowanie F1.6."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenLoopTiersAbsent"
+          - "internal/runtime/tiers_test.go::TestLoopWithoutTiersRecordsNoTierFacts"
     out_of_scope:
       - "Scoreboard i automatyczny wybór modelu, repair-from-best, darmowy retry formatu, budżety (F5.11), providery inne niż OpenAI-compatible."
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208)."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; część B/C czeka na F1.6b-Q1. Akceptowany tier w summary.json i widok tierów w inspektorze desktopu jeszcze nie istnieją."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived

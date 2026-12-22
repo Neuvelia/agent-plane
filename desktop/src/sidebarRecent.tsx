@@ -1,4 +1,4 @@
-import { ageMs, formatAge, newestRuns, SIDEBAR_RECENT } from './inbox'
+import { ageMs, formatAge, newestRuns } from './inbox'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import type { PendingApproval, RunSummary } from './types'
@@ -34,7 +34,7 @@ function RecentRow({ run, waiting, now, onOpen }: { run: RunSummary; waiting: bo
   return (
     <button type="button" className="side-run" onClick={onOpen} data-testid="recent-run">
       <Glyph kind={waiting ? 'approval' : (RUN_GLYPH[run.status] ?? 'idle')} />
-      <span className="side-run-name">{run.graph_id}</span>
+      <span className="side-run-name" title={run.graph_id}>{run.graph_id}</span>
       <span className="sr-only">{status}</span>
       <span className="side-run-age mono">{age}</span>
     </button>
@@ -46,19 +46,21 @@ export function RecentRuns({ runs, approvals, failed, onOpen, onAll, nowOverride
   const now = nowOverride ?? new Date()
   const waiting = new Set(approvals.map((a) => a.run_id))
   return (
-    <div className="side-recent" role="group" aria-labelledby="side-recent">
-      <div className="side-sec" id="side-recent">{t('nav.recent', { count: SIDEBAR_RECENT })}</div>
-      {failed ? (
-        <div className="side-note">{t('nav.recentUnavailable')}</div>
-      ) : !runs ? null : runs.length === 0 ? (
-        <div className="side-note">{t('nav.noRuns')}</div>
-      ) : (
-        newestRuns(runs).map((r) => <RecentRow key={r.run_id} run={r} waiting={waiting.has(r.run_id)} now={now} onOpen={() => onOpen(r.run_id)} />)
-      )}
-      <button type="button" className="side-run all" onClick={onAll} data-testid="recent-all">
-        <span className="side-run-name">{t('nav.allRuns')}</span>
-        {runs && !failed && <span className="side-run-age mono">{runs.length}</span>}
-      </button>
-    </div>
+    <details className="side-fold" open>
+      <summary className="side-sec" data-testid="side-recent-toggle">{t('nav.recent')}</summary>
+      <div className="side-recent">
+        {failed ? (
+          <div className="side-note">{t('nav.recentUnavailable')}</div>
+        ) : !runs ? null : runs.length === 0 ? (
+          <div className="side-note">{t('nav.noRuns')}</div>
+        ) : (
+          newestRuns(runs).map((r) => <RecentRow key={r.run_id} run={r} waiting={waiting.has(r.run_id)} now={now} onOpen={() => onOpen(r.run_id)} />)
+        )}
+        <button type="button" className="side-run all" onClick={onAll} data-testid="recent-all">
+          <span className="side-run-name">{t('nav.allRuns')}</span>
+          {runs && !failed && <span className="side-run-age mono">{runs.length}</span>}
+        </button>
+      </div>
+    </details>
   )
 }

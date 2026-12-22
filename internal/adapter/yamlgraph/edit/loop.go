@@ -30,6 +30,9 @@ func (s *session) setLoop(op Op) *Error {
 	if !graph.LoopProducer(n.Type) {
 		return loopError(op.Node, fmt.Sprintf("a %s node cannot have a loop", n.Type), "only Shell and Agent nodes loop")
 	}
+	if n.Loop != nil && n.Loop.Tiers != nil {
+		return loopError(op.Node, "replacing this loop would drop its tiers", "change the loop with the targeted loop operations, or edit tiers in the YAML text")
+	}
 	if lo, hi := attemptBounds(); op.MaxAttempts != nil && (*op.MaxAttempts < lo || *op.MaxAttempts > hi) {
 		return loopError(op.Node, fmt.Sprintf("max_attempts must be from %d to %d", lo, hi), "")
 	}

@@ -1,6 +1,6 @@
 # ADR-0083 - Owned-process record and orphans after a runner crash
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); not implemented
 **Date:** 2026-12-22
 **Features:** F3.4 (#190), durable criterion D3
 **Extends:** [ADR-0027](0027-durable-run-state.md) (one more non-authoritative file in the run directory) and
@@ -10,8 +10,7 @@ not start)
 [ADR-0070](0070-resume-and-recovery-semantics.md) (resume), [ADR-0079](0079-loopback-api-cancel-route.md)
 (no route addresses a process)
 
-Nothing here is implemented. No code is written until the owner accepts this ADR and answers the questions at the
-end. Product name: Tarmind (in code today: agentplane).
+Nothing here is implemented yet; tasks O1-O7 in the F3.4 spec implement it. Product name: Tarmind (in code today: agentplane).
 
 ## Context
 
@@ -42,7 +41,7 @@ wrong guess kills an unrelated program of the user.
 
 ## Decision
 
-The recommended decision. Points marked (Qn) depend on an owner question.
+Points marked (Qn) were owner questions; the answers are at the end.
 
 ### 1. A private file in the run directory, not an event (Q2)
 
@@ -348,7 +347,9 @@ synchronise; a timeout is only a hang guard.
 - **Never signal a stranger:** a live helper of the test with a falsified start time in the record must still answer
   on its pipe after `--terminate`.
 
-## Owner questions
+## Owner questions (answered)
+
+The owner accepted the recommended option of every question on 2026-12-22: Q1-Q5 = A.
 
 1. **Q1 - Terminate or report?** A: report by default, terminate with `runs orphans RUN_ID --terminate`. B: report
    only. C: terminate automatically at `serve` start and resume. **Recommendation: A.**

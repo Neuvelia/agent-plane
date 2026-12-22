@@ -28,6 +28,7 @@ const WELCOME_SETTLE_MS = 4000
 
 // roadmap: F2.5g-AC6 (the revised run inspector stories are required and rendered like every other)
 const REQUIRED = [
+  'screens--return-to-queue', 'screens--return-to-history', 'screens--return-to-approvals',
   'ui-primitives--pills', 'ui-primitives--buttons', 'ui-primitives--card-with-header', 'ui-primitives--segmented', 'ui-primitives--segmented-disabled', 'ui-primitives--kpis', 'ui-primitives--fields',
   'ui-data--outcomes', 'ui-data--events', 'ui-data--timeline', 'ui-data--yaml',
   'ui-shell--sidebar-with-deferred-entries', 'ui-shell--sidebar-recent-runs', 'ui-shell--sidebar-recent-unavailable', 'ui-shell--sidebar-no-runs', 'ui-shell--rail', 'ui-shell--global-bar-connected', 'ui-shell--global-bar-lost', 'ui-shell--global-bar-with-search', 'ui-shell--breadcrumbs',
@@ -340,16 +341,16 @@ async function checkProfileMenu(browser, origin, fail) {
   await openAbout()
   const route = () => page.evaluate(() => document.querySelector('main')?.innerHTML.length)
   const before = await route()
-  await page.keyboard.press('Control+,')
-  await page.keyboard.press('Control+/')
-  expect((await page.$('[data-testid="shortcuts-dialog"]')) === null, 'Ctrl+/ opened a second window over About')
-  expect((await route()) === before, 'Ctrl+, changed the screen behind About')
+  await page.keyboard.press('ControlOrMeta+,')
+  await page.keyboard.press('ControlOrMeta+/')
+  expect((await page.$('[data-testid="shortcuts-dialog"]')) === null, 'Ctrl/Cmd+/ opened a second window over About')
+  expect((await route()) === before, 'Ctrl/Cmd+, changed the screen behind About')
   await page.mouse.click(4, 4)
   await page.waitForSelector('[data-testid="about-dialog"]', { state: 'detached' })
   expect((await focused()) === 'profile', `focus did not return to the profile button after a backdrop press: ${await focused()}`)
   await openAbout()
   await page.click('[data-testid="about-dialog-close"]')
-  await page.keyboard.press('Control+/')
+  await page.keyboard.press('ControlOrMeta+/')
   // The shortcut list's entrance (160 ms) outlasts About's old exit timer (140 ms): once it has
   // settled, a late onClose from About would already have closed it.
   await page.waitForSelector('[data-testid="shortcuts-dialog"][open]')
@@ -364,7 +365,7 @@ async function checkProfileMenu(browser, origin, fail) {
   await page.click('[data-testid="profile"]')
   await page.waitForSelector('[data-testid="profile-menu"]')
   await page.click('.pm-who')
-  await page.keyboard.press('Control+/')
+  await page.keyboard.press('ControlOrMeta+/')
   await page.waitForSelector('[data-testid="profile-menu"]', { state: 'detached' })
   await page.waitForSelector('[data-testid="shortcuts-dialog"][open]')
   await page.keyboard.press('Escape')

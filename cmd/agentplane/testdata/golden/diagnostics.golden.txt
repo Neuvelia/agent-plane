@@ -85,6 +85,12 @@
 ## E_LOOP_INVALID exit=3 stderr=""
 {"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_LOOP_INVALID","message":"loop requires a candidate output dependency","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop"},"suggestion":"declare an Agent or Shell loop with a bounded budget and explicit typed Gate bindings"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"predicate requires exactly one of expected or expected_json","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.gate"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
 
+## E_LOOP_TIERS_ADAPTER exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"summary\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.summary"},"suggestion":"remove the output or bind it to an edge or graph output"},{"severity":"error","code":"E_LOOP_TIERS_ADAPTER","message":"node \"a\" tier 2 names unknown adapter \"model\"","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.tiers[1].adapter"},"suggestion":"use one of the adapters: codex, claude, cursor-agent, gemini, grok, copilot, opencode"}],"failure":null,"error":null}
+
+## E_LOOP_TIERS_BUDGET exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_LOOP_TIERS_BUDGET","message":"tier attempts add up to 2 but max_attempts is 3","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.tiers"},"suggestion":"make the attempts of all tiers add up to max_attempts (3 when omitted)"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"summary\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.summary"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
 ## E_NODE_CONFIG_INVALID exit=3 stderr=""
 {"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": command must be a nonempty string","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
 

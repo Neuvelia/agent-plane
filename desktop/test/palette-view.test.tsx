@@ -64,13 +64,13 @@ describe('CommandPalette', () => {
 })
 
 describe('GlobalBar search', () => {
-  it('[F2.5d-AC1] offers the palette as a button that names its shortcut', () => {
+  it('[F2.5d-AC1] [F2.5j-AC1] offers the palette as a button that names its shortcut', () => {
     const out = renderToStaticMarkup(
       <I18nProvider locale="en">
         <GlobalBar lost={false} search={{ onOpen: noop, keys: 'Ctrl K', ariaKeys: 'Control+K' }} />
       </I18nProvider>,
     )
-    const button = /<button[^>]*data-testid="palette-open"[^>]*>Search<\/button>/.exec(out)
+    const button = /<button[^>]*data-testid="palette-open"[^>]*>.*?Search<\/button><kbd[^>]*>Ctrl K<\/kbd>/.exec(out)
     expect(button).not.toBeNull()
     expect(button![0]).toContain('aria-label="Search and commands"')
     expect(button![0]).toContain('aria-keyshortcuts="Control+K"')

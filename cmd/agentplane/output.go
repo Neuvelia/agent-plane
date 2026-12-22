@@ -92,7 +92,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 		return err
 	case events.AttemptStarted:
 		p := event.Payload.(events.AttemptStartedPayload)
-		_, err := fmt.Fprintf(r.stderr, "%s attempt %d/%d started: %s\n", event.NodeID, p.Number, p.MaxAttempts, event.AttemptID)
+		_, err := fmt.Fprintf(r.stderr, "%s attempt %d/%d started%s: %s\n", event.NodeID, p.Number, p.MaxAttempts, tierText(p), event.AttemptID)
 		return err
 	case events.AttemptFinished:
 		if err := r.flushNode(event.NodeID); err != nil {
@@ -249,6 +249,19 @@ func withReason(status, reason string) string {
 		return status
 	}
 	return status + " (" + reason + ")"
+}
+
+// tierText names the tier of a tiered loop's attempt and why the loop escalated
+// to it: " (tier 2, claude, identical_evidence)"; empty without tiers.
+func tierText(p events.AttemptStartedPayload) string {
+	if p.Tier == 0 {
+		return ""
+	}
+	text := fmt.Sprintf(" (tier %d, %s", p.Tier, p.Adapter)
+	if p.EscalationReason != "" {
+		text += ", " + string(p.EscalationReason)
+	}
+	return text + ")"
 }
 
 // trackForced remembers a forced kill of a node's process tree until the node's

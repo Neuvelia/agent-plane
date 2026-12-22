@@ -112,8 +112,11 @@ type OutputDefinition struct {
 // LoopDefinition checks each candidate before publishing any producer outputs.
 type LoopDefinition struct {
 	MaxAttempts int
-	Gate        LoopGateDefinition
-	Bindings    []LoopBinding
+	// Tiers is the optional adapter ladder of an Agent loop (F1.6b); nil means
+	// the node's config.adapter runs every attempt.
+	Tiers    []LoopTier
+	Gate     LoopGateDefinition
+	Bindings []LoopBinding
 }
 type LoopGateDefinition struct {
 	Inputs map[string]PortDefinition
