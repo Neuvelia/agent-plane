@@ -36,7 +36,12 @@ func newShellIsolationFixture(t *testing.T) shellIsolationFixture {
 	isolationGit(t, source, "init", "-q")
 	isolationGit(t, source, "add", ".")
 	isolationGit(t, source, "commit", "-qm", "base")
-	return shellIsolationFixture{source: source, root: filepath.Join(t.TempDir(), "worktrees"), binary: buildGoldenBinary(t)}
+	// The CLI prints resolved paths (macOS: /var -> /private/var).
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shellIsolationFixture{source: source, root: filepath.Join(base, "worktrees"), binary: buildGoldenBinary(t)}
 }
 
 // shellIsolationNode is a loop Shell that runs script in cwd (YAML text, empty
