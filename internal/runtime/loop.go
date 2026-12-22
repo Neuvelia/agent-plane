@@ -44,10 +44,7 @@ func preflightLoops(ctx context.Context, d *graph.Definition, e Executor) error 
 	}
 	for _, id := range ids {
 		n := d.Nodes[id]
-		if err := p.ValidateNodeConfig(id, n); err != nil {
-			return fail(id, err)
-		}
-		if err := p.ValidateNodeConfig(id, n.Loop.GateNode()); err != nil {
+		if err := validateLoopNode(p, id, n); err != nil {
 			return fail(id, err)
 		}
 		if n.Loop.Gate.Config["kind"] == "changed_files_scope" {
@@ -79,7 +76,7 @@ func preflightLoops(ctx context.Context, d *graph.Definition, e Executor) error 
 		if err := ctx.Err(); err != nil {
 			return nil
 		}
-		if err := p.PreflightNode(ctx, id, d.Nodes[id]); err != nil {
+		if err := detectLoopNode(ctx, p, id, d.Nodes[id]); err != nil {
 			if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 				return nil
 			}
@@ -223,9 +220,14 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, id string, n graph.N
 	return work
 }
 
-type interventionError struct{}
+// interventionError ends an exhausted loop. repeated says that the last tier
+// ended before its budget because its evidence repeated (F1.6b).
+type interventionError struct{ repeated bool }
 
-func (interventionError) Error() string {
+func (e interventionError) Error() string {
+	if e.repeated {
+		return "the last tier repeated identical check evidence; intervention required"
+	}
 	return "correction attempt budget exhausted; intervention required"
 }
 func (interventionError) DiagnosticCode() string { return "E_LOOP_NEEDS_INTERVENTION" }

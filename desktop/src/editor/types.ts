@@ -7,8 +7,16 @@ export interface PortDef {
   type: string
   required?: boolean
 }
+/** F1.6b: one tier of an Agent loop's ladder. Shown, never edited, by the desktop. */
+export interface LoopTierDef {
+  adapter: string
+  attempts: number
+  config?: Record<string, unknown>
+}
 export interface LoopDef {
   max_attempts?: number
+  /** F1.6b: ordered tiers; they replace the node's `config.adapter`. Absent without a ladder. */
+  tiers?: LoopTierDef[]
   gate: { inputs?: Record<string, PortDef>; config?: Record<string, unknown> }
   bindings: EdgeDef[]
 }

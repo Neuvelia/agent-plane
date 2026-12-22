@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -72,13 +73,18 @@ func refuseUnredactedEnvironment(def *graph.Definition, checks agentStartChecks)
 	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: agentEnvironmentNotRedactedCode, Message: "agent environment_refs deliver " + strings.Join(names, ", ") + " without redaction; add the name to the adapter's extra environment names in Settings, Agents, or start serve with --redact-env NAME, then restart the engine (ADR-0058)"}
 }
 
-// nodesByAdapter maps each adapter an Agent node names to the sorted ids of
-// the nodes naming it.
+// nodesByAdapter maps each adapter an Agent node names, in its config or in a
+// loop tier (F1.6b), to the sorted ids of the nodes naming it.
 func nodesByAdapter(def *graph.Definition) map[agent.AdapterID][]string {
 	byAdapter := map[agent.AdapterID][]string{}
 	for _, id := range agentNodeIDs(def) {
-		name, _ := def.Nodes[id].Config["adapter"].(string)
-		byAdapter[agent.AdapterID(name)] = append(byAdapter[agent.AdapterID(name)], id)
+		for _, view := range def.Nodes[id].TierNodes() {
+			name, _ := view.Config["adapter"].(string)
+			adapter := agent.AdapterID(name)
+			if !slices.Contains(byAdapter[adapter], id) {
+				byAdapter[adapter] = append(byAdapter[adapter], id)
+			}
+		}
 	}
 	return byAdapter
 }
@@ -91,6 +97,13 @@ func sortedAdapters(byAdapter map[agent.AdapterID][]string) []agent.AdapterID {
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	return ids
+}
+
+// distinctSorted sorts node ids and drops repeats: a node with tiers can name
+// several refused adapters.
+func distinctSorted(ids []string) []string {
+	sort.Strings(ids)
+	return slices.Compact(ids)
 }
 
 // refuseUnregisteredAdapters is ADR-0060 decision 4.3: every adapter an Agent
@@ -110,8 +123,7 @@ func refuseUnregisteredAdapters(def *graph.Definition, adapters serveAdapters) e
 	if len(nodes) == 0 {
 		return nil
 	}
-	sort.Strings(nodes)
-	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterNotRegisteredCode, Message: strings.Join(remedies, "; "), Nodes: nodes}
+	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterNotRegisteredCode, Message: strings.Join(remedies, "; "), Nodes: distinctSorted(nodes)}
 }
 
 // refuseUnavailableAdapters is ADR-0060 decision 4.4: Detect of every named
@@ -146,8 +158,7 @@ func refuseUnavailableAdapters(ctx context.Context, def *graph.Definition, adapt
 	if len(nodes) == 0 {
 		return nil
 	}
-	sort.Strings(nodes)
-	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterUnavailableCode, Message: strings.Join(reasons, "; "), Nodes: nodes}
+	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterUnavailableCode, Message: strings.Join(reasons, "; "), Nodes: distinctSorted(nodes)}
 }
 
 // unavailableText is "<display> is not available (status[, reason]): remedy".

@@ -52,7 +52,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				}
 				if work.check != nil && work.check.Verdict == "red" {
 					outcome = "rejected"
-					if state.numbers[work.id] >= definition.Nodes[work.id].Loop.Attempts() {
+					if state.exhausted(work.id, definition.Nodes[work.id].Loop, work.check) {
 						outcome = "needs_intervention"
 					}
 					if ctx.Err() != nil {
@@ -94,7 +94,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				continue
 			}
 			if outcome == "needs_intervention" {
-				nodeResult.Failure = &run.Failure{NodeID: work.id, Kind: run.FailureNeedsIntervention, Err: interventionError{}}
+				nodeResult.Failure = &run.Failure{NodeID: work.id, Kind: run.FailureNeedsIntervention, Err: state.intervention(work.id)}
 				machine.transitionNode(work.id, run.NodeFailed)
 				continue
 			}
@@ -192,7 +192,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 // another attempt: the executor returned (it was not abandoned) and budget
 // remains. It clears the feedback and closes a unit's attempt.
 func (machine *runMachine) retryTimedOut(work completedNode, node graph.NodeDefinition, state *batchState) bool {
-	if work.shutdown || state.numbers[work.id] >= node.Loop.Attempts() {
+	if work.shutdown || state.exhausted(work.id, node.Loop, nil) {
 		return false
 	}
 	if machine.units[work.id] != nil && machine.units.closeUnchecked(work.id, work.attemptID) != nil {
