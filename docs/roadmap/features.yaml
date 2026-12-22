@@ -893,7 +893,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: execution-core
     spec: docs/features/F3.3-resume-recovery.md
     depends_on: ["F3.1", "F3.2", "F2.10"]
@@ -911,7 +911,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenia run_resumed, node_finished.value_ref i powód uncertain_side_effect w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. Kryteria pozostają otwarte (T3-T9)."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenia run_resumed, node_finished.value_ref i powód uncertain_side_effect w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. Słownik uncertain_side_effect wynika z zaakceptowanych decyzji 3 i 6 ADR-0070; jego użycie czeka na odpowiedź właściciela na F3.3-Q8. Kryteria pozostają otwarte (T3-T9)."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap

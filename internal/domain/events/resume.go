@@ -105,15 +105,16 @@ func validateResumeClasses(classes []nodeList, retried []string) error {
 	return nil
 }
 
-// validateNodeIDList requires a list (not null) of distinct, non-empty UTF-8
-// node IDs. A graph node ID has no length bound, so none is applied here.
+// validateNodeIDList requires a list (not null) of distinct node
+// IDs in the graph identifier grammar, which node IDs and ports share. A graph
+// node ID has no length bound, so none is applied here.
 func validateNodeIDList(name string, list []string) error {
 	if list == nil {
 		return fmt.Errorf("run_resumed %s must be a list", name)
 	}
 	seen := make(map[string]bool, len(list))
 	for _, id := range list {
-		if strings.TrimSpace(id) == "" || !utf8.ValidString(id) {
+		if !validPortIdentifier(id) {
 			return fmt.Errorf("run_resumed %s holds an invalid node ID", name)
 		}
 		if seen[id] {

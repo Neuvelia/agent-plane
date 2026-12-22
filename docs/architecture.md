@@ -392,8 +392,10 @@ instead of failing on an unknown field.
   is a subset of uncertain),
   the optional `node_finished.value_ref` (output port to the SHA-256 of its
   private value file, never a value) and the terminal reason
-  `uncertain_side_effect`. Readers reject them below 21. The resume entry
-  point that emits them is a later F3.3 task.
+  `uncertain_side_effect`. Readers reject them below 21. Nothing emits them
+  yet: the resume entry point is a later F3.3 task, and the use of
+  `uncertain_side_effect` (vocabulary from ADR-0070 decisions 3 and 6) is
+  pending F3.3-Q8.
 
 ## Selected values (schema 16)
 

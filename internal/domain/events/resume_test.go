@@ -81,6 +81,9 @@ func TestRunResumedRejectsValuesOutsideTheContract(t *testing.T) {
 		"null kept":                mutate(func(p *RunResumedPayload) { p.Kept = nil }),
 		"null waiting":             mutate(func(p *RunResumedPayload) { p.Waiting = nil }),
 		"empty node ID":            mutate(func(p *RunResumedPayload) { p.Pending = []string{" "} }),
+		"node ID with space":       mutate(func(p *RunResumedPayload) { p.Pending = []string{"build app"} }),
+		"node ID with newline":     mutate(func(p *RunResumedPayload) { p.Uncertain = []string{"b\n"} }),
+		"node ID is a path":        mutate(func(p *RunResumedPayload) { p.Waiting = []string{"/home/user/secret.txt"} }),
 		"duplicate node":           mutate(func(p *RunResumedPayload) { p.Uncertain = []string{"b", "b"} }),
 		"not UTF-8":                mutate(func(p *RunResumedPayload) { p.Retried = []string{"\xff"} }),
 		"kept and pending overlap": mutate(func(p *RunResumedPayload) { p.Pending = []string{"a"} }),
@@ -240,12 +243,6 @@ func TestResumeEventsCarryNoValueContent(t *testing.T) {
 	var keys map[string]json.RawMessage
 	if err := json.Unmarshal(resumed, &keys); err != nil || len(keys) != 6 {
 		t.Fatalf("run_resumed payload keys = %v (%v), want the six contract keys", keys, err)
-	}
-	ref := NodeFinishedPayload{Status: "succeeded", ValueRef: map[string]string{"out": testValueHash}}
-	for _, hash := range ref.ValueRef {
-		if !valueRefPattern.MatchString(hash) {
-			t.Fatalf("value_ref holds a non-hash %q", hash)
-		}
 	}
 	const wire = `{"event_schema_version":21,"type":%q,"timestamp":"2026-11-01T09:00:03Z","sequence":3,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","payload":%s}`
 	bases := map[Type]string{
