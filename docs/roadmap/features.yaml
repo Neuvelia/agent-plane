@@ -851,7 +851,7 @@ features:
         adr: ADR-0024
       - text: "Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji."
         adr: ADR-0041
-      - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (W-T1 gotowe: internal/canonpath)."
+      - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (gotowe: W-T1 i W-T2a, czyli ścieżki kanoniczne oraz katalog główny z ACL i limitem ścieżek)."
         issue: 324
       - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); Agent, który w trakcie próby podmieni ten katalog na symlink, nadal może przekierować test_command."
         adr: ADR-0024

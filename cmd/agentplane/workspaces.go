@@ -125,7 +125,7 @@ func (g *gitWorkspaces) resolveRoot() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("no default worktree root (pass --worktree-root): %w", err)
 	}
-	return filepath.Join(cache, "agentplane", "worktrees"), nil
+	return filepath.Join(cache, "agentplane", worktree.DefaultRootLeaf), nil
 }
 
 func (g *gitWorkspaces) manager() (*worktree.Manager, error) {

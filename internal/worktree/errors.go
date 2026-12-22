@@ -19,6 +19,7 @@ const (
 	CodeSubmodule    Code = "submodule"     // source contains a gitlink
 	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter driver
 	CodeWorktreeRoot Code = "worktree_root" // unsafe or unusable worktree root
+	CodePathTooLong  Code = "path_too_long" // a tracked path does not fit below the worktree root (Windows)
 	CodeCreate       Code = "worktree_create"
 	CodeSnapshot     Code = "snapshot"
 	CodeNestedRepo   Code = "nested_repository" // a unit's worktree contains a nested repository

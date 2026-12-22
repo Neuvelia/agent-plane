@@ -3,7 +3,6 @@ package worktree
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -48,9 +47,9 @@ type Handle struct {
 // Path returns the absolute canonical worktree directory.
 func (h *Handle) Path() string { return h.path }
 
-// NewManager creates (or validates) the worktree root. A new root is created
-// with mode 0700; an existing one must be a real directory, not a symlink, and
-// not accessible to group or others.
+// NewManager creates (or validates) the worktree root. It is private to the
+// current user: mode 0700, on Windows an equivalent access list. An existing
+// root must be just as private and a real directory, not a link.
 func NewManager(root string) (*Manager, error) {
 	if !filepath.IsAbs(root) || strings.ContainsAny(root, "\x00\n\r") {
 		return nil, fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
@@ -66,13 +65,13 @@ func NewManager(root string) (*Manager, error) {
 	return &Manager{root: real, live: map[*Handle]struct{}{}}, nil
 }
 
-// ensureRoot creates a missing root with mode 0700 and rejects a root that is
+// ensureRoot creates a missing root private to the user and rejects a root that is
 // not a private, real directory.
 func ensureRoot(root string) error {
 	info, err := os.Lstat(root)
 	switch {
 	case os.IsNotExist(err):
-		if err := os.MkdirAll(root, 0o700); err != nil {
+		if err := createRoot(root); err != nil {
 			return fail(CodeWorktreeRoot, "cannot create the worktree root", err)
 		}
 		if info, err = os.Lstat(root); err != nil {
@@ -84,10 +83,7 @@ func ensureRoot(root string) error {
 	if canonpath.IsLink(info.Mode()) || !info.IsDir() {
 		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink, junction or file", nil)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return fail(CodeWorktreeRoot, fmt.Sprintf("worktree root permissions %o expose it to other users; run chmod 700 on it", info.Mode().Perm()), nil)
-	}
-	return nil
+	return verifyPrivate(root, info)
 }
 
 // Root returns the canonical worktree root.
@@ -99,7 +95,7 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := m.validateCreate(src, runID, nodeRunID); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(m.root, "agentplane-"+runID+"-"+nodeRunID)
+	path := filepath.Join(m.root, directoryName(runID, nodeRunID))
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
