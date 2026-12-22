@@ -80,15 +80,15 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404 |
+| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404, #425 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 0/2 | #207 |
-| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #334, #335 |
+| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #334, #335, #412 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | done | 2/2 | #200, #328, #329, #369 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
-| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 1/3 | #184, #187, #330, #331, #376, #407 |
+| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 5/8 | #184, #187, #330, #331, #376, #407, #414 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | F3.11 | Local Diagnostics | P1 | in_progress | 0/1 |  |
 
@@ -214,6 +214,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.3-AC2 | Niepewny command z side effect nie jest automatycznie replayowany. |  |  |
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu, którego ta kompilacja nie umie zablokować; samo blokowanie zapisu wymaga T5-T7 i F3.9b. |
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
+| F3.9-AC6 | Audit mode: the same violations produce policy_violation with outcome: recorded, the node outcome and run result are unchanged, and unobservable permissions are marked unobserved. | #414 | Spec criterion 14. Partly (F3.9a T6a): a launch the shell/commands policy would refuse is recorded and starts, and the node and run succeed. Out-of-scope Shell writes (A15) and secret_in_workspace violations, and the unobserved marking, are T6b. |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
@@ -255,7 +256,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |
 | F3.1 | Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji. | ADR-0041 |  |  |
 | F3.1 | Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (gotowe: W-T1 i W-T2a, czyli ścieżki kanoniczne oraz katalog główny z ACL i limitem ścieżek). |  | #324 |  |
-| F3.1 | Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); Agent, który w trakcie próby podmieni ten katalog na symlink, nadal może przekierować test_command. | ADR-0024 |  |  |
+| F3.1 | Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i mount wewnątrz worktree. | ADR-0024 |  |  |
 | F3.2 | Testy store uruchomił natywnie na Windows autor PR #394 na lokalnej maszynie 2026-12-22 (według jego raportu; zamiana snapshotu z ponowieniem, zamknięcie uchwytów, wstrzyknięty błąd fsync; #324 grupa 3); TestListFiveThousandRunsMeetsTheBudget raz nie przeszedł z przejściowym błędem współdzielenia i przeszedł przy ponowieniach. Runner Windows na GitHubie nie uruchomił jeszcze tych poprawek (job windows-x64 jest ręczny); run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
 | F3.4 | Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); żaden run jeszcze ich nie wywołuje, podłączenie wykonawców, raport, terminacja i resume to O3-O7. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |

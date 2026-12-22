@@ -72,19 +72,19 @@ func (b *scanBook) take(id string) scanSession {
 	return session
 }
 
-// scanRequest identifies the node run a worker drives.
-type scanRequest struct {
+// nodeWork is the node run a worker drives.
+type nodeWork struct {
 	id       string
 	node     graph.NodeDefinition
 	redactor *logRedactor
 	// endsLoop forecasts whether a red check ends the loop (batchState.forecast);
 	// nil for a node without a loop.
 	endsLoop func(*events.GateCheckPayload) bool
-	// worktree is the isolated node's whole worktree, or empty. Its non-ignored
-	// files are integrated wherever they are, so all of it is scanned even when
+	// isolated holds the isolated node's worktree. Its non-ignored files are
+	// integrated wherever they are, so all of it is scanned even when
 	// the Shell cwd is a subdirectory. The scan also covers ignored files, which
 	// are not integrated and go with the worktree under the default retention.
-	worktree string
+	isolated isolatedDirectories
 }
 
 // scanned wraps one worker cycle. A node without a grant runs untouched: no
@@ -93,13 +93,13 @@ type scanRequest struct {
 // scan never blocks the coordinator or sibling nodes. A cancelled run is not
 // scanned: nothing is known about the workspace and an event would blur the
 // trace. The result is carried on the worker result; the coordinator emits it.
-func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce func() completedNode) completedNode {
+func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func() completedNode) completedNode {
 	targets := m.secretEnvFor(request.id, request.node).Targets()
 	if len(targets) == 0 || ctx.Err() != nil {
 		return produce()
 	}
 	if _, open := m.scans.lookup(request.id); !open {
-		m.scans.store(request.id, m.beginScan(ctx, scanRoot(request)))
+		m.scans.store(request.id, m.beginScan(ctx, request))
 	}
 	work := produce()
 	if ctx.Err() != nil {
@@ -109,16 +109,20 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 	if attemptWillRetry(ctx, request, work) {
 		return work
 	}
-	check := m.finishScan(ctx, m.scans.take(request.id), targets, request.redactor)
+	session := m.scans.take(request.id)
+	if session.err == nil {
+		session.err = request.isolated.checkRoot()
+	}
+	check := m.finishScan(ctx, session, targets, request.redactor)
 	work.scan = &check
 	return work
 }
 
 // scanRoot is the directory a node works in: its isolated worktree, the Agent
 // workspace or the Shell cwd. Empty means the runner's own.
-func scanRoot(request scanRequest) string {
-	if request.worktree != "" {
-		return request.worktree
+func scanRoot(request nodeWork) string {
+	if root := request.isolated.root(); root != "" {
+		return root
 	}
 	for _, key := range []string{"workspace", "cwd"} {
 		if root, ok := request.node.Config[key].(string); ok {
@@ -128,13 +132,16 @@ func scanRoot(request scanRequest) string {
 	return ""
 }
 
-func (m *runMachine) beginScan(ctx context.Context, root string) scanSession {
+func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSession {
 	if m.scanner == nil {
 		return scanSession{err: errScannerNotConfigured}
 	}
+	if err := request.isolated.checkRoot(); err != nil {
+		return scanSession{err: err}
+	}
 	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
 	defer cancel()
-	window, err := m.scanner.Begin(ctx, root)
+	window, err := m.scanner.Begin(ctx, scanRoot(request))
 	if err == nil && window == nil {
 		err = errors.New("workspace scanner returned no window")
 	}
@@ -158,7 +165,7 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, target
 
 // attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
 // check; whether the loop has an attempt left is the same decision (endsLoop).
-func attemptWillRetry(ctx context.Context, request scanRequest, work completedNode) bool {
+func attemptWillRetry(ctx context.Context, request nodeWork, work completedNode) bool {
 	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
 		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
 }

@@ -42,6 +42,7 @@ type Handle struct {
 	src       Source
 	runID     string
 	nodeRunID string
+	pointer   []byte // contents of the .git file Git wrote at creation
 }
 
 // Path returns the absolute canonical worktree directory.
@@ -96,6 +97,9 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 		return nil, err
 	}
 	path := filepath.Join(m.root, directoryName(runID, nodeRunID))
+	if redirected(m.root) {
+		return nil, fail(CodeReplaced, "the worktree root directory was replaced and now leads somewhere else", nil)
+	}
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
@@ -105,7 +109,11 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if canon, err := gitstate.CanonicalWorkspace(ctx, path); err != nil || canon != path {
 		return nil, fail(CodeCreate, "the new worktree is not a usable Git worktree root", err)
 	}
-	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID}
+	pointer, err := readPointer(path)
+	if err != nil {
+		return nil, fail(CodeCreate, "cannot read the .git file of the new worktree", err)
+	}
+	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer}
 	m.mu.Lock()
 	m.live[h] = struct{}{}
 	m.mu.Unlock()
@@ -148,13 +156,19 @@ type SnapshotResult struct {
 
 // Snapshot records the worktree's current contents as a commit whose only
 // parent is the base commit and stores it at ref. Ignored files are excluded.
-// It never moves a branch and never touches the source index or working tree.
+// It never moves a branch. It refuses a worktree whose root or .git file was
+// replaced, because staging there would write the source index. It trusts the
+// worktree's Git metadata in the source's .git/worktrees: a process that made
+// the index there a link to the source index still redirects the staging.
 func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (SnapshotResult, error) {
 	if err := m.requireLive(h); err != nil {
 		return SnapshotResult{}, err
 	}
 	if err := validateRef(ref); err != nil {
 		return SnapshotResult{}, fail(CodeInvalidInput, err.Error(), nil)
+	}
+	if err := h.CheckDirectory("."); err != nil {
+		return SnapshotResult{}, err
 	}
 	opts := gitstate.RunOptions{Timeout: mutateTimeout}
 	if _, err := gitstate.Run(ctx, h.path, opts, "add", "--all"); err != nil {
@@ -252,11 +266,15 @@ func countChanged(ctx context.Context, dir, from, to string) (int, error) {
 
 // Remove deletes a worktree this manager created, including untracked and
 // ignored files inside it. It never accepts a path, so a graph-controlled
-// string can never select what is deleted. On failure the directory is left in
-// place and stays tracked, so the caller can report its path and retry.
+// string can never select what is deleted, and it refuses a path that now leads
+// somewhere else, such as the source checkout. On failure the directory is left
+// in place and stays tracked, so the caller can report its path and retry.
 func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.requireLive(h); err != nil {
 		return err
+	}
+	if redirected(h.path) {
+		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
 	}
 	if _, err := gitstate.Run(ctx, h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
 		return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", err)

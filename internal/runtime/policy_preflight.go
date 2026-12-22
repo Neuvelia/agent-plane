@@ -56,6 +56,8 @@ const (
 type policyPreparation struct {
 	report    *permissions.Report
 	evaluated map[string]events.PolicyEvaluatedPayload
+	// launch holds the launcher rules of each Shell node that has any (T6a).
+	launch map[string]LaunchRestrictions
 }
 
 // preflightPolicy evaluates the policy, probes the platform, decides each
@@ -84,7 +86,11 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	if len(faults) > 0 {
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
-	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared)}, nil
+	launch, err := launchPlans(definition, report)
+	if err != nil {
+		return policyPreparation{}, err
+	}
+	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared), launch: launch}, nil
 }
 
 // nodeScopeRoot is where a node's paths.write patterns are anchored, as

@@ -19,11 +19,13 @@ The root `AGENTS.md` still applies. This file adds rules for
 | `SecretResolver` port (one method) for resolving a `secrets.Ref` to a `secrets.Value`, and the optional `SecretReceiver` executor capability | `secret_resolver.go`, `secret_receiver.go` |
 | Delivery (C4.4): `ExecutionObservation.SecretEnv` is read from `runMachine.grants` by `secretEnvFor` in `invoke`, only for the assigned node and only when the invoked node type equals the assigned one, so a loop's embedded Gate (same node ID, type `gate`) never receives values | `secret_grants.go` |
 | Workspace scan (C4.7b, F3.8 requirement 13): `WorkspaceScanner`/`ScanWindow` ports, one window per node run opened before the first attempt and scanned after the last, in the worker (`runMachine.scanned` wraps `cycle` in `batch.go`); the Check Result is built in the worker, emitted by `recordSecretScans` at the start of `acceptBatchResults` (so before `workspace_integrated`), carries no `attempt_id` and never changes node or run outcome until F3.9 hooks enforcement there. Paths are redacted before recording; `attemptWillRetry` mirrors the red-check retry rule of `accept.go`; both take "was this the last attempt" from `endsLoop` in `tiers.go`, the worker on a snapshot (`batchState.forecast`) | `secret_scan.go`, `secret_scan_check.go` |
+| Launcher enforcement (F3.9a T6a): `launchPlans` derives each Shell node's enforced (`applied`) and recorded (audit) `shell`/`commands` rules in the policy preflight; `checkLaunchDelivery` fails an enforce run whose executor does not declare `LaunchEnforcer` or is not an `ObservedExecutor`; `invoke` hands `ExecutionObservation.Launch` to the executor; an enforced refusal (`LaunchViolation`) becomes `completedNode.blocked` in the worker and `recordPolicyBlocks` emits `policy_violation` (`blocked`) and the red `execution_policy` Check Result at the start of acceptance, then the node fails as `policy_blocked` (no retry: the producer error ends a loop before its Gate); an audit refusal is emitted at once as `recorded` and changes nothing | `policy_launch.go`, `policy_violation.go` |
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
+| Check that the mapped directories of an isolated node were not replaced (#425), before each attempt, the Gate, the snapshot and the secret scan, through `Workspace.CheckDirectory` | `isolation_replaced.go`, called from `loop.go`, `isolation.go`, `secret_scan.go` |
 | Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager (also needed by an Agent whose Gate names a directory), source repository from `cwd` | `isolation_shell.go` |
 | Source checkout guard for isolated runs (`source_workspace_changed`) | `source_guard.go` |
 
@@ -78,7 +80,12 @@ The root `AGENTS.md` still applies. This file adds rules for
   base commit, never compared as path text); the graph and semantic version are never changed.
   A conflict fails the node as `needs_intervention` (outputs stay recorded,
   nothing is rerun); snapshot, integrate and create failures are `executor`
-  failures with fixed diagnostic codes and no raw Git text. Release uses a
+  failures with fixed diagnostic codes and no raw Git text. A replaced directory
+  is the `executor` failure `E_WORKSPACE_REPLACED`: never a verdict, never retried.
+  It also wraps an ordinary producer failure, but never replaces a cancellation,
+  timeout or abandonment.
+  Any new step that runs a process or Git in a worktree needs that check first.
+  Release uses a
   context detached from cancellation but bounded by `Options.CleanupTimeout`
   (default 30s; a timeout reports `cleanup_failed` / `remove_timeout`) and never
   changes run status. Isolated
@@ -125,7 +132,8 @@ Before changing a contract, read its feature spec and ADR:
   over temporary repositories for source-untouched, scoped retry, determinism,
   conflict and scope-gate behavior; `isolation_shell_test.go` runs real Shell
   units over the same composition; `isolation_gate_dir_test.go` covers the Gate
-  directories of isolated Agents.
+  directories of isolated Agents; `isolation_replaced_test.go` directories replaced
+  during a run.
 
 Run `go test ./internal/runtime/...` before the repository gate. For changes
 to concurrency, cancellation or observer callbacks, also run

@@ -25,8 +25,8 @@ const FailurePolicy FailureKind = "policy"
 // LaunchPolicy is the launcher part of a node's effective execution policy
 // that this node run enforces. The zero value enforces nothing. Only a run
 // that applies the shell or commands permission (enforce mode, state
-// prevented) sets it; until T6 wires it with policy_blocked nothing in the
-// runtime does (owner decision D2=A of #407).
+// prevented) sets it; the runtime then fails a refused node as policy_blocked
+// (F3.9a T6a).
 type LaunchPolicy struct {
 	Shell    graph.Toggle
 	Commands graph.CommandSet
@@ -49,8 +49,22 @@ type Enforcement interface {
 type LaunchRefusal struct {
 	Permission string
 	Reason     string
+	// Path is the resolved absolute path a commands refusal checked; it is
+	// empty when the launch was refused before the command was resolved.
+	Path string
 	// Cause is the mechanism's error for enforcement_unavailable, else nil.
 	Cause error
+}
+
+// PolicyViolation reports the refusal as a policy_violation fact with the
+// checked path, if any, as its evidence. The outcome is left empty: the
+// runtime decides whether the refusal blocked the node or was only recorded.
+func (r *LaunchRefusal) PolicyViolation() events.PolicyViolationPayload {
+	evidence := []string{}
+	if r.Path != "" {
+		evidence = append(evidence, r.Path)
+	}
+	return events.PolicyViolationPayload{Permission: r.Permission, Reason: r.Reason, Evidence: evidence}
 }
 
 func (r *LaunchRefusal) Error() string {
@@ -99,14 +113,43 @@ func (p LaunchPolicy) admitCommand(path string) error {
 	if !p.Commands.Declared || allowlisted(path, p.Commands.Names) {
 		return nil
 	}
-	return &LaunchRefusal{Permission: events.PolicyPermissionCommands, Reason: events.PolicyReasonLaunchRefused}
+	return &LaunchRefusal{Permission: events.PolicyPermissionCommands, Reason: events.PolicyReasonLaunchRefused, Path: path}
+}
+
+// LaunchAudit holds launcher restrictions a node run only records (audit
+// mode, F3.9 requirement 11): the launch they would refuse still starts, and
+// Record receives each refusal before the process starts: shell before the
+// command is resolved, commands after. The zero value records nothing.
+type LaunchAudit struct {
+	Shell    graph.Toggle
+	Commands graph.CommandSet
+	Record   func(*LaunchRefusal)
+}
+
+// observeProcess records a shell: off refusal; it never stops the launch.
+func (a LaunchAudit) observeProcess() {
+	if a.Record != nil && a.Shell == graph.ToggleOff {
+		a.Record(&LaunchRefusal{Permission: events.PolicyPermissionShell, Reason: events.PolicyReasonLaunchRefused})
+	}
+}
+
+// observeCommand records a commands refusal of the resolved path; it never
+// stops the launch.
+func (a LaunchAudit) observeCommand(path string) {
+	if a.Record == nil {
+		return
+	}
+	var refusal *LaunchRefusal
+	if errors.As((LaunchPolicy{Commands: a.Commands}).admitCommand(path), &refusal) {
+		a.Record(refusal)
+	}
 }
 
 // allowlisted compares the canonical form of path with the canonical form of
-// each entry. A bare entry is resolved through the same runner PATH lookup as
-// the command, so a local file that only shares the name does not match. An
-// entry or path that cannot be resolved, or has a refused form, matches
-// nothing.
+// each entry (canonicalCommandPath, per platform). A bare entry is resolved
+// through the same runner PATH lookup as the command, so a local file that
+// only shares the name does not match. An entry or path that cannot be
+// resolved, or has a refused form, matches nothing.
 func allowlisted(path string, entries []string) bool {
 	launched, err := canonicalCommandPath(path)
 	if err != nil {
@@ -125,30 +168,15 @@ func allowlisted(path string, entries []string) bool {
 	return false
 }
 
-// canonicalCommandPath is the form the allowlist compares: the path with its
-// symbolic links evaluated, refused when either form is one the platform
-// rejects (UNC, verbatim and stream forms on Windows).
-func canonicalCommandPath(path string) (string, error) {
-	if err := checkPathForm(path); err != nil {
-		return "", err
-	}
-	real, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return "", err
-	}
-	if err := checkPathForm(real); err != nil {
-		return "", err
-	}
-	return real, nil
-}
-
 // launchPath applies the launcher checks and returns the absolute path to
 // start. A refusal is FailurePolicy; a command that cannot be resolved is
-// FailureStart, as when exec.Cmd.Start could not find it.
-func launchPath(ctx context.Context, cfg config, policy LaunchPolicy) (string, *ExecutionError) {
+// FailureStart, as when exec.Cmd.Start could not find it. Audited rules only
+// record what they would refuse.
+func launchPath(ctx context.Context, cfg config, policy LaunchPolicy, audit LaunchAudit) (string, *ExecutionError) {
 	if err := policy.admitProcess(ctx); err != nil {
 		return "", &ExecutionError{Kind: FailurePolicy, Cause: err}
 	}
+	audit.observeProcess()
 	path, err := resolveCommand(cfg.command, cfg.cwd)
 	if err != nil {
 		return "", &ExecutionError{Kind: FailureStart, Cause: err}
@@ -156,6 +184,7 @@ func launchPath(ctx context.Context, cfg config, policy LaunchPolicy) (string, *
 	if err := policy.admitCommand(path); err != nil {
 		return "", &ExecutionError{Kind: FailurePolicy, Cause: err}
 	}
+	audit.observeCommand(path)
 	return path, nil
 }
 

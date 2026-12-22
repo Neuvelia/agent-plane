@@ -84,6 +84,7 @@ func TestGroupListingReportsWhatItCannotRead(t *testing.T) {
 const (
 	plainProcMount  = "22 28 0:21 / /proc rw,relatime shared:12 - proc proc rw\n"
 	hidingProcMount = "22 28 0:21 / /proc rw,relatime - proc proc rw,gid=5,hidepid=invisible\n"
+	emulatedLoadavg = plainProcMount + "9 22 0:4 /proc/loadavg /proc/loadavg rw - fuse.lxcfs lxcfs rw\n"
 )
 
 // fakeProc is a procfs root whose reader has the process id self.

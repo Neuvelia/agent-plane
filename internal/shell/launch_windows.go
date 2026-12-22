@@ -7,9 +7,24 @@ import (
 	"strings"
 )
 
-// checkPathForm refuses UNC, verbatim, device, drive-relative and alternate
-// data stream forms of a command path (F3.9 requirement 12).
-func checkPathForm(path string) error { return windowsPathFormError(path) }
+// canonicalCommandPath is the form the allowlist compares on Windows (F3.9
+// requirement 12): the path with its symbolic links evaluated, refused when
+// either form is UNC, verbatim, device, drive-relative or an alternate data
+// stream. POSIX compares the looked-up path without evaluating links
+// (launch_other.go, owner decision 2026-12-22 on #414).
+func canonicalCommandPath(path string) (string, error) {
+	if err := windowsPathFormError(path); err != nil {
+		return "", err
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	if err := windowsPathFormError(real); err != nil {
+		return "", err
+	}
+	return real, nil
+}
 
 // sameCommandPath compares canonical command paths without regard to case, as
 // Windows file systems do by default.

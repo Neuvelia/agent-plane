@@ -87,6 +87,10 @@ type gitWorkspace struct{ handle *worktree.Handle }
 
 func (w gitWorkspace) Path() string { return w.handle.Path() }
 
+func (w gitWorkspace) CheckDirectory(relative string) error {
+	return w.handle.CheckDirectory(relative)
+}
+
 func (g *gitWorkspaces) Preflight(ctx context.Context, sourceWorkspace string) (runtime.WorkspaceSource, error) {
 	root, err := g.resolveRoot()
 	if err != nil {
