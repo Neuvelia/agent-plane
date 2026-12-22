@@ -61,6 +61,7 @@ func run(root string, mode statusMode, out io.Writer) (bool, error) {
 	c.checkRegistry(reg)
 	c.checkPhases(phases)
 	c.checkOrphanTags()
+	c.checkVerification(reg)
 	if err := syncStatus(c, root, renderStatus(reg, phases), mode); err != nil {
 		return false, err
 	}

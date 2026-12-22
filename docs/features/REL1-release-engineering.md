@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** draft
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384) implemented; the release workflow and every other target remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -19,6 +19,11 @@ version is a constant (`0.0.0-dev` in `internal/version`), nothing builds
 archives, and the desktop app cannot run outside a checkout: `desktop/electron/main.cjs`
 looks for `bin/agentplane` next to the repository (or in `AGENTPLANE_BIN`), so a
 packaged app would not find its engine. Nobody outside the repository can install it.
+
+Since the first step (#384, below) the version is a link-time variable (still
+`0.0.0-dev` in a plain build) and `make desktop-package` builds a local macOS
+arm64 `.dmg` whose app runs the engine from its own resources; there is still no
+tag, no release workflow and nothing to download.
 
 ## Goal
 
@@ -152,6 +157,94 @@ installer is published, and public copy must not claim Windows support.
     `NODE_OPTIONS` and inspector switches, loads only from its ASAR with integrity
     validation, and keeps the existing context-isolation, sandbox and CSP rules.
     A test reads the package's fuse configuration.
+
+## First step: local macOS arm64 package (#384)
+
+Owner decisions of 2026-12-22 on #384: 1 = A (a local packaging target only, no
+release workflow or tag, landing before the `tarmind` rename and renamed with
+everything else), 2 = A (ADR-0030 accepted as written), 3 = A (macOS arm64 only).
+This step implements requirements 5-7 for that one target:
+
+- `make desktop-package` runs only on an Apple silicon Mac (it exits 2 elsewhere,
+  because `hdiutil` makes the image). It builds the sidecar with `GOOS=darwin
+  GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-X
+  agentplane/internal/version.current=<version>"`, then `npm ci --ignore-scripts`,
+  the renderer build and `electron-builder --mac dmg --arm64 --publish never`
+  (`desktop/electron-builder.cjs`). The output is
+  `desktop/release/AgentPlane-<version>-arm64.dmg` with `AgentPlane.app`; the sidecar
+  is `Contents/Resources/bin/agentplane`. `app.asar` holds only Electron main
+  (`electron/*.cjs`, `electron/*.json`), the built renderer (`dist/`, without source
+  maps), `package.json` and the Linux window icon.
+- The app has an ad-hoc signature only (Apple silicon runs no unsigned code): no
+  Developer ID, no hardened runtime, no notarization. It is "unsigned" in the sense
+  of this spec. The bundle id is the decided `run.tarmind.desktop`; the app and
+  image are named AgentPlane until the rename. Electron's `userData` directory is
+  unchanged (`agentplane-desktop`), so the package and `npm start` share runs and
+  settings.
+- **Version.** There is no release tag yet. "The app's version" is the `version`
+  field of `desktop/package.json` (`0.0.0` today), which Electron reports as
+  `app.getVersion()`. `make desktop-package` stamps the sidecar with that value;
+  "the sidecar's version" is the first line of `agentplane version`. A plain
+  `go build` or `make build` still prints `0.0.0-dev`, so a packaged app refuses
+  an engine from a plain build. Once release tags exist, requirement 2 replaces the
+  source of both values with the tag.
+- **Resolution and integrity.** When `app.isPackaged` is true, main resolves
+  only `<process.resourcesPath>/bin/agentplane` (no environment variable is read,
+  no `PATH` lookup) and, before every sidecar start, runs `agentplane version`
+  with an empty environment and a 10 s bound. A different or unreadable version is
+  refused with an error box naming the engine path, both versions and the fix
+  (rebuild with `make desktop-package` or install again); the app then quits
+  without starting the sidecar. An unpackaged app keeps `AGENTPLANE_BIN` and the
+  repository's `bin/agentplane` and checks no version.
+- No network request is added and there is no updater.
+- An advisory CI job, `desktop package (macos-arm64)`, runs the target on the
+  macOS arm64 runner and checks the package (not a required check; it publishes
+  and uploads nothing).
+
+Acceptance criteria of this step (registry IDs; the list above stays the
+acceptance of REL1 as a whole):
+
+- REL1-AC1: `make desktop-package` on an Apple silicon Mac builds an unsigned macOS
+  arm64 `.dmg` whose `AgentPlane.app` holds the darwin/arm64 sidecar at
+  `Contents/Resources/bin/agentplane`, reporting the app's version, and whose
+  `app.asar` holds no sources, typings, tests, e2e, Storybook, source maps or
+  `node_modules`; the package has no publish target and only the arm64 `dmg` target.
+- REL1-AC2: in a packaged app main resolves the sidecar only from
+  `process.resourcesPath`, also when `AGENTPLANE_BIN` names another binary; a
+  missing bundled sidecar is an error with no fallback; an unpackaged app keeps
+  `AGENTPLANE_BIN` and the repository default.
+- REL1-AC3: a packaged app refuses a sidecar whose `version` output differs from
+  the app's version or cannot be read, with an error naming the engine path, both
+  versions and the fix, and starts no sidecar.
+- REL1-AC4: `agentplane version` prints the version stamped at link time
+  (`-X agentplane/internal/version.current`) and `0.0.0-dev` without stamping.
+- REL1-AC5: on an Apple silicon Mac the `.app` copied from the `.dmg` starts from the
+  Finder or the Dock (after the one-time Gatekeeper approval for a quarantined
+  copy) and runs its bundled sidecar; quitting it leaves no sidecar process; the
+  root README documents the build, the approval steps and how provider keys reach a
+  Dock-started app (read from the login shell, `launchctl setenv` as an override;
+  ADR-0062 as amended by ADR-0080, F2.14a, #385).
+- REL1-AC6: on Linux and Windows every session of the desktop app has the
+  spellchecker off and no spellchecker languages, so Chromium downloads no Hunspell
+  dictionary; macOS keeps the system spellchecker. The desktop e2e writes a
+  Chromium net-log for every launch (it records the browser process's own requests,
+  which a renderer request hook does not see) and fails when a launch left no log
+  events or when any entry names a host other than `127.0.0.1`, `localhost` or
+  `::1` in a request URL, a host lookup or a socket's remote address (#389).
+
+Left for later REL1 steps (still open above): the `tarmind` rename, the tagged
+release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
+universal build; Linux `AppImage` and `.deb`; Developer ID signing and
+notarization; Electron fuses (requirement 15); the license files in the package
+(requirement 1); the packet-capture check of requirement 8 in the release smoke
+test. Observed while checking this step on Linux (2026-12-22) and fixed by #389
+(REL1-AC6): the unpacked Linux app, like `npm start`, connected to
+`redirector.gvt1.com` at start. A net-log confirmed the cause: Chromium's
+spellchecker fetching `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic`,
+its only request outside loopback. `setSpellCheckerEnabled(false)` alone still
+downloads; an empty language list stops it. Text fields have no spellchecking on
+Linux and Windows (owner decision on #389); the macOS app uses the system
+spellchecker.
 
 ## Data / API contracts affected
 

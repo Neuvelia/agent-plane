@@ -24,9 +24,11 @@ is superseded.
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--watch | --json] ...
-agentplane serve [--store-dir DIR] ...      # loopback API for the desktop
+agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074)
+agentplane serve [--store-dir DIR] [--keep-shell-logs] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
+agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
+agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
 agentplane version
 ```
 
@@ -81,7 +83,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **17**, ADR-0061), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **20**, ADR-0078), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -111,6 +113,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
 | `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (defined, not yet emitted) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
+| `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -129,8 +132,62 @@ Schema 17 widens `executor_abandoned.reason` to every cancel reason
 (ADR-0061); readers reject the new reasons (`interrupt`, `user_cancel`,
 `sibling_failed`) below 17.
 
-The architecture plan's `ArtifactCreated` has no canonical event yet. It
-arrives with F3.5 (artifact store).
+Schema 18 (ADR-0074, F3.5) adds `artifact_recorded`: metadata of one stored
+run artifact (artifact id `sha256-<hex>`, `type`, `media_type`, `size_bytes`,
+`sha256`, `stream`, `truncated`, `omitted_bytes`, `redactions_applied` and an
+optional `failure` code `write_failed`), never content. The producer is the
+event envelope (`node_id`, `node_run_id`, and `attempt_id` for a loop attempt, as on
+`log_chunk`; ADR-0074 amendment of 2026-12-20, no schema bump). It is validated from schema 18 and emitted by the Shell producer
+behind `--keep-shell-logs` on `run` and `serve` (F3.5 T3).
+A reader rejects it below schema 18, and a build older than 18 reports a newer
+run as unsupported. It is the canonical counterpart of the architecture plan's
+`ArtifactCreated`.
+
+The loopback API reads artifacts (F3.5 T4, ADR-0074 decision 8):
+`GET /runs/{id}/artifacts/{artifact_id}`, behind the bearer token and Host check,
+takes an id matching `^sha256-[0-9a-f]{64}$` that an `artifact_recorded` event of
+that run names; the client never sends a path. The server checks both path levels
+with Lstat, compares the opened file with `os.SameFile` and hashes the whole file
+before any header. It answers `text/plain; charset=utf-8` for a `log` and
+`application/octet-stream` otherwise, with `Content-Disposition: attachment`,
+`X-Content-Type-Options: nosniff` and `Cache-Control: no-store`, and serves one
+byte `Range` (206) from the verified handle; a multi-range request gets the whole
+body. An unknown, malformed or symlinked artifact is 404 `not_found`; a missing
+file is 404 with `state: missing`; a size or hash mismatch is 409 `corrupt` with
+`state: corrupt` and no file bytes, also for a range that ends before the change.
+`GET /runs/{id}` adds `artifacts[]`: each record's metadata, producer
+(`node_id`, `node_run_id`, `attempt_id`), `sequence` and `state`
+(`available`, `missing` or `corrupt`, from presence and size; a size-0 record is
+`missing`), never a path. `runs show` lists the same entries (text and `--json`)
+with the file `location` `<store>/<run_id>/artifacts/<hex>`.
+
+Schema 19 (ADR-0064 decision 4, F2.5e, #209 slice B) adds the optional
+`run_started.max_concurrency`: the per-run bound on concurrently running nodes
+the run used, written by both `run` and `serve`. It is the `--max-concurrency`
+flag, or for a served run the lower value the loopback API's `POST /runs` asked
+for. `POST /runs` takes an optional integer `max_concurrency`: absent or `null`
+is the `serve --max-concurrency` default; a non-integer or a value below 1 is
+400 `bad_request`; a value above the flag is 422 `max_concurrency_above_limit`
+("max_concurrency must be at most N (serve --max-concurrency)"). It is checked
+after `graph_path`/`graph_grant` and before the grant lookup, so a refusal
+creates no run. A reader rejects the field below schema 19 and a value below 1;
+a log written before 19 decodes without it ("not recorded").
+
+Schema 20 (ADR-0078 decision 3, F3.9d T3) adds the optional
+`approval_requested.blast_radius`: `{level: "L1"|"L2"|"L3", reasons: [{code,
+node_id, path?}], omitted_reasons?}`. The engine computes it when the Human node
+builds the request, over every transitive upstream node not already behind an
+earlier Human node, from recorded facts only (node type, declared scope,
+isolation, Shell `secret_env` and Agent `environment_refs` names, observed
+`changed_files` and the `changed_files_scope` check); a missing fact is at least
+L2. `code` is from a closed list of eleven, at most 8 reasons are kept and the
+rest counted in `omitted_reasons`; `path` appears only on `scope_violation`,
+workspace-relative, redacted and at most 1024 bytes. `run.ApprovalRequest` and
+`GET /approvals` (`api.PendingApproval`) carry the same object, so a decision
+provider and the Inbox receive it. The level is advisory: it never approves,
+skips a Human node or changes a Check Result. A reader rejects the field below
+schema 20 and an unknown level or code; a log written before 20 decodes without
+it ("not computed").
 
 ## 4. Graph format (ADR-0033)
 

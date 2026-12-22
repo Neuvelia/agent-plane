@@ -28,8 +28,10 @@ jobs:
     # to main and a manual run always run every job, and so does any job when
     # this one fails (each job's `if` checks for `failure`, so a draft's
     # skipped `detect` skips them).
-    #   go:      any non-Markdown path outside desktop/, plus desktop/test/fixtures/
-    #            (Go tests read them)
+    #   go:      any non-Markdown path outside desktop/, plus desktop/test/fixtures/,
+    #            desktop/src/agentVerification.json and
+    #            desktop/electron/knownProviderEnv.json (Go tests and
+    #            scripts/roadmapcheck read them)
     #   desktop: desktop/, the sidecar sources (cmd/, internal/, go.mod, go.sum,
     #            Makefile), .agents/ (bundled templates and graphs) and .github/
     #   stories: desktop/, .agents/ and .github/ only; stories render the
@@ -79,7 +81,7 @@ jobs:
           printf 'Changed paths:\n%s\n' "$changed"
           code="$(grep -Ev '\.md$' <<<"$changed" || true)"
           outside_desktop="$(grep -Ev '^desktop/' <<<"$code" || true)"
-          fixtures="$(grep -E '^desktop/test/fixtures/' <<<"$code" || true)"
+          fixtures="$(grep -E '^desktop/(test/fixtures/|src/agentVerification\.json$|electron/knownProviderEnv\.json$)' <<<"$code" || true)"
           roadmap="$(grep -E '^docs/(roadmap|features|adr)/' <<<"$changed" || true)"
           lane go "$outside_desktop$fixtures$roadmap"
           lane desktop "$(grep -E '^(desktop/|cmd/|internal/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
@@ -216,3 +218,101 @@ jobs:
           path: desktop/e2e-shots
           if-no-files-found: ignore
           retention-days: 7
+
+  # Advisory and not a required check (REL1 first step, #384): `make
+  # desktop-package` on the macOS arm64 runner, then the package's layout, the
+  # bundled sidecar's version and one start through LaunchServices (as from the
+  # Finder or Dock) with AGENTPLANE_BIN pointing elsewhere. It publishes and
+  # uploads nothing and holds no secrets; a failure does not fail the workflow.
+  desktop-package-macos:
+    name: desktop package (macos-arm64)
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.desktop == 'true') }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      # electron-builder skips signing in pull-request builds. The identity is
+      # ad-hoc ('-', no certificate and no secret), so sign as `make
+      # desktop-package` does on a Mac.
+      - name: Package
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
+        run: make desktop-package
+      - name: Check the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./desktop/package.json').version")"
+          dmg="desktop/release/AgentPlane-${version}-arm64.dmg"
+          app="desktop/release/mac-arm64/AgentPlane.app"
+          ls -l "$dmg"
+          sidecar="$app/Contents/Resources/bin/agentplane"
+          file "$sidecar" | tee /dev/stderr | grep -q 'Mach-O 64-bit executable arm64'
+          test "$("$sidecar" version)" = "$version"
+          codesign --verify --deep --strict "$app"
+          (cd desktop && node -e '
+            const list = require("@electron/asar").listPackage(process.argv[1]).map((p) => p.replace(/\\/g, "/"))
+            const bad = list.filter((p) => /\.map$|^\/(src|test|e2e|node_modules|storybook-static|\.storybook)(\/|$)|\.d\.cts$/.test(p))
+            if (bad.length) { console.error("unexpected files in app.asar:", bad); process.exit(1) }
+            console.log(list.length + " files in app.asar")
+          ' "release/mac-arm64/AgentPlane.app/Contents/Resources/app.asar")
+          mount="$RUNNER_TEMP/dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          test -x "$mount/AgentPlane.app/Contents/Resources/bin/agentplane"
+          test -L "$mount/Applications"
+          hdiutil detach "$mount"
+      - name: Start the packaged app
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$PWD/desktop/release/mac-arm64/AgentPlane.app"
+          open -n "$app" --env AGENTPLANE_BIN=/usr/bin/false --env "AGENTPLANE_STORE_DIR=$RUNNER_TEMP/runs"
+          for _ in $(seq 60); do
+            pgrep -f "$app/Contents/Resources/bin/agentplane serve" >/dev/null && break
+            sleep 1
+          done
+          pgrep -fl "$app/Contents/Resources/bin/agentplane serve"
+          pkill -TERM -f "$app/Contents/MacOS/AgentPlane"
+          for _ in $(seq 15); do
+            pgrep -f "$app/Contents/Resources/bin/agentplane" >/dev/null || { echo "desktop package: OK"; exit 0; }
+            sleep 1
+          done
+          echo "the sidecar outlived the app" >&2
+          exit 1
+      # A copy of the app with a plain `go build` sidecar (0.0.0-dev): the app
+      # must show its version error and start no `serve` (REL1 requirement 7).
+      - name: Refuse a sidecar of another version
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/mismatch/AgentPlane.app"
+          mkdir -p "$RUNNER_TEMP/mismatch"
+          cp -R desktop/release/mac-arm64/AgentPlane.app "$copy"
+          go build -o "$copy/Contents/Resources/bin/agentplane" ./cmd/agentplane
+          test "$("$copy/Contents/Resources/bin/agentplane" version)" = "0.0.0-dev"
+          open -n "$copy"
+          for _ in $(seq 30); do
+            pgrep -f "$copy/Contents/MacOS/AgentPlane" >/dev/null && break
+            sleep 1
+          done
+          sleep 10
+          pgrep -fl "$copy/Contents/MacOS/AgentPlane"
+          if pgrep -fl "$copy/Contents/Resources/bin/agentplane serve"; then
+            echo "the app started a sidecar of another version" >&2
+            exit 1
+          fi
+          pkill -KILL -f "$copy/Contents/MacOS/AgentPlane"
+          echo "desktop package version refusal: OK"

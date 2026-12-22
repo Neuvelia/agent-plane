@@ -73,10 +73,10 @@ export const checkCapabilities = (): Promise<CapabilityResult> => read('POST', '
 
 const has = (k: string): k is MessageKey => Object.prototype.hasOwnProperty.call(en, k)
 
-export type Glyph = '✓' | '◐' | '○' | '✕' | '⊘' | '!' | '?'
+export type Glyph = '✓' | '◇' | '○' | '✕' | '⊘' | '!' | '?'
 const GLYPHS: Record<string, Glyph> = {
   available: '✓',
-  detected_no_adapter: '◐',
+  detected_no_adapter: '◇', // the design's glyph; Geist has no '◐' (audit 2026-11-29)
   not_configured: '○',
   missing: '✕',
   unsupported_platform: '⊘',
@@ -97,14 +97,15 @@ export interface RowText {
   still?: MessageKey
 }
 
-// notConfigured and foundOnPath exist only for an adapter whose row is reported
-// without a binary: the engine reports a claude row only when --claude-bin is given.
+// notConfigured and foundOnPath are for an adapter row without a binary. The
+// engine reports such a row for Codex; Settings, Agents shows the other adapters'
+// plain CLI rows that way too (`settingsTool`, F2.14).
 type AdapterMeaning = Record<'available' | 'missing' | 'version' | 'platform', MessageKey> & Partial<Record<'notConfigured' | 'foundOnPath', MessageKey>>
 
 // Agent adapters the engine can be composed with; each id needs its cap.meaning.<id>.* copy.
 const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
   codex: { available: 'cap.meaning.codex.available', notConfigured: 'cap.meaning.codex.notConfigured', foundOnPath: 'cap.meaning.codex.foundOnPath', missing: 'cap.meaning.codex.missing', version: 'cap.meaning.codex.version', platform: 'cap.meaning.codex.platform' },
-  claude: { available: 'cap.meaning.claude.available', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
+  claude: { available: 'cap.meaning.claude.available', notConfigured: 'cap.meaning.claude.notConfigured', foundOnPath: 'cap.meaning.claude.foundOnPath', missing: 'cap.meaning.claude.missing', version: 'cap.meaning.claude.version', platform: 'cap.meaning.claude.platform' },
   'cursor-agent': { available: 'cap.meaning.cursor-agent.available', notConfigured: 'cap.meaning.cursor-agent.notConfigured', foundOnPath: 'cap.meaning.cursor-agent.foundOnPath', missing: 'cap.meaning.cursor-agent.missing', version: 'cap.meaning.cursor-agent.version', platform: 'cap.meaning.cursor-agent.platform' },
   gemini: { available: 'cap.meaning.gemini.available', notConfigured: 'cap.meaning.gemini.notConfigured', foundOnPath: 'cap.meaning.gemini.foundOnPath', missing: 'cap.meaning.gemini.missing', version: 'cap.meaning.gemini.version', platform: 'cap.meaning.gemini.platform' },
   grok: { available: 'cap.meaning.grok.available', notConfigured: 'cap.meaning.grok.notConfigured', foundOnPath: 'cap.meaning.grok.foundOnPath', missing: 'cap.meaning.grok.missing', version: 'cap.meaning.grok.version', platform: 'cap.meaning.grok.platform' },

@@ -41,6 +41,13 @@ type workspaceFailure interface {
 	WorkspaceFailure() string
 }
 
+// workspaceRootNamer is implemented by gitstate.WorkspaceError: the base name
+// of the working tree's root for a not_repository_root refusal.
+type workspaceRootNamer interface {
+	error
+	WorkspaceRootName() string
+}
+
 type repositoryBody struct {
 	Path string `json:"path"`
 }
@@ -62,6 +69,20 @@ func (s *Server) repositoryHeld(root string) bool {
 	return ok
 }
 
+// RegisteredRepositories returns a copy of the registered canonical roots, so
+// the composition root can enforce the set (ADR-0060 decision 4.2) with one
+// read per run start. The copy keeps a later revoke from changing a decision
+// already taken.
+func (s *Server) RegisteredRepositories() map[string]struct{} {
+	s.repos.mu.Lock()
+	defer s.repos.mu.Unlock()
+	roots := make(map[string]struct{}, len(s.repos.roots))
+	for root := range s.repos.roots {
+		roots[root] = struct{}{}
+	}
+	return roots
+}
+
 // registerRepository validates a Git working-tree root and holds it. The
 // desktop's main process calls it; the renderer cannot reach it (ADR-0063).
 // Responses carry the canonical root only on success, never in a refusal.
@@ -81,8 +102,7 @@ func (s *Server) registerRepository(w http.ResponseWriter, r *http.Request) {
 	root, err := s.ValidateRepository(r.Context(), body.Path)
 	if err != nil {
 		s.repos.drop(body.Path)
-		code, message := repositoryRefusal(err)
-		writeError(w, http.StatusUnprocessableEntity, code, message)
+		writeRepositoryRefusal(w, err)
 		return
 	}
 	id, err := s.repos.hold(body.Path, root)
@@ -95,6 +115,9 @@ func (s *Server) registerRepository(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"grant": id, "status": "ready", "root": root, "label": filepath.Base(root)})
 	}
 }
+
+// codeNotRepositoryRoot is the refusal code that also carries root_label.
+const codeNotRepositoryRoot = "not_repository_root"
 
 var errTooManyRepositories = errors.New("too many repositories")
 
@@ -165,6 +188,26 @@ func newGrantID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
+// writeRepositoryRefusal answers 422 with the refusal's code and fixed
+// message. A not_repository_root refusal also carries root_label, the base
+// name of the working tree's root (F2.13 requirement 3, ADR-0063 decision 6):
+// one path element, never the path, and omitted when it is not a plain name.
+func writeRepositoryRefusal(w http.ResponseWriter, err error) {
+	var b errorBody
+	b.Error.Code, b.Error.Message = repositoryRefusal(err)
+	var namer workspaceRootNamer
+	if b.Error.Code == codeNotRepositoryRoot && errors.As(err, &namer) && plainName(namer.WorkspaceRootName()) {
+		b.RootLabel = namer.WorkspaceRootName()
+	}
+	writeJSON(w, http.StatusUnprocessableEntity, b)
+}
+
+// plainName reports whether name is one path element: no separator, no NUL.
+func plainName(name string) bool {
+	return name != "" && name != "." && name != ".." && utf8.ValidString(name) &&
+		!strings.ContainsAny(name, "/\\\x00") && filepath.Base(name) == name
+}
+
 // repositoryRefusal maps a gitstate failure kind to the API code and a fixed
 // message that never names the path.
 func repositoryRefusal(err error) (code, message string) {
@@ -180,8 +223,8 @@ func repositoryRefusal(err error) (code, message string) {
 		return "not_accessible", "the folder cannot be read"
 	case "not_git_repository":
 		return "not_git_repository", "the folder is not a Git working tree"
-	case "not_repository_root":
-		return "not_repository_root", "the folder is not the root of its Git working tree"
+	case codeNotRepositoryRoot:
+		return codeNotRepositoryRoot, "the folder is not the root of its Git working tree"
 	case "no_commit":
 		return "no_commit", "the repository has no commit yet"
 	}

@@ -18,6 +18,12 @@ import agentDiff from '../../test/fixtures/agent-diff-approval.json'
 import agentDiffYaml from '../../test/fixtures/agent-diff-approval.yaml?raw'
 import agentProgressEvents from '../../test/fixtures/agent-progress.json'
 import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
+// Recorded by cmd/agentplane/run_inspector_fixture_test.go: a fake Codex fails a real test script three times, with --record-diffs.
+import fixIssue from '../../test/fixtures/fix-issue-failed.json'
+import fixIssueYaml from '../../test/fixtures/fix-issue-failed.yaml?raw'
+// Recorded from `agentplane serve` with POST /runs/{id}/cancel (ADR-0079; see the YAML header).
+import cancelled from '../../test/fixtures/cancelled.json'
+import cancelYaml from '../../test/fixtures/cancelled.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'
 import type { ApEvent, GraphSummary, PendingApproval, RunSummary } from '../types'
 
@@ -36,6 +42,22 @@ export { agentDiffYaml }
 export const agentProgress = agentProgressEvents as unknown as ApEvent[]
 export const agentProgressGraph: GraphSummary = { nodes: [{ id: 'work', type: 'agent' }], edges: [] }
 export { agentProgressYaml }
+/** F2.5g: the design's "fix-issue" run: read-issue, an Agent loop failing its tests gate 3 of 3 times, review and open-pr never started. */
+export const fixIssueFailed = fixIssue as unknown as ApEvent[]
+export const fixIssueGraph: GraphSummary = {
+  nodes: [
+    { id: 'read-issue', type: 'shell' },
+    { id: 'implement', type: 'agent', max_attempts: 3 },
+    { id: 'review', type: 'human' },
+    { id: 'open-pr', type: 'shell' },
+  ],
+  edges: [
+    { from: 'read-issue', to: 'implement' },
+    { from: 'implement', to: 'review' },
+    { from: 'review', to: 'open-pr' },
+  ],
+}
+export { fixIssueYaml }
 // The engine emits progress_omitted only past its 4 MiB / 4096-item retention
 // bound (internal/app/trace); the same recording with that marker, in the
 // engine's payload shape, placed before run_finished as the collector does.
@@ -112,6 +134,12 @@ export function until(events: ApEvent[], pred: (e: ApEvent) => boolean): ApEvent
 
 export const waitingForHuman = until(demoApprove, (e) => e.type === 'approval_requested')
 export const agentDiffWaiting = until(agentDiffApproval, (e) => e.type === 'approval_requested')
+// Variants of the recorded diff run for Attempt Compare: attempt 1 not recorded, a capture diagnostic on attempt 2, a truncated and redacted file.
+const diffAttempt = (n: number) => agentDiffApproval.filter((e) => e.type === 'attempt_started')[n - 1]!.attempt_id
+const isDiff = (e: ApEvent, attemptId: string | undefined) => e.type === 'attempt_diff' && e.attempt_id === attemptId
+export const agentDiffFirstNotRecorded = agentDiffApproval.filter((e) => !isDiff(e, diffAttempt(1)))
+export const agentDiffIncomplete = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(2)) && !e.payload.path ? { ...e, payload: { ...e.payload, diagnostic_code: 'E_DIFF_TIMEOUT' } } : e))
+export const agentDiffTruncatedRedacted = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(1)) && e.payload.path === 'src/a.go' ? { ...e, payload: { ...e.payload, truncated: true, redacted: true } } : e))
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {
@@ -134,15 +162,70 @@ export function summaryOf(events: ApEvent[], status: string): RunSummary {
   }
 }
 
-/** Pending approvals as the API would list them, derived from the event stream. */
+/**
+ * Pending approvals as the API would list them, derived from the event stream. `blast_radius` is
+ * copied as recorded on approval_requested (the hub stores the same value, F3.9d) and left out when absent.
+ */
 export function approvalsOf(events: ApEvent[]): PendingApproval[] {
   const run = reduceAll(events)
-  return pendingApprovals(run).flatMap((n) =>
-    n.approval && n.nodeRunId && run.runId ? [{ run_id: run.runId, node_id: n.id, node_run_id: n.nodeRunId, prompt: n.approval.prompt, context: n.approval.context }] : [],
-  )
+  const recorded = (nodeRunId: string) => events.find((e) => e.type === 'approval_requested' && e.node_run_id === nodeRunId)?.payload.blast_radius
+  return pendingApprovals(run).flatMap((n) => {
+    if (!n.approval || !n.nodeRunId || !run.runId) return []
+    const blast = recorded(n.nodeRunId)
+    return [{ run_id: run.runId, node_id: n.id, node_run_id: n.nodeRunId, prompt: n.approval.prompt, context: n.approval.context, ...(blast === undefined ? {} : { blast_radius: blast }) }]
+  })
 }
 
 /** The same recorded stream under another run ID, so one story can list two runs of the same recording. */
 export function asRun(events: ApEvent[], runId: string): ApEvent[] {
   return events.map((e) => ({ ...e, run_id: runId }))
 }
+
+/** The same run while attempt 2 works on the feedback of attempt 1 (up to attempt 2's attempt_input). */
+export const fixIssueRunning = until(fixIssueFailed, (e) => e.type === 'attempt_input' && e.sequence > 10)
+
+// ADR-0079: a Shell step cancelled through the loopback cancel route, cut at three moments.
+export const cancelRecorded = cancelled as unknown as ApEvent[]
+const cancelAt = cancelRecorded.findIndex((e) => e.type === 'cancel_requested')
+/** Running, before anyone asked it to stop. */
+export const cancelRunning = cancelRecorded.slice(0, cancelAt)
+/** cancel_requested is recorded; run_finished has not arrived (what a refresh reads while it stops). */
+export const cancelStopping = cancelRecorded.slice(0, cancelAt + 1)
+/** What the engine appends once the request is on disk. */
+export const cancelAfter = cancelRecorded.slice(cancelAt)
+export const cancelGraph: GraphSummary = { nodes: [{ id: 'quick', type: 'shell' }, { id: 'long', type: 'shell' }], edges: [{ from: 'quick', to: 'long' }] }
+export { cancelYaml }
+
+// F3.9d blast radius on a waiting approval request. agentDiffWaiting carries the engine's own
+// record: L3 scope_violation on outside.go. Attempt 2 restored that file, and an installed adapter
+// observes each attempt against a snapshot taken just before it, so the restore is an observed
+// write outside the scope (see the YAML header). The variants below change only that one payload
+// field of a recorded stream, to show each level, many reasons and "not computed".
+
+/** The stream with approval_requested's `blast_radius` set to `blast`, or removed when `blast` is undefined. */
+export function withBlastRadius(events: ApEvent[], blast: unknown): ApEvent[] {
+  return events.map((e) => {
+    if (e.type !== 'approval_requested') return e
+    const payload = Object.fromEntries(Object.entries(e.payload).filter(([k]) => k !== 'blast_radius'))
+    return { ...e, payload: blast === undefined ? payload : { ...payload, blast_radius: blast } }
+  })
+}
+/** The demo recording (schema 9) relabelled as schema 20, so a variant carrying blast_radius stays a valid log shape. */
+const demoAtSchema20 = waitingForHuman.map((e) => ({ ...e, event_schema_version: 20 }))
+const reason = (code: string, nodeId: string, path?: string) => ({ code, node_id: nodeId, ...(path === undefined ? {} : { path }) })
+/** L1: the Agent's in-scope writes stayed in an isolated worktree (a producer reaches L1 only with F3.9 data, T5). */
+export const blastL1 = withBlastRadius(agentDiffWaiting, { level: 'L1', reasons: [reason('contained', 'work')] })
+/** L2: the demo graph's two Shell producers recorded no changed-file evidence. */
+export const blastL2 = withBlastRadius(demoAtSchema20, { level: 'L2', reasons: [reason('facts_missing', 'fast'), reason('facts_missing', 'flaky')] })
+/** L3 with reasons of two levels: a secret passed to one Shell step, facts missing on the other. */
+export const blastL3Reasons = withBlastRadius(demoAtSchema20, { level: 'L3', reasons: [reason('secret_assigned', 'fast'), reason('facts_missing', 'flaky')] })
+/** L3 with permission_declared on a request whose context lists no changes: a level the renderer could not derive (F3.9d-AC4). */
+export const blastL3Permission = withBlastRadius(demoAtSchema20, { level: 'L3', reasons: [reason('permission_declared', 'flaky')] })
+/** L3 with eight listed scope violations and four more the engine counted but did not list. */
+export const blastL3Omitted = withBlastRadius(agentDiffWaiting, {
+  level: 'L3',
+  reasons: ['outside.go', 'Makefile', 'README.md', 'docs/a.md', 'docs/b.md', 'go.mod', 'go.sum', 'scripts/release.sh'].map((p) => reason('scope_violation', 'work', p)),
+  omitted_reasons: 4,
+})
+/** The recorded schema 20 stream without the field: "not computed". */
+export const blastAbsent = withBlastRadius(agentDiffWaiting, undefined)

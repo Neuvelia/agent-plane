@@ -52,6 +52,9 @@ func (e Event) Validate() error {
 		if err := validateApproval(e); err != nil {
 			return err
 		}
+		if err := validateBlastRadiusSchema(e, p); err != nil {
+			return err
+		}
 		if err := p.Validate(); err != nil {
 			return err
 		}
@@ -214,6 +217,11 @@ func (e Event) Validate() error {
 	case ExecutorAbandonedPayload:
 		payloadType = ExecutorAbandoned
 		if err := validateExecutorAbandoned(e, p); err != nil {
+			return err
+		}
+	case ArtifactRecordedPayload:
+		payloadType = ArtifactRecorded
+		if err := validateArtifactRecorded(e, p); err != nil {
 			return err
 		}
 	case NodeReadyPayload:

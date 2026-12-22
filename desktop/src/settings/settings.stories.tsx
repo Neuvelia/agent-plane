@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
 import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
-import type { RepositoryAddResult, RepositoryEntry } from '../types'
+import type { AgentChangeResult, AgentRow, AgentSettings, ExecutionSettings, RepositoryAddResult, RepositoryEntry } from '../types'
 
 // F2.5f Settings. Preferences come from the in-memory bridge; the capability
 // report is the recorded Linux one or a row-level variant of it. Plays wait for
@@ -47,9 +47,11 @@ export const Language: S = story({})
 export const ProfileNameSet: S = { ...story({}), parameters: { profileName: 'Ada Lovelace', bridge: { runs: [], capabilities: { report: linux } } satisfies BridgeData } }
 // "Record run values" (ADR-0023): on for this session, off because a
 // configured variable is not set, and the preference failing to load or save.
-export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, active: true, diffsActive: false, missing: [] } })
-export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, active: false, diffsActive: false, missing: ['NPM_TOKEN'] } })
-export const RecordingDiffsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, active: false, diffsActive: true, missing: [] } })
+export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, missing: [] } })
+export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: ['NPM_TOKEN'] } })
+export const RecordingDiffsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, missing: [] } })
+// "Keep full Shell logs" (ADR-0074, F3.5): on and kept in this session.
+export const RecordingShellLogsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: true, active: false, diffsActive: false, shellLogsActive: true, missing: [] } })
 export const RecordingSaved: S = story({}, toggleThen('[data-testid="values-saved"]'))
 export const RecordingSaveFails: S = story({ recordingSaveFails: true }, toggleThen('[data-testid="values-save-failed"]'))
 export const RecordingSaveThrows: S = story({ recordingSaveThrows: true }, toggleThen('[data-testid="values-save-failed"]'))
@@ -59,7 +61,7 @@ export const RecordingInvalidName: S = story({}, async ({ canvasElement }: Ctx) 
   await until(canvasElement, '[data-testid="values-invalid"]')
 })
 // A typed, unsaved draft survives the switch saving.
-export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, active: false, diffsActive: false, missing: [] } }, async (ctx: Ctx) => {
+export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] } }, async (ctx: Ctx) => {
   type(await until<HTMLInputElement>(ctx.canvasElement, '[data-testid="values-redact-env"]', enabled), 'GITHUB_TOKEN NPM_TOKEN')
   await toggleThen('[data-testid="values-saved"]')!(ctx)
   await until(ctx.canvasElement, '[data-testid="values-unsaved"]')
@@ -69,8 +71,29 @@ export const RecordingDetailsOpen: S = story({}, async ({ canvasElement }: Ctx) 
   ;(await until<HTMLElement>(canvasElement, '.st-more summary')).click()
   await until(canvasElement, '.st-more[open]')
 })
-/** The engine reports its max concurrency: Execution shows it (read only). */
+/** The engine reports its max concurrency and nothing is saved: Execution shows the engine's default. */
 export const ExecutionEngineConcurrency: S = story({ capabilities: { report: withMaxConcurrency } }, open('execution', '[data-testid="settings-concurrency"]'))
+// F2.5i Default max concurrency: main's view (execution.json, the core bound, the running engine's
+// value) and what a step answers. Each play waits for the state it shows.
+const exec = (settings: Partial<ExecutionSettings>): ExecutionSettings => ({ saved: null, file: 'none', cores: 8, used: null, clamped: false, pending: false, ...settings })
+const execStory = (execution: NonNullable<BridgeData['execution']>, shows: string): S => story({ execution }, open('execution', shows))
+const stepThen = (execution: NonNullable<BridgeData['execution']>, shows: string): S =>
+  story({ execution }, async (ctx: Ctx) => {
+    await open('execution', '[data-testid="settings-concurrency-up"]')!(ctx)
+    ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="settings-concurrency-up"]', enabled)).click()
+    await until(ctx.canvasElement, shows)
+  })
+export const ExecutionSaved: S = execStory({ settings: exec({ saved: 4, file: 'ok', used: 4 }) }, '[data-testid="settings-concurrency-value"]')
+export const ExecutionNone: S = execStory({ settings: exec({}) }, '[data-testid="settings-concurrency-value"]')
+export const ExecutionClamped: S = execStory({ settings: exec({ saved: 8, file: 'ok', cores: 4, used: 4, clamped: true }) }, '[data-testid="concurrency-clamped"]')
+export const ExecutionFileInvalid: S = execStory({ settings: exec({ file: 'invalid' }) }, '[data-testid="concurrency-file-invalid"]')
+export const ExecutionPending: S = execStory({ settings: exec({ saved: 3, file: 'ok', used: 2, pending: true }) }, '[data-testid="concurrency-restart"]')
+export const ExecutionBoundUnknown: S = execStory({ settings: exec({ saved: 3, file: 'ok', cores: null }) }, '[data-testid="concurrency-bound-unknown"]')
+export const ExecutionOneCore: S = execStory({ settings: exec({ cores: 1 }) }, '[data-testid="settings-concurrency-value"]')
+export const ExecutionRestarted: S = stepThen({ settings: exec({ saved: 2, file: 'ok', used: 2 }) }, '[data-testid="concurrency-restarted"]')
+export const ExecutionPendingRunsActive: S = stepThen({ settings: exec({ saved: 2, file: 'ok', used: 2 }), save: { ok: true, applied: 'pending', reason: 'runs_active', settings: exec({ saved: 3, file: 'ok', used: 2, pending: true }) } }, '[data-testid="concurrency-pending"]')
+export const ExecutionRestartFailed: S = stepThen({ settings: exec({ saved: 2, file: 'ok', used: 2 }), save: { ok: true, applied: 'failed', settings: exec({ saved: 3, file: 'ok', used: 2, pending: true }) } }, '[data-testid="concurrency-failed"]')
+export const ExecutionSaveRefused: S = stepThen({ settings: exec({ saved: 2, file: 'ok', used: 2 }), save: { ok: false, code: 'save_failed' } }, '[data-testid="concurrency-refused"]')
 export const JumpToEngine: S = story({}, open('engine', '[data-testid="settings-nav-engine"][aria-current="true"]'))
 export const EngineChecking: S = story({ capabilities: { getHangs: true } })
 export const EngineDisconnected: S = story({ unreachable: true })
@@ -123,4 +146,35 @@ export const RepositoriesCheckAgain: S = story({ repositories: { items: [repo('r
   await open('repositories', repoRow('r1'))!(ctx)
   ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="repositories-check"]')).click()
   await until(ctx.canvasElement, '[data-status="missing"]')
+})
+
+// F2.14 Settings, Agents: main's agent settings joined with the capability report. Every row
+// shows a base name or "Not chosen", never a path, and environment names as set or not set.
+const agentRow = (id: string, display: string, over: Partial<AgentRow> = {}): AgentRow => ({ id, display, file: null, source: 'none', option: null, model: null, extraNames: [], env: [], invalid: false, ...over })
+const configured: AgentSettings = {
+  catalogue: 'ok',
+  ignored: false,
+  pending: false,
+  adapters: [
+    agentRow('codex', 'Codex', { file: 'codex', source: 'env_fallback' }),
+    agentRow('claude', 'Claude Code', { file: 'claude', source: 'chosen', env: [{ name: 'ANTHROPIC_API_KEY', set: true }] }),
+    agentRow('cursor-agent', 'Cursor CLI', { env: [{ name: 'CURSOR_API_KEY', set: false }] }),
+    agentRow('gemini', 'Gemini CLI', { env: [{ name: 'GEMINI_API_KEY', set: false }] }),
+    agentRow('grok', 'Grok Build', { file: 'grok', source: 'chosen', invalid: true, env: [{ name: 'XAI_API_KEY', set: true }] }),
+    agentRow('copilot', 'GitHub Copilot', { env: [{ name: 'COPILOT_GITHUB_TOKEN', set: false }, { name: 'GH_TOKEN', set: true }] }),
+    agentRow('opencode', 'OpenCode', { file: 'opencode', source: 'chosen', option: { placeholder: 'PROVIDER/MODEL' }, model: 'openai/gpt-5', extraNames: ['OPENAI_API_KEY'], env: [{ name: 'OPENAI_API_KEY', set: false }] }),
+  ],
+}
+const agentsStory = (settings: AgentSettings, shows: string, change?: AgentChangeResult): S => story({ agents: { settings, change } }, open('agents', shows))
+export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-config-opencode"]')
+export const AgentsPendingRestart: S = agentsStory({ ...configured, pending: true }, '[data-testid="agents-pending"]')
+export const AgentsTableFailed: S = agentsStory({ catalogue: 'failed', ignored: false, pending: false, adapters: [] }, '[data-testid="agents-table-failed"]')
+// F2.14a (ADR-0080): the login shell timed out, so the configured Claude Code row's key reads not set with the reason.
+const shellTimedOut: AgentSettings = { ...configured, adapters: configured.adapters.map((r) => (r.id === 'claude' ? { ...r, env: [{ name: 'ANTHROPIC_API_KEY', set: false, reason: 'timed_out' as const }] } : r)) }
+export const AgentsLoginShellTimedOut: S = agentsStory(shellTimedOut, '[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]')
+export const AgentsFileIgnored: S = agentsStory({ ...configured, ignored: true }, '[data-testid="agents-table-ignored"]')
+export const AgentsChosenAndRestarted: S = story({ agents: { settings: configured, change: { ok: true, applied: 'restarted', settings: configured } } }, async (ctx: Ctx) => {
+  await open('agents', '[data-testid="agent-choose-cursor-agent"]')!(ctx)
+  ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="agent-choose-cursor-agent"]')).click()
+  await until(ctx.canvasElement, '[data-testid="agents-restart-applied"]')
 })

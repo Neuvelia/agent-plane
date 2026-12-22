@@ -43,6 +43,14 @@ const (
 	// FormatSecretName is the name of a secret declared in the graph's secrets
 	// section: [a-z][a-z0-9_]{0,63}. The owner of the field enforces the grammar.
 	FormatSecretName Format = "secret_name"
+	// FormatScopePattern is a workspace-relative F1.8 scope pattern as an
+	// execution policy accepts it (F3.9a): a relative path or a directory
+	// followed by "/**"; absolute, "..", drive, UNC, stream and NUL forms are
+	// refused. internal/domain/scope owns the grammar.
+	FormatScopePattern Format = "scope_pattern"
+	// FormatCommand is a bare command name or a clean absolute path (F3.9a
+	// policy commands); the graph package owns the grammar.
+	FormatCommand Format = "command"
 )
 
 // Rule is a condition on the node being edited.

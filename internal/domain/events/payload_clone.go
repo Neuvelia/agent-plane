@@ -40,6 +40,10 @@ func cloneEvidencePayload(payload Payload) (Payload, bool) {
 	case AttemptInputPayload:
 		p.IntendedScope = append([]string{}, p.IntendedScope...)
 		return p, true
+	case ApprovalRequestedPayload:
+		p.Context = append([]ApprovalContext{}, p.Context...)
+		p.BlastRadius = p.BlastRadius.Clone()
+		return p, true
 	}
 	return nil, false
 }

@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useI18n } from '../i18n/context'
 import { Glyph, KindGlyph } from './glyphs'
 import { NODE_TYPES } from './layout'
-import { MOD, Menu, MenuItem, focusForClick, focusForKey, type MenuFocus } from './Menu'
+import { chord, Menu, MenuItem, focusForClick, focusForKey, type MenuFocus } from './Menu'
 
 // The chrome floating over the canvas (graph editor v2): view controls at the
 // bottom left (zoom, fit, auto-layout, minimap) and tools in a dock at the bottom
@@ -83,7 +83,7 @@ export function Dock({ tool, onTool, nodes, selected, onPick, onAdd, readOnly }:
         <Glyph name="comment" size={18} />
       </button>
       <span className="er-vr" />
-      <button ref={findRef} type="button" className={`btn ghost ib${open === 'find' ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={open === 'find'} aria-label={t('editor.v2.find')} title={`${t('editor.v2.find')} (${MOD}F)`} onClick={() => (open === 'find' ? close() : setOpen('find'))}
+      <button ref={findRef} type="button" className={`btn ghost ib${open === 'find' ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={open === 'find'} aria-label={t('editor.v2.find')} title={`${t('editor.v2.find')} (${chord('F')})`} onClick={() => (open === 'find' ? close() : setOpen('find'))}
         onKeyDown={(e) => {
           if (open === 'find' || !focusForKey(e.key)) return
           e.preventDefault()

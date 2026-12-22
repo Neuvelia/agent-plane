@@ -1,6 +1,6 @@
 # ADR-0075 - Run export format: JSON and CSV from the event log
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-12-17
 
 ## Context
@@ -17,6 +17,8 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
 `internal/domain/events/value.go:41`) when the run used `--record-values`.
 
 ## Decision
+
+Accepted by the owner on 2026-12-20, including its amendments.
 
 1. **Command.** `agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]`; stdout
    by default; a `running` run is refused with exit 2 and a clear message. Interrupted and terminal runs
@@ -35,6 +37,11 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    has it. Every text value that reaches a cell is either validated (`usage_cost` a non-negative plain
    decimal, `usage_currency` `^[A-Za-z]{3,8}$`, token counts non-negative integers, otherwise unknown) or, for
    the free-text `reason_code`, prefixed with `'` when it starts with a CSV formula trigger.
+
+   *Amendment 2026-12-19 (owner decision F3.7-Q2):* the CSV has **12 columns**, ending with `usage_cost`;
+   there is no `usage_currency` column. A cost without its currency is read with the JSON export, which keeps
+   the validated `currency` member unchanged. Adding the column later is allowed only as an appended column
+   (decision 5, spec requirement 4).
 4. **Secrets.** The export is produced from already-redacted events and adds no new text source; a test
    plants a secret through the F3.8 env provider and asserts it is absent from both formats. Reason: this is
    the evidence F3.8-AC1 needs; a second redaction layer would hide bugs in the first.
@@ -42,6 +49,14 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
    fields are documented as minor changes without a version bump. A new CSV column may only be appended after
    the last existing column; inserting, reordering, removing or renaming a column, or removing or renaming a
    JSON field, bumps the version. Reason: consumers are external scripts that must not break on event schema bumps.
+
+   *Amendment 2026-12-20 (owner decision #335 D1 = A):* appended `run.reason`, no version bump. The JSON
+   document gains a top-level `reason` member after `nodes`: the closed terminal cause recorded in
+   `run_finished.reason` (ADR-0028: `interrupt`, `user_cancel`, `run_timeout`, `sibling_failed`,
+   `node_timeout`). It is omitted, following the unknown-value rule, when the run recorded no reason (a run
+   that succeeded or failed without a cause, a log older than event schema 13, an interrupted run without
+   `run_finished`) and when the recorded value is outside that closed vocabulary, so no free text reaches it.
+   `export_schema_version` stays `1`, and the CSV keeps its 12 columns (decision 3 amendment).
 6. **Artifact bundle manifest** (roadmap "opcjonalny") and every export of artifact or other content are
    out of v1 and deferred to the derived feature **F3.7b** (registered `not_started`, depends on F3.5 and
    F3.7). F3.7b also owns the `runs artifact` command and the artifact content export that ADR-0074 (decision D5) defers to F3.7b. The `serve`

@@ -16,13 +16,15 @@ const files = (dir: string): string[] =>
 describe('no graph rules in the renderer', () => {
   const sources = files(join(__dirname, '..', 'src')).map((p) => ({ p, text: readFileSync(p, 'utf8') }))
 
+  // Capture diagnostics (E_DIFF_*, ADR-0026 Q9) are not validator codes: only diffView.tsx may name them, to localize them.
+  const validatorCodes = (s: { p: string; text: string }) => (s.p.endsWith('diffView.tsx') ? s.text.replace(/E_DIFF_[A-Z_]+/g, '') : s.text)
   it('never names a validator diagnostic code', () => {
-    const hits = sources.filter((s) => !s.p.endsWith('hints.ts') && /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(s.text)).map((s) => s.p)
+    const hits = sources.filter((s) => !s.p.endsWith('hints.ts') && /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(validatorCodes(s))).map((s) => s.p)
     expect(hits).toEqual([])
   })
   // F2.3 requirement 7: the hint list derives from exactly two diagnostic codes, named in one file and nowhere else.
   it('names only the two hint codes, and only in hints.ts', () => {
-    const named = sources.filter((s) => /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(s.text.replace(/^\s*\/\/.*$/gm, ''))).map((s) => s.p.split(/[\\/]/).pop())
+    const named = sources.filter((s) => /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(validatorCodes(s).replace(/^\s*\/\/.*$/gm, ''))).map((s) => s.p.split(/[\\/]/).pop())
     expect(named).toEqual(['hints.ts'])
     const hints = sources.find((s) => s.p.endsWith('hints.ts'))!
     expect([...hints.text.matchAll(/'([EW]_[A-Z_]+)'/g)].map((m) => m[1]).sort()).toEqual(['E_REQUIRED_INPUT_UNBOUND', 'W_DECLARED_OUTPUT_UNUSED'])
@@ -42,6 +44,17 @@ describe('no graph rules in the renderer', () => {
   it('the template picker never parses YAML or branches on a node type or config key', () => {
     const hits = picker.filter((s) => /from ['"](yaml|js-yaml|@codemirror\/lang-yaml)['"]|YAML\.parse|JSON\.parse|\.type\s*[!=]==?\s*['"`]|config\??\.\w+|workspace|allowed_paths/.test(s.text)).map((s) => s.p)
     expect(hits).toEqual([])
+  })
+
+  // F2.13 requirement 11: the repository fill of a template takes its places only from the index's
+  // placeholder paths. It never reads the template text, parses YAML or branches on a node type.
+  it('the template repository fill reads only the index', () => {
+    const fill = sources.find((s) => s.p.endsWith('templateFill.ts'))!
+    expect(fill.text).toMatch(/from '\.\.\/\.\.\/\.agents\/templates\/index\.json'/)
+    expect(fill.text).not.toMatch(/\.yaml|from ['"](yaml|js-yaml|@codemirror\/lang-yaml)['"]|YAML\.parse|JSON\.parse|\.type\s*[!=]==?|from ['"]\.\/templates['"]/)
+    // The one config key it may name is the Agent workspace of requirement 11.
+    const keys = [...fill.text.matchAll(/config\\?\.(\w+)|path: \['(\w+)'\]/g)].map((m) => m[1] ?? m[2])
+    expect(new Set(keys)).toEqual(new Set(['workspace']))
   })
 
   // F2.3: the bindings files read the engine's answers (list_connections, diagnostics, the batch itself).

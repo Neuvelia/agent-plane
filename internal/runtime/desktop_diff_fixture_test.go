@@ -46,6 +46,9 @@ func diffApprovalDefinition(dir string) *graph.Definition {
 
 // diffApprovalProducer edits outside the scope on attempt 1 (red), then restores
 // outside.go, adds a source file and a binary file inside the scope (green).
+// Restoring outside.go is an observed change of attempt 2, as an installed
+// adapter's per-attempt Git snapshot reports it, so the approval request
+// records blast_radius L3 scope_violation on outside.go (F3.9d FR1).
 func diffApprovalProducer(dir string) func(context.Context, agent.AgentExecutionInput, int) (agent.AgentExecutionOutput, error) {
 	return func(_ context.Context, _ agent.AgentExecutionInput, call int) (agent.AgentExecutionOutput, error) {
 		files := map[string]string{"src/a.go": "package a\n\nconst A = 1\n", "outside.go": "forbidden\n"}

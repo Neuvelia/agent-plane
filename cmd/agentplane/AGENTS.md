@@ -24,6 +24,7 @@ graph semantics, scheduler transitions or event schemas.
 | `runs list/show` and stored-run replay | `runs.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
+| `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
 
 ## Preserve these contracts
 
@@ -47,6 +48,13 @@ graph semantics, scheduler transitions or event schemas.
   (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s. On Windows the grace applies to Shell nodes (CTRL_BREAK, then `TerminateJobObject`; capped at 0.5s without a console; F3.4a); Agent adapters do not run there yet.
   `serve` cancels its runs with the `interrupt` cause when it stops, never a
   bare cancel.
+  `serve` registers an adapter only through `--<id>-bin` (and `--opencode-model` for
+  the OpenCode row), built by the same `adapterRow.runAdapter` as `run` (ADR-0060);
+  the set is fixed at start (`serveAdapters`). `POST /runs` composes the Agent start
+  checks in `agentchecks.go` and `workspacecheck.go` (4.1 redaction, 4.2 workspace,
+  4.3 registration, 4.4 `Detect`, in that order); `internal/api` holds none of them.
+  `agentplane adapters --json` prints the table as names only (ADR-0062): it reads no
+  environment value and runs no adapter.
   `run` (not `serve`) takes `--run-timeout`, a cap that can only shorten the
   graph's `limits.run_timeout_seconds` (`TimeLimits.RunTimeoutCap`, effective
   limit = the shorter of the two; a longer flag has no effect; a non-positive
@@ -88,11 +96,10 @@ graph semantics, scheduler transitions or event schemas.
   `serve` exits when stdin closes and cancels active runs. `run` selects
   adapters with the repeatable `--adapter codex|claude|cursor-agent|gemini|grok|copilot|opencode`, each paired with its
   `--codex-bin`, `--claude-bin`, `--cursor-agent-bin`, `--gemini-bin`, `--grok-bin`, `--copilot-bin` or `--opencode-bin` (a bare bin flag or an empty `--adapter` is a
-  usage error); `opencode` also requires `--opencode-model PROVIDER/MODEL` (an adapter-table `option`, ADR-0057; `serve` never registers it);
-  `serve` has no Agent adapter in
-  this slice (its `--<id>-bin` flags feed capability detection
-  only), so Agent nodes cannot execute through the server; its `--redact-env`
-  only redacts recorded values and run results (ADR-0023). Preserve the narrow Electron/API boundary in the owning
+  usage error); `opencode` also requires `--opencode-model PROVIDER/MODEL` (an adapter-table `option`, ADR-0057);
+  `serve` registers adapters as described above (ADR-0060); its `--redact-env`
+  redacts recorded values and run results (ADR-0023) and is the set that start
+  check 4.1 reads (ADR-0058). Preserve the narrow Electron/API boundary in the owning
   packages when changing this composition.
 
 - Workspace isolation (F3.1) is composed only here: `workspaces.go` adapts

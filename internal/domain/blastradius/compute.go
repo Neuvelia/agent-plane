@@ -1,0 +1,141 @@
+package blastradius
+
+import (
+	"cmp"
+	"slices"
+
+	"agentplane/internal/domain/scope"
+)
+
+// finding is one reason together with the level of the row that produced it.
+type finding struct {
+	level  Level
+	reason Reason
+}
+
+// Compute returns the blast radius of an approval request whose covered nodes
+// are nodes (see Dependencies.Covered). Each node is evaluated by the F3.9d
+// FR1 table, top-down, first match; the request level is the maximum. Compute
+// is total: every input yields a valid, bounded Result. With no covered node
+// nothing upstream can have side effects, so the level is L1 with no reasons.
+func Compute(nodes []Node) Result {
+	var findings []finding
+	for _, node := range nodes {
+		findings = append(findings, evaluate(node)...)
+	}
+	return bounded(findings)
+}
+
+// evaluate applies the table to one node. A Kind outside the closed set is a
+// caller defect, mapped defensively to L3 computation_failed (FR6).
+func evaluate(node Node) []finding {
+	switch node.Kind {
+	case KindHuman, KindReadOnlyGate:
+		return single(L1, CodeReadOnly, node.ID)
+	case KindCommandGate:
+		return single(L2, CodeFactsMissing, node.ID)
+	case KindAgent, KindShell:
+		return evaluateProducer(node)
+	}
+	return single(L3, CodeComputationFailed, node.ID)
+}
+
+func single(level Level, code Code, nodeID string) []finding {
+	return []finding{{level: level, reason: Reason{Code: code, NodeID: nodeID}}}
+}
+
+// bounded orders findings by descending level, then node, code and path, keeps
+// MaxReasons of them and counts the rest.
+func bounded(findings []finding) Result {
+	result := Result{Level: L1}
+	for _, f := range findings {
+		result.Level = max(result.Level, f.level)
+	}
+	slices.SortStableFunc(findings, func(a, b finding) int {
+		return cmp.Or(
+			cmp.Compare(b.level, a.level),
+			cmp.Compare(a.reason.NodeID, b.reason.NodeID),
+			cmp.Compare(a.reason.Code, b.reason.Code),
+			cmp.Compare(a.reason.Path, b.reason.Path),
+		)
+	})
+	if len(findings) > MaxReasons {
+		result.OmittedReasons = len(findings) - MaxReasons
+		findings = findings[:MaxReasons]
+	}
+	for _, f := range findings {
+		f.reason.Path = truncatePath(f.reason.Path)
+		result.Reasons = append(result.Reasons, f.reason)
+	}
+	return result
+}
+
+// producer holds the facts of an Agent or Shell node that the rows read.
+type producer struct {
+	node     Node
+	changes  []string // observed changed paths only
+	rules    scope.Rules
+	declared bool
+}
+
+// row is one producer row of the FR1 table; it returns nil when it does not
+// match.
+type row func(producer) []finding
+
+// evaluateProducer applies the producer rows top-down; when none matches, the
+// node recorded an observed, empty change list (read_only). An entry with a
+// provenance outside the closed set is a caller defect (computation_failed).
+func evaluateProducer(node Node) []finding {
+	changes, valid := observedPaths(node.Evidence)
+	if !valid {
+		return single(L3, CodeComputationFailed, node.ID)
+	}
+	facts := producer{node: node, changes: changes}
+	facts.rules, facts.declared = declaredScope(node)
+	rows := [...]row{
+		scopeViolation, scopeUndeclared, secretAssigned, environmentRef, permissionDeclared,
+		writesInScope, factsMissing, contained,
+	}
+	for _, match := range rows {
+		if found := match(facts); found != nil {
+			return found
+		}
+	}
+	return single(L1, CodeReadOnly, node.ID) // last row: an observed, empty change list
+}
+
+// observedPaths keeps the observed changed paths; reported entries are claims
+// and are ignored (FR2). It reports false for an unknown provenance.
+func observedPaths(evidence *Evidence) ([]string, bool) {
+	if evidence == nil {
+		return nil, true
+	}
+	var paths []string
+	for _, file := range evidence.ChangedFiles {
+		switch file.Provenance {
+		case ProvenanceObserved:
+			paths = append(paths, file.Path)
+		case ProvenanceReported:
+		default:
+			return nil, false
+		}
+	}
+	return paths, true
+}
+
+// declaredScope is the changed_files_scope check's allowed paths when such a
+// check covered the attempt, otherwise the Agent's allowed_paths. An empty or
+// unparseable list declares no scope, so observed changes read L3.
+func declaredScope(node Node) (scope.Rules, bool) {
+	allowed := node.AllowedPaths
+	if node.ScopeCheck != nil {
+		allowed = node.ScopeCheck.AllowedPaths
+	} else if node.Kind != KindAgent {
+		return nil, false
+	}
+	if len(allowed) == 0 {
+		return nil, false
+	}
+	rules, err := scope.Normalize(allowed)
+	return rules, err == nil && len(rules) > 0
+}

@@ -24,6 +24,10 @@ type runPreparation struct {
 	isolation     isolationPlan
 	diffs         *diffRecorder
 	limit         int
+	// runCtx is the run context and cancelRun cancels it with a typed cause
+	// (runContext); both are set by Run before the run is initialized.
+	runCtx    context.Context
+	cancelRun context.CancelCauseFunc
 }
 
 // redactionPreparationError passes a structured preflight diagnostic through
@@ -37,6 +41,16 @@ func redactionPreparationError(err error) error {
 	return fmt.Errorf("invalid redactions: %w", err)
 }
 
+// effectiveConcurrency is the per-run bound on concurrently running nodes:
+// Options.MaxConcurrency, or the conservative default of one when it is zero.
+// run_started records it (ADR-0064 decision 4).
+func effectiveConcurrency(options Options) int {
+	if options.MaxConcurrency == 0 {
+		return 1
+	}
+	return options.MaxConcurrency
+}
+
 func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (runPreparation, error) {
 	if ctx == nil {
 		return runPreparation{}, errors.New("run context is nil")
@@ -47,10 +61,7 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 	if options.MaxConcurrency < 0 {
 		return runPreparation{}, fmt.Errorf("max concurrency must not be negative: %d", options.MaxConcurrency)
 	}
-	limit := options.MaxConcurrency
-	if limit == 0 {
-		limit = 1
-	}
+	limit := effectiveConcurrency(options)
 	redactions := append([]string(nil), options.LogRedactions...)
 	redactionTemplate, err := preflightRedactions(executor, options, redactions)
 	if err != nil {
@@ -153,6 +164,15 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	if err != nil {
 		return nil, nil, err
 	}
+	// The run context and the cancel handle are in place before run_started, so
+	// a client that saw run_started can always cancel the run (ADR-0079). The
+	// cancel lock is held until the graph inputs are recorded, so a cancel that
+	// arrives meanwhile waits and never precedes run_started or splits it from
+	// the graph inputs.
+	machine.ctx, machine.cancelRun = prepared.runCtx, prepared.cancelRun
+	machine.cancelMu.Lock()
+	options.CancelHandle.attach(machine)
+	machine.record("", "", string(run.RunRunning))
 	machine.definition = definition
 	machine.decisions = options.Decisions
 	// Graph inputs are recorded directly after run_started, before any other fact.
@@ -162,6 +182,7 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.grants = prepared.grants
 	machine.scanner = options.WorkspaceScanner
 	machine.recordGraphInputs(prepared.graphInputs)
+	machine.cancelMu.Unlock()
 	for _, id := range definition.Units {
 		if err := machine.units.register(id, machine.result.RunID, machine.nodes[id].NodeRunID, machine.result.GraphVersion, prepared.scopes[id], prepared.scopeRedacted[id]); err != nil {
 			return nil, nil, err
@@ -179,5 +200,6 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	for _, id := range machine.ids {
 		dependencies[id], _ = prepared.plan.Dependencies(id) // CompileBindings validated every node.
 	}
+	machine.upstream = dependencies
 	return machine, dependencies, nil
 }

@@ -53,15 +53,16 @@ Phase 3:
 F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
 
-F3.4 cancellation and timeouts (proposed):
+F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 D2):
 [ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
 amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278),
-amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190).
+amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
+extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
 
-F3.7 run export JSON/CSV (proposed):
+F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
 Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):
@@ -74,9 +75,10 @@ F3.1b downstream file visibility (proposed; opt-in and no Human views proposed, 
 
 F2.10: [ADR-0043 - Human reject routing and approval context](0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27).
 
-Release engineering (proposed):
-[ADR-0030 - Distribution channels, desktop shell and release tooling](0030-distribution-and-release-channels.md),
-[ADR-0031 - Public roadmap status feed and landing synchronization](0031-public-roadmap-status-feed.md).
+Release engineering:
+[ADR-0030 - Distribution channels, desktop shell and release tooling](0030-distribution-and-release-channels.md)
+(accepted 2026-12-22 by the owner, #384; REL1 first step: local macOS arm64 `.dmg`),
+[ADR-0031 - Public roadmap status feed and landing synchronization](0031-public-roadmap-status-feed.md) (proposed).
 
 Roadmap decisions from the 2026-11-25 audit (accepted 2026-11-26; index in
 `docs/roadmap/decisions/README.md`):
@@ -97,7 +99,8 @@ Desktop presentation:
 [ADR-0047 - Desktop light theme and profile menu](0047-desktop-light-theme-and-profile-menu.md) (F2.5c),
 [ADR-0048 - Welcome and setup as a four-step setup](0048-four-step-setup.md) (F2.11, F2.12; proposed 2026-11-27),
 [ADR-0049 - New run with a live preflight](0049-new-run-with-preflight.md) (F2.5e),
-[ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27).
+[ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27),
+[ADR-0072 - Run inspector, revised: the run told as a story](0072-run-inspector-as-a-story.md) (F2.5g; proposed 2026-11-29; accepted 2026-12-19, D2; amended 2026-12-19, D1: timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView`, with the F2.7 check facts kept (2026-12-20); numbered 0051 before the merge with `main`; renumbered to 0072 to avoid a clash with another open PR).
 
 F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike),
 [ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29),
@@ -114,13 +117,22 @@ F1.2g: [ADR-0057 - OpenCode adapter: process permissions and evidence](0057-open
 
 F2.13: [ADR-0063 - Main-process repository routes and the sidecar's repository set](0063-main-process-repository-routes.md) (accepted 2026-12-03 by the owner, #286 decision 1=A; builds on ADR-0019 and ADR-0021 without amending them).
 F2.14: [ADR-0060 - `serve` executes Agent nodes with adapters configured at sidecar start](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (amends ADR-0019, ADR-0025 decision 4 and ADR-0058 decision 5; accepted 2026-12-03 by the owner, #283 D3=A),
-[ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A).
-F2.5e: [ADR-0064 - Per-run max concurrency, lower-only](0064-per-run-max-concurrency.md) (accepted 2026-12-03: owner decision-maker took D1 = A and D2 = A on #209; slice A reports `engine.max_concurrency`, the `POST /runs` field and event schema 18 follow).
+[ADR-0062 - Provider keys for desktop-started agent runs come from the login environment](0062-desktop-agent-provider-keys-from-login-environment.md) (accepted 2026-12-03 by the owner, #283 D2=A),
+amended by [ADR-0080 - The desktop reads missing agent environment names from the login shell](0080-desktop-agent-keys-from-the-login-shell.md) (accepted 2026-12-22 by the owner, #385 decisions 1-3 = A; F2.14a).
+F2.5e: [ADR-0064 - Per-run max concurrency, lower-only](0064-per-run-max-concurrency.md) (accepted 2026-12-03: owner decision-maker took D1 = A and D2 = A on #209; slice A reports `engine.max_concurrency`, the `POST /runs` field and an event schema bump follow; 18 went to F3.5, amendment 2026-12-19; amendment 2026-12-20 for F2.5i, #360: the desktop sets the flag from Settings, bounded to the logical CPU cores; the engine is unchanged).
 F2.5e follow-up (#211): [ADR-0073 - Validate reports uncommitted-file counts for shared Agent workspaces](0073-validate-reports-uncommitted-workspace-counts.md) (accepted 2026-12-03: owner ticked D1 = A and D2 = A on #211; amends ADR-0021).
 
-F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact-store-in-the-run-directory.md) (proposed; #200 D1=A opt-in `--keep-shell-logs`, D2=A pruned with the run; extends ADR-0011, ADR-0019 and ADR-0027).
+F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact-store-in-the-run-directory.md) (accepted 2026-12-19; #200 D1=A opt-in `--keep-shell-logs`, D2=A pruned with the run; extends ADR-0011, ADR-0019 and ADR-0027).
 
 Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).
 F3.11: [ADR-0076 - Local diagnostics bundle: an allowlisted JSON file written by a CLI command](0076-local-diagnostics-bundle.md) (proposed; builds on ADR-0025 and ADR-0027).
+F3.9d: [ADR-0078 - Blast radius levels v0](0078-blast-radius-levels-v0.md) (accepted 2026-12-18; builds on ADR-0071).
+
+Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the owner 2026-12-21 in PR #208, none implemented):
+[ADR-0066 - Tool-less model adapter and tier ladder in the correction loop](0066-tool-less-model-adapter-and-tier-ladder.md) (F1.6b, #203),
+[ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),
+[ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205),
+[ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
+[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207).

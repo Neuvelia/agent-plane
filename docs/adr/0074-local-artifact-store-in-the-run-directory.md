@@ -1,6 +1,6 @@
 # ADR-0074 - Local artifact store in the run directory
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-12-17
 **Features:** F3.5 (#200); keeps the F0.5 deferral of ADR-0045 (full Shell log as an artifact)
 **Extends:** ADR-0011 (adds `artifact_recorded` to the facts outside the progress retention), ADR-0019 (local run store), ADR-0027 (durable run state and retention)
@@ -26,6 +26,8 @@ satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner 
 
 ## Decision
 
+The owner accepted this ADR on 2026-12-19.
+
 1. **Persistence model.** Artifacts live inside the run's directory in the run store:
    `<store>/<run_id>/artifacts/<sha256-hex>`. Directory 0700, files 0600. A file is
    written to a temporary name, synced, then renamed; the announcing event is appended
@@ -39,9 +41,12 @@ satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner 
    event envelope; an optional `failure` code `write_failed`). It never carries content. It is a fact
    (synced), which ADR-0011 does not yet name: it joins the lifecycle and `node_evidence` events whose
    retention is independent of the progress caps (ADR-0011). This is an event schema bump; the number is the next free one at
-   implementation time and is not fixed here (17 is taken by open PR #285).
+   implementation time: it is event schema 18 (17 went to ADR-0061, #285; owner decision 2026-12-19, which moves
+   ADR-0064 slice B off 18).
 4. **Types.** The metadata `type` enum covers log, diff, json, report, patch and
-   test_output. v1 produces only `log`. `attempt_diff` (ADR-0026) and `value_recorded`
+   test_output. The list is closed: event validation rejects any other value, and a new type is an
+   event schema bump. (Amendment from #321, owner decision 2026-12-19: this replaces the earlier
+   "an unknown type is read as other".) v1 produces only `log`. `attempt_diff` (ADR-0026) and `value_recorded`
    (ADR-0023) stay events; Agent `artifact_ref` values stay opaque (F1.1).
 5. **Redaction before disk.** The stored log is fed from the redactor's output, the same
    bytes as the `log_chunk` events (F3.8 secret values, `--redact-env`). A secret
@@ -74,6 +79,24 @@ satisfied from artifacts in v1; ADR-0045 unchanged). D4-D6 decided by the owner 
     discarded and `artifact_recorded` is still appended with `size_bytes: 0`, `truncated: true`,
     `omitted_bytes` and `failure: "write_failed"` (fixed code, no OS text or path); a stderr warning is also
     printed. If the append itself fails, the store-failure path applies.
+
+## Amendment: `attempt_id` is optional on `artifact_recorded` (2026-12-20, PR #344)
+
+The owner accepted this amendment on 2026-12-20. It clarifies decision 3 and is not a new
+decision.
+
+Decision 3 says the producer of `artifact_recorded` is the event envelope, the same fields
+`log_chunk` uses. The T2 validation (#200) also required a non-empty `attempt_id`, but
+`log_chunk` of a plain (non-loop) Shell node carries none, so a plain Shell node, the case of
+F3.5 spec criterion 1, could not announce its artifact. From PR #344 on:
+
+- `artifact_recorded` requires a non-empty `node_id` and `node_run_id`, as before;
+- `attempt_id` is present exactly when the producing output has one: a loop Shell attempt
+  (F1.6a) carries its attempt ID, and a plain Shell node run has no `attempt_id`;
+- nothing else in the payload or the validation changes.
+
+Validation only accepts more events than before. There is no event schema bump:
+`artifact_recorded` stays at event schema 18, and the event schema stays as on `main`.
 
 ## Alternatives considered
 

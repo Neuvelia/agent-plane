@@ -175,8 +175,9 @@ func representable(f fields.Field, v any) bool {
 		}
 		return true
 	case fields.Group:
-		_, ok := asStringMap(v)
-		return ok
+		// No form control renders a keyed group (config.policy, F3.9a): the
+		// renderer shows its value under Advanced, which lists it here.
+		return false
 	}
 	return false
 }

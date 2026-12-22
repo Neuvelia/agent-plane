@@ -12,9 +12,9 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"agentplane/internal/adapter/yamlgraph"
+	"agentplane/internal/agent"
 	"agentplane/internal/api"
 	"agentplane/internal/capability"
 	"agentplane/internal/domain/events"
@@ -40,13 +40,14 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes per run")
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
+	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store")
 	var redactEnv inputFlags
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
 	isolation.register(fs)
 	grace := cancelGraceFlag(fs)
 	adapters := installedAdapters()
-	bins := serveBinFlags(fs, adapters)
+	serveAgents := registerServeAdapterFlags(fs, adapters)
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError("serve", err, false, stdout, stderr)
 	}
@@ -56,9 +57,11 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	}
 	// Rows are identical except the policy; flags registered on the first table stay valid.
 	adapters = adaptersFor("", term.policy())
-	if err := bins.validate(adapters); err != nil {
+	serveAgents.table = adapters
+	if err := serveAgents.validate(); err != nil {
 		return usageError("serve", err, false, stdout, stderr)
 	}
+	serveAgents.build()
 	if *concurrency < 1 {
 		return usageError("serve", errors.New("--max-concurrency must be at least 1"), false, stdout, stderr)
 	}
@@ -72,6 +75,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return usageError("serve", err, false, stdout, stderr)
 	}
 	announceRecordDiffs(*recordDiffs, stderr)
+	announceKeepShellLogs(*keepShellLogs, stderr)
 	runStore := store.Store{Dir: *dir}
 	if err := runStore.Check(); err != nil {
 		return commandError("serve", "error", "internal", err, nil, false, stdout, stderr, exitInternal)
@@ -97,15 +101,17 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	}()
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
+		MaxConcurrency:     *concurrency,
 		Validate:           validateForAPI,
 		ValidateDefinition: diagnosticsFor,
 		NodeTypes:          nodeCatalogue(),
-		Start:              starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, isolation: isolation, adapters: adapters}),
 		DrainBound:         term.drainBound(),
-		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(bins, adapters, *concurrency).Detect},
+		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(serveAgents.bins, adapters, *concurrency).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
 		WorkspaceCount:     countWorkspace,
 	}
+	// Start is set after the literal because it captures server.RegisteredRepositories.
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -167,13 +173,32 @@ type serveRunOptions struct {
 	redactions   []string
 	recordValues bool
 	recordDiffs  bool
-	isolation    isolationFlags
-	// adapters supplies the Agent remedies; serve registers no adapter.
-	adapters adapterTable
+	// keepShellLogs receives the warnings of lost Shell logs; nil means
+	// --keep-shell-logs is off (F3.5, ADR-0074).
+	keepShellLogs io.Writer
+	isolation     isolationFlags
+	// agents is the adapter set serve was started with (ADR-0060): it runs the
+	// Agent nodes and supplies the Agent remedies.
+	agents serveAdapters
+	// redactEnv is the --redact-env name set that ADR-0058 check 4.1 reads.
+	redactEnv inputFlags
+	// registered reads the sidecar's registered repository set (ADR-0063); nil
+	// means an empty set, so every Agent graph is refused.
+	registered registeredRoots
+}
+
+// runConcurrency is the bound one served run uses: the lower per-run value
+// POST /runs checked against --max-concurrency, or the flag itself (ADR-0064).
+func (config serveRunOptions) runConcurrency(request api.StartRequest) int {
+	if request.MaxConcurrency > 0 {
+		return request.MaxConcurrency
+	}
+	return config.concurrency
 }
 
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
-	return func(ctx context.Context, graphPath string, inputs []string, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
+	return func(ctx context.Context, request api.StartRequest, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
+		graphPath, inputs := request.GraphPath, request.Inputs
 		def, graphBytes, err := readDefinitionBytes(graphPath)
 		if err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
@@ -201,6 +226,11 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			all := append(append([]graph.Diagnostic{}, valueValidation.Diagnostics...), inputValidation.Diagnostics...)
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: "graph inputs are invalid", Diagnostics: all}
 		}
+		// ADR-0060 decision 4: the Agent checks 4.1 to 4.4 run here, in order,
+		// before the store writer exists.
+		if err := beginAgentStart(ctx, def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
+			return err
+		}
 		writer := runStore.NewWriter(graphBytes)
 		runCtx, stop := context.WithCancel(ctx)
 		defer stop()
@@ -214,14 +244,17 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			}
 			return persist(e)
 		}
-		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.concurrency, LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits()}
+		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
 		configureAttemptDiffs(config.recordDiffs, def, &opts)
-		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.adapters, config.term.policy()), opts)
+		if config.keepShellLogs != nil {
+			opts.ShellLogs = newShellLogStore(runStore, config.keepShellLogs)
+		}
+		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy()), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr
 		}
@@ -239,36 +272,12 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 	}
 }
 
-// serveBinFlags registers one --<id>-bin per row of table. In serve they
-// feed capability detection only.
-func serveBinFlags(fs *flag.FlagSet, table adapterTable) adapterBins {
-	bins := adapterBins{}
-	for _, row := range table {
-		id := row.id
-		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path, used only for capability detection", func(value string) error {
-			bins[id] = value
-			return nil
-		})
-	}
-	return bins
-}
-
-// validate rejects a relative binary path, naming its flag.
-func (b adapterBins) validate(table adapterTable) error {
-	for _, row := range table {
-		if value := b[row.id]; value != "" && !filepath.IsAbs(value) {
-			return errors.New("--" + row.binFlag() + " must be an absolute path")
-		}
-	}
-	return nil
-}
-
 // capabilityDetector composes F2.11 detection: Git at the engine's fixed path
 // and each adapter's own Detect, which runs only when a binary was given, then
 // the agent CLIs without an adapter, looked up on PATH without running them. An
 // agent with a configured binary is reported by its adapter, so capability
-// removes its duplicate agent CLI row. Agent execution in serve is unchanged by
-// the --<id>-bin flags (ADR-0025).
+// removes its duplicate agent CLI row. The same flags also register the adapter
+// for execution (ADR-0060), which this detector does not depend on.
 func capabilityDetector(bins adapterBins, table adapterTable) capability.Detector {
 	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs}
 }
@@ -290,8 +299,9 @@ var onServe func(*api.Server)
 // in the background and is cancelled by a shutdown, without sleeping.
 var onRetentionApplied func()
 
-// serveExecutor mirrors `run` without an agent adapter: shell, gate and human
-// graphs are served; an agent node fails with the adapter's own error.
-func serveExecutor(def *graph.Definition, table adapterTable, policy proctree.Policy) runtime.Executor {
-	return selectExecutor(def, table.serveRemedy, policy)
+// serveExecutor mirrors `run`: shell, gate and human graphs are served, and an
+// agent node runs with the adapters serve registered at start (ADR-0060). An
+// adapter serve was not started with fails with its serve remedy.
+func serveExecutor(def *graph.Definition, agents serveAdapters, policy proctree.Policy) runtime.Executor {
+	return selectAgentExecutor(def, agent.Executor{Adapters: agents.built, Remedy: agents.remedy}, policy)
 }

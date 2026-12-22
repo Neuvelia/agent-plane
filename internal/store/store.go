@@ -64,6 +64,7 @@ type Store struct {
 	SnapshotWarn func(runID string, err error)
 	fs           fsOps
 	parsed       func(runID string) // test hook: called for every log List parses
+	afterLstat   func()             // test hook: runs in OpenArtifact between Lstat and Open
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the

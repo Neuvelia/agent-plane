@@ -4,10 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
-	"strings"
 
 	"agentplane/internal/domain/events"
+	scoperules "agentplane/internal/domain/scope"
 	"agentplane/internal/gitstate"
 )
 
@@ -19,7 +18,7 @@ func CheckChangedFiles(ctx context.Context, baseline gitstate.Baseline, allowed 
 	if mode != "warn" && mode != "deny" {
 		return events.CheckResult{}, fmt.Errorf("scope mode must be warn or deny")
 	}
-	normalized, err := normalizeScopeRules(allowed)
+	normalized, err := scoperules.Normalize(allowed)
 	if err != nil {
 		return events.CheckResult{}, err
 	}
@@ -36,7 +35,7 @@ func CheckChangedFiles(ctx context.Context, baseline gitstate.Baseline, allowed 
 	p := events.CheckResult{Version: 1, CheckID: checkID, Kind: events.CheckChangedFilesScope, Verdict: events.CheckGreen, Reason: "changed_files_within_scope", Scope: events.CheckScope{CheckedInputs: []string{"candidate"}}, ChangedFiles: &events.ChangedFilesScopeDetails{Mode: mode, AllowedPaths: normalized, BaselineHead: baseline.Head, ObservedCount: len(paths)}, Evidence: []events.GateEvidence{{Kind: events.EvidenceKind(events.CheckChangedFilesScope), Source: "git"}}}
 	var outside []string
 	for _, path := range paths {
-		if !scopeAllows(normalized, path) {
+		if !normalized.Allows(path) {
 			outside = append(outside, path)
 		}
 	}
@@ -69,42 +68,9 @@ func CheckChangedFiles(ctx context.Context, baseline gitstate.Baseline, allowed 
 	return p, nil
 }
 
-func normalizeScopeRules(allowed []string) ([]string, error) {
-	normalized, err := events.NormalizeUnitScope(allowed)
-	if err != nil {
-		return nil, err
-	}
-	for i, rule := range normalized {
-		if strings.HasSuffix(rule, "/**") {
-			rule = strings.TrimSuffix(rule, "**")
-		}
-		if strings.ContainsAny(rule, "*?[]") {
-			return nil, fmt.Errorf("unsupported scope pattern %q", allowed[i])
-		}
-		normalized[i] = rule
-	}
-	sort.Strings(normalized)
-	unique := normalized[:0]
-	for _, rule := range normalized {
-		if len(unique) == 0 || unique[len(unique)-1] != rule {
-			unique = append(unique, rule)
-		}
-	}
-	return unique, nil
-}
-
-func indeterminateChangedFiles(allowed []string, checkID, head string) events.CheckResult {
+func indeterminateChangedFiles(allowed scoperules.Rules, checkID, head string) events.CheckResult {
 	if head == "" {
 		head = "unavailable"
 	}
 	return events.CheckResult{Version: 1, CheckID: checkID, Kind: events.CheckChangedFilesScope, Verdict: events.CheckGreen, Reason: "changed_files_scope_indeterminate", Scope: events.CheckScope{CheckedInputs: []string{"candidate"}}, ChangedFiles: &events.ChangedFilesScopeDetails{Mode: "warn", AllowedPaths: append([]string{}, allowed...), BaselineHead: head}, Evidence: []events.GateEvidence{{Kind: events.EvidenceKind(events.CheckChangedFilesScope), Source: "git", Reference: &events.EvidenceReference{Kind: "diff", State: "unavailable", Reason: "git_inspection_failed"}}}}
-}
-
-func scopeAllows(allowed []string, path string) bool {
-	for _, rule := range allowed {
-		if rule == "./" || path == rule || strings.HasSuffix(rule, "/") && strings.HasPrefix(path, rule) {
-			return true
-		}
-	}
-	return false
 }

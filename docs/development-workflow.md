@@ -155,6 +155,19 @@ when the e2e fails. The e2e and smoke steps are not blocking: a failure shows
 as a failed step and a warning, not a failed job. If the e2e flakes, capture a
 Playwright trace rather than retrying silently.
 
+`desktop package (macos-arm64)` (`macos-latest`, REL1 first step) runs for the
+same paths as `desktop`. It is advisory, not a required check, and the
+workflow does not fail with it (`continue-on-error`). It runs `make
+desktop-package`, then checks the `.dmg` and the `.app`: the bundled sidecar is
+a darwin/arm64 binary that reports the app's version, the ad-hoc signature
+verifies, `app.asar` holds no sources, tests, source maps or `node_modules`,
+and the mounted image holds the app and an `Applications` link. Last it starts
+the app with `open` (LaunchServices, as the Finder or Dock does) with
+`AGENTPLANE_BIN=/usr/bin/false`, waits for the bundled sidecar's `serve`, quits
+the app and expects no sidecar left. Then it starts a copy of the app whose
+sidecar is a plain `go build` (`0.0.0-dev`) and expects the version error and
+no `serve`. It publishes nothing, uploads no artifact and uses no secret.
+
 `.github/workflows/ci-other-os.yml` runs `scripts/check.sh` on `windows-x64`
 (`windows-latest`), only when started by hand on a branch (Actions,
 `ci-other-os`, Run workflow). Windows is not yet a supported target because
@@ -172,15 +185,23 @@ for an owner decision on native Windows support:
 
 - Production code resolves Git from `PATH` (`gitlocate.ResolveGit`), but test helpers still start
   `/usr/bin/git`, so git-evidence and changed-files tests skip.
-- The Codex adapter accepts only Darwin and Linux
-  (`internal/agent/codex/adapter.go:75`).
-- The command Gate requires `/usr/bin/diff` and `/dev/fd/3`
-  (`internal/gate/config.go:62`, `internal/gate/command.go:63,90`).
+- The CLI adapters (Codex and the others) still accept only Darwin and Linux
+  (`internal/agent/codex/adapter.go`). The shared process helper owns trees on
+  Windows (F3.4a W6, fake CLI); the guard goes after the real Codex smoke (W8).
+- The command Gate compares the two files in process on Windows (F3.4a), with
+  no diff text. Tests that assert diff output or start `/usr/bin/diff`
+  (`TestRealReadOnlyDiffDescriptorGreenRedAndBounded`, the diff lifecycle
+  tests) skip on Windows; the Windows compare has its own tests.
 - Shell process trees are owned by a Job Object (F3.4a, `internal/proctree`):
   cancelling a tree, a runner crash and an already exited child are tested on
-  Windows. Still open there: the CLI Ctrl+C exit 130 (`TestBuiltBinaryInterruptCancelsRun`,
-  `TestBuiltBinarySIGTERMCancelsRun` and the broken-pipe tests skip because they
-  use Unix signals), Codex and the command Gate (above), and the race detector,
+  Windows. The CLI exit 130 on Ctrl+Break is tested natively
+  (`TestBuiltBinaryInterruptCancelsRun`, `TestBuiltBinaryInterruptReportsInterruptReasonInJSON`);
+  they skip with "no console attached" only when the test process has no console
+  at all, and fail on CI in that case.
+  Still open there: `TestBuiltBinarySIGTERMCancelsRun` skips because SIGTERM
+  cannot be sent to a process on Windows (Go raises it only on console close,
+  logoff and shutdown), the broken-pipe tests skip because they use Unix
+  signals, the Codex smoke on Windows (above), and the race detector,
   which needs cgo and a C toolchain (see F3.4a open question 2).
 - Shell-node fixtures and `.agents/graphs/demo-vertical.yaml` start
   `/usr/bin/printf`, `/usr/bin/printenv` and `/bin/sh`.

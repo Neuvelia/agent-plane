@@ -12,6 +12,8 @@ it does not execute graphs or define event payloads.
 | Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
+| Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
+| Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
 | Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
 | Served-run persistence and client-visible failure handling | `cmd/agentplane/serve.go`, `internal/api/server.go` |
 | Event schema, retention and sequence assignment | `internal/events/AGENTS.md`, `internal/events/emitter.go` |
@@ -63,6 +65,19 @@ it does not execute graphs or define event payloads.
   they are written and synced like lifecycle facts and replayed by `Read`
   with no second file or read path. Summaries carry `graph_version` from the
   first event. Older schema logs stay readable and simply have no values.
+- Artifacts (F3.5 T1) live in `<run>/artifacts/<sha256-hex>`: the directory is
+  created lazily (0700), files are 0600, written to `.tmp-*`, synced, then
+  renamed under the writer's lock, then the directory is synced (a failed sync
+  removes the file and fails the stream; creating `artifacts/` syncs the run
+  directory); a duplicate in the run is discarded, not renamed over. Caps (64 MiB per artifact, 256 MiB per run) truncate and
+  report `Omitted`; no event is emitted here and the runtime never imports this
+  writer (T3 wires it through a consumer-owned port). `.tmp-*` orphans are never
+  listed. Readers use Lstat on both levels, `os.SameFile` after open and hash the
+  whole file before returning a handle (on Windows SameFile only narrows the
+  swap window; the hash catches content swaps, see `OpenArtifact`). Use one
+  `*Artifacts` per run: its budget is per value. A stream is closed by `Finish`
+  or `Abort`; `Abort` after `Finish` is a no-op; prune and `directoryBytes` already cover
+  the subdirectory, so there is no second retention path.
 
 The active contract is `docs/features/F2.9-run-store.md` and
 `docs/adr/0019-local-run-store-and-loopback-api.md`. Read
@@ -87,6 +102,10 @@ the root policy.
   the run lock as seen by another process: `cmd/agentplane/crash_test.go`.
 - Served-run persistence, corrupt lists and storage failure delivery:
   `cmd/agentplane/serve_test.go`, `internal/api/server_test.go`.
+- Artifact listing states and lookup by id: `artifact_list_test.go`.
+- Artifact layout, caps, dedupe, read states, symlink refusal and prune with
+  artifacts: `artifact_test.go`; a Windows junction in place of `artifacts/`:
+  `artifact_windows_test.go`.
 
 Run `go test ./internal/store/...` before `make check`. For changes to the
 collector-to-store handoff, also run focused `internal/events`, runtime, CLI

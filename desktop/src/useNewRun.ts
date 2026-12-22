@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { startRun, validateGraph } from './api'
 import { getCapabilities } from './capabilities'
-import { openDocument, recentGraphs } from './editor/api'
-import { NewRunSession, type NewRunPorts } from './newRunSession'
+import { editDocument, openDocument, recentGraphs, saveDocument } from './editor/api'
+import type { NewRunPorts } from './newRunPorts'
+import { NewRunSession } from './newRunSession'
 import type { ChosenGraph } from './types'
 
 // F2.5e: binds a NewRunSession to the component's lifetime and to the bridge.
@@ -14,12 +15,17 @@ const bridgePorts = (): NewRunPorts => ({
   recentGraphs,
   closeGraph: (grant) => window.agentplane.closeGraph(grant),
   validate: validateGraph,
-  definition: async (grant) => {
+  document: async (grant) => {
     const r = await openDocument(grant)
-    return r.ok ? (r.doc.definition ?? null) : null
+    return r.ok ? { text: r.doc.text, hash: r.doc.hash, definition: r.doc.definition ?? null } : null
   },
+  repositories: async () => (await window.agentplane.repositories()).items,
+  edit: editDocument,
+  save: saveDocument,
   start: startRun,
   capabilities: getCapabilities,
+  // async: a bridge without the call (an older main) is a failed read, not a throw.
+  agentSettings: async () => window.agentplane.agentSettings(),
 })
 
 /** The window's focus events, as attachSession uses them. */
@@ -56,8 +62,14 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
   return {
     ...state,
     setValue: (name: string, value: string) => session.setValue(name, value),
+    stepConcurrency: (delta: 1 | -1) => session.stepConcurrency(delta),
     chooseFile: () => void session.chooseFile(),
     chooseRecent: (r: Parameters<NewRunSession['chooseRecent']>[0]) => void session.chooseRecent(r),
+    pickRepository: (node: string, root: string) => session.pickRepository(node, root),
+    cancelPending: () => session.cancelPending(),
+    savePending: () => void session.savePending(),
+    review: () => session.review(),
+    back: () => session.back(),
     run: () => void session.run(onStarted),
   }
 }

@@ -74,17 +74,60 @@ go build -o bin/agentplane ./cmd/agentplane
 ./bin/agentplane run .agents/graphs/phase0-cli.yaml --input message=hello --json
 ```
 
+## Install / run from a .dmg (macOS arm64)
+
+The desktop app can be packaged as an unsigned `.dmg` for Apple silicon Macs,
+so it starts from the Finder, Launchpad or the Dock instead of a terminal
+(REL1 first step). There is no published download yet: build it yourself on
+an Apple silicon Mac with Go, Node.js 24 and the repository checked out:
+
+```bash
+make desktop-package
+open desktop/release/AgentPlane-0.0.0-arm64.dmg   # the name carries desktop/package.json's version
+```
+
+Drag `AgentPlane.app` to Applications and start it from there. The app runs
+only the engine inside its own bundle (`Contents/Resources/bin/agentplane`,
+built by the same command and stamped with the app's version); `AGENTPLANE_BIN`
+is ignored by a packaged app, and an engine of another version is refused
+with an error naming both versions. Runs and settings live in the same
+user-data directory as `npm start` (`~/Library/Application Support/agentplane-desktop`).
+
+The app is not signed with a Developer ID and not notarized (ad-hoc signature
+only). A `.dmg` you built on the same Mac opens without a warning. A copy
+that was downloaded or sent from another computer is quarantined, and macOS
+blocks its first start once. Approve it once, either:
+
+- right-click (Control-click) `AgentPlane.app` in Finder, choose **Open**, then
+  **Open** again (macOS 14 and earlier), or
+- start it once, then open **System Settings → Privacy & Security** and choose
+  **Open Anyway** next to the AgentPlane message (macOS 15 and later), or
+- remove the quarantine attribute from that one app in a terminal:
+  `xattr -dr com.apple.quarantine /Applications/AgentPlane.app`.
+
+Do not turn off Gatekeeper globally. Provider keys exported in `~/.zshrc`
+or `~/.zprofile` reach a configured agent when the app is started from the
+Finder or the Dock: the app asks the login shell, once per app run, for the
+agent environment names its own environment lacks (F2.14a, ADR-0080).
+`launchctl setenv` or a terminal start stay as overrides, since the app's own
+environment wins; Settings → Agents shows why a name reads not set. Limits of this step: macOS arm64 only, no release workflow
+or downloads, no auto-update (the app makes no update request).
+
 ## CLI runner
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
-agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH]
+agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
+agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
 agentplane version
 ```
+
+`serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
+API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory
@@ -119,7 +162,7 @@ cannot be combined with `--json`.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 17 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+carry `name`, `type`, and a JSON value of that type. Events use event schema 20 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
 numbers. A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
@@ -148,6 +191,17 @@ only configured secrets, so recorded values can contain other sensitive data
 and are stored with the run when a store is used. `serve --redact-env` has the
 same meaning as on `run` and also refuses to store a graph that contains a
 configured secret.
+
+`--keep-shell-logs` (off by default, on `run` and `serve`; `run` needs
+`--store-dir`, otherwise a usage error, exit 2) keeps the complete stdout and stderr of every Shell attempt as a
+file `<store>/<run_id>/artifacts/<sha256>` (0600, in a 0700 directory) and
+announces it with an `artifact_recorded` event that holds metadata only
+(ADR-0074, `docs/features/F3.5-artifact-store-local.md`). The file holds the same
+redacted bytes as the `log_chunk` events: only `--redact-env` and
+secret-reference values are masked. Each artifact keeps at most 64 MiB and a run
+at most 256 MiB; a cut is recorded as `truncated` with `omitted_bytes`. A failed
+write never changes the node's result: it is recorded as `failure: write_failed`
+and warned about on stderr. Artifacts are removed with their run by `runs prune`.
 
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1. A closed stdout or stderr pipe also returns exit 1;

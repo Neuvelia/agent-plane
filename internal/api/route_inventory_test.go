@@ -47,6 +47,7 @@ var routeInventory = []string{
 	"GET /capabilities",
 	"GET /runs",
 	"GET /runs/{id}",
+	"GET /runs/{id}/artifacts/{artifact_id}",
 	"GET /runs/{id}/events",
 	"POST /capabilities/check",
 	"POST /graphs/edit",
@@ -56,6 +57,7 @@ var routeInventory = []string{
 	"POST /graphs/validate",
 	"POST /repositories/grants",
 	"POST /runs",
+	"POST /runs/{id}/cancel",
 	"POST /runs/{id}/decisions/{nodeRun}",
 	"PUT /graphs/save",
 }

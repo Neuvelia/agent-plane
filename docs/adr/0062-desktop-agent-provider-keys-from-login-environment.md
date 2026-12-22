@@ -1,6 +1,6 @@
 # ADR-0062 - Provider keys for desktop-started agent runs come from the login environment
 
-**Status:** accepted (owner, 2026-12-03, #283 D2=A)
+**Status:** accepted (owner, 2026-12-03, #283 D2=A); decisions 1 and 7 amended by ADR-0080 (2026-12-22, #385)
 **Date:** 2026-12-03
 **Related:** ADR-0019 (sidecar), ADR-0023 (redaction list for recorded values), ADR-0029 (F3.8 secret references),
 ADR-0051 D6 and ADR-0053 to ADR-0057 (adapter authentication through `environment_refs`), ADR-0058 (`environment_refs`
@@ -61,7 +61,9 @@ keychain provider (D2=B) waits for F3.9, and a key field stored by the app (D2=C
    `{version: 1, adapters: [{id, display, bin_flag, option: {flag, placeholder} | null, provider_env: [...]}]}`.
    It runs no adapter, reads no environment value and writes nothing. Electron main runs it from the sidecar
    binary before each sidecar start, with an empty environment, a 10 s bound and a 64 KiB output cap. The desktop
-   therefore keeps no copy of the names.
+   therefore keeps no copy of the names. (Amended by the owner decision of 2026-12-20 below, superseding option C:
+   one copy of the names only, `desktop/electron/knownProviderEnv.json`, pinned to the table by a Go test and used
+   only to remove them when this read fails.)
 3. **Extra names per adapter.** In Settings, Agents, the user can list up to 16 more variable names per adapter.
    Names match `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, the rule of `recording.cjs`. Examples are `OPENAI_API_KEY` for an
    OpenCode model, or `HOME` for a Codex graph. The names are stored, without values, in the desktop's agent config
@@ -145,12 +147,37 @@ Cons:
 
 Rejected: D2=A limits inheritance to the names a configured adapter may need.
 
+Owner decision (2026-12-20, PR #340, option C): decision 5 needs the table from decision 2. When
+`agentplane adapters --json` fails, times out or exceeds its cap, main starts the sidecar with no adapter and with
+its own environment unchanged; it keeps no cached table and does not refuse to start. This is an accepted gap: in
+that state a catalogue key set in the app's environment stays in the sidecar's environment, unredacted, and Shell
+nodes can read it through `env_allowlist`, while no Agent node can start. A cached last-known table and refusing to
+start were rejected.
+
+Owner decision (2026-12-20, later the same day; supersedes the option C note above): the safe default. When the
+table read fails, main still removes every provider-catalogue name from the sidecar's environment, as decision 5
+would with a table and no adapter configured; the sidecar starts with no adapter, with no cached table and no refusal
+to start. Reason: under option C an unredacted catalogue key stayed in the sidecar where Shell nodes could read it
+through `env_allowlist`. To name the catalogue without the table, the desktop keeps one copy of the names only (not
+of the table): `desktop/electron/knownProviderEnv.json`, used only when the read fails. This narrows decision 2's
+"keeps no copy of the names": the engine's table stays the source of truth, and
+`cmd/agentplane/knownproviderenv_test.go` fails when the copy and the table's `providerEnv` union diverge, so a
+changed row must update the copy in the same change.
+
+Amendment (2026-12-22, owner decisions on #385, ADR-0080): decision 1 is amended and Alternative A is adopted. For
+the agent environment names of configured adapters that main's own environment does not set, main also asks the
+person's login shell (`$SHELL -l -i`, 5 s, only those names); main's environment wins, a failed read leaves the
+names not set with a reason code shown in the UI, and every other decision of this ADR (stripping, redaction,
+`{name, set}` only) applies to those values too. Decision 7's remedies change accordingly: export the variable in
+the shell's startup file first, `launchctl setenv` and a terminal start as overrides. The text above is kept as
+decided on 2026-12-03; ADR-0080 is the current rule where they differ.
+
 ## Consequences
 
 ### Positive
 
 - No key is typed into, stored by or shown by the app. Every delivered key is redacted, or the run is refused.
-- The provider names live once, in the engine's adapter table, and the desktop reads them.
+- The provider names live in the engine's adapter table, and the desktop reads them; its fallback copy of the names is pinned to the table by a test.
 - A catalogue key leaves the sidecar's environment when its adapter is not configured.
 
 ### Negative / trade-offs
@@ -161,6 +188,9 @@ Rejected: D2=A limits inheritance to the names a configured adapter may need.
   adapter configured loses it when run from the desktop. The CLI is unchanged.
 - Redacting `HOME` for Codex graphs masks paths in traces (ADR-0058).
 - A new CLI command (`agentplane adapters --json`) becomes a documented contract.
+- The desktop's fallback copy of the catalogue names must change with any `providerEnv` row; the Go test fails until
+  it does. A desktop paired with a sidecar binary from another build still follows that binary's table whenever the
+  read succeeds.
 
 ## Compatibility and migration
 
@@ -174,6 +204,8 @@ Planned in F2.14:
 
 - Go: `agentplane adapters --json` matches the table and contains no value; every row's `providerEnv` is checked
   against a test that names its ADR source.
+- Go: `desktop/electron/knownProviderEnv.json` equals the table's `providerEnv` union
+  (`cmd/agentplane/knownproviderenv_test.go`, owner decision of 2026-12-20).
 - Electron main (unit): the sidecar environment drops catalogue names of unconfigured adapters and keeps configured
   ones that are set; extra names are never dropped; `--redact-env` for each set name, without duplicates; unset
   names are reported by name only; a marker value never reaches the renderer bridge, a log or the config file.

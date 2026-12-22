@@ -4,16 +4,17 @@ import fixIssueOpen from './fixtures/graph-open-fix-issue.json'
 import fixIssueValidate from './fixtures/graph-validate-fix-issue.json'
 import type { ApiFailure } from '../src/api'
 import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
-import type { Definition } from '../src/editor/types'
-import { preflightChecks } from '../src/newRunModel'
-import { NewRunSession, type NewRunPorts } from '../src/newRunSession'
+import type { Definition, OpenResponse } from '../src/editor/types'
+import { preflightChecks, workspaceCountChecks } from '../src/newRunModel'
+import type { NewRunPorts } from '../src/newRunPorts'
+import { NewRunSession } from '../src/newRunSession'
 import { attachSession } from '../src/useNewRun'
-import type { Diagnostic, GraphGrantResult } from '../src/types'
+import type { AgentSettings, GraphGrantResult, RepositoryEntry, ValidationResult } from '../src/types'
 
 // F2.5e requirement 2 and the failure behavior: ordering and grant rules of New run,
 // over a hand-written fake of the bridge whose answers the test releases one by one.
 
-type Validation = { status: string; diagnostics: Diagnostic[] } | ApiFailure
+type Validation = ValidationResult | ApiFailure
 
 function deferred<T>() {
   let resolve!: (v: T) => void
@@ -49,12 +50,22 @@ class FakeBridge implements NewRunPorts {
     return true
   }
   validate = (grant: string) => this.validation(grant).promise
-  definition = async () => fixIssue
+  document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue })
+  // The fixture's Agent workspace is a listed root, so its start is not blocked (F2.14 requirement 9).
+  repositories: NewRunPorts['repositories'] = async () => [{ id: 'repo', label: 'repo', status: 'ready', path: '/work/repo' }]
+  edit: NewRunPorts['edit'] = async () => ({ ok: false as const, code: 'x', message: 'x' })
+  save: NewRunPorts['save'] = async () => ({ kind: 'failed' as const, code: 'x', message: 'x' })
   start = async (grant: string, inputs: string[]) => {
     this.started.push({ grant, inputs })
     return this.startAnswer
   }
   capabilities = () => this.capabilityAnswer
+  agentReads = 0
+  agentAnswer: () => Promise<AgentSettings> = async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [] })
+  agentSettings = () => {
+    this.agentReads += 1
+    return this.agentAnswer()
+  }
 
   validation(grant: string) {
     if (!this.validations.has(grant)) this.validations.set(grant, deferred<Validation>())
@@ -68,6 +79,12 @@ class FakeBridge implements NewRunPorts {
 }
 
 const granted = (grant: string): GraphGrantResult => ({ ok: true, grant, label: `${grant}.yaml`, exists: true })
+
+// The fixture graph has an Agent node: it starts only from its confirmation summary (F2.14 requirement 11).
+function confirmAndRun(session: NewRunSession, onStarted: (runId: string) => void = () => undefined) {
+  session.review()
+  return session.run(onStarted)
+}
 
 async function chosen(bridge: FakeBridge, session: NewRunSession, grant: string) {
   const done = session.chooseFile()
@@ -140,12 +157,13 @@ describe('New run session: starting', () => {
   it('starts with the filled inputs and cannot change graph while starting', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
     session.setValue('issue', '#142')
     let runId = ''
-    const running = session.run((id) => (runId = id))
+    const running = confirmAndRun(session, (id) => (runId = id))
     expect(session.snapshot().busy).toBe(true)
     await session.chooseFile() // ignored while starting
     expect(bridge.picks).toHaveLength(1)
@@ -158,10 +176,11 @@ describe('New run session: starting', () => {
     const bridge = new FakeBridge()
     bridge.startAnswer = { message: 'the graph file is not valid', diagnostics: [{ severity: 'error', code: 'E', message: 'bad' }] }
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
-    await session.run(() => undefined)
+    await confirmAndRun(session)
     expect(session.snapshot()).toMatchObject({ busy: false, startError: bridge.startAnswer })
   })
 })
@@ -209,10 +228,33 @@ describe('New run session: checks', () => {
   })
 })
 
+describe('New run session: uncommitted-file counts', () => {
+  it('checking again replaces the counts with the new answer, and an answer without them shows none [F2.5e-AC4]', async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve({ ...valid, node_info: { fix: { workspace_state: { status: 'counted', modified: 3, untracked: 1 } } } })
+    await flush()
+    const rows = () => workspaceCountChecks(session.snapshot().validation)
+    expect(rows()).toMatchObject([{ id: 'count:fix', tone: 'warn', titleParams: { modified: 3, untracked: 1 } }])
+    bridge.validations.delete('A')
+    session.recheck()
+    bridge.validation('A').resolve({ ...valid, node_info: { fix: { workspace_state: { status: 'counted', modified: 0, untracked: 0 } } } })
+    await flush()
+    expect(rows()).toMatchObject([{ tone: 'idle', title: 'newrun.check.count.clean' }])
+    bridge.validations.delete('A')
+    session.recheck()
+    bridge.validation('A').resolve(valid)
+    await flush()
+    expect(rows()).toEqual([])
+  })
+})
+
 describe('New run session: review findings', () => {
   it('a pick that resolves while a run is starting keeps the graph and releases the new grant', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
     await chosen(bridge, session, 'A')
     bridge.validation('A').resolve(valid)
     await flush()
@@ -223,7 +265,7 @@ describe('New run session: review findings', () => {
       bridge.started.push({ grant, inputs })
       return start.promise
     }
-    const running = session.run(() => undefined)
+    const running = confirmAndRun(session)
     bridge.picks.at(-1)!.resolve(granted('B'))
     await pick
     expect(session.snapshot()).toMatchObject({ graph: { grant: 'A' }, values: { issue: '#142' }, busy: true })
@@ -299,5 +341,213 @@ describe('New run session: first frame', () => {
     const s = new NewRunSession(new FakeBridge(), { grant: 'A', label: 'a.yaml' }).snapshot()
     expect(s).toMatchObject({ validating: true, validation: null, validationError: null })
     expect(preflightChecks({ chosen: true, validating: s.validating, validation: s.validation, validationError: s.validationError, def: s.def, capabilities: s.capabilities, values: s.values })[0]).toMatchObject({ tone: 'pending' })
+  })
+})
+
+describe('[F2.13-AC11] New run session: Run waits for a pending repository pick', () => {
+  const ready = async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    return { bridge, session }
+  }
+
+  it('run() starts nothing while a pick is pending, and starts again once it is cancelled', async () => {
+    const { bridge, session } = await ready()
+    session.pickRepository('fix', '/srv/beta')
+    await confirmAndRun(session)
+    expect(bridge.started).toEqual([])
+    session.cancelPending()
+    await confirmAndRun(session)
+    expect(bridge.started).toHaveLength(1)
+  })
+
+  it('run() starts nothing while a save is in progress', async () => {
+    const { bridge, session } = await ready()
+    const held = deferred<{ ok: false; code: string; message: string }>()
+    bridge.edit = () => held.promise
+    session.pickRepository('fix', '/srv/beta')
+    const saving = session.savePending()
+    await flush()
+    expect(session.snapshot().saving).toBe(true)
+    await confirmAndRun(session)
+    expect(bridge.started).toEqual([])
+    held.resolve({ ok: false, code: 'x', message: 'refused' })
+    await saving
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'failed', message: 'refused' } })
+  })
+
+  it('after a conflict the save ends at once, and a Save before the file was read again sends nothing; then it uses the fresh hash', async () => {
+    const { bridge, session } = await ready()
+    const reread = deferred<{ text: string; hash: string; definition: Definition }>()
+    const saves: string[] = []
+    bridge.edit = async (_grant, text) => ({ ok: true, doc: { ...(fixIssueOpen as unknown as OpenResponse), text, hash: 'edited' } })
+    bridge.save = async (_grant, baseHash) => {
+      saves.push(baseHash)
+      return baseHash === 'h1' ? { kind: 'saved', hash: 'h2' } : { kind: 'conflict', currentHash: 'h1' }
+    }
+    bridge.document = () => reread.promise
+    session.pickRepository('fix', '/srv/beta')
+    await session.savePending()
+    // The re-read has not answered: the conflict is shown, nothing is under way, and the stale hash is not sent again.
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'conflict' }, pending: { fix: '/srv/beta' } })
+    await session.savePending()
+    expect(saves).toEqual(['h0'])
+    reread.resolve({ text: 'y', hash: 'h1', definition: fixIssue })
+    await flush()
+    await session.savePending()
+    expect(saves).toEqual(['h0', 'h1'])
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: null, pending: {} })
+  })
+
+  it('after a conflict a failed re-read ends with the conflict shown, not a save under way, and sends no stale hash', async () => {
+    const { bridge, session } = await ready()
+    const saves: string[] = []
+    bridge.edit = async (_grant, text) => ({ ok: true, doc: { ...(fixIssueOpen as unknown as OpenResponse), text, hash: 'edited' } })
+    bridge.save = async (_grant, baseHash) => {
+      saves.push(baseHash)
+      return { kind: 'conflict', currentHash: 'h1' }
+    }
+    bridge.document = () => Promise.reject(new Error('unreachable'))
+    session.pickRepository('fix', '/srv/beta')
+    await session.savePending()
+    await flush()
+    expect(session.snapshot()).toMatchObject({ saving: false, saveProblem: { kind: 'conflict' } })
+    session.pickRepository('fix', '/srv/beta')
+    await session.savePending()
+    expect(saves).toEqual(['h0'])
+  })
+
+  it('a pick equal to the file\'s workspace is dropped when the file is read again, so Run is not stuck', async () => {
+    const { bridge, session } = await ready()
+    session.pickRepository('fix', '/work/repo')
+    session.recheck()
+    await flush()
+    expect(session.snapshot().pending).toEqual({})
+    await confirmAndRun(session)
+    expect(bridge.started).toHaveLength(1)
+  })
+})
+
+describe('[F2.13-AC7] New run session: reading the repository list', () => {
+  const entry = (id: string): RepositoryEntry => ({ id, label: id, status: 'ready', path: `/srv/${id}` })
+
+  it('an answer overtaken by a later read is dropped', async () => {
+    const bridge = new FakeBridge()
+    const answers = [deferred<RepositoryEntry[]>(), deferred<RepositoryEntry[]>()]
+    let reads = 0
+    bridge.repositories = () => answers[reads++]!.promise
+    const session = new NewRunSession(bridge)
+    session.start()
+    session.recheck()
+    answers[1]!.resolve([entry('new')])
+    await flush()
+    answers[0]!.resolve([entry('old')])
+    await flush()
+    expect(session.snapshot().repositories).toEqual([entry('new')])
+  })
+
+  it('a failed read keeps the last list that was read', async () => {
+    const bridge = new FakeBridge()
+    bridge.repositories = async () => [entry('alpha')]
+    const session = new NewRunSession(bridge)
+    session.start()
+    await flush()
+    bridge.repositories = async () => {
+      throw new Error('down')
+    }
+    session.recheck()
+    await flush()
+    expect(session.snapshot().repositories).toEqual([entry('alpha')])
+  })
+})
+
+describe('[F2.14-AC2] New run session: an Agent graph starts only from its confirmation summary', () => {
+  const ready = async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    session.start() // reads the repository list: an Agent graph starts only with a listed workspace
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    return { bridge, session }
+  }
+
+  it('run() sends nothing until review() opened the summary, and back() closes it without starting', async () => {
+    const { bridge, session } = await ready()
+    await session.run(() => undefined)
+    expect(bridge.started).toEqual([])
+    session.review()
+    expect(session.snapshot().reviewing).toBe(true)
+    session.back()
+    await session.run(() => undefined)
+    expect(bridge.started).toEqual([])
+    session.review()
+    await Promise.all([session.run(() => undefined), session.run(() => undefined)])
+    expect(bridge.started).toHaveLength(1)
+    expect(session.snapshot().reviewing).toBe(false)
+  })
+
+  it('the summary does not open while a repository pick is pending, and the graph cannot change while it is open', async () => {
+    const { bridge, session } = await ready()
+    session.pickRepository('fix', '/srv/beta')
+    session.review()
+    expect(session.snapshot().reviewing).toBe(false)
+    session.cancelPending()
+    session.review()
+    await session.chooseFile()
+    session.pickRepository('fix', '/srv/beta')
+    expect(bridge.picks).toHaveLength(1)
+    expect(session.snapshot().pending).toEqual({})
+  })
+
+  it('reads main\'s agent settings for an Agent graph, keeps the last view when a read fails, and drops an overtaken answer', async () => {
+    const { bridge, session } = await ready()
+    const first = { catalogue: 'ok' as const, ignored: false, pending: false, adapters: [] }
+    expect(session.snapshot().agents).toEqual(first)
+    bridge.agentAnswer = () => Promise.reject(new Error('main did not answer'))
+    session.review()
+    await flush()
+    expect(session.snapshot().agents).toEqual(first)
+    const slow = deferred<AgentSettings>()
+    bridge.agentAnswer = () => slow.promise
+    session.recheck()
+    bridge.agentAnswer = async () => ({ ...first, pending: true })
+    session.recheck()
+    await flush()
+    slow.resolve({ ...first, ignored: true })
+    await flush()
+    expect(session.snapshot().agents).toEqual({ ...first, pending: true })
+  })
+})
+
+describe('[F2.14-AC2] New run session: an empty or unlisted Agent workspace blocks the start (requirement 9)', () => {
+  const ready = async (repositories: NewRunPorts['repositories']) => {
+    const bridge = new FakeBridge()
+    bridge.repositories = repositories
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    return { bridge, session }
+  }
+
+  it('a workspace not in the list: the summary does not open and nothing is sent', async () => {
+    const { bridge, session } = await ready(async () => [{ id: 'o', label: 'o', status: 'ready', path: '/srv/other' }])
+    session.review()
+    expect(session.snapshot().reviewing).toBe(false)
+    await confirmAndRun(session)
+    expect(bridge.started).toEqual([])
+  })
+
+  it('a list that has not been read: the summary does not open and nothing is sent', async () => {
+    const { bridge, session } = await ready(async () => null)
+    await confirmAndRun(session)
+    expect(session.snapshot().reviewing).toBe(false)
+    expect(bridge.started).toEqual([])
   })
 })

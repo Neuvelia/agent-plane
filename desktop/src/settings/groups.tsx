@@ -1,4 +1,3 @@
-import { engineMaxConcurrency } from '../capabilities'
 import { useId } from 'react'
 import type { CapabilityView } from '../capabilities'
 import { LOCALES } from '../i18n'
@@ -6,12 +5,14 @@ import { useI18n, type LocaleChoice } from '../i18n/context'
 import { useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
 import { Button, SegmentedControl } from '../ui/primitives'
-import { Group, Row, Stepper } from './parts'
+import { ConcurrencyNotices, ConcurrencyRow } from './execution'
+import { Group, Row } from './parts'
+import type { ExecutionSettingsState } from './useExecutionSettings'
 
 const NAME: Record<(typeof LOCALES)[number], string> = { en: 'English', pl: 'Polski' }
 
-/** Values the desktop engine runs with today: `agentplane serve` defaults and the loop default (internal/domain/graph). */
-const ENGINE_DEFAULTS = Object.freeze({ maxConcurrency: 2, maxAttempts: 3 })
+/** The loop default of the engine (internal/domain/graph). */
+const ENGINE_DEFAULTS = Object.freeze({ maxAttempts: 3 })
 
 const THEME_LABEL = { system: 'choice.system', light: 'theme.light', dark: 'theme.dark' } as const satisfies Record<ThemeChoice, string>
 
@@ -76,17 +77,14 @@ function ProfileNameRow() {
   )
 }
 
-// Execution defaults are flags of `agentplane serve` and graph fields; the
-// desktop has no setting for them yet, so they show today's values, read only.
-export function ExecutionGroup({ view, ring, onRingEnd }: Ring & { view: CapabilityView }) {
+// Execution defaults: the default max concurrency is main's setting passed to
+// `agentplane serve` (F2.5i); the retry budget and workspace are graph fields
+// and show today's values, read only.
+export function ExecutionGroup({ view, execution, ring, onRingEnd }: Ring & { view: CapabilityView; execution: ExecutionSettingsState }) {
   const { t } = useI18n()
-  // The engine's own value when its report carries one (ADR-0064); otherwise the engine default (2): the desktop starts serve without --max-concurrency, so it applies when the report does not say.
-  const concurrency = (view.state === 'loaded' ? engineMaxConcurrency(view.report)?.default : undefined) ?? ENGINE_DEFAULTS.maxConcurrency
   return (
-    <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-execution">
-      <Row title={t('settings.concurrency')} hint={t('settings.concurrencyHint')} soon>
-        <Stepper value={concurrency} label={t('settings.concurrency')} testId="settings-concurrency" />
-      </Row>
+    <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} footer={<ConcurrencyNotices execution={execution} />} testId="settings-execution">
+      <ConcurrencyRow view={view} execution={execution} />
       <Row title={t('settings.retry')} hint={t('settings.retryHint')}>
         <span className="st-pill" data-testid="settings-retry">
           {t('settings.retryValue', { count: ENGINE_DEFAULTS.maxAttempts })}

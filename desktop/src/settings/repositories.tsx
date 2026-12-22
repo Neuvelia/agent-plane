@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n'
 import { useI18n } from '../i18n/context'
-import type { RepositoryAddResult, RepositoryEntry, RepositoryList, RepositoryStatus } from '../types'
+import type { RepositoryAddResult, RepositoryEntry, RepositoryList, RepositoryRefusalDetail, RepositoryStatus } from '../types'
 import { Button } from '../ui/primitives'
 import { Group, Row } from './parts'
 
@@ -18,7 +18,8 @@ export function shortLabel(label: string): string {
   return chars.length > LABEL_MAX ? `${chars.slice(0, LABEL_MAX).join('')}…` : label
 }
 
-const STATUS_WORD: Record<RepositoryStatus, MessageKey> = {
+/** The word for each status; New run names a status with the same word as Settings. */
+export const STATUS_WORD: Record<RepositoryStatus, MessageKey> = {
   ready: 'settings.repositories.status.ready',
   missing: 'settings.repositories.status.missing',
   not_accessible: 'settings.repositories.status.not_accessible',
@@ -72,6 +73,8 @@ export interface Repositories {
   loadFailed: boolean
   busy: boolean
   failure: Failure | null
+  /** The engine message (and, for not_repository_root, the root folder name) of the last refused add. */
+  detail: RepositoryRefusalDetail
   add: () => void
   remove: (id: string) => void
   check: () => void
@@ -99,6 +102,7 @@ interface Actions {
   hasList: () => boolean
   setItems: (update: (all: RepositoryEntry[]) => RepositoryEntry[]) => void
   setNotice: (on: boolean) => void
+  setDetail: (detail: RepositoryRefusalDetail) => void
 }
 
 /** The three actions, each answering with the failure to show or null. Every one goes through the id-only bridge. */
@@ -107,7 +111,10 @@ function actions(a: Actions) {
     add: async (): Promise<Failure | null> => {
       const result = await attempt(() => window.agentplane.addRepository())
       if (!result) return 'failed'
-      if (!result.ok) return result.reason === 'cancelled' ? null : result.reason
+      if (!result.ok) {
+        a.setDetail({ rootLabel: result.rootLabel, message: result.message })
+        return result.reason === 'cancelled' ? null : result.reason
+      }
       // The first read failed: one row must not stand for a list main holds more of, so read it all.
       if (a.hasList()) a.setItems((all) => upsert(all, result.entry))
       else await a.load()
@@ -143,6 +150,7 @@ export function useRepositories(lost = false): Repositories {
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
+  const [detail, setDetail] = useState<RepositoryRefusalDetail>({})
   const alive = useRef(true)
   const working = useRef(false)
   const current = useRef<RepositoryEntry[] | null>(null)
@@ -177,14 +185,15 @@ export function useRepositories(lost = false): Repositories {
     working.current = true
     setBusy(true)
     setFailure(null)
+    setDetail({})
     const failed = await action()
     working.current = false
     if (!alive.current) return
     setFailure(failed)
     setBusy(false)
   }
-  const act = actions({ load, show, hasList: () => current.current !== null, setItems: (u) => setItems((all) => u(all ?? [])), setNotice })
-  return { items, notice, loadFailed, busy, failure, add: () => void run(act.add), remove: (id) => void run(() => act.remove(id)), check: () => void run(act.check), reload: () => void load() }
+  const act = actions({ load, show, hasList: () => current.current !== null, setItems: (u) => setItems((all) => u(all ?? [])), setNotice, setDetail })
+  return { items, notice, loadFailed, busy, failure, detail, add: () => void run(act.add), remove: (id) => void run(() => act.remove(id)), check: () => void run(act.check), reload: () => void load() }
 }
 
 export function RepositoriesGroup({ ring, onRingEnd, lost = false }: { ring: number | null; onRingEnd: () => void; lost?: boolean }) {
@@ -232,7 +241,7 @@ function RepositoryRow({ entry, busy, onRemove }: { entry: RepositoryEntry; busy
       title={<span title={entry.label}>{label}</span>}
       hint={entry.path}
       hintMono
-      warning={remedyOf(t, status) || undefined}
+      warning={status === 'ready' ? undefined : <Refusal status={status} detail={entry} />}
       testId={`repository-${entry.id}`}
     >
       <span className={`st-pl ${look.pill}`} data-testid="repository-status" data-status={status}>
@@ -246,15 +255,48 @@ function RepositoryRow({ entry, busy, onRemove }: { entry: RepositoryEntry; busy
   )
 }
 
-function remedyOf(t: ReturnType<typeof useI18n>['t'], status: RepositoryStatus): string {
-  return status === 'ready' ? '' : t(REMEDY[status])
+// The remedy of a status; for not_repository_root it names the root folder when the engine gave its name.
+function remedyOf(t: ReturnType<typeof useI18n>['t'], status: RepositoryStatus, detail: RepositoryRefusalDetail): string {
+  if (status === 'ready') return ''
+  if (status === 'not_repository_root' && detail.rootLabel) return t('settings.repositories.remedy.not_repository_root_named', { root: shortLabel(detail.rootLabel) })
+  return t(REMEDY[status])
 }
 
-function failureText(t: ReturnType<typeof useI18n>['t'], failure: Failure): string {
-  if (failure in FAILURE_KEY) return t(FAILURE_KEY[failure as keyof typeof FAILURE_KEY])
+/** The engine's refusal message as received, as text; nothing when it sent none. */
+function EngineMessage({ message }: { message?: string }) {
+  const { t } = useI18n()
+  if (!message) return null
+  return (
+    <span data-testid="repository-engine-message">
+      {' '}
+      {t('settings.repositories.engineMessage', { message })}
+    </span>
+  )
+}
+
+/** A status's remedy and, when the engine sent one, its message as received, as text. */
+function Refusal({ status, detail }: { status: RepositoryStatus; detail: RepositoryRefusalDetail }) {
+  const { t } = useI18n()
+  return (
+    <>
+      {remedyOf(t, status, detail)}
+      <EngineMessage message={detail.message} />
+    </>
+  )
+}
+
+function FailureText({ failure, detail }: { failure: Failure; detail: RepositoryRefusalDetail }) {
+  const { t } = useI18n()
+  if (failure in FAILURE_KEY) return <>{t(FAILURE_KEY[failure as keyof typeof FAILURE_KEY])}</>
   // A typed folder status from the engine: not added, with its status word and remedy.
   const status: RepositoryStatus = known(failure) ? failure : 'unknown'
-  return t('settings.repositories.add.refused', { status: t(STATUS_WORD[status]), remedy: remedyOf(t, status) })
+  const refused = t('settings.repositories.add.refused', { status: t(STATUS_WORD[status]), remedy: remedyOf(t, status, detail) })
+  return (
+    <>
+      {refused}
+      <EngineMessage message={detail.message} />
+    </>
+  )
 }
 
 function Footer({ repos }: { repos: Repositories }) {
@@ -269,7 +311,7 @@ function Footer({ repos }: { repos: Repositories }) {
       )}
       {repos.failure && (
         <p className="err" role="alert" data-testid="repositories-failure" data-failure={repos.failure}>
-          {failureText(t, repos.failure)}
+          <FailureText failure={repos.failure} detail={repos.detail} />
         </p>
       )}
       <div className="st-actions">
