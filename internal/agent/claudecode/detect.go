@@ -16,11 +16,14 @@ var versionPattern = regexp.MustCompile(`^([0-9]+\.[0-9]+\.[0-9]+\S*) \(Claude C
 // requiredFlags must all appear in `claude --help`. Detection checks flag
 // names only, never record shapes, so protocol drift is caught at run time by
 // the required structured result.
-// ASSUMED(spike): every name below exists in `claude --help` of the supported CLI.
+// Both authentication modes are covered: `--bare` (API key) and
+// `--setting-sources` (account token, ADR-0081), because detection runs
+// without environment_refs and cannot know the mode. Every name below is in
+// `claude --help` of Claude Code 2.1.355 (read 2026-12-22, ADR-0081).
 var requiredFlags = []string{
 	"--print", "--output-format", "--verbose", "--input-format", "--json-schema",
 	"--no-session-persistence", "--permission-mode", "--permission-prompts", "--tools",
-	"--strict-mcp-config", "--disable-slash-commands", "--bare",
+	"--strict-mcp-config", "--disable-slash-commands", "--bare", "--setting-sources",
 }
 
 // probeRemedy follows the shared probe-failure text.
