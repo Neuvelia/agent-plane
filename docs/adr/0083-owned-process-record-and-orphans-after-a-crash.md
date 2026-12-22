@@ -28,13 +28,14 @@ Facts on `main` at ef3383ce:
 | `Start` returns after the child has started; one goroutine then reaps it. Until that goroutine runs, an exited child is still a zombie and its identity can be read. | `internal/proctree/proctree.go:34-58` |
 | The live path stops signalling once its group was seen empty, because the number can be reused. | `internal/proctree/proctree_unix.go:19-21`, `:42-62` |
 | An agent CLI and a command Gate have their group swept after a normal exit. A Shell node does not: a background child may outlive a successful node. | `internal/agent/cliproc/process_owned.go:39-42`, `internal/gate/command.go:244-246`, `internal/shell/executor.go:142-155` |
-| The run lock is released by the OS when the runner dies. It is also released when the log can no longer be written, while the runner is alive and still stopping its children. | `internal/store/lock.go:19-24`, `internal/store/store.go:230-238` |
+| The run lock is released by the OS when the runner dies. It is also released when the log can no longer be written, while the runner is alive. `serve` then cancels the run. A CLI `run` **keeps executing the graph and starting nodes** (F3.2 amendment A1), so a stored run can read `interrupted` while its runner still works. | `internal/store/lock.go:19-24`, `internal/store/store.go:230-238`, `cmd/agentplane/serve.go:240-246`, `cmd/agentplane/cli.go:294-306` |
 | `runs prune` never deletes an unterminated run. | `internal/store/prune.go:14-19` |
 | `serve` builds its agent adapters once and shares them between runs; the Shell executor is built per run. | `cmd/agentplane/serveadapters.go:80-89`, `cmd/agentplane/serve.go:257`, `:305-307` |
 | Mutating Git helpers of worktree isolation may run for up to 10 minutes; that bound is enforced by the runner, so it dies with it. | `internal/worktree/worktree.go:18`, `internal/gitstate/run.go:85` |
 
 An orphan matters beyond tidiness. F3.3 will let an operator retry an uncertain node; if the first process is still
-alive, two processes write the same workspace.
+alive, two processes write the same workspace. The same happens if a run is resumed while its first runner is alive
+after a log failure. A free run lock therefore does not prove that the runner is gone.
 
 The hard part is not finding a process but proving it is ours. A pid and a process group id are reused, and a
 wrong guess kills an unrelated program of the user.
@@ -45,24 +46,39 @@ The recommended decision. Points marked (Qn) depend on an owner question.
 
 ### 1. A private file in the run directory, not an event (Q2)
 
-Each stored run may have `<store>/<run_id>/processes.jsonl`: mode 0600 in the 0700 run directory, append-only, one
-writer (the holder of the run lock). It is a crash aid about one machine. It is never authoritative run state: no
-node or run state is derived from it, and deleting it changes nothing in the run. ADR-0027 stands: the event log
-decides, and the run lock decides liveness.
+Each stored run may have `<store>/<run_id>/processes.jsonl`: mode 0600 in the 0700 run directory, append-only. It is
+a crash aid about one machine. It is never authoritative run state: no node or run state is derived from it, and the
+run reads the same without it. ADR-0027 stands: the event log decides, and the run lock decides whether a run reads
+`running` or `interrupted`.
 
 The file has these lines:
 
 | Line | Fields | Written |
 | --- | --- | --- |
-| `runner` | format version, boot identity, pid namespace (Linux), runner pid and start time | once per runner process, before its first `starting` |
+| `runner` | format version, boot identity, pid namespace (Linux), runner pid and start time | when a runner opens the run directory for writing, before its first event |
 | `starting` | entry number, kind (`shell`, `agent`, `gate`, `git`), node id | before the process is started |
 | `started` | entry number, pid, start time | after the start, before the runner reaps the child |
 | `ended` | entry number | when the start failed, or the group was seen empty |
+| `incomplete` | reason (`write_failed`, `log_failed`, `size_cap`) | when the runner stops recording (decision 2) |
+| `closed` | none | when the runner is done with the run but something may be left |
 | `resolved` | entry number, outcome | by the command of decision 5 |
 
-- It is created with the first owned process, so a run without processes has none.
-- When the run's writer closes normally and every entry is ended or resolved, the file is removed. A file that
-  exists therefore means "something may be left".
+A `runner` line starts a segment; the lines up to the next `runner` line belong to it.
+
+- **One writer.** Only the holder of the run lock writes or removes the file. When the event log fails, the runner
+  first stops recording (`incomplete`, reason `log_failed`) and only then releases the lock; record writes from
+  concurrent nodes are serialised with this step. It does not touch the file while it runs on.
+- **`ended` is observed, not assumed.** After a process has been waited for, and after any termination, the runner
+  checks once, without a signal, whether the group is empty (the ADR-0059 check that `Terminate` uses). This adds a
+  check for Shell nodes, whose normal exit does not look at the group today; a remaining child is left alone.
+- **Close.** When the run ends in this process, the runner checks every group it has not yet seen empty once more.
+  If nothing may be left, it removes the file: all its own groups were seen empty, and every earlier segment is
+  from another boot, or is complete with only ended, resolved or `gone` entries. Otherwise it appends `closed`. After
+  a log failure it takes the run lock again for this step; any other command that holds the lock at that moment
+  refuses and lets go, because this runner is alive (decisions 5 and 7). Later calls from an abandoned executor are
+  ignored.
+- A clean run therefore leaves no file, and a file that exists after its runner is gone means "something may be
+  left".
 - A runner without a store (`run` without `--store-dir`) writes no record and has no crash detection. The spec
   states this limit.
 - **Which processes (Q5):** Shell nodes, agent CLIs, command Gates (`diff` and `test_command`) and the mutating
@@ -77,17 +93,30 @@ or a kernel crash can lose lines, but it ends the processes too, so there is not
 The pid is not known before the start, so a window between start and record cannot be closed by ordering alone.
 It is made visible instead:
 
-- `starting` is written first. If that write fails, the process is not started and the node fails with a start
-  error. The same disk holds the event log, which has the same rule.
-- A crash between the start and `started` leaves an entry without an identity. It is reported as `unidentified`:
-  "a process may have been started and cannot be identified". It is never silent and never signalled.
-- If the identity cannot be read or `started` cannot be written, the healthy child is **not** killed. The entry
-  stays `unidentified`.
+- `starting` is written first. A crash between the start and `started` leaves an entry without an identity. It is
+  reported as `unidentified`: "a process may have been started and cannot be identified". It is never signalled.
+- If the identity cannot be read, the healthy child is **not** killed; the entry stays `unidentified`.
 - A missing `ended` is harmless; decision 3 checks the identity anyway.
+
+**Recording never decides whether a node runs.** F3.2 A1 stays as it is: a CLI run survives a full disk. The runner
+stops recording for the rest of the run, and starts processes as before, in three cases: a line cannot be written,
+the event log failed, or the size cap is reached. The gap is made visible:
+
+- One stderr line per run says that the process record is incomplete, why, and that processes started from now on
+  will not be found after a crash.
+- An `incomplete` line is attempted, after a newline if the failed write left a torn line. Reports then mark the
+  record as incomplete (`"complete": false` with `--json`), and so they do for a malformed line or an
+  interrupted run that has no file.
+- On a full disk the `incomplete` line may fail too; then stderr is the only sign. Reports therefore speak of
+  "recorded processes" and never state that nothing else is running.
+
+**Size cap.** The file holds at most 4 MiB. Process entries stop at 3 MiB with `incomplete` (`size_cap`); the rest is
+reserved for `incomplete`, `closed`, `runner` and `resolved` lines. No node fails because of the cap.
 
 ### 3. Identity, and what counts as proof
 
-An entry is compared with the machine only if the boot identity and, on Linux, the pid namespace match.
+An entry is compared with the machine only if the boot identity and, on Linux, the pid namespace of its segment
+match. The boot identity is compared first.
 
 | | Linux | macOS |
 | --- | --- | --- |
@@ -101,17 +130,37 @@ documented interfaces and `golang.org/x/sys/unix` v0.28.0, which is already a de
 a Mac**. Task O1 must prove it in the macOS job of `ci.yml`. A platform or host where any value cannot be read
 gives `unverifiable`.
 
+A namespace inode number can be reused within one boot, but only after every process of the old namespace is gone. A
+match on a reused number therefore hides no orphan. It yields `gone`, or `leader_gone` for a stranger's group, which
+is never signalled; a false `confirmed` would also need the same pid with the same start tick.
+
 Two kernel facts carry the proof, both checked on Linux 6.18 while writing this ADR: a zombie leader still shows
 its start time, and a pid is not handed out again while a process group with that number still has a member.
 
-| State | Condition | Signalled? |
-| --- | --- | --- |
-| `confirmed` | the recorded pid exists with the recorded start time and still leads its own group, and the group has a live member (ADR-0059); the leader itself may be a zombie | only by decision 5 |
-| `leader_gone` | the leader no longer exists, but a group with that number has live members | never (Q3) |
-| `gone` | no live member; or the pid now belongs to a process with another start time, which proves the old group had emptied | no |
-| `other_boot` | the boot identity differs (a reboot, or a store from another machine) | never |
-| `unidentified` | `starting` without `started` or `ended` | never |
-| `unverifiable` | another pid namespace, an unreadable value, a malformed line, an unknown format version, or anything no other row describes | never |
+**The runner** of a segment has its own state, separate from the state of its processes:
+
+| Runner | Condition |
+| --- | --- |
+| `alive` | the recorded pid exists with the recorded start time, and at least one of its threads is not a zombie (ADR-0059; on macOS: the process is not a zombie) |
+| `over` | a `closed` line follows; or the boot identity differs; or the pid does not exist, has another start time, or is a zombie by that rule |
+| `unverifiable` | another pid namespace, an unreadable value, an unknown format version, or a missing or malformed `runner` line |
+
+**A process entry** without `ended` or `resolved` has one of these states, whatever the runner's state:
+
+| State | Condition |
+| --- | --- |
+| `confirmed` | the recorded pid exists with the recorded start time and still leads its own group, and the group has a live member (ADR-0059); the leader itself may be a zombie |
+| `leader_gone` | the leader no longer exists, but a group with that number has live members |
+| `gone` | no live member; or the pid now belongs to a process with another start time, which proves the old group had emptied |
+| `other_boot` | the boot identity differs: after a reboot nothing recorded can be alive |
+| `unidentified` | `starting` without `started` |
+| `unverifiable` | another pid namespace, an unreadable value, an unknown format version, or anything no other row describes |
+
+**What may be signalled** is a separate question: only a `confirmed` group whose runner is `over`, only while the run
+lock is held, and only by the command of decision 5. No other state is ever signalled (`leader_gone`: Q3).
+
+A store that is copied to or shared with another machine also reads `other_boot`. Using one store from two machines
+at once is not supported by this record.
 
 **Surviving descendants.** While the leader exists, the whole group is ours, because a group's id cannot be reused
 while it has members. Once the leader is gone, the group is either our descendants or, if ours emptied and the
@@ -123,29 +172,30 @@ of scope, as in ADR-0010 and F3.4.
 
 Reading never signals anything and never writes.
 
-- **`agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]`** (new) reports entries that are not resolved,
-  ended or gone, for one run or for every run in the store.
+- **`agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]`** (new) reports the runner's state, whether the
+  record is complete, and every entry that is not ended, resolved or `gone`, for one run or for every run in the
+  store. While the run lock is held it says only that the run is running. If the lock is free and the runner is
+  `alive`, it says that the run is still being executed without a log; its processes are not orphans.
 - **`runs show`** adds the same report for that run, on stderr in human output and as an additive `processes`
   member with `--json`. `runs list` is unchanged.
 - **`serve`** checks once after its announcement, in the background like retention
-  (`cmd/agentplane/serve.go:129-138`), and prints one stderr line with the number of `confirmed` orphans and the
-  command to run. This is the "on next start" of D3. It scans only `processes.jsonl` files and parses no event log.
+  (`cmd/agentplane/serve.go:129-138`). It skips runs whose lock is held or whose runner is `alive`, and prints one
+  stderr line if there is anything to say: the number of `confirmed` orphans, the number of unproven entries
+  (`leader_gone` and `unidentified`), the number of incomplete records of this boot, and the command to run. This is
+  the "on next start" of D3. It scans only `processes.jsonl` files and parses no event log.
 - **`agentplane run`** does not scan the store.
-- **Resume (Q4):** decision 7.
-
-An entry is a candidate only when the run lock is free **and** the recorded runner no longer exists (its own pid and
-start time). The second check is needed because a live runner can release the lock after a write failure. If the
-runner is alive, the report says so and nothing may be signalled.
+- **Resume:** decision 7.
 
 ### 5. Termination is one explicit command (Q1)
 
 `agentplane runs orphans RUN_ID --terminate [--cancel-grace D]` stops the `confirmed` groups of one run. A run ID is
 required; there is no "terminate everything".
 
-1. Take the exclusive run lock without waiting. If it is held, exit 1 with `run_locked` and signal nothing. The
-   lock is kept until the command ends, so a second command, a resume and prune cannot run at the same time. While
-   it is held, readers show the run as `running`; that lasts at most the bounds below per group.
-2. Classify again under the lock. Skip everything that is not `confirmed`.
+1. Take the exclusive run lock without waiting. If it is held, exit 1 with `run_locked` and signal nothing. Under the
+   lock, if any recorded runner is `alive`, exit 1 with `runner_alive` and signal nothing. The lock is kept until the
+   command ends, so a second command, a resume and prune cannot run at the same time. While it is held, readers show
+   the run as `running`; that lasts at most the bounds below per group.
+2. Classify the entries under the lock. Skip every entry that is not `confirmed` or whose runner is not `over`.
 3. Apply the ADR-0028 contract: SIGTERM to the group, grace (default 5 s), SIGKILL, verify empty within 1 s, with
    liveness by ADR-0059.
 4. Before **every** signal, prove the group again: either the leader still matches, or a member seen in an earlier
@@ -177,23 +227,38 @@ ADR-0079 decision 7 (no route addresses a process) stands.
 
 ### 7. Resume (Q4)
 
-`runs resume` gets one more read-only precondition: a `confirmed` orphan of the run refuses the resume before
-anything is appended, with the typed code `E_RESUME_ORPHAN_ALIVE` and the command to run. `leader_gone` and
-`unidentified` print a warning and do not refuse, because the operator could never clear them by command. Resume
-itself never terminates. A resumed run appends a new `runner` line and continues the entry numbers; a torn last
-line is closed with a newline first.
+`runs resume` gets read-only preconditions, checked under the run lock before anything is appended. The runner and
+the processes are checked separately, over every segment:
 
-This adds one refusal to those of ADR-0070 and changes none. The text belongs to the F3.3 spec. It is added there by task O6, after PR #392 is merged. D2 and D4 stay with F3.3
-task T7. This ADR adds no file or field to `resume.json` or `values/`, and needs no `--resumable`: the record
-exists for every stored run, because a crash is not announced.
+| Finding | Resume |
+| --- | --- |
+| a runner is `alive` | refused with `E_RESUME_RUNNER_ALIVE`: wait for that runner or stop it. This does not depend on Q4 |
+| an entry is `confirmed`, whatever its runner's state | refused with `E_RESUME_ORPHAN_ALIVE` and the command to run (Q4) |
+| `leader_gone`, `unidentified` or `unverifiable` (entry or runner), an incomplete record of this boot, or no record | proceeds with a warning that names the finding |
+| `other_boot` | proceeds; the processes ended with that boot |
+| `gone` | proceeds |
+
+The warned cases do not refuse because the operator could not clear them by command: a run whose container was
+replaced would stay blocked until a reboot. The remaining risk is a runner that lost its log and is still alive in
+another pid namespace; the warning says so. Resume itself never terminates a process.
+
+A resumed run closes a torn last line with a newline, appends a new `runner` line and continues the entry numbers.
+
+This adds two refusals to those of ADR-0070 and changes none. Task O6 adds the text to
+`docs/features/F3.3-resume-recovery.md`. D2 and D4 stay with F3.3 task T7. This ADR adds no file or field to
+`resume.json` or `values/`, and needs no `--resumable`: the record exists for every stored run, because a crash is
+not announced.
 
 ### 8. Prune, Windows and other platforms
 
 - **Prune:** no change. The file goes with its run directory. An interrupted run is never pruned, so its record
   stays; after a reboot it reads `other_boot`.
 - **Windows:** no file is written. The Job Object already ends the children with the runner. `runs orphans` says so
-  and exits 0.
-- **Other Unix systems:** a process has no readable identity, so entries are `unverifiable` and never signalled.
+  and exits 0. Resume on Windows therefore cannot see a runner that is alive after a log failure. That gap belongs to
+  F3.4a and must be closed before resume is offered on Windows, for example with a second lock file that a runner
+  holds until it exits.
+- **Other Unix systems:** a process has no readable identity, so runners and entries are `unverifiable` and
+  nothing is signalled.
 
 ## Alternatives considered
 
@@ -241,31 +306,38 @@ environment also reads its secrets. Rejected.
 
 - After a crash the operator learns which processes of a run are still alive, and can stop them safely.
 - The unprovable cases are named states instead of guesses.
+- A run cannot be resumed next to its own runner that lost the log (Linux and macOS, same pid namespace).
 - No event schema, graph, API or new dependency.
 
 ### Negative / trade-offs
 
-- Three small writes per owned process, and one more file in the run directory while a run is live.
-- A full disk now stops a process before it starts, not only at the next event.
+- Up to three small writes per owned process, one group check after each Shell process, and one more file in the run
+  directory while a run is live.
+- After a log failure, a failed record write or the size cap, processes run unrecorded. A crash after that can leave
+  orphans that no report lists; the record is marked incomplete where the disk allows it.
 - `leader_gone` groups are reported, not stopped. This case is realistic: a leader that writes to its closed pipe
   dies of SIGPIPE while a quiet child lives on.
-- A Shell node that leaves a background child on purpose keeps its record, and the child is reported as
-  `leader_gone` once the runner is gone. The `serve` line does not count it.
+- A Shell node that leaves a background child on purpose keeps its record. The child is reported as `leader_gone`
+  once the run is over, and the `serve` line counts it as unproven until it exits or the machine restarts.
 - macOS behaviour is not proven until O1 runs on macOS.
 
 ## Compatibility and migration
 
 Additive. `store_format` stays 1. Older binaries ignore the file, as they ignore any other file in a run directory.
-Runs written before this change have no record; the report says "no process record" for an interrupted one. Event
-schema, graphs, exports and API answers are unchanged; `runs show --json` gains one optional member.
+Runs written before this change have no record; the report says "no process record" for an interrupted one, and
+resume warns. Event schema, graphs, exports and API answers are unchanged; `runs show --json` gains one optional
+member.
 
 ## Validation
 
 The task list and tests are in `docs/features/F3.4-cancellation-and-timeouts.md`, "Plan for D3". No test sleeps to
 synchronise; a timeout is only a hang guard.
 
-- **Classification** is a pure function over a fake process table: every row of decision 3, a reused pid, a reused
-  group, a zombie leader, another boot and another namespace.
+- **Classification** is a pure function over a fake process table: every row of both tables of decision 3, a reused
+  pid, a reused group, a zombie leader, a zombie runner, another boot and another namespace.
+- **A runner without its log:** the event log of a CLI run fails while a node waits on a FIFO. The run goes on, the
+  record is no longer written, `--terminate` signals nothing and resume is refused, both with the log byte-identical.
+- **A clean run leaves no file,** including one with only Shell nodes.
 - **The start window:** a helper kills itself with SIGKILL from a test seam between start and `started`; the reader
   must see `unidentified`.
 - **`kill -9` of the built CLI:** a node starts a child and a grandchild that ignore SIGTERM. Both hold the write end
@@ -285,6 +357,7 @@ synchronise; a timeout is only a hang guard.
 3. **Q3 - What about a group whose leader is gone?** A: report only. B: allow termination with a second explicit
    flag, accepting that the group may belong to another program. **Recommendation: A.**
 4. **Q4 - May a run be resumed while a confirmed orphan is alive?** A: no, refuse with `E_RESUME_ORPHAN_ALIVE`.
-   B: yes, with a warning. **Recommendation: A.**
+   B: yes, with a warning. A recorded runner that is itself alive refuses the resume under both answers.
+   **Recommendation: A.**
 5. **Q5 - Which processes are recorded?** A: Shell, agent CLIs, command Gates and the mutating Git helpers of
    worktree isolation. B: the same without Git helpers, which narrows D3. **Recommendation: A.**

@@ -27,7 +27,7 @@ needs_decision:
     text: "D3, a process group whose leader is gone cannot be proven ours: (a) report only, never signal (recommended) or (b) allow termination with a second explicit flag. See ADR-0083, Q3."
   - id: F3.4-Q12
     feature: F3.4
-    text: "D3 and F3.3, resume of a run while a confirmed orphan is alive: (a) refuse with E_RESUME_ORPHAN_ALIVE (recommended) or (b) allow with a warning. See ADR-0083, Q4."
+    text: "D3 and F3.3, resume of a run while a confirmed orphan is alive: (a) refuse with E_RESUME_ORPHAN_ALIVE (recommended) or (b) allow with a warning. A recorded runner that is itself alive refuses the resume under both answers. See ADR-0083, Q4."
   - id: F3.4-Q13
     feature: F3.4
     text: "D3, which processes are recorded: (a) Shell nodes, agent CLIs, command Gates and the mutating Git helpers of worktree isolation (recommended) or (b) the same without Git helpers, which narrows D3. See ADR-0083, Q5."
@@ -999,7 +999,7 @@ features:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083"]
     divergences:
-      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w PR #392); D3 (rekord osieroconych procesów): ADR-0083 proposed, bez kodu, czeka na decyzje F3.4-Q9 do F3.4-Q13, plan O1-O7 w specu."
+      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 proposed, bez kodu, czeka na decyzje F3.4-Q9 do F3.4-Q13, plan O1-O7 w specu."
         issue: 190
     tasks: [190, 278, 334, 335]
     note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent)."
