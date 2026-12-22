@@ -60,6 +60,8 @@ var corpus = map[string]string{
 	"E_HUMAN_REJECT_UNROUTED":         corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {on_reject: continue}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
 	"E_GATE_KIND_LOOP_ONLY":           corpusHead + "inputs: {}\nnodes:\n  t:\n    type: gate\n    config: {check_id: tests, kind: test_command, command: /usr/bin/true, cwd: " + filepath.Clean(testenv.AbsPath("/tmp")) + ", side_effects: none, input: c}\n    inputs: {c: {type: string, required: true}}\nedges: []\noutputs: {}\n",
 	"E_LOOP_INVALID":                  corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n    loop:\n      max_attempts: 2\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\nedges: []\noutputs: {}\n",
+	"E_LOOP_TIERS_BUDGET":             tiersCorpus("[{adapter: codex, attempts: 1}, {adapter: claude, attempts: 1}]"),
+	"E_LOOP_TIERS_ADAPTER":            tiersCorpus("[{adapter: codex, attempts: 2}, {adapter: model, attempts: 1}]"),
 	"E_NODE_CONFIG_INVALID":           corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: \"\"}\nedges: []\noutputs: {}\n",
 	"E_TIMEOUT_INVALID":               corpusHead + "inputs: {}\nlimits: {run_timeout_seconds: 0}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
 	"E_BINDING_SELECT_SCHEMA_VERSION": corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: json}\n") + nodeShell("b", "    inputs:\n      i: {type: number}\n") + "edges:\n  - {from: a.outputs.o, to: b.inputs.i, select: /n}\noutputs: {}\n",
@@ -188,7 +190,7 @@ var derived = []string{
 func TestNoStaticCodeIsMissingFromTheCorpus(t *testing.T) {
 	re := regexp.MustCompile(`"([EW]_[A-Z0-9_]+)"`)
 	files, _ := filepath.Glob("../../internal/domain/graph/*.go")
-	files = append(files, "validation.go")
+	files = append(files, "validation.go", "tiervalidation.go")
 	seen := map[string]bool{}
 	var source strings.Builder
 	for _, f := range files {
@@ -236,4 +238,12 @@ func TestNoStaticCodeIsMissingFromTheCorpus(t *testing.T) {
 // policyNodeCorpus is a graph whose one Shell node declares config.policy.
 func policyNodeCorpus(policy string) string {
 	return corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, policy: " + policy + "}\nedges: []\noutputs: {}\n"
+}
+
+// tiersCorpus is a graph whose one Agent loop has a budget of 3 and the given tiers.
+func tiersCorpus(tiers string) string {
+	return corpusHead + "inputs: {}\nnodes:\n  a:\n    type: agent\n    config: {workspace: " + testenv.AbsPath("/w") + ", task: t, allowed_paths: [src]}\n" +
+		"    outputs: {summary: {type: string, required: true}}\n    loop:\n      max_attempts: 3\n      tiers: " + tiers + "\n" +
+		"      gate:\n        inputs: {c: {type: string, required: true}}\n        config: {check_id: q, kind: command, cwd: " + testenv.AbsPath("/w") + ", command: " + testenv.AbsPath("/usr/bin/diff") + ", left_input: c, right_input: c}\n" +
+		"      bindings: [{from: candidate.outputs.summary, to: gate.inputs.c}]\nedges: []\noutputs: {}\n"
 }

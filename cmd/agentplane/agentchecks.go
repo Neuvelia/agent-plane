@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -72,13 +73,18 @@ func refuseUnredactedEnvironment(def *graph.Definition, checks agentStartChecks)
 	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: agentEnvironmentNotRedactedCode, Message: "agent environment_refs deliver " + strings.Join(names, ", ") + " without redaction; add the name to the adapter's extra environment names in Settings, Agents, or start serve with --redact-env NAME, then restart the engine (ADR-0058)"}
 }
 
-// nodesByAdapter maps each adapter an Agent node names to the sorted ids of
-// the nodes naming it.
+// nodesByAdapter maps each adapter an Agent node names, in its config or in a
+// loop tier (F1.6b), to the sorted ids of the nodes naming it.
 func nodesByAdapter(def *graph.Definition) map[agent.AdapterID][]string {
 	byAdapter := map[agent.AdapterID][]string{}
 	for _, id := range agentNodeIDs(def) {
-		name, _ := def.Nodes[id].Config["adapter"].(string)
-		byAdapter[agent.AdapterID(name)] = append(byAdapter[agent.AdapterID(name)], id)
+		for _, view := range def.Nodes[id].TierNodes() {
+			name, _ := view.Config["adapter"].(string)
+			adapter := agent.AdapterID(name)
+			if !slices.Contains(byAdapter[adapter], id) {
+				byAdapter[adapter] = append(byAdapter[adapter], id)
+			}
+		}
 	}
 	return byAdapter
 }
