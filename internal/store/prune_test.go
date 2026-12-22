@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -410,5 +411,43 @@ func TestPlanRebuildsMissingSnapshotsSoLaterPrunesParseNothing(t *testing.T) {
 	}
 	if _, err := s.PlanPrune(context.Background(), pruneNow); err != nil || len(*parsed) != 1 {
 		t.Fatalf("a later plan must not parse the log again: %v parsed=%v", err, *parsed)
+	}
+}
+
+// failingEntry is a listed file whose size can no longer be read.
+type failingEntry struct {
+	fs.DirEntry
+	err error
+}
+
+func (e failingEntry) Info() (fs.FileInfo, error) {
+	return nil, &fs.PathError{Op: "lstat", Path: e.Name(), Err: e.err}
+}
+
+// A run that ends during a prune removes its process record between the listing
+// and the measurement.
+func TestVanishedEntriesCountAsZeroBytes(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "file"), []byte("12345"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("%v %v", entries, err)
+	}
+	if size, err := entryBytes(entries[0], nil); size != 5 || err != nil {
+		t.Fatalf("present file: %d %v", size, err)
+	}
+	if size, err := entryBytes(failingEntry{entries[0], fs.ErrNotExist}, nil); size != 0 || err != nil {
+		t.Fatalf("vanished file: %d %v", size, err)
+	}
+	if size, err := directoryBytes(filepath.Join(dir, "gone")); size != 0 || err != nil {
+		t.Fatalf("vanished directory: %d %v", size, err)
+	}
+	if _, err := entryBytes(failingEntry{entries[0], fs.ErrPermission}, nil); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("any other size error must be reported: %v", err)
+	}
+	if _, err := entryBytes(entries[0], fs.ErrPermission); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("any other walk error must be reported: %v", err)
 	}
 }
