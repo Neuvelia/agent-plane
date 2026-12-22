@@ -8,6 +8,9 @@ no resume with a changed graph (a later feature, with an ADR).
 **Amendment (2026-12-22, owner decision F3.3-Q8 = a, in chat):** `runs resume` with an uncertain node and no
 `--retry` for it is refused before any append, and the run stays `interrupted`. Decisions 3 and 6 below were edited
 to say so; each records what it replaces.
+**Amendment (2026-12-22, owner decisions F3.3-Q6 = a, Q7.1 = a, Q7.2 = a, in chat):** a run with a pending cancel is
+finished `cancelled` by resume (decision 3); a resumable run also stores its graph input values and launch context
+(decision 4); every run started without `--resumable` is refused (decision 4, Consequences, Compatibility).
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -43,6 +46,10 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    - Waiting human nodes return to waiting and can be decided with
      `--approve` / `--reject`.
    - Failed and skipped nodes are unchanged.
+   - A run-scoped `cancel_requested` without `run_finished` is a **pending run
+     cancel**: resume appends `run_resumed`, finishes the run `cancelled` with
+     the recorded reason and starts or retries no node (amendment 2026-12-22,
+     F3.3-Q6 = a; this case was not decided before).
 
    There is no `recovery: replay` declaration in v1.
 
@@ -57,6 +64,14 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
    records `value_ref`. Resume verifies the hash before use. Missing or corrupt
    values refuse resume and never trigger silent recomputation.
+
+   *Amendment 2026-12-22 (owner decisions F3.3-Q7.1 = a, Q7.2 = a):* the log
+   does not hold what a new process needs to continue. A run started with
+   `--resumable` therefore also stores its graph input values the same way, and
+   its launch context in a private, versioned manifest `resume.json` (mode 0600,
+   written before `run_started`, no secret values). The manifest is untrusted
+   input: it is validated like the flags of a new run. A run started without
+   `--resumable` has no manifest, so its resume is always refused.
 5. **Isolated units:** kept units are already integrated on the run-scoped ref.
    An uncertain unit's worktree is discarded and never integrated.
 6. **Events:** `run_resumed` is appended first, with the runtime version and the
@@ -128,18 +143,18 @@ Cons:
 
 ### Negative / trade-offs
 
-- Only runs started with `--resumable` can resume past a kept node with
-  pending dependents.
-- Value files are a second sensitive artifact per run and must be excluded
+- Only runs started with `--resumable` can be resumed (amended 2026-12-22;
+  before: only those could resume past a kept node with pending dependents).
+- Value files and the manifest are a second sensitive artifact per run and must be excluded
   from export (F3.7) and diagnostics (F3.11).
 - The F3.2 reducer and the desktop must understand a log with more than one
   process segment.
 
 ## Compatibility and migration
 
-Additive. Runs without `--resumable` behave as today, and resume is refused
-for them when values would be needed. Older logs are readable but cannot be
-resumed past kept nodes with pending dependents.
+Additive. Runs without `--resumable` behave as today, and resume is always
+refused for them. Older logs are readable but cannot be resumed (both amended
+2026-12-22).
 
 ## Validation
 
