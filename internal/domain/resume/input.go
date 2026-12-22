@@ -1,0 +1,67 @@
+package resume
+
+import (
+	"time"
+
+	"agentplane/internal/domain/graph"
+)
+
+// Facts is what the caller observed, read-only, outside the event log. The zero
+// value of every field is the refusing or the empty observation, so a fact
+// that was not gathered never lets a resume through.
+type Facts struct {
+	// Locked reports that a live process holds the run lock.
+	Locked bool
+	// Manifest reports that the run's launch manifest was read and is valid. A
+	// run started without --resumable has none.
+	Manifest bool
+	// Definition and GraphVersion describe the graph file as re-read now, never
+	// the copy in the run directory.
+	Definition   *graph.Definition
+	GraphVersion string
+	// GraphInputs maps every graph input supplied at launch to the hash of its
+	// value file, as the manifest records it.
+	GraphInputs map[string]string
+	// ValueFiles holds the state of each value file by hash.
+	ValueFiles map[string]ValueFileState
+	// RunLimit is the recorded effective run limit: the shorter of the graph
+	// limit and the --run-timeout cap of the manifest. Nil means no limit.
+	RunLimit *time.Duration
+	// Workspace reports that the recorded workspace path still exists.
+	Workspace bool
+	// Integration is the state of the run's integration ref.
+	Integration IntegrationRef
+}
+
+// ValueFileState is the result of reading one value file. The zero value means
+// the file is missing.
+type ValueFileState int
+
+const (
+	// ValueFileMissing means no readable value file has the hash.
+	ValueFileMissing ValueFileState = iota
+	// ValueFileVerified means the content matches the hash.
+	ValueFileVerified
+	// ValueFileCorrupt means the content does not match the hash.
+	ValueFileCorrupt
+)
+
+// IntegrationRef is the observed state of the run-scoped integration ref of
+// isolated units (F3.1).
+type IntegrationRef struct {
+	// Tip is the commit the ref points to; empty when the ref does not exist.
+	Tip string
+	// TipParents are the parents of Tip in order.
+	TipParents []string
+	// UnitTips maps a node ID to the commit its unit ref points to; a node
+	// without a unit ref is absent.
+	UnitTips map[string]string
+}
+
+// Selection holds the operator's node flags in the order they were given. The
+// entries are untrusted text.
+type Selection struct {
+	Retry   []string
+	Approve []string
+	Reject  []string
+}
