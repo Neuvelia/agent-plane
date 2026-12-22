@@ -26,6 +26,10 @@ type Request struct {
 	// Attempt is the 1-based loop attempt, or 0 outside a loop (ADR-0018).
 	Attempt int
 	Secrets secrets.Env
+	// Launch holds the launcher restrictions this node run enforces (F3.9
+	// requirement 12). The zero value restricts nothing; the command is still
+	// resolved once and started by its absolute path.
+	Launch LaunchPolicy
 }
 
 // Run is ExecuteNodeAttempt with an explicit request: it adapts process output

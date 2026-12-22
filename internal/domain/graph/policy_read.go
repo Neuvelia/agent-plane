@@ -220,7 +220,8 @@ func (r *policyReader) unknownKeys(mapping map[string]any, prefix string, allowe
 // validPolicyCommand accepts a bare command name or a clean absolute path
 // (POSIX or drive-letter). It refuses relative paths with a separator, parent
 // segments, UNC and verbatim forms, alternate data streams, NUL and control
-// characters. Resolution and comparison with the launched path are T5's.
+// characters. Resolution and comparison with the launched path are in
+// internal/shell (launch.go, F3.9a T5).
 func validPolicyCommand(name string) bool {
 	if name == "" || strings.TrimSpace(name) != name || !utf8.ValidString(name) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return false
