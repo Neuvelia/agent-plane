@@ -10,7 +10,8 @@ import (
 )
 
 // acceptBatchResults runs on the coordinator after worker results are sorted.
-// It returns only nodes eligible for another bounded attempt.
+// It returns only nodes eligible for another bounded attempt, the first one
+// after a red baseline included.
 func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *graph.Definition, results []completedNode, state *batchState) []string {
 	var retry []string
 	machine.recordPolicyBlocks(results)
@@ -26,6 +27,12 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 		if work.shutdown && ctx.Err() != nil {
 			work.err = ctx.Err()
 			work.shutdown = false
+		}
+		if work.loopBaseline != nil {
+			if machine.acceptBaseline(ctx, work) {
+				retry = append(retry, work.id)
+			}
+			continue
 		}
 		if definition.Nodes[work.id].Loop != nil {
 			outcome := "execution_error"

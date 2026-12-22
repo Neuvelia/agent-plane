@@ -132,7 +132,7 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	var p events.GateCheckPayload
 	info, err := os.Stat(c.Cwd)
 	if err != nil || !info.IsDir() {
-		return p, errors.New("test_command cwd must be an existing directory")
+		return p, notStartedError{errors.New("test_command cwd must be an existing directory")}
 	}
 	capture := o.NewCheckCapture
 	if capture == nil {

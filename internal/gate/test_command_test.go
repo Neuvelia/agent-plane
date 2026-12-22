@@ -225,3 +225,30 @@ func TestTestCommandRefusesToRunAsAStandaloneGate(t *testing.T) {
 		t.Fatalf("the command ran: stat %v", statErr)
 	}
 }
+
+// roadmap: F1.4c-AC2
+func TestTestCommandMarksOnlyAStartFailureAsNotStarted(t *testing.T) {
+	missing := t.TempDir() + "/missing"
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, tc := range map[string]struct {
+		ctx    context.Context
+		mutate func(*graph.NodeDefinition)
+		want   bool
+	}{
+		"missing command": {context.Background(), func(n *graph.NodeDefinition) { n.Config["command"] = missing }, true},
+		"missing cwd":     {context.Background(), func(n *graph.NodeDefinition) { n.Config["cwd"] = missing }, true},
+		"red check":       {context.Background(), func(*graph.NodeDefinition) {}, false},
+		"cancelled":       {cancelled, func(*graph.NodeDefinition) {}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			n := testCommandNode(t, "fail")
+			tc.mutate(&n)
+			_, _, err := Executor{}.ExecuteNodeObserved(tc.ctx, "gate", n, map[string]graph.Value{"candidate": graph.NewStringValue("x")}, loopGate)
+			var start interface{ CheckNotStarted() bool }
+			if got := errors.As(err, &start) && start.CheckNotStarted(); err == nil || got != tc.want {
+				t.Fatalf("err = %v, not started = %t, want %t", err, got, tc.want)
+			}
+		})
+	}
+}

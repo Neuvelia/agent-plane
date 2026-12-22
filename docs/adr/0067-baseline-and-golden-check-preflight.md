@@ -5,6 +5,8 @@
 **Accepted:** by the owner on 2026-12-21 (PR #208), together with the F1.4c spec decisions: a green
 baseline stays a failure in v1 (alternative B rejected); exit 126/127 inside the loop becomes `check_broken`
 only through a follow-up amendment of ADR-0042 (alternative C), not in F1.4c.
+**Amendment (2026-12-22, implementation of the baseline part):** clarifies what decisions 1, 2, 3 and 6 left
+unstated, see "Amendment 2026-12-22" below. It changes no accepted decision. Decision 4 is not implemented.
 **Feature:** F1.4c (issue #204)
 **Extends:** ADR-0042 (test_command), ADR-0014 (loop); relies on ADR-0015 (acceptance only from a producer)
 
@@ -46,6 +48,40 @@ wasted runs explainable.
 6. **Event.** A new `baseline_check` event carries the baseline Check Result,
    the golden Check Result if any, and the classification (additive schema
    bump).
+
+## Amendment 2026-12-22 - clarifications from the baseline implementation
+
+Where the decisions were silent, the fail-closed answer was taken.
+
+1. **Input binding.** `test_command` requires `input`, and a loop requires a
+   candidate binding (F1.4b, F1.6). A Gate with a baseline therefore binds `input`
+   from `node.inputs.PORT` and the candidate to a second Gate input without
+   `required`. `docs/graph-spec.md` has the example. A required Gate input bound to
+   a candidate output is `E_BASELINE_NEEDS_CANDIDATE`.
+2. **Event.** `baseline_check` is event schema 23. Payload: `classification`
+   (`red`, `baseline_green`, `check_broken`), `check` and `exit_code` (both absent
+   only when the check could not start) and `reason` (present exactly when the
+   classification stops the node). It names the node run and has no attempt ID. A
+   golden result has no field yet: it needs its own schema bump.
+3. **Start failure** includes a missing or non-directory `cwd`. The event carries a
+   fixed text; the raw cause stays in the local run failure. The quoted last stderr
+   line comes from redacted evidence, is at most 256 bytes and is left out when
+   stderr was cut, because evidence keeps the start of the stream.
+4. **Order.** The baseline is a round of its own in the node's batch: attempt 1
+   starts after that round. A sibling failure in it cancels the node before attempt
+   1, as it cancels a retry. The secret scan window of the node run opens before the
+   baseline.
+5. **Deadlines.** `timeout_seconds` bounds one producer attempt and does not apply.
+   The bound of `test_command` does (10 minutes). Its timeout, a signal and an
+   inconsistent observation are `executor` failures without a `baseline_check`.
+6. **Residue under isolation.** The integrated unit is the whole worktree, so files
+   left by the baseline would be delivered as the producer's change. The runtime
+   compares the worktree before and after a red baseline. Any difference that Git does
+   not ignore, or a comparison that fails, ends the node with failure kind `executor`
+   and code `E_BASELINE_RESIDUE`, whatever `side_effects` declares. In a shared
+   workspace residue stays documented and allowed, as in "Consequences".
+7. **Golden patch.** Until decision 4 is implemented, `golden_patch` is refused by
+   validation with `E_BASELINE_GOLDEN_UNSUPPORTED`. It is never ignored.
 
 ## Alternatives considered
 

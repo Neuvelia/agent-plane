@@ -1,0 +1,337 @@
+package runtime_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"agentplane/internal/agent"
+	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/run"
+	"agentplane/internal/runtime"
+)
+
+// F1.4c, ADR-0067: the check baseline of a loop.
+
+const baselineHint = "a check that runs a file the change adds must test for it first"
+
+// baselined gives node a test_command Gate that runs script in cwd, reads the
+// producer's own task input, and must be red before attempt 1.
+func baselined(node graph.NodeDefinition, cwd, script string) graph.NodeDefinition {
+	candidate := node.Loop.Bindings[0]
+	node.Inputs = map[string]graph.PortDefinition{"task": {Type: graph.ValueTypeString, Required: true}}
+	node.Loop.Gate = graph.LoopGateDefinition{
+		Inputs: map[string]graph.PortDefinition{"task": {Type: graph.ValueTypeString, Required: true}, "candidate": {Type: graph.ValueTypeJSON}},
+		Config: graph.NodeConfig{"check_id": "tests", "kind": "test_command", "input": "task", "command": "/bin/sh", "args": []string{"-c", script}, "cwd": cwd, "side_effects": "none"},
+	}
+	node.Loop.Bindings = []graph.LoopBinding{{From: "node.inputs.task", To: "gate.inputs.task"}, candidate}
+	node.Loop.Baseline = &graph.LoopBaseline{Require: graph.BaselineRequireRed}
+	return node
+}
+
+// feedTask binds the task input of every named node to one graph input.
+func feedTask(d *graph.Definition, ids ...string) *graph.Definition {
+	d.Inputs = map[string]graph.InputDefinition{"task": {Type: graph.ValueTypeString, Required: true}}
+	for _, id := range ids {
+		d.GraphInputBindings = append(d.GraphInputBindings, graph.GraphInputBindingDefinition{From: "inputs.task", To: graph.NodeInputReference(id + ".inputs.task")})
+	}
+	return d
+}
+
+func agentBaseline(cwd, script string, attempts int) *graph.Definition {
+	d := loopDefinition(attempts)
+	d.Nodes["work"] = baselined(d.Nodes["work"], cwd, script)
+	delete(d.Nodes["work"].Config, "task") // the bound input is the task
+	return feedTask(d, "work")
+}
+
+func runBaselined(t *testing.T, ctx context.Context, d *graph.Definition, e runtime.Executor, options runtime.Options) run.Result {
+	t.Helper()
+	requirePOSIXShell(t)
+	result, err := runtime.Run(ctx, d, map[string]graph.Value{"task": graph.NewStringValue("fix it")}, e, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+// writeDone makes the Agent create cwd/done from the given attempt on.
+func writeDone(t *testing.T, cwd string, from int) *loopAdapter {
+	a := newLoopAdapter()
+	produce := a.produce
+	a.produce = func(ctx context.Context, in agent.AgentExecutionInput, n int) (agent.AgentExecutionOutput, error) {
+		if n >= from {
+			isoWrite(t, cwd, "done", "x\n")
+		}
+		return produce(ctx, in, n)
+	}
+	return a
+}
+
+func onlyBaseline(t *testing.T, result run.Result) events.BaselineCheckPayload {
+	t.Helper()
+	found := eventsOf(result, events.BaselineCheck)
+	if len(found) != 1 {
+		t.Fatalf("%d baseline_check events, want one; failure %+v", len(found), result.Failure)
+	}
+	if found[0].AttemptID != "" || found[0].NodeRunID == "" {
+		t.Fatalf("baseline_check identity: %+v", found[0])
+	}
+	return found[0].Payload.(events.BaselineCheckPayload)
+}
+
+// requireStopped proves that node id failed as kind before any producer start.
+func requireStopped(t *testing.T, result run.Result, id string, kind run.FailureKind) {
+	t.Helper()
+	node := nodeResult(result, id)
+	if result.State != run.RunFailed || node.State != run.NodeFailed || node.Failure == nil || node.Failure.Kind != kind || len(node.Outputs) != 0 {
+		t.Fatalf("run %s, node %+v, failure %+v; want %s", result.State, node, node.Failure, kind)
+	}
+	if n := countEvents(result, events.AttemptStarted); n != 0 {
+		t.Fatalf("%d attempts started, want none", n)
+	}
+}
+
+// roadmap: F1.4c-AC1
+func TestGreenBaselineFailsAgentLoopWithoutStartingTheProducer(t *testing.T) {
+	a := newLoopAdapter()
+	result := runBaselined(t, context.Background(), agentBaseline(t.TempDir(), "echo passed", 3), compose(a), loopOptions())
+	requireStopped(t, result, "work", run.FailureBaselineGreen)
+	if len(a.calls) != 0 {
+		t.Fatalf("producer started %d times, want 0", len(a.calls))
+	}
+	p := onlyBaseline(t, result)
+	if p.Classification != events.BaselineGreen || *p.ExitCode != 0 || p.Reason != "check already passes before any change" || string(p.Check.Evidence[0].Stdout) != "passed\n" {
+		t.Fatalf("payload = %+v", p)
+	}
+	if countEvents(result, events.GateCheck) != 0 || nodeResult(result, "down").State != run.NodeSkipped {
+		t.Fatal("a green baseline must not count as an attempt's check or release dependents")
+	}
+}
+
+// roadmap: F1.4c-AC1
+func TestGreenBaselineFailsShellLoopWithoutStartingTheProducer(t *testing.T) {
+	dir := t.TempDir()
+	node := isolatedShell(dir, `echo x >>started`+accept, 3)
+	delete(node.Config, "isolation")
+	d := feedTask(&graph.Definition{ID: "shell", Edges: []graph.EdgeDefinition{}, Outputs: map[string]graph.OutputDefinition{}, Nodes: map[string]graph.NodeDefinition{"a": baselined(node, dir, "exit 0")}}, "a")
+	result := runBaselined(t, context.Background(), d, shellRunner{agents: compose(newLoopAdapter())}, loopOptions())
+	requireStopped(t, result, "a", run.FailureBaselineGreen)
+	if _, err := os.Stat(filepath.Join(dir, "started")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the Shell producer ran: %v", err)
+	}
+}
+
+// roadmap: F1.4c-AC2
+func TestBrokenBaselineStopsTheLoopWithAHint(t *testing.T) {
+	present := t.TempDir()
+	missing := filepath.Join(present, "missing")
+	for _, tc := range []struct {
+		name, cwd, command, script, reason string
+		exit                               int // -1: the check never started
+	}{
+		{"exit 127", present, "/bin/sh", "echo first >&2; echo 'sh: x: not found' >&2; exit 127", "check exited 127: sh: x: not found; " + baselineHint, 127},
+		{"exit 126 without stderr", present, "/bin/sh", "exit 126", "check exited 126; " + baselineHint, 126},
+		{"missing executable", present, missing, "", "check could not start; " + baselineHint, -1},
+		{"missing cwd", missing, "/bin/sh", "exit 1", "check could not start; " + baselineHint, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newLoopAdapter()
+			d := agentBaseline(tc.cwd, tc.script, 3)
+			d.Nodes["work"].Loop.Gate.Config["command"] = tc.command
+			result := runBaselined(t, context.Background(), d, compose(a), loopOptions())
+			requireStopped(t, result, "work", run.FailureCheckBroken)
+			p := onlyBaseline(t, result)
+			if len(a.calls) != 0 || p.Classification != events.BaselineCheckBroken || p.Reason != tc.reason {
+				t.Fatalf("producer starts %d, payload %+v", len(a.calls), p)
+			}
+			if tc.exit < 0 && (p.Check != nil || p.ExitCode != nil) || tc.exit >= 0 && (p.Check == nil || *p.ExitCode != tc.exit) {
+				t.Fatalf("payload %+v, want exit %d", p, tc.exit)
+			}
+		})
+	}
+}
+
+// roadmap: F1.4c-AC3
+func TestRedBaselineLetsEveryAttemptRun(t *testing.T) {
+	for _, exit := range []int{1, 2} {
+		t.Run(fmt.Sprintf("exit %d", exit), func(t *testing.T) {
+			dir := t.TempDir()
+			a := writeDone(t, dir, 3)
+			result := runBaselined(t, context.Background(), agentBaseline(dir, fmt.Sprintf("test -f done || exit %d", exit), 3), compose(a), loopOptions())
+			if result.State != run.RunSucceeded || len(a.calls) != 3 {
+				t.Fatalf("state %s, producer starts %d; failure %+v", result.State, len(a.calls), result.Failure)
+			}
+			if p := onlyBaseline(t, result); p.Classification != events.BaselineRed || *p.ExitCode != exit || p.Reason != "" {
+				t.Fatalf("payload = %+v", p)
+			}
+			requireStarts(t, result, []events.AttemptStartedPayload{{Number: 1, MaxAttempts: 3}, {Number: 2, MaxAttempts: 3}, {Number: 3, MaxAttempts: 3}})
+			if indexOfEvent(result, events.BaselineCheck, "work") > indexOfEvent(result, events.AttemptStarted, "work") {
+				t.Fatal("baseline_check follows attempt 1")
+			}
+			if a.calls[0].Feedback != nil {
+				t.Fatal("the baseline became correction feedback for attempt 1")
+			}
+		})
+	}
+}
+
+// roadmap: F1.4c-AC3
+func TestRedBaselineDoesNotExtendTheBudget(t *testing.T) {
+	a := newLoopAdapter()
+	result := runBaselined(t, context.Background(), agentBaseline(t.TempDir(), "exit 1", 2), compose(a), loopOptions())
+	if len(a.calls) != 2 || result.Failure == nil || result.Failure.Kind != run.FailureNeedsIntervention {
+		t.Fatalf("producer starts %d, failure %+v", len(a.calls), result.Failure)
+	}
+	onlyBaseline(t, result)
+}
+
+// roadmap: F1.4c-AC5
+func TestLoopWithoutBaselineRecordsNone(t *testing.T) {
+	a := newLoopAdapter()
+	d := agentBaseline(t.TempDir(), "exit 0", 2)
+	d.Nodes["work"].Loop.Baseline = nil
+	result := runBaselined(t, context.Background(), d, compose(a), loopOptions())
+	if result.State != run.RunSucceeded || len(a.calls) != 1 || countEvents(result, events.BaselineCheck) != 0 {
+		t.Fatalf("state %s, producer starts %d, baseline events %d", result.State, len(a.calls), countEvents(result, events.BaselineCheck))
+	}
+}
+
+func TestRedBaselineKeepsTheTierLadder(t *testing.T) {
+	dir, l := t.TempDir(), newLadder()
+	l.strong.produce = writeDone(t, dir, 1).produce
+	d := tieredLoopDefinition(1, 2)
+	d.Nodes["work"] = baselined(d.Nodes["work"], dir, "test -f done")
+	delete(d.Nodes["work"].Config, "task")
+	result := runBaselined(t, context.Background(), feedTask(d, "work"), l.executor, loopOptions())
+	if result.State != run.RunSucceeded || len(l.cheap.calls) != 1 || len(l.strong.calls) != 1 {
+		t.Fatalf("state %s, cheap %d, strong %d", result.State, len(l.cheap.calls), len(l.strong.calls))
+	}
+	if first := attemptStarts(result)[0]; first.Tier != 1 || first.Number != 1 {
+		t.Fatalf("attempt 1 = %+v", first)
+	}
+	onlyBaseline(t, result)
+}
+
+// A signal is no classification (spec FR5): nothing is known about the check.
+func TestSignalledBaselineIsAnOperationalError(t *testing.T) {
+	a := newLoopAdapter()
+	result := runBaselined(t, context.Background(), agentBaseline(t.TempDir(), "kill -KILL $$", 3), compose(a), loopOptions())
+	requireStopped(t, result, "work", run.FailureExecutor)
+	if len(a.calls) != 0 || countEvents(result, events.BaselineCheck) != 0 {
+		t.Fatalf("producer starts %d, baseline events %d", len(a.calls), countEvents(result, events.BaselineCheck))
+	}
+}
+
+func TestCancellationDuringTheBaselineCancelsTheNode(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	a := newLoopAdapter()
+	e := compose(a)
+	e.hook = func(ctx context.Context, _ string, n graph.NodeDefinition, _ map[string]graph.Value, _ runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+		if n.Type != "gate" {
+			t.Errorf("%s ran, want only the baseline Gate", n.Type)
+		}
+		cancel()
+		<-ctx.Done()
+		return nil, nil, ctx.Err()
+	}
+	result := runBaselined(t, ctx, agentBaseline(t.TempDir(), "exit 1", 3), e, loopOptions())
+	if result.State != run.RunCancelled || nodeResult(result, "work").State != run.NodeCancelled {
+		t.Fatalf("run %s, node %s", result.State, nodeResult(result, "work").State)
+	}
+	if countEvents(result, events.BaselineCheck) != 0 || countEvents(result, events.AttemptStarted) != 0 {
+		t.Fatal("a cancelled baseline recorded a classification or an attempt")
+	}
+}
+
+// roadmap: F1.4c-AC6
+func TestBaselineEvidenceAndReasonAreBoundedAndRedacted(t *testing.T) {
+	options := loopOptions()
+	options.LogRedactions = []string{"CANARY"}
+	long := `i=0; while [ $i -lt 400 ]; do printf 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'; i=$((i+1)); done; `
+	for name, script := range map[string]string{
+		"secret in the last stderr line": `printf 'tool CANARY\033[31m missing\n' >&2; exit 127`,
+		"oversized streams":              long + `( ` + long + ` ) >&2; echo CANARY >&2; exit 127`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := runBaselined(t, context.Background(), agentBaseline(t.TempDir(), script, 3), compose(newLoopAdapter()), options)
+			p := onlyBaseline(t, result)
+			evidence := p.Check.Evidence[0]
+			if len(evidence.Stdout) > events.MaxGateStream || len(evidence.Stderr) > events.MaxGateStream || len(p.Reason) > events.MaxBaselineReason {
+				t.Fatalf("unbounded: stdout %d, stderr %d, reason %d", len(evidence.Stdout), len(evidence.Stderr), len(p.Reason))
+			}
+			shown := p.Reason + p.Check.Reason + string(evidence.Stderr) + result.Failure.Err.Error()
+			if strings.Contains(shown, "CANARY") || strings.ContainsRune(p.Reason, 0x1b) || !strings.Contains(p.Reason, baselineHint) {
+				t.Fatalf("reason %q, stderr %q", p.Reason, evidence.Stderr)
+			}
+		})
+	}
+}
+
+// A sibling that is accepted in a later round is neither rerun nor lost when
+// another node's baseline stops it.
+func TestBaselineStopLeavesAnAcceptedSiblingAlone(t *testing.T) {
+	dir := t.TempDir()
+	sibling := isolatedShell(dir, `echo x >>runs`+accept, 1)
+	delete(sibling.Config, "isolation")
+	stopped := isolatedShell(dir, `echo x >>stopped`+accept, 1)
+	delete(stopped.Config, "isolation")
+	d := feedTask(&graph.Definition{ID: "siblings", Edges: []graph.EdgeDefinition{}, Outputs: map[string]graph.OutputDefinition{}, Nodes: map[string]graph.NodeDefinition{"a": sibling, "b": baselined(stopped, dir, "exit 0")}}, "b")
+	options := loopOptions()
+	options.MaxConcurrency = 2
+	result := runBaselined(t, context.Background(), d, shellRunner{agents: compose(newLoopAdapter())}, options)
+	if node := nodeResult(result, "a"); node.State != run.NodeSucceeded || isoRead(t, dir, "runs") != "x\n" {
+		t.Fatalf("sibling = %+v", node)
+	}
+	if node := nodeResult(result, "b"); node.Failure == nil || node.Failure.Kind != run.FailureBaselineGreen {
+		t.Fatalf("stopped = %+v", node)
+	}
+}
+
+// The baseline is a round of its own: a sibling's failure in that round ends the
+// node before attempt 1, as it ends a retry.
+func TestSiblingFailureInTheBaselineRoundPreventsAttemptOne(t *testing.T) {
+	nodes := map[string]graph.NodeDefinition{}
+	for id, script := range map[string]string{"a": "exit 0", "b": "exit 1"} {
+		node := isolatedShell(t.TempDir(), "true"+accept, 1)
+		delete(node.Config, "isolation")
+		nodes[id] = baselined(node, t.TempDir(), script)
+	}
+	d := feedTask(&graph.Definition{ID: "round", Edges: []graph.EdgeDefinition{}, Outputs: map[string]graph.OutputDefinition{}, Nodes: nodes}, "a", "b")
+	options := loopOptions()
+	options.MaxConcurrency = 2
+	result := runBaselined(t, context.Background(), d, shellRunner{agents: compose(newLoopAdapter())}, options)
+	requireStopped(t, result, "a", run.FailureBaselineGreen)
+	if node := nodeResult(result, "b"); node.State != run.NodeCancelled || countEvents(result, events.BaselineCheck) != 2 {
+		t.Fatalf("b = %+v", node)
+	}
+}
+
+func TestBaselineOpensOneSecretScanWindowForTheNodeRun(t *testing.T) {
+	for script, wantAttempts := range map[string]int{"exit 1": 1, "exit 0": 0} {
+		t.Run(script, func(t *testing.T) {
+			d := singleGrantedShell()
+			for id, node := range d.Nodes {
+				loop := isolatedShell(t.TempDir(), "true"+accept, 1)
+				loop.Config["secret_env"] = node.Config["secret_env"]
+				delete(loop.Config, "isolation")
+				d.Nodes[id] = baselined(loop, t.TempDir(), script)
+				feedTask(d, id)
+			}
+			var sink []events.Event
+			scanner := &fakeScanner{}
+			options := deliveryOptions(tokenResolver{}, &sink)
+			options.WorkspaceScanner = scanner
+			result := runBaselined(t, context.Background(), d, shellRunner{agents: compose(newLoopAdapter())}, options)
+			if begins, scans := scanner.counts(); begins != 1 || scans != 1 || countEvents(result, events.AttemptStarted) != wantAttempts {
+				t.Fatalf("begins %d, scans %d, attempts %d, failure %+v", begins, scans, countEvents(result, events.AttemptStarted), result.Failure)
+			}
+		})
+	}
+}

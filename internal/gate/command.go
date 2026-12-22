@@ -228,10 +228,17 @@ func startOwned(ctx context.Context, cmd *exec.Cmd, what string) (*proctree.Tree
 	}
 	tree, err := proctree.Start(cmd)
 	if err != nil {
-		return nil, fmt.Errorf("start %s: %w", what, err)
+		return nil, notStartedError{fmt.Errorf("start %s: %w", what, err)}
 	}
 	return tree, nil
 }
+
+// notStartedError reports a check command that never ran. A loop's baseline
+// classifies it as a broken check (F1.4c, ADR-0067).
+type notStartedError struct{ error }
+
+func (e notStartedError) Unwrap() error       { return e.error }
+func (notStartedError) CheckNotStarted() bool { return true }
 
 // waitOwned waits for the leader, terminating the tree if ctx ends first. A
 // leader that exited on its own has descendants it left in the group swept.
