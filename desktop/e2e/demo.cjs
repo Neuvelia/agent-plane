@@ -16,6 +16,10 @@ const engine = path.join(root, 'bin', binaryName(process.platform))
 const env = { ...process.env, AGENTPLANE_BIN: engine, AGENTPLANE_STORE_DIR: path.join(work, 'runs') }
 delete env.NODE_OPTIONS
 delete env.AGENTPLANE_CODEX_BIN
+// F2.14a (ADR-0080): the app asks $SHELL for agent keys it lacks. Without SHELL it reads none, so no
+// step runs the developer's own login shell or picks up a key from their startup files; loginShellKeys
+// sets a fake one for its own launches.
+delete env.SHELL
 const win = process.platform === 'win32'
 const q = JSON.stringify
 // The demo graph and the editor round trip run POSIX tools by absolute path. Windows has none,

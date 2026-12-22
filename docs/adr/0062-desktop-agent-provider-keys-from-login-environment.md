@@ -1,6 +1,6 @@
 # ADR-0062 - Provider keys for desktop-started agent runs come from the login environment
 
-**Status:** accepted (owner, 2026-12-03, #283 D2=A); decision 1 amended by ADR-0080 (2026-12-22, #385)
+**Status:** accepted (owner, 2026-12-03, #283 D2=A); decisions 1 and 7 amended by ADR-0080 (2026-12-22, #385)
 **Date:** 2026-12-03
 **Related:** ADR-0019 (sidecar), ADR-0023 (redaction list for recorded values), ADR-0029 (F3.8 secret references),
 ADR-0051 D6 and ADR-0053 to ADR-0057 (adapter authentication through `environment_refs`), ADR-0058 (`environment_refs`
