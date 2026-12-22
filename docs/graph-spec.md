@@ -765,8 +765,8 @@ every run evaluates a declared policy before `run_started`: it decides each
 permission's enforcement state on this machine, admits or denies secret grants,
 prints the permissions report (`agentplane run`) and records one
 `policy_evaluated` per Shell and Agent node run. The runner's mode is
-`run --policy-mode audit|enforce` (a `serve --policy-mode` flag for every run a
-sidecar starts is decided and follows on #376); the effective mode is the stronger of the runner's and
+`run --policy-mode audit|enforce`, or `serve --policy-mode audit|enforce` for every
+run a sidecar starts; the effective mode is the stronger of the runner's and
 the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
 this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events): today that is every Shell request
@@ -819,7 +819,7 @@ nodes:
   node and the key. Without a default any value is accepted.
 - The effective mode of a run is the stronger of the runner's mode and the
   graph's (`graph.EffectiveMode`): a graph can raise the mode, never lower it. The
-  runner flag that sets it (`--policy-mode`) is T4.
+  runner flag that sets it is `--policy-mode` on `run` and `serve` (T4).
 - Errors name the node and the key and never quote an invalid pattern, command
   or value: `E_POLICY_INVALID` (a block that is not a mapping),
   `E_POLICY_KEY_UNKNOWN`, `E_POLICY_VALUE_INVALID` (wrong type or not in the
