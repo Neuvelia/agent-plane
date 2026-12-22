@@ -1052,26 +1052,22 @@ loop:
   tier's process receives every named variable**. Do not name a key that one of
   the adapters must not see.
 - Attempt *n* uses the first tier whose cumulative `attempts` is at least *n*. Two
-  consecutive red Check Results on one tier with equal evidence (the SHA-256 of the
-  bounded, redacted evidence) end that tier early; the skipped attempts are neither
+  consecutive red Check Results on one tier with the same reason and evidence (the
+  SHA-256 of the reason and the bounded, redacted evidence) end that tier early; the skipped attempts are neither
   run nor counted. A timed-out attempt uses up its tier's budget, has no evidence
   and therefore breaks a repetition.
-- Only the evidence is compared, not the Check Result's `reason`. How much a repeated
-  red says therefore depends on the Gate kind:
-  - `json_predicate` evidence never changes. Such a Gate **always** ends a tier after
-    its second consecutive red, even when the first said `predicate field missing` and
-    the second `predicate mismatch`. That includes the last tier, so the node needs
-    intervention with attempts left.
-  - `command` on Windows records only the exit code, which is always 1 on red, so it
-    behaves the same. On Linux and macOS the evidence holds the bounded `diff` output;
-    it repeats when that output does, for example for two binary files.
+- How much a repeated red says depends on the Gate kind:
+  - `json_predicate` evidence never changes; only its reason does. `predicate field
+    missing` followed by `predicate mismatch` is not a repetition. Two mismatches are,
+    even with different values.
+  - `command` on Windows has a constant reason and records only the exit code, which is
+    always 1 on red. Such a Gate **always** ends a tier after its second consecutive
+    red, the last tier included, so the node can need intervention with attempts left. On
+    Linux and macOS the evidence holds the bounded `diff` output; it repeats when that
+    output does, for example for two binary files.
   - `test_command` compares the exit code and the bounded output. A command that
     prints nothing repeats whenever its exit code does.
   - `reported_file_scope` and `changed_files_scope` compare the out-of-scope paths.
-
-  With `json_predicate`, or `command` on Windows, a tier's `attempts` above 2 are used
-  only when a timed-out attempt falls between the reds. Whether the reason should count is open
-  (`needs_decision` F1.6b-Q2).
 - The latest red Check Result is the next attempt's feedback, across tiers too.
 - When the last tier ends, by its budget or by repeated evidence, the node needs
   intervention (`E_LOOP_NEEDS_INTERVENTION`, exit 4).

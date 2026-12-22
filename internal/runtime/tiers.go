@@ -15,7 +15,7 @@ import (
 type tierLadder struct {
 	index int // zero-based current tier
 	used  int // attempts started on the current tier
-	// lastRed fingerprints the previous attempt's red evidence on the current
+	// lastRed fingerprints the previous attempt's red check on the current
 	// tier; empty when that attempt had no red Check Result.
 	lastRed string
 	// reason explains the move to the current tier until its first attempt starts.
@@ -81,7 +81,7 @@ func endsLoop(loop *graph.LoopDefinition, number int, ladder *tierLadder, check 
 	if ladder == nil {
 		return number >= loop.Attempts()
 	}
-	return ladder.close(loop.Tiers, evidenceFingerprint(check))
+	return ladder.close(loop.Tiers, redFingerprint(check))
 }
 
 // close ends the current attempt: it stays on the tier while attempts remain
@@ -114,13 +114,17 @@ func (s *batchState) intervention(id string) error {
 	return interventionError{}
 }
 
-// evidenceFingerprint hashes the bounded, redacted evidence of a red check;
-// empty without one. Duration and check identity are not evidence.
-func evidenceFingerprint(check *events.GateCheckPayload) string {
+// redFingerprint hashes the reason and the bounded, redacted evidence of a red
+// check; empty without one (ADR-0066 decision 3, amended). Duration and check
+// identity do not tell two failures apart.
+func redFingerprint(check *events.GateCheckPayload) string {
 	if check == nil {
 		return ""
 	}
-	encoded, err := json.Marshal(check.Evidence)
+	encoded, err := json.Marshal(struct {
+		Reason   string
+		Evidence []events.GateEvidence
+	}{check.Reason, check.Evidence})
 	if err != nil {
 		return "" // unreadable evidence never equals another attempt's
 	}

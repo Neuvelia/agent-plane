@@ -36,6 +36,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | F3.7 (F3.7-Q2, #335) | Run export format: `runs export` JSON and CSV from the event log, export schema v1; 12 CSV columns; top-level JSON `run.reason` | [ADR-0075](../../adr/0075-run-export-format.md) (accepted 2026-12-20, including its amendments) |
 | F2.5j | Desktop sidebar disclosures and return to the originating view | [ADR-0081](../../adr/0081-desktop-navigation-and-disclosure.md) (proposed) |
 | #190 (F3.4 D3) | Owned-process record `processes.jsonl` in the run directory; orphans after a runner crash are reported and terminated only by `runs orphans RUN_ID --terminate`; resume refused while one is alive (Q1-Q5 = A) | [ADR-0083](../../adr/0083-owned-process-record-and-orphans-after-a-crash.md) (accepted 2026-12-22; decision 6 amended 2026-12-22, runner pid 1) |
+| F1.6b-Q1, Q2 (#203) | Egress consent for a remote model stays per node (Q1 = A); the tier repetition check also compares the Check Result's reason (Q2 = A) | [ADR-0066](../../adr/0066-tool-less-model-adapter-and-tier-ladder.md) (amended 2026-12-22) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

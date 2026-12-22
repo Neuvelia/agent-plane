@@ -4,12 +4,6 @@
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
 needs_decision:
-  - id: F1.6b-Q1
-    feature: F1.6b
-    text: "Egress consent for a remote model endpoint: ADR-0066 decision 5 (accepted) puts it on the node (data_egress: remote); the owner's later tick on #203 D3 (2026-12-22) chooses consent per run (--allow-remote-model). Decide which one holds; consent per run needs a new ADR. It blocks the model adapter (F1.6b sections B and C), not the implemented tier ladder."
-  - id: F1.6b-Q2
-    feature: F1.6b
-    text: "Early escalation compares only the Check Result evidence (ADR-0066 decision 3), so a json_predicate Gate, whose evidence is constant, always ends a tier after its second consecutive red, even with two different reasons and also on the last tier. Options: (a) add the Check Result reason to the fingerprint (recommended; amends ADR-0066; no effect on the Windows command Gate, whose red reason is constant too), or (b) keep evidence only. See docs/features/F1.6b-tiered-model-ladder.md, open question 2."
   - id: F3.1-Q10
     feature: F3.1
     text: "Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the default root %LOCALAPPDATA%\\agentplane\\wt with hashed directory names; the line-endings rule, Windows only (core.autocrlf/core.eol read at preflight, passed with -c); the event schema number when event paths also accept absolute Windows paths (recommended: keep 20, validation only accepts more, as in ADR-0074; alternative: take the next number); the platform-neutral preflight codes (symlinks_unsupported, path_too_long, case_collision which also changes macOS, unrepresentable_path); the W-T1..W-T6 split in the F3.1 spec. Once accepted, ADR-0082 supersedes the Windows lines of F3.1b-AC13, the F3.1b/F3.1c specs and ADR-0041 (they cite a platform message that does not exist)."
@@ -3550,6 +3544,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/tiers_test.go::TestIdenticalEvidenceEscalatesAfterTheSecondRed"
+          - "internal/runtime/tiers_test.go::TestRepetitionComparesTheReasonWhenEvidenceIsConstant"
           - "cmd/agentplane/tiers_test.go::TestCLILadderEscalatesOnIdenticalEvidenceToTheNextAdapter"
       - id: F1.6b-AC3
         text: "Edycja poza allowed_paths lub nieparsowalna odpowiedź nie zapisuje pliku i daje red edit_out_of_scope / edit_format."
@@ -3582,7 +3577,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; część B/C czeka na F1.6b-Q1. Akceptowany tier w summary.json i widok tierów w inspektorze desktopu jeszcze nie istnieją."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Akceptowany tier w summary.json i widok tierów w inspektorze desktopu jeszcze nie istnieją."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
