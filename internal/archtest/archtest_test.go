@@ -78,6 +78,7 @@ const rootOnlyRule = "R7 secret providers and the secret scanner are imported on
 var rootOnlyPackages = map[string]bool{
 	"internal/adapter/envsecrets": true,
 	"internal/adapter/secretscan": true,
+	"internal/adapter/hostprobe":  true, // platform enforcement facts (F3.9a, criterion 18)
 }
 
 // forbiddenStdlib are standard-library packages that domain and application

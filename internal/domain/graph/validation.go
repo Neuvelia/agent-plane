@@ -557,7 +557,7 @@ func (v *definitionValidator) validateUnits() {
 	}
 	seen := map[string]bool{}
 	if len(v.definition.Units) == 0 {
-		v.error("E_UNIT_INVALID", "units must be a nonempty set of loop Agent node IDs", DiagnosticLocation{Path: "units"}, "omit units or enroll loop Agent nodes")
+		v.error("E_UNIT_INVALID", "units must be a nonempty set of loop Agent or loop Shell node IDs", DiagnosticLocation{Path: "units"}, "omit units or enroll loop Agent or loop Shell nodes")
 	}
 	for i, id := range v.definition.Units {
 		n, ok := v.definition.Nodes[id]
@@ -565,8 +565,8 @@ func (v *definitionValidator) validateUnits() {
 			v.error("E_UNIT_INVALID", "enrolled unit/node ID exceeds 256 UTF-8 bytes", DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use an enrolled node ID of at most 256 UTF-8 bytes")
 			continue
 		}
-		if id == "" || !ok || seen[id] || n.Type != "agent" || n.Loop == nil {
-			v.error("E_UNIT_INVALID", fmt.Sprintf("unit %s must uniquely reference an existing loop Agent node", quotedKey(id)), DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use each loop Agent node ID at most once")
+		if id == "" || !ok || seen[id] || !LoopProducer(n.Type) || n.Loop == nil {
+			v.error("E_UNIT_INVALID", fmt.Sprintf("unit %s must uniquely reference an existing loop Agent or loop Shell node", quotedKey(id)), DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use each loop Agent or loop Shell node ID at most once")
 		}
 		seen[id] = true
 	}

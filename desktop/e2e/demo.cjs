@@ -226,7 +226,7 @@ async function startDemo(app, page) {
 
 // The fake Claude Code CLI of the cancel step: the probe answers of cmd/agentplane's fakeClaudeHelp,
 // then a TERM-ignoring tree whose grandchild publishes its PID atomically.
-const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare'
+const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare --setting-sources'
 const stubbornClaude = (pidFile) => `#!/bin/sh
 case "$*" in
  *--version*) echo '2.1.332 (Claude Code)'; exit;;

@@ -9,6 +9,7 @@ runtime owns scheduling, accepted node values, loops and event emission.
 | Concern | Start here |
 | --- | --- |
 | Shell configuration, input-to-environment mapping, process lifecycle, output ports and typed failures | `executor.go` |
+| `config.isolation` values (F3.1c); the runtime owns eligibility and moves `cwd` | `isolation.go` |
 | Shell unit and process-lifecycle tests | `executor_test.go` |
 | Graph bindings and declared port types | `internal/graph/AGENTS.md` |
 | Scheduling, log redaction, attempt IDs and acceptance | `internal/runtime/AGENTS.md` |
@@ -89,7 +90,9 @@ runtime owns scheduling, accepted node values, loops and event emission.
   fatal, not retry signals. Runtime withholds a rejected attempt's output,
   preserves accepted siblings and stops at the configured attempt budget.
   Rejected attempts may leave workspace side effects; this is not isolation
-  or rollback. A failing test as the check is the embedded Gate kind
+  or rollback. An enrolled loop Shell with `isolation: worktree` runs in the
+  mapped `cwd` of its own worktree (ADR-0041); the executor does not isolate by
+  itself and never rewrites `command` or `args`. A failing test as the check is the embedded Gate kind
   `test_command` (F1.4b, ADR-0042), not a non-zero producer exit.
 
 Read `docs/features/F0.5-shell-node.md`,

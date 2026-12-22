@@ -220,6 +220,8 @@ interpolated. Bound node inputs do not alter command, args, or cwd.
 A relative `cwd` is resolved against the runner process's current working
 directory at execution time, not against the graph definition file. Authors
 should use an absolute path when that execution context is not fixed.
+`isolation` is an optional `none|worktree`; with `worktree` the rules for `cwd`
+differ (see Workspace isolation, F3.1c).
 
 The child environment starts empty (Go adds the platform-required
 `SYSTEMROOT` value on Windows). `env_allowlist` copies only named,
@@ -348,8 +350,12 @@ success evidence. See ADR-0010 for process ownership and protocol limits.
 ### Installed Claude Code execution (F1.2b)
 
 `adapter: claude` is an existing `adapter` value; the schema is unchanged. CLI selection requires
-`--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY`, which
-must be named in `environment_refs` (ADR-0051 D6) and in `--redact-env` (ADR-0058); no ambient environment is forwarded. Bash is disabled
+`--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY` (ADR-0051 D6) or a
+Claude account token `CLAUDE_CODE_OAUTH_TOKEN` created with `claude setup-token` (ADR-0081), which
+must be named in `environment_refs` and in `--redact-env` (ADR-0058); naming both is refused, and naming the token
+replaces `--bare` with `--setting-sources ""`. Until the spike verifies that flag, a node naming the token fails
+with `claude_environment` when its workspace has `.claude/settings.json` or `.claude/settings.local.json`, or when
+the token is set but empty (ADR-0081 D6). No ambient environment is forwarded. Bash is disabled
 in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed files come from Git with
 `observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
 (`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
@@ -1017,8 +1023,8 @@ See ADR-0014.
 ### Explicit static units (F1.7)
 
 Optional top-level `units: [a, b, c, d]` enrolls an unordered set of existing
-loop-enabled Agent node IDs. UnitID equals NodeID. Reject null, empty lists,
-non-string/missing/unknown/duplicate/non-Agent/nonloop references before adapter
+loop-enabled Agent or Shell node IDs (Shell since F3.1c, ADR-0041). UnitID equals NodeID. Reject null, empty lists,
+non-string/missing/unknown/duplicate/nonloop references and other node types before adapter
 detection. Unit IDs fit 256 UTF-8 bytes. Membership order never adds execution
 ordering and is sorted only for semantic hashing. Absent membership preserves
 prior graph bytes/hashes and F1.6 scope behavior. Split opaque multi-item
@@ -1087,14 +1093,14 @@ indeterminate result. Scope checking detects writes after they occur; it neither
 prevents nor rolls them back. External concurrent writers remain indistinguishable before
 worktree isolation. See ADR-0016.
 
-### Workspace isolation (F3.1)
+### Workspace isolation (F3.1, F3.1c)
 
-An Agent that is a loop producer and is listed in top-level `units` may set
+An Agent or Shell that is a loop producer and is listed in top-level `units` may set
 `config.isolation: worktree`. `none` and an absent value keep the shared-checkout
 behavior above, byte for byte, including the semantic hash of every graph that
 does not use the key. `isolation` is semantic content, so the semantic version
 changes when it is present. Any other value, or `worktree` on a node that is not
-a loop Agent enrolled in `units`, fails preflight before `run_started` and names
+a loop Agent or loop Shell enrolled in `units`, fails preflight before `run_started` and names
 the node. `graph.workspace` stays the source repository and the only workspace
 path in the graph; the runtime derives each node's worktree and points the
 Agent and its embedded Gate at it. The graph never contains a worktree path.
@@ -1116,7 +1122,7 @@ sandbox. Isolated nodes schedule concurrently with each other and with
 shared-checkout Agents, and `declared_scope_conflicts` is not reported for them.
 Retention (`never|failed|always`, default `failed`) is described in ADR-0024 and
 `internal/runtime/AGENTS.md`. Untracked and ignored source files are not present
-in a worktree. Isolation is not available for Shell, standalone Gate or Human
+in a worktree. Isolation is not available for standalone Shell, Gate or Human
 nodes, and downstream isolated nodes do not see upstream file changes.
 
 Limitations that remain: isolation is not a sandbox and the agent can still write
@@ -1128,3 +1134,18 @@ and never fails the run. Agent task text must not ask the agent to stage or
 commit, because the worktree index lives outside the sandbox's writable root. A
 command Gate's `cwd` and a changed-files Gate's `workspace` are both pointed at
 the node's worktree. Linux and macOS only.
+
+A Shell has no `workspace`, so its `cwd` decides (F3.1c, ADR-0041). An absolute
+`cwd` selects the Git worktree that contains it; a relative or absent `cwd`
+selects the one that contains the runner's working directory, and is then
+resolved against that repository's root, unlike a Shell without isolation. The
+command runs in the same relative directory of the node's worktree. Symlinks are
+resolved first; a directory outside the repository, or one the base commit does
+not contain, fails preflight. An embedded Gate `cwd` or `workspace` follows the
+same rule. `command` and `args` are never rewritten: an absolute path in them
+reaches the source checkout. A Shell unit declares no scope, so its Return
+Envelope has an empty `intended_scope`, and `changed_files_scope` stays
+unavailable to it. All files left in the worktree by the accepted attempt that
+Git does not ignore are integrated, including those of earlier rejected attempts
+that it did not remove. Ignored files are not integrated: they are deleted with
+the worktree under the default retention.
