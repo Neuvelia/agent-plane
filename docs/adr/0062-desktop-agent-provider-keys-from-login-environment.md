@@ -49,7 +49,7 @@ keychain provider (D2=B) waits for F3.9, and a key field stored by the app (D2=C
    | Adapter | `providerEnv` | Source |
    | --- | --- | --- |
    | `codex` | none | ADR-0010: Codex gets only what its node lists; `HOME` or `CODEX_HOME` are listed by the user |
-   | `claude` | `ANTHROPIC_API_KEY` | ADR-0051 D6 |
+   | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` | ADR-0051 D6, amended by ADR-0081 (2026-12-22) |
    | `cursor-agent` | `CURSOR_API_KEY` | ADR-0053 |
    | `gemini` | `GEMINI_API_KEY` | ADR-0054 |
    | `grok` | `XAI_API_KEY` | ADR-0055 |

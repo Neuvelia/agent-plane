@@ -5,6 +5,8 @@ protocol assumptions in D3-D6 and the `stream-json` record shapes are **assumed*
 Claude Code 2.1.332 and have **not** been exercised against a running CLI. They are confirmed or changed by
 the spike in `docs/validation/F1.2b-claude-code-spike.md` (NOT RUN); every change lands here as an amendment.
 **Date:** 2026-11-27
+**Amended by:** [ADR-0081](0081-claude-code-account-token-authentication.md) (2026-12-22, #382 owner decisions 1 = A,
+2 = A, 3 = A): D3, D6 and Alternative D, see "Amendment 2026-12-22" below.
 
 ## Context
 
@@ -33,6 +35,18 @@ formally versioned. This ADR records the choices for those points.
 | D7 | `--adapter` is repeatable; several adapters may be registered in one run (`agent.Executor.Adapters` is already a map). |
 | D8 | The capability row `claude` becomes `agent_adapter` when configured, with desktop texts now (no desktop run of agents; that stays F2.14). |
 | D9 | `Usage` and `RawMetadata` are `nil` in v1; cost and tokens are deferred to F3.10. |
+
+### Amendment 2026-12-22 (ADR-0081, #382)
+
+D6 gains a second credential: a Claude account token `CLAUDE_CODE_OAUTH_TOKEN` (created with `claude setup-token`)
+named in `environment_refs`, delivered only through the child environment and redacted under ADR-0058. The
+help text of Claude Code 2.1.355 says `--bare` reads only `ANTHROPIC_API_KEY` or an `apiKeyHelper` ("OAuth and
+keychain are never read"), so D3 changes for that mode only: a node naming the token runs with
+`--setting-sources ""` (the reserve above) instead of `--bare`, keeps `--strict-mcp-config`, and gets the adapter
+constant `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. A node naming both credentials fails with `claude_environment` before
+the child starts; any other node keeps the argv below unchanged. D5 (private `HOME`), D4 and the Git guard are
+unchanged. Alternative D is superseded for the token (not for `/login`, which still needs the real `HOME`).
+`Detect` requires `--setting-sources` as well as `--bare`. Still pending the spike.
 
 ### Invocation (assumed protocol)
 
@@ -222,6 +236,8 @@ Cons:
 - Duplicates security-sensitive code (D2); rejected.
 
 ### Alternative D: OAuth subscription authentication
+
+Superseded for a long-lived account token by ADR-0081 (2026-12-22); a `/login` sign-in stays out of scope.
 
 Pros:
 

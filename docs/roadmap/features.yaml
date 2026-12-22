@@ -1901,6 +1901,32 @@ features:
           - "internal/agent/codex/process_test.go::TestOwnedChildCancellationAndOrdinaryExit"
           - "internal/agent/cliproc/run_unix_test.go::TestRunCancellationTerminatesTree"
         note: "make check i go test -race ./... przeszły na Linuksie 2026-11-27 (po merge main i poprawkach z review); testy Codex i Shell bez zmian zachowania. Wyjątek (ADR-0058, accepted 2026-11-30): run --adapter codex wymaga teraz --redact-env dla ustawionych environment_refs (np. HOME, PATH); wykonanie Codex bez zmian."
+      - id: F1.2b-AC12
+        text: "Węzeł z CLAUDE_CODE_OAUTH_TOKEN w environment_refs działa w trybie tokenu konta (ADR-0081): argv zastępuje --bare przez --setting-sources \"\" obok --strict-mcp-config, env to refs plus stałe adaptera i CLAUDE_CODE_DISABLE_CLAUDE_MDS=1, a wartość tokenu trafia tylko do środowiska procesu (nigdy do argv, stdin ani pliku w prywatnym HOME)."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/auth_test.go::TestAccountTokenModeDeliversTheTokenOnlyThroughTheEnvironment"
+        note: "Wobec fałszywego CLI; zachowanie prawdziwego CLI z tokenem sprawdza F1.2b-AC15."
+      - id: F1.2b-AC13
+        text: "Bez tokenu argv i env są bajt w bajt takie jak w ADR-0051 (tryb klucza API, --bare); węzeł z ANTHROPIC_API_KEY i CLAUDE_CODE_OAUTH_TOKEN naraz kończy się claude_environment przed startem procesu; Detect wymaga flag obu trybów (--bare i --setting-sources)."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/auth_test.go::TestAPIKeyModeKeepsTheADR0051Invocation"
+          - "internal/agent/claudecode/auth_test.go::TestBothCredentialsAreRefusedBeforeTheChildStarts"
+          - "internal/agent/claudecode/auth_test.go::TestDetectRequiresTheFlagsOfBothModes"
+      - id: F1.2b-AC14
+        text: "Wiersz claude tabeli adapterów i knownProviderEnv.json wymieniają ANTHROPIC_API_KEY i CLAUDE_CODE_OAUTH_TOKEN; desktop pokazuje i redaguje token jak klucz API; token zwracany przez agenta jest maskowany w zdarzeniach, wyniku i store (ADR-0058)."
+        status: met
+        evidence:
+          - "cmd/agentplane/claude_token_test.go::TestCLIAccountTokenIsRedactedFromEventsAndStore"
+          - "cmd/agentplane/adapterscmd_test.go::TestProviderEnvFollowsADR0062"
+          - "cmd/agentplane/knownproviderenv_test.go::TestKnownProviderEnvMatchesTheAdapterTable"
+          - "desktop/test/sidecar-env.test.ts::F1.2b-AC14"
+          - "desktop/test/agents.test.ts::F1.2b-AC14"
+      - id: F1.2b-AC15
+        text: "Ręczny test z prawdziwym CLI: token z claude setup-token, ANTHROPIC_API_KEY nieustawiony, graf z docs/validation/F2.14-desktop-agents.md z environment_refs [CLAUDE_CODE_OAUTH_TOKEN] kończy się sukcesem, a token nie występuje w store ani w workspace."
+        status: open
+        note: "Nie wykonany: wymaga konta Claude i prawdziwego CLI na komputerze właściciela (#382). Odczyt statyczny pakietu 2.1.355 (addendum w docs/validation/F1.2b-claude-code-spike.md) nie zastępuje uruchomienia."
     out_of_scope:
       - "Uruchamianie agentów z desktopu (F2.14)."
       - "Usage/cost jako dane (F3.10); v1 zwraca Usage nil."
@@ -1910,10 +1936,10 @@ features:
       - "Windows, fail closed jak Codex (razem z F3.4a)."
       - "Wspólne SDK adapterów (F6.5)."
       - "Bash i sandbox Claude Code: późniejsza poprawka ADR-0051 po spike'u."
-    decisions: ["ADR-0051", "ADR-0052", "ADR-0058"]
+    decisions: ["ADR-0051", "ADR-0052", "ADR-0058", "ADR-0081"]
     divergences: []
-    tasks: [202]
-    note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia."
+    tasks: [202, 382]
+    note: "Protokół CLI (D3-D6, kształt rekordów stream-json) jest założony z claude --help 2.1.332 i niepotwierdzony; spike i smoke nie wykonane. Kryteria AC1-AC9 i AC11-AC14 są spełnione wyłącznie wobec fałszywego CLI (fake), które koduje te same założenia. ADR-0081 (2026-12-22, #382) dodaje token konta Claude; pomoc CLI 2.1.355 potwierdza statycznie, że --bare nie czyta OAuth."
   - id: F1.2c
     name: "Gemini CLI adapter"
     kind: derived
