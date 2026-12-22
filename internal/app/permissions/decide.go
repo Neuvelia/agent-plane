@@ -31,12 +31,15 @@ type Prober interface {
 // never makes a permission preventable, and a mechanism that is not built is
 // never reported as available: T5 sets ShellLauncherChecks together with the
 // launcher check for `shell: off` and `commands` (owner decision D2=A of #376,
-// 2026-12-21); F3.9b adds the Landlock helper and the namespaces, and each
-// flips one field.
+// 2026-12-21); T7 sets AgentWorktreeIntegrationChecks together with the
+// integration refusal of an isolated Agent's out-of-scope change (owner
+// decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b adds
+// the Landlock helper and the namespaces, and each flips one field.
 type Mechanisms struct {
-	ShellLauncherChecks   bool
-	ShellWriteConfinement bool
-	ShellNetworkIsolation bool
+	ShellLauncherChecks            bool
+	ShellWriteConfinement          bool
+	ShellNetworkIsolation          bool
+	AgentWorktreeIntegrationChecks bool
 }
 
 // ProbeFacts asks prober for facts. A probe that fails, or a nil prober, means
@@ -87,14 +90,20 @@ func (s subject) state(permission string) string {
 
 // agentState: network is unenforceable until the Codex pin exists (T10), shell
 // and commands are unenforceable for an agent whose purpose is running commands.
+// An isolated Agent's writes are contained only once T7 refuses an out-of-scope
+// change at integration; until then nothing refuses it, so the request is
+// unenforceable and never applied (owner decision 2026-12-22 on PR #401).
 func (s subject) agentState(permission string) string {
 	if permission != events.PolicyPermissionPathsWrite {
 		return events.PolicyStateUnenforceable
 	}
-	if s.worktree {
+	if !s.worktree {
+		return s.afterTheFact()
+	}
+	if s.mechanism.AgentWorktreeIntegrationChecks {
 		return events.PolicyStateContained
 	}
-	return s.afterTheFact()
+	return events.PolicyStateUnenforceable // until T7
 }
 
 // afterTheFact is the state of a write request nothing prevents: detected when

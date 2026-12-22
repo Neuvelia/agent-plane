@@ -247,6 +247,9 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
+		// Served runs evaluate a policy like `run` in its default audit mode and
+		// show no report (the desktop view is F3.9c); --policy-mode follows (N3 of #376).
+		opts.Policy = runPolicy(graph.PolicyModeAudit, nil)
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}

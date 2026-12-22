@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"agentplane/internal/adapter/hostprobe"
 	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/runtime"
 )
 
 // permissionsCommand prints the permissions report of a graph (F3.9a T3,
@@ -51,9 +54,44 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 // builtMechanisms is the one place that says which enforcement this build
 // implements. None is built yet, so none is reported as available: T5 sets
 // ShellLauncherChecks with the launcher check (owner decision D2=A of #376),
-// F3.9b the kernel mechanisms.
+// T7 AgentWorktreeIntegrationChecks with the integration refusal (owner
+// decision 2026-12-22 on PR #401), F3.9b the kernel mechanisms.
 func builtMechanisms() permissions.Mechanisms {
 	return permissions.Mechanisms{}
+}
+
+// policyModeFlag registers --policy-mode (F3.9 requirement 4): the runner's
+// mode, which a graph can raise to enforce and never lower. `run` has it;
+// `serve` gets the same flag for every run it starts (owner decision N3 of
+// #376) in a follow-up change on #376.
+func policyModeFlag(fs *flag.FlagSet) *string {
+	return fs.String("policy-mode", string(graph.PolicyModeAudit), "execution policy mode: audit or enforce; a graph can raise it, never lower it")
+}
+
+var errPolicyMode = errors.New("--policy-mode must be audit or enforce")
+
+func parsePolicyMode(text string) (graph.PolicyMode, error) {
+	switch mode := graph.PolicyMode(text); mode {
+	case graph.PolicyModeAudit, graph.PolicyModeEnforce:
+		return mode, nil
+	}
+	return "", errPolicyMode
+}
+
+// runPolicy composes the policy stage of a run: this machine's probe and path
+// resolution, the mechanisms this build implements, and where the permissions
+// report goes before run_started (nil: nowhere).
+func runPolicy(mode graph.PolicyMode, report func(permissions.Report) error) runtime.PolicyOptions {
+	return runtime.PolicyOptions{Mode: mode, Prober: hostprobe.Host{}, Mechanisms: builtMechanisms(), Paths: hostprobe.Roots{}, Report: report}
+}
+
+// reportTo prints the permissions report as text, the consent surface `run`
+// shows before run_started for a graph with a policy or secrets.
+func reportTo(w io.Writer) func(permissions.Report) error {
+	return func(report permissions.Report) error {
+		_, err := io.WriteString(w, renderPermissions(report))
+		return err
+	}
 }
 
 func invalidGraphResult(command, graphID string, diagnostics []graph.Diagnostic, jsonMode bool, stdout, stderr io.Writer) int {
@@ -82,6 +120,9 @@ func renderPermissions(report permissions.Report) string {
 		}
 		if len(node.Secrets) > 0 {
 			fmt.Fprintf(&out, "  secrets      %s\n", strings.Join(node.Secrets, ", "))
+		}
+		for _, warning := range node.Warnings {
+			fmt.Fprintf(&out, "  warning      %s: %s\n", warning.Code, warning.Message)
 		}
 	}
 	return out.String()
