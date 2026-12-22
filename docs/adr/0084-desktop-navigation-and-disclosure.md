@@ -1,4 +1,4 @@
-# ADR-0081 - Desktop navigation and disclosure
+# ADR-0084 - Desktop navigation and disclosure
 
 **Status:** proposed
 **Date:** 2026-12-22

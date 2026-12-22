@@ -313,7 +313,7 @@ over run state. F2.5b (ADR-0046) replaces the Dashboard with the **Inbox**, a tr
 queue (approvals waiting for you, stopped runs, running runs) beside the selected item's
 evidence read from its event stream; an approval is decided in place
 (`src/inbox.ts`, `src/inboxRun.ts`, `src/inboxView.tsx`, `src/InboxDetail.tsx`).
-F2.5j (ADR-0081) lets you fold Recent runs and Later in the sidebar. Later
+F2.5j (ADR-0084) lets you fold Recent runs and Later in the sidebar. Later
 starts closed. Use the back arrow in the inspector to return to the Inbox,
 Approvals or the editor. The Runs breadcrumb restores the list filters and
 grouping when you opened the run from that list. These choices last for
