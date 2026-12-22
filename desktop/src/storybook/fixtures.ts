@@ -202,6 +202,14 @@ export function asRun(events: ApEvent[], runId: string): ApEvent[] {
 /** The same run while attempt 2 works on the feedback of attempt 1 (up to attempt 2's attempt_input). */
 export const fixIssueRunning = until(fixIssueFailed, (e) => e.type === 'attempt_input' && e.sequence > 10)
 
+/** F1.6b: a recorded stream with the tier facts of a ladder set on its attempts, one entry per attempt in order (the recording has no `loop.tiers`). */
+export function withTiers(events: ApEvent[], tiers: { tier: number; adapter: string; escalation_reason?: string }[]): ApEvent[] {
+  let next = 0
+  return events.map((e) => (e.type === 'attempt_started' ? { ...e, payload: { ...e.payload, ...tiers[next++] } } : e))
+}
+export const fixIssueTiers = withTiers(fixIssueFailed, [{ tier: 1, adapter: 'codex' }, { tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
+export const fixIssueTiersRunning = withTiers(fixIssueRunning, [{ tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
+
 // ADR-0079: a Shell step cancelled through the loopback cancel route, cut at three moments.
 export const cancelRecorded = cancelled as unknown as ApEvent[]
 const cancelAt = cancelRecorded.findIndex((e) => e.type === 'cancel_requested')
