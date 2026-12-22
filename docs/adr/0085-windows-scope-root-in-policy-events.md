@@ -3,7 +3,7 @@
 **Status:** accepted (owner, 2026-12-22: accept Windows paths, keep the event schema number)
 **Date:** 2026-12-22
 **Feature:** F3.9 (#324)
-**Related:** [ADR-0082](0082-workspace-isolation-on-windows.md) section 2a (proposed; the same path form for the
+**Related:** [ADR-0082](0082-workspace-isolation-on-windows.md) section 2a (accepted later the same day; the same path form for the
 `workspace_*` events), [ADR-0074](0074-local-artifact-store-in-the-run-directory.md) (a validation change without a schema bump)
 
 ## Context
@@ -22,7 +22,7 @@ mode too.
 3. The event schema number does not change. No type or field changes, and validation only accepts more than before.
 4. The `workspace_*` paths keep requiring a leading `/`. On Windows that check is what stops an isolated node before
    it starts. Relaxing it before the rest of ADR-0082 exists would let the node run and fail only at integration.
-   Their form and schema number stay with ADR-0082 (F3.1-Q10).
+   Their form and schema number stay with ADR-0082 (task W-T4).
 
 ## Alternatives considered
 
