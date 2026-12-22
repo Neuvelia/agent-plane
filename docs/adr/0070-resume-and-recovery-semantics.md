@@ -49,7 +49,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    - A run-scoped `cancel_requested` without `run_finished` is a **pending run
      cancel**: resume appends `run_resumed`, finishes the run `cancelled` with
      the recorded reason and starts or retries no node (amendment 2026-12-22,
-     F3.3-Q6 = a; this case was not decided before).
+     F3.3-Q6 = a; this case was not decided before). The refusal of a run
+     without `--resumable` (decision 4) comes first.
 
    There is no `recovery: replay` declaration in v1.
 
@@ -145,6 +146,8 @@ Cons:
 
 - Only runs started with `--resumable` can be resumed (amended 2026-12-22;
   before: only those could resume past a kept node with pending dependents).
+- A run without `--resumable` that was interrupted, also in the middle of a
+  cancel, stays `interrupted`, and `runs prune` never deletes it.
 - Value files and the manifest are a second sensitive artifact per run and must be excluded
   from export (F3.7) and diagnostics (F3.11).
 - The F3.2 reducer and the desktop must understand a log with more than one
