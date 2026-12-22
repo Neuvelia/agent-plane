@@ -88,7 +88,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
-| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 0/2 | #184, #187, #330, #331 |
+| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 0/2 | #184, #187, #330, #331, #376 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | F3.11 | Local Diagnostics | P1 | in_progress | 0/1 |  |
 
@@ -217,7 +217,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  |  |
+| F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu, którego ta kompilacja nie umie zablokować; samo blokowanie zapisu wymaga T5-T7 i F3.9b. |
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
@@ -256,5 +256,5 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.2 | Testy store uruchomił natywnie na Windows autor PR #394 na lokalnej maszynie 2026-12-22 (według jego raportu; zamiana snapshotu z ponowieniem, zamknięcie uchwytów, wstrzyknięty błąd fsync; #324 grupa 3); TestListFiveThousandRunsMeetsTheBudget raz nie przeszedł z przejściowym błędem współdzielenia i przeszedł przy ponowieniach. Runner Windows na GitHubie nie uruchomił jeszcze tych poprawek (job windows-x64 jest ręczny); run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
 | F3.4 | Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 proposed, bez kodu, czeka na decyzje F3.4-Q9 do F3.4-Q13, plan O1-O7 w specu. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |
-| F3.9 | graph permissions reports Shell and Agent paths.write as detected when Git is available on the host, not only when the node's cwd is inside a Git work tree (spec, F3.9a consequences); the per-node check is spec criterion A15 (F3.9a T6). |  |  | F3.9 |
+| F3.9 | graph permissions reports Shell and Agent paths.write as detected when Git is available on the host, not only when the node's cwd is inside a Git work tree (spec, F3.9a consequences); the per-node check is spec criterion A15 (F3.9a T6). |  | #399 | F3.9 |
 | F2.8b | Windows: katalog scratch nie ma prywatnych uprawnień wymaganych przez ADR-0026 (katalog 0700, pliki 0600) — os.MkdirTemp ignoruje 0700, a Chmod 0600 zmienia tylko atrybut tylko-do-odczytu; dostęp wynika z ACL dziedziczonych z katalogu TEMP. Przy domyślnym %TEMP% w profilu są to SYSTEM, Administratorzy i użytkownik; przy TMP/TEMP wskazującym katalog współdzielony kopie mogą być czytelne dla innych użytkowników. |  | #324 |  |
