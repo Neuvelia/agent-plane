@@ -201,6 +201,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
+- **F3.1-Q10** (F3.1): Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the preflight codes for symlinks, long paths, root ACL and case collisions; whether the default Windows worktree root is %LOCALAPPDATA%/agentplane/wt; the W-T1..W-T5 task split in the F3.1 spec.
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 
 ## Open criteria
