@@ -1018,6 +1018,51 @@ Exhaustion uses failed node/run states with `needs_intervention` failure kind,
 `E_LOOP_NEEDS_INTERVENTION`, and the existing CLI run-failure exit code 4.
 See ADR-0014.
 
+#### Tiers (F1.6b, first slice)
+
+An Agent loop may name several adapters as an ordered ladder, so that a cheap
+one tries first and a stronger one only after deterministic red verdicts:
+
+```yaml
+config: {workspace: /repo, task: Fix the bug, allowed_paths: [src/]}  # no adapter here
+loop:
+  max_attempts: 3
+  tiers:
+    - {adapter: codex, attempts: 2}
+    - {adapter: claude, attempts: 1}
+  gate: ...
+```
+
+- `tiers` is a nonempty list. Each tier has an `adapter` (an adapter ID of this
+  build) and explicit `attempts` from 1 through 10. The attempts of all tiers must
+  add up to `max_attempts` (3 when omitted), else `E_LOOP_TIERS_BUDGET`.
+- The tiers name every adapter of the node, so `config.adapter` next to them is
+  `E_LOOP_INVALID`, as are `tiers` on a Shell loop and an empty list. An adapter
+  this build does not have is `E_LOOP_TIERS_ADAPTER`. A tier `config` mapping is
+  reserved for the `model` adapter (ADR-0066), which is not implemented; until then
+  a nonempty one is `E_LOOP_INVALID`.
+- All tiers share the node's `config`, **including `environment_refs`: every
+  tier's process receives every named variable**. Do not name a key that one of
+  the adapters must not see.
+- Attempt *n* uses the first tier whose cumulative `attempts` is at least *n*. Two
+  consecutive red Check Results on one tier with equal evidence (the SHA-256 of the
+  bounded, redacted evidence) end that tier early; the skipped attempts are neither
+  run nor counted. A timed-out attempt uses up its tier's budget, has no evidence
+  and therefore breaks a repetition.
+- The latest red Check Result is the next attempt's feedback, across tiers too.
+- When the last tier ends, by its budget or by repeated evidence, the node needs
+  intervention (`E_LOOP_NEEDS_INTERVENTION`, exit 4).
+- Every tier is checked before the first attempt: its configuration, that its
+  adapter is registered with the runner (`--adapter`, repeatable) and available
+  with correction feedback, and the `--redact-env` rule for `environment_refs`.
+- `attempt_started` records the 1-based `tier`, its `adapter` and, on the first
+  attempt of a later tier, `escalation_reason`: `tier_exhausted` or
+  `identical_evidence` (event schema 21).
+
+A loop without `tiers` keeps its semantic hash, behavior and events. The order of
+the tiers is semantic. The visual editor preserves tiers but cannot edit them, and
+refuses to replace a whole loop that has them. See ADR-0066.
+
 ### Explicit static units (F1.7)
 
 Optional top-level `units: [a, b, c, d]` enrolls an unordered set of existing

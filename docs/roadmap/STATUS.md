@@ -180,7 +180,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.1b](../../docs/features/F3.1b-downstream-file-visibility.md) | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; proponowany opt-in `workspace_view` i brak widoków dla Human, do potwierdzenia przez właściciela. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | not_started | Spec i ADR-0041 proposed. |
 | [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | not_started | Spec i ADR-0039 proposed; zablokowane przez F3.9. |
-| [F1.6b](../../docs/features/F1.6b-tiered-model-ladder.md) | Tiered model ladder with a tool-less edit adapter | derived | F1.6 | not_started | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). |
+| [F1.6b](../../docs/features/F1.6b-tiered-model-ladder.md) | Tiered model ladder with a tool-less edit adapter | derived | F1.6 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 21); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; część B/C czeka na F1.6b-Q1. Akceptowany tier w summary.json i widok tierów w inspektorze desktopu jeszcze nie istnieją. |
 | [F1.4c](../../docs/features/F1.4c-baseline-and-golden-preflight.md) | Baseline and golden preflight for loop checks | derived | F1.4 | not_started | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0067 accepted przez właściciela 2026-12-21 (PR #208). |
 | [F3.9f](../../docs/features/F3.9f-check-confinement.md) | Fail-closed confinement for test_command checks | derived | F3.9 | not_started | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0068 accepted przez właściciela 2026-12-21 (PR #208); dzieli helper z F3.9. |
 | [F0.1a](../../docs/features/F0.1a-agentctl-graph-import.md) | Import agentctl YAML v1 graphs | derived | F0.1 | not_started | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). |
@@ -201,6 +201,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
+- **F1.6b-Q1** (F1.6b): Egress consent for a remote model endpoint: ADR-0066 decision 5 (accepted) puts it on the node (data_egress: remote); the owner's later tick on #203 D3 (2026-12-22) chooses consent per run (--allow-remote-model). Decide which one holds; consent per run needs a new ADR. It blocks the model adapter (F1.6b sections B and C), not the implemented tier ladder.
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 
 ## Open criteria
@@ -222,6 +223,12 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.2g-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md. |
 | F3.4a-AC8 | W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI). |  | W6 is met; this needs the real Codex CLI on a Windows host and the owner. The adapter guard is removed only after it. |
 | F3.4a-AC9 | F3.4 timeout criteria of layer P pass on Windows. |  | TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete. |
+| F1.6b-AC1 | Tiery [model x2, fake-agent x1] przy stale czerwonym Gate dają dokładnie 3 attempty na tierach 1, 1, 2 i needs_intervention. |  |  |
+| F1.6b-AC3 | Edycja poza allowed_paths lub nieparsowalna odpowiedź nie zapisuje pliku i daje red edit_out_of_scope / edit_format. |  |  |
+| F1.6b-AC4 | Zdalny endpoint bez data_egress: remote kończy preflight błędem; fake serwer nie dostaje żadnego żądania. |  |  |
+| F1.6b-AC5 | Sekret w plikach scope przy zdalnym endpoincie zatrzymuje node przed żądaniem; wartość nie trafia do eventów. |  |  |
+| F1.6b-AC6 | Usage od providera jest zapisane per attempt; brak usage nie jest zapisany jako zero. |  |  |
+| F1.6b-AC7 | URL z poświadczeniami, klucz API, prompt i treść plików nie występują w eventach ani summary.json. |  |  |
 | F3.9d-AC8 | go test -race passes for every touched package. |  | spełnione dla internal/domain/blastradius (T1), internal/domain/graph i cmd/agentplane (T2) oraz internal/domain/events, internal/runtime, internal/api i internal/store (T3); T4 nie zmienia kodu Go; zamykane po T5 |
 | F2.14a-AC9 | Manual macOS check by the owner, with the app started from the Dock or Finder: the key only in ~/.zshrc reads set and a Claude Code run succeeds; with launchctl setenv to another value as well, the launchctl value is the one the agent receives; with a ~/.zshrc that hangs or exits non-zero, the name reads not set with the reason and the app still starts. | #385 |  |
 
