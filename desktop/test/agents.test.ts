@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MAX_FILE_BYTES, loadConfig, parseCatalogue, readCatalogue, saveConfig } from '../electron/agents.cjs'
 import { createAgentSettings } from '../electron/agentSettings.cjs'
+import { absPath } from './absPath'
 
 // Recorded from `agentplane adapters --json` (cmd/agentplane/adapterscmd.go): names only.
 const CATALOGUE_JSON = readFileSync(join(__dirname, 'fixtures', 'adapters-catalogue.json'), 'utf8')
@@ -39,8 +40,8 @@ function settings(opts: { file?: string; picks?: (string | undefined)[]; env?: R
 describe('agents.json (F2.14 requirement 2)', () => {
   it('[F2.14-AC1] loads a valid file', () => {
     const file = tempFile()
-    writeDoc(file, { version: 1, adapters: { claude: { path: '/opt/claude', env: ['HOME', 'HOME'] }, opencode: { path: '/opt/oc', model: 'anthropic/claude' } } })
-    expect(loadConfig(file)).toEqual({ ignored: false, config: { adapters: { claude: { path: '/opt/claude', env: ['HOME'] }, opencode: { path: '/opt/oc', model: 'anthropic/claude' } } } })
+    writeDoc(file, { version: 1, adapters: { claude: { path: absPath('/opt/claude'), env: ['HOME', 'HOME'] }, opencode: { path: absPath('/opt/oc'), model: 'anthropic/claude' } } })
+    expect(loadConfig(file)).toEqual({ ignored: false, config: { adapters: { claude: { path: absPath('/opt/claude'), env: ['HOME'] }, opencode: { path: absPath('/opt/oc'), model: 'anthropic/claude' } } } })
   })
 
   it('[F2.14-AC1] a missing file is nothing configured and not reported as ignored', () => {
@@ -55,16 +56,16 @@ describe('agents.json (F2.14 requirement 2)', () => {
       { version: 2, adapters: {} },
       { version: 1 },
       { version: 1, adapters: {}, extra: true },
-      { version: 1, adapters: { claude: { path: '/opt/claude', key: MARKER } } },
+      { version: 1, adapters: { claude: { path: absPath('/opt/claude'), key: MARKER } } },
       { version: 1, adapters: { claude: { path: 7 } } },
       { version: 1, adapters: { claude: { path: 'bin/claude' } } },
-      { version: 1, adapters: { claude: { path: '/opt/cl\0aude' } } },
-      { version: 1, adapters: { claude: { path: '/' + 'a'.repeat(4096) } } },
+      { version: 1, adapters: { claude: { path: absPath('/opt/cl\0aude') } } },
+      { version: 1, adapters: { claude: { path: absPath('/' + 'a'.repeat(4096)) } } },
       { version: 1, adapters: { claude: { env: names17 } } },
       { version: 1, adapters: { claude: { env: ['A=B'] } } },
       { version: 1, adapters: { claude: { env: 'HOME' } } },
       { version: 1, adapters: { claude: { model: '' } } },
-      { version: 1, adapters: { 'Bad Id': { path: '/opt/x' } } },
+      { version: 1, adapters: { 'Bad Id': { path: absPath('/opt/x') } } },
       { version: 1, adapters: { claude: null } },
     ]
     for (const doc of bad) {
@@ -81,7 +82,7 @@ describe('agents.json (F2.14 requirement 2)', () => {
   })
 
   it('[F2.14-AC1] ignores a file naming an adapter outside the engine table or a model on a row without one', () => {
-    for (const adapters of [{ gone: { path: '/opt/gone' } }, { claude: { path: '/opt/claude', model: 'x/y' } }]) {
+    for (const adapters of [{ gone: { path: absPath('/opt/gone') } }, { claude: { path: absPath('/opt/claude'), model: 'x/y' } }]) {
       const file = tempFile()
       writeDoc(file, { version: 1, adapters })
       const { s } = settings({ file })
@@ -92,8 +93,8 @@ describe('agents.json (F2.14 requirement 2)', () => {
 
   it('[F2.14-AC1] writes with mode 0600 through a temporary file and leaves no temporary file', () => {
     const file = tempFile()
-    expect(saveConfig(file, { adapters: { claude: { path: '/opt/claude' } } })).toBe(true)
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, adapters: { claude: { path: '/opt/claude' } } })
+    expect(saveConfig(file, { adapters: { claude: { path: absPath('/opt/claude') } } })).toBe(true)
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, adapters: { claude: { path: absPath('/opt/claude') } } })
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600)
     expect(readdirSync(dirname(file))).toEqual(['agents.json'])
   })
@@ -103,7 +104,7 @@ describe('agents.json (F2.14 requirement 2)', () => {
     const file = tempFile()
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(`${file}.${process.pid}.tmp`, 'stale', { mode: 0o644 })
-    expect(saveConfig(file, { adapters: { claude: { path: '/opt/claude' } } })).toBe(true)
+    expect(saveConfig(file, { adapters: { claude: { path: absPath('/opt/claude') } } })).toBe(true)
     expect(statSync(file).mode & 0o777).toBe(0o600)
     expect(readdirSync(dirname(file))).toEqual(['agents.json'])
   })
@@ -117,10 +118,10 @@ describe('agents.json (F2.14 requirement 2)', () => {
 
   it('[F2.14-AC1] a failed write keeps the previous file and removes the temporary one', () => {
     const file = tempFile()
-    saveConfig(file, { adapters: { claude: { path: '/opt/old' } } })
+    saveConfig(file, { adapters: { claude: { path: absPath('/opt/old') } } })
     const failing = { ...fs, renameSync: () => { throw new Error('disk full') } } as unknown as typeof fs
-    expect(saveConfig(file, { adapters: { claude: { path: '/opt/new' } } }, failing)).toBe(false)
-    expect(JSON.parse(readFileSync(file, 'utf8')).adapters.claude.path).toBe('/opt/old')
+    expect(saveConfig(file, { adapters: { claude: { path: absPath('/opt/new') } } }, failing)).toBe(false)
+    expect(JSON.parse(readFileSync(file, 'utf8')).adapters.claude.path).toBe(absPath('/opt/old'))
     expect(readdirSync(dirname(file))).toEqual(['agents.json'])
   })
 
@@ -133,11 +134,11 @@ describe('agents.json (F2.14 requirement 2)', () => {
 
 describe('Settings, Agents in main (F2.14 requirements 1 and 5)', () => {
   it('[F2.14-AC1] sets, changes and clears a binary through the native dialog', async () => {
-    const { s, file } = settings({ picks: ['/opt/a/claude', '/opt/b/claude-2'] })
+    const { s, file } = settings({ picks: [absPath('/opt/a/claude'), absPath('/opt/b/claude-2')] })
     expect(await s.chooseBinary('claude')).toEqual({ ok: true })
     expect(s.view().adapters.find((r) => r.id === 'claude')).toMatchObject({ file: 'claude', source: 'chosen' })
     expect(await s.chooseBinary('claude')).toEqual({ ok: true })
-    expect(JSON.parse(readFileSync(file, 'utf8')).adapters.claude).toEqual({ path: '/opt/b/claude-2' })
+    expect(JSON.parse(readFileSync(file, 'utf8')).adapters.claude).toEqual({ path: absPath('/opt/b/claude-2') })
     expect(s.clearBinary('claude')).toEqual({ ok: true })
     expect(s.view().adapters.find((r) => r.id === 'claude')).toMatchObject({ file: null, source: 'none' })
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, adapters: {} })
@@ -174,16 +175,16 @@ describe('Settings, Agents in main (F2.14 requirements 1 and 5)', () => {
   it('[F2.14-AC1] a change to an ignored file starts from nothing and clears the notice', async () => {
     const file = tempFile()
     writeDoc(file, 'corrupt')
-    const { s } = settings({ file, picks: ['/opt/claude'] })
+    const { s } = settings({ file, picks: [absPath('/opt/claude')] })
     expect(s.view().ignored).toBe(true)
     expect(await s.chooseBinary('claude')).toEqual({ ok: true })
     expect(s.view().ignored).toBe(false)
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, adapters: { claude: { path: '/opt/claude' } } })
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, adapters: { claude: { path: absPath('/opt/claude') } } })
   })
 
   it('[F2.14-AC4] [F1.2b-AC14] the view carries names and set flags, never a path or a value', async () => {
-    const { s, file } = settings({ picks: ['/secret/dir/claude'], env: { ANTHROPIC_API_KEY: MARKER, HOME: '/home/someone' } })
-    await s.chooseBinary('claude')
+    const { s, file } = settings({ picks: [absPath('/secret/dir/claude')], env: { ANTHROPIC_API_KEY: MARKER, HOME: '/home/someone' } })
+    expect(await s.chooseBinary('claude')).toEqual({ ok: true })
     s.setExtraNames('claude', ['HOME', 'UNSET_NAME'])
     const view = s.view()
     expect(view.adapters.find((r) => r.id === 'claude')!.env).toEqual([
