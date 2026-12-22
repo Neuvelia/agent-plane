@@ -3666,7 +3666,7 @@ features:
     parent: F0.1
     phase: 0
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: cli
     spec: docs/features/F0.1a-agentctl-graph-import.md
     depends_on: ["F0.1", "F0.2", "F0.3"]
@@ -3677,24 +3677,29 @@ features:
         evidence: []
       - id: F0.1a-AC2
         text: "Dwie niezależne gałęzie shell zasilające trzeci node przez stdout dają po imporcie ten sam wynik co plik referencyjny i działają równolegle."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_run_test.go::TestImportedParallelBranchesFeedAThirdNode"
       - id: F0.1a-AC3
         text: "Każda nieobsługiwana konstrukcja daje exit 3, brak pliku wyjściowego i wpis z lokalizacją oraz feature'em, który ją umożliwi."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportRefusesEveryUnsupportedConstructWithItsFeature"
       - id: F0.1a-AC4
         text: "network: false i workdir: run bez --allow-weaker dają exit 3; z flagą są w weakened[] i metadata.import.weakened."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportWeakensOnlyWithAllowWeaker"
       - id: F0.1a-AC5
         text: "Dwukrotny import tego samego pliku daje identyczne bajty."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportIsDeterministic"
       - id: F0.1a-AC6
         text: "Stdout upstream z $(touch pwned) trafia downstream jako dane; plik pwned nie powstaje."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_run_test.go::TestImportedUpstreamOutputStaysData"
     out_of_scope:
       - "Node'y agent i remote, dynamiczny foreach (FX.1), run_always, expect_status, eksport wstecz, import historii runów."
     decisions: ["ADR-0069"]
