@@ -9,9 +9,10 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
-const testRoot = "/ws"
+var testRoot = testenv.AbsPath("/ws")
 
 func feed(p *progress, records ...string) {
 	for _, r := range records {
@@ -246,14 +247,14 @@ func TestFileChangedOnlyForConfirmedSuccessfulPaths(t *testing.T) {
 	}
 	var records []string
 	for _, r := range [][]string{
-		call("a", "create", "/ws/a.go", "true", ""),
+		call("a", "create", testRoot+"/a.go", "true", ""),
 		call("b", "edit", "b.go", "true", ""),
-		call("c", "edit", "/ws/c.go", "false", `,"error":{"code":"execution_failed"}`),
-		call("d", "create", "/etc/passwd", "true", ""),
-		call("e", "edit", "/ws/.git/config", "true", ""),
-		call("f", "edit", "/ws/n.go", "true", ""),
-		call("g", "edit", "/ws/no-status.go", "null", ""),
-		call("h", "view", "/ws/read.go", "true", ""),
+		call("c", "edit", testRoot+"/c.go", "false", `,"error":{"code":"execution_failed"}`),
+		call("d", "create", testenv.AbsPath("/etc/passwd"), "true", ""),
+		call("e", "edit", testRoot+"/.git/config", "true", ""),
+		call("f", "edit", testRoot+"/n.go", "true", ""),
+		call("g", "edit", testRoot+"/no-status.go", "null", ""),
+		call("h", "view", testRoot+"/read.go", "true", ""),
 	} {
 		records = append(records, r...)
 	}

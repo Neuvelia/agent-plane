@@ -4,10 +4,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/testenv"
 )
 
 // edgeInputGraph is a valid graph whose only edge delivers a.outputs.o to
@@ -164,6 +166,9 @@ func TestInputsTheTargetReadsDoNotWarn(t *testing.T) {
         - {from: node.inputs.i, to: gate.inputs.spec}`,
 	}
 	for name, target := range cases {
+		if usesPosixCommandGate(target) {
+			continue
+		}
 		requireNoErrors(t, strings.Replace(edgeInputGraph, "TARGET", target, 1))
 		if diags := edgeInputDiagnostics(t, target); len(diags) != 0 {
 			t.Errorf("%s: got %+v", name, diags)
@@ -171,10 +176,17 @@ func TestInputsTheTargetReadsDoNotWarn(t *testing.T) {
 	}
 }
 
+// usesPosixCommandGate reports whether target configures a command Gate with
+// the POSIX /usr/bin/diff, /usr/bin/true and /tmp that cannot validate on
+// Windows; those cases are skipped there and still run on Linux and macOS.
+func usesPosixCommandGate(target string) bool {
+	return runtime.GOOS == "windows" && strings.Contains(target, "cwd: /tmp")
+}
+
 func TestAgentTaskInputDoesNotWarn(t *testing.T) {
 	text := strings.Replace(edgeInputGraph, "to: b.inputs.i", "to: b.inputs.task", 1)
 	text = strings.Replace(text, "TARGET", `    type: agent
-    config: {adapter: codex, workspace: /w}
+    config: {adapter: codex, workspace: `+testenv.AbsPath("/w")+`}
     inputs:
       task: {type: string, required: true}`, 1)
 	requireNoErrors(t, text)

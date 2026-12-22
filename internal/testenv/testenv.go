@@ -9,6 +9,7 @@ package testenv
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 )
@@ -66,4 +67,16 @@ func SkipOnWindows(t testing.TB, reason string) {
 	if runtime.GOOS == "windows" {
 		t.Skip(reason)
 	}
+}
+
+// AbsPath returns slashPath, a slash-separated path that starts with "/", as an
+// absolute path on the current platform. On Unix it is returned unchanged. On
+// Windows a rooted path without a drive letter is not absolute, so the volume of
+// the temporary directory is prepended. Forward slashes are kept so the result
+// can be embedded in a JSON string literal without escaping.
+func AbsPath(slashPath string) string {
+	if runtime.GOOS != "windows" {
+		return slashPath
+	}
+	return filepath.VolumeName(os.TempDir()) + slashPath
 }
