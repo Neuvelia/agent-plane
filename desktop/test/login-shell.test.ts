@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
-import type { SpawnOptions } from 'node:child_process'
+import type { ChildProcess, SpawnOptions } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -169,6 +170,38 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     expect(parseOutput(`${m}\0A\0one\n\0UNASKED\0x\n\0${m}\0`, m, ['A'])).toBeNull()
     expect(parseOutput(`${m}\0A\0one\0${m}\0`, m, ['A'])).toBeNull()
     expect(parseOutput('A\0one\n\0', m, ['A'])).toBeNull()
+  })
+
+  it('[F2.14a-AC4] a value whose UTF-8 character is split across two output chunks is read intact', async () => {
+    const value = 'klucz-źdźbło-🔑'
+    const fake: Spawn = (_command, args) => {
+      const child = Object.assign(new EventEmitter(), { pid: 0, stdout: Object.assign(new EventEmitter(), { destroy() {} }) })
+      const marker = args[args.indexOf('agentplane-env') + 1]!
+      const out = Buffer.from(`noise\n${marker}\0ANTHROPIC_API_KEY\0${value}\n\0${marker}\0`, 'utf8')
+      const cut = out.indexOf(Buffer.from('🔑')) + 2
+      setImmediate(() => {
+        child.stdout.emit('data', out.subarray(0, cut))
+        child.stdout.emit('data', out.subarray(cut))
+        child.emit('exit', 0)
+        child.emit('close')
+      })
+      return child as unknown as ChildProcess
+    }
+    const env = { PATH: '/usr/bin:/bin', SHELL: '/bin/zsh' }
+    const { plan, shell } = await start(CLAUDE, env, loginShell(env, { spawn: fake }))
+    expect(shell.lookup('ANTHROPIC_API_KEY')).toEqual({ set: true, reason: null })
+    expect(plan.env.ANTHROPIC_API_KEY).toBe(value)
+  })
+
+  it('[F2.14a-AC5] output over 256 KiB is unreadable and the shell process group is killed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ap-login-flood-'))
+    const sh = fakeShell({ body: `echo $$ > '${dir}/shell'\nwhile :; do printf '%01024d\\n' 0; done` })
+    const env = { PATH: '/usr/bin:/bin', SHELL: sh.file }
+    const shell = loginShell(env, { timeoutMs: 20000 })
+    const { plan } = await start(CLAUDE, env, shell)
+    expect(plan.env.ANTHROPIC_API_KEY).toBeUndefined()
+    expect(shell.lookup('ANTHROPIC_API_KEY')).toEqual({ set: false, reason: 'unreadable' })
+    expect(await gone(Number(readFileSync(join(dir, 'shell'), 'utf8')))).toBe(true)
   })
 
   it('[F2.14a-AC5] a shell that does not finish is killed with its process group and the name reads not set: timed_out', async () => {

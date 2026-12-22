@@ -81,7 +81,8 @@ function runShell(shell, names, env, deps) {
   const marker = `agentplane-${crypto.randomBytes(16).toString('hex')}`
   return new Promise((resolve) => {
     let child
-    let output = ''
+    const chunks = [] // raw bytes: a UTF-8 character may span two chunks
+    let bytes = 0
     let exitCode
     let settled = false
     let timer = null
@@ -99,7 +100,7 @@ function runShell(shell, names, env, deps) {
     const check = () => {
       if (exitCode === undefined) return
       if (exitCode !== 0) return settle(null, 'exit_failed')
-      const values = parseOutput(output, marker, names)
+      const values = parseOutput(Buffer.concat(chunks, bytes).toString('utf8'), marker, names)
       if (values) settle(values, null)
     }
     try {
@@ -110,8 +111,9 @@ function runShell(shell, names, env, deps) {
     timer = setTimeout(() => fail('timed_out'), deps.timeoutMs)
     child.on('error', () => fail('exit_failed'))
     child.stdout.on('data', (chunk) => {
-      output += chunk.toString('utf8')
-      if (output.length > MAX_OUTPUT_BYTES) return fail('unreadable')
+      bytes += chunk.length
+      if (bytes > MAX_OUTPUT_BYTES) return fail('unreadable')
+      chunks.push(chunk)
       check()
     })
     child.on('exit', (code) => {

@@ -3950,13 +3950,13 @@ features:
           - "desktop/test/login-shell.test.ts::F2.14a-AC3"
         issue: 385
       - id: F2.14a-AC4
-        text: "Startup-file output before and after the two random marker tokens (including NUL bytes) is ignored and the value between them is read exactly; a missing end token, an unasked name or a value without its terminating newline makes the read unreadable."
+        text: "Startup-file output before and after the two random marker tokens (including NUL bytes) is ignored and the value between them is read exactly, also when a UTF-8 character of it is split across two output chunks; a missing end token, an unasked name or a value without its terminating newline makes the read unreadable."
         status: met
         evidence:
           - "desktop/test/login-shell.test.ts::F2.14a-AC4"
         issue: 385
       - id: F2.14a-AC5
-        text: "No SHELL or a relative one gives no_shell and an unsupported shell (fish) gives unsupported_shell without starting a process; a non-zero exit or a missing shell binary gives exit_failed; output without markers gives unreadable; a shell that does not finish within the timeout is killed with its whole process group and gives timed_out; in each case the sidecar plan is the one without the key, and on another platform (win32) nothing is read and no reason is given."
+        text: "No SHELL or a relative one gives no_shell and an unsupported shell (fish) gives unsupported_shell without starting a process; a non-zero exit or a missing shell binary gives exit_failed; output without markers gives unreadable; output over 256 KiB gives unreadable and kills the shell's process group; a shell that does not finish within the timeout is killed with its whole process group and gives timed_out; in each case the sidecar plan is the one without the key, and on another platform (win32) nothing is read and no reason is given."
         status: met
         evidence:
           - "desktop/test/login-shell.test.ts::F2.14a-AC5"
