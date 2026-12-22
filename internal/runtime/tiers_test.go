@@ -166,10 +166,11 @@ func TestIdenticalEvidenceEndsTheLastTier(t *testing.T) {
 	}
 }
 
-// Pins the letter of ADR-0066 decision 3: a json_predicate Gate states the
-// difference between two reds only in its reason, which is not compared. Whether
-// it should be is open: F1.6b-Q2 (docs/features/F1.6b-tiered-model-ladder.md).
-func TestDifferentReasonsWithEqualEvidenceEndTheTier(t *testing.T) {
+// roadmap: F1.6b-AC2
+// ADR-0066 decision 3 as amended (F1.6b-Q2 = A): a json_predicate Gate states the
+// difference between two reds only in its reason, so another reason is another
+// failure and only the third red, which repeats the second, ends the tier.
+func TestRepetitionComparesTheReasonWhenEvidenceIsConstant(t *testing.T) {
 	l := newLadder()
 	l.strong.produce = func(_ context.Context, _ agent.AgentExecutionInput, n int) (agent.AgentExecutionOutput, error) {
 		metadata := `{}`
@@ -186,7 +187,7 @@ func TestDifferentReasonsWithEqualEvidenceEndTheTier(t *testing.T) {
 			reasons = append(reasons, check.Reason)
 		}
 	}
-	if want := []string{"predicate field missing", "predicate mismatch"}; !reflect.DeepEqual(reasons, want) {
+	if want := []string{"predicate field missing", "predicate mismatch", "predicate mismatch"}; !reflect.DeepEqual(reasons, want) {
 		t.Fatalf("reasons of the last tier = %v, want %v and no further attempt", reasons, want)
 	}
 }
