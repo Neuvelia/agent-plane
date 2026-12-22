@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"agentplane/internal/domain/events"
 )
@@ -68,6 +69,33 @@ func snapshotTempPath(dir string) (string, error) {
 	return filepath.Join(dir, fmt.Sprintf("%s.%d.%x.tmp", snapshotFile, os.Getpid(), random)), nil
 }
 
+// replaceAttempts bounds how often publishing the snapshot is retried when
+// the target is momentarily busy (Windows only, see transientReplaceError).
+// The snapshot is rebuildable from the log, so running out of attempts leaves
+// the previous snapshot in place and is reported, never fatal. The backoff
+// totals at most ~1.2 s; at a terminal event this runs under the run lock and
+// delays the return of that Append.
+const replaceAttempts = 50
+
+// replaceRetry decides which rename failures are worth another attempt and how
+// to wait before it; a seam so the bounded retry is testable on every OS.
+type replaceRetry struct {
+	transient func(error) bool
+	sleep     func(time.Duration)
+}
+
+// replaceSnapshot renames temp over target, retrying a bounded number of times
+// while the failure is a transient sharing error.
+func replaceSnapshot(fs fsOps, temp, target string, retry replaceRetry) error {
+	for attempt := 1; ; attempt++ {
+		err := fs.Rename(temp, target)
+		if err == nil || !retry.transient(err) || attempt == replaceAttempts {
+			return err
+		}
+		retry.sleep(time.Duration(attempt) * time.Millisecond)
+	}
+}
+
 // writeSnapshotFile writes the snapshot to a uniquely named temporary file in
 // the run directory, syncs it, and renames it into place.
 func writeSnapshotFile(fs fsOps, dir string, summary Summary, logBytes int64) error {
@@ -81,7 +109,8 @@ func writeSnapshotFile(fs fsOps, dir string, summary Summary, logBytes int64) er
 	}
 	err = fs.WriteFileSync(temp, append(data, '\n'))
 	if err == nil {
-		err = fs.Rename(temp, filepath.Join(dir, snapshotFile))
+		retry := replaceRetry{transient: transientReplaceError, sleep: time.Sleep}
+		err = replaceSnapshot(fs, temp, filepath.Join(dir, snapshotFile), retry)
 	}
 	if err == nil {
 		return nil

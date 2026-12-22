@@ -760,19 +760,27 @@ secrets:
 
 ## Execution policy (F3.9a T1, ADR-0029)
 
-**Nothing enforces or evaluates a policy yet.** T1 only parses and validates the
-surface below. Preflight, the permissions report, `policy_evaluated` and
-`--policy-mode` are F3.9a T3-T4; launcher enforcement is T5; violations are T6;
-the Agent isolation requirement is T7. Until T4 lands, a graph may declare
-`policy`, including `mode: enforce`, and it runs exactly as it would without one:
-no write, network, shell or command is prevented, detected or recorded because of
-it. Until then `graph validate`, `run` and the API validate path report one
-non-blocking warning per graph that declares a `policy` with more than
-`human_gate_at` (below) or any non-empty `config.policy`: `W_POLICY_NOT_EVALUATED`, "policy is parsed but not evaluated yet
-(F3.9a T4)", located at `policy` or else at the first such node's `config.policy`
-(owner decision D1 of #330, option A). T4 removes the warning. A `policy` holding
-only `human_gate_at` does not draw it, because validation applies that key in
-full: this interprets D1=A for the F3.9d key (owner decision 2026-12-20).
+**A policy is evaluated but not yet enforced by any mechanism.** Since F3.9a T4
+every run evaluates a declared policy before `run_started`: it decides each
+permission's enforcement state on this machine, admits or denies secret grants,
+prints the permissions report (`agentplane run`) and records one
+`policy_evaluated` per Shell and Agent node run. The runner's mode is
+`run --policy-mode audit|enforce` (a `serve --policy-mode` flag for every run a
+sidecar starts is decided and follows on #376); the effective mode is the stronger of the runner's and
+the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
+this build cannot prevent, contain or delegate fails preflight with
+`policy_unenforceable` (exit 3, no events): today that is every Shell request
+(launcher enforcement is T5, kernel confinement F3.9b) and every Agent request
+(`paths.write` under `isolation: worktree` becomes `contained` with the
+integration refusal of T7). A node holding a secret in
+enforce must declare `network` (`policy_secret_network_undeclared`), and a node
+that fails policy preflight has its grants denied (`secret_policy_denied`);
+nothing is resolved for a denied grant. A `paths.write` pattern whose directory
+leaves the node's root through a symbolic link fails preflight in enforce mode
+(`policy_root_escapes`); in audit mode it is a warning in the report and the
+permission is recorded `unenforceable`. Violations are T6; the integration refusal for isolated
+Agents is T7. A `policy` holding only `human_gate_at` (below) is not an execution
+policy: it draws no report and no event.
 
 A graph may declare an optional top-level `policy` and a Shell or Agent node an
 optional `config.policy`. Both are additive: no `schema_version` bump, and a graph
@@ -876,10 +884,6 @@ other graph error, rather than failing later at run time.
 F0.2 reports a warning for a declared node output that is not consumed by a
 valid, type-compatible edge or exposed as a graph output. Invalid edges do not
 count as consumers. This warning does not block execution.
-
-`W_POLICY_NOT_EVALUATED` (F3.9a T1, interim until T4) reports, once per graph,
-that a declared `policy` or `config.policy` is parsed but not evaluated; see
-"Execution policy".
 
 `W_EDGE_INPUT_UNUSED` (F0.2 and F2.3, #180) reports an edge whose target node
 never reads the input the edge delivers, for example a Shell input with no

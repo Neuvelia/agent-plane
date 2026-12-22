@@ -10,6 +10,9 @@ needs_decision:
   - id: F1.6b-Q2
     feature: F1.6b
     text: "Early escalation compares only the Check Result evidence (ADR-0066 decision 3), so a json_predicate Gate, whose evidence is constant, always ends a tier after its second consecutive red, even with two different reasons and also on the last tier. Options: (a) add the Check Result reason to the fingerprint (recommended; amends ADR-0066; no effect on the Windows command Gate, whose red reason is constant too), or (b) keep evidence only. See docs/features/F1.6b-tiered-model-ladder.md, open question 2."
+  - id: F3.1-Q10
+    feature: F3.1
+    text: "Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the default root %LOCALAPPDATA%\\agentplane\\wt with hashed directory names; the line-endings rule, Windows only (core.autocrlf/core.eol read at preflight, passed with -c); the event schema number when event paths also accept absolute Windows paths (recommended: keep 20, validation only accepts more, as in ADR-0074; alternative: take the next number); the platform-neutral preflight codes (symlinks_unsupported, path_too_long, case_collision which also changes macOS, unrepresentable_path); the W-T1..W-T6 split in the F3.1 spec. Once accepted, ADR-0082 supersedes the Windows lines of F3.1b-AC13, the F3.1b/F3.1c specs and ADR-0041 (they cite a platform message that does not exist)."
   - id: F3.3-Q6
     feature: F3.3
     text: "Interrupted run whose log has a run-scoped cancel_requested and no run_finished: resume finishes it cancelled with the recorded reason (recommended), or refuses with E_RESUME_CANCEL_REQUESTED and leaves it interrupted. See docs/features/F3.3-resume-recovery.md, T0 open question 6."
@@ -874,13 +877,15 @@ features:
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
     out_of_scope:
       - "Zaawansowane semantic merge/rebase może pozostać manualne."
-    decisions: ["ADR-0024"]
+    decisions: ["ADR-0024", "ADR-0082"]
     divergences:
       - text: "Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha."
         adr: ADR-0024
       - text: "Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji."
         adr: ADR-0041
-    tasks: [189]
+      - text: "Tylko Linux i macOS; Windows proponowany w ADR-0082."
+        issue: 324
+    tasks: [189, 324]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap
@@ -905,7 +910,7 @@ features:
       - "Rozproszony event bus nie jest potrzebny lokalnie."
     decisions: ["ADR-0027"]
     divergences:
-      - text: "Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu)."
+      - text: "Testy store uruchomił natywnie na Windows autor PR #394 na lokalnej maszynie 2026-12-22 (według jego raportu; zamiana snapshotu z ponowieniem, zamknięcie uchwytów, wstrzyknięty błąd fsync; #324 grupa 3); TestListFiveThousandRunsMeetsTheBudget raz nie przeszedł z przejściowym błędem współdzielenia i przeszedł przy ponowieniach. Runner Windows na GitHubie nie uruchomił jeszcze tych poprawek (job windows-x64 jest ręczny); run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu)."
         adr: ADR-0027
     tasks: []
   - id: F3.3
@@ -1158,7 +1163,10 @@ features:
       - id: F3.9-AC1
         text: "Node nie może pisać poza allowed paths w trybie enforce."
         status: open
-        evidence: []
+        evidence:
+          - "internal/runtime/policy_preflight_test.go::TestEnforceShellPathsWriteWithoutMechanismFailsPreflight"
+          - "cmd/agentplane/policy_run_test.go::TestRunEnforceShellPathsWriteNeverStartsProcess"
+        note: "Częściowo (F3.9a T4): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu, którego ta kompilacja nie umie zablokować; samo blokowanie zapisu wymaga T5-T7 i F3.9b."
       - id: F3.9-AC2
         text: "UI pokazuje requested permissions przed runem."
         status: open
@@ -1169,8 +1177,9 @@ features:
     divergences:
       - text: "graph permissions reports Shell and Agent paths.write as detected when Git is available on the host, not only when the node's cwd is inside a Git work tree (spec, F3.9a consequences); the per-node check is spec criterion A15 (F3.9a T6)."
         deferred_to: F3.9
-    tasks: [184, 187, 330, 331]
-    note: "F3.9a T3 done (#331): internal/app/permissions (platform probe port, enforcement-state decision table, permissions report type), internal/adapter/hostprobe (facts only, root-only package, archtest rule), agentplane graph permissions PATH [--json] (cmd/agentplane/permissions.go); no enforcement mechanism is built in yet (cmd/agentplane builtMechanisms), so Shell paths.write is detected/unobserved and network unenforceable, and Shell shell/commands are unenforceable and never applied until the T5 launcher check sets Mechanisms.ShellLauncherChecks (owner decision D2=A of #376, 2026-12-21). Tests: internal/app/permissions/permissions_test.go (TestPermissionsReportListsEveryNode, TestFailingProbeIsUnenforceable, TestAgentNetworkIsUnenforceableWithoutPin, TestAuditPermissionsAreNeverApplied, TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks), cmd/agentplane/permissions_test.go (TestGraphPermissionsJSONGolden, TestGraphPermissionsHoldsNoSecretValue). F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); nothing evaluates or enforces a policy until T4; until then validation warns W_POLICY_NOT_EVALUATED once per graph that declares a policy (owner decision D1 of #330, option A; T4 removes it). T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go, TestDeclaredPolicyWarnsOnceThatItIsNotEvaluated, TestGraphWithoutPolicyDrawsNoPolicyWarning, cmd/agentplane/policy_warning_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
+        issue: 399
+    tasks: [184, 187, 330, 331, 376]
+    note: "F3.9a T4 done (#376): one preflight pipeline before run_started (validate, evaluate policy, probe, decide states, admit or deny secret grants, resolve only admitted secrets, build the redaction set, print the report; internal/runtime/policy_preflight.go, permissions.Admit/BuildForRunner, hostprobe.Roots); enforce-mode preflight failures policy_unenforceable, policy_secret_network_undeclared, secret_policy_denied and policy_root_escapes emit no events and exit 3 (in audit an escaping root is only a report warning with paths_write recorded unenforceable, owner decision 2026-12-22 on PR #401), and a run that fails policy preflight reads no secret; one policy_evaluated per Shell/Agent node run after node_started (secrets-only graphs: nodes with a grant, secrets section only); run --policy-mode (serve --policy-mode, owner decision N3 of #376, follows in a second PR on #376 by D1=A; no POST /runs field); run prints the report on stderr before run_started and --json carries it as permissions; W_POLICY_NOT_EVALUATED removed. Shell shell/commands stay unenforceable until T5 (D2=A of #376); Agent paths.write under isolation: worktree is unenforceable until T7 sets Mechanisms.AgentWorktreeIntegrationChecks (owner decision 2026-12-22 on PR #401); paths.write detected stays host-level (#399). Tests: internal/runtime/policy_preflight_test.go (TestPolicyPipelineOrderBeforeRunStarted, TestEnforceSecretWithoutDeclaredNetworkFailsPreflight, TestSecretNotAdmittedByPolicyNeverReachesEnvironment, TestEnforceShellPathsWriteWithoutMechanismFailsPreflight, TestEnforceShellLauncherKeysAreUnenforceableBeforeLauncherChecks, TestAuditRunRecordsNoAppliedPermission, TestPolicyEvaluatedCarriesSecretsSectionOnce, TestSecretsOnlyGraphEmitsAuditPolicyEvaluated, TestRunWithoutPolicyEmitsNoPolicyEvents, TestEnforcePreflightFailureEmitsNoEvents, TestPreflightSecretAmbientBypassEnforce, TestPolicyRootEscapingThroughSymlinkFailsPreflight, TestPolicyRootEscapingInAuditIsOnlyAWarning, TestPolicyEvaluatedRecordsAbsoluteShellRoot, TestIsolatedShellScopeRootIsTheWorktree, TestPolicyEventsHoldNoSecretValue, TestPermissionsReportHoldsNoSecretValue), internal/app/permissions/admission_test.go, internal/app/permissions/permissions_test.go::TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks, internal/adapter/hostprobe/roots_test.go, cmd/agentplane/policy_run_test.go (TestRunWithoutPolicyMatchesMainGoldenStream, TestRunPolicyModeFlagCannotBeLowered, TestRunPrintsPermissionsReportBeforeStart, TestRunEnforceShellPathsWriteNeverStartsProcess, TestRunWithPolicyHoldsNoSecretValue), internal/domain/graph/policy_test.go::TestDeclaredPolicyIsEvaluatedWithoutInterimWarning. F3.9-AC1/AC2 stay open (T5-T7, F3.9b, F3.9c). F3.9a T3 done (#331): internal/app/permissions (platform probe port, enforcement-state decision table, permissions report type), internal/adapter/hostprobe (facts only, root-only package, archtest rule), agentplane graph permissions PATH [--json] (cmd/agentplane/permissions.go); no enforcement mechanism is built in yet (cmd/agentplane builtMechanisms), so Shell paths.write is detected/unobserved and network unenforceable, and Shell shell/commands are unenforceable and never applied until the T5 launcher check sets Mechanisms.ShellLauncherChecks (owner decision D2=A of #376, 2026-12-21). Tests: internal/app/permissions/permissions_test.go (TestPermissionsReportListsEveryNode, TestFailingProbeIsUnenforceable, TestAgentNetworkIsUnenforceableWithoutPin, TestAuditPermissionsAreNeverApplied, TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks), cmd/agentplane/permissions_test.go (TestGraphPermissionsJSONGolden, TestGraphPermissionsHoldsNoSecretValue). F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); the interim warning W_POLICY_NOT_EVALUATED (owner decision D1 of #330, option A) was removed by T4. T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
   - id: F3.10
     name: "Cost/Usage Metadata"
     kind: roadmap
@@ -3166,9 +3175,11 @@ features:
           - "desktop/src/screens.stories.tsx"
     out_of_scope: []
     decisions: ["ADR-0026"]
-    divergences: []
-    tasks: [84]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice."
+    divergences:
+      - text: "Windows: katalog scratch nie ma prywatnych uprawnień wymaganych przez ADR-0026 (katalog 0700, pliki 0600) — os.MkdirTemp ignoruje 0700, a Chmod 0600 zmienia tylko atrybut tylko-do-odczytu; dostęp wynika z ACL dziedziczonych z katalogu TEMP. Przy domyślnym %TEMP% w profilu są to SYSTEM, Administratorzy i użytkownik; przy TMP/TEMP wskazującym katalog współdzielony kopie mogą być czytelne dla innych użytkowników."
+        issue: 324
+    tasks: [84, 324]
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Linuksie i Windows TestDiffOverlongPathIsCountedNotListed (na macOS pomijany: PATH_MAX to 1024 bajty)."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
@@ -3736,7 +3747,7 @@ features:
           - "internal/domain/graph/human_gate_test.go::TestThresholdRefusesAnOutputThatDoesNotWaitForTheHuman"
           - "internal/domain/graph/human_gate_test.go::TestThresholdChecksEachOutputWhenOnlyOnePathWaits"
           - "internal/domain/graph/human_gate_test.go::TestThresholdDoesNotCountAGraphInputBindingAsWaiting"
-          - "internal/domain/graph/human_gate_test.go::TestOnlyThresholdDoesNotWarnPolicyNotEvaluated"
+          - "internal/domain/graph/human_gate_test.go::TestOnlyThresholdIsNotAnExecutionPolicy"
           - "internal/domain/blastradius/static_test.go::TestStaticLevelFollowsTheGraphFacts"
           - "cmd/agentplane/human_gate_at_test.go::TestGraphBelowHumanGateThresholdValidatesAndRunsAsWithout"
           - "cmd/agentplane/human_gate_at_test.go::TestGraphAtHumanGateThresholdWithoutHumanIsRefused"
