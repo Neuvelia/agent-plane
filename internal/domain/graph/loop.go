@@ -21,6 +21,7 @@ func (v *definitionValidator) validateLoops() {
 		if l.Attempts() < loopMinAttempts || l.Attempts() > loopMaxAttempts {
 			fail(fmt.Sprintf("max_attempts must be from %d to %d", loopMinAttempts, loopMaxAttempts))
 		}
+		v.validateLoopTiers(id, n)
 		if _, ok := n.Config["allowed_paths"]; !ok && n.Type == "agent" {
 			fail("loop Agent requires explicit allowed_paths")
 		}

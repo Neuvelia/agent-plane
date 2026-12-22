@@ -45,8 +45,16 @@ type loopBindingDTO struct {
 	To   string `json:"to"`
 }
 
+// loopTierDTO is one tier of an Agent loop's ladder (F1.6b).
+type loopTierDTO struct {
+	Adapter  string         `json:"adapter"`
+	Attempts int            `json:"attempts"`
+	Config   map[string]any `json:"config,omitempty"`
+}
+
 type loopDTO struct {
 	MaxAttempts int              `json:"max_attempts,omitempty"`
+	Tiers       []loopTierDTO    `json:"tiers,omitempty"`
 	Gate        loopGateDTO      `json:"gate"`
 	Bindings    []loopBindingDTO `json:"bindings"`
 }
@@ -115,6 +123,9 @@ func toDefinitionDTO(d *graph.Definition) *definitionDTO {
 		node := nodeDTO{Type: n.Type, Inputs: ports(n.Inputs), Config: safeMap(n.Config), Outputs: ports(n.Outputs), TimeoutSeconds: n.TimeoutSeconds}
 		if n.Loop != nil {
 			l := &loopDTO{MaxAttempts: n.Loop.MaxAttempts, Gate: loopGateDTO{Inputs: ports(n.Loop.Gate.Inputs), Config: safeMap(n.Loop.Gate.Config)}, Bindings: []loopBindingDTO{}}
+			for _, tier := range n.Loop.Tiers {
+				l.Tiers = append(l.Tiers, loopTierDTO{Adapter: tier.Adapter, Attempts: tier.Attempts, Config: safeMap(tier.Config)})
+			}
 			for _, b := range n.Loop.Bindings {
 				l.Bindings = append(l.Bindings, loopBindingDTO{From: b.From, To: b.To})
 			}
