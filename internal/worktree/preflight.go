@@ -64,7 +64,8 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	if err := checkGitVersion(string(version.Stdout)); err != nil {
 		return Source{}, err
 	}
-	if err := checkWorktreeRoot(root, worktreeRoot); err != nil {
+	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot)
+	if err != nil {
 		return Source{}, err
 	}
 	if err := rejectSubmodules(ctx, root); err != nil {
@@ -84,28 +85,43 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	if !shaPattern.MatchString(sha) {
 		return Source{}, fail(CodeWorkspace, "HEAD did not resolve to a full commit id", nil)
 	}
+	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
+		return Source{}, err
+	}
 	return Source{Root: root, BaseSHA: sha}, nil
+}
+
+// rejectLongPaths applies the path limit of the platform, if it has one.
+func rejectLongPaths(ctx context.Context, root, sha, worktreeRoot string) error {
+	if maxPathUnits == 0 {
+		return nil
+	}
+	files, err := gitstate.Run(ctx, root, gitstate.RunOptions{Timeout: preflightTimeout}, "ls-tree", "-r", "-z", "--name-only", sha)
+	if err != nil {
+		return fail(CodeWorkspace, "cannot list the files of the base commit", err)
+	}
+	return checkPathLength(worktreeRoot, string(files.Stdout), maxPathUnits)
 }
 
 // checkWorktreeRoot requires an absolute root that, once symlinks are resolved
 // (even for a root that does not exist yet), lies outside the source. A
 // worktree nested in the source would be observed by F1.8 snapshots and by the
-// source guard as the agent's own changes.
-func checkWorktreeRoot(sourceRoot, worktreeRoot string) error {
+// source guard as the agent's own changes. It returns the resolved root.
+func checkWorktreeRoot(sourceRoot, worktreeRoot string) (string, error) {
 	if !filepath.IsAbs(worktreeRoot) || strings.ContainsAny(worktreeRoot, "\x00\n\r") {
-		return fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
+		return "", fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
 	}
 	resolved, err := resolveLoose(filepath.Clean(worktreeRoot))
 	if err != nil {
-		return fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
+		return "", fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
 	if canonpath.IsNetwork(resolved) {
-		return fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
+		return "", fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
 	}
 	if within(sourceRoot, resolved) {
-		return fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
+		return "", fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
 	}
-	return nil
+	return resolved, nil
 }
 
 // resolveLoose resolves symlinks in the longest existing prefix of path and

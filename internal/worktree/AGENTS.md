@@ -50,7 +50,10 @@ sandbox.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
-  real, non-group/other-accessible directory.
+  real, non-group/other-accessible directory. On Windows the mode is an owner
+  and an access list instead (`root_windows.go`), the directory name is a hash
+  of the same IDs (`names.go`), and Preflight refuses a base tree whose longest
+  path does not fit `MAX_PATH` below the root.
 - Resolve paths with `canonpath.Resolve`, never `filepath.EvalSymlinks`, which
   fails on a Windows junction. Compare only canonical paths, and treat every
   `canonpath.IsLink` entry as a symlink. `Preflight` refuses a network share:
@@ -82,6 +85,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Replaced directories, roots and `.git` files: `replaced_test.go`.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
+- Windows owner, access list and path limit: `root_windows_test.go`, `names_test.go`.
 - Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
 - Runner environment, limits and error classes: `internal/gitstate/run_test.go`.
