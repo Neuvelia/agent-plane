@@ -27,7 +27,7 @@ func Environment(gitPath string) []string {
 	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
 		env = append(env, "HOME="+home)
 	}
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == goosWindows {
 		path = "PATH=" + filepath.Dir(gitPath)
 		env = append(env, "SystemRoot="+os.Getenv("SystemRoot"), "TEMP="+os.Getenv("TEMP"), "TMP="+os.Getenv("TMP"))
 	}
@@ -41,7 +41,7 @@ func Environment(gitPath string) []string {
 // working directory (NUL/git/ignore, NUL/pre-commit), which a workspace could
 // populate. gitPath is absolute (gitlocate guarantees it).
 func noGitDir(gitPath string) string {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == goosWindows {
 		return gitPath
 	}
 	return os.DevNull
