@@ -1927,6 +1927,18 @@ features:
         text: "Ręczny test z prawdziwym CLI: token z claude setup-token, ANTHROPIC_API_KEY nieustawiony, graf z docs/validation/F2.14-desktop-agents.md z environment_refs [CLAUDE_CODE_OAUTH_TOKEN] kończy się sukcesem, a token nie występuje w store ani w workspace."
         status: open
         note: "Nie wykonany: wymaga konta Claude i prawdziwego CLI na komputerze właściciela (#382). Odczyt statyczny pakietu 2.1.355 (addendum w docs/validation/F1.2b-claude-code-spike.md) nie zastępuje uruchomienia."
+      - id: F1.2b-AC16
+        text: "Do czasu, gdy spike potwierdzi --setting-sources \"\" (ADR-0081 D6, decyzja właściciela 2026-12-22), węzeł w trybie tokenu konta kończy się claude_environment przed startem procesu, przy każdej próbie, gdy katalog roboczy CLI (workspace albo połączony worktree) zawiera .claude/settings.json lub .claude/settings.local.json (dowolny typ wpisu albo .claude jako symlink), z nazwą wpisu względem workspace i bez jego treści, albo gdy CLAUDE_CODE_OAUTH_TOKEN jest ustawiony, ale pusty; tryb klucza API z takim plikiem działa bez zmian."
+        status: met
+        evidence:
+          - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenModeRefusesProjectSettings"
+          - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenGuardChecksTheLinkedWorktree"
+          - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenGuardRefusesSettingsWrittenByAnEarlierAttempt"
+          - "internal/agent/claudecode/settingsguard_test.go::TestEmptyAccountTokenIsRefused"
+          - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenModeRunsInACleanWorkspace"
+          - "internal/agent/claudecode/settingsguard_test.go::TestAPIKeyModeIgnoresTheAccountTokenGuard"
+          - "cmd/agentplane/claude_token_test.go::TestCLIAccountTokenGuardFailsTheNodeWithAStructuredCode"
+        note: "Wobec fałszywego CLI. Zabezpieczenie fail-closed; zdjęcie wymaga wyniku spike'u (docs/validation/F1.2b-claude-code-spike.md) i zmiany ADR-0081 D6."
     out_of_scope:
       - "Uruchamianie agentów z desktopu (F2.14)."
       - "Usage/cost jako dane (F3.10); v1 zwraca Usage nil."

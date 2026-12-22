@@ -5,7 +5,8 @@
 flag choice of D2, and D5 below. Three implementation choices go beyond the ticked options and are proposed with
 the pull request that closes #382; the owner accepts them by merging it: the both-names refusal (D3), the adapter
 constant `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` (D2) and `Detect` requiring `--setting-sources` (D4); merging also
-accepts the managed-settings gap documented under Consequences.
+accepts the managed-settings gap documented under Consequences. On 2026-12-22 the owner also chose, in the
+pull-request review (option A), the fail-closed guard of D6 for account-token mode until the spike result is in.
 **Date:** 2026-12-22
 **Amends:** [ADR-0051](0051-claude-code-process-permissions-and-evidence.md) D3 (configuration isolation), D6
 (authentication) and Alternative D (OAuth subscription authentication);
@@ -13,7 +14,7 @@ accepts the managed-settings gap documented under Consequences.
 provider table)
 **Related:** [ADR-0058](0058-agent-environment-refs-must-be-redacted.md) (every set `environment_refs` name must
 be redacted), ADR-0051 D5 (private `HOME`/`CLAUDE_CONFIG_DIR`, unchanged)
-**Feature:** F1.2b (criteria F1.2b-AC12 .. AC15)
+**Feature:** F1.2b (criteria F1.2b-AC12 .. AC16)
 
 ## Context
 
@@ -93,6 +94,29 @@ A static reading is not a spike: no run with a token was made, and the spike and
    remedies). As for the API key, the desktop keeps the name in the sidecar environment while the `claude` adapter is
    configured and passes it as `--redact-env` when it is set, and strips it from the sidecar environment otherwise.
    No new UI.
+6. **Fail-closed guard until the spike (owner decision 2026-12-22, option A).** D2's empty-value semantics are
+   ASSUMED, and if the CLI read `--setting-sources ""` as "all sources" the workspace's settings files and their
+   hooks (arbitrary commands, outside ADR-0051's no-Bash rule) would load. Until the spike settles it, the adapter
+   refuses account-token mode, before the CLI starts and on every attempt (every attempt is a new `Execute`, so
+   a file the agent wrote in attempt 1 refuses attempt 2), when:
+   - the directory the CLI runs in (the canonical workspace, or the linked worktree with `isolation: worktree`)
+     has `.claude/settings.json` or `.claude/settings.local.json`. Entries are inspected with `lstat`: a symlink,
+     a directory or any other entry under those names refuses, and so does a `.claude` that is itself a symlink
+     or cannot be inspected. A regular file named `.claude` holds no settings and does not refuse. The failure is
+     `claude_environment`; its message names the entry relative to the workspace, never its content, and says
+     that the guard is lifted once the spike verifies `--setting-sources ""` or that `ANTHROPIC_API_KEY` can be
+     used instead;
+   - `CLAUDE_CODE_OAUTH_TOKEN` is set but empty or whitespace only, which the CLI could treat as no token and fall
+     back to another credential source such as the keychain. The message names the variable only.
+
+   The guard closes the fail-open case of D2 for the workspace-controlled settings files. It does not cover the
+   managed (policy) settings or the keychain, which stay spike items (table below), nor a file another process
+   writes between the check and the CLI's start (Agent nodes in a shared workspace are scheduled one at a time,
+   ADR-0015; a parallel Shell node is not). **Exit condition:** the spike item "does `--setting-sources ""` load
+   project settings or hooks" in `docs/validation/F1.2b-claude-code-spike.md` passes (no marker file); lifting
+   the guard is then a change to this ADR's D6 recorded with that spike result. API-key mode has no guard: `--bare`
+   skips settings-file hooks, and an empty `ANTHROPIC_API_KEY` cannot fall back to OAuth or the keychain under
+   `--bare` (it is delivered as today).
 
 ## Alternatives considered
 
@@ -166,20 +190,21 @@ Cons:
 | Source `--bare` skips (ADR-0051 D3) | Account-token mode | Status |
 | --- | --- | --- |
 | User settings, hooks, plugins (`~/.claude`) | private `HOME`/`CLAUDE_CONFIG_DIR` (D5) and `--setting-sources ""` | private HOME: as in API-key mode |
-| Workspace `.claude/settings.json`, `.claude/settings.local.json` and their hooks, permission rules, `env`, `apiKeyHelper`, enabled plugins | `--setting-sources ""` | ASSUMED (empty value, D2) |
+| Workspace `.claude/settings.json`, `.claude/settings.local.json` and their hooks, permission rules, `env`, `apiKeyHelper`, enabled plugins | `--setting-sources ""`, and the D6 guard refuses the run while either entry exists | guarded (D6); `--setting-sources ""` ASSUMED (D2) |
 | Workspace `.mcp.json`, MCP servers from any settings file or plugin | `--strict-mcp-config` (every mode) | ASSUMED as in ADR-0051 |
 | `CLAUDE.md`, `CLAUDE.local.md` in the workspace and its parents | `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` | ASSUMED (name from strings) |
 | Workspace skills, slash commands | `--disable-slash-commands` (help: "Disable all skills and commands", every mode) | ASSUMED as in ADR-0051 |
 | Workspace subagents (`.claude/agents`) | no agent tool in `--tools` (every mode) | as in ADR-0051 |
 | Auto-memory, plugin sync, LSP, attribution | private, removed `CLAUDE_CONFIG_DIR`; no plugin is enabled without a settings source; `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` | not switched off, contained |
-| macOS login keychain | not blocked: the private `HOME` does not hide it | spike item |
+| macOS login keychain | not blocked: the private `HOME` does not hide it; an empty token is refused (D6) | spike item |
 | **Managed (policy) settings** of the machine (`/Library/Application Support/ClaudeCode/`, `/etc/claude-code/`) and the hooks, permission rules, `env` and plugins they set | **not blocked**: `--setting-sources` cannot exclude policy settings, and `--bare`'s skip of settings-file hooks is lost | gap, documented |
 
 The managed-settings gap is documented, not closed, and like D3 and D4 it is accepted by merging: those files are installed by the machine's administrator, not by
 the workspace or the graph, so they are not the untrusted input ADR-0051 D3 guards against, and no CLI flag short of
 `--bare` excludes them. A machine with a managed MCP configuration already fails `--strict-mcp-config` in every mode (binary
 message "You cannot use --strict-mcp-config when an enterprise MCP config is present").
-Every workspace-controlled source in the table is covered, by a flag whose semantics the spike must confirm.
+Every workspace-controlled source in the table is covered, by a flag whose semantics the spike must confirm; the
+settings files, the one source whose failure would run commands, are also refused outright by the D6 guard.
 
 ## Compatibility and migration
 
@@ -193,7 +218,9 @@ names `CLAUDE_CODE_DISABLE_CLAUDE_MDS` in `environment_refs` is now refused as n
 - Deterministic (fake CLI): `internal/agent/claudecode/auth_test.go` (token mode argv and environment, the token
   only in the environment, API-key argv unchanged, both names refused before the child starts, detection requires
   both modes' flags); `cmd/agentplane/claude_token_test.go` (an echoed token is masked in events, the result and
-  the store); `cmd/agentplane/adapterscmd_test.go` and `knownproviderenv_test.go` (catalogue).
+  the store); `internal/agent/claudecode/settingsguard_test.go` and
+  `cmd/agentplane/claude_token_test.go::TestCLIAccountTokenGuardFailsTheNodeWithAStructuredCode` (the D6 guard,
+  F1.2b-AC16); `cmd/agentplane/adapterscmd_test.go` and `knownproviderenv_test.go` (catalogue).
 - Real CLI (F1.2b-AC15, NOT RUN): the owner's manual check on macOS with a token from `claude setup-token`,
   `ANTHROPIC_API_KEY` unset, and the `docs/validation/F2.14-desktop-agents.md` graph naming
   `CLAUDE_CODE_OAUTH_TOKEN`. The ADR-0051 spike adds whether `--setting-sources ""` with `--strict-mcp-config`

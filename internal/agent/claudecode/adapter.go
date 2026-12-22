@@ -173,6 +173,9 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
+	if err := accountTokenGuard(mode, workspace); err != nil {
+		return inv, err
+	}
 	observed, err := a.evidence().Begin(ctx, workspace)
 	if err != nil {
 		return inv, err

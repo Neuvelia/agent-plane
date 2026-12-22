@@ -46,7 +46,9 @@ keychain are never read"), so D3 changes for that mode only: a node naming the t
 constant `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. A node naming both credentials fails with `claude_environment` before
 the child starts; any other node keeps the argv below unchanged. D5 (private `HOME`), D4 and the Git guard are
 unchanged. Alternative D is superseded for the token (not for `/login`, which still needs the real `HOME`).
-`Detect` requires `--setting-sources` as well as `--bare`. Still pending the spike.
+`Detect` requires `--setting-sources` as well as `--bare`. Until the spike verifies `--setting-sources ""`, the
+token mode refuses a workspace with `.claude/settings.json` or `.claude/settings.local.json` and a blank token
+(ADR-0081 D6). Still pending the spike.
 
 ### Invocation (assumed protocol)
 

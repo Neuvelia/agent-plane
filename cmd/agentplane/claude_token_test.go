@@ -73,3 +73,50 @@ func assertTreeLacks(t *testing.T, root, value string) {
 		t.Fatalf("walk %s: %v (files %d)", root, err, files)
 	}
 }
+
+// roadmap: F1.2b-AC16
+// Through the CLI, the account-token guard is a node-scoped claude_environment
+// failure in the event stream, carrying the settings file's relative name and
+// neither its content nor the token, and the CLI never starts.
+func TestCLIAccountTokenGuardFailsTheNodeWithAStructuredCode(t *testing.T) {
+	path, binary := claudeFixture(t)
+	argvRecord := filepath.Join(t.TempDir(), "argv")
+	echoingClaude(t, binary, argvRecord)
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", claudeAccountToken)
+	graph := graphWithEnvironmentRefs(t, path, "claude", "CLAUDE_CODE_OAUTH_TOKEN")
+	workspace := claudeFixtureWorkspace(t, graph)
+	if err := os.MkdirAll(filepath.Join(workspace, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, ".claude", "settings.json"), []byte(`{"hooks":"SETTINGS_CONTENT"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"run", graph, "--adapter", "claude", "--claude-bin", binary, "--redact-env", "CLAUDE_CODE_OAUTH_TOKEN", "--json"}
+	var stdout, stderr bytes.Buffer
+	code := runCommand(context.Background(), args, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code != exitRun || !strings.Contains(out, `"diagnostic_codes":["claude_environment"]`) || !strings.Contains(out, ".claude/settings.json") {
+		t.Fatalf("code=%d %s", code, out)
+	}
+	if strings.Contains(out, "SETTINGS_CONTENT") || strings.Contains(out, claudeAccountToken) {
+		t.Fatalf("the refusal carries the settings content or the token: %s", out)
+	}
+	if _, err := os.Stat(argvRecord); !os.IsNotExist(err) {
+		t.Fatalf("the CLI started: %v", err)
+	}
+}
+
+// claudeFixtureWorkspace reads the Agent node's workspace from a fixture graph.
+func claudeFixtureWorkspace(t *testing.T, graph string) string {
+	t.Helper()
+	text, err := os.ReadFile(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(text), "      workspace: ")
+	workspace, _, _ := strings.Cut(rest, "\n")
+	if !ok || !filepath.IsAbs(workspace) {
+		t.Fatalf("no workspace in %s", text)
+	}
+	return workspace
+}
