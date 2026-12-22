@@ -129,7 +129,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 // ignore the key, so it is passed on Windows only.
 func fixedConfig(gitPath string) []string {
 	config := []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath)}
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == windowsOS {
 		config = append(config, "-c", "core.longpaths=true")
 	}
 	return config
