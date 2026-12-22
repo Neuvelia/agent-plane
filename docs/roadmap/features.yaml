@@ -702,7 +702,8 @@ features:
       - "Semantyczne porównanie LLM-em P2."
     decisions: ["ADR-0026"]
     divergences: []
-    tasks: []
+    tasks: [232]
+    note: "#232: w panelu o szerokości 400 px identyfikatory łamią się po `_`, `.` i `/` (<wbr>, tekst bez zmian), selektory From/To zajmują cały wiersz, a lista zdarzeń (F2.5a FR15) ma stałą kolumnę czasu i wspólną kolumnę szczegółów; tylko prezentacja."
   - id: F2.9
     name: "Local Run History + SQLite"
     kind: roadmap
