@@ -64,7 +64,7 @@ func TestCursorAdapterRegistersNextToTheOthers(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, installedAdapters())
-	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/agent"}
+	args := []string{"--adapter", "codex", "--codex-bin", testenv.AbsPath("/opt/codex"), "--adapter", "claude", "--claude-bin", testenv.AbsPath("/opt/claude"), "--adapter", "cursor-agent", "--cursor-agent-bin", testenv.AbsPath("/opt/agent")}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
 	}
@@ -146,6 +146,7 @@ func TestServeCapabilityCursorBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 func TestCursorAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads it on Windows
 	if got := newCursorAdapter("/opt/cursor-agent", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}

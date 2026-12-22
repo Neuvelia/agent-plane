@@ -63,6 +63,9 @@ func lexicallyBelow(root, dir string) (string, bool) {
 // isolated candidate.
 func checkIsolatedGateDirs(d *graph.Definition, ids []string, root string) error {
 	for _, id := range ids {
+		if d.Nodes[id].Type == nodeTypeShell {
+			continue // placeShells applies the stricter Shell rule
+		}
 		for _, key := range isolatedGateKeys() {
 			dir, ok := d.Nodes[id].Loop.Gate.Config[key].(string)
 			if !ok {

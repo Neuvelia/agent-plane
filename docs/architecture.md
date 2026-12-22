@@ -258,9 +258,9 @@ work. Git still supplies graph and repository version context.
 The progression is:
 
 1. current workspace during the earliest prototype (still the default, and what
-   Shell nodes use);
+   standalone Shell nodes use);
 2. Git worktree per unit/node: implemented by F3.1 as opt-in
-   `isolation: worktree` on loop Agent units (see "Workspace isolation facts");
+   `isolation: worktree` on loop Agent units, and by F3.1c on loop Shell units (see "Workspace isolation facts");
 3. process-level restrictions (F3.9, not started);
 4. optional container isolation;
 5. ephemeral VM/sandbox for managed execution.
@@ -291,7 +291,7 @@ The local engine must remain useful without them.
 
 ## Static-unit acceptance (F1.7)
 
-Explicit optional `units` enrolls static loop Agent nodes. The coordinator owns
+Explicit optional `units` enrolls static loop Agent and loop Shell nodes. The coordinator owns
 registration, current attempts, ReturnEnvelope v1 derivation and accept-once
 runtime port values/provenance. CheckResult → ReturnEnvelope → attempt_finished
 are retained schema7 facts; operational errors invent no verdict. Existing
@@ -386,6 +386,16 @@ instead of failing on an unknown field.
   (`internal/domain/blastradius`, called from `internal/runtime/human.go`).
   `run.ApprovalRequest` and `GET /approvals` carry it. Readers reject it below
   20; a request without it was not computed.
+- **Resume facts (F3.3 T2, schema 21, ADR-0070).** `run_resumed` (runtime
+  version and the kept / pending / uncertain / retried / waiting node IDs;
+  the classes kept, pending, uncertain and waiting are disjoint and retried
+  is a subset of uncertain),
+  and the optional `node_finished.value_ref` (output port to the SHA-256 of its
+  private value file, never a value). Readers reject them below 21. Nothing
+  emits them yet: the resume entry point is a later F3.3 task. An uncertain node
+  without `--retry` adds no fact: resume refuses with
+  `E_RESUME_UNCERTAIN_NODES` before any append and the run stays `interrupted`
+  (ADR-0070, amendment 2026-12-22).
 
 ## Selected values (schema 16)
 
@@ -400,7 +410,7 @@ value keeps its own event. A reader below schema 16 rejects such a log.
 
 ## Workspace isolation facts (F3.1)
 
-Event schema 11 adds five typed, bounded facts for isolated Agent units:
+Event schema 11 adds five typed, bounded facts for isolated Agent and Shell units:
 `workspace_prepared`, `workspace_integrated`, `workspace_conflict`,
 `workspace_released` and the run-level `source_workspace_changed`. They are
 retained outside progress limits, deeply copied and fsynced by the run store.
@@ -431,8 +441,8 @@ patch text comes from the pure `internal/domain/diff` package. Capture
 unchanged, and a schema 11 stream containing `attempt_diff` is invalid.
 
 Known limits of F3.1: downstream isolated nodes do not see upstream file changes
-(every unit starts from the run's base commit and data flows through ports), Shell,
-standalone Gate and Human nodes are not isolated, Agent task text must not ask the
+(every unit starts from the run's base commit and data flows through ports), standalone Shell,
+Gate and Human nodes are not isolated, Agent task text must not ask the
 agent to stage or commit (Codex's sandbox cannot write the worktree index),
 untracked and ignored source files are absent from worktrees, there is no
 `workspaces prune` (crash leftovers are `agentplane-` prefixed, cleanup is

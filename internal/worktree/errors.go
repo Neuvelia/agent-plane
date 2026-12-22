@@ -25,6 +25,8 @@ const (
 	CodeIntegrate    Code = "integrate"
 	CodeRemove       Code = "worktree_remove"
 	CodeInvalidInput Code = "invalid_input"
+	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
+	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system
 )
 
 // Error is the error type of this package.

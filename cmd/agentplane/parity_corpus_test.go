@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"agentplane/internal/testenv"
 )
 
 // F2.4: the CLI and the document API run one validation path. Every diagnostic
@@ -56,7 +58,7 @@ var corpus = map[string]string{
 	"E_UNIT_INVALID":                  corpusHead + "inputs: {}\nunits: [a]\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
 	"E_HUMAN_INVALID":                 corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\nedges: []\noutputs: {}\n",
 	"E_HUMAN_REJECT_UNROUTED":         corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {on_reject: continue}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
-	"E_GATE_KIND_LOOP_ONLY":           corpusHead + "inputs: {}\nnodes:\n  t:\n    type: gate\n    config: {check_id: tests, kind: test_command, command: /usr/bin/true, cwd: /tmp, side_effects: none, input: c}\n    inputs: {c: {type: string, required: true}}\nedges: []\noutputs: {}\n",
+	"E_GATE_KIND_LOOP_ONLY":           corpusHead + "inputs: {}\nnodes:\n  t:\n    type: gate\n    config: {check_id: tests, kind: test_command, command: /usr/bin/true, cwd: " + filepath.Clean(testenv.AbsPath("/tmp")) + ", side_effects: none, input: c}\n    inputs: {c: {type: string, required: true}}\nedges: []\noutputs: {}\n",
 	"E_LOOP_INVALID":                  corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true}\n    loop:\n      max_attempts: 2\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\nedges: []\noutputs: {}\n",
 	"E_NODE_CONFIG_INVALID":           corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: \"\"}\nedges: []\noutputs: {}\n",
 	"E_TIMEOUT_INVALID":               corpusHead + "inputs: {}\nlimits: {run_timeout_seconds: 0}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
@@ -73,7 +75,6 @@ var corpus = map[string]string{
 	"E_POLICY_NODE_TYPE":          corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {policy: {network: off}}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
 	"E_POLICY_WIDENS_DEFAULT":     corpusHead + "policy: {defaults: {network: off}}\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, policy: {network: on}}\nedges: []\noutputs: {}\n",
 	"E_POLICY_HUMAN_GATE_MISSING": corpusHead + "policy: {human_gate_at: L2}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
-	"W_POLICY_NOT_EVALUATED":      corpusHead + "policy: {mode: enforce, defaults: {network: off}}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
 
 	"E_SECRET_NAME_INVALID":          secretsCorpus("  Bad-Name: {secret_ref: env/X}\n", nodeShell("a", "")),
 	"E_SECRET_ENTRY_INVALID":         secretsCorpus("  tok: {secret_ref: env/X, value: nope}\n", nodeShell("a", "")),
@@ -87,12 +88,12 @@ var corpus = map[string]string{
 	"E_SECRET_ENV_DUPLICATE":         secretsCorpus("  tok: {secret_ref: env/X}\n", secretNode("a", "{T: tok, t: tok}")),
 	"E_SECRET_ENV_COLLISION":         secretsCorpus("  tok: {secret_ref: env/X}\n", secretNode("a", "{T: tok}, env: {t: v}")),
 	"E_SECRET_ENV_NODE_TYPE":         secretsCorpus("  tok: {secret_ref: env/X}\n", "  g:\n    type: gate\n    config: {secret_env: {T: tok}}\n"),
-	"E_SECRET_ENV_AGENT_UNSUPPORTED": secretsCorpus("  tok: {secret_ref: env/X}\n", "  g:\n    type: agent\n    config: {adapter: codex, workspace: /w, task: t, secret_env: {T: tok}}\n"),
+	"E_SECRET_ENV_AGENT_UNSUPPORTED": secretsCorpus("  tok: {secret_ref: env/X}\n", "  g:\n    type: agent\n    config: {adapter: codex, workspace: "+testenv.AbsPath("/w")+", task: t, secret_env: {T: tok}}\n"),
 	"E_SECRET_AMBIENT_BYPASS":        secretsCorpus("  tok: {secret_ref: env/X}\n", nodeShell("a", "")+"  b:\n    type: shell\n    config: {command: /usr/bin/true, env_allowlist: [X]}\n"),
 	"E_SECRET_FLOWS_TO_AGENT": corpusHead + "secrets:\n  tok: {secret_ref: env/X}\ninputs: {}\nnodes:\n" +
 		"  a:\n    type: shell\n    config: {command: /usr/bin/true, secret_env: {T: tok}}\n    outputs:\n      o: {type: string}\n" +
 		"  m:\n    type: shell\n    config: {command: /usr/bin/true}\n    inputs:\n      i: {type: string}\n    outputs:\n      o: {type: string}\n" +
-		"  b:\n    type: agent\n    config: {adapter: codex, workspace: /w, task: t}\n    inputs:\n      i: {type: string}\n" +
+		"  b:\n    type: agent\n    config: {adapter: codex, workspace: " + testenv.AbsPath("/w") + ", task: t}\n    inputs:\n      i: {type: string}\n" +
 		"edges:\n  - {from: a.outputs.o, to: m.inputs.i}\n  - {from: m.outputs.o, to: b.inputs.i}\noutputs: {}\n",
 }
 

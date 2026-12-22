@@ -14,9 +14,8 @@ pipeline cannot be built in one run. ADR-0024 defers the fix to F3.1b (`base = r
 upstream units`); ADR-0041 alternative C names the same need.
 
 This decision changes workspace isolation, event semantics and what the runtime writes into the user's
-repository (refs and worktree metadata only): `AGENTS.md` ADR triggers. F3.1c (#189) is stopped because
-Shell loop producers cannot be enrolled in `units` (ADR-0015 / F1.7 `validateUnits` accepts Agent only);
-this ADR does not depend on it and changes no unit enrollment.
+repository (refs and worktree metadata only): `AGENTS.md` ADR triggers. F3.1c (#189, ADR-0041) enrolls
+and isolates Shell loop producers; this ADR does not depend on it and changes no unit enrollment.
 
 **This ADR amends ADR-0024 decisions 3, 4 and 5 for nodes with `workspace_view: integrated` only.**
 ADR-0024 is unchanged for every other node. Decision 3 changes because the unit commit's parent and

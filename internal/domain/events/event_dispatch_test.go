@@ -29,7 +29,7 @@ var expectedPayloads = map[Type]Payload{
 	CommandStarted: CommandPayload{}, CommandFinished: CommandPayload{}, FileChanged: FileChangedPayload{},
 	Status: StatusPayload{}, ProgressOmitted: ProgressOmittedPayload{},
 	ReturnEnvelope: ReturnEnvelopePayload{}, DeclaredScopeConflicts: DeclaredScopeConflictsPayload{},
-	ValueRecorded:     ValueRecordedPayload{},
+	ValueRecorded: ValueRecordedPayload{}, RunResumed: RunResumedPayload{},
 	WorkspacePrepared: WorkspacePreparedPayload{}, WorkspaceIntegrated: WorkspaceIntegratedPayload{},
 	WorkspaceConflict: WorkspaceConflictPayload{}, WorkspaceReleased: WorkspaceReleasedPayload{},
 	SourceWorkspaceChanged: SourceWorkspaceChangedPayload{},

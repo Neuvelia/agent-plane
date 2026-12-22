@@ -328,6 +328,16 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(ICON_FILES.png)
   createWindow()
 })
+// REL1 requirement 8 (#389): on Linux and Windows Chromium's spellchecker downloads
+// Hunspell dictionaries from redirector.gvt1.com for its languages. Every session
+// there gets no spellchecker and no languages (disabling alone still downloads);
+// macOS keeps the system spellchecker, which downloads nothing.
+if (process.platform !== 'darwin') {
+  app.on('session-created', (created) => {
+    created.setSpellCheckerEnabled(false)
+    created.setSpellCheckerLanguages([])
+  })
+}
 app.on('window-all-closed', () => app.quit())
 app.on('before-quit', () => {
   for (const s of streams.values()) s.controller.abort()

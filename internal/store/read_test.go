@@ -99,7 +99,9 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 // artifact_recorded event, the one fact schema 18 adds; v19 drops
 // node_evidence and records run_started.max_concurrency, the one fact schema
 // 19 adds (ADR-0064, #209); v20 records a Human node whose approval_requested
-// carries blast_radius, the one fact schema 20 adds (ADR-0078, F3.9d T3).
+// carries blast_radius, the one fact schema 20 adds (ADR-0078, F3.9d T3); v21
+// records a run resumed after an interruption: node_finished.value_ref and a
+// run_resumed event, the facts schema 21 adds (ADR-0070, F3.3 T2).
 // Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.
 //

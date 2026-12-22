@@ -41,8 +41,9 @@ func preflightSecrets(ctx context.Context, definition *graph.Definition, executo
 	if faults := checkSecretStatics(definition, plan, executor, options.SecretResolver); len(faults) > 0 {
 		return secretResolution{}, secretFailure(definition.ID, faults)
 	}
-	// F3.9 narrows plan to the grants its policy admits at this point, before
-	// anything is read.
+	// The policy stage (preflightPolicy) ran before this one: a grant the
+	// policy does not admit already failed preflight, so every grant left in
+	// plan is admitted and nothing is read for a denied one.
 	values, faults, err := resolveSecrets(ctx, options.SecretResolver, plan, secretValueCheck(executor, options))
 	if err != nil {
 		return secretResolution{}, err

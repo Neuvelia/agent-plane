@@ -15,6 +15,7 @@ sandbox.
 | Source/root validation, base commit, Git version, dirty-tracked, submodule and filter-driver rejection | `preflight.go` |
 | Root directory, `Create`, `Snapshot`, `Remove`, handle ownership | `worktree.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
+| Source repository and base-commit directory of a Shell `cwd` (F3.1c) | `directory.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
@@ -34,6 +35,10 @@ sandbox.
   Git older than 2.38, and a worktree root that resolves inside the source.
   Untracked and ignored files are not carried into a worktree; that is a
   documented limitation, not an error.
+- `Directory` accepts only a directory that is a tree of the base commit after
+  symlinks are resolved in the source. Do not relax it to a lexical check: a
+  tracked symlink with an absolute target would lead a worktree back to the
+  source checkout.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
@@ -63,6 +68,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Root permissions, create, hooks, hostile IDs, snapshot, removal and the
   `gitstate` linked-worktree check: `manager_test.go`.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
+- Shell `cwd` mapping, symlink and traversal refusals: `directory_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
 - Runner environment, limits and error classes: `internal/gitstate/run_test.go`.
 

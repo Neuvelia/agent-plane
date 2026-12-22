@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
@@ -43,6 +44,9 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if len(args) >= 2 && args[0] == "graph" && args[1] == "validate" {
 		return validateCommand(args[2:], stdout, stderr)
 	}
+	if len(args) >= 2 && args[0] == "graph" && args[1] == "permissions" {
+		return permissionsCommand(ctx, args[2:], stdout, stderr)
+	}
 	if code, ok := firstWordCommand(ctx, args, stdout, stderr); ok {
 		return code
 	}
@@ -58,7 +62,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if wantsJSON(args) {
 		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
+	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitUsage
@@ -160,6 +164,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)")
+	policyModeText := policyModeFlag(fs)
 	var isolation isolationFlags
 	isolation.register(fs)
 	fs.Var(&approveNodes, "approve", "approve a human node by ID; repeatable")
@@ -180,6 +185,10 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if *keepShellLogs && *storeDir == "" {
 		return usageError("run", errKeepShellLogsWithoutStore, *jsonMode, stdout, stderr)
+	}
+	policyMode, err := parsePolicyMode(*policyModeText)
+	if err != nil {
+		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
 	term, err := parseRunTermination(*grace, runTimeout, escalation(ctx))
 	if err != nil {
@@ -237,6 +246,13 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: *concurrency, LogRedactions: redactions, Decisions: decisions, RecordValues: *recordValues, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(path), TimeLimits: term.limits()}
 	configureSecretScan(&opts)
 	opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
+	// The report is the last preflight step: text goes to stderr before any
+	// event is shown; --json carries it in the run document instead.
+	var shownReport *permissions.Report
+	opts.Policy = runPolicy(policyMode, reportTo(stderr))
+	if *jsonMode {
+		opts.Policy.Report = func(report permissions.Report) error { shownReport = &report; return nil }
+	}
 	if err := isolation.configure(def, &opts); err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
@@ -321,6 +337,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if *jsonMode {
 		doc := documentForRun(result, allDiagnostics)
+		doc.Permissions = shownReport
 		if persistFailure != nil {
 			doc.Error = &cliError{Kind: "internal", Message: persistFailure.Error()}
 		}

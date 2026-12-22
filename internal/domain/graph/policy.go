@@ -12,9 +12,9 @@ import (
 // the typed request and the pure functions over it; reading the authored
 // mapping is in policy_read.go and validation in policy_validation.go.
 //
-// Nothing evaluates or enforces a policy yet: preflight, policy_evaluated and
-// launcher enforcement are T4-T7. The types here are the contract those tasks
-// consume.
+// The run preflight evaluates a policy (F3.9a T4: internal/app/permissions
+// and internal/runtime); launcher enforcement, violations and the Agent
+// integration refusal are T5-T7. The types here are the contract they consume.
 
 // PolicyConfig holds the authored top-level policy block as decoded: an open
 // mapping like NodeConfig, interpreted only by ReadGraphPolicy and Validate so
