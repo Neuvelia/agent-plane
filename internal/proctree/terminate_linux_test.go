@@ -24,6 +24,7 @@ func fakeGroupTree(root string, onSignal func(syscall.Signal)) (*Tree, *[]syscal
 	tree.cmd = &exec.Cmd{}
 	tree.onlyZombies = func(pgid int) bool { return onlyZombiesIn(root, pgid) }
 	tree.noneListed = func(pgid int) bool { return noneListedIn(root, pgid) }
+	tree.readProcess = func(pid int) (Process, error) { return readProcess(root, pid) }
 	sent := recordSignals(tree, func(_ int, sig syscall.Signal) error {
 		if sig != 0 && onSignal != nil {
 			onSignal(sig)
@@ -209,6 +210,62 @@ func TestAFailedSIGKILLIsNoProof(t *testing.T) {
 	}
 }
 
+// roadmap: F3.4-AC1
+func TestLeaderEndedNeedsProof(t *testing.T) {
+	zombie := strings.Replace(fakeStat("sh", 10, "5"), ") S ", ") Z ", 1)
+	live := fakeStat("sh", 10, "6")
+	elsewhere := fakeStat("sh", 12, "5")
+	tests := []struct {
+		name  string
+		self  int
+		mount string
+		stats map[string]string
+		task  string // stat of a second thread of the leader; empty: there is none
+		want  bool
+	}{
+		{name: "leader is a zombie", stats: map[string]string{"10": zombie}, want: true},
+		{name: "leader is a zombie, forks cannot be ruled out", mount: emulatedLoadavg,
+			stats: map[string]string{"10": zombie}, want: true},
+		{name: "leader runs", stats: map[string]string{"10": live}},
+		{name: "only the main thread ended", stats: map[string]string{"10": zombie}, task: live},
+		{name: "a descendant runs", stats: map[string]string{"10": zombie, "11": live}},
+		{name: "leader runs in another group", mount: emulatedLoadavg,
+			stats: map[string]string{"10": elsewhere, "11": zombie}},
+		{name: "a process cannot be read", stats: map[string]string{"10": zombie, "11": unreadableStat}},
+		{name: "processes may be hidden", mount: hidingProcMount, stats: map[string]string{"10": zombie}},
+		{name: "another namespace", self: os.Getpid() + 1, stats: map[string]string{"10": zombie}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			root := fakeProc(t, cmp.Or(tt.self, os.Getpid()), cmp.Or(tt.mount, plainProcMount), tt.stats)
+			for pid := range tt.stats {
+				writeTasks(t, filepath.Join(root, pid), map[string]string{pid: zombie})
+			}
+			if tt.task != "" {
+				writeTasks(t, filepath.Join(root, "10"), map[string]string{"19": tt.task})
+			}
+			tree, _ := fakeGroupTree(root, nil)
+			out, _ := tree.Terminate(context.Background(), Policy{Grace: time.Millisecond})
+			if out.LeaderEnded != tt.want {
+				t.Fatalf("Terminate = %+v; want LeaderEnded %v", out, tt.want)
+			}
+		})
+	}
+}
+
+// Wait is still draining the output, so only the kernel knows that the leader was
+// reaped.
+func TestAReapedLeaderHasEnded(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "exit 0")
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if !unreapedTree(cmd.Process.Pid).leaderEnded() {
+		t.Fatal("a leader without a process must count as ended")
+	}
+}
+
 // No listing shows the member until SIGKILL was sent, so SIGKILL did stop it.
 func TestAMemberSeenAfterSIGKILLMakesTheStopForced(t *testing.T) {
 	tree := unreapedTree(10)
@@ -232,7 +289,7 @@ func TestAMemberSeenAfterSIGKILLMakesTheStopForced(t *testing.T) {
 }
 
 func TestNoLiveMemberMustStayUnseenForTheWholeBound(t *testing.T) {
-	var clock time.Time
+	clock := time.Unix(1, 0) // not the zero time, which patiently takes for "not started"
 	var state groupState
 	look := patiently(func() groupState { return state }, func() time.Time { return clock })
 	for i, step := range []struct {

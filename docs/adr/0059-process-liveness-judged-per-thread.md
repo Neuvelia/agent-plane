@@ -169,9 +169,11 @@ leaks on a busy host. Points 3 and 4 were added for that, and their limitations 
   agent CLI, a command Gate or a Git helper, whose result is then a shutdown failure. It needs a zombie that nobody
   reaps; a group that is gone is still recognised everywhere.
 - On a readable `/proc` such a group may be reported as `graceful` instead of `already_exited` while other programs keep
-  forking, or where `/proc/loadavg` is emulated (lxcfs). It is not a leak. If a cancel arrives after the
-  leader of a Shell node or an agent CLI has exited with success and before its output is drained, such a node is then
-  recorded as cancelled instead of successful, because only `already_exited` counts as "ended before the request".
+  forking, or where `/proc/loadavg` is emulated (lxcfs). It is not a leak.
+- A cancel or deadline may arrive after the leader of a Shell node or an agent CLI has exited with success and before its
+  output is drained. `Outcome.LeaderEnded` keeps such a node successful although the method is `graceful`: it is true
+  only if the first look, before any signal, showed no live member and the leader itself had certainly ended. A child
+  that traps SIGTERM and exits 0 stays cancelled. The field is internal and in no event.
 - `Tree.Empty` and the owned-process record do not use point 3.
 - macOS and other Unix systems are unchanged (decision 4). `countLiveGroup`, named there, no longer exists; a listing
   still proves nothing on those systems.

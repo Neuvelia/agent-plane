@@ -49,6 +49,7 @@ type owner struct {
 	// onlyZombies proves that the group has no member that can run; noneListed
 	// says so of one complete listing, which is weaker.
 	onlyZombies, noneListed func(pgid int) bool
+	readProcess             func(pid int) (Process, error)
 }
 
 func (t *Tree) attach(cmd *exec.Cmd) error {
@@ -60,6 +61,7 @@ func (t *Tree) attach(cmd *exec.Cmd) error {
 	}
 	cmd.SysProcAttr.Setpgid = true
 	t.kill, t.onlyZombies, t.noneListed = syscall.Kill, onlyZombies, noneListed
+	t.readProcess = ReadProcess
 	return nil
 }
 
@@ -102,6 +104,17 @@ func (t *Tree) leaderReaped() bool {
 	default:
 		return false
 	}
+}
+
+// leaderEnded reports whether the leader has certainly ended. An empty group does
+// not say so: the leader may have moved to another group of its session. A live
+// process with the leader's pid may be a stranger, which counts as unknown.
+func (t *Tree) leaderEnded() bool {
+	if t.leaderReaped() {
+		return true
+	}
+	leader, err := t.readProcess(t.pgid)
+	return errors.Is(err, ErrNoProcess) || (err == nil && !leader.Live)
 }
 
 func (t *Tree) latches() (gone, proven bool) {
@@ -238,7 +251,9 @@ func (t *Tree) waitGone(ctx context.Context, limit time.Duration, escalate <-cha
 func (t *Tree) terminate(ctx context.Context, p Policy) (Outcome, error) {
 	out := Outcome{Grace: p.grace()}
 	start := time.Now()
-	if t.look() == provenGone {
+	first := t.look()
+	out.LeaderEnded = first != maybeLive && t.leaderEnded()
+	if first == provenGone {
 		out.Method = MethodAlreadyExited
 		return out, nil
 	}

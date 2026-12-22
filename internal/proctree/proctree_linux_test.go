@@ -83,7 +83,7 @@ func TestGroupOfOnlyZombiesIsEmpty(t *testing.T) {
 func unreapedTree(pgid int) *Tree {
 	tree := &Tree{done: make(chan struct{})}
 	tree.pgid, tree.kill = pgid, syscall.Kill
-	tree.onlyZombies, tree.noneListed = onlyZombies, noneListed
+	tree.onlyZombies, tree.noneListed, tree.readProcess = onlyZombies, noneListed, ReadProcess
 	return tree
 }
 
