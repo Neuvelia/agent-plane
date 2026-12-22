@@ -191,7 +191,6 @@ func (s *scanner) doubleQuote() {
 
 func (s *scanner) dollar() {
 	rest := s.rest()
-	quoted := s.top() == frameDouble
 	switch {
 	case strings.HasPrefix(rest, "${{"):
 		s.prefix = "a placeholder right after a $"
@@ -205,6 +204,15 @@ func (s *scanner) dollar() {
 	case strings.HasPrefix(rest, "$["):
 		s.lost = "text after $[ ]"
 		s.advance(2)
+	default:
+		s.dollarQuote()
+	}
+}
+
+// dollarQuote handles $' and $", which open a string only outside double quotes.
+func (s *scanner) dollarQuote() {
+	rest, quoted := s.rest(), s.top() == frameDouble
+	switch {
 	case s.top() == frameBrace && s.inDouble() && strings.HasPrefix(rest, "$'"):
 		s.lost = "text after $' inside a quoted ${ }"
 		s.advance(2)
