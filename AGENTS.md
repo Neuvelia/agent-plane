@@ -77,7 +77,8 @@ nodes, and supports Linux/macOS only; a real-Codex run passed once
 state exactly its JSONL event log: persist-before-deliver, durable creation, a run
 lock that separates `running` from `interrupted` (derived, no new event), a
 rebuildable `summary.json`, `store.json` and explicit `runs prune` retention.
-Implemented on Linux; the Windows tests have not been run.
+Implemented on Linux; the store tests were run natively on Windows by the author of PR #394 on a local
+machine on 2026-12-22 (one transient failure, passed on re-runs), not yet on a GitHub Windows runner with those fixes.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
 nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, while the Attempt Compare diff panel is not implemented. Blast radius is the derived entry F3.9d.
 A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded

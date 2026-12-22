@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -126,7 +125,12 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 		return result, &ExecutionError{NodeID: nodeID, Kind: FailureConfig, Result: result, Cause: err}
 	}
 
-	cmd := newCommand(cfg, request.Attempt, inputEnvironment, grantedEnvironment)
+	path, launchErr := launchPath(ctx, cfg, request.Launch)
+	if launchErr != nil {
+		launchErr.NodeID, launchErr.Result = nodeID, result
+		return result, launchErr
+	}
+	cmd := newCommand(path, cfg, request.Attempt, environment{input: inputEnvironment, granted: grantedEnvironment})
 	// A descendant may inherit stdout or stderr after the direct child exits.
 	// Bound the pipe drain so Wait can finish even if a descendant escapes.
 	cmd.WaitDelay = time.Second
@@ -156,19 +160,6 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	}
 	failure.NodeID, failure.Result, failure.Termination = nodeID, result, cancellation.record()
 	return result, failure
-}
-
-// newCommand builds the child with an explicit environment: configured values,
-// mapped inputs, the granted secrets, then the loop attempt number.
-func newCommand(cfg config, attempt int, inputEnvironment, grantedEnvironment []string) *exec.Cmd {
-	cmd := exec.Command(cfg.command, cfg.args...)
-	cmd.Dir = cfg.cwd
-	cmd.Env = append(buildEnvironment(cfg), inputEnvironment...)
-	cmd.Env = append(cmd.Env, grantedEnvironment...)
-	if attempt > 0 {
-		cmd.Env = append(cmd.Env, AttemptEnv+"="+strconv.Itoa(attempt))
-	}
-	return cmd
 }
 
 type cancellation struct {
@@ -320,6 +311,9 @@ func parseConfig(node graph.NodeDefinition) (config, error) {
 		if !ok {
 			return cfg, errors.New("cwd must be a string")
 		}
+	}
+	if err := validateIsolation(node.Config); err != nil {
+		return cfg, err
 	}
 	if value, present := node.Config["env_allowlist"]; present {
 		cfg.envAllowlist, err = stringList(value, "env_allowlist")

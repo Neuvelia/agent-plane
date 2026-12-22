@@ -224,6 +224,11 @@ func (e Event) Validate() error {
 		if err := validateArtifactRecorded(e, p); err != nil {
 			return err
 		}
+	case RunResumedPayload:
+		payloadType = RunResumed
+		if err := validateRunResumed(e, p); err != nil {
+			return err
+		}
 	case NodeReadyPayload:
 		payloadType = NodeReady
 	case NodeStartedPayload:
@@ -232,7 +237,7 @@ func (e Event) Validate() error {
 		payloadType = LogChunk
 	case NodeFinishedPayload:
 		payloadType = NodeFinished
-		if err := validateTerminalReason(e, p.Status, p.FailureKind, p.Reason); err != nil {
+		if err := validateNodeFinished(e, p); err != nil {
 			return err
 		}
 	case NodeTerminatedPayload:

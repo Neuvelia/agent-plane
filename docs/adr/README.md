@@ -49,6 +49,7 @@ Phase 3:
 [ADR-0024 - Workspace isolation with Git worktrees and deterministic integration](0024-workspace-isolation-with-git-worktrees.md)
 (accepted; real-Codex sandbox spike passed; implemented by F3.1, with a real-Codex run recorded in
 `docs/validation/F3.1-real-codex-demo.md`).
+[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; proposed 2026-12-22; owner chose D2 = B on #324; amends the platform scope of ADR-0024).
 
 F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
@@ -57,7 +58,8 @@ F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 
 [ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
 amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278),
 amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
-extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting).
+extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting);
+D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; not implemented): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
@@ -65,10 +67,10 @@ F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not 
 F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
-Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):
-[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c),
+Owner-decision gaps (Q17, 2026-11-26):
+[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c; proposed),
 [ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),
-[ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c).
+[ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c; accepted 2026-12-22, #189 D1 = A; extends ADR-0024 and amends ADR-0015).
 
 F3.1b downstream file visibility (proposed; opt-in and no Human views proposed, owner to confirm):
 [ADR-0077 - Downstream view of integrated units](0077-downstream-view-of-integrated-units.md).
@@ -104,7 +106,8 @@ Desktop presentation:
 
 F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike),
 [ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29),
-[ADR-0058 - Agent environment_refs must be redacted](0058-agent-environment-refs-must-be-redacted.md) (F1.2b; accepted 2026-11-30 by the owner).
+[ADR-0058 - Agent environment_refs must be redacted](0058-agent-environment-refs-must-be-redacted.md) (F1.2b; accepted 2026-11-30 by the owner),
+[ADR-0081 - Claude Code adapter: authentication with a Claude account token](0081-claude-code-account-token-authentication.md) (F1.2b; #382 owner decisions accepted 2026-12-22, pending spike; amends ADR-0051 D3/D6/Alternative D and the `claude` row of ADR-0062 decision 2).
 
 F1.2d: [ADR-0053 - Cursor CLI adapter: process permissions and evidence](0053-cursor-cli-process-permissions-and-evidence.md) (accepted 2026-11-30: the owner accepted D1-D5 = A on #263; protocol details pending spike).
 
@@ -135,4 +138,4 @@ Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the
 [ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),
 [ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205),
 [ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
-[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207).
+[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3 and 6 amended 2026-12-22, F3.3-Q8: an uncertain node without `--retry` refuses the resume).

@@ -178,7 +178,8 @@ function sidecarPid(app) {
     ? run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.Name)" }'], { encoding: 'utf8', ...syncBound })
     : run('ps', ['-e', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8', ...syncBound })
   const rows = table.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).filter((f) => /^\d+$/.test(f[0]))
-  const procs = new Map(rows.map(([pid, ppid, name]) => [Number(pid), { ppid: Number(ppid), name }]))
+  // macOS ps can report the full executable path, including spaces, in comm.
+  const procs = new Map(rows.map(([pid, ppid, ...command]) => [Number(pid), { ppid: Number(ppid), name: path.basename(command.join(' ')) }]))
   const below = (pid) => {
     for (let p = procs.get(pid)?.ppid, hops = 0; p && hops < 64; p = procs.get(p)?.ppid, hops++) if (p === root) return true
     return false
@@ -226,7 +227,7 @@ async function startDemo(app, page) {
 
 // The fake Claude Code CLI of the cancel step: the probe answers of cmd/agentplane's fakeClaudeHelp,
 // then a TERM-ignoring tree whose grandchild publishes its PID atomically.
-const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare'
+const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare --setting-sources'
 const stubbornClaude = (pidFile) => `#!/bin/sh
 case "$*" in
  *--version*) echo '2.1.332 (Claude Code)'; exit;;
@@ -1370,8 +1371,10 @@ async function repositoryList(app, page, graphDir) {
     const bin = engine
     exec(bin, ['graph', 'validate', path.join(graphDir, 'roundtrip.yaml')])
     exec(bin, ['run', path.join(graphDir, 'roundtrip.yaml'), '--store-dir', path.join(work, 'cli-runs')])
-    await page.click('[data-testid="nav-editor"]')
-    await inGraphMenu('editor-close').catch(() => {})
+    // roadmap: F2.5j-AC2
+    await page.click('[data-testid="run-return"]')
+    await page.waitForSelector('[data-testid="node-say"]')
+    await inGraphMenu('editor-close')
     await page.click('[data-testid="nav-inbox"]')
 
     // ADR-0048: the last setup step creates the picked template directly.
@@ -1740,6 +1743,9 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-inbox"]')
 
     // R0 shell: deferred surfaces are inert, language switches without restart.
+    // roadmap: F2.5j-AC1
+    assert.equal(await page.isVisible('[data-testid="nav-projects"]'), false)
+    await page.click('[data-testid="side-later-toggle"]')
     assert.equal(await page.getAttribute('[data-testid="nav-projects"]', 'aria-disabled'), 'true')
     for (const id of ['projects', 'runners', 'docs']) await page.click(`[data-testid="nav-${id}"]`, { force: true })
     assert.equal(await page.isVisible('[data-testid="inbox"]'), true, 'a disabled entry must not navigate')

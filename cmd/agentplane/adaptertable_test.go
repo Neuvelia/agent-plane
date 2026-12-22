@@ -11,6 +11,7 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/proctree"
+	"agentplane/internal/testenv"
 )
 
 // fakeCLIAdapter is a second adapter that exists only as a table row.
@@ -47,7 +48,7 @@ func TestTableRowRegistersASecondAdapter(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, table)
-	if err := fs.Parse([]string{"--adapter", "fakecli", "--fakecli-bin", "/opt/fake"}); err != nil {
+	if err := fs.Parse([]string{"--adapter", "fakecli", "--fakecli-bin", testenv.AbsPath("/opt/fake")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := choice.validate(); err != nil {
@@ -79,7 +80,7 @@ func TestTableRemediesReachRunAndServe(t *testing.T) {
 	var choice adapterFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	choice.register(fs, table)
-	if err := fs.Parse([]string{"--adapter", "fakecli", "--fakecli-bin", "/opt/fake"}); err != nil {
+	if err := fs.Parse([]string{"--adapter", "fakecli", "--fakecli-bin", testenv.AbsPath("/opt/fake")}); err != nil {
 		t.Fatal(err)
 	}
 	run := nodeExecutor{agents: agent.Executor{Adapters: choice.adapters(), Remedy: choice.remedy}}

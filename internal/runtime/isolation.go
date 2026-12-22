@@ -78,6 +78,8 @@ type isolationPlan struct {
 	source  WorkspaceSource
 	nodes   map[string]bool
 	guard   sourceGuard
+	// shells holds the resolved directories of the isolated Shell nodes.
+	shells map[string]shellPlacement
 }
 
 func (p isolationPlan) active() bool { return len(p.nodes) > 0 }
@@ -103,7 +105,7 @@ func isolationFailure(d *graph.Definition, id, message string) error {
 		Severity: graph.SeverityError, Code: "E_ISOLATION_PREFLIGHT", GraphID: d.ID,
 		Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".config.isolation"},
 		Message:    message,
-		Suggestion: "set isolation only on a loop Agent listed in units, in a clean Git repository, with a workspace manager configured",
+		Suggestion: "set isolation only on a loop Agent or loop Shell listed in units, in a clean Git repository, with a workspace manager configured",
 	}}}}
 }
 
@@ -145,6 +147,9 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if err := checkIsolatedGateDirs(d, ids, plan.source.Root); err != nil {
 		return plan, err
 	}
+	if plan.shells, err = placeShells(ctx, d, ids, plan); err != nil {
+		return plan, err
+	}
 	plan.guard = captureSourceGuard(ctx, plan.source.Root)
 	return plan, nil
 }
@@ -166,8 +171,8 @@ func isolatedNodes(d *graph.Definition) (map[string]bool, error) {
 		if !requested {
 			continue
 		}
-		if n.Type != nodeTypeAgent || n.Loop == nil || !enrolled[id] {
-			return nil, isolationFailure(d, id, fmt.Sprintf("node %q: isolation worktree requires a loop-enabled Agent node listed in units", id))
+		if !graph.LoopProducer(n.Type) || n.Loop == nil || !enrolled[id] {
+			return nil, isolationFailure(d, id, fmt.Sprintf("node %q: isolation worktree requires a loop-enabled Agent or Shell node listed in units", id))
 		}
 		nodes[id] = true
 	}
@@ -181,10 +186,12 @@ func resolveIsolationSource(ctx context.Context, d *graph.Definition, ids []stri
 	var result WorkspaceSource
 	resolved := map[string]WorkspaceSource{}
 	for _, id := range ids {
-		workspace, _ := d.Nodes[id].Config["workspace"].(string)
+		workspace, err := sourceWorkspace(ctx, d.Nodes[id], manager)
+		if err != nil {
+			return WorkspaceSource{}, isolationFailure(d, id, fmt.Sprintf("node %q: workspace isolation preflight failed: %v", id, err))
+		}
 		source, seen := resolved[workspace]
 		if !seen {
-			var err error
 			if source, err = manager.Preflight(ctx, workspace); err != nil {
 				return WorkspaceSource{}, isolationFailure(d, id, fmt.Sprintf("node %q: workspace isolation preflight failed: %v", id, err))
 			}

@@ -117,8 +117,8 @@ or downloads, no auto-update (the app makes no update request).
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
-agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
+agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
@@ -162,7 +162,7 @@ cannot be combined with `--json`.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 20 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+carry `name`, `type`, and a JSON value of that type. Events use event schema 22 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
 numbers. A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
@@ -363,7 +363,7 @@ invented scope/duration. See [ADR-0013](docs/adr/0013-check-result-contract.md).
 ## Scoped unit retry (F1.7)
 
 Opt in with top-level `units: [a, b, c, d]`, an unordered set of loop Agent
-node IDs (at most 256 UTF-8 bytes per enrolled ID). Each sibling node is one
+or loop Shell node IDs (at most 256 UTF-8 bytes per enrolled ID). Each sibling node is one
 static retryable unit. Existing bindings select accepted green values; red
 candidates stay private and only their unit receives another bounded attempt.
 The coordinator accepts each unit once and preserves accepted port provenance.
@@ -372,10 +372,12 @@ the exact sanitized check/attempt/source. Absent units preserves F1.6 behavior.
 
 All Agent producer/check cycles sharing a checkout serialize in unit-mode.
 Distinct proven physical Git worktrees can run concurrently; advisory disjoint
-paths do not grant concurrency in a shared checkout. Bounded declared conflict
+paths do not grant concurrency in a shared checkout. Shell units are not
+serialized in a shared checkout, so they should use `isolation: worktree` when
+they write files. Bounded declared conflict
 facts describe potential overlap/unknown scope or identity. Scope is advisory:
 accepted runtime values remain immutable even if another unit changes their
-files. Git-observed scope enforcement is F1.8 (below); filesystem isolation is the opt-in F3.1 worktree mode.
+files. Git-observed scope enforcement is F1.8 (below); filesystem isolation is the opt-in F3.1 worktree mode (`isolation: worktree` on a unit).
 
 See [the example graph](docs/examples/scoped-retry.yaml),
 [ADR-0015](docs/adr/0015-return-envelope-and-unit-acceptance.md) and the

@@ -7,7 +7,7 @@ import (
 
 // SchemaVersion is the event schema new events are stamped with. Readers
 // accept every earlier schema with its historical shape.
-const SchemaVersion = SchemaBlastRadius
+const SchemaVersion = SchemaAttemptTier
 
 type RunID string
 type NodeRunID string
@@ -85,6 +85,10 @@ type NodeFinishedPayload struct {
 	DiagnosticCodes []string `json:"diagnostic_codes,omitempty"`
 	DurationMS      *int64   `json:"duration_ms,omitempty"`
 	Reason          string   `json:"reason,omitempty"`
+	// ValueRef maps each accepted output port to the SHA-256 of its private
+	// value file. It exists from SchemaResume, only on a succeeded node of a
+	// resumable run, and never carries a value (F3.3 FR4).
+	ValueRef map[string]string `json:"value_ref,omitempty"`
 }
 
 // NodeTerminated records a terminal transition that never entered running.

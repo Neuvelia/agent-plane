@@ -38,12 +38,15 @@
 .mac .ri-bar{-webkit-app-region:drag}
 .mac .ri-bar :is(button,a){-webkit-app-region:no-drag}
 .ri-crumb{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
+.ri-return{display:grid;place-items:center;flex:none;width:30px;height:30px;background:var(--brand-wash);border:0;border-radius:var(--radius-8);color:var(--brand-text);cursor:pointer}
+.ri-return:hover{background:var(--brand-soft)}
 .ri-link{border:0;background:transparent;padding:0;font:inherit;color:var(--muted);cursor:pointer}
 .ri-link:hover{color:var(--fg);text-decoration:underline}
 .ri-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ri-id{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px;border:0;border-radius:var(--radius-8);background:transparent;font:400 12px var(--font-mono);color:var(--muted);cursor:pointer;transition:background-color 120ms var(--ri-ease),color 120ms var(--ri-ease)}
 .ri-id:hover{background:var(--fill-6);color:var(--fg)}
-.ri-sp{flex:1}
+.ri-bar>.run-cancel,.ri-actions{margin-left:auto}
+.ri-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px}
 .ri-bad{color:var(--bad-text)}
 .ri-lost{display:flex;align-items:center;gap:12px;padding:10px 24px;background:var(--warn-soft);color:var(--fg);border-bottom:1px solid var(--hairline);animation:ri-in 200ms var(--ri-ease) both}
 .ri-empty{margin:24px}
@@ -65,8 +68,8 @@
 
 /* ---- body ---------------------------------------------------------------------- */
 .ri-body{flex:1;min-height:0;display:flex}
-.ri-tl{flex:0 0 360px;border-right:1px solid var(--hairline);overflow:auto;padding:16px 12px 24px;box-sizing:border-box}
-.ri-tl h2{font-size:13px;font-weight:600;padding:0 10px 10px}
+.ri-tl{flex:0 0 clamp(280px,28vw,360px);background:var(--surface);border-right:1px solid var(--hairline);overflow:auto;padding:16px 12px 24px;box-sizing:border-box}
+.ri-tl h2{font-size:16px;letter-spacing:-.02em;font-weight:600;padding:4px 10px 12px}
 .ri-tl ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .ri-step{position:relative;display:flex;gap:12px;width:100%;min-height:52px;padding:10px;border:0;border-radius:var(--radius-8);background:transparent;text-align:left;color:var(--fg);font:inherit;font-size:13px;box-sizing:border-box;cursor:pointer;box-shadow:inset 0 0 0 var(--brand);transition:background-color 140ms var(--ri-ease),box-shadow 180ms var(--ri-ease)}
 div.ri-step{cursor:default}
@@ -80,12 +83,12 @@ button.ri-step:hover{background:var(--fill-4)}
 .ri-step .ty.live{color:var(--brand-text)}
 .ri-step .t{flex:none;font:400 12px var(--font-mono);color:var(--muted);margin-top:2px}
 .ri-step.skip .nm{color:var(--muted)}
-.ri-att{padding-left:30px}
+.ri-att{margin-left:20px;width:calc(100% - 20px);border-left:1px solid var(--card-line);padding-left:12px}
 .ri-att .nm{font:500 13px var(--font-sans)}
 .ri-bars{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
-.ri-bars i{display:block;flex:none;width:var(--w);height:6px;border-radius:3px;background:var(--bad);opacity:.85;transform-origin:left center;animation:ri-grow 520ms var(--ri-ease) both}
+.ri-bars i{display:block;flex:none;width:var(--w);height:4px;border-radius:3px;background:var(--bad);opacity:.85;transform-origin:left center;animation:ri-grow 520ms var(--ri-ease) both}
 .ri-bars.passed i{background:var(--ok)}
-.ri-bars span{font-size:12px;color:var(--bad-text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ri-bars span{font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ri-bars.passed span{color:var(--ok)}
 .ri-tl li:nth-child(2) .ri-bars i{animation-delay:60ms}
 .ri-tl li:nth-child(3) .ri-bars i{animation-delay:120ms}
@@ -97,7 +100,7 @@ button.ri-step:hover{background:var(--fill-4)}
 .ri-ov .gl{color:var(--muted)}
 .ri-glyph{display:inline-flex;align-items:center;justify-content:center}
 
-.ri-det{flex:1;min-width:0;overflow:auto;padding:20px 40px 32px;box-sizing:border-box}
+.ri-det{flex:1;min-width:0;overflow:auto;padding:24px clamp(20px,2.5vw,40px) 32px;box-sizing:border-box}
 .ri-swap{animation:ri-in 220ms var(--ri-ease) both}
 .ri-col{max-width:780px;display:flex;flex-direction:column;gap:24px}
 .ri-col.ri-wide{max-width:none}
@@ -110,14 +113,14 @@ button.ri-step:hover{background:var(--fill-4)}
 .ri-tabs{position:relative;display:flex;gap:4px;border-bottom:1px solid var(--hairline);margin-top:-12px;overflow-x:auto}
 .ri-tabs button{border:0;background:transparent;color:var(--muted);height:44px;padding:0 12px;font:500 13px var(--font-sans);cursor:pointer;transition:color 140ms var(--ri-ease);white-space:nowrap}
 .ri-tabs button:hover{color:var(--fg)}
-.ri-tabs button[aria-pressed="true"]{color:var(--fg)}
+.ri-tabs button[aria-pressed="true"]{color:var(--brand-text);font-weight:600}
 .ri-tabs button:focus-visible{outline-offset:-2px}
-.ri-tabbar{position:absolute;left:0;bottom:-1px;height:2px;background:var(--fg);border-radius:1px;transition:transform 240ms var(--ri-ease),width 240ms var(--ri-ease)}
+.ri-tabbar{position:absolute;left:0;bottom:0;height:2px;background:var(--brand);border-radius:1px;transition:transform 240ms var(--ri-ease),width 240ms var(--ri-ease)}
 
 /* sections and cards */
 .ri-sec{display:flex;flex-direction:column;gap:10px}
 .ri-sec h3{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
-.ri-sec h3 .n{width:22px;height:22px;border-radius:50%;background:var(--fill-8);display:inline-flex;align-items:center;justify-content:center;font:600 12px var(--font-mono);color:var(--fg);flex:none}
+.ri-sec h3 .n{width:22px;height:22px;border-radius:50%;background:var(--brand-soft);display:inline-flex;align-items:center;justify-content:center;font:600 12px var(--font-mono);color:var(--brand-text);flex:none}
 .ri-card{border:1px solid var(--line);border-radius:var(--radius-12);overflow:hidden}
 .ri-row{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-top:1px solid var(--hairline);font-size:13px}
 .ri-card>.ri-row:first-child,.ri-card>div:first-child>.ri-row:first-child{border-top:0}
@@ -157,6 +160,12 @@ button.ri-step:hover{background:var(--fill-4)}
 @keyframes ri-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes ri-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
 
+@media (min-width:901px) and (max-width:1100px){
+  .ri-tabs{gap:0}
+  .ri-tabs button{font-size:12px;padding:0 6px}
+  .ri-bars{align-items:flex-start;flex-direction:column}
+  .ri-bars span{max-width:100%}
+}
 @media (max-width:900px){
   .ri-body{flex-direction:column;overflow:auto}
   .ri-tl{flex:none;border-right:0;border-bottom:1px solid var(--hairline)}

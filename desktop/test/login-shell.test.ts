@@ -97,7 +97,10 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     const { plan, shell } = await start(CLAUDE, env)
     expect(plan.env.ANTHROPIC_API_KEY).toBe(SHELL_MARKER)
     expect(redacted(plan.args)).toEqual(['ANTHROPIC_API_KEY'])
-    expect(claudeEnv(settingsView(env, shell, CLAUDE).view)).toEqual([{ name: 'ANTHROPIC_API_KEY', set: true }])
+    expect(claudeEnv(settingsView(env, shell, CLAUDE).view)).toEqual([
+      { name: 'ANTHROPIC_API_KEY', set: true },
+      { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false },
+    ])
   })
 
   it('[F2.14a-AC2] the app environment wins over the login shell', async () => {
@@ -110,11 +113,11 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     expect(plan.env.ANTHROPIC_API_KEY).toBe(SHELL_MARKER)
     // Only the names the app lacks are asked for.
     expect(spawned.calls).toHaveLength(1)
-    expect(spawned.calls[0]!.slice(-2)).toEqual(['ANTHROPIC_API_KEY', 'ONLY_SHELL'])
+    expect(spawned.calls[0]!.slice(-3)).toEqual(['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ONLY_SHELL'])
   })
 
   it('[F2.14a-AC2] no login shell starts when the app environment already has every needed name', async () => {
-    const env = { PATH: '/usr/bin:/bin', SHELL: '/bin/zsh', ANTHROPIC_API_KEY: MAIN_MARKER }
+    const env = { PATH: '/usr/bin:/bin', SHELL: '/bin/zsh', ANTHROPIC_API_KEY: MAIN_MARKER, CLAUDE_CODE_OAUTH_TOKEN: `${MAIN_MARKER}-token` }
     const spawned = countingSpawn()
     const { plan } = await start(CLAUDE, env, loginShell(env, { spawn: spawned.fn }))
     expect(spawned.calls).toHaveLength(0)
@@ -137,7 +140,7 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     const env = { PATH: '/usr/bin:/bin', SHELL: sh.file }
     const spawned = countingSpawn()
     const { plan, shell } = await start(CLAUDE, env, loginShell(env, { spawn: spawned.fn }))
-    expect(spawned.calls[0]!.slice(-1)).toEqual(['ANTHROPIC_API_KEY'])
+    expect(spawned.calls[0]!.slice(-2)).toEqual(['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'])
     expect(shell.valuesFor(['ANTHROPIC_API_KEY', 'XAI_API_KEY', 'UNRELATED'])).toEqual({ ANTHROPIC_API_KEY: SHELL_MARKER })
     expect(plan.env.XAI_API_KEY).toBeUndefined()
     expect(plan.env.UNRELATED).toBeUndefined()
@@ -212,7 +215,10 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     const { plan } = await start(CLAUDE, env, shell)
     expect(plan.env.ANTHROPIC_API_KEY).toBeUndefined()
     expect(shell.lookup('ANTHROPIC_API_KEY')).toEqual({ set: false, reason: 'timed_out' })
-    expect(claudeEnv(settingsView(env, shell, CLAUDE).view)).toEqual([{ name: 'ANTHROPIC_API_KEY', set: false, reason: 'timed_out' }])
+    expect(claudeEnv(settingsView(env, shell, CLAUDE).view)).toEqual([
+      { name: 'ANTHROPIC_API_KEY', set: false, reason: 'timed_out' },
+      { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false, reason: 'timed_out' },
+    ])
     for (const pidFile of ['shell', 'child']) expect(await gone(Number(readFileSync(join(dir, pidFile), 'utf8')))).toBe(true)
   })
 
@@ -267,6 +273,7 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     for (const name of readdirSync(dir)) expect(readFileSync(join(dir, name), 'utf8')).not.toContain(SHELL_MARKER)
     expect(claudeEnv(view)).toEqual([
       { name: 'ANTHROPIC_API_KEY', set: true },
+      { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false },
       { name: 'EXTRA_NAME', set: true },
     ])
     expect(existsSync(join(dir, 'agents.json'))).toBe(true)

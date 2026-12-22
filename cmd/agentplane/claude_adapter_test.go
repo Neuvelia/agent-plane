@@ -18,7 +18,7 @@ import (
 
 // fakeClaudeHelp lists the flags Claude Code detection requires. ASSUMED(spike):
 // the real `claude --help` text differs; detection checks flag names only.
-const fakeClaudeHelp = "--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare"
+const fakeClaudeHelp = "--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare --setting-sources"
 
 // claudeFixture is a Git workspace, an Agent+Shell graph and a fake POSIX
 // Claude Code CLI that edits actual.txt and reports a structured result.
@@ -96,7 +96,7 @@ func TestAdapterFlagsBuildOneAdapterPerChoice(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, installedAdapters())
-	if err := fs.Parse([]string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude"}); err != nil {
+	if err := fs.Parse([]string{"--adapter", "codex", "--codex-bin", testenv.AbsPath("/opt/codex"), "--adapter", "claude", "--claude-bin", testenv.AbsPath("/opt/claude")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := choice.validate(); err != nil {

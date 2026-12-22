@@ -120,7 +120,7 @@ func checkUnits(units *yaml.Node) error {
 		return nil
 	}
 	if units.Kind != yaml.SequenceNode || len(units.Content) == 0 {
-		return errors.New("parse graph definition: units must be a nonempty list of loop Agent node IDs")
+		return errors.New("parse graph definition: units must be a nonempty list of loop Agent or loop Shell node IDs")
 	}
 	for _, unit := range units.Content {
 		unit = resolveAlias(unit)
@@ -138,6 +138,9 @@ func checkLoop(loop *yaml.Node) error {
 	if loop.ShortTag() == "!!null" {
 		return errors.New("parse graph definition: loop may not be null")
 	}
+	if err := checkTiers(field(loop, "tiers")); err != nil {
+		return err
+	}
 	budget := field(loop, "max_attempts")
 	if budget == nil {
 		return nil
@@ -145,6 +148,24 @@ func checkLoop(loop *yaml.Node) error {
 	var attempts int
 	if budget.Kind != yaml.ScalarNode || budget.ShortTag() != "!!int" || budget.Decode(&attempts) != nil || attempts < 1 || attempts > 10 {
 		return errors.New("parse graph definition: max_attempts must be an integer from 1 to 10")
+	}
+	return nil
+}
+
+// checkTiers rejects the spellings the typed decode would turn into a value: a
+// null list (the same as none) and a null, quoted or fractional attempts.
+func checkTiers(tiers *yaml.Node) error {
+	if tiers == nil {
+		return nil
+	}
+	if tiers.Kind != yaml.SequenceNode || len(tiers.Content) == 0 {
+		return errors.New("parse graph definition: loop tiers must be a nonempty list of {adapter, attempts}")
+	}
+	for i, tier := range tiers.Content {
+		attempts := field(tier, "attempts")
+		if attempts == nil || attempts.Kind != yaml.ScalarNode || attempts.ShortTag() != "!!int" {
+			return fmt.Errorf("parse graph definition: loop tiers[%d].attempts must be an integer from 1 to 10", i)
+		}
 	}
 	return nil
 }

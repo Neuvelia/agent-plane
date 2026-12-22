@@ -18,11 +18,12 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Result redaction (C4.5): `runMachine.snapshot()` presents redacted copies of `Result.Outputs`, `Nodes[].Outputs` and `Failure.Err` from the same set; accepted outputs and dataflow stay raw; nil without a set | `result_redaction.go` |
 | `SecretResolver` port (one method) for resolving a `secrets.Ref` to a `secrets.Value`, and the optional `SecretReceiver` executor capability | `secret_resolver.go`, `secret_receiver.go` |
 | Delivery (C4.4): `ExecutionObservation.SecretEnv` is read from `runMachine.grants` by `secretEnvFor` in `invoke`, only for the assigned node and only when the invoked node type equals the assigned one, so a loop's embedded Gate (same node ID, type `gate`) never receives values | `secret_grants.go` |
-| Workspace scan (C4.7b, F3.8 requirement 13): `WorkspaceScanner`/`ScanWindow` ports, one window per node run opened before the first attempt and scanned after the last, in the worker (`runMachine.scanned` wraps `cycle` in `batch.go`); the Check Result is built in the worker, emitted by `recordSecretScans` at the start of `acceptBatchResults` (so before `workspace_integrated`), carries no `attempt_id` and never changes node or run outcome until F3.9 hooks enforcement there. Paths are redacted before recording; `attemptWillRetry` mirrors the retry rule of `accept.go` | `secret_scan.go`, `secret_scan_check.go` |
+| Workspace scan (C4.7b, F3.8 requirement 13): `WorkspaceScanner`/`ScanWindow` ports, one window per node run opened before the first attempt and scanned after the last, in the worker (`runMachine.scanned` wraps `cycle` in `batch.go`); the Check Result is built in the worker, emitted by `recordSecretScans` at the start of `acceptBatchResults` (so before `workspace_integrated`), carries no `attempt_id` and never changes node or run outcome until F3.9 hooks enforcement there. Paths are redacted before recording; `attemptWillRetry` mirrors the red-check retry rule of `accept.go`; both take "was this the last attempt" from `endsLoop` in `tiers.go`, the worker on a snapshot (`batchState.forecast`) | `secret_scan.go`, `secret_scan_check.go` |
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
+| Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager, source repository from `cwd`, cwd and Gate directory mapping | `isolation_shell.go` |
 | Source checkout guard for isolated runs (`source_workspace_changed`) | `source_guard.go` |
 
 ## Preserve these contracts
@@ -63,7 +64,7 @@ The root `AGENTS.md` still applies. This file adds rules for
   the run budget there. Capture failures become a summary-only result with a
   diagnostic code and never change an outcome, verdict, retry or acceptance.
 - `isolation: worktree` (ADR-0024) is opt-in and valid only on an enrolled loop
-  Agent; everything is validated in preflight before `run_started`, including a
+  Agent or loop Shell; everything is validated in preflight before `run_started`, including a
   single source repository per run. The coordinator alone creates worktrees
   (before the first attempt, serially), snapshots and integrates accepted units
   in sorted node order after the unit's values are frozen and before the
@@ -71,7 +72,8 @@ The root `AGENTS.md` still applies. This file adds rules for
   batch's acceptance (`releaseIsolated` in `Run`), with a final sweep in
   `finish` before `run_finished` for the rest (plan: terminal states plus a
   sweep). Workers receive a deep-copied node whose Agent and Gate
-  workspace is the worktree; the graph and semantic version are never changed.
+  workspace is the worktree (for a Shell, the producer and Gate directories
+  preflight mapped into it; a Shell directory must be part of the base commit); the graph and semantic version are never changed.
   A conflict fails the node as `needs_intervention` (outputs stay recorded,
   nothing is rerun); snapshot, integrate and create failures are `executor`
   failures with fixed diagnostic codes and no raw Git text. Release uses a
@@ -119,7 +121,8 @@ Before changing a contract, read its feature spec and ADR:
   `isolation_fake_test.go`) for preflight, scheduling, lifecycle, events,
   retention and result; `isolation_git_test.go` composes `internal/worktree`
   over temporary repositories for source-untouched, scoped retry, determinism,
-  conflict and scope-gate behavior.
+  conflict and scope-gate behavior; `isolation_shell_test.go` runs real Shell
+  units over the same composition.
 
 Run `go test ./internal/runtime/...` before the repository gate. For changes
 to concurrency, cancellation or observer callbacks, also run

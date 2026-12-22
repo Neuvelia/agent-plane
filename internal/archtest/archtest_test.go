@@ -58,7 +58,7 @@ var legacyLayers = map[string]layer{
 	"internal/gitlocate":         layerNeutral, // resolves the git executable; shared by adapters and runtime
 	"internal/fields":            layerNeutral, // config field descriptors shared by domain, adapters and delivery
 	"internal/fields/fieldstest": layerNeutral,
-	"internal/proctree":          layerNeutral, // owns child process trees; stdlib only, shared by every process-running adapter
+	"internal/proctree":          layerNeutral, // owns child process trees; stdlib and golang.org/x/sys/unix only, shared by every process-running adapter
 	"internal/testenv":           layerNeutral, // test-only helpers
 	"internal/capability":        layerAdapter, // probes Git and agent adapters (F2.11)
 	"internal/worktree":          layerAdapter, // Git worktree isolation (ADR-0024, F3.1)
@@ -78,6 +78,7 @@ const rootOnlyRule = "R7 secret providers and the secret scanner are imported on
 var rootOnlyPackages = map[string]bool{
 	"internal/adapter/envsecrets": true,
 	"internal/adapter/secretscan": true,
+	"internal/adapter/hostprobe":  true, // platform enforcement facts (F3.9a, criterion 18)
 }
 
 // forbiddenStdlib are standard-library packages that domain and application

@@ -14,6 +14,7 @@ func ConfigFields() []fields.Field {
 		{ID: "shell.config.command", Key: "command", Kind: fields.String, Required: true, Format: fields.FormatNonEmpty},
 		{ID: "shell.config.args", Key: "args", Kind: fields.List, Item: &fields.Field{ID: "shell.config.args.item", Kind: fields.String}},
 		{ID: "shell.config.cwd", Key: "cwd", Kind: fields.String},
+		{ID: "shell.config.isolation", Key: "isolation", Kind: fields.Enum, Enum: []string{isolationNone, isolationWorktree}, Default: isolationNone},
 		{ID: "shell.config.env_allowlist", Key: "env_allowlist", Kind: fields.List, Item: envName},
 		{ID: "shell.config.env", Key: "env", Kind: fields.Map},
 		{ID: "shell.config.input_env", Key: "input_env", Kind: fields.Map, InputTypes: []string{"string"}, Item: envName},

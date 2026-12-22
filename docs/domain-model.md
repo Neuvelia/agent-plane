@@ -166,7 +166,7 @@ reports transport support, not model obedience.
 
 ### F1.7 units and Return Envelopes
 
-Optional graph `units` enrolls an unordered set of loop Agent node IDs. One
+Optional graph `units` enrolls an unordered set of loop Agent or loop Shell node IDs. One
 static sibling node is one retryable unit; `unit_id = node_id`. An absent
 membership list preserves F1.6 behavior. No dynamic batch fanout is implied.
 

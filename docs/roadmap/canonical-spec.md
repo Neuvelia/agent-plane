@@ -24,8 +24,9 @@ is superseded.
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074)
-agentplane serve [--store-dir DIR] [--keep-shell-logs] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
+agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
+agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
+agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
 agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
@@ -83,7 +84,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **20**, ADR-0078), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **22**, ADR-0066), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -111,7 +112,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `workspace_prepared`, `workspace_integrated`, `workspace_conflict`, `workspace_released`, `source_workspace_changed` | 11 | F3.1 / ADR-0024 | none |
 | `attempt_diff` | 12 | F2.8b / ADR-0026 | none |
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
-| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (defined, not yet emitted) | none |
+| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `policy_violation` defined, not yet emitted) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 
@@ -188,6 +189,32 @@ provider and the Inbox receive it. The level is advisory: it never approves,
 skips a Human node or changes a Check Result. A reader rejects the field below
 schema 20 and an unknown level or code; a log written before 20 decodes without
 it ("not computed").
+
+Schema 21 (ADR-0070, F3.3 T2) adds two facts for resuming an interrupted run.
+`run_resumed` is a run-scoped event (no node correlation) that a new process
+appends first: `{runtime_version, kept, pending, uncertain, retried, waiting}`,
+the last five lists of distinct node IDs, each present and possibly empty
+(`kept`, `pending`, `uncertain` and `waiting` are disjoint; `retried` is a
+subset of `uncertain`: the uncertain nodes that run again with `--retry`; it may
+be smaller only when the resume finishes the run without starting a node);
+sequence numbers continue the same log. The new node run of a retried node links
+to the old one through that node's last `node_started` before `run_resumed`. `node_finished.value_ref` is an optional
+map from each accepted output port to the lowercase hex SHA-256 of its private
+value file; it appears only on a succeeded node of a resumable run and never
+holds a value. A reader rejects both below schema 21 and any unknown field; a
+log written before 21 decodes without them. No writer emits them yet. The
+terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
+and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
+append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner
+decision F3.3-Q8 = a).
+
+Schema 22 (ADR-0066 decision 7, F1.6b) adds four optional fields to
+`attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),
+`adapter`, `model` (absent while the tier names none; no adapter of the first
+slice does) and, on the first attempt of each later tier, `escalation_reason`
+(`tier_exhausted` or `identical_evidence`). A loop without tiers emits none of
+them. A reader rejects them below schema 22, an unknown reason, and any of the
+last three without `tier`.
 
 ## 4. Graph format (ADR-0033)
 

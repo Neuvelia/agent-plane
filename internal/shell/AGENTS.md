@@ -9,6 +9,8 @@ runtime owns scheduling, accepted node values, loops and event emission.
 | Concern | Start here |
 | --- | --- |
 | Shell configuration, input-to-environment mapping, process lifecycle, output ports and typed failures | `executor.go` |
+| `config.isolation` values (F3.1c); the runtime owns eligibility and moves `cwd` | `isolation.go` |
+| Command resolution and launcher checks (F3.9 requirement 12, F3.9a T5) | `launch.go`, `launch_forms.go`, `launch_windows.go`, `launch_other.go` |
 | Shell unit and process-lifecycle tests | `executor_test.go` |
 | Graph bindings and declared port types | `internal/graph/AGENTS.md` |
 | Scheduling, log redaction, attempt IDs and acceptance | `internal/runtime/AGENTS.md` |
@@ -20,8 +22,12 @@ runtime owns scheduling, accepted node values, loops and event emission.
   neither command nor args are interpolated from bound inputs or passed through
   an implicit shell. An author may explicitly choose a shell executable. A
   missing `cwd` uses the runner directory; a relative `cwd` is resolved from
-  that directory at execution time, not from the graph file. Bare command
-  names use the runner's PATH. Reject unknown config fields and malformed
+  that directory at execution time, not from the graph file. The command is
+  resolved once to an absolute path (`launch.go`): a bare name through the
+  runner's PATH, never a PATH from the node's `env` (owner decision 2026-12-22
+  on #407), a name with a separator against `cwd` without lexical cleaning, so `..`
+  after a symbolic link resolves as the kernel did before. That path is checked and
+  started; argv[0] stays the configured command. Reject unknown config fields and malformed
   values before starting a process. `ValidateNodeConfig` checks static config
   without execution.
 - The child environment starts empty except for Go's platform-required
@@ -89,7 +95,9 @@ runtime owns scheduling, accepted node values, loops and event emission.
   fatal, not retry signals. Runtime withholds a rejected attempt's output,
   preserves accepted siblings and stops at the configured attempt budget.
   Rejected attempts may leave workspace side effects; this is not isolation
-  or rollback. A failing test as the check is the embedded Gate kind
+  or rollback. An enrolled loop Shell with `isolation: worktree` runs in the
+  mapped `cwd` of its own worktree (ADR-0041); the executor does not isolate by
+  itself and never rewrites `command` or `args`. A failing test as the check is the embedded Gate kind
   `test_command` (F1.4b, ADR-0042), not a non-zero producer exit.
 
 Read `docs/features/F0.5-shell-node.md`,
@@ -101,9 +109,21 @@ Use `docs/graph-spec.md` for the graph-facing config and output contract.
 Changes to process trust, graph config, outputs or retry semantics need a
 feature spec and, where root policy requires it, an ADR.
 
+- `Request.Launch` carries the launcher restrictions a run enforces (F3.9
+  requirement 12). `shell: off`, a `commands` allowlist that does not match the
+  resolved path (bare entries resolved through the same lookup, both sides
+  compared after `EvalSymlinks`; on Windows without case, and UNC, verbatim,
+  device and stream forms refused) and a mechanism that is no longer
+  available (`enforcement_unavailable`, fail closed) end with `FailurePolicy`
+  and a `*LaunchRefusal` before the process starts. Nothing in the runtime
+  sets it until T6 enables it together with `policy_blocked` (owner decision
+  D2=A of #407).
+
 ## Choose regression tests
 
 - Config, argv, cwd, environment and input mapping: `executor_test.go`.
+- Command resolution and launcher checks: `launch_test.go`,
+  `launch_unix_test.go`, `launch_windows_test.go`.
 - Start/exit/output failure evidence, cancellation, inherited pipes and log
   chunks: `executor_test.go`.
 - Loop attempt injection, reserved variable and CLI red/green/exhaustion:

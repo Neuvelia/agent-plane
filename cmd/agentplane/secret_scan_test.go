@@ -66,6 +66,7 @@ const declaredOutputGraph = "  leaker:\n    type: shell\n    config: {command: /
 // The accepted outputs of a finished run (Result.Outputs, Nodes[].Outputs) and
 // the CLI document built from them are redacted with the same set as events (C4.5).
 func TestRunSecretEchoedIntoGraphOutputIsRedactedInCLIDocument(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
 	t.Setenv(deliveryEnvName, deliveryValue)
 	path := writeGraph(t, strings.Replace(secretGraphText(declaredOutputGraph), "outputs: {}\n", "outputs:\n  out: {from: leaker.outputs.stdout}\n", 1))
 	exit, out, errout := cli(t, "run", path, "--json")

@@ -22,13 +22,49 @@ func pinnedDefinition() *graph.Definition {
 	}
 }
 
-// roadmap: F2.3b-AC1
+// roadmap: F2.3b-AC1, F3.1c-AC1
 func TestSemanticVersionUnchangedWhenLimitsAbsent(t *testing.T) {
 	got, err := yamlgraph.SemanticVersion(pinnedDefinition())
 	if err != nil {
 		t.Fatal(err)
 	}
 	const want = "sha256-v0:d292a865e1f48d172b5a551f3275c3fd2742e575d8fec065e02bf2c03fb63126"
+	if got != want {
+		t.Fatalf("version = %s, want %s", got, want)
+	}
+}
+
+// pinnedLoopDefinition is a correction loop without tiers; its version was
+// recorded on main before loop.tiers existed and must never change.
+func pinnedLoopDefinition() *graph.Definition {
+	return &graph.Definition{
+		SchemaVersion: graph.SchemaVersionV0, ID: "pin-loop",
+		Inputs: map[string]graph.InputDefinition{},
+		Nodes: map[string]graph.NodeDefinition{"work": {
+			Type:    "agent",
+			Config:  graph.NodeConfig{"adapter": "codex", "workspace": "/work", "task": "fix", "allowed_paths": []any{"src"}},
+			Outputs: map[string]graph.PortDefinition{"raw_metadata": {Type: graph.ValueTypeJSON, Required: true}},
+			Loop: &graph.LoopDefinition{
+				MaxAttempts: 3,
+				Gate: graph.LoopGateDefinition{
+					Inputs: map[string]graph.PortDefinition{"candidate": {Type: graph.ValueTypeJSON, Required: true}},
+					Config: graph.NodeConfig{"check_id": "quality", "kind": "json_predicate", "input": "candidate", "field": []any{"ok"}, "operator": "eq", "expected": true},
+				},
+				Bindings: []graph.LoopBinding{{From: "candidate.outputs.raw_metadata", To: "gate.inputs.candidate"}},
+			},
+		}},
+		Edges:   []graph.EdgeDefinition{},
+		Outputs: map[string]graph.OutputDefinition{},
+	}
+}
+
+// roadmap: F1.6b-AC8
+func TestSemanticVersionUnchangedWhenLoopTiersAbsent(t *testing.T) {
+	got, err := yamlgraph.SemanticVersion(pinnedLoopDefinition())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "sha256-v0:7a152c021caf2a43c5d89aceca9b472ac5f9c11c2a84178274d5c6c244ebf695"
 	if got != want {
 		t.Fatalf("version = %s, want %s", got, want)
 	}

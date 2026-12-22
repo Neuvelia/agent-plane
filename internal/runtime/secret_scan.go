@@ -76,8 +76,15 @@ func (b *scanBook) take(id string) scanSession {
 type scanRequest struct {
 	id       string
 	node     graph.NodeDefinition
-	number   int
 	redactor *logRedactor
+	// endsLoop forecasts whether a red check ends the loop (batchState.forecast);
+	// nil for a node without a loop.
+	endsLoop func(*events.GateCheckPayload) bool
+	// worktree is the isolated node's whole worktree, or empty. Its non-ignored
+	// files are integrated wherever they are, so all of it is scanned even when
+	// the Shell cwd is a subdirectory. The scan also covers ignored files, which
+	// are not integrated and go with the worktree under the default retention.
+	worktree string
 }
 
 // scanned wraps one worker cycle. A node without a grant runs untouched: no
@@ -92,7 +99,7 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 		return produce()
 	}
 	if _, open := m.scans.lookup(request.id); !open {
-		m.scans.store(request.id, m.beginScan(ctx, scanRoot(request.node)))
+		m.scans.store(request.id, m.beginScan(ctx, scanRoot(request)))
 	}
 	work := produce()
 	if ctx.Err() != nil {
@@ -107,11 +114,14 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 	return work
 }
 
-// scanRoot is the directory a node works in: the Agent workspace (the isolated
-// worktree after isolatedNode) or the Shell cwd. Empty means the runner's own.
-func scanRoot(node graph.NodeDefinition) string {
+// scanRoot is the directory a node works in: its isolated worktree, the Agent
+// workspace or the Shell cwd. Empty means the runner's own.
+func scanRoot(request scanRequest) string {
+	if request.worktree != "" {
+		return request.worktree
+	}
 	for _, key := range []string{"workspace", "cwd"} {
-		if root, ok := node.Config[key].(string); ok {
+		if root, ok := request.node.Config[key].(string); ok {
 			return root
 		}
 	}
@@ -146,12 +156,11 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, target
 	return secretScanCheck(observation, pathRedactor(redactor))
 }
 
-// attemptWillRetry mirrors the rule acceptBatchResults applies to a red,
-// valid check below the attempt budget: only then does another attempt follow.
+// attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
+// check; whether the loop has an attempt left is the same decision (endsLoop).
 func attemptWillRetry(ctx context.Context, request scanRequest, work completedNode) bool {
-	loop := request.node.Loop
-	return loop != nil && work.check != nil && !work.checkInvalid &&
-		work.check.Verdict == events.CheckRed && request.number < loop.Attempts() && ctx.Err() == nil
+	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
+		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
 }
 
 // recordSecretScans emits each finished node's scan result before anything else
