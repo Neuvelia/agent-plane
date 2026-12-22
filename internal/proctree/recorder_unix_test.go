@@ -7,9 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"syscall"
 	"testing"
@@ -105,6 +107,29 @@ func TestRecorderSeesTheChildBeforeItIsReapedEvenAsAZombie(t *testing.T) {
 	recorder.only(t, "starting", "started", "ended")
 }
 
+// The operating system refuses the start, after os/exec accepted the command.
+func TestRecorderSeesARefusedExecAsEndedWithoutStarted(t *testing.T) {
+	notExecutable := filepath.Join(t.TempDir(), "plain")
+	if err := os.WriteFile(notExecutable, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &fakeRecorder{}
+	_, err := StartRecorded(&exec.Cmd{Path: notExecutable}, nil, recorder)
+	var pathErr *fs.PathError
+	if !errors.As(err, &pathErr) {
+		t.Fatalf("start error %T must stay *fs.PathError", err)
+	}
+	recorder.only(t, "starting", "ended")
+}
+
+func TestAnUnreadableIdentityIsNotRecordedAsStarted(t *testing.T) {
+	recorder := &fakeRecorder{}
+	var record recording
+	record.starting(recorder)
+	record.started(0) // no process has this id, so reading it fails
+	recorder.only(t, "starting")
+}
+
 func TestRecorderIsToldOnceThatTheGroupIsEmpty(t *testing.T) {
 	recorder := &fakeRecorder{}
 	tree, r := startRecorded(t, recorder, "hold")
@@ -170,6 +195,62 @@ func TestEmptyDoesNotWaitForATerminateInProgress(t *testing.T) {
 	if empty {
 		t.Fatal("Empty waited for Terminate, or reported a live group empty")
 	}
+}
+
+// While one caller is inside Ended, no other caller waits for it: the recorder
+// may be waiting for a lock that the other caller holds. The deadline is only a
+// hang guard.
+func TestNobodyWaitsForAnotherCallersEnded(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	recorder := &fakeRecorder{onEnded: func() { close(entered); <-release }}
+	tree, r := startRecorded(t, recorder, "hold")
+	readReadyPID(t, r)
+	first := make(chan error, 1)
+	go func() {
+		_, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+		first <- err
+	}()
+	<-entered
+	others := make(chan bool, 1)
+	go func() {
+		out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+		others <- tree.Empty() && err == nil && out.Method == MethodAlreadyExited
+	}()
+	select {
+	case ok := <-others:
+		if !ok {
+			t.Error("the terminated tree was not reported as ended")
+		}
+	case <-time.After(testGrace):
+		t.Error("Terminate or Empty waited for the recorder of another caller")
+	}
+	close(release)
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	recorder.only(t, "starting", "started", "ended")
+}
+
+// The race detector is the assertion: Empty and Terminate share their latches.
+func TestEmptyMayRunBesideTerminate(t *testing.T) {
+	recorder := &fakeRecorder{}
+	tree, r := startRecorded(t, recorder, "hold")
+	readReadyPID(t, r)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for !tree.Empty() {
+				runtime.Gosched()
+			}
+		}()
+	}
+	if _, err := tree.Terminate(context.Background(), Policy{Grace: testGrace}); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	recorder.only(t, "starting", "started", "ended")
 }
 
 func TestALeakedGroupIsNotRecordedAsEnded(t *testing.T) {

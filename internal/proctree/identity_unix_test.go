@@ -115,6 +115,18 @@ func TestReadersRefuseIDsThatNameMoreThanOneProcess(t *testing.T) {
 	}
 }
 
+// A process that is not listed but answers to the kernel is hidden, not gone.
+func TestAnUnlistedLiveProcessIsNotReportedAsGone(t *testing.T) {
+	_, r := startHelper(t, "hold")
+	pid := readReadyPID(t, r)
+	if err := confirmNoProcess(pid); err == nil || errors.Is(err, ErrNoProcess) {
+		t.Errorf("confirmNoProcess of a live process = %v; want an error other than ErrNoProcess", err)
+	}
+	if err := confirmNoGroup(pid); err == nil {
+		t.Error("confirmNoGroup accepted a live group")
+	}
+}
+
 func TestGroupMembersListsTheLeaderAndItsDescendants(t *testing.T) {
 	_, r := startHelper(t, "spawn")
 	leader, child := readPIDs(t, r)

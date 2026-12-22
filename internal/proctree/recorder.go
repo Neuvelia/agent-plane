@@ -1,6 +1,6 @@
 package proctree
 
-import "sync"
+import "sync/atomic"
 
 // Recorder is told about owned processes, so that a later runner can find those
 // that outlived this one (ADR-0083). One Recorder may serve concurrent starts.
@@ -8,6 +8,9 @@ import "sync"
 // Recording never decides whether a process runs: the methods return no error,
 // because Tree would have nothing to do with one. An implementation keeps its
 // own failures, must not block for long, and must not call back into the Tree.
+//
+// Start, Terminate and Empty call it on the caller's goroutine. Do not call them
+// while holding a lock that the recorder takes.
 type Recorder interface {
 	// Starting is called right before the start. Nil means "not recorded".
 	Starting() RecordEntry
@@ -21,7 +24,7 @@ type RecordEntry interface {
 	// stays unidentified.
 	Started(Identity)
 	// Ended is called at most once: when the start failed (no Started call
-	// then), or when Terminate or Empty saw the group empty.
+	// then), or when Terminate or Empty had proof that the group is empty.
 	Ended()
 }
 
@@ -29,7 +32,9 @@ type RecordEntry interface {
 // method does nothing.
 type recording struct {
 	entry RecordEntry
-	once  sync.Once // guards Ended
+	// ending is set by the one caller that calls Ended. Not a sync.Once: that
+	// would make every other caller wait for the recorder.
+	ending atomic.Bool
 }
 
 func (r *recording) starting(recorder Recorder) {
@@ -50,7 +55,7 @@ func (r *recording) started(pid int) {
 }
 
 func (r *recording) ended() {
-	if r.entry != nil {
-		r.once.Do(r.entry.Ended)
+	if r.entry != nil && r.ending.CompareAndSwap(false, true) {
+		r.entry.Ended()
 	}
 }

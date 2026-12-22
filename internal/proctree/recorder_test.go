@@ -2,10 +2,7 @@ package proctree
 
 import (
 	"errors"
-	"io/fs"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -14,6 +11,7 @@ import (
 // fakeRecorder keeps every entry; one value serves concurrent starts.
 type fakeRecorder struct {
 	onStarted func(Identity) // runs inside Started when set
+	onEnded   func()         // runs inside Ended when set
 	mu        sync.Mutex
 	entries   []*fakeEntry
 }
@@ -42,6 +40,9 @@ func (e *fakeEntry) Started(id Identity) {
 }
 
 func (e *fakeEntry) Ended() {
+	if e.recorder.onEnded != nil {
+		e.recorder.onEnded()
+	}
 	e.recorder.mu.Lock()
 	defer e.recorder.mu.Unlock()
 	e.calls = append(e.calls, "ended")
@@ -62,28 +63,13 @@ func (r *fakeRecorder) only(t *testing.T, want ...string) Identity {
 }
 
 func TestRecorderSeesAFailedStartAsEndedWithoutStarted(t *testing.T) {
-	notExecutable := filepath.Join(t.TempDir(), "plain")
-	if err := os.WriteFile(notExecutable, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
+	recorder := &fakeRecorder{}
+	_, err := StartRecorded(exec.Command("agentplane-proctree-no-such-binary"), nil, recorder)
+	var execErr *exec.Error
+	if !errors.As(err, &execErr) {
+		t.Fatalf("start error %T must stay *exec.Error", err)
 	}
-	t.Run("binary not found", func(t *testing.T) {
-		recorder := &fakeRecorder{}
-		_, err := StartRecorded(exec.Command("agentplane-proctree-no-such-binary"), nil, recorder)
-		var execErr *exec.Error
-		if !errors.As(err, &execErr) {
-			t.Fatalf("start error %T must stay *exec.Error", err)
-		}
-		recorder.only(t, "starting", "ended")
-	})
-	t.Run("operating system refuses", func(t *testing.T) {
-		recorder := &fakeRecorder{}
-		_, err := StartRecorded(&exec.Cmd{Path: notExecutable}, nil, recorder)
-		var pathErr *fs.PathError
-		if !errors.As(err, &pathErr) {
-			t.Fatalf("start error %T must stay *fs.PathError", err)
-		}
-		recorder.only(t, "starting", "ended")
-	})
+	recorder.only(t, "starting", "ended")
 }
 
 func TestRecorderIsNotCalledWhenPrepareFails(t *testing.T) {

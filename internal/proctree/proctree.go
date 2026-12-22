@@ -91,24 +91,31 @@ func (t *Tree) Terminate(ctx context.Context, p Policy) (Outcome, error) {
 	if t == nil || t.cmd == nil {
 		return Outcome{Method: MethodAlreadyExited, Grace: p.grace()}, nil
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	out, err := t.terminate(ctx, p)
-	if out.Leaked == 0 {
-		t.record.ended()
+	out, err := t.terminateOnce(ctx, p)
+	// Outside mu, so a recorder that takes its time blocks no other caller.
+	if t.record.entry != nil && out.Leaked == 0 {
+		t.Empty()
 	}
 	return out, err
 }
 
-// Empty reports whether the tree has no member left that can run, by the same
-// observation Terminate uses, and tells the recorder when it has none. It
-// signals nothing and does not wait for a Terminate in progress. Any doubt
-// answers false. A nil or never started Tree is empty.
+func (t *Tree) terminateOnce(ctx context.Context, p Policy) (Outcome, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.terminate(ctx, p)
+}
+
+// Empty reports whether the tree provably has no member left that can run, and
+// tells the recorder when it has none. It signals nothing and waits neither for
+// a Terminate in progress nor for an Ended call of another caller, which may
+// still be running when it returns true. Any doubt answers false, a process
+// table that cannot be read completely included, even after a Terminate that
+// reported success. A nil or never started Tree is empty.
 func (t *Tree) Empty() bool {
 	if t == nil || t.cmd == nil {
 		return true
 	}
-	if !t.treeEmpty() {
+	if !t.provenEmpty() {
 		return false
 	}
 	t.record.ended()
