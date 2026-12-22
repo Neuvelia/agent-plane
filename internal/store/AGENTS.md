@@ -55,8 +55,9 @@ it does not execute graphs or define event payloads.
   `*UnsupportedSchemaError`, `*FormatError`; the store knows no CLI codes.
   `Close` leaves the log byte-identical. `Proceed` alone removes the torn tail
   (every byte after the last newline, through a non-append handle because of
-  Windows), syncs and returns a `Writer` that accepts `run_resumed` first and
-  only this run's events with rising sequences (gaps stay valid); a refused
+  Windows), syncs and returns a `Writer` that accepts `run_resumed` first (and
+  only once), then only this run's events with rising sequences (gaps stay
+  valid) up to `run_finished`; `Proceed` refuses a log that changed; a refused
   event writes nothing and latches. `Summary.ResumeCount` counts `run_resumed`;
   `RuntimeVersion` stays the version that started the run.
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and

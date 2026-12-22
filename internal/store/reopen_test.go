@@ -240,6 +240,8 @@ func TestReopenedWriterRefusesEventsThatDoNotContinueTheLog(t *testing.T) {
 		"sequence lower":           {bad: resumed(runA, 1)},
 		"later event repeats":      {before: []events.Event{resumed(runA, 3)}, bad: ready(runA, 3)},
 		"later event of other run": {before: []events.Event{resumed(runA, 3)}, bad: ready(runB, 4)},
+		"after run_finished":       {before: []events.Event{resumed(runA, 3), finished(runA, 4, "failed", reopenAt)}, bad: ready(runA, 5)},
+		"second run_resumed":       {before: []events.Event{resumed(runA, 3)}, bad: resumed(runA, 4)},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -336,6 +338,9 @@ func TestReopenRefusalsLeaveLogByteIdentical(t *testing.T) {
 			if readBytes(t, path) != before {
 				t.Fatal("a refusal changed the log")
 			}
+			if name != "locked" { // there the test itself holds the lock
+				assertLockFree(t, s)
+			}
 		})
 	}
 }
@@ -394,28 +399,77 @@ func TestReopenCreatesAMissingRunLock(t *testing.T) {
 	appendAll(t, proceed(t, s), resumed(runA, 3))
 }
 
-func TestProceedRefusesALogReplacedOrGrownUnderTheLock(t *testing.T) {
-	for name, change := range map[string]func(t *testing.T, path string){
-		"grown": func(t *testing.T, path string) { appendBytes(t, path, "more") },
-		"replaced": func(t *testing.T, path string) {
-			data := readBytes(t, path)
-			overwrite(t, path+".new", data)
-			if err := os.Rename(path+".new", path); err != nil {
-				t.Fatal(err)
-			}
-		},
-	} {
+func TestProceedRefusesALogChangedUnderTheLock(t *testing.T) {
+	grow := func(t *testing.T, path string) { appendBytes(t, path, "more") }
+	replace := func(t *testing.T, path string) {
+		overwrite(t, path+".new", readBytes(t, path))
+		if err := os.Rename(path+".new", path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shrink := func(t *testing.T, path string) {
+		data := readBytes(t, path)
+		overwrite(t, path, data[:len(data)-20])
+	}
+	cases := map[string]struct {
+		tail   string
+		change func(t *testing.T, path string)
+	}{
+		"grown, torn tail":    {`{"torn`, grow},
+		"replaced, torn tail": {`{"torn`, replace},
+		"grown":               {"", grow},
+		"replaced":            {"", replace},
+		"shrunk":              {"", shrink},
+	}
+	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			s, path := interrupted(t)
-			appendBytes(t, path, `{"torn`)
+			appendBytes(t, path, tc.tail)
 			r := reopen(t, s)
-			change(t, path)
+			tc.change(t, path)
 			before := readBytes(t, path)
-			if _, err := r.Proceed(); !errors.Is(err, ErrCorruptLog) || readBytes(t, path) != before {
-				t.Fatal(err)
+			w, err := r.Proceed()
+			if w != nil {
+				closeWriter(t, w)
 			}
-			reopen(t, s) // the lock was released
+			if !errors.Is(err, ErrCorruptLog) || readBytes(t, path) != before {
+				t.Fatalf("%v", err)
+			}
+			assertLockFree(t, s)
 		})
+	}
+}
+
+func assertLockFree(t *testing.T, s Store) {
+	t.Helper()
+	lock, err := acquireRunLock(filepath.Join(s.Dir, runA, lockFile), false)
+	if err != nil {
+		t.Fatalf("the run lock was not released: %v", err)
+	}
+	if err := lock.release(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The Writer owns the lock after Proceed: closing the Reopening, as a deferred
+// Close does, must not let a second writer in.
+func TestCloseAfterProceedKeepsTheWritersLock(t *testing.T) {
+	s, _ := interrupted(t)
+	s.lockPause = func(time.Duration) {}
+	r := reopen(t, s)
+	w, err := r.Proceed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeWriter(t, w) })
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if second, err := s.Reopen(runA); !errors.Is(err, ErrRunLocked) {
+		if err == nil {
+			err = second.Close()
+		}
+		t.Fatalf("a second reopen got in: %v", err)
 	}
 }
 

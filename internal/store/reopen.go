@@ -217,14 +217,23 @@ func (r *Reopening) openForAppend() (*os.File, error) {
 			return nil, fmt.Errorf("remove torn line: %w", err)
 		}
 	}
-	f, _, err := openSameLog(path, os.O_WRONLY|os.O_APPEND, r.info)
+	f, info, err := openSameLog(path, os.O_WRONLY|os.O_APPEND, r.info)
 	if err != nil {
 		return nil, err
+	}
+	// removeTail checks the size before it truncates; a log without a torn
+	// line reaches only this check.
+	if info.Size() != r.size-r.tail {
+		return nil, errors.Join(errChanged(), f.Close())
 	}
 	if err := f.Sync(); err != nil {
 		return nil, errors.Join(fmt.Errorf("sync event log: %w", err), f.Close())
 	}
 	return f, nil
+}
+
+func errChanged() error {
+	return fmt.Errorf("%w: %s changed while the run was locked", ErrCorruptLog, eventsFile)
 }
 
 // removeTail truncates through its own handle: Windows cannot truncate a file
@@ -235,7 +244,7 @@ func (r *Reopening) removeTail(path string) error {
 		return err
 	}
 	if info.Size() != r.size {
-		err = fmt.Errorf("%w: %s changed while the run was locked", ErrCorruptLog, eventsFile)
+		err = errChanged()
 	}
 	if err == nil {
 		err = f.Truncate(r.size - r.tail)
@@ -271,18 +280,23 @@ func (w *Writer) admit(e events.Event) error {
 }
 
 // checkResumed holds a reopened writer to its log: it stays open, starts with
-// run_resumed, and every event is this run's and follows the last durable one.
+// its only run_resumed, ends at run_finished, and every event is this run's and
+// follows the last durable one.
 // Sequence gaps are valid (omitted progress).
 func (w *Writer) checkResumed(e events.Event) error {
 	switch {
 	case w.file == nil:
 		return errors.New("append to a closed reopened run")
+	case w.summary.FinishedAt != nil:
+		return errors.New("append after run_finished")
 	case string(e.RunID) != w.summary.RunID:
 		return fmt.Errorf("event of run %q appended to run %s", e.RunID, w.summary.RunID)
 	case e.Sequence <= w.summary.LastSequence:
 		return fmt.Errorf("event sequence %d does not follow %d", e.Sequence, w.summary.LastSequence)
 	case w.summary.ResumeCount == w.resumesBefore && e.Type != events.RunResumed:
 		return fmt.Errorf("first event of a resumed run is %q, not run_resumed", e.Type)
+	case w.summary.ResumeCount > w.resumesBefore && e.Type == events.RunResumed:
+		return errors.New("a resumed run has one run_resumed")
 	}
 	return nil
 }
