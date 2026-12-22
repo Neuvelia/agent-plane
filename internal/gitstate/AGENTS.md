@@ -69,11 +69,19 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   every snapshot (`observeIndex`, Gate and adapter alike), the working-tree
   count and attemptdiff's `Snapshot` call it. It covers wholly ignored folders
   in all of them, so their verdicts agree, and enters neither `.git` nor a
-  symlink or junction. Do not replace it with a check of Git's listing.
+  symlink or junction. It also refuses a name that is not valid Unicode (a lone
+  UTF-16 surrogate), which Git cannot open either. A folder that is gone when
+  looked at again is skipped; any other listing error fails closed. Do not
+  replace it with a check of Git's listing.
+- So on Windows the time of a working-tree count also depends on ignored files,
+  which `git status` skips: the walk has its own 3 s bound and reports
+  `timeout` beyond it (walk alone on 200,000 ignored files in 20,000 folders,
+  other jobs running: 2.2 to 4.2 s).
 - `ConfinedPath` rejects absolute, empty, invalid UTF-8 and NUL paths, dot
   or parent segments, `.git` in any letter case, and symlink or non-directory
   ancestors. On Windows it also rejects a component Win32 would rewrite
-  (trailing dot or space, reserved device name, a colon or a backslash), also
+  (trailing dot or space, reserved device name, a colon or a backslash; paths
+  that are not valid UTF-8 are refused on every system), also
   for a path that is only in the index, so it is an inspection error, never
   silently skipped or read as its sibling; these names are ordinary elsewhere. Validate each listed path before inspection; do not replace
   this with string prefix matching. These checks handle untrusted Git paths

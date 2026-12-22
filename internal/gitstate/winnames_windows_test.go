@@ -97,6 +97,8 @@ var hiddenByGit = []struct{ name, path, sibling string }{
 	{name: "nested folder", path: "a/dot./evil.txt"},
 	{name: "deeper file", path: "dot./sub/evil.txt"},
 	{name: "inside an ignored folder", path: "ign/dot./evil.txt"},
+	// A lone UTF-16 surrogate: Git reads it as U+FFFD and cannot open the folder.
+	{name: "folder name that is not Unicode", path: "x\xed\xa0\x80/evil.txt"},
 }
 
 // Issue #324 (F1.8, F2.5e).
@@ -149,5 +151,32 @@ func TestCheckNamesSkipsGitDirAndJunctions(t *testing.T) {
 	cancel()
 	if err := CheckNames(cancelled, root); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// Issue #324: a folder removed during the walk does not fail it; a folder that
+// stays and cannot be listed does.
+func TestCheckNamesToleratesOnlyAVanishedFolder(t *testing.T) {
+	t.Cleanup(func() { readDir = os.ReadDir })
+	for _, vanishes := range []bool{true, false} {
+		root := t.TempDir()
+		sub := filepath.Join(root, "sub")
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		readDir = func(dir string) ([]os.DirEntry, error) {
+			if dir != sub {
+				return os.ReadDir(dir)
+			}
+			if vanishes {
+				if err := os.Remove(sub); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return nil, os.ErrPermission
+		}
+		if err := CheckNames(context.Background(), root); (err == nil) != vanishes {
+			t.Errorf("vanishes=%v: got %v", vanishes, err)
+		}
 	}
 }

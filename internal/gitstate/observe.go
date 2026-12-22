@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode/utf8"
 )
 
 // ObservationArgs are the leading Git arguments for calls that observe a
@@ -33,7 +34,7 @@ func rewrittenByWin32(name string) bool {
 }
 
 const rewrittenNameMessage = "the workspace holds a file or folder whose name Windows rewrites " +
-	"(it ends in a dot or a space, is a reserved device name, or contains a colon or a backslash); " +
+	"(it ends in a dot or a space, is a reserved device name, contains a colon or a backslash, or is not valid Unicode); " +
 	"find it with `git ls-files`, `git ls-files --others` or a directory listing (Git may not list what such a folder holds), " +
 	`then rename or delete it through a \\?\ path or from WSL; if it is only in the Git index, remove it from the index from WSL or Linux`
 
@@ -53,10 +54,7 @@ func checkDirNames(ctx context.Context, dir string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil // removed while walking
-	}
+	entries, err := listDir(dir)
 	if err != nil {
 		return fail("git", "cannot list a workspace folder", err)
 	}
@@ -68,12 +66,28 @@ func checkDirNames(ctx context.Context, dir string) error {
 	return nil
 }
 
+// readDir is a seam so a test can remove a folder under the walk.
+var readDir = os.ReadDir
+
+// listDir lists dir; a folder removed while walking has no names. Windows can
+// report a pending delete as another error, so look once more before failing.
+func listDir(dir string) ([]fs.DirEntry, error) {
+	entries, err := readDir(dir)
+	if err == nil {
+		return entries, nil
+	}
+	if _, statErr := os.Lstat(dir); errors.Is(statErr, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return nil, err
+}
+
 func checkEntryName(ctx context.Context, dir string, entry fs.DirEntry) error {
 	name := entry.Name()
 	if strings.EqualFold(name, ".git") {
 		return nil
 	}
-	if rewrittenByWin32(name) {
+	if rewrittenByWin32(name) || !utf8.ValidString(name) {
 		return fail("git", rewrittenNameMessage, nil)
 	}
 	full := filepath.Join(dir, name)

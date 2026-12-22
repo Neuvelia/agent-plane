@@ -47,3 +47,33 @@ func TestChangedFilesScopeDenyNeverGreenBelowARewrittenFolder(t *testing.T) {
 		})
 	}
 }
+
+// Issue #324 (F1.8): a folder named with a lone UTF-16 surrogate needs no \\?\
+// path to create, and Git lists nothing below it.
+func TestChangedFilesScopeDenyNeverGreenBelowANonUnicodeFolder(t *testing.T) {
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skipf("no git: %v", err)
+	}
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"commit", "-q", "--allow-empty", "-m", "base"}} {
+		c := exec.Command(gitPath, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid"}, args...)...)
+		c.Dir = dir
+		c.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	baseline := captureScope(t, dir)
+	folder := dir + "\\x\xed\xa0\x80"
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder+`\evil.txt`, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := CheckChangedFiles(context.Background(), baseline, []string{"src/**"}, "deny", "scope")
+	if err == nil {
+		t.Fatalf("verdict %s (%s) instead of an inspection error", p.Verdict, p.Reason)
+	}
+}
