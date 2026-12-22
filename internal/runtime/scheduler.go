@@ -62,6 +62,9 @@ type ExecutionObservation struct {
 	// for nodes without assignment and for a loop's embedded Gate, prints only a
 	// count and refuses serialization; only the process launcher reads it.
 	SecretEnv secrets.Env
+	// Launch holds the launcher restrictions of a Shell node run (F3.9a T6a).
+	// It is empty for every other node type and for a loop's embedded Gate.
+	Launch LaunchRestrictions
 }
 type ObservedExecutor interface {
 	ExecuteNodeObserved(context.Context, string, graph.NodeDefinition, map[string]graph.Value, ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error)
@@ -176,6 +179,10 @@ type completedNode struct {
 	// scan is the node run's secret_in_workspace Check Result, set by the worker
 	// after the final attempt and emitted by the coordinator.
 	scan *events.GateCheckPayload
+	// blocked is set by the worker when the node's policy refused its launch
+	// in enforce mode; the coordinator records it and fails the node as
+	// policy_blocked.
+	blocked *policyBlock
 }
 
 const maxEventLogChunk = 16 * 1024
@@ -223,6 +230,9 @@ type runMachine struct {
 	grants map[string]secrets.Env
 	// policy holds the policy_evaluated payload of each node that gets one.
 	policy map[string]events.PolicyEvaluatedPayload
+	// launch holds the launcher rules of each Shell node that has any; read
+	// only by launchFor.
+	launch map[string]LaunchRestrictions
 	// scanner and scans serve the workspace scan of granted nodes (secret_scan.go).
 	scanner WorkspaceScanner
 	scans   scanBook
@@ -766,9 +776,16 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 			}
 			check = &snapshot
 		}
+		recordViolation := func(refusal LaunchViolation) {
+			logMu.Lock()
+			defer logMu.Unlock()
+			if !closed {
+				m.recordLaunchViolation(eventScope{nodeID: id, nodeRunID: nodeRunID, attemptID: attemptID}, refusal, redactionTemplate)
+			}
+		}
 		if hasObserved {
 			call(func() execOutcome {
-				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: attemptID != "" && attemptNumber == 0, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node)})
+				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: attemptID != "" && attemptNumber == 0, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation)})
 				return execOutcome{outputs: o, evidence: ev, err: e}
 			})
 		} else {
@@ -804,5 +821,5 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	if evidence != nil {
 		evidence = redactedEvidence(*evidence, redactionTemplate)
 	}
-	return completedNode{id: id, attemptID: attemptID, outputs: outputs, evidence: evidence, check: check, checkInvalid: checkInvalid, err: err, timedOut: timedOut && !abandoned, shutdown: abandoned}
+	return completedNode{id: id, attemptID: attemptID, outputs: outputs, evidence: evidence, check: check, checkInvalid: checkInvalid, err: err, timedOut: timedOut && !abandoned, shutdown: abandoned, blocked: m.blockedLaunch(id, node, err, redactionTemplate)}
 }

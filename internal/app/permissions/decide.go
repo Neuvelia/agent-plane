@@ -29,10 +29,11 @@ type Prober interface {
 
 // Mechanisms names the enforcement the running build implements. A fact alone
 // never makes a permission preventable, and a mechanism that is not built is
-// never reported as available: T6 sets ShellLauncherChecks together with the
-// policy_blocked failure kind, enabling the launcher check for `shell: off` and
-// `commands` that T5 built in internal/shell (owner decision D2=A of #376,
-// 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
+// never reported as available: the CLI composition root sets
+// ShellLauncherChecks since T6a, together with the policy_blocked failure
+// kind, because its Shell executor hands the run's launcher rules for
+// `shell: off` and `commands` to the launcher T5 built in internal/shell
+// (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
 // integration refusal of an isolated Agent's out-of-scope change (owner
 // decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b adds
 // the Landlock helper and the namespaces, and each flips one field.
@@ -75,7 +76,7 @@ func (s subject) state(permission string) string {
 		if s.mechanism.ShellLauncherChecks {
 			return events.PolicyStatePrevented // the launcher, on every platform
 		}
-		return events.PolicyStateUnenforceable // until T6 (D2=A of #376 and #407)
+		return events.PolicyStateUnenforceable // a build without the launcher check (D2=A of #376 and #407)
 	case events.PolicyPermissionPathsWrite:
 		if s.mechanism.ShellWriteConfinement && s.facts.Landlock {
 			return events.PolicyStatePrevented
@@ -110,7 +111,7 @@ func (s subject) agentState(permission string) string {
 // afterTheFact is the state of a write request nothing prevents: detected when
 // Git evidence works on this host, unobserved otherwise. The spec narrows
 // detected to a node whose cwd is inside a Git work tree; that per-node check
-// is criterion A15 (T6), so until then the state is host-level.
+// is criterion A15 (T6b), so until then the state is host-level.
 func (s subject) afterTheFact() string {
 	if s.facts.GitEvidence {
 		return events.PolicyStateDetected

@@ -79,17 +79,61 @@ func TestBareAllowlistNameDoesNotMatchALocalFileOfTheSameName(t *testing.T) {
 	requireRefused(t, err, filepath.Join(localDir, "started"), events.PolicyPermissionCommands, events.PolicyReasonLaunchRefused)
 }
 
-func TestAllowlistComparesPathsAfterSymlinks(t *testing.T) {
+// Owner decision 2026-12-22 on #414 (decision 1 = A): on POSIX the allowlist
+// compares the looked-up path without evaluating symbolic links.
+func TestAllowlistComparesTheLookedUpPathWithoutFollowingSymlinks(t *testing.T) {
 	_, tool := writeTool(t, "target")
-	link := filepath.Join(t.TempDir(), "alias")
+	linkDir := t.TempDir()
+	link := filepath.Join(linkDir, "alias")
 	if err := os.Symlink(tool, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": link}}
-	got, err := runTool(t, node, LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{tool}}})
+	got, err := runTool(t, node, LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{link}}})
 	if err != nil || got != "target|"+link {
 		t.Fatalf("symlinked command = %q / %v, want it started from the link path", got, err)
 	}
+	marker := filepath.Join(linkDir, "started") // the tool marks the directory it was started from
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runTool(t, node, LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{tool}}})
+	requireRefused(t, err, marker, events.PolicyPermissionCommands, events.PolicyReasonLaunchRefused)
+}
+
+// A multi-call binary reached through two links on the runner's PATH: an
+// allowlist naming one link admits only that link, never its sibling.
+func TestBusyboxAliasNotListedIsRefused(t *testing.T) {
+	_, binary := writeTool(t, "multi")
+	pathDir := t.TempDir()
+	for _, alias := range []string{"ls", "rm"} {
+		if err := os.Symlink(binary, filepath.Join(pathDir, alias)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	t.Setenv("PATH", pathDir)
+	allowLS := LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{"ls"}}}
+	marker := filepath.Join(pathDir, "started") // the tool marks the directory it was started from
+	rm := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "rm"}}
+	_, err := runTool(t, rm, allowLS)
+	requireRefused(t, err, marker, events.PolicyPermissionCommands, events.PolicyReasonLaunchRefused)
+	ls := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "ls"}}
+	if got, err := runTool(t, ls, allowLS); err != nil || got != "multi|"+filepath.Join(pathDir, "ls") {
+		t.Fatalf("listed alias = %q / %v, want it started", got, err)
+	}
+}
+
+// A ".." element is never cleaned lexically for the comparison: the kernel
+// resolves it after a symbolic link, so such a path matches no entry.
+func TestCommandPathWithDotDotMatchesNoAllowlistEntry(t *testing.T) {
+	dir, tool := writeTool(t, "local")
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "../tool", "cwd": sub}}
+	_, err := runTool(t, node, LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{tool}}})
+	requireRefused(t, err, filepath.Join(dir, "started"), events.PolicyPermissionCommands, events.PolicyReasonLaunchRefused)
 }
 
 // The kernel resolves ".." in a relative command or cwd after following a

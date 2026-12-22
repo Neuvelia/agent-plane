@@ -32,9 +32,13 @@ func selectAgentExecutor(def *graph.Definition, agents agent.Executor, policy pr
 }
 
 // needsNodeExecutor reports whether the graph needs the composed executor: a
-// node that is not Shell, a loop, or a node that is assigned secrets. Only the
-// composed executor hands runtime-owned values (a granted secret_env) to Shell.
+// node that is not Shell, a loop, a node that is assigned secrets, or a
+// declared execution policy. Only the composed executor hands runtime-owned
+// values (a granted secret_env, the launcher rules of F3.9a T6a) to Shell.
 func needsNodeExecutor(def *graph.Definition) bool {
+	if graph.DeclaresExecutionPolicy(def) {
+		return true
+	}
 	for _, node := range def.Nodes {
 		if node.Type != shellNodeType || node.Loop != nil || assignsSecrets(node) {
 			return true
