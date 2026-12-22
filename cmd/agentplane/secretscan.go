@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"time"
 
 	"agentplane/internal/adapter/secretscan"
@@ -57,11 +56,10 @@ type gitWorkTrees struct{}
 // workTreeTimeout bounds one answer, so a slow Git leaves the node unobserved.
 const workTreeTimeout = 10 * time.Second
 
-// WorkTreeRoot implements permissions.WorkTreeProber.
+// WorkTreeRoot implements permissions.WorkTreeProber. On Windows the answer
+// does not matter: the host reports no Git evidence there
+// (hostprobe.gitEvidence), so no write is ever detected.
 func (gitWorkTrees) WorkTreeRoot(ctx context.Context, dir string) bool {
-	if goruntime.GOOS == "windows" {
-		return false // Git evidence is POSIX-only (hostprobe.gitEvidence)
-	}
 	absolute, err := absoluteScanRoot(dir)
 	if err != nil {
 		return false
