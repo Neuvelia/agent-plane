@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -68,20 +69,61 @@ func readProcess(root string, pid int) (Process, error) {
 // It fails rather than return a list that may lack a member it could not read.
 // A /proc mounted with hidepid may hide processes without a trace, so there it
 // always fails, for root too.
+//
+// A list with a live member may lack one that was forked meanwhile. A list
+// without a live member is proof that the group has none.
 func GroupMembers(pgid int) ([]Process, error) { return groupMembers(procRoot, pgid) }
 
 func groupMembers(root string, pgid int) ([]Process, error) {
 	if err := errors.Join(checkGroup(pgid), checkOwnProc(root), checkNothingHidden(root)); err != nil {
 		return nil, err
 	}
+	for range settleAttempts {
+		before, err := lastPID(root)
+		if err != nil {
+			return nil, err
+		}
+		members, err := scanGroupTwice(root, pgid)
+		if err != nil {
+			return nil, err
+		}
+		if anyLive(members) {
+			return members, nil
+		}
+		if len(members) == 0 {
+			return nil, confirmNoGroup(pgid)
+		}
+		if after, err := lastPID(root); err != nil || after == before {
+			return members, err
+		}
+	}
+	return nil, fmt.Errorf("listing process group %d: new processes kept starting", pgid)
+}
+
+// settleAttempts bounds how often a listing without a live member is repeated
+// because some process was created meanwhile.
+const settleAttempts = 5
+
+// scanGroupTwice reads the group a second time when the first scan shows no live
+// member. One scan is not enough: a member may fork and exit between being
+// listed and being read, and its child is then in no list. If no process id was
+// allocated from before the first scan until after the second, two are:
+//
+//   - A child created in that time would have been given an id, so an unseen
+//     child had its id before, from a fork still under way.
+//   - A process cannot exit in the middle of its fork. The first scan saw every
+//     member dead or gone, so those forks had finished by then.
+//   - The second scan therefore lists every such child.
+func scanGroupTwice(root string, pgid int) ([]Process, error) {
 	members, err := groupProcesses(root, pgid)
-	if err != nil {
-		return nil, err
+	if err != nil || anyLive(members) {
+		return members, err
 	}
-	if len(members) == 0 {
-		return nil, confirmNoGroup(pgid)
-	}
-	return members, nil
+	return groupProcesses(root, pgid)
+}
+
+func anyLive(members []Process) bool {
+	return slices.ContainsFunc(members, func(p Process) bool { return p.Live })
 }
 
 func groupProcesses(root string, pgid int) ([]Process, error) {
@@ -109,41 +151,6 @@ func checkOwnProc(root string) error {
 	}
 	if self != strconv.Itoa(os.Getpid()) {
 		return errors.New("/proc belongs to another pid namespace")
-	}
-	return nil
-}
-
-// checkNothingHidden refuses a /proc mounted with hidepid. The mount option is
-// read because no single process can stand for the others: which ones are hidden
-// depends on the user and the dumpable flag of each.
-func checkNothingHidden(root string) error {
-	data, err := os.ReadFile(root + "/self/mountinfo")
-	if err != nil {
-		return fmt.Errorf("reading the mount options of /proc: %w", err)
-	}
-	return checkProcMounts(string(data))
-}
-
-// checkProcMounts judges every procfs mounted on /proc, because mountinfo does
-// not say plainly which of several is visible. The kernel shows hidepid only
-// when it is on.
-func checkProcMounts(mountinfo string) error {
-	found := false
-	for _, line := range strings.Split(mountinfo, "\n") {
-		mount, filesystem, ok := strings.Cut(line, " - ")
-		fields, source := strings.Fields(mount), strings.Fields(filesystem)
-		if !ok || len(fields) < 5 || len(source) < 3 || fields[4] != procRoot || source[0] != "proc" {
-			continue
-		}
-		found = true
-		for _, option := range strings.Split(source[2], ",") {
-			if strings.HasPrefix(option, "hidepid=") {
-				return fmt.Errorf("/proc may hide processes (%s)", option)
-			}
-		}
-	}
-	if !found {
-		return errors.New("no procfs is mounted on /proc")
 	}
 	return nil
 }

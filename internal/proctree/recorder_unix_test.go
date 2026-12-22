@@ -60,6 +60,13 @@ func startRecorded(t *testing.T, recorder Recorder, mode string) (*Tree, *bufio.
 	return tree, bufio.NewReader(pr)
 }
 
+// unreapedCountsAsEmpty replaces the scan for a group whose last member is pid,
+// for tests about what follows the proof. The real one may give up while other
+// programs keep forking, as long as nobody has reaped the zombie.
+func unreapedCountsAsEmpty(tree *Tree, pid int) {
+	tree.onlyZombies = func(int) bool { return !alive(pid) }
+}
+
 // waitExited blocks until our child pid has exited and leaves it unreaped. It
 // fails with ECHILD if the child was reaped already.
 func waitExited(pid int) error {
@@ -164,10 +171,29 @@ func TestEmptySignalsNothingAndIsFalseWhileABackgroundChildLives(t *testing.T) {
 		t.Fatalf("Empty must only look: signals %v, child alive %v", *sent, alive(child))
 	}
 	recorder.only(t, "starting", "started")
+	unreapedCountsAsEmpty(tree, child)
 	if _, err := tree.Terminate(context.Background(), Policy{Grace: testGrace}); err != nil {
 		t.Fatal(err)
 	}
 	recorder.only(t, "starting", "started", "ended")
+}
+
+// Once the group is proven empty its number may be reused, so nothing may be
+// signalled although a group with that number is alive: here the held child,
+// which stands for a stranger.
+func TestTerminateAfterAProvenEmptySendsNoSignal(t *testing.T) {
+	tree, r := startRecorded(t, nil, "hold")
+	pid := readReadyPID(t, r)
+	t.Cleanup(func() { _ = tree.cmd.Process.Kill() })
+	tree.onlyZombies = func(int) bool { return true }
+	sent := recordSignals(tree, syscall.Kill)
+	if !tree.Empty() {
+		t.Fatal("fixture: the group must count as proven empty")
+	}
+	out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+	if err != nil || out.Method != MethodAlreadyExited || len(*sent) != 0 || !alive(pid) {
+		t.Fatalf("Terminate = %+v, %v, signals %v; want already_exited and none", out, err, *sent)
+	}
 }
 
 func TestEmptyDoesNotWaitForATerminateInProgress(t *testing.T) {
@@ -204,7 +230,7 @@ func TestNobodyWaitsForAnotherCallersEnded(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	recorder := &fakeRecorder{onEnded: func() { close(entered); <-release }}
 	tree, r := startRecorded(t, recorder, "hold")
-	readReadyPID(t, r)
+	unreapedCountsAsEmpty(tree, readReadyPID(t, r))
 	first := make(chan error, 1)
 	go func() {
 		_, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})

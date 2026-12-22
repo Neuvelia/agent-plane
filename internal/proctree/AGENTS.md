@@ -17,11 +17,11 @@ it and reaches Git only through `gitstate.Run`.
 | `Policy`, `Outcome`, `Method`, `LeakError` | `policy.go` |
 | Unix process group, request, grace, force, verify | `proctree_unix.go` |
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
-| Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
+| Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `procfs_linux.go` (mounts, last process id), `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
 | `Recorder`, `RecordEntry`: what an owned-process record is told | `recorder.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
 
 ## Preserve these contracts
 
@@ -54,11 +54,15 @@ it and reaches Git only through `gitstate.Run`.
   while holding a lock the recorder takes.
 - `Empty` sends no signal and answers false in doubt. Its proof (`proven`) is
   stricter than `gone`, on which `Terminate` stops signalling: ESRCH for the group,
-  a reused pid of the reaped leader, or on Linux a completely read process table
-  that shows no live member. `gone` alone may rest on a `/proc` that could not be
+  a reused pid of the reaped leader, or on Linux the listing below. `gone` alone may rest on a `/proc` that could not be
   fully read, so an owned-process record must not depend on it.
 - `GroupMembers` refuses a `/proc` of another pid namespace or mounted with
   `hidepid`, for root too: a hidden member would make the list wrong without a sign.
+- One scan of `/proc` proves nothing: a member may fork and exit between being
+  listed and being read. On Linux a list without a live member needs two scans
+  with an unchanged last process id (`/proc/loadavg`) around both; the argument is
+  at `scanGroupTwice`. It gives up (error, `Empty` false) while other programs
+  keep forking. On macOS such a list is not proof, and `Empty` does not use it.
 - Reading an identity reports "cannot be read" as an error, never as a guess or
   as `ErrNoProcess`: that needs ESRCH from the kernel. Reading signals nothing
   and gives no right to signal.

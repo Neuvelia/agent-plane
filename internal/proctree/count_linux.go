@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"slices"
 	"strconv"
 )
 
@@ -25,14 +24,14 @@ func countLiveGroup(pgid int) int {
 	return n
 }
 
-// onlyZombies proves that the group has no member that can run: the process
-// table was read completely and shows none. countLiveGroup is weaker, it skips
-// what it cannot read.
+// onlyZombies proves that the group has no member that can run, by the rule of
+// GroupMembers. countLiveGroup is weaker: it scans once and skips what it cannot
+// read.
 func onlyZombies(pgid int) bool { return onlyZombiesIn(procRoot, pgid) }
 
 func onlyZombiesIn(root string, pgid int) bool {
 	members, err := groupMembers(root, pgid)
-	return err == nil && !slices.ContainsFunc(members, func(p Process) bool { return p.Live })
+	return err == nil && !anyLive(members)
 }
 
 func procReadable() bool {

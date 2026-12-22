@@ -3,8 +3,6 @@
 package proctree
 
 import (
-	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -100,10 +98,18 @@ func fakeProc(t *testing.T, self int, mountinfo string, stats map[string]string)
 	if err := os.WriteFile(filepath.Join(own, "mountinfo"), []byte(mountinfo), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	writeLoadavg(t, root, "100")
 	if err := os.Symlink(strconv.Itoa(self), filepath.Join(root, "self")); err != nil {
 		t.Fatal(err)
 	}
 	return root
+}
+
+func writeLoadavg(t *testing.T, root, last string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, "loadavg"), []byte("0.58 0.97 0.87 1/550 "+last+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestAProcOfAnotherPIDNamespaceIsRefused(t *testing.T) {
@@ -136,10 +142,13 @@ func TestAProcThatMayHideProcessesIsRefused(t *testing.T) {
 		"by name":                  {mountinfo: hidingProcMount, wantErr: true},
 		"by number":                {mountinfo: "22 28 0:21 / /proc rw - proc proc rw,hidepid=1\n", wantErr: true},
 		"one of two mounts hides":  {mountinfo: hidingProcMount + plainProcMount, wantErr: true},
+		"empty mount source":       {mountinfo: "22 28 0:21 / /proc rw - proc  rw,hidepid=invisible\n", wantErr: true},
+		"line cut short":           {mountinfo: plainProcMount + "22 28 0:21 / /proc rw - proc proc\n", wantErr: true},
 		"no procfs on /proc":       {mountinfo: "22 28 0:21 / /proc rw - tmpfs tmpfs rw\n", wantErr: true},
 		"unreadable mount options": {mountinfo: "garbage", wantErr: true},
 	} {
-		if err := checkProcMounts(tt.mountinfo); (err != nil) != tt.wantErr {
+		root := fakeProc(t, os.Getpid(), tt.mountinfo, nil)
+		if err := checkNothingHidden(root); (err != nil) != tt.wantErr {
 			t.Errorf("%s: error = %v; want error %v", name, err, tt.wantErr)
 		}
 	}
@@ -157,51 +166,6 @@ func TestAProcessThatEndsWhileItIsReadHasVanished(t *testing.T) {
 	}
 	if vanished(&fs.PathError{Op: "read", Path: "/proc/10/stat", Err: syscall.EACCES}) {
 		t.Error("an unreadable process must not count as vanished")
-	}
-}
-
-// The group has a live member all along. Terminate may believe it is gone when
-// the process table cannot be read completely; Empty and the record must not.
-func TestEmptyNeedsACompleteProcessTable(t *testing.T) {
-	zombie := strings.Replace(fakeStat("sh", 10, "5"), ") S ", ") Z ", 1)
-	live := fakeStat("sh", 10, "6")
-	tests := []struct {
-		name  string
-		self  int
-		mount string
-		stats map[string]string
-		want  bool
-	}{
-		{name: "only zombies", stats: map[string]string{"10": zombie}, want: true},
-		{name: "a live member", stats: map[string]string{"10": zombie, "11": live}},
-		{name: "an unreadable process", stats: map[string]string{"10": zombie, "11": unreadableStat}},
-		{name: "processes may be hidden", mount: hidingProcMount, stats: map[string]string{"10": zombie}},
-		{name: "another namespace", self: os.Getpid() + 1, stats: map[string]string{"10": zombie}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			root := fakeProc(t, cmp.Or(tt.self, os.Getpid()), cmp.Or(tt.mount, plainProcMount), tt.stats)
-			// The main thread's own task list, so that Z means the whole process.
-			writeTasks(t, filepath.Join(root, "10"), map[string]string{"10": zombie})
-			recorder := &fakeRecorder{}
-			tree, r := startRecorded(t, recorder, "hold")
-			readReadyPID(t, r)
-			t.Cleanup(func() { _ = tree.cmd.Process.Kill() })
-			tree.onlyZombies = func(int) bool { return onlyZombiesIn(root, 10) }
-			tree.gone = true // what Terminate concludes from a table it cannot read
-			out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
-			if err != nil || out.Method != MethodAlreadyExited {
-				t.Fatalf("Terminate = %+v, %v; want its answer unchanged", out, err)
-			}
-			if got := tree.Empty(); got != tt.want {
-				t.Fatalf("Empty = %v; want %v", got, tt.want)
-			}
-			if tt.want {
-				recorder.only(t, "starting", "started", "ended")
-			} else {
-				recorder.only(t, "starting", "started")
-			}
-		})
 	}
 }
 

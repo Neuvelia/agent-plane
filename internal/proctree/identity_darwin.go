@@ -51,6 +51,10 @@ func ReadProcess(pid int) (Process, error) {
 
 // GroupMembers lists the members of the process group pgid, zombies included.
 // It fails rather than return a list that may lack a member it could not read.
+//
+// The kernel lists first and reads each process later, so a member forked
+// meanwhile may be missing. Unlike on Linux, a list without a live member is
+// therefore not proof that the group has none.
 func GroupMembers(pgid int) ([]Process, error) {
 	if err := checkGroup(pgid); err != nil {
 		return nil, err
