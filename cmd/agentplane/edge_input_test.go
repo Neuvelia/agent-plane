@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -166,21 +165,13 @@ func TestInputsTheTargetReadsDoNotWarn(t *testing.T) {
         - {from: node.inputs.i, to: gate.inputs.spec}`,
 	}
 	for name, target := range cases {
-		if usesPosixCommandGate(target) {
-			continue
-		}
+		// The Gate requires a canonical absolute cwd, which "/tmp" is not on Windows.
+		target = strings.ReplaceAll(target, "cwd: /tmp", "cwd: "+filepath.Clean(testenv.AbsPath("/tmp")))
 		requireNoErrors(t, strings.Replace(edgeInputGraph, "TARGET", target, 1))
 		if diags := edgeInputDiagnostics(t, target); len(diags) != 0 {
 			t.Errorf("%s: got %+v", name, diags)
 		}
 	}
-}
-
-// usesPosixCommandGate reports whether target configures a command Gate with
-// the POSIX /usr/bin/diff, /usr/bin/true and /tmp that cannot validate on
-// Windows; those cases are skipped there and still run on Linux and macOS.
-func usesPosixCommandGate(target string) bool {
-	return runtime.GOOS == "windows" && strings.Contains(target, "cwd: /tmp")
 }
 
 func TestAgentTaskInputDoesNotWarn(t *testing.T) {
