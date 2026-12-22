@@ -62,7 +62,8 @@ extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-rout
 D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; not implemented): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
-[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
+[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md),
+[ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner).
 
 F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).

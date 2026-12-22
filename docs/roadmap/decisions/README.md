@@ -37,6 +37,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | F2.5j | Desktop sidebar disclosures and return to the originating view | [ADR-0084](../../adr/0084-desktop-navigation-and-disclosure.md) (proposed) |
 | #190 (F3.4 D3) | Owned-process record `processes.jsonl` in the run directory; orphans after a runner crash are reported and terminated only by `runs orphans RUN_ID --terminate`; resume refused while one is alive (Q1-Q5 = A) | [ADR-0083](../../adr/0083-owned-process-record-and-orphans-after-a-crash.md) (accepted 2026-12-22; decision 6 amended 2026-12-22, runner pid 1) |
 | F1.6b-Q1, Q2 (#203) | Egress consent for a remote model stays per node (Q1 = A); the tier repetition check also compares the Check Result's reason (Q2 = A) | [ADR-0066](../../adr/0066-tool-less-model-adapter-and-tier-ladder.md) (amended 2026-12-22) |
+| F3.9 (#324) | `policy_evaluated.scope_root` accepts a Windows drive path; no new event schema number; `workspace_*` paths unchanged | [ADR-0085](../../adr/0085-windows-scope-root-in-policy-events.md) (accepted) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.
