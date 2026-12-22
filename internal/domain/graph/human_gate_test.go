@@ -164,24 +164,20 @@ func TestThresholdIsReadIntoThePolicy(t *testing.T) {
 	}
 }
 
-// Validation applies the threshold in full, so a block holding only it does
-// not get the F3.9a T4 warning; any other top-level key still does.
-func TestOnlyThresholdDoesNotWarnPolicyNotEvaluated(t *testing.T) {
-	warns := func(policy PolicyConfig) bool {
+// Validation applies the threshold in full, so a block holding only it is not
+// an execution policy (no policy event, no permissions report); any other
+// top-level key makes it one.
+func TestOnlyThresholdIsNotAnExecutionPolicy(t *testing.T) {
+	declares := func(policy PolicyConfig) bool {
 		definition := thresholdGraph(nil, map[string]NodeDefinition{"c": readOnlyGateNode()})
 		definition.Policy = policy
-		for _, d := range Validate(definition).Diagnostics {
-			if d.Code == policyNotEvaluatedCode {
-				return true
-			}
-		}
-		return false
+		return DeclaresExecutionPolicy(definition)
 	}
-	if warns(PolicyConfig{policyKeyHumanGateAt: "L2"}) {
-		t.Fatal("a threshold-only policy warns")
+	if declares(PolicyConfig{policyKeyHumanGateAt: "L2"}) {
+		t.Fatal("a threshold-only policy is an execution policy")
 	}
-	if !warns(PolicyConfig{policyKeyHumanGateAt: "L2", "mode": "enforce"}) {
-		t.Fatal("a policy with mode does not warn")
+	if !declares(PolicyConfig{policyKeyHumanGateAt: "L2", "mode": "enforce"}) {
+		t.Fatal("a policy with mode is not an execution policy")
 	}
 }
 

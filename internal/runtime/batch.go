@@ -29,6 +29,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		}
 		if m.nodes[id].State == run.NodeReady {
 			m.transitionNode(id, run.NodeRunning)
+			m.emitPolicyEvaluated(id)
 		}
 		if m.isolation.nodes[id] && m.worktrees[id] == nil {
 			if e := m.prepareIsolated(ctx, id); e != nil {

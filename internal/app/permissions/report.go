@@ -46,14 +46,21 @@ type Report struct {
 	Nodes   []NodeReport `json:"nodes"`
 }
 
-// Build computes the report of a definition that Validate accepted. It lists
-// every node in ID order and holds no secret value.
+// Build computes the report of a definition that Validate accepted, in the
+// mode the graph declares. It lists every node in ID order and holds no secret
+// value.
 func Build(definition *graph.Definition, facts Facts, mechanisms Mechanisms) (Report, error) {
+	return BuildForRunner(definition, graph.PolicyModeAudit, facts, mechanisms)
+}
+
+// BuildForRunner is Build in the effective mode of a run: the stronger of the
+// mode the runner chose and the mode the graph declares (requirement 4).
+func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, facts Facts, mechanisms Mechanisms) (Report, error) {
 	policy, err := graph.ReadGraphPolicy(definition.Policy)
 	if err != nil {
 		return Report{}, fmt.Errorf("read graph policy: %w", err)
 	}
-	mode := string(graph.EffectiveMode("", policy.Mode))
+	mode := string(graph.EffectiveMode(runner, policy.Mode))
 	grants := graph.PlanSecrets(definition).Grants
 	ids := make([]string, 0, len(definition.Nodes))
 	for id := range definition.Nodes {

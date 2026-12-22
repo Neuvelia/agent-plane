@@ -75,7 +75,6 @@ var corpus = map[string]string{
 	"E_POLICY_NODE_TYPE":          corpusHead + "inputs: {}\nnodes:\n  h:\n    type: human\n    config: {policy: {network: off}}\n    outputs: {decision: {type: string, required: true}}\nedges: []\noutputs: {}\n",
 	"E_POLICY_WIDENS_DEFAULT":     corpusHead + "policy: {defaults: {network: off}}\ninputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: /usr/bin/true, policy: {network: on}}\nedges: []\noutputs: {}\n",
 	"E_POLICY_HUMAN_GATE_MISSING": corpusHead + "policy: {human_gate_at: L2}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
-	"W_POLICY_NOT_EVALUATED":      corpusHead + "policy: {mode: enforce, defaults: {network: off}}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
 
 	"E_SECRET_NAME_INVALID":          secretsCorpus("  Bad-Name: {secret_ref: env/X}\n", nodeShell("a", "")),
 	"E_SECRET_ENTRY_INVALID":         secretsCorpus("  tok: {secret_ref: env/X, value: nope}\n", nodeShell("a", "")),
