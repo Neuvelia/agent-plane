@@ -169,8 +169,8 @@ textarea{min-height:64px;resize:vertical}
 .timeline{display:flex;flex-direction:column;gap:4px}
 .tl-row{display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:var(--space-8);align-items:center}
 .tl-dots{display:flex;gap:2px;flex-wrap:nowrap;overflow:hidden}
-/* One grid for all rows, so every detail starts at the same x; a narrow log puts the detail under its event type. */
-.event-log{container-type:inline-size;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(36px,max-content) 92px minmax(0,max-content) minmax(0,1fr);column-gap:var(--space-12);align-content:start;max-height:320px;overflow:auto}
+/* One grid for all rows, so every detail starts at the same x and a long event type wraps at 40% of the width; a narrow log puts the detail under its event type. */
+.event-log{container-type:inline-size;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(36px,max-content) 92px fit-content(40%) minmax(0,1fr);column-gap:var(--space-12);align-content:start;max-height:320px;overflow:auto}
 .event-log li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;padding:3px var(--space-12);border-radius:var(--radius-10)}
 .event-log li>:nth-child(n+3){overflow-wrap:anywhere}
 @container (max-width:560px){.event-log li>:nth-child(n+3){grid-column:3/-1}}
