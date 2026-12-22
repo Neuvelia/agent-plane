@@ -49,7 +49,11 @@ func plainName(name string) bool {
 }
 
 func unusual(r rune) bool {
-	return !isLowerOrDigit(r) && !(r >= 'A' && r <= 'Z') && !strings.ContainsRune("_-.", r)
+	upper := r >= 'A' && r <= 'Z'
+	if upper || isLowerOrDigit(r) {
+		return false
+	}
+	return !strings.ContainsRune("_-.", r)
 }
 
 // isLowerOrDigit reports an ASCII lower-case letter or digit.
