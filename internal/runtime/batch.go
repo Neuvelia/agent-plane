@@ -56,14 +56,14 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.appendEvent(events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: events.AttemptStartedPayload{Number: state.numbers[id], MaxAttempts: l.Attempts()}})
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
 		}
-		node := m.definition.Nodes[id]
+		node, worktree := m.definition.Nodes[id], ""
 		if w := m.worktrees[id]; w != nil {
-			node = isolatedNode(node, m.isolation.source.Root, w.path)
+			node, worktree = m.isolation.effectiveNode(id, node, w.path), w.path
 		}
 		resolved := m.resolved[id]
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
 		go func(id string) {
-			request := scanRequest{id: id, node: node, number: number, redactor: redactor}
+			request := scanRequest{id: id, node: node, number: number, redactor: redactor, worktree: worktree}
 			completed <- m.scanned(ctx, request, func() completedNode {
 				return m.cycle(ctx, executor, id, node, resolved, aid, number, feedback, baseline, carried, redactor)
 			})
