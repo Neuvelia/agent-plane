@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"runtime"
 	"time"
 
 	"agentplane/internal/gitlocate"
@@ -88,7 +89,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	if err != nil {
 		return RunResult{ExitCode: -1}, &RunError{Class: RunStart, ExitCode: -1, cause: err}
 	}
-	argv := append([]string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath)}, args...)
+	argv := append(fixedConfig(gitPath), args...)
 	cmd := exec.Command(gitPath, argv...)
 	cmd.Dir = dir
 	cmd.Env = Environment(gitPath)
@@ -121,6 +122,17 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 		return result, &RunError{Class: RunExit, ExitCode: exit.ExitCode(), cause: err}
 	}
 	return result, &RunError{Class: RunStart, ExitCode: -1, cause: err}
+}
+
+// fixedConfig is the configuration every invocation gets. Without
+// core.longpaths Git for Windows fails on a path over MAX_PATH; other systems
+// ignore the key, so it is passed on Windows only.
+func fixedConfig(gitPath string) []string {
+	config := []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath)}
+	if runtime.GOOS == windowsOS {
+		config = append(config, "-c", "core.longpaths=true")
+	}
+	return config
 }
 
 type termination struct {
