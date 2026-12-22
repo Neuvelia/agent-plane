@@ -338,10 +338,10 @@ func TestPreflightSecretAmbientBypassEnforce(t *testing.T) {
 	}
 }
 
-// Acceptance map A9: a paths.write pattern whose directory is a symbolic link
-// leaving the node's cwd fails preflight; the same pattern on a real directory
-// passes.
-func TestPolicyRootEscapingThroughSymlinkFailsPreflight(t *testing.T) {
+// escapingWorkspace makes a workspace whose "out" entry is a symbolic link
+// leaving it and whose "inside" entry is a real directory.
+func escapingWorkspace(t *testing.T) string {
+	t.Helper()
 	base := t.TempDir()
 	workspace, outside := filepath.Join(base, "workspace"), filepath.Join(base, "outside")
 	for _, dir := range []string{filepath.Join(workspace, "inside"), outside} {
@@ -352,13 +352,55 @@ func TestPolicyRootEscapingThroughSymlinkFailsPreflight(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(workspace, "out")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	graphFor := func(pattern string) *graph.Definition {
-		return withPolicy(definition(map[string]graph.NodeDefinition{"a": {Type: "shell", Config: map[string]any{"command": "/bin/true", "cwd": workspace}}}), "a",
-			map[string]any{"paths": map[string]any{"write": []any{pattern}}})
+	return workspace
+}
+
+func writeGraph(workspace, pattern string) *graph.Definition {
+	return withPolicy(definition(map[string]graph.NodeDefinition{"a": {Type: "shell", Config: map[string]any{"command": "/bin/true", "cwd": workspace}}}), "a",
+		map[string]any{"paths": map[string]any{"write": []any{pattern}}})
+}
+
+// Acceptance map A9: in enforce mode a paths.write pattern whose directory is
+// a symbolic link leaving the node's cwd fails preflight; the same pattern on
+// a real directory passes. The write mechanism is built here so that the root
+// is the only finding.
+func TestPolicyRootEscapingThroughSymlinkFailsPreflight(t *testing.T) {
+	workspace := escapingWorkspace(t)
+	enforce := func(sink *persisted) Options {
+		options := policyOptions(nil, sink, graph.PolicyModeEnforce, permissions.Facts{Landlock: true})
+		options.Policy.Mechanisms = permissions.Mechanisms{ShellWriteConfinement: true}
+		return options
 	}
 	sink, exec := &persisted{}, newReceiver()
-	requirePolicyPreflight(t, graphFor("out/**"), policyOptions(nil, sink, graph.PolicyModeAudit, permissions.Facts{}), sink, exec, "policy_root_escapes")
-	runPolicyGraph(t, graphFor("inside/**"), policyOptions(nil, &persisted{}, graph.PolicyModeAudit, permissions.Facts{}))
+	requirePolicyPreflight(t, writeGraph(workspace, "out/**"), enforce(sink), sink, exec, "policy_root_escapes")
+	runPolicyGraph(t, writeGraph(workspace, "inside/**"), enforce(&persisted{}))
+}
+
+// Owner decision 2026-12-22 on PR #401: in audit mode an escaping root blocks
+// nothing. The node runs, its paths_write is recorded unenforceable and not
+// applied, and the report carries a policy_root_escapes warning.
+func TestPolicyRootEscapingInAuditIsOnlyAWarning(t *testing.T) {
+	workspace := escapingWorkspace(t)
+	var shown *permissions.Report
+	options := policyOptions(nil, &persisted{}, graph.PolicyModeAudit, permissions.Facts{Landlock: true, GitEvidence: true})
+	options.Policy.Mechanisms = permissions.Mechanisms{ShellWriteConfinement: true}
+	options.Policy.Report = func(report permissions.Report) error { shown = &report; return nil }
+	payload := policyEvents(t, runPolicyGraph(t, writeGraph(workspace, "out/**"), options))["a"]
+	var write *events.PolicyPermission
+	for i := range payload.Permissions {
+		if payload.Permissions[i].Name == events.PolicyPermissionPathsWrite {
+			write = &payload.Permissions[i]
+		}
+	}
+	if write == nil || !write.Requested || write.State != events.PolicyStateUnenforceable || write.Applied {
+		t.Errorf("paths_write = %+v, want requested, unenforceable and not applied", write)
+	}
+	if shown == nil || len(shown.Nodes) != 1 || len(shown.Nodes[0].Warnings) != 1 || shown.Nodes[0].Warnings[0].Code != "policy_root_escapes" {
+		t.Fatalf("report = %+v, want one policy_root_escapes warning", shown)
+	}
+	if strings.Contains(shown.Nodes[0].Warnings[0].Message, workspace) {
+		t.Errorf("warning quotes a path: %q", shown.Nodes[0].Warnings[0].Message)
+	}
 }
 
 // Acceptance map A9: the Shell cwd root is recorded absolute, resolved against
@@ -399,5 +441,25 @@ func TestPolicyEventsHoldNoSecretValue(t *testing.T) {
 	}
 	if payload := policyEvents(t, all)["a"]; payload.ScopeRoot != "" || len(payload.Secrets) != 1 {
 		t.Fatalf("payload = %+v", payload)
+	}
+}
+
+// Acceptance map row 16: the permissions report shown before run_started holds
+// no secret value either, even when a declared pattern contains one.
+func TestPermissionsReportHoldsNoSecretValue(t *testing.T) {
+	def := withPolicy(ghDefinition(), "a", map[string]any{"network": "off", "paths": map[string]any{"write": []any{"dir-" + secretCanary + "/**"}}})
+	options := policyOptions(ghResolver(), &persisted{}, graph.PolicyModeAudit, permissions.Facts{})
+	var shown *permissions.Report
+	options.Policy.Report = func(report permissions.Report) error { shown = &report; return nil }
+	all := runPolicyGraph(t, def, options)
+	reportJSON, _ := json.Marshal(shown)
+	eventsJSON, _ := json.Marshal(all)
+	if shown == nil {
+		t.Fatal("no report shown")
+	}
+	for _, form := range secrets.Forms(secretCanary) {
+		if strings.Contains(string(reportJSON), string(form)) || strings.Contains(string(eventsJSON), string(form)) {
+			t.Fatalf("report or events hold secret text %q", form)
+		}
 	}
 }

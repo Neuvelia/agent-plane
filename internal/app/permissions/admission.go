@@ -105,7 +105,7 @@ func remedy(nodeType, permission string) string {
 	if nodeType == "agent" {
 		switch permission {
 		case events.PolicyPermissionPathsWrite:
-			return "set isolation: worktree on this node so its writes are contained, or run in audit mode"
+			return "Agent write containment needs isolation: worktree on this node and the integration refusal of F3.9a T7; run in audit mode until then"
 		case events.PolicyPermissionNetwork:
 			return "Agent network needs the pinned Codex sandbox setting (F3.9b); run in audit mode until then"
 		}
@@ -118,4 +118,25 @@ func remedy(nodeType, permission string) string {
 		return "Shell network isolation needs user and network namespaces (F3.9b); run in audit mode until then"
 	}
 	return "the launcher check for shell and commands is not built yet (F3.9a T5); run in audit mode until then"
+}
+
+// WarnUnheldWrites records, in audit mode, that a node's paths.write cannot be
+// held to its root (a pattern leaves it through a symbolic link, or the root
+// cannot be resolved): the permission becomes unenforceable and unapplied and
+// the node carries the warning (owner decision 2026-12-22 on PR #401: such a
+// root blocks only in enforce mode). A node without that permission only gets
+// the warning.
+func (r *Report) WarnUnheldWrites(nodeID string, warning Warning) {
+	for i := range r.Nodes {
+		node := &r.Nodes[i]
+		if node.ID != nodeID {
+			continue
+		}
+		for j := range node.Permissions {
+			if node.Permissions[j].Name == events.PolicyPermissionPathsWrite {
+				node.Permissions[j].State, node.Permissions[j].Applied = events.PolicyStateUnenforceable, false
+			}
+		}
+		node.Warnings = append(node.Warnings, warning)
+	}
 }

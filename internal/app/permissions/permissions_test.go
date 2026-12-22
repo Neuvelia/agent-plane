@@ -154,18 +154,20 @@ func TestAgentDecisionTable(t *testing.T) {
 		name       string
 		worktree   bool
 		facts      Facts
+		mechanisms Mechanisms
 		permission string
 		want       string
 	}{
-		{"isolated writes are contained", true, Facts{}, events.PolicyPermissionPathsWrite, events.PolicyStateContained},
-		{"shared-workspace writes are detected", false, Facts{GitEvidence: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
-		{"shared-workspace writes without Git are unobserved", false, Facts{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
-		{"shell is unenforceable", true, Facts{GitEvidence: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
-		{"commands are unenforceable", true, Facts{GitEvidence: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
+		{"isolated writes are contained with the integration refusal", true, Facts{}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionPathsWrite, events.PolicyStateContained},
+		{"isolated writes are unenforceable before the integration refusal", true, Facts{GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
+		{"shared-workspace writes are detected", false, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
+		{"shared-workspace writes without Git are unobserved", false, Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
+		{"shell is unenforceable", true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
+		{"commands are unenforceable", true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := (subject{nodeType: "agent", worktree: tc.worktree, facts: tc.facts}).state(tc.permission); got != tc.want {
+			if got := (subject{nodeType: "agent", worktree: tc.worktree, facts: tc.facts, mechanism: tc.mechanisms}).state(tc.permission); got != tc.want {
 				t.Errorf("state = %s, want %s", got, tc.want)
 			}
 		})
@@ -207,7 +209,7 @@ func TestFailingProbeIsUnenforceable(t *testing.T) {
 func TestAuditPermissionsAreNeverApplied(t *testing.T) {
 	audit := strings.Replace(reportGraph, "mode: enforce", "mode: audit", 1)
 	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
-	report := build(t, audit, everything, Mechanisms{ShellLauncherChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true})
+	report := build(t, audit, everything, Mechanisms{ShellLauncherChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true, AgentWorktreeIntegrationChecks: true})
 	if report.Mode != events.PolicyModeAudit {
 		t.Fatalf("mode = %s", report.Mode)
 	}
@@ -245,7 +247,7 @@ func TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks(t *testing
 }
 
 func TestEnforceAppliesOnlyRequestedEnforceableStates(t *testing.T) {
-	report := build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{ShellLauncherChecks: true})
+	report := build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true})
 	if p := find(t, report, "build", "commands"); !p.Applied {
 		t.Errorf("commands requested and prevented must be applied: %+v", p)
 	}
@@ -257,5 +259,23 @@ func TestEnforceAppliesOnlyRequestedEnforceableStates(t *testing.T) {
 	}
 	if p := find(t, report, "coder", "paths_write"); !p.Applied {
 		t.Errorf("contained write must be applied in enforce: %+v", p)
+	}
+}
+
+// Owner decision 2026-12-22 on PR #401: until T7 refuses an isolated Agent's
+// out-of-scope change at integration, its paths.write is unenforceable and
+// never applied, even in enforce mode with every other mechanism built.
+func TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks(t *testing.T) {
+	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
+	report := build(t, reportGraph, everything, Mechanisms{ShellLauncherChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true})
+	if report.Mode != events.PolicyModeEnforce {
+		t.Fatalf("fixture must be enforce, mode = %s", report.Mode)
+	}
+	p := find(t, report, "coder", events.PolicyPermissionPathsWrite)
+	if p.Request != RequestRestricted {
+		t.Fatalf("fixture must restrict coder writes: %+v", p)
+	}
+	if p.State != events.PolicyStateUnenforceable || p.Applied {
+		t.Errorf("isolated agent paths_write = %+v, want unenforceable and not applied", p)
 	}
 }

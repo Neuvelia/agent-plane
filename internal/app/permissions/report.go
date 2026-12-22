@@ -36,6 +36,16 @@ type NodeReport struct {
 	Type        string       `json:"type"`
 	Permissions []Permission `json:"permissions"`
 	Secrets     []string     `json:"secrets"`
+	// Warnings are audit-mode preflight findings that block nothing; absent
+	// when there is none, so a report without one is unchanged.
+	Warnings []Warning `json:"warnings,omitempty"`
+}
+
+// Warning is one audit-mode preflight finding of a node. Its message names the
+// node and the permission and never quotes a path or a value.
+type Warning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // Report is the consent surface of a graph: every node, every requested

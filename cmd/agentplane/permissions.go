@@ -54,7 +54,8 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 // builtMechanisms is the one place that says which enforcement this build
 // implements. None is built yet, so none is reported as available: T5 sets
 // ShellLauncherChecks with the launcher check (owner decision D2=A of #376),
-// F3.9b the kernel mechanisms.
+// T7 AgentWorktreeIntegrationChecks with the integration refusal (owner
+// decision 2026-12-22 on PR #401), F3.9b the kernel mechanisms.
 func builtMechanisms() permissions.Mechanisms {
 	return permissions.Mechanisms{}
 }
@@ -119,6 +120,9 @@ func renderPermissions(report permissions.Report) string {
 		}
 		if len(node.Secrets) > 0 {
 			fmt.Fprintf(&out, "  secrets      %s\n", strings.Join(node.Secrets, ", "))
+		}
+		for _, warning := range node.Warnings {
+			fmt.Fprintf(&out, "  warning      %s: %s\n", warning.Code, warning.Message)
 		}
 	}
 	return out.String()

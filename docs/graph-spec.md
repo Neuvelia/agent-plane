@@ -769,12 +769,14 @@ the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
 this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events): today that is every Shell request
 (launcher enforcement is T5, kernel confinement F3.9b) and every Agent request
-except `paths.write` under `isolation: worktree`. A node holding a secret in
+(`paths.write` under `isolation: worktree` becomes `contained` with the
+integration refusal of T7). A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`), and a node
 that fails policy preflight has its grants denied (`secret_policy_denied`);
 nothing is resolved for a denied grant. A `paths.write` pattern whose directory
-leaves the node's root through a symbolic link fails preflight in either mode
-(`policy_root_escapes`). Violations are T6; the integration refusal for isolated
+leaves the node's root through a symbolic link fails preflight in enforce mode
+(`policy_root_escapes`); in audit mode it is a warning in the report and the
+permission is recorded `unenforceable`. Violations are T6; the integration refusal for isolated
 Agents is T7. A `policy` holding only `human_gate_at` (below) is not an execution
 policy: it draws no report and no event.
 

@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"agentplane/internal/app/permissions"
 )
 
 const permissionsFixture = "permissions.yaml"
@@ -54,7 +56,7 @@ func TestGraphPermissionsTextListsEveryNode(t *testing.T) {
 	if code := runCommand(context.Background(), []string{"graph", "permissions", filepath.Join("testdata", "golden", permissionsFixture)}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	for _, want := range []string{"Policy mode: audit", "Node build (shell)", "Node coder (agent)", "Node plain (shell)", "unrestricted (not declared)", "state=contained"} {
+	for _, want := range []string{"Policy mode: audit", "Node build (shell)", "Node coder (agent)", "Node plain (shell)", "unrestricted (not declared)", "state=unenforceable"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, stdout.String())
 		}
@@ -86,5 +88,17 @@ func TestGraphPermissionsNeedsAPath(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := runCommand(context.Background(), []string{"graph", "permissions"}, &stdout, &stderr); code != exitUsage {
 		t.Fatalf("exit %d, want %d", code, exitUsage)
+	}
+}
+
+// An audit-mode warning (owner decision 2026-12-22 on PR #401) is shown in the
+// text report under its node.
+func TestPermissionsReportTextShowsNodeWarnings(t *testing.T) {
+	report := permissions.Report{Version: 1, Mode: "audit", Nodes: []permissions.NodeReport{{
+		ID: "a", Type: "shell", Permissions: []permissions.Permission{},
+		Warnings: []permissions.Warning{{Code: "policy_root_escapes", Message: "node \"a\": a paths.write pattern leaves its scope root"}},
+	}}}
+	if text := renderPermissions(report); !strings.Contains(text, "warning      policy_root_escapes: node \"a\"") {
+		t.Fatalf("report text lacks the warning:\n%s", text)
 	}
 }

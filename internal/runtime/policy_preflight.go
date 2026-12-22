@@ -61,8 +61,10 @@ type policyPreparation struct {
 // preflightPolicy evaluates the policy, probes the platform, decides each
 // permission's enforcement state, checks the scope roots and admits or denies
 // the secret grants, in that order. A denied grant, an unenforceable
-// permission in enforce mode or an escaping root is a preflight error, so no
-// secret is read and no event is written for such a run.
+// permission or an escaping root in enforce mode is a preflight error, so no
+// secret is read and no event is written for such a run. In audit mode an
+// escaping root blocks nothing: it is recorded as a warning (owner decision
+// 2026-12-22 on PR #401).
 func preflightPolicy(ctx context.Context, definition *graph.Definition, plan graph.SecretPlan, options PolicyOptions) (policyPreparation, error) {
 	declared := graph.DeclaresExecutionPolicy(definition)
 	if !declared && plan.Empty() {
@@ -73,39 +75,71 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	if err != nil {
 		return policyPreparation{}, err
 	}
-	evaluated, faults := evaluateNodes(definition, plan, report, options.Paths, declared)
+	roots, faults := resolveScopeRoots(definition, report, options.Paths)
+	if report.Mode != events.PolicyModeEnforce {
+		warnRootFaults(&report, faults)
+		faults = nil
+	}
 	faults = append(faults, permissions.Admit(report).Faults...)
 	if len(faults) > 0 {
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
-	return policyPreparation{report: &report, evaluated: evaluated}, nil
+	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared)}, nil
 }
 
-// evaluateNodes builds the policy_evaluated payload of every node that gets
-// one: each Shell and Agent node when the graph declares a policy, otherwise
-// only the nodes holding a secret, with their secrets section alone
-// ("Emission"). Roots of declared paths.write are checked here.
-func evaluateNodes(definition *graph.Definition, plan graph.SecretPlan, report permissions.Report, paths PathResolver, declared bool) (map[string]events.PolicyEvaluatedPayload, []permissions.Fault) {
-	evaluated := map[string]events.PolicyEvaluatedPayload{}
+// nodeScopeRoot is where a node's paths.write patterns are anchored, as
+// policy_evaluated records it.
+type nodeScopeRoot struct {
+	kind string
+	path string
+}
+
+// resolveScopeRoots resolves the scope root of every Shell and Agent node and
+// checks its declared paths.write patterns (requirement 5).
+func resolveScopeRoots(definition *graph.Definition, report permissions.Report, paths PathResolver) (map[string]nodeScopeRoot, []permissions.Fault) {
+	roots := map[string]nodeScopeRoot{}
 	var faults []permissions.Fault
 	for _, node := range report.Nodes {
-		if !declared && len(plan.Grants[node.ID]) == 0 || node.Type != nodeTypeShell && node.Type != nodeTypeAgent {
+		if node.Type != nodeTypeShell && node.Type != nodeTypeAgent {
 			continue
 		}
-		payload := events.PolicyEvaluatedPayload{Mode: report.Mode, Applied: report.Mode == events.PolicyModeEnforce, Permissions: []events.PolicyPermission{}, Secrets: policySecrets(plan, node.ID)}
-		if declared {
-			payload.Permissions = eventPermissions(node.Permissions)
-		}
-		var fault *permissions.Fault
-		payload.ScopeRootKind, payload.ScopeRoot, fault = scopeRoot(definition.Nodes[node.ID], node, paths)
+		kind, root, fault := scopeRoot(definition.Nodes[node.ID], node, paths)
+		roots[node.ID] = nodeScopeRoot{kind: kind, path: root}
 		if fault != nil {
 			fault.Node, fault.Path = node.ID, "nodes."+node.ID+".config.policy.paths.write"
 			fault.Message = fmt.Sprintf("node %q: %s", node.ID, fault.Message)
 			faults = append(faults, *fault)
 		}
+	}
+	return roots, faults
+}
+
+// warnRootFaults turns audit-mode root findings into report warnings: the
+// node's paths.write is recorded unenforceable and nothing is blocked.
+func warnRootFaults(report *permissions.Report, faults []permissions.Fault) {
+	for _, fault := range faults {
+		report.WarnUnheldWrites(fault.Node, permissions.Warning{Code: fault.Code, Message: fault.Message + "; audit mode records it and blocks nothing"})
+	}
+}
+
+// evaluateNodes builds the policy_evaluated payload of every node that gets
+// one: each Shell and Agent node when the graph declares a policy, otherwise
+// only the nodes holding a secret, with their secrets section alone
+// ("Emission").
+func evaluateNodes(plan graph.SecretPlan, report permissions.Report, roots map[string]nodeScopeRoot, declared bool) map[string]events.PolicyEvaluatedPayload {
+	evaluated := map[string]events.PolicyEvaluatedPayload{}
+	for _, node := range report.Nodes {
+		if !declared && len(plan.Grants[node.ID]) == 0 || node.Type != nodeTypeShell && node.Type != nodeTypeAgent {
+			continue
+		}
+		root := roots[node.ID]
+		payload := events.PolicyEvaluatedPayload{Mode: report.Mode, Applied: report.Mode == events.PolicyModeEnforce, ScopeRootKind: root.kind, ScopeRoot: root.path, Permissions: []events.PolicyPermission{}, Secrets: policySecrets(plan, node.ID)}
+		if declared {
+			payload.Permissions = eventPermissions(node.Permissions)
+		}
 		evaluated[node.ID] = payload
 	}
-	return evaluated, faults
+	return evaluated
 }
 
 // eventPermissions maps the report's permissions to the event's, sorted by name.
@@ -157,13 +191,14 @@ func scopeRoot(node graph.NodeDefinition, reported permissions.NodeReport, paths
 	if err != nil {
 		return kind, policyScopeRootUnavailable, rootFault(len(rules) > 0, "its scope root cannot be resolved")
 	}
-	if escaping := escapingRule(paths, root, rules); escaping {
-		return kind, policyScopeRootUnavailable, rootFault(true, "a paths.write pattern leaves its scope root through a symbolic link")
+	var fault *permissions.Fault
+	if escapingRule(paths, root, rules) {
+		fault = rootFault(true, "a paths.write pattern leaves its scope root through a symbolic link")
 	}
 	if kind == events.PolicyRootWorktree {
-		return kind, policyScopeRootUnavailable, nil
+		return kind, policyScopeRootUnavailable, fault
 	}
-	return kind, root, nil
+	return kind, root, fault
 }
 
 func configText(config map[string]any, key string) string {
@@ -206,7 +241,7 @@ func rootFault(failing bool, detail string) *permissions.Fault {
 		return nil
 	}
 	return &permissions.Fault{Code: codePolicyRootEscapes, Message: detail,
-		Suggestion: "point paths.write at directories inside the node's cwd or workspace that are not symbolic links leaving it"}
+		Suggestion: "point paths.write at directories inside the node's cwd or workspace that are not symbolic links leaving it; in audit mode this is only a warning"}
 }
 
 func policyFailure(graphID string, faults []permissions.Fault) error {
@@ -224,10 +259,20 @@ func policyFailure(graphID string, faults []permissions.Fault) error {
 // finishPolicy completes the payloads once secrets are resolved and the
 // redaction set is built: every listed secret is resolved (a failure stopped
 // the run earlier), the redaction set is reported as a count, and no recorded
-// text may hold a redacted value. Each payload is validated here so that
-// emission can never fail.
+// text may hold a redacted value, in the events or in the report shown before
+// run_started. Each payload is validated here, in node ID order, so that
+// emission can never fail and the first failing node is always the same.
 func (p policyPreparation) finishPolicy(graphID string, template *logRedactor) error {
-	for id, payload := range p.evaluated {
+	if p.report != nil {
+		scrubPolicyReport(p.report, template)
+	}
+	ids := make([]string, 0, len(p.evaluated))
+	for id := range p.evaluated {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		payload := p.evaluated[id]
 		for i := range payload.Secrets {
 			payload.Secrets[i].Resolved = true
 		}
@@ -255,6 +300,21 @@ func scrubPolicyPayload(payload *events.PolicyEvaluatedPayload, template *logRed
 		for j, value := range payload.Permissions[i].Value {
 			if holdsRedacted(template, value) {
 				payload.Permissions[i].Value[j] = policyRedactedValue
+			}
+		}
+	}
+}
+
+// scrubPolicyReport replaces a permission value of the report that holds any
+// redacted byte string, as scrubPolicyPayload does for the events.
+func scrubPolicyReport(report *permissions.Report, template *logRedactor) {
+	for i := range report.Nodes {
+		for j := range report.Nodes[i].Permissions {
+			values := report.Nodes[i].Permissions[j].Value
+			for k, value := range values {
+				if holdsRedacted(template, value) {
+					values[k] = policyRedactedValue
+				}
 			}
 		}
 	}
