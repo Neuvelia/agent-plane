@@ -21,9 +21,12 @@ type runPreparation struct {
 	grants        map[string]secrets.Env
 	scopes        map[string][]string
 	scopeRedacted map[string]bool
-	isolation     isolationPlan
-	diffs         *diffRecorder
-	limit         int
+	// policy holds the permissions report and the policy_evaluated payloads
+	// (F3.9a T4); its zero value emits nothing.
+	policy    policyPreparation
+	isolation isolationPlan
+	diffs     *diffRecorder
+	limit     int
 	// runCtx is the run context and cancelRun cancels it with a typed cause
 	// (runContext); both are set by Run before the run is initialized.
 	runCtx    context.Context
@@ -72,12 +75,15 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 		return runPreparation{}, err
 	}
 
-	resolution, err := preflightSecrets(ctx, definition, executor, options, redactions)
+	policy, resolution, err := admitAndResolveSecrets(ctx, definition, executor, options, redactions)
 	if err != nil {
 		return runPreparation{}, err
 	}
 	if resolution.template != nil {
 		redactionTemplate = resolution.template
+	}
+	if err := policy.finishPolicy(definition.ID, redactionTemplate); err != nil {
+		return runPreparation{}, err
 	}
 
 	scopes, scopeRedacted, err := unitScopes(definition, redactionTemplate)
@@ -104,11 +110,27 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 		graphInputs:       graphInputs,
 		redactionTemplate: redactionTemplate,
 		grants:            resolution.grants,
+		policy:            policy,
 		scopes:            scopes,
 		scopeRedacted:     scopeRedacted,
 		isolation:         isolation,
 		limit:             limit,
 	}, nil
+}
+
+// admitAndResolveSecrets is F3.9 requirement 9: the policy stage decides and
+// admits before any secret is read; policy_evaluated is completed by the
+// caller once the redaction set is final.
+func admitAndResolveSecrets(ctx context.Context, definition *graph.Definition, executor Executor, options Options, redactions []string) (policyPreparation, secretResolution, error) {
+	policy, err := preflightPolicy(ctx, definition, graph.PlanSecrets(definition), options.Policy)
+	if err != nil {
+		return policyPreparation{}, secretResolution{}, err
+	}
+	resolution, err := preflightSecrets(ctx, definition, executor, options, redactions)
+	if err != nil {
+		return policyPreparation{}, secretResolution{}, err
+	}
+	return policy, resolution, nil
 }
 
 // preflightRedactions builds the --redact-env redaction template and applies
@@ -180,6 +202,7 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.resultRedactor = newResultRedactor(prepared.redactionTemplate)
 	machine.diffs = prepared.diffs
 	machine.grants = prepared.grants
+	machine.policy = prepared.policy.evaluated
 	machine.scanner = options.WorkspaceScanner
 	machine.recordGraphInputs(prepared.graphInputs)
 	machine.cancelMu.Unlock()

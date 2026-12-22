@@ -25,7 +25,7 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
-agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074)
+agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
 agentplane serve [--store-dir DIR] [--keep-shell-logs] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
@@ -112,7 +112,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `workspace_prepared`, `workspace_integrated`, `workspace_conflict`, `workspace_released`, `source_workspace_changed` | 11 | F3.1 / ADR-0024 | none |
 | `attempt_diff` | 12 | F2.8b / ADR-0026 | none |
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
-| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (defined, not yet emitted) | none |
+| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `policy_violation` defined, not yet emitted) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 

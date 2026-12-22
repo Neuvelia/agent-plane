@@ -440,10 +440,19 @@ func (f *faultLog) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// dropUnsynced truncates the log to its durable size. An append-only handle
+// cannot be truncated on Windows, so it falls back to truncating by path.
+func (f *faultLog) dropUnsynced() error {
+	if err := f.Truncate(f.durable); err != nil {
+		return os.Truncate(f.Name(), f.durable)
+	}
+	return nil
+}
+
 func (f *faultLog) Sync() error {
 	f.syncs++
 	if f.failSync != 0 && f.syncs == f.failSync {
-		if err := f.Truncate(f.durable); err != nil {
+		if err := f.dropUnsynced(); err != nil {
 			return err
 		}
 		return os.ErrClosed

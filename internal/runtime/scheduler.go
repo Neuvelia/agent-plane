@@ -144,6 +144,10 @@ type Options struct {
 	// CancelHandle, when set, lets a caller stop this run with the cause
 	// user_cancel after recording it (ADR-0079). Nil offers no such cancel.
 	CancelHandle *CancelHandle
+	// Policy configures execution-policy evaluation (F3.9a T4, ADR-0029): the
+	// runner's mode, the platform probe, the built mechanisms, scope-root
+	// resolution and the permissions report shown before run_started.
+	Policy PolicyOptions
 }
 
 // IDGenerator is the engine's source of identifiers; the composition root
@@ -217,6 +221,8 @@ type runMachine struct {
 	// grants is the in-memory secret environment per assigned node; read only by
 	// secretEnvFor.
 	grants map[string]secrets.Env
+	// policy holds the policy_evaluated payload of each node that gets one.
+	policy map[string]events.PolicyEvaluatedPayload
 	// scanner and scans serve the workspace scan of granted nodes (secret_scan.go).
 	scanner WorkspaceScanner
 	scans   scanBook
@@ -242,6 +248,9 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 		return run.Result{}, err
 	}
 	defer prepared.diffs.close() // every exit path, including a panic, removes scratch
+	if err := prepared.policy.announce(options.Policy.Report); err != nil {
+		return run.Result{}, err
+	}
 	// The run deadline and a cancel handle cancel a derived run context with a
 	// typed cause. The emitter keeps the caller's context (live delivery).
 	runCtx, cancelRun := runContext(ctx, definition, options)
