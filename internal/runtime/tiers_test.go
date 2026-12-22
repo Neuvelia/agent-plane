@@ -166,6 +166,31 @@ func TestIdenticalEvidenceEndsTheLastTier(t *testing.T) {
 	}
 }
 
+// Pins the letter of ADR-0066 decision 3: a json_predicate Gate states the
+// difference between two reds only in its reason, which is not compared. Whether
+// it should be is open: F1.6b-Q2 (docs/features/F1.6b-tiered-model-ladder.md).
+func TestDifferentReasonsWithEqualEvidenceEndTheTier(t *testing.T) {
+	l := newLadder()
+	l.strong.produce = func(_ context.Context, _ agent.AgentExecutionInput, n int) (agent.AgentExecutionOutput, error) {
+		metadata := `{}`
+		if n > 1 {
+			metadata = `{"ok":false}`
+		}
+		return agent.AgentExecutionOutput{RawMetadata: json.RawMessage(metadata), ChangedFiles: []agent.ChangedFile{}}, nil
+	}
+	r := l.run(t, tieredLoopDefinition(1, 4))
+	requireIntervention(t, r)
+	var reasons []string
+	for _, call := range l.strong.calls {
+		for _, check := range events.AttemptCheckResults(r.Events, r.RunID, call.NodeRunID, call.AttemptID) {
+			reasons = append(reasons, check.Reason)
+		}
+	}
+	if want := []string{"predicate field missing", "predicate mismatch"}; !reflect.DeepEqual(reasons, want) {
+		t.Fatalf("reasons of the last tier = %v, want %v and no further attempt", reasons, want)
+	}
+}
+
 func TestEscalationCarriesTheLatestRedFeedbackAndPublishesTheAcceptedTier(t *testing.T) {
 	l := newLadder()
 	l.strong.produce = func(context.Context, agent.AgentExecutionInput, int) (agent.AgentExecutionOutput, error) {

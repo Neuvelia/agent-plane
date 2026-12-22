@@ -7,6 +7,9 @@ needs_decision:
   - id: F1.6b-Q1
     feature: F1.6b
     text: "Egress consent for a remote model endpoint: ADR-0066 decision 5 (accepted) puts it on the node (data_egress: remote); the owner's later tick on #203 D3 (2026-12-22) chooses consent per run (--allow-remote-model). Decide which one holds; consent per run needs a new ADR. It blocks the model adapter (F1.6b sections B and C), not the implemented tier ladder."
+  - id: F1.6b-Q2
+    feature: F1.6b
+    text: "Early escalation compares only the Check Result evidence (ADR-0066 decision 3), so a json_predicate Gate, whose evidence is constant, always ends a tier after its second consecutive red, even with two different reasons and also on the last tier. Options: (a) add the Check Result reason to the fingerprint (recommended; amends ADR-0066; no effect on the Windows command Gate, whose red reason is constant too), or (b) keep evidence only. See docs/features/F1.6b-tiered-model-ladder.md, open question 2."
   - id: F3.3-Q6
     feature: F3.3
     text: "Interrupted run whose log has a run-scoped cancel_requested and no run_finished: resume finishes it cancelled with the recorded reason (recommended), or refuses with E_RESUME_CANCEL_REQUESTED and leaves it interrupted. See docs/features/F3.3-resume-recovery.md, T0 open question 6."

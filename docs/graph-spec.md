@@ -1049,6 +1049,22 @@ loop:
   bounded, redacted evidence) end that tier early; the skipped attempts are neither
   run nor counted. A timed-out attempt uses up its tier's budget, has no evidence
   and therefore breaks a repetition.
+- Only the evidence is compared, not the Check Result's `reason`. How much a repeated
+  red says therefore depends on the Gate kind:
+  - `json_predicate` evidence never changes. Such a Gate **always** ends a tier after
+    its second consecutive red, even when the first said `predicate field missing` and
+    the second `predicate mismatch`. That includes the last tier, so the node needs
+    intervention with attempts left.
+  - `command` on Windows records only the exit code, which is always 1 on red, so it
+    behaves the same. On Linux and macOS the evidence holds the bounded `diff` output;
+    it repeats when that output does, for example for two binary files.
+  - `test_command` compares the exit code and the bounded output. A command that
+    prints nothing repeats whenever its exit code does.
+  - `reported_file_scope` and `changed_files_scope` compare the out-of-scope paths.
+
+  With `json_predicate`, or `command` on Windows, a tier's `attempts` above 2 are used
+  only when a timed-out attempt falls between the reds. Whether the reason should count is open
+  (`needs_decision` F1.6b-Q2).
 - The latest red Check Result is the next attempt's feedback, across tiers too.
 - When the last tier ends, by its budget or by repeated evidence, the node needs
   intervention (`E_LOOP_NEEDS_INTERVENTION`, exit 4).
@@ -1060,8 +1076,10 @@ loop:
   `identical_evidence` (event schema 21).
 
 A loop without `tiers` keeps its semantic hash, behavior and events. The order of
-the tiers is semantic. The visual editor preserves tiers but cannot edit them, and
-refuses to replace a whole loop that has them. See ADR-0066.
+the tiers is semantic. The visual editor cannot edit tiers. Its targeted loop
+edits keep them and it refuses to replace a whole loop that has them, but removing
+the loop (`clear_loop`) removes its tiers too. The Agent then names no adapter until
+`config.adapter` is set. See ADR-0066.
 
 ### Explicit static units (F1.7)
 
