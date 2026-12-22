@@ -386,6 +386,12 @@ instead of failing on an unknown field.
   (`internal/domain/blastradius`, called from `internal/runtime/human.go`).
   `run.ApprovalRequest` and `GET /approvals` carry it. Readers reject it below
   20; a request without it was not computed.
+- **Resume facts (F3.3 T2, schema 21, ADR-0070).** `run_resumed` (runtime
+  version and the kept / pending / uncertain / retried / waiting node IDs),
+  the optional `node_finished.value_ref` (output port to the SHA-256 of its
+  private value file, never a value) and the terminal reason
+  `uncertain_side_effect`. Readers reject them below 21. The resume entry
+  point that emits them is a later F3.3 task.
 
 ## Selected values (schema 16)
 
