@@ -108,15 +108,29 @@ const watchdog = setTimeout(() => {
 // REL1 requirement 8 (#389): every launch writes a Chromium net-log, which records the browser
 // process's own requests too (the spellchecker's dictionary download was one); a renderer
 // request hook does not see those. Engine calls from main use Node's fetch and are not in it.
-// Read after the last app is closed; a line cut off by a killed app is skipped.
+// Read after the last app is closed; a line cut off by a killed app is skipped, but every launch
+// must have left a log with events, so a missing or empty log fails instead of passing.
 let netLogs = 0
+const loopback = new Set(['127.0.0.1', 'localhost', '[::1]'])
+// The hosts an event names: a url names a request; a host (a bare name or a scheme://name) a
+// lookup or a connection; an address (ip:port or [ipv6]:port) a socket's remote end. A value
+// that does not parse is returned as it is, so it fails the check instead of being skipped.
+function netLogHosts(params) {
+  const host = typeof params?.host === 'string' && (params.host.includes('://') ? params.host : `http://${params.host}`)
+  const endpoints = [params?.address, params?.remote_address, ...(Array.isArray(params?.address_list) ? params.address_list : [])]
+  const urls = [params?.url, host, ...endpoints.filter((e) => typeof e === 'string').map((e) => `http://${e}`)]
+  return urls
+    .filter((u) => typeof u === 'string')
+    .map((u) => [u, URL.parse(u)])
+    .filter(([, url]) => !url || /^(https?|wss?):$/.test(url.protocol))
+    .map(([u, url]) => url?.hostname ?? u)
+}
 async function noOutboundRequests(app) {
   await closeApp(app, 'no outbound request: close the app')
-  const local = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
   const outside = new Set()
-  let events = 0
-  for (const file of fs.readdirSync(work).filter((f) => /^net-log-\d+\.json$/.test(f))) {
-    for (const line of fs.readFileSync(path.join(work, file), 'utf8').split('\n')) {
+  for (let launched = 0; launched < netLogs; launched++) {
+    let events = 0
+    for (const line of fs.readFileSync(path.join(work, `net-log-${launched}.json`), 'utf8').split('\n')) {
       let params
       try {
         params = JSON.parse(line.replace(/,$/, '')).params
@@ -124,14 +138,10 @@ async function noOutboundRequests(app) {
         continue // the constants header, the list brackets or a cut-off line
       }
       events++
-      // A url names a request; a host (a bare name or a scheme://name) names a lookup or a connection.
-      const host = typeof params?.host === 'string' && (params.host.includes('://') ? params.host : `http://${params.host}`)
-      for (const url of [params?.url, host].filter((u) => typeof u === 'string').map((u) => URL.parse(u)).filter(Boolean)) {
-        if (/^(https?|wss?):$/.test(url.protocol) && !local.has(url.hostname)) outside.add(url.hostname)
-      }
+      for (const hostname of netLogHosts(params)) if (!loopback.has(hostname)) outside.add(hostname)
     }
+    assert.ok(events > 0, `launch ${launched} wrote net-log events`)
   }
-  assert.ok(events > 0, 'the launches wrote net-log events')
   assert.deepEqual([...outside], [], 'the app made a network request outside loopback on its own (REL1 requirement 8)')
 }
 

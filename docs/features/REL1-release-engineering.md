@@ -228,8 +228,9 @@ acceptance of REL1 as a whole):
   spellchecker off and no spellchecker languages, so Chromium downloads no Hunspell
   dictionary; macOS keeps the system spellchecker. The desktop e2e writes a
   Chromium net-log for every launch (it records the browser process's own requests,
-  which a renderer request hook does not see) and fails when any entry names a
-  host other than `127.0.0.1`, `localhost` or `::1` (#389).
+  which a renderer request hook does not see) and fails when a launch left no log
+  events or when any entry names a host other than `127.0.0.1`, `localhost` or
+  `::1` in a request URL, a host lookup or a socket's remote address (#389).
 
 Left for later REL1 steps (still open above): the `tarmind` rename, the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
