@@ -76,6 +76,16 @@ func TestDarwinShimWithDeveloperToolsIsAccepted(t *testing.T) {
 	}
 }
 
+// Resolve returns the located path unchanged when the guard accepts it, on
+// every host (the path is built with filepath so it is absolute everywhere).
+func TestResolveReturnsAcceptedPath(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "git")
+	got, err := Locator{GOOS: "darwin", LookPath: lookTo(p), Stat: fakeStat(), Readlink: noLink}.Resolve()
+	if err != nil || got != p {
+		t.Fatalf("got %q %v, want %q", got, err, p)
+	}
+}
+
 func TestNonShimGitOnDarwinIsNotGuarded(t *testing.T) {
 	l := Locator{GOOS: "darwin", Stat: fakeStat(), Readlink: noLink}
 	if err := l.Check("/opt/homebrew/bin/git"); err != nil {
