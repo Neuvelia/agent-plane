@@ -90,6 +90,24 @@ export const agentScopeIndeterminate: ApEvent[] = agentScopeRetry.map((e) =>
     : e,
 )
 
+// The recorded retry with long identifiers in its reasons, evidence and paths (#232); one has no separator at all.
+const longPath = 'src/internal/very_long_package_name/changed_files_scope_test.go'
+const unbroken = 'x'.repeat(90)
+const longIdentifiers: Partial<Record<string, (p: Record<string, unknown>) => Record<string, unknown>>> = {
+  gate_check: (p) => ({
+    ...p,
+    check_id: 'changed_files_scope_check',
+    reason: p.verdict === 'red' ? 'changed_files_outside_scope' : `json_predicate_${unbroken}`,
+    evidence: [longPath, unbroken].map((path) => ({ kind: 'changed_files_scope', source: 'json_predicate', path, reference: { kind: 'diff', state: 'unavailable', reason: 'git_inspection_failed' } })),
+  }),
+  node_evidence: (p) => ({ ...p, changed_files: [longPath, unbroken].map((path) => ({ path, provenance: 'observed' })) }),
+  attempt_input: (p) => (p.previous_check_id ? { ...p, previous_check_id: 'changed_files_scope_check' } : p),
+}
+export const agentScopeLongIdentifiers: ApEvent[] = agentScopeRetry.map((e) => {
+  const lengthen = longIdentifiers[e.type]
+  return lengthen ? { ...e, payload: lengthen(e.payload) } : e
+})
+
 // The summary GET /runs/{id} returns for demo-vertical.yaml, ports and bindings included (F2.7 FR10).
 const port = (name: string, type: string) => ({ name, type, required: true })
 export const demoGraph: GraphSummary = {
