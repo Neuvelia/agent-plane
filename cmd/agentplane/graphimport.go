@@ -40,11 +40,11 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 		err = errors.New("--output must not be the source file")
 	}
 	if err != nil {
-		return usageError(graphImportName, err, wantsJSON(args), stdout, stderr)
+		return usageError(graphImportName, err, wantsJSON(args), jsonReportWriter(req, stdout, stderr), stderr)
 	}
 	data, err := readImportSource(req.source)
 	if err != nil {
-		return commandError(graphImportName, "error", "input", err, nil, req.json, stdout, stderr, exitGraph)
+		return commandError(graphImportName, "error", "input", err, nil, req.json, jsonReportWriter(req, stdout, stderr), stderr, exitGraph)
 	}
 	definition, report := agentctl.Import(data)
 	if len(report.Unsupported) > 0 || (len(report.Weakened) > 0 && !req.allowWeaker) {
@@ -55,7 +55,7 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 		err = writeImport(req.output, out, stdout)
 	}
 	if err != nil {
-		return commandError(graphImportName, "error", "internal", err, nil, req.json, stdout, stderr, exitInternal)
+		return commandError(graphImportName, "error", "internal", err, nil, req.json, jsonReportWriter(req, stdout, stderr), stderr, exitInternal)
 	}
 	return finishImport(req, report, req.output, exitOK, stdout, stderr)
 }
@@ -156,17 +156,24 @@ func writeImport(output string, data []byte, stdout io.Writer) error {
 	return err
 }
 
-// finishImport writes the report: on stderr, except for --json with --output,
-// where stdout is free for it. stdout never holds two documents.
+// jsonReportWriter selects the stream of a --json report or error: stdout only
+// when --output names the graph file, else stderr, because stdout is then the
+// graph. A command line refused before --output is read reports on stderr too.
+func jsonReportWriter(req importRequest, stdout, stderr io.Writer) io.Writer {
+	if req.output != "" {
+		return stdout
+	}
+	return stderr
+}
+
+// finishImport writes the report: text on stderr, JSON where jsonReportWriter
+// says.
 func finishImport(req importRequest, report agentctl.Report, path string, code int, stdout, stderr io.Writer) int {
 	var err error
-	switch {
-	case !req.json:
+	if req.json {
+		err = json.NewEncoder(jsonReportWriter(req, stdout, stderr)).Encode(importJSON(report, path))
+	} else {
 		_, err = io.WriteString(stderr, importText(report, code, req.allowWeaker))
-	case req.output != "":
-		err = json.NewEncoder(stdout).Encode(importJSON(report, path))
-	default:
-		err = json.NewEncoder(stderr).Encode(importJSON(report, path))
 	}
 	if err != nil {
 		return presentationError(err, stderr)

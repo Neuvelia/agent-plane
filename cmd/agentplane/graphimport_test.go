@@ -245,6 +245,59 @@ func TestImportOutputModesAndExitCodes(t *testing.T) {
 	}
 }
 
+// A redirected stdout is the graph file, so an error may use it only when
+// --output names another file for the graph.
+func TestImportJSONErrorsKeepStdoutForTheGraph(t *testing.T) {
+	source := importFixture(t, "shell")
+	missing := filepath.Join(t.TempDir(), "missing.yaml")
+	output := filepath.Join(t.TempDir(), "graph.yaml")
+	unwritable := filepath.Join(t.TempDir(), "no", "graph.yaml")
+	for _, c := range []struct {
+		name, kind string
+		args       []string
+		code       int
+		onStdout   bool
+	}{
+		{"missing source", "input", []string{missing}, exitGraph, false},
+		{"missing source with --output", "input", []string{missing, "--output", output}, exitGraph, true},
+		{"usage", "usage", []string{source, source}, exitUsage, false},
+		{"usage with --output", "usage", []string{source, source, "--output", output}, exitUsage, true},
+		{"unwritable --output", "internal", []string{source, "--output", unwritable}, exitInternal, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, stdout, stderr := cli(t, append([]string{"graph", "import", "--from", "agentctl-v1", "--json"}, c.args...)...)
+			report, other := stderr, stdout
+			if c.onStdout {
+				report, other = stdout, stderr
+			}
+			requireImportError(t, report, c.kind)
+			if code != c.code || other != "" {
+				t.Fatalf("exit %d, want %d; the other stream holds %q", code, c.code, other)
+			}
+		})
+	}
+}
+
+func TestImportJSONReportsAFailedGraphWriteOnStderr(t *testing.T) {
+	var stderr bytes.Buffer
+	args := []string{"--from", "agentctl-v1", "--json", importFixture(t, "shell")}
+	if code := graphImportCommand(args, failingOutput{}, &stderr); code != exitInternal {
+		t.Fatalf("exit %d", code)
+	}
+	requireImportError(t, stderr.String(), "internal")
+}
+
+func requireImportError(t *testing.T, report, kind string) {
+	t.Helper()
+	var document cliDocument
+	if err := json.Unmarshal([]byte(report), &document); err != nil {
+		t.Fatalf("report %q: %v", report, err)
+	}
+	if document.Command != graphImportName || document.Error == nil || document.Error.Kind != kind {
+		t.Fatalf("report %q, want an error of kind %s", report, kind)
+	}
+}
+
 func FuzzImportedScriptSurvivesSerialization(f *testing.F) {
 	for _, seed := range []string{"echo a", "\techo", "\n\tx", "  x\ny", "a\r\nb", "a \n\n\n", "x\u0085y\u2028z", "\ufeffx", "\u2028\n0", "- a: b", "|", "true", "null"} {
 		f.Add(seed)
