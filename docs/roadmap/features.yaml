@@ -7,6 +7,15 @@ needs_decision:
   - id: F1.6b-Q1
     feature: F1.6b
     text: "Egress consent for a remote model endpoint: ADR-0066 decision 5 (accepted) puts it on the node (data_egress: remote); the owner's later tick on #203 D3 (2026-12-22) chooses consent per run (--allow-remote-model). Decide which one holds; consent per run needs a new ADR. It blocks the model adapter (F1.6b sections B and C), not the implemented tier ladder."
+  - id: F3.3-Q6
+    feature: F3.3
+    text: "Interrupted run whose log has a run-scoped cancel_requested and no run_finished: resume finishes it cancelled with the recorded reason (recommended), or refuses with E_RESUME_CANCEL_REQUESTED and leaves it interrupted. See docs/features/F3.3-resume-recovery.md, T0 open question 6."
+  - id: F3.3-Q7
+    feature: F3.3
+    text: "Launch context of a resume. 7.1: are the versioned private manifest resume.json and graph-input value files part of FR4/FR5 (recommended: yes; amends ADR-0070 decision 4)? 7.2: is every run without --resumable refused (recommended; amends ADR-0070), or is a manifest written for every stored run? See docs/features/F3.3-resume-recovery.md, T0 open question 7."
+  - id: F3.3-Q8
+    feature: F3.3
+    text: "runs resume without --retry for an uncertain node: (a) refuse before any append and list the uncertain nodes (recommended; changes acceptance criterion 2 wording and ADR-0070 decision 3), (b) record the block but keep the run resumable, or (c) end the run needs_intervention by design with a documented warning, after which --retry is refused. See docs/features/F3.3-resume-recovery.md, T0 open question 8."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
@@ -905,7 +914,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane)."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22; kod nie rozpoczęty."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
