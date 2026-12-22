@@ -2,7 +2,8 @@
 // Settings, Agents as main holds it (F2.14 requirements 1, 2, 5 and 6). The
 // renderer addresses rows by adapter id and receives only display data: the
 // binary's base name, whether and where a path comes from, the model, the
-// extra names and `{name, set}` pairs. No path or environment value leaves
+// extra names and `{name, set}` pairs, with the reason code of a failed login
+// shell read (ADR-0080) on a name that is not set. No path or environment value leaves
 // this module through `view()` or a change result; a path enters only from the
 // native dialog (deps.pickBinary).
 const path = require('node:path')
@@ -11,6 +12,7 @@ const { fitsCatalogue, isSet, loadConfig, normalizeNames, saveConfig, validModel
 
 const CODEX = 'codex'
 const NOTHING = Object.freeze({ adapters: Object.freeze({}) })
+const NO_LOGIN_SHELL = Object.freeze({ lookup: () => ({ set: false, reason: null }) })
 
 /** The binary a sidecar start would pass for row: the chosen path, else Codex's deprecated fallback (requirement 5). */
 function binaryOf(row, entry, env) {
@@ -25,10 +27,12 @@ const agentNamesOf = (row, entry) => [...new Set([...row.providerEnv, ...((entry
 /**
  * deps.pickBinary(): the native file dialog, resolves { canceled, filePaths }.
  * deps.env: main's own environment, read for `set` flags and the fallback only.
+ * deps.loginShell: lookup(name) of loginShell.cjs, for names main's environment lacks (optional).
  * deps.fs: replaceable in tests.
  */
 function createAgentSettings(file, deps) {
   const env = deps.env
+  const loginShell = deps.loginShell ?? NO_LOGIN_SHELL
   const loaded = loadConfig(file, deps.fs)
   let stored = loaded.config // the file as read or last written
   let unreadable = loaded.ignored
@@ -43,6 +47,14 @@ function createAgentSettings(file, deps) {
   const config = () => (ignored() ? NOTHING : stored)
   const rowOf = (id) => (catalogue && typeof id === 'string' ? catalogue.find((r) => r.id === id) : undefined)
 
+  /** `{name, set}`, plus `reason` when the name is not set and the login shell could not be read (ADR-0080 decision 3). */
+  function envView(name) {
+    if (isSet(env, name)) return { name, set: true }
+    const login = loginShell.lookup(name)
+    if (login.set) return { name, set: true }
+    return login.reason ? { name, set: false, reason: login.reason } : { name, set: false }
+  }
+
   function rowView(row) {
     const entry = config().adapters[row.id]
     const binary = binaryOf(row, entry, env)
@@ -54,7 +66,7 @@ function createAgentSettings(file, deps) {
       option: row.option ? { placeholder: row.option.placeholder } : null,
       model: (row.option && entry && entry.model) || null,
       extraNames: [...((entry && entry.env) || [])],
-      env: agentNamesOf(row, entry).map((name) => ({ name, set: isSet(env, name) })),
+      env: agentNamesOf(row, entry).map(envView),
       invalid: invalid.has(row.id),
     }
   }

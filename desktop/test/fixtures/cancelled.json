@@ -1,0 +1,165 @@
+[
+ {
+  "event_schema_version": 19,
+  "type": "run_started",
+  "timestamp": "2026-12-20T23:25:54.656409071Z",
+  "sequence": 1,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "payload": {
+   "node_count": 2,
+   "repo_name": "wt-cancel-desktop",
+   "repo_id": "93fc4994765899b6",
+   "repo_branch": "claude/F2.14-desktop-cancel",
+   "repo_commit": "6af4a0e58923b9a8b3f3ef429106ed788d777a42",
+   "runtime_version": "0.0.0-dev",
+   "max_concurrency": 2
+  }
+ },
+ {
+  "event_schema_version": 19,
+  "type": "node_ready",
+  "timestamp": "2026-12-20T23:25:54.658466173Z",
+  "sequence": 2,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "quick",
+  "node_run_id": "fb99c9f1-ee81-492e-9936-b6d3a35a6b73",
+  "payload": {}
+ },
+ {
+  "event_schema_version": 19,
+  "type": "node_started",
+  "timestamp": "2026-12-20T23:25:54.658605662Z",
+  "sequence": 3,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "quick",
+  "node_run_id": "fb99c9f1-ee81-492e-9936-b6d3a35a6b73",
+  "payload": {}
+ },
+ {
+  "event_schema_version": 19,
+  "type": "log_chunk",
+  "timestamp": "2026-12-20T23:25:54.660004156Z",
+  "sequence": 4,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "quick",
+  "node_run_id": "fb99c9f1-ee81-492e-9936-b6d3a35a6b73",
+  "payload": {
+   "stream": "stdout",
+   "data": "cmVhZHk="
+  }
+ },
+ {
+  "event_schema_version": 19,
+  "type": "node_finished",
+  "timestamp": "2026-12-20T23:25:54.6601205Z",
+  "sequence": 5,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "quick",
+  "node_run_id": "fb99c9f1-ee81-492e-9936-b6d3a35a6b73",
+  "payload": {
+   "status": "succeeded",
+   "duration_ms": 1
+  }
+ },
+ {
+  "event_schema_version": 19,
+  "type": "node_ready",
+  "timestamp": "2026-12-20T23:25:54.660759445Z",
+  "sequence": 6,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "long",
+  "node_run_id": "cc744800-ee34-4287-8748-5a1443a773d9",
+  "payload": {}
+ },
+ {
+  "event_schema_version": 19,
+  "type": "node_started",
+  "timestamp": "2026-12-20T23:25:54.661009699Z",
+  "sequence": 7,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "long",
+  "node_run_id": "cc744800-ee34-4287-8748-5a1443a773d9",
+  "payload": {}
+ },
+ {
+  "event_schema_version": 19,
+  "type": "cancel_requested",
+  "timestamp": "2026-12-20T23:25:54.762989652Z",
+  "sequence": 8,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "payload": {
+   "scope": "run",
+   "reason": "user_cancel",
+   "source": "api"
+  }
+ },
+ {
+  "event_schema_version": 19,
+  "type": "process_terminated",
+  "timestamp": "2026-12-20T23:25:54.766221117Z",
+  "sequence": 9,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "long",
+  "node_run_id": "cc744800-ee34-4287-8748-5a1443a773d9",
+  "payload": {
+   "method": "graceful",
+   "grace_ms": 300,
+   "elapsed_ms": 2,
+   "leaked": 0
+  }
+ },
+ {
+  "event_schema_version": 19,
+  "type": "node_finished",
+  "timestamp": "2026-12-20T23:25:54.766482373Z",
+  "sequence": 10,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "node_id": "long",
+  "node_run_id": "cc744800-ee34-4287-8748-5a1443a773d9",
+  "payload": {
+   "status": "cancelled",
+   "duration_ms": 105,
+   "reason": "user_cancel"
+  }
+ },
+ {
+  "event_schema_version": 19,
+  "type": "run_finished",
+  "timestamp": "2026-12-20T23:25:54.766572305Z",
+  "sequence": 11,
+  "run_id": "b120d738-9a2e-4d66-9828-bd4c9a7dc307",
+  "graph_id": "cancel-demo",
+  "graph_version": "sha256-v0:dce8e4e437c8445c017e785a6bfa9cf9f7687c5520134c22697142110cae722e",
+  "payload": {
+   "status": "cancelled",
+   "duration_ms": 110,
+   "node_counts": {
+    "succeeded": 1,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 1
+   },
+   "reason": "user_cancel"
+  }
+ }
+]

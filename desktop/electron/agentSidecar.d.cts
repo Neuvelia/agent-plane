@@ -19,10 +19,15 @@ export interface PlanInput {
   env: Record<string, string | undefined>
   recording: RecordingPreference
   exclude: Set<string>
+  /** The `--max-concurrency N` pair of F2.5i, or none. */
+  concurrency?: string[]
+  /** Values the login shell gave for agent environment names `env` lacks (ADR-0080); used only for those names. */
+  login?: Record<string, string>
 }
 
 export type RestartResult = { ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }
 
+export function agentEnvNames(catalogue: CatalogueRow[] | null, config: AgentConfig, env: Record<string, string | undefined>): string[]
 export function sidecarPlan(input: PlanInput): SidecarPlan
 export function startWithFallback(planFor: (exclude: Set<string>) => SidecarPlan, start: (plan: SidecarPlan) => Promise<void>): Promise<{ plan: SidecarPlan; invalid: string[] }>
 export function activeRuns(request: (method: string, path: string) => Promise<{ status: number; body: any }>, running: () => boolean): Promise<'none' | 'active' | 'unknown'>

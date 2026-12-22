@@ -94,8 +94,11 @@ func (m *runMachine) humanNode(ctx context.Context, id string, n graph.NodeDefin
 		contextItems = append(contextItems, events.ApprovalContext{Name: name, Value: text, Truncated: cut})
 	}
 	nodeRunID := m.nodes[id].NodeRunID
-	m.appendEvent(events.Event{Type: events.ApprovalRequested, NodeID: id, NodeRunID: nodeRunID, Payload: events.ApprovalRequestedPayload{Prompt: prompt, Context: contextItems}})
-	decision, err := m.decisions.Decide(ctx, run.ApprovalRequest{RunID: m.result.RunID, NodeID: id, NodeRunID: nodeRunID, Prompt: prompt, Context: contextItems})
+	// The level is advisory (F3.9d FR7): it is recorded and shown, never used to
+	// decide, skip or approve.
+	level := m.blastRadius(id)
+	m.appendEvent(events.Event{Type: events.ApprovalRequested, NodeID: id, NodeRunID: nodeRunID, Payload: events.ApprovalRequestedPayload{Prompt: prompt, Context: contextItems, BlastRadius: level}})
+	decision, err := m.decisions.Decide(ctx, run.ApprovalRequest{RunID: m.result.RunID, NodeID: id, NodeRunID: nodeRunID, Prompt: prompt, Context: contextItems, BlastRadius: level.Clone()})
 	if err != nil {
 		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 			return done(nil, err)

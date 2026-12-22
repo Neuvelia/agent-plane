@@ -5,6 +5,8 @@
 #   agentplane run FILE --adapter claude --claude-bin /absolute/path/to/claude --redact-env ANTHROPIC_API_KEY --input issue=...
 # Claude Code authenticates with the API key named in environment_refs; set
 # ANTHROPIC_API_KEY in the environment of agentplane run. Only the name is here.
+# With a Claude account and no API key, name CLAUDE_CODE_OAUTH_TOKEN (from
+# `claude setup-token`) in environment_refs and --redact-env instead (ADR-0081).
 # Claude Code runs with file tools only (no shell). The shell node only prints
 # text. Nothing is staged, committed, pushed or sent.
 # NOT VERIFIED: every Claude Code CLI flag the adapter passes is ASSUMED until

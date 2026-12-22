@@ -10,7 +10,7 @@ import (
 
 const adaptersGolden = `{"version":1,"adapters":[` +
 	`{"id":"codex","display":"Codex","bin_flag":"codex-bin","option":null,"provider_env":[]},` +
-	`{"id":"claude","display":"Claude Code","bin_flag":"claude-bin","option":null,"provider_env":["ANTHROPIC_API_KEY"]},` +
+	`{"id":"claude","display":"Claude Code","bin_flag":"claude-bin","option":null,"provider_env":["ANTHROPIC_API_KEY","CLAUDE_CODE_OAUTH_TOKEN"]},` +
 	`{"id":"cursor-agent","display":"Cursor CLI","bin_flag":"cursor-agent-bin","option":null,"provider_env":["CURSOR_API_KEY"]},` +
 	`{"id":"gemini","display":"Gemini CLI","bin_flag":"gemini-bin","option":null,"provider_env":["GEMINI_API_KEY"]},` +
 	`{"id":"grok","display":"Grok Build","bin_flag":"grok-bin","option":null,"provider_env":["XAI_API_KEY"]},` +
@@ -50,10 +50,12 @@ func TestAdaptersJSONIsTheTableAsNamesOnly(t *testing.T) {
 	}
 }
 
-// The provider names are the ones ADR-0062 decision 2 documents, per adapter.
+// roadmap: F1.2b-AC14
+// The provider names are the ones ADR-0062 decision 2 documents, per adapter
+// (the claude row as amended by ADR-0081).
 func TestProviderEnvFollowsADR0062(t *testing.T) {
 	want := map[string]string{
-		"codex": "", "claude": "ANTHROPIC_API_KEY", "cursor-agent": "CURSOR_API_KEY", "gemini": "GEMINI_API_KEY",
+		"codex": "", "claude": "ANTHROPIC_API_KEY,CLAUDE_CODE_OAUTH_TOKEN", "cursor-agent": "CURSOR_API_KEY", "gemini": "GEMINI_API_KEY",
 		"grok": "XAI_API_KEY", "copilot": "COPILOT_GITHUB_TOKEN,GH_TOKEN", "opencode": "",
 	}
 	table := installedAdapters()

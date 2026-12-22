@@ -1,3 +1,4 @@
+import { cancelOutcome, type CancelOutcome } from './cancelModel'
 import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
@@ -100,4 +101,18 @@ export async function decide(runId: string, nodeRunId: string, approve: boolean,
   })
   // 409 means somebody decided first: not an error for the person clicking.
   return r.status === 200 || r.status === 409 ? null : failure(r)
+}
+
+/**
+ * Asks the engine to cancel one run (ADR-0079). The request has no body; the
+ * answer is a typed outcome. A 202 means the request is recorded, not that the
+ * run has stopped: that arrives as run_finished on the event stream.
+ */
+export async function cancelRun(runId: string): Promise<CancelOutcome> {
+  try {
+    const r = await bridge().request<unknown>('POST', `/runs/${encodeURIComponent(runId)}/cancel`)
+    return cancelOutcome(r.status, r.body)
+  } catch {
+    return { kind: 'unreachable' }
+  }
 }

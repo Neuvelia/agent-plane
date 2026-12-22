@@ -1,8 +1,9 @@
 'use strict'
 // How the sidecar is started for Agent nodes (F2.14 requirement 3, ADR-0060
-// decisions 1 and 6, ADR-0062 decisions 4 to 6): its adapter flags, its
-// explicit environment and redaction list, the retry after `serve` refused the
-// agent configuration, and the restart that is refused while runs are active.
+// decisions 1 and 6, ADR-0062 decisions 4 to 6, ADR-0080): its adapter flags,
+// its explicit environment (main's own, then the login shell's values) and
+// redaction list, the retry after `serve` refused the agent configuration, and
+// the restart that is refused while runs are active.
 // Values stay in `env`, which goes only to spawn; nothing here logs.
 const { catalogueNames, isSet, KNOWN_PROVIDER_ENV } = require('./agents.cjs')
 const { agentNamesOf, binaryOf } = require('./agentSettings.cjs')
@@ -28,17 +29,31 @@ function configuredRows(catalogue, config, env, exclude) {
   return rows
 }
 
-/** Main's environment without the provider catalogue's names, plus the set agent environment names of configured rows. */
-function sidecarEnv(env, providerNames, agentNames) {
+/** The agent environment names of the rows a start would configure (ADR-0062 decision 4): what the login shell is asked for. */
+function agentEnvNames(catalogue, config, env) {
+  return catalogue ? [...new Set(configuredRows(catalogue, config, env, new Set()).flatMap((r) => r.names))] : []
+}
+
+/**
+ * Main's environment without the provider catalogue's names, plus the set agent
+ * environment names of configured rows: main's value first, else the login
+ * shell's (ADR-0080 decision 2). A shell value is never added for another name.
+ */
+function sidecarEnv(env, login, providerNames, agentNames) {
   const out = { ...env }
   for (const name of providerNames) delete out[name]
-  for (const name of agentNames) if (isSet(env, name)) out[name] = env[name]
+  for (const name of agentNames) {
+    if (isSet(env, name)) out[name] = env[name]
+    else if (isSet(login, name)) out[name] = login[name]
+  }
   return out
 }
 
 /**
  * The arguments after `serve --store-dir DIR` and the environment for one start.
- * input: { catalogue (null when `adapters --json` failed), config, env, recording, exclude (Set of ids) }.
+ * input: { catalogue (null when `adapters --json` failed), config, env, recording, exclude (Set of ids),
+ * concurrency (optional `--max-concurrency N` pair, F2.5i), login (optional values the login shell
+ * gave for names env lacks, ADR-0080) }.
  * Without a table no adapter is configured, and the known catalogue names
  * (KNOWN_PROVIDER_ENV) are removed exactly as the table's would be.
  * Recording's --redact-env names are checked against the sidecar's own
@@ -49,12 +64,12 @@ function sidecarPlan(input) {
   const rows = input.catalogue ? configuredRows(input.catalogue, input.config, input.env, input.exclude) : []
   const agentNames = [...new Set(rows.flatMap((r) => r.names))]
   const providerNames = input.catalogue ? catalogueNames(input.catalogue) : KNOWN_PROVIDER_ENV
-  const env = sidecarEnv(input.env, providerNames, agentNames)
+  const env = sidecarEnv(input.env, input.login ?? {}, providerNames, agentNames)
   const recording = serveFlags(input.recording, env)
   const already = redactedBy(recording.args)
   const redact = agentNames.filter((name) => isSet(env, name) && !already.includes(name))
   return {
-    args: [...recording.args, ...rows.flatMap((r) => r.args), ...redact.flatMap((name) => ['--redact-env', name])],
+    args: [...recording.args, ...(input.concurrency ?? []), ...rows.flatMap((r) => r.args), ...redact.flatMap((name) => ['--redact-env', name])],
     env,
     recording: { recording: recording.recording, diffs: recording.diffs, shellLogs: recording.shellLogs, missing: recording.missing },
     configured: rows.map(({ id, source, hasOption }) => ({ id, source, hasOption })),
@@ -141,7 +156,7 @@ function createRestartGate(deps) {
   }
   /** Sends one run start through send(), or answers 409 `engine_restarting` while a restart is pending. */
   async function startRun(send) {
-    if (busy) return { status: 409, body: { error: { code: 'engine_restarting', message: 'the engine is restarting to apply the agent settings; start the run again when it is back' } } }
+    if (busy) return { status: 409, body: { error: { code: 'engine_restarting', message: 'the engine is restarting to apply settings; start the run again when it is back' } } }
     starting++
     try {
       return await send()
@@ -152,4 +167,4 @@ function createRestartGate(deps) {
   return { requestRestart, startRun }
 }
 
-module.exports = { sidecarPlan, startWithFallback, activeRuns, createRestartGate, USAGE_EXIT }
+module.exports = { agentEnvNames, sidecarPlan, startWithFallback, activeRuns, createRestartGate, USAGE_EXIT }

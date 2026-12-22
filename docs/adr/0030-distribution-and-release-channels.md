@@ -1,11 +1,17 @@
 # ADR-0030 - Distribution channels, desktop shell and release tooling
 
-**Status:** proposed (shell, license, repository and bundle id decisions accepted by the owner)
+**Status:** accepted
 **Date:** 2026-11-16
+**Accepted:** by the owner on 2026-12-22 (#384, decision 2 = A), as written: GitHub Releases as the
+channel, Electron as the shell, `electron-builder` as a pinned development-only dependency, no
+auto-update, signing and notarization later. The shell, license, repository and bundle id decisions
+were accepted earlier (2026-11-16). In the same issue the owner chose the first REL1 step (decision
+1 = A, macOS arm64 only by decision 3 = A): a local `make desktop-package` target that runs
+`electron-builder` to build an unsigned `.dmg` before the release workflow exists; it publishes
+nothing, so the release workflow stays the only publishing path of decision 3.
 
-Numbering note: ADR-0024 and ADR-0025 are used by branches that are not yet
-merged (workspace isolation and attempt diff capture / capability report). This
-ADR takes 0026; renumber at merge if those change.
+Numbering note: drafted as ADR-0026 while ADR-0024 and ADR-0025 waited on unmerged branches;
+merged as ADR-0030.
 
 ## Context
 

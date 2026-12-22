@@ -98,8 +98,12 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 // 17 adds, so it ends cancelled; v18 drops node_evidence and adds an
 // artifact_recorded event, the one fact schema 18 adds; v19 drops
 // node_evidence and records run_started.max_concurrency, the one fact schema
-// 19 adds (ADR-0064, #209). Tests never rewrite them; a schema bump
+// 19 adds (ADR-0064, #209); v20 records a Human node whose approval_requested
+// carries blast_radius, the one fact schema 20 adds (ADR-0078, F3.9d T3).
+// Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.
+//
+// roadmap: F3.9d-AC3
 func TestSchemaFixturesRoundTrip(t *testing.T) {
 	for n := 1; n <= events.SchemaVersion; n++ {
 		data, err := os.ReadFile(filepath.Join("testdata", "schemas", fmt.Sprintf("v%d.jsonl", n)))

@@ -281,7 +281,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
               </p>
             )}
             {step.status === 'waiting_human' && node.approval && run.runId && node.nodeRunId && (
-              <ApprovalBox runId={run.runId} nodeRunId={node.nodeRunId} prompt={node.approval.prompt} context={node.approval.context} disabled={lost} upstream={approvalContext(run, upstream)} onOpenNode={onOpenNode} />
+              <ApprovalBox runId={run.runId} nodeRunId={node.nodeRunId} prompt={node.approval.prompt} context={node.approval.context} disabled={lost} upstream={approvalContext(run, upstream)} onOpenNode={onOpenNode} blastRadius={node.approval.blastRadius} />
             )}
             {node.approval?.decision && (
               <Section title={t('node.decision')} testId="decision">

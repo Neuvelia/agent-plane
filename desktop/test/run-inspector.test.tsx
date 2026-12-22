@@ -114,13 +114,14 @@ describe('revised run inspector', () => {
   })
 
   // roadmap: F2.5g-AC4
-  it('shows a running attempt live, with Stop offered but not available yet', async () => {
+  it('shows a running attempt live, with Stop offered (ADR-0079)', async () => {
     const cut = fixIssue.findIndex((e) => e.type === 'attempt_input' && e.sequence > 10)
     await show(fixIssue.slice(0, cut + 1), 'running', 'open')
     expect(q('[data-testid="run-status"]')!.textContent).toBe('Running: implement, attempt 2 of 3')
     expect(q('[data-testid="attempt"]')!.dataset.live).toBe('true')
     expect(q('[data-testid="ri-attempt-upcoming"]')!.textContent).toMatch(/Only if attempt 2 fails/)
-    expect(q('[data-testid="run-stop"]')!.getAttribute('aria-disabled')).toBe('true')
+    expect(q('[data-testid="run-stop"]')!.hasAttribute('aria-disabled')).toBe(false)
+    expect(q('[data-testid="run-stop"]')!.textContent).toBe('Stop run…')
     expect(q('[data-testid="run-again"]')).toBeNull()
   })
 

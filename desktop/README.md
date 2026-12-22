@@ -27,10 +27,20 @@ same target writes the right name on every platform; without `make`, run
 with an error naming the path that was tried and how to build it
 (`test/sidecar.test.ts`).
 
-Packaged app (not implemented): the repository-relative default holds only for a
-checkout (`npm start`). A packaged app is expected to ship the engine under
-`process.resourcesPath` and pass that path through the same resolver; that choice
-is deferred until packaging is activated.
+Packaged app (REL1 first step, macOS arm64 `.dmg`, `make desktop-package`; see
+the root README, "Install / run from a .dmg"): the repository default and
+`AGENTPLANE_BIN` hold only for a checkout (`npm start`). When `app.isPackaged`
+is true, `locateSidecar` resolves only `<process.resourcesPath>/bin/agentplane`,
+reads no environment variable and never falls back to `PATH`; before each start
+`checkSidecarVersion` runs `agentplane version` (empty environment, 10 s bound)
+and refuses an engine whose first output line is not exactly `app.getVersion()`
+(`test/sidecar.test.ts`). "Version" today means `desktop/package.json`'s
+`version` (`0.0.0` until the first release tag): `make desktop-package` stamps
+the sidecar with it through `-ldflags -X agentplane/internal/version.current`,
+while `make build` leaves `0.0.0-dev`, so a packaged app refuses an engine from
+a plain build. The package configuration is `electron-builder.cjs`
+(`electron-builder` is a pinned development-only dependency, ADR-0030;
+`test/package-config.test.ts`).
 
 Verified platforms:
 
@@ -162,6 +172,12 @@ outside the palette (G I only when no text field has focus). Spec:
   (the Go API still accepts them for non-renderer clients). Recently opened
   graphs, including those chosen on New run, are kept by main in the user data
   directory (`electron/recents.cjs`).
+- **Stop run (ADR-0079).** A running run offers "Stop run…" in the run inspector
+  and on its Inbox item. It asks once, then sends `POST /runs/{id}/cancel`,
+  which main forwards only without a body. A 202 shows "Stopping…"; the run
+  ends cancelled (`user_cancel`) only when its events say so, and a refresh
+  shows a stopping run from its `cancel_requested` event. Every other answer
+  is shown by its `error.code`.
 - **Recording run values is opt-in.** Settings has a "Record run values" switch,
   off by default (ADR-0023). Main keeps it in user data (`electron/recording.cjs`)
   and starts the sidecar with `--record-values` and `--redact-env NAME` for the
@@ -198,7 +214,12 @@ outside the palette (G I only when no text field has focus). Spec:
   `--opencode-model`), starts the sidecar with an explicit environment that lacks
   every provider-catalogue name except those a configured adapter needs, and
   passes `--redact-env` for each set agent environment name
-  (`electron/agentSidecar.cjs`). When the table read fails, the sidecar starts
+  (`electron/agentSidecar.cjs`). A name main's own environment lacks is asked,
+  once per app run, of the login shell (`$SHELL -l -i`, 5 s, only the needed
+  names, between random markers; F2.14a, ADR-0080, `electron/loginShell.cjs`),
+  so a key exported in `~/.zshrc` works from the Dock without `launchctl`;
+  main's environment wins, and a failed read shows the name not set with a
+  reason code. When the table read fails, the sidecar starts
   with no adapter and main still removes every name of
   `electron/knownProviderEnv.json`, a copy of the catalogue's names that a Go
   test pins to the engine's table. The bridge methods `agentSettings`,

@@ -71,6 +71,8 @@ export interface PendingApproval {
   node_run_id: string
   prompt: string
   context: { name: string; value: string; truncated?: boolean }[]
+  /** The engine's recorded level and reasons (F3.9d, ADR-0078); absent when not computed. Read with readBlastRadius, never trusted as typed. */
+  blast_radius?: unknown
 }
 
 /** `node_info[id].workspace_state` of a granted validate (ADR-0073): counted, or unknown (never 0). No path or Git text. */
@@ -211,6 +213,16 @@ export type RepositoryAddResult =
 
 export type RepositoryRemoveResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_saved' }
 
+/** Why main could not read the login shell (F2.14a, ADR-0080 decision 3). */
+export type LoginShellReason = 'no_shell' | 'unsupported_shell' | 'timed_out' | 'exit_failed' | 'unreadable'
+
+/** One agent environment name: set or not, never a value. */
+export interface AgentEnvName {
+  name: string
+  set: boolean
+  reason?: LoginShellReason
+}
+
 /**
  * Settings, Agents (F2.14, ADR-0060, ADR-0062). Rows are addressed by adapter id.
  * `file` is the binary's base name; no path and no environment value reaches the renderer.
@@ -224,7 +236,8 @@ export interface AgentRow {
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]
-  env: { name: string; set: boolean }[]
+  /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080 decision 3). */
+  env: AgentEnvName[]
   /** The engine refused this row's configuration at the last start; it runs without it. */
   invalid: boolean
 }
@@ -241,6 +254,30 @@ export type AgentChangeResult =
   | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'invalid' | 'no_option' | 'not_saved' }
 
 export type EngineRestartResult = ({ ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }) & { settings: AgentSettings }
+
+/**
+ * Settings, Execution (F2.5i, ADR-0064 amendment of 2026-12-20): main's view of
+ * the default max concurrency. `saved` is execution.json's value; `cores` the
+ * logical-core bound (null: unknown); `used` what the running engine was started
+ * with (null: no flag, the serve default 2); `clamped` the saved value is above
+ * the bound and the engine uses the bound; `pending` a saved change waits for a restart.
+ */
+export interface ExecutionSettings {
+  saved: number | null
+  file: 'none' | 'ok' | 'invalid'
+  cores: number | null
+  used: number | null
+  clamped: boolean
+  pending: boolean
+}
+
+export type ExecutionSaveRefusal = 'invalid' | 'save_failed' | 'bound_unknown'
+
+/** What `setMaxConcurrency` answers. `reason` says why a saved change is pending. */
+export type ExecutionSaveResult =
+  | { ok: true; applied: 'restarted' | 'failed'; settings: ExecutionSettings }
+  | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown'; settings: ExecutionSettings }
+  | { ok: false; code: ExecutionSaveRefusal }
 
 declare global {
   interface Window {
@@ -268,6 +305,8 @@ declare global {
       setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
       setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
       restartEngine: () => Promise<EngineRestartResult>
+      executionSettings: () => Promise<ExecutionSettings>
+      setMaxConcurrency: (value: number) => Promise<ExecutionSaveResult>
     }
   }
 }

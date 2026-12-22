@@ -2,6 +2,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme } = require('electron')
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
@@ -12,12 +13,23 @@ const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { createAgentSettings } = require('./agentSettings.cjs')
-const { activeRuns, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
-const { resolveSidecar } = require('./sidecar.cjs')
+const { activeRuns, agentEnvNames, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
+const { createLoginShell } = require('./loginShell.cjs')
+const { applyMaxConcurrency, createExecutionSettings } = require('./execution.cjs')
+const { checkSidecarVersion, locateSidecar } = require('./sidecar.cjs')
 
-// The sidecar is the Go engine. The renderer is only a client of its API.
+// The sidecar is the Go engine. The renderer is only a client of its API. A
+// packaged app runs only the engine in its own resources (REL1 requirement 6);
+// AGENTPLANE_BIN and the repository's bin/ apply to a checkout only.
 const repoRoot = path.resolve(__dirname, '..', '..')
-const sidecarBinary = resolveSidecar({ platform: process.platform, repoRoot, env: process.env, exists: fs.existsSync })
+const sidecarBinary = locateSidecar({
+  packaged: app.isPackaged,
+  resourcesPath: process.resourcesPath,
+  platform: process.platform,
+  repoRoot,
+  env: process.env,
+  exists: fs.existsSync,
+})
 const binary = sidecarBinary.path
 const storeDir = process.env.AGENTPLANE_STORE_DIR || path.join(app.getPath('userData'), 'runs')
 
@@ -31,10 +43,16 @@ const recordingSettings = createRecordingSettings(path.join(app.getPath('userDat
 let session = { recording: false, diffs: false, shellLogs: false, missing: [] }
 // Agent adapters (F2.14, ADR-0060, ADR-0062): agents.json holds the chosen
 // binaries and extra names; values stay in this process and the sidecar.
+// Names main's environment lacks are asked of the login shell (ADR-0080).
+const loginShell = createLoginShell({ platform: process.platform, env: process.env })
 const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'agents.json'), {
   env: process.env,
+  loginShell,
   pickBinary: () => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, { title: 'Choose the agent CLI', properties: ['openFile'] }),
 })
+// Default max concurrency (F2.5i, ADR-0064 amendment): execution.json holds the
+// value; it is bounded by this computer's logical cores and read at each start.
+const executionSettings = createExecutionSettings(path.join(app.getPath('userData'), 'execution.json'), { os })
 
 // One sidecar process for a plan: its flags and explicit environment. Rejects
 // with `exitCode` when serve exits before its announcement line.
@@ -51,7 +69,8 @@ function startSidecar(plan) {
         reject(err)
       }
     }
-    child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. Run "make build" first.`)))
+    const remedy = app.isPackaged ? 'Install the app again.' : 'Run "make build" first.'
+    child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. ${remedy}`)))
     child.on('exit', (code) => {
       if (sidecar === child) {
         api = null
@@ -81,14 +100,22 @@ function startSidecar(plan) {
 // row and marked invalid (F2.14 Failure behavior).
 async function launch() {
   if (sidecarBinary.error) throw new Error(sidecarBinary.error)
+  // A packaged app refuses an engine of another version (REL1 requirement 7).
+  const mismatch = app.isPackaged ? await checkSidecarVersion(binary, app.getVersion()) : null
+  if (mismatch) throw new Error(mismatch)
   const catalogue = await readCatalogue(binary)
   agentSettings.setCatalogue(catalogue)
   const recording = recordingSettings.load()
   const config = agentSettings.config()
-  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude })
+  const concurrency = executionSettings.startFlag()
+  const names = agentEnvNames(catalogue, config, process.env)
+  await loginShell.resolve(names)
+  const login = loginShell.valuesFor(names)
+  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude, concurrency: concurrency.args, login })
   const { plan, invalid } = await startWithFallback(planFor, startSidecar)
   session = plan.recording
   agentSettings.started(invalid, config)
+  executionSettings.started(concurrency)
 }
 
 // Closing stdin makes serve cancel its runs and exit; the forced kill is the bounded fallback.
@@ -245,6 +272,10 @@ ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await 
 ipcMain.handle('ap:clearAgentBinary', (_e, id) => applyAgentChange(agentSettings.clearBinary(id)))
 ipcMain.handle('ap:setAgentModel', (_e, id, model) => applyAgentChange(agentSettings.setModel(id, model)))
 ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agentSettings.setExtraNames(id, names)))
+// Settings, Execution (F2.5i): a number crosses the bridge, main validates it
+// against the core bound and applies it through the same restart gate.
+ipcMain.handle('ap:executionSettings', () => executionSettings.view())
+ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(executionSettings, restartGate, value))
 ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
@@ -294,9 +325,19 @@ app.whenReady().then(() => {
     app.quit()
   })
   // macOS shows the Dock icon from the app bundle; running from source needs it set.
-  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(ICON_FILES.png)
+  if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(ICON_FILES.png)
   createWindow()
 })
+// REL1 requirement 8 (#389): on Linux and Windows Chromium's spellchecker downloads
+// Hunspell dictionaries from redirector.gvt1.com for its languages. Every session
+// there gets no spellchecker and no languages (disabling alone still downloads);
+// macOS keeps the system spellchecker, which downloads nothing.
+if (process.platform !== 'darwin') {
+  app.on('session-created', (created) => {
+    created.setSpellCheckerEnabled(false)
+    created.setSpellCheckerLanguages([])
+  })
+}
 app.on('window-all-closed', () => app.quit())
 app.on('before-quit', () => {
   for (const s of streams.values()) s.controller.abort()
