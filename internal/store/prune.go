@@ -134,20 +134,33 @@ func (s Store) inspectForPrune(runID string, measure bool) (run prunable, ok boo
 func directoryBytes(dir string) (int64, error) {
 	var total int64
 	err := filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if !entry.Type().IsRegular() {
-			return nil
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		total += info.Size()
-		return nil
+		size, err := entryBytes(entry, walkErr)
+		total += size
+		return err
 	})
 	return total, err
+}
+
+// entryBytes is the size of one walked entry. One that vanished counts as zero:
+// a run that ends meanwhile removes its process record and its temporary files.
+func entryBytes(entry fs.DirEntry, walkErr error) (int64, error) {
+	if errors.Is(walkErr, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if walkErr != nil {
+		return 0, walkErr
+	}
+	if !entry.Type().IsRegular() {
+		return 0, nil
+	}
+	info, err := entry.Info()
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
 }
 
 // selectForPrune applies the limits to runs (oldest first) and returns the IDs
