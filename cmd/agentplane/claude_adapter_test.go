@@ -96,7 +96,7 @@ func TestAdapterFlagsBuildOneAdapterPerChoice(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, installedAdapters())
-	if err := fs.Parse([]string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude"}); err != nil {
+	if err := fs.Parse([]string{"--adapter", "codex", "--codex-bin", testenv.AbsPath("/opt/codex"), "--adapter", "claude", "--claude-bin", testenv.AbsPath("/opt/claude")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := choice.validate(); err != nil {

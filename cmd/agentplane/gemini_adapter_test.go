@@ -67,7 +67,7 @@ func TestGeminiAdapterRegistersNextToTheOthers(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, installedAdapters())
-	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/cursor", "--adapter", "gemini", "--gemini-bin", "/opt/gemini"}
+	args := []string{"--adapter", "codex", "--codex-bin", testenv.AbsPath("/opt/codex"), "--adapter", "claude", "--claude-bin", testenv.AbsPath("/opt/claude"), "--adapter", "cursor-agent", "--cursor-agent-bin", testenv.AbsPath("/opt/cursor"), "--adapter", "gemini", "--gemini-bin", testenv.AbsPath("/opt/gemini")}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
 	}
@@ -149,6 +149,7 @@ func TestServeCapabilityGeminiBecomesAnAdapterRowWhenConfigured(t *testing.T) {
 func TestGeminiAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads it on Windows
 	if got := newGeminiAdapter("/opt/gemini", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
