@@ -72,20 +72,21 @@ func snapshotTempPath(dir string) (string, error) {
 // replaceAttempts bounds how often publishing the snapshot is retried when
 // the target is momentarily busy (Windows only, see transientReplaceError).
 // The snapshot is rebuildable from the log, so running out of attempts leaves
-// the previous snapshot in place and is reported, never fatal.
+// the previous snapshot in place and is reported, never fatal. The backoff
+// totals at most ~1.2 s; at a terminal event this runs under the run lock and
+// delays the return of that Append.
 const replaceAttempts = 50
 
 // replaceSnapshot renames temp over target, retrying a bounded number of times
 // while the failure is a transient sharing error.
 func replaceSnapshot(fs fsOps, temp, target string) error {
-	var err error
-	for attempt := 1; attempt <= replaceAttempts; attempt++ {
-		if err = fs.Rename(temp, target); err == nil || !transientReplaceError(err) {
+	for attempt := 1; ; attempt++ {
+		err := fs.Rename(temp, target)
+		if err == nil || !transientReplaceError(err) || attempt == replaceAttempts {
 			return err
 		}
 		time.Sleep(time.Duration(attempt) * time.Millisecond)
 	}
-	return err
 }
 
 // writeSnapshotFile writes the snapshot to a uniquely named temporary file in
