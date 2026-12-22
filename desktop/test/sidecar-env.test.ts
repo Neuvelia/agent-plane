@@ -17,6 +17,7 @@ const mainEnv = (): Record<string, string> => ({
   PATH: '/usr/bin',
   HOME: '/home/someone',
   ANTHROPIC_API_KEY: `${MARKER}-anthropic`,
+  CLAUDE_CODE_OAUTH_TOKEN: `${MARKER}-claude-account`,
   CURSOR_API_KEY: `${MARKER}-cursor`,
   GEMINI_API_KEY: `${MARKER}-gemini`,
   XAI_API_KEY: `${MARKER}-xai`,
@@ -38,10 +39,11 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
     expect(p.configured).toEqual([])
   })
 
-  it('[F2.14-AC4] keeps and redacts the provider names of a configured adapter only', () => {
+  it('[F2.14-AC4] [F1.2b-AC14] keeps and redacts the provider names of a configured adapter only, the Claude account token like the API key', () => {
     const p = plan({ adapters: { claude: { path: '/opt/claude' }, copilot: { env: ['EXTRA'] } } })
-    expect(p.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone', ANTHROPIC_API_KEY: `${MARKER}-anthropic` })
-    expect(p.args).toEqual(['--claude-bin', '/opt/claude', '--redact-env', 'ANTHROPIC_API_KEY'])
+    const claudeEnv = { ANTHROPIC_API_KEY: `${MARKER}-anthropic`, CLAUDE_CODE_OAUTH_TOKEN: `${MARKER}-claude-account` }
+    expect(p.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone', ...claudeEnv })
+    expect(p.args).toEqual(['--claude-bin', '/opt/claude', '--redact-env', 'ANTHROPIC_API_KEY', '--redact-env', 'CLAUDE_CODE_OAUTH_TOKEN'])
   })
 
   it('[F2.14-AC4] extra names are redacted when set and never removed, even for an unconfigured adapter', () => {
@@ -68,7 +70,7 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
 
   it('[F2.14-AC4] a name in the recording list is passed once, and one the sidecar lost is reported missing', () => {
     const shared = plan({ adapters: { claude: { path: '/opt/claude' } } }, { recording: { enabled: true, redactEnv: ['ANTHROPIC_API_KEY'], diffs: false } })
-    expect(redacted(shared.args)).toEqual(['ANTHROPIC_API_KEY'])
+    expect(redacted(shared.args)).toEqual(['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'])
     expect(shared.recording).toEqual({ recording: true, diffs: false, shellLogs: false, missing: [] })
     const lost = plan({ adapters: {} }, { recording: { enabled: true, redactEnv: ['GEMINI_API_KEY'], diffs: false } })
     expect(redacted(lost.args)).toEqual([])
@@ -117,7 +119,7 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
   it('with the engine table, only its names are removed, not the known list', () => {
     const table = catalogue.filter((row) => row.id !== 'claude')
     const p = sidecarPlan({ catalogue: table, config: { adapters: {} }, env: mainEnv(), recording: OFF, exclude: new Set() })
-    expect(p.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone', ANTHROPIC_API_KEY: `${MARKER}-anthropic` })
+    expect(p.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone', ANTHROPIC_API_KEY: `${MARKER}-anthropic`, CLAUDE_CODE_OAUTH_TOKEN: `${MARKER}-claude-account` })
   })
 
   it('the OpenCode model is passed only with its binary', () => {

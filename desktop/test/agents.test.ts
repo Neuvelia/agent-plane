@@ -181,13 +181,14 @@ describe('Settings, Agents in main (F2.14 requirements 1 and 5)', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, adapters: { claude: { path: '/opt/claude' } } })
   })
 
-  it('[F2.14-AC4] the view carries names and set flags, never a path or a value', async () => {
+  it('[F2.14-AC4] [F1.2b-AC14] the view carries names and set flags, never a path or a value', async () => {
     const { s, file } = settings({ picks: ['/secret/dir/claude'], env: { ANTHROPIC_API_KEY: MARKER, HOME: '/home/someone' } })
     await s.chooseBinary('claude')
     s.setExtraNames('claude', ['HOME', 'UNSET_NAME'])
     const view = s.view()
     expect(view.adapters.find((r) => r.id === 'claude')!.env).toEqual([
       { name: 'ANTHROPIC_API_KEY', set: true },
+      { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false },
       { name: 'HOME', set: true },
       { name: 'UNSET_NAME', set: false },
     ])

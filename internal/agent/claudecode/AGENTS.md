@@ -32,10 +32,11 @@ flag, record shape and variable name taken from the plan is marked
   `--help` with 10 s bounded probes in a fresh private HOME with only the fixed adapter environment; Darwin/Linux
   only, otherwise fail closed. `UsageReporting` is false; usage and raw
   metadata stay nil (plan D9). Missing binary is "unavailable", not an error.
-- argv is fixed (`arguments()`): stream-json with `--verbose`, `--json-schema`,
+- argv is fixed per authentication mode (`arguments(mode)`): stream-json with `--verbose`, `--json-schema`,
   `--no-session-persistence`, `acceptEdits` with `--permission-prompts none`,
   `--tools Read,Edit,Write,Glob,Grep`, `--strict-mcp-config`,
-  `--disable-slash-commands`, `--bare`. Bash is NOT enabled (plan D4 fallback a:
+  `--disable-slash-commands`, then `--bare` (API-key mode) or
+  `--setting-sources ""` (account-token mode, ADR-0081). Bash is NOT enabled (plan D4 fallback a:
   Claude Code has no OS sandbox by default, so it is weaker than Codex
   `workspace-write`; file tools only until a sandbox is confirmed). Never add
   `bypassPermissions`, `--dangerously-skip-permissions`,
@@ -45,9 +46,14 @@ flag, record shape and variable name taken from the plan is marked
 - The child environment is only `environment_refs` values plus fixed adapter
   constants (telemetry/updater switches, private `HOME`, `CLAUDE_CONFIG_DIR`).
   Refs may not name an adapter-owned variable. Auth is `ANTHROPIC_API_KEY`
-  through `environment_refs` (plan D6); `run` refuses unless `--redact-env`
-  names it and every other set ref (ADR-0058, `cmd/agentplane/agentenv.go`). The private HOME and `--bare` rule
-  out subscription/OAuth sign-in. The private HOME is a fresh temp
+  (plan D6) or a Claude account token `CLAUDE_CODE_OAUTH_TOKEN` from
+  `claude setup-token` (ADR-0081) through `environment_refs`; naming the token
+  selects account-token mode (`authModeFor`), which drops `--bare` (it never
+  reads OAuth) for `--setting-sources ""` and adds
+  `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`; naming both is `claude_environment`.
+  `run` refuses unless `--redact-env` names every set ref (ADR-0058,
+  `cmd/agentplane/agentenv.go`). The private HOME rules out the person's own
+  `/login` sign-in and keychain files. The private HOME is a fresh temp
   directory verified to be outside the workspace and removed after the run, so
   CLI config writes cannot reach the workspace or Git evidence (plan D5).
   `cmd.Dir` is the canonical workspace (no `--cd` equivalent exists).
