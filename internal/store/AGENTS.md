@@ -90,6 +90,9 @@ it does not execute graphs or define event payloads.
   - Recording never fails a run and never returns an error. It stops for good at
     the first failed write, a failed log or 3 MiB of entries, and prints at most one
     line per run. That line carries no path: only the reason and the system error.
+  - `closed` is written only after this writer's own `runner` line and, if recording
+    stopped, its `incomplete` line; otherwise it would describe another runner or
+    hide the gap.
   - `open` counts announced processes whether or not their lines were written. The
     file is removed only when each of them called `Ended`; the answer of
     `Tree.Empty` alone does not count. Never call that check under `mu`.
