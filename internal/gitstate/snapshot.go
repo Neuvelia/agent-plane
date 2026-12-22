@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"agentplane/internal/canonpath"
 )
 
 type fileState struct{ Index, Working string }
@@ -213,7 +215,7 @@ func ConfinedPath(root, path string) (string, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		if err != nil || !info.IsDir() || canonpath.IsLink(info.Mode()) {
 			return "", fail("git", "Git path ancestor escapes workspace or is unsupported", err)
 		}
 	}

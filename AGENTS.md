@@ -214,6 +214,7 @@ internal/fields/         node configuration field descriptors for editors
 internal/runtime/        scheduler and execution state transitions
 internal/capability/     read-only capability report (Git, agent adapters, agent CLIs)
 internal/gitlocate/      resolution of the Git binary
+internal/canonpath/      canonical form of an existing path (ADR-0082)
 internal/agent/          provider-neutral Agent contract and adapters
 internal/shell/          Shell execution
 internal/gate/           deterministic checks

@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"agentplane/internal/canonpath"
 )
 
 // gitPointer is the file that links a worktree to its Git directory.
@@ -19,7 +21,7 @@ const maxPointer = 8 << 10
 // CheckDirectory fails when relative, a directory Directory returned, can no
 // longer be trusted to be the worktree's own: the worktree root resolves
 // elsewhere, its .git file names another repository, or a component of
-// relative is a symlink (#425). Create made the root canonical and a Git tree
+// relative is a symlink or junction (#425). Create made the root canonical and a Git tree
 // path never passes through a symlink, so any of these was put there later.
 //
 // A missing directory is not an error: a process started there fails by itself
@@ -50,8 +52,8 @@ func checkComponents(root, relative string) error {
 		if err != nil {
 			return fail(CodeReplaced, "the directory can no longer be inspected", err)
 		}
-		if info.Mode()&fs.ModeSymlink != 0 {
-			return fail(CodeReplaced, "the directory or a parent of it was replaced with a symlink", nil)
+		if canonpath.IsLink(info.Mode()) {
+			return fail(CodeReplaced, "the directory or a parent of it was replaced with a symlink or junction", nil)
 		}
 		if !info.IsDir() {
 			return nil // like a missing directory: it leads nowhere else
@@ -63,7 +65,7 @@ func checkComponents(root, relative string) error {
 // redirected reports whether an existing canonical path no longer resolves to
 // itself. A path that does not exist leads nowhere.
 func redirected(path string) bool {
-	resolved, err := filepath.EvalSymlinks(path)
+	resolved, err := canonpath.Resolve(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false
 	}

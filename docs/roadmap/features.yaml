@@ -852,7 +852,7 @@ features:
         adr: ADR-0024
       - text: "Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji."
         adr: ADR-0041
-      - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, niezaimplementowany (W-T1..W-T6)."
+      - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (W-T1 gotowe: internal/canonpath)."
         issue: 324
       - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i mount wewnątrz worktree."
         adr: ADR-0024
@@ -3408,10 +3408,10 @@ features:
         status: open
         evidence: []
       - id: F3.1b-AC13
-        text: "Tylko Linux i macOS; na Windows preflight kończy się istniejącym komunikatem platformy."
+        text: "Działa na platformach wspieranych przez F3.1 (Linux i macOS; Windows po wdrożeniu ADR-0082) i nie dodaje własnej reguły platformy."
         status: open
         evidence: []
-    out_of_scope: ["Izolacja i rejestracja w units producentów Shell z loop (F3.1c)", "Sandbox i egzekwowanie read-only widoku, polityka (F3.9)", "Windows (F3.4a)", "Sprzątanie worktree i refów widoków po crashu oraz runs prune refów (F3.3 / F3.11)", "Widoki plików dla node'ów Human (propozycja, do potwierdzenia przez właściciela)", "Nakładanie wyniku na gałąź lub working tree użytkownika"]
+    out_of_scope: ["Izolacja i rejestracja w units producentów Shell z loop (F3.1c)", "Sandbox i egzekwowanie read-only widoku, polityka (F3.9)", "Windows (ADR-0082)", "Sprzątanie worktree i refów widoków po crashu oraz runs prune refów (F3.3 / F3.11)", "Widoki plików dla node'ów Human (propozycja, do potwierdzenia przez właściciela)", "Nakładanie wyniku na gałąź lub working tree użytkownika"]
     decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: []
@@ -3485,7 +3485,7 @@ features:
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationIsNotASandbox"
         note: "The evidence is the ADR-0024 source guard (source_workspace_changed): the F1.8 changed_files_scope Gate needs an Agent producer. A write outside every repository is not reported."
       - id: F3.1c-AC10
-        text: "Linux and macOS only; Windows fails preflight with the existing platform message."
+        text: "The platforms are those of F3.1 (ADR-0082): Linux and macOS; Windows fails preflight with a message of its own until task W-T4 lifts the refusal."
         status: open
         evidence:
           - "internal/worktree/directory_test.go::TestShellIsolationIsRefusedOutsideLinuxAndDarwin"

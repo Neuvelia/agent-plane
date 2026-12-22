@@ -1,6 +1,6 @@
 # ADR-0082 - Workspace isolation (Git worktrees) on Windows
 
-**Status:** accepted in full (owner, 2026-12-22, F3.1-Q10); not implemented (tasks W-T1..W-T6 in the F3.1 spec). It
+**Status:** accepted in full (owner, 2026-12-22, F3.1-Q10); implementation in progress (tasks W-T1..W-T6 in the F3.1 spec; W-T1 done). It
 details owner decision D2 = B of [#324](https://github.com/Neuvelia/agent-plane/issues/324) ("make worktree isolation
 work on Windows, a scope change of F3.1, recorded in an ADR"). Accepted with F3.1-Q10: the short default root with
 hashed directory names (section 3), the Windows-only line-endings rule (1a), no new event schema number (2a), the four
@@ -77,6 +77,7 @@ names and junctions. `filepath.EvalSymlinks` stays the implementation on Linux a
 enough, because since Go 1.23 it does not evaluate mount points and fails on a path through a junction.
 
 - Comparison is case-insensitive on Windows volumes (the per-directory case-sensitivity flag is honoured when set).
+  Implemented without case folding: Windows returns the case stored on disk, so canonical paths compare exactly.
 - UNC and `\\?\` paths are accepted only if they canonicalise to a local volume (see the volume rule in section 5).
 - A worktree root and a source on different drives are allowed.
 - Every confinement or walk check treats reparse points like symlinks: `os.Lstat` reports a junction as
@@ -195,7 +196,7 @@ created (Developer Mode or an elevated process).
 - ADR-0060 decision 9 stays: Agent adapters keep failing closed on Windows. This ADR does not enable them.
 - F3.1b-AC13, `F3.1b-downstream-file-visibility.md`, `F3.1c-shell-workspace-isolation.md` and ADR-0041 say Windows
   "fails preflight with the existing platform message". No such message existed; F3.1c added its own refusal. This ADR supersedes
-  those Windows lines; they are amended in the first W-task pull request, not in the one that adds this ADR.
+  those Windows lines; they were amended with W-T1.
 
 ## Alternatives considered
 
