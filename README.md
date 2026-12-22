@@ -74,6 +74,44 @@ go build -o bin/agentplane ./cmd/agentplane
 ./bin/agentplane run .agents/graphs/phase0-cli.yaml --input message=hello --json
 ```
 
+## Install / run from a .dmg (macOS arm64)
+
+The desktop app can be packaged as an unsigned `.dmg` for Apple silicon Macs,
+so it starts from the Finder, Launchpad or the Dock instead of a terminal
+(REL1 first step). There is no published download yet: build it yourself on
+an Apple silicon Mac with Go, Node.js 24 and the repository checked out:
+
+```bash
+make desktop-package
+open desktop/release/AgentPlane-0.0.0-arm64.dmg   # the name carries desktop/package.json's version
+```
+
+Drag `AgentPlane.app` to Applications and start it from there. The app runs
+only the engine inside its own bundle (`Contents/Resources/bin/agentplane`,
+built by the same command and stamped with the app's version); `AGENTPLANE_BIN`
+is ignored by a packaged app, and an engine of another version is refused
+with an error naming both versions. Runs and settings live in the same
+user-data directory as `npm start` (`~/Library/Application Support/agentplane-desktop`).
+
+The app is not signed with a Developer ID and not notarized (ad-hoc signature
+only). A `.dmg` you built on the same Mac opens without a warning. A copy
+that was downloaded or sent from another computer is quarantined, and macOS
+blocks its first start once. Approve it once, either:
+
+- right-click (Control-click) `AgentPlane.app` in Finder, choose **Open**, then
+  **Open** again (macOS 14 and earlier), or
+- start it once, then open **System Settings → Privacy & Security** and choose
+  **Open Anyway** next to the AgentPlane message (macOS 15 and later), or
+- remove the quarantine attribute from that one app in a terminal:
+  `xattr -dr com.apple.quarantine /Applications/AgentPlane.app`.
+
+Do not turn off Gatekeeper globally. Provider keys exported only in
+`~/.zshrc` (or another shell startup file) are still not seen by an app
+started from the Finder or the Dock (ADR-0062 decision 1; tracked in #385):
+use `launchctl setenv` as Settings → Agents describes (ADR-0062), or start
+the app from a terminal for now. Limits of this step: macOS arm64 only, no release workflow
+or downloads, no auto-update (the app makes no update request).
+
 ## CLI runner
 
 ```text
