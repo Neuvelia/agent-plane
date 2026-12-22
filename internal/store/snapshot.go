@@ -77,15 +77,22 @@ func snapshotTempPath(dir string) (string, error) {
 // delays the return of that Append.
 const replaceAttempts = 50
 
+// replaceRetry decides which rename failures are worth another attempt and how
+// to wait before it; a seam so the bounded retry is testable on every OS.
+type replaceRetry struct {
+	transient func(error) bool
+	sleep     func(time.Duration)
+}
+
 // replaceSnapshot renames temp over target, retrying a bounded number of times
 // while the failure is a transient sharing error.
-func replaceSnapshot(fs fsOps, temp, target string) error {
+func replaceSnapshot(fs fsOps, temp, target string, retry replaceRetry) error {
 	for attempt := 1; ; attempt++ {
 		err := fs.Rename(temp, target)
-		if err == nil || !transientReplaceError(err) || attempt == replaceAttempts {
+		if err == nil || !retry.transient(err) || attempt == replaceAttempts {
 			return err
 		}
-		time.Sleep(time.Duration(attempt) * time.Millisecond)
+		retry.sleep(time.Duration(attempt) * time.Millisecond)
 	}
 }
 
@@ -102,7 +109,8 @@ func writeSnapshotFile(fs fsOps, dir string, summary Summary, logBytes int64) er
 	}
 	err = fs.WriteFileSync(temp, append(data, '\n'))
 	if err == nil {
-		err = replaceSnapshot(fs, temp, filepath.Join(dir, snapshotFile))
+		retry := replaceRetry{transient: transientReplaceError, sleep: time.Sleep}
+		err = replaceSnapshot(fs, temp, filepath.Join(dir, snapshotFile), retry)
 	}
 	if err == nil {
 		return nil
