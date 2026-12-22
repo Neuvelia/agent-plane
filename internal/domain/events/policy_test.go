@@ -2,6 +2,7 @@ package events
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -309,6 +310,51 @@ func TestPolicyCheckKindsRoundTripAndGate(t *testing.T) {
 		p.Evidence[0].Source = "git2"
 		if _, err := json.Marshal(policyEvent(SchemaVersion, GateCheck, p)); err == nil {
 			t.Fatalf("%s needs its own evidence source", kind)
+		}
+	}
+}
+
+// ADR-0085: a Windows drive path is a valid scope root on every OS.
+func TestPolicyScopeRootAcceptsWindowsDrivePaths(t *testing.T) {
+	event := func(root string) Event {
+		p := evaluatedPayload()
+		p.ScopeRoot = root
+		return policyEvent(SchemaVersion, PolicyEvaluated, p)
+	}
+	for _, root := range []string{`C:\`, `d:\a\agent-plane`, `C:\Users\Zażółć gęślą\repo`} {
+		data, err := json.Marshal(event(root))
+		if err != nil {
+			t.Errorf("%q: %v", root, err)
+			continue
+		}
+		var got Event
+		if err := json.Unmarshal(data, &got); err != nil || !reflect.DeepEqual(got, event(root)) {
+			t.Errorf("%q: round trip = %+v, %v", root, got, err)
+		}
+	}
+	refused := []string{`C:`, `C:repo`, `\repo`, `C:/repo`, `C:\a/b`, `\\server\share\repo`, `\\?\C:\repo`, `1:\repo`, `CC:\repo`,
+		"C:\\a\nb", "C:\\a\x00b", "C:\\\xff", `C:\` + strings.Repeat("a", MaxWorkspaceLocalPath)}
+	for _, root := range refused {
+		if _, err := json.Marshal(event(root)); err == nil {
+			t.Errorf("%q was accepted", root)
+		}
+	}
+}
+
+// ADR-0085 decision 4: this check stops an isolated node on Windows before it
+// starts, until ADR-0082 is implemented.
+func TestWorkspacePathsStillRequireAPosixRoot(t *testing.T) {
+	const posix, windows = "/cache/wt", `C:\cache\wt`
+	prepared := WorkspacePreparedPayload{BaseSHA: strings.Repeat("a", 40), Mode: WorkspaceModeWorktree, Path: posix, SourceRoot: posix}
+	released := WorkspaceReleasedPayload{Action: WorkspaceRemoved, Reason: ReleaseIntegrated, Path: posix}
+	if err := errors.Join(prepared.Validate(), released.Validate()); err != nil {
+		t.Fatal(err)
+	}
+	windowsPath, windowsSource := prepared, prepared
+	windowsPath.Path, windowsSource.SourceRoot, released.Path = windows, windows, windows
+	for name, payload := range map[string]interface{ Validate() error }{"path": windowsPath, "source_root": windowsSource, "released": released} {
+		if payload.Validate() == nil {
+			t.Errorf("%s: a Windows path was accepted", name)
 		}
 	}
 }

@@ -63,6 +63,7 @@ var (
 	policySecretName     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 	policySecretProvider = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	policySecretEnv      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	windowsDrivePath     = regexp.MustCompile(`^[A-Za-z]:\\[^/]*$`)
 )
 
 // PolicyPermission is one permission as requested and as decided for this machine.
@@ -160,13 +161,20 @@ func (p PolicyEvaluatedPayload) Validate() error {
 	default:
 		return fmt.Errorf("unknown scope root kind %q", p.ScopeRootKind)
 	}
-	if p.ScopeRoot != "" && !validLocalDirectory(p.ScopeRoot) {
+	if p.ScopeRoot != "" && !validScopeRoot(p.ScopeRoot) {
 		return errors.New("scope_root must be empty or a bounded absolute directory")
 	}
 	if err := p.validatePermissions(); err != nil {
 		return err
 	}
 	return p.validateSecrets()
+}
+
+// validScopeRoot accepts a bounded POSIX absolute path or Windows drive path. The
+// check is lexical, so a log written on Windows is readable on every OS. The
+// workspace_* paths deliberately stay POSIX-only (ADR-0085).
+func validScopeRoot(p string) bool {
+	return validLocalDirectory(p) || windowsDrivePath.MatchString(p) && boundedPathText(p)
 }
 
 func (p PolicyEvaluatedPayload) validatePermissions() error {

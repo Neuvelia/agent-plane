@@ -243,6 +243,6 @@ func policyNodeCorpus(policy string) string {
 func tiersCorpus(tiers string) string {
 	return corpusHead + "inputs: {}\nnodes:\n  a:\n    type: agent\n    config: {workspace: " + testenv.AbsPath("/w") + ", task: t, allowed_paths: [src]}\n" +
 		"    outputs: {summary: {type: string, required: true}}\n    loop:\n      max_attempts: 3\n      tiers: " + tiers + "\n" +
-		"      gate:\n        inputs: {c: {type: string, required: true}}\n        config: {check_id: q, kind: command, cwd: " + testenv.AbsPath("/w") + ", command: " + testenv.AbsPath("/usr/bin/diff") + ", left_input: c, right_input: c}\n" +
+		"      gate:\n        inputs: {c: {type: string, required: true}}\n        config: {check_id: q, kind: command, cwd: " + filepath.Clean(testenv.AbsPath("/w")) + ", command: /usr/bin/diff, left_input: c, right_input: c}\n" +
 		"      bindings: [{from: candidate.outputs.summary, to: gate.inputs.c}]\nedges: []\noutputs: {}\n"
 }
