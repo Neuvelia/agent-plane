@@ -76,8 +76,10 @@ func (b *scanBook) take(id string) scanSession {
 type scanRequest struct {
 	id       string
 	node     graph.NodeDefinition
-	number   int
 	redactor *logRedactor
+	// endsLoop forecasts whether a red check ends the loop (batchState.forecast);
+	// nil for a node without a loop.
+	endsLoop func(*events.GateCheckPayload) bool
 }
 
 // scanned wraps one worker cycle. A node without a grant runs untouched: no
@@ -146,12 +148,11 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, target
 	return secretScanCheck(observation, pathRedactor(redactor))
 }
 
-// attemptWillRetry mirrors the rule acceptBatchResults applies to a red,
-// valid check below the attempt budget: only then does another attempt follow.
+// attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
+// check; whether the loop has an attempt left is the same decision (endsLoop).
 func attemptWillRetry(ctx context.Context, request scanRequest, work completedNode) bool {
-	loop := request.node.Loop
-	return loop != nil && work.check != nil && !work.checkInvalid &&
-		work.check.Verdict == events.CheckRed && request.number < loop.Attempts() && ctx.Err() == nil
+	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
+		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
 }
 
 // recordSecretScans emits each finished node's scan result before anything else

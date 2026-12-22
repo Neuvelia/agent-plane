@@ -57,9 +57,29 @@ func (s *batchState) attemptNode(id string, node graph.NodeDefinition) graph.Nod
 // verdict (nil) and reports whether the loop has no attempt left. On a tiered
 // loop it also moves to the next tier, so it is called once per attempt.
 func (s *batchState) exhausted(id string, loop *graph.LoopDefinition, check *events.GateCheckPayload) bool {
-	ladder := s.ladders[id]
+	return endsLoop(loop, s.numbers[id], s.ladders[id], check)
+}
+
+// forecast returns what exhausted will answer for the current attempt of id.
+// It decides on copies taken now, so a worker may call it while the
+// coordinator owns the state, and it never moves the ladder.
+func (s *batchState) forecast(id string, loop *graph.LoopDefinition) func(*events.GateCheckPayload) bool {
+	number, ladder := s.numbers[id], s.ladders[id]
 	if ladder == nil {
-		return s.numbers[id] >= loop.Attempts()
+		return func(check *events.GateCheckPayload) bool { return endsLoop(loop, number, nil, check) }
+	}
+	position := *ladder
+	return func(check *events.GateCheckPayload) bool {
+		next := position
+		return endsLoop(loop, number, &next, check)
+	}
+}
+
+// endsLoop is the one decision whether an attempt was the loop's last. A nil
+// ladder means a loop without tiers; otherwise the ladder moves.
+func endsLoop(loop *graph.LoopDefinition, number int, ladder *tierLadder, check *events.GateCheckPayload) bool {
+	if ladder == nil {
+		return number >= loop.Attempts()
 	}
 	return ladder.close(loop.Tiers, evidenceFingerprint(check))
 }
