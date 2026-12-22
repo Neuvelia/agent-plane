@@ -71,6 +71,8 @@ type WorkspaceManager interface {
 	Create(ctx context.Context, source WorkspaceSource, runID, nodeRunID string) (Workspace, error)
 	Snapshot(ctx context.Context, workspace Workspace, unitRef string) (WorkspaceSnapshot, error)
 	Integrate(ctx context.Context, source WorkspaceSource, tipRef, unitCommit string) (WorkspaceIntegration, error)
+	// Remove deletes the workspace. An error with a non-empty CleanupAdvice()
+	// string method refused because of a mount; the text reaches the run result.
 	Remove(ctx context.Context, workspace Workspace) error
 	UnitRef(runID, nodeID string) (string, error)
 	IntegratedRef(runID string) (string, error)
@@ -250,6 +252,7 @@ type isolatedWorkspace struct {
 	released   bool
 	retained   bool
 	reason     string
+	advice     string // how to remove a kept worktree by hand; local to the run result
 }
 
 // isolationError carries a fixed, safe diagnostic code; the wrapped manager
@@ -413,7 +416,7 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 			result.Units = append(result.Units, run.IsolatedUnit{NodeID: id, Ref: w.unitRef, Commit: w.unitCommit, Integrated: w.integrated})
 		}
 		if w.retained {
-			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason})
+			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason, CleanupAdvice: w.advice})
 		}
 	}
 	return result
@@ -422,14 +425,27 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 // removeInto removes the worktree and records the outcome in the release fact.
 func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, released *events.WorkspaceReleasedPayload) {
 	err := m.removeBounded(ctx, w.handle)
+	w.advice = cleanupAdvice(err)
 	switch {
 	case err == nil:
 		released.Action = events.WorkspaceRemoved
 	case errors.Is(err, context.DeadlineExceeded):
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_timeout"
+	case w.advice != "":
+		released.Reason, released.CleanupError = events.ReleaseCleanupError, "mount_check_failed"
 	default:
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_failed"
 	}
+}
+
+// cleanupAdvice returns the manager's own instructions for a worktree it did not
+// remove (WorkspaceManager.Remove), or "".
+func cleanupAdvice(err error) string {
+	var kept interface{ CleanupAdvice() string }
+	if errors.As(err, &kept) {
+		return kept.CleanupAdvice()
+	}
+	return ""
 }
 
 // removeBounded removes a worktree under a context detached from cancellation

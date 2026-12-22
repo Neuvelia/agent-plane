@@ -15,6 +15,7 @@ sandbox.
 | Source/root validation, base commit, Git version, dirty-tracked, submodule and filter-driver rejection | `preflight.go` |
 | Root directory, `Create`, `Snapshot`, `Remove`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
+| Mounts inside a worktree, checked before `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
@@ -46,7 +47,13 @@ sandbox.
   redirected path. Check before any new Git command that runs in a worktree. A
   missing directory is not a replacement. A process still running can defeat the
   check. It does not see changed metadata in the source's `.git/worktrees/<id>`
-  or a mount inside the worktree, which `Remove` deletes through.
+  or a mount inside the worktree.
+- `Remove` refuses a worktree with a mount in it or over its root, and one whose
+  mounts cannot be listed: Git deletes through a mount. Keep `refuseMounts`
+  directly before the Git command, never unmount, and never advise a forced
+  removal before unmounting. Mount points are untrusted text: quote them and put
+  none into a command. A mount made after the check still defeats it, and Windows
+  has no check.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
@@ -80,6 +87,9 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Root permissions, create, hooks, hostile IDs, snapshot, removal and the
   `gitstate` linked-worktree check: `manager_test.go`.
 - Replaced directories, roots and `.git` files: `replaced_test.go`.
+- Mounts: `mounts_test.go` through the `mountPoints` seam, `mounts_linux_test.go`
+  for the parser and real bind mounts. Mount only throwaway directories, through
+  `testenv.BindMount`, which unmounts before temporary directories are deleted.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.

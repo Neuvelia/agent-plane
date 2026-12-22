@@ -31,6 +31,8 @@ var identityArgs = []string{"-c", "user.name=" + commitIdentity, "-c", "user.ema
 // removes only handles it created itself.
 type Manager struct {
 	root string // canonical, mode 0700, outside any source repository
+	// mountPoints lists what is mounted now; tests replace it.
+	mountPoints func() ([]string, error)
 
 	mu   sync.Mutex
 	live map[*Handle]struct{}
@@ -64,7 +66,7 @@ func NewManager(root string) (*Manager, error) {
 	if err != nil {
 		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
-	return &Manager{root: real, live: map[*Handle]struct{}{}}, nil
+	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}}, nil
 }
 
 // ensureRoot creates a missing root with mode 0700 and rejects a root that is
@@ -271,8 +273,9 @@ func countChanged(ctx context.Context, dir, from, to string) (int, error) {
 // Remove deletes a worktree this manager created, including untracked and
 // ignored files inside it. It never accepts a path, so a graph-controlled
 // string can never select what is deleted, and it refuses a path that now leads
-// somewhere else, such as the source checkout. On failure the directory is left
-// in place and stays tracked, so the caller can report its path and retry.
+// somewhere else, such as the source checkout, and a worktree with a mount in
+// it. On failure the directory is left in place and stays tracked, so the caller
+// can report its path and retry.
 func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.requireLive(h); err != nil {
 		return err
@@ -280,8 +283,11 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if redirected(h.path) {
 		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
 	}
+	if err := m.refuseMounts(h); err != nil {
+		return err
+	}
 	if _, err := gitstate.Run(ctx, h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
-		return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", err)
+		return m.removeFailure(h, err)
 	}
 	m.mu.Lock()
 	delete(m.live, h)

@@ -1,6 +1,6 @@
 # ADR-0024 - Workspace isolation with Git worktrees and deterministic integration
 
-**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425)
+**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434)
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -397,9 +397,48 @@ stopped before it starts; after a last timed-out attempt nothing more runs in th
 - Not covered: a symlinked file inside the directory and absolute paths to the source.
 - Not covered: changes to the worktree's Git metadata in the source's `.git/worktrees/<id>`. With its index replaced by a
   link to the source index, the snapshot stages into the source index (reproduced).
-- Not covered: a mount inside the worktree. It needs mount rights and is not detected, and `git worktree remove --force`
-  deletes the mounted files (reproduced with a bind mount on Linux). This predates the amendment.
+- Not covered by this amendment: a mount inside the worktree. It needs mount rights and does not stop the node. The
+  next amendment (#434) keeps the cleanup from deleting through it.
 - Only confinement closes these gaps (F3.9).
 - An Agent adapter collects its own evidence before the runtime can check. Through a replaced root it only reads the
   source, and that evidence is dropped.
 - No graph schema, semantic hash, event schema or exit code change. The diagnostic code is new.
+
+## Amendment (accepted, 2026-12-22): mounts inside a worktree
+
+**Decided by:** the owner, #434 D1 = A. It applies to isolated Agent and Shell nodes (ADR-0041).
+
+**Why.** `git worktree remove --force` deletes recursively and crosses mount points. With a directory bind-mounted into the
+worktree, Git emptied that directory and then failed with a busy mount point (reproduced on Linux).
+
+**Change.** Directly before that Git command, `Remove` lists the mount points. When one is the worktree root or lies below
+it, nothing is deleted: the worktree is kept, and the result names the mounts, the last mounted first, and the steps by
+hand: unmount, check that nothing is left, only then delete. AgentPlane never unmounts anything. The node is not stopped
+and its result does not change (option B was rejected). Mounts above the worktree, such as a tmpfs `/tmp`, are normal.
+
+- **Linux:** `/proc/self/mountinfo`. Device numbers do not work: a bind mount from the same file system has the same one.
+  Paths are compared by component after their octal escapes are decoded. The kernel lists them relative to the root
+  directory of the process, so a container or chroot needs nothing special.
+- **An unreadable table refuses.** A missing `/proc`, a line in an unknown format, an empty table and one above 64 MiB all
+  keep the worktree. Runs stay usable on such a host, because a cleanup failure never changes a status; the cost is one
+  reported worktree per removal. The alternative, to delete anyway, risks the user's files.
+- **macOS:** `getfsstat` through `golang.org/x/sys`, already a dependency. Letter case is ignored in the comparison, because
+  the root keeps the case the user typed. It is compiled and vetted, but was not run on macOS with a real mount.
+- **Windows and other systems:** no check. Junctions and mounted volumes belong to ADR-0082.
+
+**Reporting.** `workspace_released` keeps the reason `cleanup_failed`; its `cleanup_error` is the new class
+`mount_check_failed`, or `remove_timeout` as before. The event schema is unchanged: the field was never a closed
+vocabulary, and mount points stay out of events. The run result carries the instructions: the CLI prints them in place of
+its general advice to delete by force, and `--json` has the new optional field `cleanup_advice` in
+`workspace_isolation.retained[]`, absent in every other case. The CLI envelope version stays 1. An API client sees the
+class and the path of the worktree, not the mount point.
+
+**Consequences.**
+
+- The check and the removal are two steps. A process that is still running can mount in between, and Git then deletes
+  through that mount. Git has no option against it, and an own recursive delete is no replacement (decision 8). When Git
+  fails, the mounts are read again, so that the user is not told to delete by force over a mount.
+- Mounts made in a producer's own mount namespace are not visible to AgentPlane, and Git does not cross them.
+- A snapshot still records the files behind a mount as the unit's own, and a producer can write through it. Only
+  confinement closes that (F3.9).
+- A worktree that a retention policy keeps is not checked: AgentPlane deletes nothing there.

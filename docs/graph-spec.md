@@ -1223,7 +1223,9 @@ timed-out attempt keeps `failure_kind: timeout`, and its retry is checked before
 it starts. The check is not confinement: a symlinked file inside the directory, an
 absolute path, a process left running, changed metadata in the source's
 `.git/worktrees/<id>` or a mount inside the worktree can still reach files outside
-the worktree.
+the worktree. A mount does not fail the node, but AgentPlane then never removes the
+worktree, because that would delete the files behind the mount: it is reported as
+`cleanup_failed`, and the run result names the mount and the steps by hand (#434).
 
 A Shell has no `workspace`, so its `cwd` decides (F3.1c, ADR-0041). An absolute
 `cwd` selects the Git worktree that contains it; a relative or absent `cwd`

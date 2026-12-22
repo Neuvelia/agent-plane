@@ -343,7 +343,10 @@ func renderIsolation(w io.Writer, iso *run.IsolationResult) error {
 	}
 	for _, r := range iso.Retained {
 		lines = append(lines, fmt.Sprintf("  retained worktree for %s (%s): %s", r.NodeID, r.Reason, r.Path))
-		if r.Reason == events.ReleaseCleanupError {
+		switch {
+		case r.CleanupAdvice != "":
+			lines = append(lines, "    not removed: "+r.CleanupAdvice)
+		case r.Reason == events.ReleaseCleanupError:
 			lines = append(lines, fmt.Sprintf("    removal failed; delete it manually: git worktree remove --force %s", r.Path))
 		}
 	}
