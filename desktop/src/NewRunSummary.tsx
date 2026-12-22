@@ -69,7 +69,7 @@ function NodeEntry({ node }: { node: SummaryNode }) {
     <li className="nr-sm-item" data-testid={`summary-node-${node.node}`} data-isolation={node.isolation}>
       <b>
         <span className="mono">{node.node}</span>
-        <span className="tag">{node.adapter}</span>
+        {node.adapters.map((a) => <span key={a} className="tag">{a}</span>)}
       </b>
       <span className="nr-chk-d">
         {t('newrun.confirm.workspace')}: {where}

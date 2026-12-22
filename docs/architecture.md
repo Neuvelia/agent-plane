@@ -396,6 +396,11 @@ instead of failing on an unknown field.
   without `--retry` adds no fact: resume refuses with
   `E_RESUME_UNCERTAIN_NODES` before any append and the run stays `interrupted`
   (ADR-0070, amendment 2026-12-22).
+- **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
+  `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
+  `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
+  attempt of each later tier. Readers reject them below 22; a loop without tiers
+  has none.
 
 ## Selected values (schema 16)
 

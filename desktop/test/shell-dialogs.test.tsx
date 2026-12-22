@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../src/i18n/context'
 import { AboutDialog, ShortcutsDialog, aboutStatusKey, copyText, diagnosticsText } from '../src/ui/dialogs'
 
@@ -8,7 +8,10 @@ const wrap = (node: React.ReactNode, locale: 'en' | 'pl' = 'en') => renderToStat
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 describe('Keyboard shortcuts dialog (F2.5c)', () => {
-  it('lists only the shortcuts the app has, written as text [F2.5c-AC8]', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([['MacIntel', 'Cmd'], ['Win32', 'Ctrl']])('lists the app shortcuts as text on %s [F2.5c-AC8]', (platform, key) => {
+    vi.stubGlobal('navigator', { platform })
     const out = wrap(<ShortcutsDialog onClose={noop} />)
     const rows = [...out.matchAll(/<div class="sc">([\s\S]*?)<\/div>/g)].map((m) => text(m[1]!))
     // The command palette's shortcuts (F2.5d) are among the ones the app has.
@@ -23,7 +26,7 @@ describe('Keyboard shortcuts dialog (F2.5c)', () => {
       'Save the graph Ctrl S',
       'Move between menu items ↑ ↓',
       'Close a menu or dialog, cancel an inline edit Esc',
-    ])
+    ].map((row) => row.replaceAll('Ctrl', key)))
     expect(out).toContain('aria-labelledby="shortcuts-title"')
     expect(out).toMatch(/<button[^>]*data-testid="shortcuts-dialog-close"/)
     expect(out).not.toContain('<svg')

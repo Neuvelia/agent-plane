@@ -76,6 +76,9 @@ for (const theme of ['dark', 'light'] as const) {
   // Everything is computed now, while `token` holds this theme; the tests run later.
   const cases = [
     ...text('fg', grounds),
+    ...text('primary-fg', { normal: parse('primary-bg'), hover: parse('primary-hover') }),
+    ...text('brand-text', { selected: stack('inset', 'brand-soft'), queue: stack('surface', 'brand-wash') }),
+    ...text('muted', { selected: stack('surface', 'brand-wash') }),
     ...text('muted', grounds),
     ...text('brand', { bg: grounds.bg!, card, 'brand-soft': stack('bg', 'card-mid', 'brand-soft') }),
     ...text('ok', { bg: grounds.bg!, card, 'ok-soft': stack('bg', 'card-mid', 'ok-soft') }),
@@ -89,7 +92,7 @@ for (const theme of ['dark', 'light'] as const) {
   const ringRatios = [grounds.raised!, grounds.inset!].map((bg) => ratio(parse('brand'), bg))
   const dotRatios = ['ok', 'warn', 'brand', 'bad'].map((c) => [c, ratio(parse(c), card)] as const)
 
-  describe(`${theme}: text contrast reaches 4.5:1 [F2.5c-AC7]`, () => {
+  describe(`${theme}: text contrast reaches 4.5:1 [F2.5c-AC7] [F2.5j-AC3]`, () => {
     for (const c of cases) it(c.pair, () => expect(c.value).toBeGreaterThanOrEqual(4.5))
   })
 

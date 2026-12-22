@@ -45,7 +45,7 @@ feature contract.
 | `F1.8-changed-files-scope-check.md` | Implemented; ADR-0016 |
 | `F1.4b-test-command-loop-check.md` | Implemented; ADR-0042 (accepted) |
 | `F1.4c-baseline-and-golden-preflight.md` | Draft; ADR-0067 accepted 2026-12-21; zero-attempt baseline and golden-patch classification of `test_command` checks (#204) |
-| `F1.6b-tiered-model-ladder.md` | Draft; ADR-0066 accepted 2026-12-21; loop tiers and the tool-less `model` adapter (#203) |
+| `F1.6b-tiered-model-ladder.md` | In progress; ADR-0066 accepted 2026-12-21; loop tiers over the existing adapters are implemented (slice 1), the tool-less `model` adapter is not (#203) |
 
 ## Phase 2 - Local IDE and vertical slice
 

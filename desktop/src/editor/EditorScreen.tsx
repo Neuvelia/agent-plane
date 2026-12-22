@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/context'
+import { GraphIllustration } from '../ui/GraphIllustration'
 import { Button } from '../ui/primitives'
 import { GraphCanvas } from './GraphCanvas'
 import { HeaderBar, VIEWS, type EditorView } from './HeaderBar'
@@ -135,6 +136,7 @@ function Start({ g, onNew }: { g: GraphDocument; onNew: () => void }) {
     <div className="ev2-start">
       <Banners g={g} />
       <div className="er-ecard ev2-start-card" data-testid="editor-empty">
+        <GraphIllustration />
         <div className="er-ecard-head">
           <h2>{t('editor.title')}</h2>
           <p>{t('editor.empty')}</p>

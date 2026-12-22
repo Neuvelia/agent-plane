@@ -3,6 +3,7 @@ package yamlgraph_test
 import (
 	"agentplane/internal/adapter/yamlgraph"
 	"agentplane/internal/domain/graph"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -151,5 +152,84 @@ func TestShellLoopRejectsChangedFilesScopeGate(t *testing.T) {
 	}
 	if graph.Validate(d).Valid() {
 		t.Fatal("changed_files_scope gate must require an Agent producer")
+	}
+}
+
+const tieredLoop = `schema_version: 0
+id: tiers
+inputs: {}
+nodes:
+  work:
+    type: agent
+    config: {allowed_paths: []}
+    outputs: {candidate: {type: json}}
+    loop:
+      max_attempts: 3
+      tiers:
+        - {adapter: codex, attempts: 2}
+        - {adapter: claude, attempts: 1}
+      gate:
+        inputs: {value: {type: json, required: true}}
+        config: {check_id: check, kind: json_predicate}
+      bindings: [{from: candidate.outputs.candidate, to: gate.inputs.value}]
+edges: []
+outputs: {}
+`
+
+func TestLoopTiersRoundTripAndAreSemantic(t *testing.T) {
+	version := func(text string) string {
+		t.Helper()
+		d, err := yamlgraph.Parse([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !graph.Validate(d).Valid() {
+			t.Fatal(graph.Validate(d))
+		}
+		encoded, err := yamlgraph.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := yamlgraph.Parse(encoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []graph.LoopTier{{Adapter: d.Nodes["work"].Loop.Tiers[0].Adapter, Attempts: 2}, {Adapter: d.Nodes["work"].Loop.Tiers[1].Adapter, Attempts: 1}}
+		if got := again.Nodes["work"].Loop.Tiers; !reflect.DeepEqual(got, want) {
+			t.Fatalf("tiers = %+v, want %+v", got, want)
+		}
+		v, err := yamlgraph.SemanticVersion(again)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	swapped := strings.NewReplacer("codex", "claude", "claude", "codex").Replace(tieredLoop)
+	if version(tieredLoop) == version(swapped) {
+		t.Fatal("the order of the tiers must change the semantic version")
+	}
+}
+
+func TestLoopTiersParsingRejectsMalformedLists(t *testing.T) {
+	list := "\n        - {adapter: codex, attempts: 2}\n        - {adapter: claude, attempts: 1}"
+	for name, replacement := range map[string]string{
+		"null":                " null",
+		"empty":               " []",
+		"mapping":             " {adapter: codex, attempts: 3}",
+		"null attempts":       " [{adapter: codex, attempts: null}]",
+		"fractional attempts": " [{adapter: codex, attempts: 3.0}]",
+		"quoted attempts":     ` [{adapter: codex, attempts: "3"}]`,
+		"missing attempts":    " [{adapter: codex}]",
+		"unknown key":         " [{adapter: codex, attempts: 3, model: m}]",
+	} {
+		t.Run(name, func(t *testing.T) {
+			text := strings.Replace(tieredLoop, list, replacement, 1)
+			if text == tieredLoop {
+				t.Fatal("the replacement did not apply")
+			}
+			if _, err := yamlgraph.Parse([]byte(text)); err == nil {
+				t.Fatalf("accepted tiers:%s", replacement)
+			}
+		})
 	}
 }

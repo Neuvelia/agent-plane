@@ -315,6 +315,7 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 			feedbacks: map[string]*run.CorrectionFeedback{},
 			baselines: map[string]*gitstate.Baseline{},
 			diffs:     map[string]DiffSnapshot{},
+			ladders:   map[string]*tierLadder{},
 		}
 		for len(batch) > 0 {
 			results := machine.runBatchWorkers(ctx, executor, batch, &state, redactionTemplate)

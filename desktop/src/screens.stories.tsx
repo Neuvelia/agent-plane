@@ -292,7 +292,7 @@ export const ApprovalsDecisionError: S = {
 }
 
 export const FullAppShell: S = {
-  parameters: { bridge: { runs: [run(waitingForHuman, 'running', 'open'), run(exhaustedRetries, 'failed', 'end', false)], approvals: pending } satisfies BridgeData },
+  parameters: { bridge: { runs: [run(waitingForHuman, 'running', 'open'), run(exhaustedRetries, 'failed', 'end', false)], approvals: pending } satisfies BridgeData, bleed: true },
   beforeEach: returning,
   render: () => <ReturningUser />,
 }
@@ -446,3 +446,83 @@ export const InboxApprovalWithDiff: S = inbox({ runs: [diffRun], approvals: appr
   const section = await waitFor(canvasElement, '[data-testid="inbox-diff"]')
   check(section.querySelectorAll('[data-testid="diff-file"]').length === 3, 'the diff section lists the three files of the approved attempt')
 })
+
+// roadmap: F2.5j-AC1
+// roadmap: F2.5j-AC2
+// roadmap: F2.5j-AC3
+// Exercise the real shell. Every return remounts its list over the fixture bridge.
+export const ReturnToQueue: S = {
+  parameters: { bridge: triage, bleed: true },
+  beforeEach: returning,
+  render: () => <ReturningUser />,
+  play: async ({ canvasElement }) => {
+    const find = (id: string) => waitFor(canvasElement, `[data-testid="${id}"]`)
+    const recent = await find('side-recent-toggle')
+    const later = await find('side-later-toggle')
+    check(!later.closest('details')!.open, 'Later starts closed')
+    recent.click()
+    later.click()
+    check(!recent.closest('details')!.open && later.closest('details')!.open, 'independent disclosures')
+    check((await find('nav-projects')).getAttribute('aria-disabled') === 'true', 'deferred routes remain inert')
+    later.click()
+    await waitFor(canvasElement, '[data-testid="inbox-item"][data-kind="interrupted"]')
+    ;(await find('inbox-filter-stopped')).click()
+    ;(await waitFor(canvasElement, '[data-testid="inbox-item"][data-kind="interrupted"]')).click()
+    await waitFor(canvasElement, '[data-testid="inbox-detail"][data-kind="interrupted"]')
+    ;(await find('inbox-open-run')).click()
+    ;(await find('run-return')).click()
+    const detail = await find('inbox-detail')
+    check(detail.dataset.kind === 'interrupted', 'restore the chosen item')
+    check((await find('inbox-filter-stopped')).getAttribute('aria-pressed') === 'true', 'restore the filter')
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const element of [detail, await find('inbox'), recent]) {
+        check(getComputedStyle(element).animationName === 'none', 'respect reduced motion')
+      }
+    }
+  },
+}
+
+export const ReturnToHistory: S = {
+  ...ReturnToQueue,
+  play: async ({ canvasElement }) => {
+    const find = (id: string) => waitFor(canvasElement, `[data-testid="${id}"]`)
+    ;(await find('nav-runs')).click()
+    const graph = (await find('runs-filter-graph')) as HTMLSelectElement
+    graph.value = graph.options[1]!.value
+    graph.dispatchEvent(new Event('change', { bubbles: true }))
+    ;(await find('runs-group-graph')).click()
+    await find('run-group')
+    ;(await find('run-open')).click()
+    ;(await find('run-back')).click()
+    check(((await find('runs-filter-graph')) as HTMLSelectElement).value === graph.value, 'restore graph filter')
+    check((await find('runs-group-graph')).getAttribute('aria-pressed') === 'true', 'restore grouping')
+  },
+}
+
+// roadmap: F2.5j-AC2
+export const ReturnToApprovals: S = {
+  ...ReturnToQueue,
+  parameters: {
+    bleed: true,
+    bridge: {
+      runs: [diffRun, { ...run(waitingForHuman, 'running', 'open'), afterDecision: demoApprove.slice(waitingForHuman.length) }],
+      approvals: [...approvalsOf(agentDiffWaiting), ...pending],
+    } satisfies BridgeData,
+  },
+  play: async ({ canvasElement }) => {
+    const find = (selector: string) => waitFor(canvasElement, selector)
+    ;(await find('[data-testid="nav-approvals"]')).click()
+    ;(await find('[data-testid="approval-row"] + [data-testid="approval-row"]')).click()
+    await find('[data-testid="approval-row"] + [data-testid="approval-row"][aria-pressed="true"]')
+    const open = async () => (await find('[data-testid="approval-card"] .card-head button')).click()
+    await open()
+    ;(await find('[data-testid="run-return"]')).click()
+    await find('[data-testid="approval-row"] + [data-testid="approval-row"][aria-pressed="true"]')
+    await open()
+    ;(await find('[data-testid="run-inspector"] [data-testid="approval-box"] .btn.primary')).click()
+    await find('[data-testid="run-status"][data-run-status="succeeded"]')
+    ;(await find('[data-testid="run-return"]')).click()
+    await find('[data-testid="approval-row"][aria-pressed="true"]')
+    check(canvasElement.querySelectorAll('[data-testid="approval-row"]').length === 1, 'drop the decided row on return')
+  },
+}
