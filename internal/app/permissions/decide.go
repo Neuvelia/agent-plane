@@ -29,9 +29,10 @@ type Prober interface {
 
 // Mechanisms names the enforcement the running build implements. A fact alone
 // never makes a permission preventable, and a mechanism that is not built is
-// never reported as available: T5 sets ShellLauncherChecks together with the
-// launcher check for `shell: off` and `commands` (owner decision D2=A of #376,
-// 2026-12-21); T7 sets AgentWorktreeIntegrationChecks together with the
+// never reported as available: T6 sets ShellLauncherChecks together with the
+// policy_blocked failure kind, enabling the launcher check for `shell: off` and
+// `commands` that T5 built in internal/shell (owner decision D2=A of #376,
+// 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
 // integration refusal of an isolated Agent's out-of-scope change (owner
 // decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b adds
 // the Landlock helper and the namespaces, and each flips one field.
@@ -74,7 +75,7 @@ func (s subject) state(permission string) string {
 		if s.mechanism.ShellLauncherChecks {
 			return events.PolicyStatePrevented // the launcher, on every platform
 		}
-		return events.PolicyStateUnenforceable // until T5 (D2=A of #376)
+		return events.PolicyStateUnenforceable // until T6 (D2=A of #376 and #407)
 	case events.PolicyPermissionPathsWrite:
 		if s.mechanism.ShellWriteConfinement && s.facts.Landlock {
 			return events.PolicyStatePrevented
