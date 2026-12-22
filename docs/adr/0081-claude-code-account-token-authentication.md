@@ -1,8 +1,11 @@
 # ADR-0081 - Claude Code adapter: authentication with a Claude account token
 
 **Status:** accepted, pending spike. The owner ticked decisions 1 = A, 2 = A and 3 = A of
-[#382](https://github.com/Neuvelia/agent-plane/issues/382) on 2026-12-22. The implementation choices D3-D5 below
-follow from them and are proposed with the pull request that closes #382; the owner accepts them by merging it.
+[#382](https://github.com/Neuvelia/agent-plane/issues/382) on 2026-12-22; they are D1, the `--setting-sources ""`
+flag choice of D2, and D5 below. Three implementation choices go beyond the ticked options and are proposed with
+the pull request that closes #382; the owner accepts them by merging it: the both-names refusal (D3), the adapter
+constant `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` (D2) and `Detect` requiring `--setting-sources` (D4); merging also
+accepts the managed-settings gap documented under Consequences.
 **Date:** 2026-12-22
 **Amends:** [ADR-0051](0051-claude-code-process-permissions-and-evidence.md) D3 (configuration isolation), D6
 (authentication) and Alternative D (OAuth subscription authentication);
@@ -66,6 +69,13 @@ A static reading is not a spike: no run with a token was made, and the spike and
    byte-for-byte those of ADR-0051. To keep D3's "no project `CLAUDE.md`" without `--bare`, the account-token mode
    also sets the adapter constant `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` (finding 5; the name is ASSUMED until the
    spike), which becomes a reserved name that `environment_refs` may not override.
+   ASSUMED(spike): an empty `--setting-sources` value loads no user, project or local settings file. The help text
+   only says "Comma-separated list of setting sources to load"; the binary also holds the message "Invalid
+   --setting-sources flag", so an empty value could instead be refused (the run then fails with
+   `claude_process_exit`: fail closed) or, worse, read as "default" (all sources: fail open, the workspace's
+   `.claude/settings.json` and its hooks would load). A static reading cannot tell; the spike item in
+   `docs/validation/F1.2b-claude-code-spike.md` (hostile workspace settings file and hook) is the gate, and until
+   it passes account-token mode must not be described as isolated like `--bare`.
 3. **Mode rule.** The mode is chosen from the names in `environment_refs`, before any value is read:
    - `CLAUDE_CODE_OAUTH_TOKEN` named, `ANTHROPIC_API_KEY` not named: account-token mode;
    - both named: the node fails before the child starts with `claude_environment`, whose message names both
@@ -145,9 +155,31 @@ Cons:
   binary's messages say an environment token is kept "instead of adopting the stored credential". Whether a
   keychain read happens is a spike item.
 - `CLAUDE_CODE_DISABLE_CLAUDE_MDS` is taken from the binary's strings, not from documentation or a run.
-- `Detect` now also requires `--setting-sources` for API-key users. Claude Code 2.1.355 has it.
+- `Detect` now also requires `--setting-sources` for API-key users. Claude Code 2.1.355 has it; a CLI that has
+  `--bare` but not `--setting-sources` (none is known) now fails detection even for API-key graphs. This is chosen
+  so that detection never reports a CLI on which account-token graphs would fail at run time.
 - Desktop: a token that is set in the app's environment is kept in the sidecar environment while the `claude`
   adapter is configured, even when graphs use the API key; it is redacted and reaches only Agent nodes that name it.
+
+### What `--bare` blocked and what blocks it in account-token mode
+
+| Source `--bare` skips (ADR-0051 D3) | Account-token mode | Status |
+| --- | --- | --- |
+| User settings, hooks, plugins (`~/.claude`) | private `HOME`/`CLAUDE_CONFIG_DIR` (D5) and `--setting-sources ""` | private HOME: as in API-key mode |
+| Workspace `.claude/settings.json`, `.claude/settings.local.json` and their hooks, permission rules, `env`, `apiKeyHelper`, enabled plugins | `--setting-sources ""` | ASSUMED (empty value, D2) |
+| Workspace `.mcp.json`, MCP servers from any settings file or plugin | `--strict-mcp-config` (every mode) | ASSUMED as in ADR-0051 |
+| `CLAUDE.md`, `CLAUDE.local.md` in the workspace and its parents | `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` | ASSUMED (name from strings) |
+| Workspace skills, slash commands | `--disable-slash-commands` (help: "Disable all skills and commands", every mode) | ASSUMED as in ADR-0051 |
+| Workspace subagents (`.claude/agents`) | no agent tool in `--tools` (every mode) | as in ADR-0051 |
+| Auto-memory, plugin sync, LSP, attribution | private, removed `CLAUDE_CONFIG_DIR`; no plugin is enabled without a settings source; `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` | not switched off, contained |
+| macOS login keychain | not blocked: the private `HOME` does not hide it | spike item |
+| **Managed (policy) settings** of the machine (`/Library/Application Support/ClaudeCode/`, `/etc/claude-code/`) and the hooks, permission rules, `env` and plugins they set | **not blocked**: `--setting-sources` cannot exclude policy settings, and `--bare`'s skip of settings-file hooks is lost | gap, documented |
+
+The managed-settings gap is documented, not closed, and like D3 and D4 it is accepted by merging: those files are installed by the machine's administrator, not by
+the workspace or the graph, so they are not the untrusted input ADR-0051 D3 guards against, and no CLI flag short of
+`--bare` excludes them. A machine with a managed MCP configuration already fails `--strict-mcp-config` in every mode (binary
+message "You cannot use --strict-mcp-config when an enterprise MCP config is present").
+Every workspace-controlled source in the table is covered, by a flag whose semantics the spike must confirm.
 
 ## Compatibility and migration
 
@@ -165,5 +197,5 @@ names `CLAUDE_CODE_DISABLE_CLAUDE_MDS` in `environment_refs` is now refused as n
 - Real CLI (F1.2b-AC15, NOT RUN): the owner's manual check on macOS with a token from `claude setup-token`,
   `ANTHROPIC_API_KEY` unset, and the `docs/validation/F2.14-desktop-agents.md` graph naming
   `CLAUDE_CODE_OAUTH_TOKEN`. The ADR-0051 spike adds whether `--setting-sources ""` with `--strict-mcp-config`
-  skips a hostile `CLAUDE.md`, hook and settings file in the workspace, and whether the CLI reads the keychain in
-  this mode.
+  skips a hostile `CLAUDE.md`, hook and settings file in the workspace (the gate for the ASSUMED empty-value
+  semantics of D2), whether the CLI reads the keychain in this mode, and whether a managed-settings hook runs.
