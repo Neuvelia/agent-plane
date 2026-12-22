@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"agentplane/internal/canonpath"
 )
 
 // WorkspaceKind classifies why CanonicalWorkspace refused a folder. Callers
@@ -64,7 +66,7 @@ func notRoot(canonical string, cause error) error {
 // resolveWorkspaceRoot evaluates symlinks and proves the result is a readable
 // directory, so later Git failures cannot be mistaken for filesystem ones.
 func resolveWorkspaceRoot(workspace string) (string, error) {
-	root, err := filepath.EvalSymlinks(workspace)
+	root, err := canonpath.Resolve(workspace)
 	if err != nil {
 		return "", refuse(fsKind(err), "workspace must exist and be accessible", err)
 	}
@@ -115,7 +117,7 @@ func CanonicalWorkspace(ctx context.Context, workspace string) (string, error) {
 	if err != nil {
 		return "", refuse(gitFailureKind(err, WorkspaceNotGit), "workspace must be a non-bare Git worktree root", err)
 	}
-	canonical, err := filepath.EvalSymlinks(strings.TrimSuffix(string(top), "\n"))
+	canonical, err := canonpath.Resolve(strings.TrimSuffix(string(top), "\n"))
 	if err != nil || canonical != root {
 		return "", notRoot(canonical, err)
 	}

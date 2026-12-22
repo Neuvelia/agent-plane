@@ -43,6 +43,10 @@ sandbox.
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
   real, non-group/other-accessible directory.
+- Resolve paths with `canonpath.Resolve`, never `filepath.EvalSymlinks`, which
+  fails on a Windows junction. Compare only canonical paths, and treat every
+  `canonpath.IsLink` entry as a symlink. `Preflight` refuses a network share:
+  it can name a local directory, so containment could not be checked.
 - Refs are written only under `refs/agentplane/<run>/` and only through
   `UnitRef`/`IntegratedRef`. A unit ref is a sanitized prefix plus a hash of the
   raw node ID (a ref path component is limited to 255 bytes; enrolled node IDs
@@ -69,6 +73,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
   `gitstate` linked-worktree check: `manager_test.go`.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
+- Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
 - Runner environment, limits and error classes: `internal/gitstate/run_test.go`.
 

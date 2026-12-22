@@ -101,8 +101,8 @@ Out of scope: F3.9 and later.
 
 ### Negative / trade-offs
 
-- Windows: worktree isolation is Linux and macOS only (F3.1). F3.1c inherits this; the Windows test posture
-  matches F3.1.
+- Windows: F3.1c follows the platform rules of F3.1. Worktree isolation is Linux and macOS only until ADR-0082
+  (accepted 2026-12-22, supersedes the earlier wording here) is implemented.
 - Users must understand two caveats: not a sandbox, and standalone consumers do not see integrated files.
 
 ## Compatibility and migration
