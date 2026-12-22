@@ -463,3 +463,17 @@ func TestPermissionsReportHoldsNoSecretValue(t *testing.T) {
 		}
 	}
 }
+
+// Requirement 5 with F3.1c: an isolated Shell node, like an isolated Agent,
+// anchors its patterns in its worktree, whose path is not known at preflight.
+func TestIsolatedShellScopeRootIsTheWorktree(t *testing.T) {
+	for nodeType, config := range map[string]map[string]any{
+		nodeTypeShell: {"command": "/bin/true", "isolation": "worktree"},
+		nodeTypeAgent: {"workspace": "/", "isolation": "worktree"},
+	} {
+		kind, root, fault := scopeRoot(graph.NodeDefinition{Type: nodeType, Config: config}, permissions.NodeReport{ID: "a", Type: nodeType}, testRoots{})
+		if kind != events.PolicyRootWorktree || root != "" || fault != nil {
+			t.Errorf("%s: kind %q root %q fault %v, want worktree with no root", nodeType, kind, root, fault)
+		}
+	}
+}

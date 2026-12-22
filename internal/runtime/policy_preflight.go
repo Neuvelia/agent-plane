@@ -171,17 +171,17 @@ func policySecrets(plan graph.SecretPlan, nodeID string) []events.PolicySecret {
 
 // scopeRoot returns where a node's paths.write patterns are anchored
 // (requirement 5): the Shell cwd resolved against the runner's directory, the
-// Agent workspace, or the F3.1 worktree, whose path exists only once the node
-// starts and is therefore not recorded here. Each declared pattern must stay
+// Agent workspace, or the F3.1 worktree of an isolated Agent or Shell (F3.1c),
+// whose path exists only once the node starts and is therefore not recorded here. Each declared pattern must stay
 // inside the root after symbolic links are resolved; the worktree is a
 // checkout of the workspace, so its patterns are checked there.
 func scopeRoot(node graph.NodeDefinition, reported permissions.NodeReport, paths PathResolver) (string, string, *permissions.Fault) {
 	kind, base := events.PolicyRootCWD, configText(node.Config, "cwd")
 	if reported.Type == nodeTypeAgent {
 		kind, base = events.PolicyRootWorkspace, configText(node.Config, "workspace")
-		if node.Config["isolation"] == "worktree" {
-			kind = events.PolicyRootWorktree
-		}
+	}
+	if node.Config["isolation"] == "worktree" { // loop Agent (F3.1) or loop Shell (F3.1c)
+		kind = events.PolicyRootWorktree
 	}
 	rules := declaredWriteRules(reported)
 	if paths == nil {
