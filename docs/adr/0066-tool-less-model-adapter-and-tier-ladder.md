@@ -6,6 +6,8 @@
 free format retry in v1; a correction starts from the last attempt (ranking is a separate entry); egress
 consent is per node, and a run flag only lists the nodes that will send data. Open: whether `claude` can be
 a tool-less top tier (follows #202).
+**Amended:** 2026-12-22 by the owner (F1.6b-Q2 = A): the repetition check of decision 3 also compares the Check
+Result's reason. The owner also confirmed decision 5 (F1.6b-Q1 = A): egress consent is per node.
 **Feature:** F1.6b (issue #203)
 **Amends:** ADR-0014 (the loop may switch adapters between attempts); conforms to ADR-0034
 
@@ -61,8 +63,9 @@ verdicts. It reports:
    ordered list of `{adapter, attempts, config}`. The sum of `attempts` equals
    `max_attempts`, so the single bound of ADR-0014 (at most 10) stays. A tier
    is selected by cumulative count. Two consecutive red results on one tier
-   with equal evidence fingerprints (SHA-256 of the bounded, redacted evidence)
-   end that tier early. Skipped attempts are not run and not counted.
+   with equal fingerprints (SHA-256 of the Check Result's reason and its bounded,
+   redacted evidence; the reason was added by the 2026-12-22 amendment, because
+   `json_predicate` evidence is constant) end that tier early. Skipped attempts are not run and not counted.
    Feedback crosses tiers unchanged.
 4. **Endpoints are runner configuration.** `--model-endpoint NAME=URL` and
    `--model-endpoint-key NAME=SECRET_REF` (F3.8). A graph names only
