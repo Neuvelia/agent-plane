@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"strconv"
-	"strings"
 )
 
 // countGroup counts processes (zombies included, as kill(-pgid, 0) does) whose
@@ -30,22 +29,12 @@ func procReadable() bool {
 	return err == nil
 }
 
+// countGroupMembers skips processes it cannot read.
 func countGroupMembers(pgid int, zombies bool) int {
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return 0
-	}
+	entries, _ := groupStats("/proc", pgid)
 	n := 0
 	for _, e := range entries {
-		if _, err := strconv.Atoi(e.Name()); err != nil {
-			continue
-		}
-		dir := "/proc/" + e.Name()
-		data, err := os.ReadFile(dir + "/stat")
-		if err != nil {
-			continue
-		}
-		if statGroup(string(data)) == pgid && (zombies || memberLive(dir, string(data))) {
+		if zombies || memberLive(e.dir, e.stat) {
 			n++
 		}
 	}
@@ -87,32 +76,24 @@ func processEntryExists(dir string) bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// statGroup extracts pgrp from /proc/<pid>/stat. The command name is
-// parenthesized and may itself contain spaces and parentheses, so fields are
-// counted after the last ')': state, ppid, pgrp.
+// unknownGroup is statGroup's answer for a line without a process group.
+const unknownGroup = -1
+
+// statGroup extracts pgrp from /proc/<pid>/stat.
 func statGroup(stat string) int {
-	i := strings.LastIndexByte(stat, ')')
-	if i < 0 {
-		return -1
-	}
-	fields := strings.Fields(stat[i+1:])
+	fields := statFields(stat)
 	if len(fields) < 3 {
-		return -1
+		return unknownGroup
 	}
 	pgrp, err := strconv.Atoi(fields[2])
 	if err != nil {
-		return -1
+		return unknownGroup
 	}
 	return pgrp
 }
 
-// statZombie reports whether /proc/<pid>/stat says the process is a zombie: the
-// state is the first field after the last ')'.
+// statZombie reports whether /proc/<pid>/stat says the process is a zombie.
 func statZombie(stat string) bool {
-	i := strings.LastIndexByte(stat, ')')
-	if i < 0 {
-		return false
-	}
-	fields := strings.Fields(stat[i+1:])
+	fields := statFields(stat)
 	return len(fields) > 0 && fields[0] == "Z"
 }
