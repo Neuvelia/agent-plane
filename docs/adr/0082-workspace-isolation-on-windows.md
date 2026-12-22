@@ -9,7 +9,7 @@ on Windows, decision 7 (the effective `core.autocrlf` and `core.eol` are read fr
 with `-c`; the hooks path is not `/dev/null`) and decision 8 (default root leaf, directory names, ACL instead of mode
 `0700`, removal); on macOS, preflight (`case_collision`, section 5). The guarantees of ADR-0024 are unchanged.
 **Related:** ADR-0060 decision 9 (Agent adapters fail closed on Windows), F3.4a (Job Objects, merged), #393 (Git
-runner on Windows, F1.8, open), F3.1b, F3.1c (ADR-0041)
+runner on Windows, F1.8, merged), F3.1b, F3.1c (ADR-0041)
 **Feature:** F3.1
 
 ## Context

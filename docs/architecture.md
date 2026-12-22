@@ -247,6 +247,10 @@ A run's durable state is exactly its append-only event log
   modified.
 - `<run>/summary.json` is a rebuildable snapshot written at the terminal event so
   `List` does not parse every log. The log always wins.
+- `<run>/processes.jsonl` is the owned-process record (ADR-0083): which processes of
+  the run may still be alive if the runner dies. It is never run state, is not
+  exported, and is removed at the end of a run that left nothing behind. The store
+  can write and read it; no run creates one until F3.4 task O3 wires the executors.
 - Retention is explicit: `agentplane runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
