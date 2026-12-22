@@ -361,7 +361,7 @@ func TestReopenRefusesAMissingRunWithoutCreatingIt(t *testing.T) {
 
 func TestReopenRefusesMissingFilesAndALogThatIsNotAFile(t *testing.T) {
 	for name, damage := range map[string]func(path string) error{
-		"no log":             func(path string) error { return os.Remove(path) },
+		"no log":             os.Remove,
 		"no graph":           func(path string) error { return os.Remove(filepath.Join(filepath.Dir(path), graphFile)) },
 		"log is a directory": func(path string) error { return errors.Join(os.Remove(path), os.Mkdir(path, dirMode)) },
 		"log is a symlink": func(path string) error {
