@@ -67,7 +67,7 @@ nodes:
     type: shell
     depends_on: [left, right]
     run: |
-      printf '%s|%s\n' {{ nodes.left.output.stdout }} "{{ nodes.right.output.stdout }}"
+      printf '%s|%s' {{ nodes.left.output.stdout }} "{{ nodes.right.output.stdout }}"
 `, "@CWD@", strconv.Quote(dir))
 	want, err := os.ReadFile(filepath.Join("testdata", "agentctl", "parallel.stdout"))
 	if err != nil {

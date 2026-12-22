@@ -17,7 +17,7 @@ func identifier(name, prefix string) (string, bool) {
 	meaningful := false
 	for _, r := range strings.ToLower(name) {
 		switch {
-		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+		case isLowerOrDigit(r):
 			meaningful = true
 		case r != '_' && r != '-':
 			r = '-'
@@ -45,9 +45,16 @@ func plainName(name string) bool {
 	if name == "" || len(name) > shownLimit {
 		return false
 	}
-	return strings.IndexFunc(name, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' || r == '.')
-	}) < 0
+	return strings.IndexFunc(name, unusual) < 0
+}
+
+func unusual(r rune) bool {
+	return !isLowerOrDigit(r) && !(r >= 'A' && r <= 'Z') && !strings.ContainsRune("_-.", r)
+}
+
+// isLowerOrDigit reports an ASCII lower-case letter or digit.
+func isLowerOrDigit(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= '0' && r <= '9'
 }
 
 // shownName is name when it is plain, else a positional stand-in.
