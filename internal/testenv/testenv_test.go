@@ -3,6 +3,8 @@ package testenv
 import (
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +47,18 @@ func writeFile(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAbsPathIsAbsoluteAndIdentityOnUnix(t *testing.T) {
+	got := AbsPath("/ws")
+	if !filepath.IsAbs(got) {
+		t.Errorf("AbsPath(/ws) = %q, want an absolute path", got)
+	}
+	if runtime.GOOS != "windows" && got != "/ws" {
+		t.Errorf("AbsPath(/ws) = %q, want /ws unchanged", got)
+	}
+	if strings.Contains(got, `\`) {
+		t.Errorf("AbsPath(/ws) = %q, want forward slashes only", got)
 	}
 }

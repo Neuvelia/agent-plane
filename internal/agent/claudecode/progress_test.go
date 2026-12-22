@@ -7,9 +7,10 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
-const testRoot = "/ws"
+var testRoot = testenv.AbsPath("/ws")
 
 func feed(p *progress, records ...string) {
 	for _, r := range records {
@@ -164,13 +165,13 @@ func TestFileChangedOnlyForConfirmedSuccessfulPaths(t *testing.T) {
 		return `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"` + id + `","is_error":` + flag + `}]}}`
 	}
 	feed(p,
-		tool("a", "Edit", "file_path", "/ws/a.go"), result("a", "false"),
+		tool("a", "Edit", "file_path", testRoot+"/a.go"), result("a", "false"),
 		tool("b", "Write", "file_path", "b.go"), result("b", "false"),
-		tool("c", "Edit", "file_path", "/ws/c.go"), result("c", "true"),
-		tool("d", "Edit", "file_path", "/etc/passwd"), result("d", "false"),
-		tool("e", "Edit", "file_path", "/ws/.git/config"), result("e", "false"),
-		tool("f", "NotebookEdit", "notebook_path", "/ws/n.ipynb"), result("f", "false"),
-		tool("g", "Edit", "wrong_field", "/ws/g.go"), result("g", "false"))
+		tool("c", "Edit", "file_path", testRoot+"/c.go"), result("c", "true"),
+		tool("d", "Edit", "file_path", testenv.AbsPath("/etc/passwd")), result("d", "false"),
+		tool("e", "Edit", "file_path", testRoot+"/.git/config"), result("e", "false"),
+		tool("f", "NotebookEdit", "notebook_path", testRoot+"/n.ipynb"), result("f", "false"),
+		tool("g", "Edit", "wrong_field", testRoot+"/g.go"), result("g", "false"))
 	var paths []string
 	for _, e := range c.got {
 		if v, ok := e.Payload.(events.FileChangedPayload); ok {

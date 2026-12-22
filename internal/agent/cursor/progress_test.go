@@ -9,9 +9,10 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
-const testRoot = "/ws"
+var testRoot = testenv.AbsPath("/ws")
 
 func feed(p *progress, records ...string) {
 	for _, r := range records {
@@ -210,13 +211,13 @@ func TestFileChangedOnlyForConfirmedSuccessfulPaths(t *testing.T) {
 	}
 	var records []string
 	for _, r := range [][]string{
-		call("a", "write", "/ws/a.go", okResult),
+		call("a", "write", testRoot+"/a.go", okResult),
 		call("b", "write", "b.go", okResult),
-		call("c", "write", "/ws/c.go", `{"error":{}}`),
-		call("d", "write", "/etc/passwd", okResult),
-		call("e", "write", "/ws/.git/config", okResult),
-		call("f", "edit", "/ws/n.go", okResult),
-		call("g", "write", "/ws/rejected.go", `{"rejected":{}}`),
+		call("c", "write", testRoot+"/c.go", `{"error":{}}`),
+		call("d", "write", testenv.AbsPath("/etc/passwd"), okResult),
+		call("e", "write", testRoot+"/.git/config", okResult),
+		call("f", "edit", testRoot+"/n.go", okResult),
+		call("g", "write", testRoot+"/rejected.go", `{"rejected":{}}`),
 	} {
 		records = append(records, r...)
 	}
@@ -237,7 +238,7 @@ func TestPathFromCompletionIsUsedWhenStartLacksIt(t *testing.T) {
 	p, c := newCollected()
 	feed(p,
 		`{"type":"tool_call","subtype":"started","call_id":"w","tool_call":{"writeToolCall":{"args":{}}}}`,
-		toolRecord("completed", "w", "write", "/ws/late.go", okResult))
+		toolRecord("completed", "w", "write", testRoot+"/late.go", okResult))
 	if len(c.got) != 1 || c.got[0].Payload.(events.FileChangedPayload).Path != "late.go" {
 		t.Fatalf("events=%v", c.types())
 	}
@@ -415,7 +416,7 @@ func TestUnknownToolKindIsDenied(t *testing.T) {
 func TestAllowedFileToolsAreNotDenied(t *testing.T) {
 	for kind := range allowedTools {
 		p, _ := newCollected()
-		feed(p, toolRecord("started", "a", kind, "/ws/a.go", ""), toolRecord("completed", "a", kind, "/ws/a.go", okResult), recResult)
+		feed(p, toolRecord("started", "a", kind, testRoot+"/a.go", ""), toolRecord("completed", "a", kind, testRoot+"/a.go", okResult), recResult)
 		if err := p.finish(); err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}

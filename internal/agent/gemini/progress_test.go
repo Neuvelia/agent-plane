@@ -8,9 +8,10 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
-const testRoot = "/ws"
+var testRoot = testenv.AbsPath("/ws")
 
 func feed(p *progress, records ...string) {
 	for _, r := range records {
@@ -269,15 +270,15 @@ func TestFileChangedOnlyForConfirmedSuccessfulPaths(t *testing.T) {
 	}
 	var records []string
 	for _, r := range [][]string{
-		call("a", "write_file", "/ws/a.go", "success", ""),
+		call("a", "write_file", testRoot+"/a.go", "success", ""),
 		call("b", "write_file", "b.go", "success", ""),
-		call("c", "write_file", "/ws/c.go", "error", `,"error":{"type":"execution_failed"}`),
-		call("d", "write_file", "/etc/passwd", "success", ""),
-		call("e", "write_file", "/ws/.git/config", "success", ""),
-		call("f", "replace", "/ws/n.go", "success", ""),
-		call("g", "write_file", "/ws/unknown-status.go", "", ""),
-		call("h", "read_file", "/ws/read.go", "success", ""),
-		{`{"type":"tool_use","tool_name":"write_file","tool_id":"i","parameters":{"absolute_path":"/ws/legacy.go"}}`, toolResultRecord("i", "success", "")},
+		call("c", "write_file", testRoot+"/c.go", "error", `,"error":{"type":"execution_failed"}`),
+		call("d", "write_file", testenv.AbsPath("/etc/passwd"), "success", ""),
+		call("e", "write_file", testRoot+"/.git/config", "success", ""),
+		call("f", "replace", testRoot+"/n.go", "success", ""),
+		call("g", "write_file", testRoot+"/unknown-status.go", "", ""),
+		call("h", "read_file", testRoot+"/read.go", "success", ""),
+		{`{"type":"tool_use","tool_name":"write_file","tool_id":"i","parameters":{"absolute_path":"` + testRoot + `/legacy.go"}}`, toolResultRecord("i", "success", "")},
 	} {
 		records = append(records, r...)
 	}
@@ -359,7 +360,7 @@ func TestOversizedRecordsThatMayHideAToolCallFailClosed(t *testing.T) {
 		"tool_use without a result":     {hugeShell},
 		"tool_use and result both huge": {hugeShell, hugeResult},
 		"more huge records than calls":  {recReadTU, hugeRead, hugeShell},
-		"huge write_file call":          {`{"type":"tool_use","tool_name":"write_file","tool_id":"w","parameters":{"file_path":"/ws/a","content":"` + strings.Repeat("x", maxRecord+10) + `"}}`},
+		"huge write_file call":          {`{"type":"tool_use","tool_name":"write_file","tool_id":"w","parameters":{"file_path":"` + testRoot + `/a","content":"` + strings.Repeat("x", maxRecord+10) + `"}}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, _ := newCollected()
