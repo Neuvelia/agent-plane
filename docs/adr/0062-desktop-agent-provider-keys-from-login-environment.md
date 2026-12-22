@@ -1,6 +1,6 @@
 # ADR-0062 - Provider keys for desktop-started agent runs come from the login environment
 
-**Status:** accepted (owner, 2026-12-03, #283 D2=A)
+**Status:** accepted (owner, 2026-12-03, #283 D2=A); decision 1 amended by ADR-0080 (2026-12-22, #385)
 **Date:** 2026-12-03
 **Related:** ADR-0019 (sidecar), ADR-0023 (redaction list for recorded values), ADR-0029 (F3.8 secret references),
 ADR-0051 D6 and ADR-0053 to ADR-0057 (adapter authentication through `environment_refs`), ADR-0058 (`environment_refs`
@@ -163,6 +163,14 @@ of the table): `desktop/electron/knownProviderEnv.json`, used only when the read
 "keeps no copy of the names": the engine's table stays the source of truth, and
 `cmd/agentplane/knownproviderenv_test.go` fails when the copy and the table's `providerEnv` union diverge, so a
 changed row must update the copy in the same change.
+
+Amendment (2026-12-22, owner decisions on #385, ADR-0080): decision 1 is amended and Alternative A is adopted. For
+the agent environment names of configured adapters that main's own environment does not set, main also asks the
+person's login shell (`$SHELL -l -i`, 5 s, only those names); main's environment wins, a failed read leaves the
+names not set with a reason code shown in the UI, and every other decision of this ADR (stripping, redaction,
+`{name, set}` only) applies to those values too. Decision 7's remedies change accordingly: export the variable in
+the shell's startup file first, `launchctl setenv` and a terminal start as overrides. The text above is kept as
+decided on 2026-12-03; ADR-0080 is the current rule where they differ.
 
 ## Consequences
 
