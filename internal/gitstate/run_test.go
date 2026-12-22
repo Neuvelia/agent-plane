@@ -47,15 +47,15 @@ func TestRunReturnsStdoutAndExitCodeOnNonZero(t *testing.T) {
 
 func TestRunUsesControlledEnvironmentAndDisabledHooks(t *testing.T) {
 	dir := runTestRepo(t)
-	gitPath := gitBinary(t)
 	t.Setenv("GIT_DIR", t.TempDir()) // an inherited GIT_DIR would redirect Git away from dir
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
 	t.Setenv("GIT_CONFIG_VALUE_0", t.TempDir())
 	res, err := Run(context.Background(), dir, RunOptions{}, "config", "--get", "core.hooksPath")
-	if err != nil || strings.TrimSpace(string(res.Stdout)) != noGitDir(gitPath) {
-		t.Fatalf("hooks must be disabled regardless of the caller environment: %q %v", res.Stdout, err)
+	if err != nil {
+		t.Fatalf("read core.hooksPath: %v", err)
 	}
+	requireNoGitDir(t, "core.hooksPath", strings.TrimSpace(string(res.Stdout)))
 	if _, err = Run(context.Background(), dir, RunOptions{}, "rev-parse", "--show-toplevel"); err != nil {
 		t.Fatalf("caller GIT_DIR leaked into the runner: %v", err)
 	}

@@ -23,19 +23,31 @@ func gitBinary(t *testing.T) string {
 	return p
 }
 
+// requireNoGitDir checks got against the documented no-git-dir path, stated here
+// independently of noGitDir: /dev/null, or the git executable on Windows. A
+// relative value would resolve inside the worktree.
+func requireNoGitDir(t *testing.T, name, got string) {
+	t.Helper()
+	want := "/dev/null"
+	if runtime.GOOS == "windows" {
+		want = gitBinary(t)
+	}
+	if got != want || !filepath.IsAbs(got) {
+		t.Fatalf("%s = %q, want the absolute path %q", name, got, want)
+	}
+}
+
 func TestEnvironmentSetsHomeAndKeepsUserGitFilesOut(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads USERPROFILE on Windows
 	env := Environment(gitBinary(t))
-	for _, want := range []string{"HOME=" + home, "XDG_CONFIG_HOME=" + noGitDir(gitBinary(t)), "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"} {
+	for _, want := range []string{"HOME=" + home, "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"} {
 		if !slices.Contains(env, want) {
 			t.Fatalf("environment lacks %q: %v", want, env)
 		}
 	}
-	if xdg := envValue(env, "XDG_CONFIG_HOME"); runtime.GOOS == "windows" && !filepath.IsAbs(xdg) {
-		t.Fatalf("XDG_CONFIG_HOME must be absolute on Windows (NUL is a relative name there): %q", xdg)
-	}
+	requireNoGitDir(t, "XDG_CONFIG_HOME", envValue(env, "XDG_CONFIG_HOME"))
 }
 
 // Without a known home directory HOME is left out, as before issue #253.
@@ -167,9 +179,10 @@ func TestRunIgnoresUserGlobalAndXDGConfig(t *testing.T) {
 		}
 	}
 	res, err := Run(context.Background(), dir, RunOptions{}, "config", "--get", "core.hooksPath")
-	if err != nil || strings.TrimSpace(string(res.Stdout)) != noGitDir(gitBinary(t)) {
-		t.Fatalf("core.hooksPath must be the no-git-dir path, got %q %v", res.Stdout, err)
+	if err != nil {
+		t.Fatalf("read core.hooksPath: %v", err)
 	}
+	requireNoGitDir(t, "core.hooksPath", strings.TrimSpace(string(res.Stdout)))
 	if err := os.WriteFile(filepath.Join(dir, "user.log"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -177,29 +190,35 @@ func TestRunIgnoresUserGlobalAndXDGConfig(t *testing.T) {
 	if err != nil || ignored["user.log"] {
 		t.Fatalf("the user's default ignore file was applied: ignored=%v err=%v", ignored, err)
 	}
+	res, err = Run(context.Background(), dir, RunOptions{}, "check-attr", "diff", "--", "user.log")
+	if err != nil || strings.TrimSpace(string(res.Stdout)) != "user.log: diff: unspecified" {
+		t.Fatalf("the user's default attributes file was applied: %q %v", res.Stdout, err)
+	}
 }
 
 // On Windows "NUL" is the null device only as a whole name; as a path component
 // it is a relative name inside the working directory. A worktree that holds
-// NUL\git\ignore and NUL\pre-commit (created with \\?\ paths) must neither
-// break Git nor have those files applied.
+// NUL\git\ignore (created with a \\?\ path) must neither break Git nor have
+// that ignore file applied.
 func TestRunIsNotAffectedByANULDirectoryInTheWorktree(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("NUL is a relative path component only on Windows")
 	}
 	dir := runTestRepo(t)
-	long := `\\?\` + dir
-	for _, rel := range []string{`NUL\git\ignore`, `NUL\git\attributes`, `NUL\pre-commit`} {
-		p := long + `\` + rel
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte("* -diff\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	nul := `\\?\` + dir + `\NUL`
+	t.Cleanup(func() { _ = os.RemoveAll(nul) })
+	if err := os.MkdirAll(nul+`\git`, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(long + `\NUL`) })
+	if err := os.WriteFile(nul+`\git\ignore`, []byte("*\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "untracked.txt", "x")
 	if _, err := Run(context.Background(), dir, RunOptions{}, "status", "--porcelain"); err != nil {
 		t.Fatalf("a NUL directory in the worktree broke the runner: %v", err)
+	}
+	ignored, err := IgnoredInventory(context.Background(), dir)
+	if err != nil || ignored["untracked.txt"] {
+		t.Fatalf("the worktree's NUL ignore file was applied: ignored=%v err=%v", ignored, err)
 	}
 }
