@@ -843,6 +843,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
+          - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
     out_of_scope:
       - "Zaawansowane semantic merge/rebase może pozostać manualne."
     decisions: ["ADR-0024", "ADR-0082"]
@@ -853,9 +854,9 @@ features:
         adr: ADR-0041
       - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (W-T1 gotowe: internal/canonpath)."
         issue: 324
-      - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); Agent, który w trakcie próby podmieni ten katalog na symlink, nadal może przekierować test_command."
+      - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i mount wewnątrz worktree."
         adr: ADR-0024
-    tasks: [189, 324, 404]
+    tasks: [189, 324, 404, 425]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap
@@ -3511,6 +3512,7 @@ features:
         evidence:
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationParallelProducersWriteTheSameFileWithoutARace"
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationRejectedAttemptNeverLeavesItsWorktree"
+          - "internal/runtime/isolation_replaced_test.go::TestIsolatedShellNeverStartsAnAttemptInAReplacedDirectory"
       - id: F3.1c-AC7
         text: "A Shell correction loop retries in the same worktree across attempts (F1.6 semantics)."
         status: met
@@ -3544,7 +3546,7 @@ features:
     out_of_scope: ["Standalone Shell, Gate and Human isolation", "Downstream file views (F3.1b)", "Sandboxing (F3.9)", "Windows support (#324)", "workspaces list"]
     decisions: ["ADR-0024", "ADR-0041", "ADR-0015"]
     divergences: []
-    tasks: [189]
+    tasks: [189, 425]
     note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); AC10 stays open for Windows only (#324)."
   - id: F3.9c
     name: "Requested permissions in the desktop"

@@ -25,6 +25,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
+| Check that the mapped directories of an isolated node were not replaced (#425), before each attempt, the Gate, the snapshot and the secret scan, through `Workspace.CheckDirectory` | `isolation_replaced.go`, called from `loop.go`, `isolation.go`, `secret_scan.go` |
 | Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager (also needed by an Agent whose Gate names a directory), source repository from `cwd` | `isolation_shell.go` |
 | Source checkout guard for isolated runs (`source_workspace_changed`) | `source_guard.go` |
 
@@ -79,7 +80,12 @@ The root `AGENTS.md` still applies. This file adds rules for
   base commit, never compared as path text); the graph and semantic version are never changed.
   A conflict fails the node as `needs_intervention` (outputs stay recorded,
   nothing is rerun); snapshot, integrate and create failures are `executor`
-  failures with fixed diagnostic codes and no raw Git text. Release uses a
+  failures with fixed diagnostic codes and no raw Git text. A replaced directory
+  is the `executor` failure `E_WORKSPACE_REPLACED`: never a verdict, never retried.
+  It also wraps an ordinary producer failure, but never replaces a cancellation,
+  timeout or abandonment.
+  Any new step that runs a process or Git in a worktree needs that check first.
+  Release uses a
   context detached from cancellation but bounded by `Options.CleanupTimeout`
   (default 30s; a timeout reports `cleanup_failed` / `remove_timeout`) and never
   changes run status. Isolated
@@ -126,7 +132,8 @@ Before changing a contract, read its feature spec and ADR:
   over temporary repositories for source-untouched, scoped retry, determinism,
   conflict and scope-gate behavior; `isolation_shell_test.go` runs real Shell
   units over the same composition; `isolation_gate_dir_test.go` covers the Gate
-  directories of isolated Agents.
+  directories of isolated Agents; `isolation_replaced_test.go` directories replaced
+  during a run.
 
 Run `go test ./internal/runtime/...` before the repository gate. For changes
 to concurrency, cancellation or observer callbacks, also run
