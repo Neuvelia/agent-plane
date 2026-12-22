@@ -1,6 +1,6 @@
 # ADR-0024 - Workspace isolation with Git worktrees and deterministic integration
 
-**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404)
+**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425)
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -350,7 +350,56 @@ naming the node and the key. The Agent's own `workspace` is unchanged: it must b
   repository that leads out of it.
 - A Gate directory behind a symlink is fixed when the run starts. An Agent that retargets a relative symlink in its
   worktree no longer moves the Gate.
-- Not covered: an Agent that replaces the directory itself with a symlink during its attempt. Preflight cannot see it,
-  and a `test_command` follows it. The same holds for Shell nodes (ADR-0041); a check at Gate time needs its own
-  decision.
+- Not covered by this amendment: an Agent that replaces the directory itself with a symlink during its attempt.
+  Preflight cannot see it. The next amendment (#425) decides it.
 - No graph schema, semantic hash, event or CLI envelope change.
+
+## Amendment (accepted, 2026-12-22): directories replaced during a run
+
+**Decided by:** the owner, #425 D1 = A. It applies to isolated Agent and Shell nodes (ADR-0041).
+
+**Why.** Preflight resolves the mapped directories once. A producer or a Gate command could then replace the directory, a
+parent of it or the worktree root with a symlink to the source checkout. Reproduced on Linux: a `test_command` passed in
+the source, the next Shell attempt deleted files there, and the snapshot's `git add --all` staged the user's files.
+
+**Change.** Every mapped directory of the node (Agent `workspace` or Shell `cwd`, and the Gate's `cwd` or `workspace`)
+must still be the worktree's own:
+
+- before every producer attempt, which also covers the changed-files baseline and the first diff snapshot;
+- after the producer, before the diff capture and the Gate;
+- before the snapshot of an accepted unit.
+
+The worktree root alone is checked before the secret scan opens and reads its window, in `Snapshot`, and before `Remove`;
+`Create` checks the directory that holds all worktrees. Integration uses only the source's object database and refs, never
+the worktree, so it needs no check.
+
+A directory is replaced when the root no longer resolves to itself, when a component below the root is a symlink, wherever
+it points, or when the root's `.git` file is missing or no longer has the contents Git wrote. The last rule is part of the
+same outcome: a `.git` file that names the source makes `git add --all` write the source index without any symlink.
+
+**Failure.** An `executor` failure with the diagnostic code `E_WORKSPACE_REPLACED` and an error that names the node and the
+key. It is not a verdict and is not retried, also not on the next tier of `loop.tiers`; a cancelled run stays cancelled.
+Before the Gate or a producer the attempt ends with `execution_error`. Before the snapshot the attempt is already accepted
+and its values stay recorded, as for every snapshot failure. When the producer failed by itself, which a replacement often
+causes, the error reports the replacement first and keeps the original error. An attempt ended by a cancellation, a
+timeout or an abandoned executor keeps that outcome: the typed cause decides it (ADR-0028). A retry after a timeout is
+stopped before it starts; after a last timed-out attempt nothing more runs in the worktree, so the node stays failed with
+`timeout` and the replacement is not reported. The worktree is retained for inspection
+(`error`); with `--retain-worktrees never` a replaced root is not removed and is reported as `cleanup_failed`.
+
+**Consequences.**
+
+- Refused now, possible before: a unit that turns a mapped directory or a parent of it into a symlink, even to another
+  place in its own worktree.
+- Unchanged: symlinks anywhere else in the worktree, and a mapped directory that was deleted, recreated or became a file.
+  It leads nowhere else: a process started there fails by itself, and a snapshot records the change.
+- The check and the use are two steps. A process that outlives its attempt can replace the directory in between.
+- Not covered: a symlinked file inside the directory and absolute paths to the source.
+- Not covered: changes to the worktree's Git metadata in the source's `.git/worktrees/<id>`. With its index replaced by a
+  link to the source index, the snapshot stages into the source index (reproduced).
+- Not covered: a mount inside the worktree. It needs mount rights and is not detected, and `git worktree remove --force`
+  deletes the mounted files (reproduced with a bind mount on Linux). This predates the amendment.
+- Only confinement closes these gaps (F3.9).
+- An Agent adapter collects its own evidence before the runtime can check. Through a replaced root it only reads the
+  source, and that evidence is dropped.
+- No graph schema, semantic hash, event schema or exit code change. The diagnostic code is new.

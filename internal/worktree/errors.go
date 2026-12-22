@@ -24,6 +24,7 @@ const (
 	CodeNestedRepo   Code = "nested_repository" // a unit's worktree contains a nested repository
 	CodeIntegrate    Code = "integrate"
 	CodeRemove       Code = "worktree_remove"
+	CodeReplaced     Code = "directory_replaced" // a worktree directory no longer leads to itself
 	CodeInvalidInput Code = "invalid_input"
 	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
 	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system

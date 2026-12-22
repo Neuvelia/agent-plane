@@ -38,7 +38,13 @@ type WorkspaceSource struct {
 }
 
 // Workspace is one isolated working directory created for a node run.
-type Workspace interface{ Path() string }
+type Workspace interface {
+	Path() string
+	// CheckDirectory fails when the directory at relative, a path preflight
+	// mapped, or the workspace itself was replaced and may lead elsewhere. A
+	// missing directory is not an error. The error is safe to show.
+	CheckDirectory(relative string) error
+}
 
 // WorkspaceSnapshot is the commit recorded for an accepted unit.
 type WorkspaceSnapshot struct {
@@ -285,13 +291,10 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt events.AttemptID) bool {
 	state := m.worktrees[id]
 	fail := func(code, step string, err error) bool {
-		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-			m.transitionNode(id, run.NodeCancelled)
-			return false
-		}
-		m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: &isolationError{code: code, err: fmt.Errorf("%s for node %q: %w", step, id, err)}}
-		m.transitionNode(id, run.NodeFailed)
-		return false
+		return m.endUnintegrated(ctx, id, &isolationError{code: code, err: fmt.Errorf("%s for node %q: %w", step, id, err)})
+	}
+	if err := m.directoriesOf(id).check(ctx); err != nil {
+		return m.endUnintegrated(ctx, id, err)
 	}
 	runID := string(m.result.RunID)
 	unitRef, err := m.isolation.manager.UnitRef(runID, id)
@@ -322,6 +325,19 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 	m.tipRef, m.tipCommit = tipRef, result.TipCommit
 	m.appendEvent(events.Event{Type: events.WorkspaceIntegrated, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: attempt, Payload: integrated})
 	return true
+}
+
+// endUnintegrated ends an accepted node whose files could not be delivered:
+// cancelled when err is the run's own cancellation, an executor failure
+// otherwise. It returns false, the answer of integrateIsolated.
+func (m *runMachine) endUnintegrated(ctx context.Context, id string, err error) bool {
+	if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		m.transitionNode(id, run.NodeCancelled)
+		return false
+	}
+	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: err}
+	m.transitionNode(id, run.NodeFailed)
+	return false
 }
 
 // recordConflict reports a merge conflict as evidence and ends the node as
