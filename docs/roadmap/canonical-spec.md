@@ -112,7 +112,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `workspace_prepared`, `workspace_integrated`, `workspace_conflict`, `workspace_released`, `source_workspace_changed` | 11 | F3.1 / ADR-0024 | none |
 | `attempt_diff` | 12 | F2.8b / ADR-0026 | none |
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
-| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` defined, not yet emitted) | none |
+| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 
