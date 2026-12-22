@@ -1,6 +1,9 @@
 package agentctl
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // maxPlaceholder bounds one {{ ... }}; a longer one is not a placeholder of the
 // source format.
@@ -33,7 +36,6 @@ const (
 	frameDouble   frame = '"'
 	frameSingle   frame = '\''
 	frameAnsi     frame = 'E' // $' '
-	frameLocale   frame = 'L' // $" "
 	frameBacktick frame = '`'
 	frameComment  frame = '#'
 )
@@ -41,7 +43,7 @@ const (
 var frameNames = map[frame]string{
 	frameSubst: "a $( ) or process substitution", frameArith: "arithmetic (( ))",
 	frameBrace: "a ${ } expansion", frameSingle: "single quotes", frameAnsi: "a $' ' string",
-	frameLocale: `a $" " string`, frameBacktick: "backticks", frameComment: "a comment",
+	frameBacktick: "backticks", frameComment: "a comment",
 	frameDouble: "double quotes nested in another construct",
 }
 
@@ -109,8 +111,6 @@ func (s *scanner) step() {
 		s.closer('\'')
 	case frameAnsi:
 		s.escapable('\'')
-	case frameLocale:
-		s.escapable('"')
 	case frameBacktick:
 		s.escapable('`')
 	default:
@@ -137,6 +137,10 @@ func (s *scanner) closer(quote byte) {
 
 func (s *scanner) escapable(quote byte) {
 	if s.script[s.pos] == '\\' {
+		// dash has no $' ': there \' closes the string instead of standing in it.
+		if s.top() == frameAnsi && strings.HasPrefix(s.rest()[1:], "'") {
+			s.lost = "text after \\' inside a $' ' string"
+		}
 		s.escape()
 		return
 	}
@@ -152,12 +156,26 @@ func (s *scanner) escape() {
 		s.prefix = "a placeholder right after a backslash"
 		s.pos++
 	case strings.HasPrefix(next, "\n"):
+		s.continuation()
 		s.pos += 2
 	case next == "":
 		s.pos++
 	default:
 		s.pos += 2
 		s.prev = 'x'
+	}
+}
+
+// continuation gives up when a backslash-newline may join two halves of a
+// token, which the shell reads and this scanner does not: always after $, and
+// outside double quotes unless a blank or an operator comes before it.
+func (s *scanner) continuation() {
+	if s.pos == 0 {
+		return
+	}
+	before := s.script[s.pos-1]
+	if before == '$' || s.top() != frameDouble && strings.IndexByte(" \t\n|&;", before) < 0 {
+		s.lost = "text after a line continuation inside a word"
 	}
 }
 
@@ -219,7 +237,8 @@ func (s *scanner) dollarQuote() {
 	case !quoted && strings.HasPrefix(rest, "$'"):
 		s.push(frameAnsi, 2)
 	case !quoted && strings.HasPrefix(rest, `$"`):
-		s.push(frameLocale, 2)
+		s.lost = `text after a $" " string` // it may nest quotes in $( ) and ${ }
+		s.advance(2)
 	default:
 		s.advance(1)
 	}
@@ -235,7 +254,7 @@ func (s *scanner) unquotedByte() {
 	case c == '\'':
 		s.push(frameSingle, 1)
 	case c == '#' && wordStart(s.prev):
-		s.push(frameComment, 1)
+		s.hash()
 	case c == '(':
 		s.openParen()
 	case c == ')':
@@ -262,18 +281,11 @@ func (s *scanner) braceByte(c byte) {
 	}
 }
 
-func (s *scanner) inDouble() bool {
-	for _, f := range s.stack {
-		if f == frameDouble {
-			return true
-		}
-	}
-	return false
-}
+func (s *scanner) inDouble() bool { return slices.Contains(s.stack, frameDouble) }
 
 func (s *scanner) openParen() {
 	switch {
-	case strings.HasPrefix(s.rest(), "(("):
+	case strings.HasPrefix(s.rest(), "((") && !slices.Contains(s.stack, frameArith):
 		s.push(frameArith, 1)
 		s.push(frameArith, 1)
 	case s.prev == '<' || s.prev == '>' || s.prev == '=':
@@ -287,11 +299,35 @@ func (s *scanner) closeParen() {
 	switch s.top() {
 	case frameGroup:
 		s.pop(')')
-	case frameSubst, frameArith:
+	case frameSubst:
 		s.pop('x') // the word goes on: a following # is not a comment
+	case frameArith:
+		s.closeArith()
 	default:
 		s.advance(1)
 	}
+}
+
+// hash starts a comment. Inside (( )) bash and sh disagree on whether it does.
+func (s *scanner) hash() {
+	if slices.Contains(s.stack, frameArith) {
+		s.lost = "text after a # inside (( ))"
+	}
+	s.push(frameComment, 1)
+}
+
+// closeArith leaves one of the two frames of (( )). The second ) ends the
+// command, so a # may follow. A first ) without the second means the (( was two
+// subshells, which the scanner does not follow.
+func (s *scanner) closeArith() {
+	if len(s.stack) < 2 || s.stack[len(s.stack)-2] != frameArith {
+		s.pop(')')
+		return
+	}
+	if !strings.HasPrefix(s.rest(), "))") {
+		s.lost = "text after a (( that is not arithmetic"
+	}
+	s.pop('x')
 }
 
 // checkCase gives up on case inside a substitution: the ) of a pattern cannot

@@ -179,8 +179,8 @@ func TestImportWeakensOnlyWithAllowWeaker(t *testing.T) {
 
 // roadmap: F0.1a-AC5
 func TestImportIsDeterministic(t *testing.T) {
-	first := "version: 1\nname: g\nnodes:\n  a: {type: shell, run: echo a}\n  b: {type: shell, run: echo b}\n  c:\n    type: shell\n    depends_on: [b, a]\n    run: echo {{ inputs.y }} {{ inputs.x }} {{ nodes.a.output.stdout }}\n"
-	reordered := "nodes:\n  c:\n    run: echo {{ inputs.y }} {{ inputs.x }} {{ nodes.a.output.stdout }}\n    depends_on: [a, b]\n    type: shell\n  b: {run: echo b, type: shell}\n  a: {run: echo a, type: shell}\nname: g\nversion: 1\n"
+	first := "version: 1\nname: g\nnodes:\n  a: {type: shell, run: echo a}\n  b: {type: shell, run: echo b}\n  d: {type: shell, run: echo d}\n  c:\n    type: shell\n    depends_on: [d, b, a]\n    run: echo {{ inputs.y }} {{ inputs.x }} {{ nodes.a.output.stdout }}\n"
+	reordered := "nodes:\n  c:\n    run: echo {{ inputs.y }} {{ inputs.x }} {{ nodes.a.output.stdout }}\n    depends_on: [a, b, d]\n    type: shell\n  d: {run: echo d, type: shell}\n  b: {run: echo b, type: shell}\n  a: {run: echo a, type: shell}\nname: g\nversion: 1\n"
 	graphOf := func(content string) []byte {
 		code, out, errout := cli(t, "graph", "import", "--from", "agentctl-v1", importSource(t, content))
 		if code != exitOK {

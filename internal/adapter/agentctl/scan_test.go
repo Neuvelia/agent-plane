@@ -19,14 +19,14 @@ func TestScannerJudgesTheQuoteContext(t *testing.T) {
 		{`echo 'it''s' {{ x }}`, unquoted},
 		{`echo \' {{ x }}`, unquoted},
 		{`echo "\"" {{ x }}`, unquoted},
-		{`echo $'\'' {{ x }}`, unquoted},
+		{`echo $'\'' {{ x }}`, untracked},
 		{`echo a#b {{ x }}`, unquoted},
 		{`echo $# ${#a} {{ x }}`, unquoted},
 		{`echo $(true)#b "{{ x }}"`, doubleQuoted},
 		{"# it's a comment\necho {{ x }}", unquoted},
 		{`(( 1 > 0 )) && echo {{ x }}`, unquoted},
 		{`case $a in b) echo {{ x }};; esac`, unquoted},
-		{"echo a\\\n# \"\necho {{ x }}", doubleQuoted}, // the joined line is a# and opens a quote
+		{"echo a\\\n# \"\necho {{ x }}", untracked}, // a continuation inside a word
 
 		{`echo '{{ x }}'`, untracked},
 		{`echo 'a {{ x }} b'`, untracked},

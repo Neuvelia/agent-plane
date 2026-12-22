@@ -60,6 +60,10 @@ func checkTree(node *yaml.Node, report *Report) bool {
 		report.refuse(location, "YAML aliases are not accepted", "")
 		return false
 	}
+	if customTag(node) {
+		report.refuse(location, "a custom YAML tag on a mapping or list is not accepted", "")
+		return false
+	}
 	if node.Kind == yaml.MappingNode && !checkKeys(node, report) {
 		return false
 	}
@@ -68,6 +72,17 @@ func checkTree(node *yaml.Node, report *Report) bool {
 		ok = checkTree(child, report) && ok
 	}
 	return ok
+}
+
+// customTag reports a mapping or list tagged as something else.
+func customTag(node *yaml.Node) bool {
+	switch node.Kind {
+	case yaml.MappingNode:
+		return node.ShortTag() != "!!map"
+	case yaml.SequenceNode:
+		return node.ShortTag() != "!!seq"
+	}
+	return false
 }
 
 func checkKeys(node *yaml.Node, report *Report) bool {

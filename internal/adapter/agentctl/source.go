@@ -202,6 +202,9 @@ func readRun(n *sourceNode, value *yaml.Node, report *Report) {
 func trimScript(n *sourceNode, script string, report *Report) {
 	n.script = strings.TrimLeft(script, " \t\n")
 	if removed := script[:len(script)-len(n.script)]; removed != "" {
+		if strings.HasPrefix(n.script, "-") || strings.HasPrefix(n.script, "+") {
+			report.refuse(n.at("run"), "without the blank space in front, the script would be read as an option", "")
+		}
 		n.skipped = strings.Count(removed, "\n")
 		report.translate(n.at("run"), "leading blank space", "removed")
 	}

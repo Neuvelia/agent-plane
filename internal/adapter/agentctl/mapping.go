@@ -23,7 +23,12 @@ var (
 	stateRef  = regexp.MustCompile(`^nodes\.[^{}\s]+\.state$`)
 )
 
-const emptyEnvironment = "a shell node starts with an empty environment; a script that needs PATH, HOME or another variable must add it to env_allowlist"
+const (
+	emptyEnvironment = "a shell node starts with an empty environment; a script that needs PATH, HOME or another variable must add it to env_allowlist"
+	evaluatedAgain   = "a command that evaluates its argument again (eval, sh -c, ssh, let, (( )), [[ x -eq y ]], an array subscript) can still execute the value; review this script"
+	// The report names at most maxCycles cycles with maxCycleIDs ids each.
+	maxCycles, maxCycleIDs = 20, 10
+)
 
 // Import translates one source. The definition is nil when report.Unsupported
 // is not empty. Report.Weakened lists the restrictions the definition drops:
@@ -48,6 +53,7 @@ type builder struct {
 	ids    map[string]string // source node name -> node id
 	nodes  map[string]*graph.NodeDefinition
 	deps   map[string][]string // source node name -> names it depends on
+	cycles int                 // dependency cycles found
 	inputs map[string]string   // graph input id -> source input name
 }
 
@@ -170,7 +176,10 @@ func (b *builder) rewrite(w *nodeWiring) string {
 		if !plainName(p.body) {
 			original = "{{ ... }}"
 		}
-		b.report.translate(w.source.at("run"), original, replacement+" (the value is passed as data and no longer parsed as shell text)")
+		b.report.translate(w.source.at("run"), original, replacement+" (the shell no longer parses the value as script text)")
+	}
+	if copied > 0 {
+		b.report.warn(w.source.at("run"), evaluatedAgain)
 	}
 	out.WriteString(script[copied:])
 	return out.String()
@@ -307,8 +316,8 @@ func addInput(node *graph.NodeDefinition, id string, valueType graph.ValueType) 
 	node.Inputs[id] = graph.PortDefinition{Type: valueType, Required: true}
 }
 
-// checkCycles reports the first cycle it meets on each unvisited path, in
-// source name order.
+// checkCycles reports a cycle for every back edge of a depth-first walk in
+// source name order, up to maxCycles.
 func (b *builder) checkCycles() {
 	const open, done = 1, 2
 	state := map[string]int{}
@@ -336,11 +345,20 @@ func (b *builder) checkCycles() {
 }
 
 func (b *builder) cycle(names []string) {
-	ids := make([]string, 0, len(names))
-	for _, name := range names {
+	b.cycles++
+	if b.cycles > maxCycles {
+		b.report.refuse("nodes", "there are more cycles than the ones listed", "")
+		return
+	}
+	ids := make([]string, 0, maxCycleIDs)
+	for _, name := range names[:min(len(names), maxCycleIDs)] {
 		ids = append(ids, b.ids[name])
 	}
-	b.report.refuse("nodes", "dependency cycle: "+strings.Join(ids, " depends on "), "")
+	reason := "dependency cycle: " + strings.Join(ids, " depends on ")
+	if more := len(names) - len(ids); more > 0 {
+		reason += " and " + strconv.Itoa(more) + " more"
+	}
+	b.report.refuse("nodes", reason, "")
 }
 
 func (b *builder) sortWiring() {
