@@ -121,6 +121,8 @@ func (t *Tree) active() uint32 {
 	return n
 }
 
+func (t *Tree) treeEmpty() bool { return t.active() == 0 }
+
 // closeJobIfEmpty releases the job once nothing is left in it. A descendant that
 // outlived its leader keeps the job open so a later Terminate can still end it.
 func (t *Tree) closeJobIfEmpty() {

@@ -20,6 +20,8 @@ type Tree struct {
 	done    chan struct{}
 	waitErr error
 
+	record recording
+
 	mu sync.Mutex // serializes Terminate
 	owner
 }
@@ -32,6 +34,12 @@ func Start(cmd *exec.Cmd) (*Tree, error) {
 
 // StartWith runs prepare, then starts cmd and owns its tree.
 func StartWith(cmd *exec.Cmd, prepare Prepare) (*Tree, error) {
+	return StartRecorded(cmd, prepare, nil)
+}
+
+// StartRecorded is StartWith that also reports the process to recorder, which
+// may be nil. Whatever the recorder does, the child is started and kept.
+func StartRecorded(cmd *exec.Cmd, prepare Prepare, recorder Recorder) (*Tree, error) {
 	if cmd == nil || cmd.Process != nil {
 		return nil, errors.New("proctree: command is nil or already started")
 	}
@@ -44,12 +52,19 @@ func StartWith(cmd *exec.Cmd, prepare Prepare) (*Tree, error) {
 	if err := t.attach(cmd); err != nil {
 		return nil, err
 	}
+	t.record.starting(recorder)
 	if err := cmd.Start(); err != nil {
+		t.record.ended()
 		return nil, err
 	}
 	if err := t.started(); err != nil {
+		// Not recorded as ended: a child was started, and nothing here has
+		// seen its group empty.
 		return nil, err
 	}
+	// Before the goroutine below, the only one that reaps the child: until then
+	// an exited child is a zombie, which keeps its pid and start time.
+	t.record.started(cmd.Process.Pid)
 	go func() {
 		t.waitErr = cmd.Wait()
 		close(t.done)
@@ -78,5 +93,24 @@ func (t *Tree) Terminate(ctx context.Context, p Policy) (Outcome, error) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.terminate(ctx, p)
+	out, err := t.terminate(ctx, p)
+	if out.Leaked == 0 {
+		t.record.ended()
+	}
+	return out, err
+}
+
+// Empty reports whether the tree has no member left that can run, by the same
+// observation Terminate uses, and tells the recorder when it has none. It
+// signals nothing and does not wait for a Terminate in progress. Any doubt
+// answers false. A nil or never started Tree is empty.
+func (t *Tree) Empty() bool {
+	if t == nil || t.cmd == nil {
+		return true
+	}
+	if !t.treeEmpty() {
+		return false
+	}
+	t.record.ended()
+	return true
 }

@@ -1,7 +1,8 @@
 # Process tree guidance
 
 The root `AGENTS.md` applies here. `internal/proctree` is a neutral layer: it
-imports only the standard library and no project package. The Windows files use
+imports only the standard library, `golang.org/x/sys/unix` (macOS process
+identity, ADR-0083; it does not import `net`) and no project package. The Windows files use
 `syscall` and kernel32 through `LazyDLL`, not `golang.org/x/sys/windows`, which
 imports `net` (`internal/capability` forbids `net` in its dependency closure on
 every OS). Adapters that run children (Shell, Codex, Gate, `gitstate.Run`, the
@@ -16,9 +17,11 @@ it and reaches Git only through `gitstate.Run`.
 | `Policy`, `Outcome`, `Method`, `LeakError` | `policy.go` |
 | Unix process group, request, grace, force, verify | `proctree_unix.go` |
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
+| Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
+| `Recorder`, `RecordEntry`: what an owned-process record is told | `recorder.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `proctree_windows_test.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
 
 ## Preserve these contracts
 
@@ -41,6 +44,16 @@ it and reaches Git only through `gitstate.Run`.
   alone exits. Every doubt (unreadable task list or thread stat) counts as
   alive; only "every thread is a zombie" or "the process is gone" counts as dead.
   Without `/proc` the group is never reported empty from process state.
+- The recorder never decides whether a child runs (ADR-0083 decision 2): its
+  methods return no error. `Started` is called before the goroutine that reaps the
+  child exists, so the identity is always our child's; it is not called when the
+  identity cannot be read. `Ended` means a failed start or a group observed empty
+  by `Terminate` or `Empty`, never an assumption.
+- `Empty` shares its observation with `Terminate`, sends no signal and answers
+  false in doubt.
+- Reading an identity reports "cannot be read" as an error, never as a guess or
+  as `ErrNoProcess`: that needs ESRCH from the kernel. Reading signals nothing
+  and gives no right to signal.
 - Tests synchronize on a readiness line from the child, never on sleeps. The
   `exit-main-thread` helper must run from `init`, the only Go code guaranteed to
   run on the main thread.

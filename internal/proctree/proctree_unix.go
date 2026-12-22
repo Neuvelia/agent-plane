@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -17,9 +18,11 @@ const pollInterval = 5 * time.Millisecond
 type owner struct {
 	pgid int
 	// gone latches once the group was observed empty, so a recycled group id
-	// is never signalled afterwards.
-	gone bool
-	kill func(pid int, sig syscall.Signal) error
+	// is never signalled afterwards. Empty may run beside Terminate: goneMu
+	// guards it.
+	goneMu sync.Mutex
+	gone   bool
+	kill   func(pid int, sig syscall.Signal) error
 }
 
 func (t *Tree) attach(cmd *exec.Cmd) error {
@@ -39,7 +42,11 @@ func (t *Tree) started() error {
 	return nil
 }
 
+func (t *Tree) treeEmpty() bool { return t.groupEmpty() }
+
 func (t *Tree) groupEmpty() bool {
+	t.goneMu.Lock()
+	defer t.goneMu.Unlock()
 	if t.gone {
 		return true
 	}

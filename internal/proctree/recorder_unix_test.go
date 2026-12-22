@@ -1,0 +1,282 @@
+//go:build linux || darwin
+
+package proctree
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+	"unsafe"
+)
+
+func init() {
+	// spawn-exit: leave a "hold" child behind in the group and exit.
+	extraModes["spawn-exit"] = func([]string) {
+		child := helperCmd("hold")
+		out, err := child.StdoutPipe()
+		if err != nil {
+			os.Exit(91)
+		}
+		if err := child.Start(); err != nil {
+			os.Exit(92)
+		}
+		if _, err := bufio.NewReader(out).ReadString('\n'); err != nil {
+			os.Exit(93)
+		}
+		fmt.Printf("pids %d %d\n", os.Getpid(), child.Process.Pid)
+		os.Exit(0)
+	}
+}
+
+// startRecorded starts mode under recorder, positioned like startHelper.
+func startRecorded(t *testing.T, recorder Recorder, mode string) (*Tree, *bufio.Reader) {
+	t.Helper()
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pr.Close() })
+	cmd := helperCmd(mode)
+	cmd.Stdout = pw
+	tree, err := StartRecorded(cmd, nil, recorder)
+	pw.Close()
+	if err != nil {
+		t.Fatalf("StartRecorded: %v", err)
+	}
+	t.Cleanup(func() {
+		tree.Terminate(context.Background(), Policy{Grace: time.Millisecond})
+		tree.Wait()
+	})
+	return tree, bufio.NewReader(pr)
+}
+
+// waitExited blocks until our child pid has exited and leaves it unreaped. It
+// fails with ECHILD if the child was reaped already.
+func waitExited(pid int) error {
+	const byPID = 1     // P_PID
+	var info [16]uint64 // larger than siginfo_t everywhere
+	for {
+		_, _, errno := syscall.Syscall6(syscall.SYS_WAITID, byPID, uintptr(pid),
+			uintptr(unsafe.Pointer(&info)), syscall.WEXITED|syscall.WNOWAIT, 0, 0)
+		if errno == 0 {
+			return nil
+		}
+		if errno != syscall.EINTR {
+			return errno
+		}
+	}
+}
+
+// The child exits at once. Inside Started the test waits for that exit without
+// reaping: it can only succeed if nothing has reaped the child, however long the
+// recorder takes, and the zombie must still show the recorded identity.
+func TestRecorderSeesTheChildBeforeItIsReapedEvenAsAZombie(t *testing.T) {
+	var zombie Process
+	var waitErr, readErr error
+	recorder := &fakeRecorder{onStarted: func(id Identity) {
+		waitErr = waitExited(id.PID)
+		zombie, readErr = ReadProcess(id.PID)
+	}}
+	tree, _ := startRecorded(t, recorder, "exit")
+	id := recorder.only(t, "starting", "started")
+	if waitErr != nil {
+		t.Fatalf("the child was reaped before it was recorded: %v", waitErr)
+	}
+	if readErr != nil {
+		t.Fatalf("a zombie's identity must stay readable: %v", readErr)
+	}
+	if want := (Process{Identity: id, Group: id.PID, Live: false}); zombie != want {
+		t.Fatalf("zombie = %+v; want %+v", zombie, want)
+	}
+	if err := tree.Wait(); err != nil {
+		t.Fatalf("Wait: %v", err)
+	}
+	if !tree.Empty() {
+		t.Fatal("the group of a reaped childless leader must be empty")
+	}
+	recorder.only(t, "starting", "started", "ended")
+}
+
+func TestRecorderIsToldOnceThatTheGroupIsEmpty(t *testing.T) {
+	recorder := &fakeRecorder{}
+	tree, r := startRecorded(t, recorder, "hold")
+	pid := readReadyPID(t, r)
+	if id := recorder.only(t, "starting", "started"); id.PID != pid {
+		t.Fatalf("recorded pid %d; want %d", id.PID, pid)
+	}
+	for range 2 {
+		if _, err := tree.Terminate(context.Background(), Policy{Grace: testGrace}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tree.Wait()
+	if !tree.Empty() {
+		t.Fatal("a terminated tree must be empty")
+	}
+	recorder.only(t, "starting", "started", "ended")
+}
+
+func TestEmptySignalsNothingAndIsFalseWhileABackgroundChildLives(t *testing.T) {
+	recorder := &fakeRecorder{}
+	tree, r := startRecorded(t, recorder, "spawn-exit")
+	_, child := readPIDs(t, r)
+	if err := tree.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	sent := recordSignals(tree, syscall.Kill)
+	if tree.Empty() {
+		t.Fatal("a group with a live background child was reported empty")
+	}
+	if len(*sent) != 0 || !alive(child) {
+		t.Fatalf("Empty must only look: signals %v, child alive %v", *sent, alive(child))
+	}
+	recorder.only(t, "starting", "started")
+	if _, err := tree.Terminate(context.Background(), Policy{Grace: testGrace}); err != nil {
+		t.Fatal(err)
+	}
+	recorder.only(t, "starting", "started", "ended")
+}
+
+func TestEmptyDoesNotWaitForATerminateInProgress(t *testing.T) {
+	tree, r := startRecorded(t, nil, "ignore-term")
+	readReadyPID(t, r)
+	requested, escalate := make(chan struct{}), make(chan struct{})
+	tree.kill = func(pid int, sig syscall.Signal) error {
+		if sig == syscall.SIGTERM {
+			defer close(requested)
+		}
+		return syscall.Kill(pid, sig)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := tree.Terminate(context.Background(), Policy{Grace: 30 * time.Second, Escalate: escalate})
+		done <- err
+	}()
+	<-requested
+	// Waiting for Terminate would mean waiting for the kill, hence true.
+	empty := tree.Empty()
+	close(escalate)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if empty {
+		t.Fatal("Empty waited for Terminate, or reported a live group empty")
+	}
+}
+
+func TestALeakedGroupIsNotRecordedAsEnded(t *testing.T) {
+	recorder := &fakeRecorder{}
+	tree, r := startRecorded(t, recorder, "hold")
+	readReadyPID(t, r)
+	tree.kill = func(pid int, sig syscall.Signal) error {
+		if sig != 0 {
+			return nil // stands for a member that no signal removes
+		}
+		return syscall.Kill(pid, sig)
+	}
+	_, err := tree.Terminate(context.Background(), Policy{Grace: time.Millisecond})
+	tree.kill = syscall.Kill
+	var leak *LeakError
+	if !errors.As(err, &leak) {
+		t.Fatalf("Terminate = %v; want *LeakError", err)
+	}
+	recorder.only(t, "starting", "started")
+}
+
+// brokenRecorder writes to a closed file, as a record on a failing disk would.
+type brokenRecorder struct {
+	file           *os.File
+	failAtStarting bool
+	failures       []error
+}
+
+func (r *brokenRecorder) write() bool {
+	_, err := r.file.WriteString("line\n")
+	if err != nil {
+		r.failures = append(r.failures, err)
+	}
+	return err == nil
+}
+
+func (r *brokenRecorder) Starting() RecordEntry {
+	if r.failAtStarting && !r.write() {
+		return nil
+	}
+	return r
+}
+
+func (r *brokenRecorder) Started(Identity) { r.write() }
+func (*brokenRecorder) Ended()             {}
+
+func TestAFailingRecorderChangesNothingForTheChild(t *testing.T) {
+	for name, failAtStarting := range map[string]bool{"at starting": true, "at started": false} {
+		t.Run(name, func(t *testing.T) {
+			file, err := os.Create(filepath.Join(t.TempDir(), "record"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			file.Close()
+			recorder := &brokenRecorder{file: file, failAtStarting: failAtStarting}
+			tree, r := startRecorded(t, recorder, "exit-on-term")
+			pid := readReadyPID(t, r)
+			if len(recorder.failures) != 1 {
+				t.Fatalf("fixture: recorder failures = %v; want one", recorder.failures)
+			}
+			if process, err := ReadProcess(pid); err != nil || !process.Live {
+				t.Fatalf("child = %+v, %v; want it alive", process, err)
+			}
+			out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+			if err != nil || out.Method != MethodGraceful {
+				t.Fatalf("Terminate = %+v, %v; want graceful, as without a recorder", out, err)
+			}
+			// Exit 0: nothing but our SIGTERM, which the helper handles, ended it.
+			if err := tree.Wait(); err != nil {
+				t.Fatalf("Wait: %v", err)
+			}
+		})
+	}
+}
+
+func TestOneRecorderServesConcurrentStarts(t *testing.T) {
+	const starts = 8
+	recorder := &fakeRecorder{}
+	errs := make([]error, starts)
+	var wg sync.WaitGroup
+	for i := range starts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tree, err := StartRecorded(exec.Command("/bin/sh", "-c", "exit 0"), nil, recorder)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			errs[i] = tree.Wait()
+			if !tree.Empty() {
+				errs[i] = errors.New("group not empty after Wait")
+			}
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	if len(recorder.entries) != starts {
+		t.Fatalf("recorded %d processes; want %d", len(recorder.entries), starts)
+	}
+	seen := map[Identity]bool{}
+	for _, entry := range recorder.entries {
+		if fmt.Sprint(entry.calls) != "[starting started ended]" || seen[entry.id] {
+			t.Errorf("entry %+v: calls %v, or its identity was recorded twice", entry.id, entry.calls)
+		}
+		seen[entry.id] = true
+	}
+}
