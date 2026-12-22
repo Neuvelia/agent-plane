@@ -139,12 +139,11 @@ func TestAnUnrelatedForkOnlyRepeatsTheScan(t *testing.T) {
 	}
 }
 
-// The group has a live member all along. Terminate may believe it is gone when
-// the process table cannot be read completely; Empty and the record must not.
+// The group has a live member all along. Empty and the record need their own proof,
+// whatever Terminate has concluded.
 func TestEmptyNeedsACompleteProcessTable(t *testing.T) {
 	zombie := strings.Replace(fakeStat("sh", 10, "5"), ") S ", ") Z ", 1)
 	live := fakeStat("sh", 10, "6")
-	const emulatedLoadavg = plainProcMount + "9 22 0:4 /proc/loadavg /proc/loadavg rw - fuse.lxcfs lxcfs rw\n"
 	tests := []struct {
 		name  string
 		self  int
@@ -175,7 +174,7 @@ func TestEmptyNeedsACompleteProcessTable(t *testing.T) {
 			readReadyPID(t, r)
 			t.Cleanup(func() { _ = tree.cmd.Process.Kill() })
 			tree.onlyZombies = func(int) bool { return onlyZombiesIn(root, 10) }
-			tree.gone = true // what Terminate concludes from a table it cannot read
+			tree.gone = true // stands for the conclusion of lookAfterKill
 			out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
 			if err != nil || out.Method != MethodAlreadyExited {
 				t.Fatalf("Terminate = %+v, %v; want its answer unchanged", out, err)

@@ -6,7 +6,10 @@
 (2026-12-03): an executor that ignores any typed cancel is abandoned after the
 bound; and [ADR-0059](0059-process-liveness-judged-per-thread.md)
 (2026-12-02): "verify empty" judges a member's liveness per thread; a process
-is dead only when all its threads are zombies or it is gone.
+is dead only when all its threads are zombies or it is gone. Since 2026-12-22
+(ADR-0059 amendment, #412 D1 = A) "verify empty" also needs proof that no member
+was missed, with two accepted limitations; without it `Terminate` keeps signalling
+and reports a leak.
 **Extended by:** [ADR-0079](0079-loopback-api-cancel-route.md) (accepted 2026-12-20): the
 loopback API route that requests `user_cancel`.
 
