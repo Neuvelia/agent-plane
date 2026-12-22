@@ -4085,11 +4085,13 @@ features:
           - "cmd/agentplane/version_stamp_test.go::TestVersionIsStampedAtLinkTime"
       - id: REL1-AC5
         text: "On an Apple silicon Mac the .app copied from the .dmg starts from the Finder or the Dock (after the one-time Gatekeeper approval for a quarantined copy) and runs its bundled sidecar; quitting it leaves no sidecar process; the root README documents the build, the approval steps and how provider keys reach a Dock-started app (read from the login shell, launchctl setenv as an override; ADR-0062 as amended by ADR-0080, F2.14a, #385)."
-        status: open
+        status: met
         evidence:
           - ".github/workflows/ci.yml::Start the packaged app"
           - "README.md::Install / run from a .dmg"
-        note: "README section done. The advisory CI job starts the app with open (LaunchServices, as the Finder or Dock) with AGENTPLANE_BIN=/usr/bin/false, waits for the bundled serve and checks that none is left after quitting (green on 2026-12-22, PR #386: the bundled serve ran with the store directory from --env while AGENTPLANE_BIN=/usr/bin/false). Open until the owner's manual check on a Mac (Finder, Dock, Gatekeeper approval of a quarantined copy) is recorded."
+          - "docs/validation/REL1-macos-dmg.md"
+          - "desktop/test/sidecar.test.ts::REL1-AC5"
+        note: "README section done. The advisory CI job starts the app with open (LaunchServices, as the Finder or Dock) with AGENTPLANE_BIN=/usr/bin/false, waits for the bundled serve and checks that none is left after quitting (green on 2026-12-22, PR #386: the bundled serve ran with the store directory from --env while AGENTPLANE_BIN=/usr/bin/false). Owner's manual check on a Mac passed on 2026-12-22 (docs/validation/REL1-macos-dmg.md: built with make desktop-package, installed from the .dmg, approved and started from the Dock); a quarantined downloaded copy is checked again once REL1 publishes artifacts."
       - id: REL1-AC6
         text: "On Linux and Windows every session of the desktop app has the spellchecker off and no spellchecker languages, so Chromium downloads no Hunspell dictionary; macOS keeps the system spellchecker. The desktop e2e writes a Chromium net-log for every launch and fails when a launch left no log events or when any entry names a host other than 127.0.0.1, localhost or ::1 in a request URL, a host lookup or a socket's remote address (#389)."
         status: met
