@@ -205,6 +205,9 @@ func (s *scanner) dollar() {
 	case strings.HasPrefix(rest, "$["):
 		s.lost = "text after $[ ]"
 		s.advance(2)
+	case s.top() == frameBrace && s.inDouble() && strings.HasPrefix(rest, "$'"):
+		s.lost = "text after $' inside a quoted ${ }"
+		s.advance(2)
 	case !quoted && strings.HasPrefix(rest, "$'"):
 		s.push(frameAnsi, 2)
 	case !quoted && strings.HasPrefix(rest, `$"`):
@@ -323,14 +326,17 @@ func (s *scanner) state() (quoting, string) {
 	if s.prefix != "" {
 		return untracked, s.prefix
 	}
-	for i, f := range s.stack {
-		if f == frameGroup {
-			continue
+	depth, inner := 0, frame(0)
+	for _, f := range s.stack {
+		if f != frameGroup {
+			depth, inner = depth+1, f
 		}
-		if f == frameDouble && i == len(s.stack)-1 {
-			return doubleQuoted, ""
-		}
-		return untracked, "a placeholder inside " + frameNames[s.top()]
 	}
-	return unquoted, ""
+	switch {
+	case depth == 0:
+		return unquoted, ""
+	case depth == 1 && inner == frameDouble:
+		return doubleQuoted, ""
+	}
+	return untracked, "a placeholder inside " + frameNames[inner]
 }

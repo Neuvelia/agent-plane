@@ -54,6 +54,8 @@ func TestScannerJudgesTheQuoteContext(t *testing.T) {
 		{`echo "${a:-'}" {{ x }}`, untracked},
 		{`echo $(case a in a) echo;; esac) {{ x }}`, untracked},
 		{`echo $[1] {{ x }}`, untracked},
+		{`echo "${a:-$'b'}" {{ x }}`, untracked},
+		{`echo $( (true; echo {{ x }}) )`, untracked},
 	}
 	for _, c := range cases {
 		found := scanPlaceholders(c.script)
