@@ -1,5 +1,5 @@
 import type { CheckView } from './reducer'
-import { Breakable } from './ui/breakable'
+import { Breakable, BreakPoint } from './ui/breakable'
 
 /** The recorded evidence items of one check, as the engine recorded them (Compare, F2.8a). A value may start on the line after its `name=`. */
 export function EvidenceList({ check }: { check: CheckView }) {
@@ -8,7 +8,7 @@ export function EvidenceList({ check }: { check: CheckView }) {
       {check.evidence.map((e, i) => (
         <div className="evidence mono" key={i} data-testid="check-evidence">
           <span className="mu"><Breakable text={e.source} /></span>
-          {e.path && <span> path=<wbr /><Breakable text={e.path} /></span>}
+          {e.path && <span> path=<BreakPoint /><Breakable text={e.path} /></span>}
           {e.exitCode !== undefined && <span> exit={e.exitCode}</span>}
           {e.stdout && <pre><Breakable text={e.stdout} /></pre>}
           {e.stderr && <pre><Breakable text={e.stderr} /></pre>}
@@ -17,7 +17,7 @@ export function EvidenceList({ check }: { check: CheckView }) {
             <span className="mu">
               {' '}
               <Breakable text={`${e.reference.kind}=`} />
-              <wbr />
+              <BreakPoint />
               <Breakable text={`${e.reference.state}${e.reference.reason ? ` (${e.reference.reason})` : ''}`} />
             </span>
           )}
