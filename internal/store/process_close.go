@@ -71,8 +71,10 @@ func (r *ProcessRecord) finish(nothingLeft bool) {
 		return
 	}
 	r.mark()
-	if r.unmarked {
-		return // closed alone would make the record look complete
+	if r.unmarked || !r.begun {
+		// Without the incomplete line the record would look complete; without the
+		// runner line, closed would be read as the end of the runner before it.
+		return
 	}
 	if err := r.write(processLine{Type: closedLine}, maxProcessRecordBytes); err != nil {
 		r.warn(r.noticeOnce("could not be closed" + causeText(err)))

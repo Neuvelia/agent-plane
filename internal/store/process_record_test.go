@@ -103,7 +103,13 @@ func TestCloseRemovesTheRecordOnlyWhenEveryGroupWasSeenEmpty(t *testing.T) {
 		}, true},
 		"a failed start":    {func(r *recordedRun) { r.Processes().Recorder(ProcessShell, "a").Starting().Ended() }, true},
 		"one group is left": {func(r *recordedRun) { r.start(ProcessShell, "a", 4001).Ended(); r.start(ProcessShell, "b", 4002) }, false},
-		"no identity":       {func(r *recordedRun) { r.Processes().Recorder(ProcessShell, "a").Starting() }, false},
+		"one group ended twice": {func(r *recordedRun) {
+			entry := r.start(ProcessShell, "a", 4001)
+			r.start(ProcessShell, "b", 4002)
+			entry.Ended()
+			entry.Ended()
+		}, false},
+		"no identity": {func(r *recordedRun) { r.Processes().Recorder(ProcessShell, "a").Starting() }, false},
 		"empty when asked again": {func(r *recordedRun) {
 			recorder := r.Processes().Recorder(ProcessShell, "a")
 			entry, asked := recorder.Starting(), 0
@@ -397,4 +403,73 @@ func TestRecordOfARealProcessThatExitedIsRemoved(t *testing.T) {
 	settle()
 	closeWriter(t, r.Writer)
 	r.requireNoFile()
+}
+
+func TestShortWriteWithoutAnErrorStopsRecording(t *testing.T) {
+	r := startRecordedRun(t, Store{Dir: t.TempDir()})
+	r.file.fail = func(data []byte) (int, error) {
+		r.file.fail = nil
+		return len(data) - 5, nil
+	}
+	r.start(ProcessShell, "a", 4001)
+	if got := r.segment(); got.Complete || !strings.HasSuffix(r.raw(), "\n"+`{"type":"incomplete","reason":"write_failed"}`+"\n") {
+		t.Fatalf("record %q", r.raw())
+	}
+	r.requireOneWarning("(write_failed)")
+	closeWriter(t, r.Writer)
+}
+
+func TestEntryLinesMayFillTheRecordUpToTheCap(t *testing.T) {
+	const line = `{"type":"starting","entry":1,"kind":"shell","node_id":"a"}` + "\n"
+	for name, over := range map[string]int64{"exactly the cap": 0, "one byte more": 1} {
+		t.Run(name, func(t *testing.T) {
+			r := startRecordedRun(t, Store{Dir: t.TempDir()})
+			r.processes.size = maxProcessEntryBytes - int64(len(line)) + over
+			r.Processes().Recorder(ProcessShell, "a").Starting()
+			if written := strings.HasSuffix(r.raw(), line); written != (over == 0) {
+				t.Fatalf("record %q", r.raw())
+			}
+			closeWriter(t, r.Writer)
+		})
+	}
+}
+
+func TestProcessStartedBeforeTheRunDirectoryMakesTheRecordIncomplete(t *testing.T) {
+	r := newRecordedRun(t, Store{Dir: t.TempDir()})
+	r.start(ProcessShell, "early", 4001)
+	r.append(started(runA, time.Now().UTC()))
+	if got := r.segment(); got.Runner == nil || got.Complete || len(got.Entries) != 0 {
+		t.Fatalf("record %q", r.raw())
+	}
+	r.requireOneWarning("write_failed")
+	closeWriter(t, r.Writer)
+	if got := r.segment(); !got.Closed || strings.Count(r.raw(), "incomplete") != 1 {
+		t.Fatalf("record %q", r.raw())
+	}
+}
+
+func TestRecordAcceptsNoWarningsWriter(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	w := s.NewRecordingWriter(nil, nil)
+	w.Processes().Recorder(ProcessShell, "early").Starting() // prints the one line
+	if err := w.Append(started(runA, time.Now().UTC())); err != nil {
+		t.Fatal(err)
+	}
+	closeWriter(t, w)
+}
+
+func TestCreateProcessRecordNeverOpensWhatIsThere(t *testing.T) {
+	dir := t.TempDir()
+	existing, link, target := filepath.Join(dir, "existing"), filepath.Join(dir, "link"), filepath.Join(dir, "target")
+	if err := errors.Join(os.WriteFile(existing, []byte("keep"), 0o600), os.Symlink(target, link)); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{existing, link} {
+		if file, err := createProcessRecord(path); !errors.Is(err, os.ErrExist) || file != nil {
+			t.Errorf("%s: %v %v", filepath.Base(path), file, err)
+		}
+	}
+	if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a file was created through the symlink: %v", err)
+	}
 }

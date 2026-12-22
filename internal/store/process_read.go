@@ -62,7 +62,7 @@ func (s Store) ReadProcesses(runID string) ([]ProcessSegment, error) {
 	if !ValidRunID(runID) {
 		return nil, fmt.Errorf("invalid run ID %q", runID)
 	}
-	data, err := readProcessFile(filepath.Join(s.Dir, runID))
+	data, err := s.readProcessFile(filepath.Join(s.Dir, runID))
 	if err != nil {
 		return nil, fmt.Errorf("read process record of run %s: %w", runID, withoutPath(err))
 	}
@@ -77,11 +77,14 @@ func (s Store) ReadProcesses(runID string) ([]ProcessSegment, error) {
 }
 
 // readProcessFile refuses anything but a regular file, before and after the open.
-func readProcessFile(dir string) ([]byte, error) {
+func (s Store) readProcessFile(dir string) ([]byte, error) {
 	path := filepath.Join(dir, processesFile)
 	named, err := lstatProcessFile(dir, path)
 	if err != nil {
 		return nil, err
+	}
+	if s.afterLstat != nil {
+		s.afterLstat()
 	}
 	f, err := os.OpenFile(path, os.O_RDONLY|openPlainFile, 0)
 	if err != nil {
@@ -142,6 +145,10 @@ type processParser struct {
 type entryPlace struct{ segment, index int }
 
 func (p *processParser) add(text []byte, terminated bool) {
+	if len(text) == 0 {
+		p.drop() // not decoded: a hostile file can hold millions of them
+		return
+	}
 	var line processLine
 	if err := json.Unmarshal(text, &line); err == nil && terminated && line.valid() && p.apply(line) {
 		return
@@ -150,6 +157,11 @@ func (p *processParser) add(text []byte, terminated bool) {
 		p.begin(nil)
 		return
 	}
+	p.drop()
+}
+
+// drop notes a line that cannot be used.
+func (p *processParser) drop() {
 	p.damaged = true
 	p.current().Complete = false
 }

@@ -7,14 +7,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"syscall"
 )
-
-// recordsProcesses is false on Windows: the Job Object already ends the children
-// with the runner, so no file is written there (ADR-0083 decision 8).
-const recordsProcesses = runtime.GOOS != "windows"
 
 var errProcessRecordFull = errors.New("size limit reached")
 
@@ -37,6 +32,7 @@ type ProcessRecord struct {
 	runID string
 	size  int64
 	torn  bool // the file ends in a part of a line
+	begun bool // the runner line is in the file
 	// stopped is why recording ended early. unmarked means that its incomplete
 	// line is not in the file yet.
 	stopped  incompleteReason
@@ -83,10 +79,16 @@ func createProcessRecord(path string) (processRecordFile, error) {
 
 // NewRecordingWriter is NewWriter with an owned-process record (Processes). Use
 // it only if every process of the run is passed to that record: a record without
-// entries says that the run started nothing. warnings receives at most one line
-// per run, from any goroutine.
+// entries says that the run started nothing. The record covers processes started
+// after the first Append returned, which creates the run directory, and before
+// Close; one started earlier makes it incomplete, one started later is ignored.
+//
+// warnings receives at most one line per run, from any goroutine; nil discards it.
 func (s Store) NewRecordingWriter(graph []byte, warnings io.Writer) *Writer {
 	w := s.NewWriter(graph)
+	if warnings == nil {
+		warnings = io.Discard
+	}
 	if recordsProcesses {
 		w.processes = &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
 	}
@@ -109,11 +111,13 @@ func (r *ProcessRecord) create(dir, final string) {
 	if err == nil {
 		r.file = file
 		err = r.write(r.ops.runner(), maxProcessRecordBytes)
+		r.begun = err == nil
 	}
 	notice := ""
 	if err != nil {
 		notice = r.stop(writeFailed, err)
 	}
+	r.mark() // recording may have ended before there was a file
 	r.mu.Unlock()
 	r.warn(notice)
 }

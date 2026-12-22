@@ -124,6 +124,55 @@ func TestCloseAfterALogFailureWaitsForAMomentaryHolder(t *testing.T) {
 	r.requireNoFile()
 }
 
+func TestCloseAfterALogFailureChecksTheFileAgainUnderTheLock(t *testing.T) {
+	r := startRecordedRun(t, failingLogStore(t))
+	r.failLog()
+	other, err := acquireRunLock(filepath.Join(r.store.Dir, runA, lockFile), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.processes.ops.relock = lockRetry{attempts: 3, pause: func() { // the holder replaces the file
+		if err := errors.Join(os.Rename(r.path(), r.path()+".old"), os.WriteFile(r.path(), []byte("other"), 0o600), other.release()); err != nil {
+			t.Error(err)
+		}
+	}}
+	_ = r.Close()
+	if r.raw() != "other" {
+		t.Fatalf("record %q", r.raw())
+	}
+}
+
+func TestReacquireNeverCreatesALockFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), lockFile)
+	if _, err := reacquireRunLock(path, lockRetry{attempts: 1}); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a lock file was created: %v", err)
+	}
+}
+
+// In a reopened run, closed would then end the segment of the runner before.
+func TestRecordWithoutItsRunnerLineIsNeverClosed(t *testing.T) {
+	r := newRecordedRun(t, Store{Dir: t.TempDir()})
+	create := r.processes.ops.create
+	r.processes.ops.create = func(path string) (processRecordFile, error) {
+		file, err := create(path)
+		r.file.fail = func([]byte) (int, error) {
+			r.file.fail = nil
+			return 9, syscall.ENOSPC
+		}
+		return file, err
+	}
+	r.append(started(runA, time.Now().UTC()))
+	r.start(ProcessShell, "a", 4001)
+	closeWriter(t, r.Writer)
+	if got := r.segment(); got.Runner != nil || got.Closed || got.Complete {
+		t.Fatalf("record %q", r.raw())
+	}
+	r.requireOneWarning("write_failed")
+}
+
 func TestCloseAfterALogFailureLeavesALaterSegmentAlone(t *testing.T) {
 	r := startRecordedRun(t, failingLogStore(t))
 	r.failLog()

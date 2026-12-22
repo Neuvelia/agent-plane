@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"agentplane/internal/proctree"
 )
@@ -52,25 +53,27 @@ func TestReadProcessesKeepsWhatCanBeTrusted(t *testing.T) {
 		content string
 		want    []ProcessSegment
 	}{
-		"torn last line":              {lineRunner + lineStarting + lineStarted[:20], []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}}},
-		"last line without newline":   {lineRunner + lineStarting + strings.TrimSuffix(lineStarted, "\n"), []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}}},
-		"malformed line":              {lineRunner + lineStarting + "garbage\n" + lineStarted, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{identified}}}},
-		"unknown line type":           {lineRunner + `{"type":"paused"}` + "\n", []ProcessSegment{{Runner: runner}}},
-		"unknown kind":                {lineRunner + `{"type":"starting","entry":1,"kind":"x"}` + "\n", []ProcessSegment{{Runner: runner}}},
-		"incomplete line":             {lineRunner + `{"type":"incomplete","reason":"size_cap"}` + "\n", []ProcessSegment{{Runner: runner}}},
-		"unknown version":             {`{"type":"runner","version":2,"pid":50}` + "\n" + lineStarting, []ProcessSegment{{Runner: &ProcessRunner{Version: 2, PID: 50}, Entries: []ProcessEntry{starting}}}},
-		"missing runner line":         {lineStarting + lineStarted, []ProcessSegment{{Entries: []ProcessEntry{identified}}}},
-		"empty file":                  {"", []ProcessSegment{{}}},
-		"closed":                      {lineRunner + lineStarting + lineStarted + lineClosed, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{identified}, Complete: true, Closed: true}}},
-		"resolved in a later segment": {lineRunner + lineStarting + lineStarted + lineRunner + `{"type":"resolved","entry":1,"outcome":"forced"}` + "\n", []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{resolved}, Complete: true}, {Runner: runner, Complete: true}}},
-		"ended from another segment":  {lineRunner + lineStarting + lineRunner + lineEnded, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}, Complete: true}, {Runner: runner}}},
-		"malformed runner line":       {lineRunner + `{"type":"runner","version":"x"}` + "\n" + lineStarting, []ProcessSegment{{Runner: runner, Complete: true}, {Entries: []ProcessEntry{starting}}}},
-		"lost runner line":            {lineRunner + lineStarting + lineClosed + `{"type":"run` + "\n" + lineSecond, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}, Closed: true}, {Entries: []ProcessEntry{second}}}},
-		"entry after a lost line":     {lineRunner + lineStarting + "{\n" + lineSecond, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}, {Entries: []ProcessEntry{second}}}},
-		"entry after closed":          {lineRunner + lineClosed + lineSecond, []ProcessSegment{{Runner: runner, Complete: true, Closed: true}, {Entries: []ProcessEntry{second}}}},
-		"second identity":             {lineRunner + lineStarting + lineStarted + strings.Replace(lineStarted, "4001", "4002", 1), []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{identified}}}},
-		"started after ended":         {lineRunner + lineStarting + lineStarted + lineEnded + lineStarted, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{ended}}}},
-		"repeated entry number":       {lineRunner + lineStarting + lineStarting, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}}},
+		"torn last line":               {lineRunner + lineStarting + lineStarted[:20], []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}}},
+		"last line without newline":    {lineRunner + lineStarting + strings.TrimSuffix(lineStarted, "\n"), []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}}},
+		"malformed line":               {lineRunner + lineStarting + "garbage\n" + lineStarted, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{identified}}}},
+		"unknown line type":            {lineRunner + `{"type":"paused"}` + "\n", []ProcessSegment{{Runner: runner}}},
+		"unknown kind":                 {lineRunner + `{"type":"starting","entry":1,"kind":"x"}` + "\n", []ProcessSegment{{Runner: runner}}},
+		"incomplete line":              {lineRunner + `{"type":"incomplete","reason":"size_cap"}` + "\n", []ProcessSegment{{Runner: runner}}},
+		"unknown version":              {`{"type":"runner","version":2,"pid":50}` + "\n" + lineStarting, []ProcessSegment{{Runner: &ProcessRunner{Version: 2, PID: 50}, Entries: []ProcessEntry{starting}}}},
+		"missing runner line":          {lineStarting + lineStarted, []ProcessSegment{{Entries: []ProcessEntry{identified}}}},
+		"empty file":                   {"", []ProcessSegment{{}}},
+		"closed":                       {lineRunner + lineStarting + lineStarted + lineClosed, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{identified}, Complete: true, Closed: true}}},
+		"resolved in a later segment":  {lineRunner + lineStarting + lineStarted + lineRunner + `{"type":"resolved","entry":1,"outcome":"forced"}` + "\n", []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{resolved}, Complete: true}, {Runner: runner, Complete: true}}},
+		"ended from another segment":   {lineRunner + lineStarting + lineRunner + lineEnded, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}, Complete: true}, {Runner: runner}}},
+		"malformed runner line":        {lineRunner + `{"type":"runner","version":"x"}` + "\n" + lineStarting, []ProcessSegment{{Runner: runner, Complete: true}, {Entries: []ProcessEntry{starting}}}},
+		"lost runner line":             {lineRunner + lineStarting + lineClosed + `{"type":"run` + "\n" + lineSecond, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}, Closed: true}, {Entries: []ProcessEntry{second}}}},
+		"entry after a lost line":      {lineRunner + lineStarting + "{\n" + lineSecond, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}, {Entries: []ProcessEntry{second}}}},
+		"entry after closed":           {lineRunner + lineClosed + lineSecond, []ProcessSegment{{Runner: runner, Complete: true, Closed: true}, {Entries: []ProcessEntry{second}}}},
+		"second identity":              {lineRunner + lineStarting + lineStarted + strings.Replace(lineStarted, "4001", "4002", 1), []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{identified}}}},
+		"started after ended":          {lineRunner + lineStarting + lineStarted + lineEnded + lineStarted, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{ended}}}},
+		"started without a start time": {lineRunner + lineStarting + `{"type":"started","entry":1,"pid":4001}` + "\n" + lineEnded, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{{Number: 1, Kind: ProcessShell, NodeID: "a", Ended: true}}}}},
+		"empty lines":                  {lineRunner + "\n\n" + lineStarting, []ProcessSegment{{Runner: runner}, {Entries: []ProcessEntry{starting}}}},
+		"repeated entry number":        {lineRunner + lineStarting + lineStarting, []ProcessSegment{{Runner: runner, Entries: []ProcessEntry{starting}}}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -157,5 +160,56 @@ func TestReadProcessesOfARunWithoutARecord(t *testing.T) {
 	}
 	if _, err := s.ReadProcesses("../" + runA); err == nil || errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a path was accepted as a run ID: %v", err)
+	}
+}
+
+func TestEmptyLinesAreDroppedWithoutDecoding(t *testing.T) {
+	p := processParser{entries: map[uint64]entryPlace{}}
+	p.current()
+	if allocations := testing.AllocsPerRun(100, func() { p.add(nil, true) }); allocations != 0 {
+		t.Fatalf("%v allocations for an empty line", allocations)
+	}
+}
+
+func TestReadProcessesAcceptsAFileOfExactlyTheLimit(t *testing.T) {
+	s, path := recordStore(t, lineRunner)
+	if err := os.Truncate(path, maxProcessRecordBytes); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.ReadProcesses(runA); err != nil || len(got) != 1 || got[0].Runner == nil {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+// The swap happens between the check of the path and the open.
+func TestReadProcessesRefusesAFileSwappedAfterTheCheck(t *testing.T) {
+	cases := map[string]func(path, moved string) error{
+		"another file":               func(path, _ string) error { return os.WriteFile(path, []byte(lineRunner), 0o600) },
+		"symlink to the same file":   func(path, moved string) error { return os.Symlink(moved, path) },
+		"fifo that nobody writes to": func(path, _ string) error { return syscall.Mkfifo(path, 0o600) },
+	}
+	for name, swap := range cases {
+		t.Run(name, func(t *testing.T) {
+			s, path := recordStore(t, lineRunner)
+			moved := path + ".moved"
+			s.afterLstat = func() {
+				if err := errors.Join(os.Rename(path, moved), swap(path, moved)); err != nil {
+					t.Error(err)
+				}
+			}
+			result := make(chan error, 1)
+			go func() {
+				_, err := s.ReadProcesses(runA)
+				result <- err
+			}()
+			select {
+			case err := <-result:
+				if err == nil || strings.Contains(err.Error(), s.Dir) {
+					t.Fatalf("err %v", err)
+				}
+			case <-time.After(30 * time.Second): // hang guard
+				t.Fatal("the reader waits for a writer of the FIFO")
+			}
+		})
 	}
 }
