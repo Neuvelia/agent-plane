@@ -363,7 +363,7 @@ invented scope/duration. See [ADR-0013](docs/adr/0013-check-result-contract.md).
 ## Scoped unit retry (F1.7)
 
 Opt in with top-level `units: [a, b, c, d]`, an unordered set of loop Agent
-node IDs (at most 256 UTF-8 bytes per enrolled ID). Each sibling node is one
+or loop Shell node IDs (at most 256 UTF-8 bytes per enrolled ID). Each sibling node is one
 static retryable unit. Existing bindings select accepted green values; red
 candidates stay private and only their unit receives another bounded attempt.
 The coordinator accepts each unit once and preserves accepted port provenance.
@@ -372,10 +372,12 @@ the exact sanitized check/attempt/source. Absent units preserves F1.6 behavior.
 
 All Agent producer/check cycles sharing a checkout serialize in unit-mode.
 Distinct proven physical Git worktrees can run concurrently; advisory disjoint
-paths do not grant concurrency in a shared checkout. Bounded declared conflict
+paths do not grant concurrency in a shared checkout. Shell units are not
+serialized in a shared checkout, so they should use `isolation: worktree` when
+they write files. Bounded declared conflict
 facts describe potential overlap/unknown scope or identity. Scope is advisory:
 accepted runtime values remain immutable even if another unit changes their
-files. Git-observed scope enforcement is F1.8 (below); filesystem isolation is the opt-in F3.1 worktree mode.
+files. Git-observed scope enforcement is F1.8 (below); filesystem isolation is the opt-in F3.1 worktree mode (`isolation: worktree` on a unit).
 
 See [the example graph](docs/examples/scoped-retry.yaml),
 [ADR-0015](docs/adr/0015-return-envelope-and-unit-acceptance.md) and the

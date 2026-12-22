@@ -275,6 +275,7 @@ func TestCLIIsolationFlagValidation(t *testing.T) {
 	}
 }
 
+// roadmap: F3.1c-AC1
 func TestCLIGraphWithoutIsolationIsUnchangedByIsolationFlags(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")

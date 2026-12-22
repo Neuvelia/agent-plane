@@ -42,16 +42,19 @@ func TestGitControlPathsWithoutReferencesIsOnlyTheGitDir(t *testing.T) {
 func TestReferencePathPlacesValuesTheWayGitReadsThem(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads USERPROFILE on Windows
+	root := t.TempDir()
+	abs := filepath.Join(root, "abs")
 	cases := []struct{ key, value, want string }{
-		{"core.hookspath", ".husky/_", "/repo/.husky/_"},
+		{"core.hookspath", ".husky/_", filepath.Join(root, ".husky", "_")},
 		{"core.excludesfile", "~/ignore", filepath.Join(home, "ignore")},
-		{"include.path", "extra.inc", "/repo/.git/extra.inc"},
-		{"includeif.gitdir:/x/.path", "../up.inc", "/repo/up.inc"},
-		{"core.attributesfile", "/abs/../attrs", "/attrs"},
+		{"include.path", "extra.inc", filepath.Join(root, ".git", "extra.inc")},
+		{"includeif.gitdir:/x/.path", "../up.inc", filepath.Join(root, "up.inc")},
+		{"core.attributesfile", abs + "/../attrs", filepath.Join(root, "attrs")},
 		{"core.excludesfile", "~other/ignore", ""},
 	}
 	for _, c := range cases {
-		if got := referencePath("/repo", "/repo/.git/config", c.key, c.value); got != c.want {
+		if got := referencePath(root, filepath.Join(root, ".git", "config"), c.key, c.value); got != c.want {
 			t.Errorf("%s=%s: got %q, want %q", c.key, c.value, got, c.want)
 		}
 	}

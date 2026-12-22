@@ -79,6 +79,16 @@
      "kind": "string"
     },
     {
+     "default": "none",
+     "enum": [
+      "none",
+      "worktree"
+     ],
+     "id": "shell.config.isolation",
+     "key": "isolation",
+     "kind": "enum"
+    },
+    {
      "id": "shell.config.env_allowlist",
      "item": {
       "format": "env_name",
