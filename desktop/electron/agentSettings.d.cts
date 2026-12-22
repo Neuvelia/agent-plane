@@ -1,5 +1,14 @@
 import type { AgentConfig, AgentEntry, CatalogueRow } from './agents.cjs'
 
+/** Why the login shell could not be read (ADR-0080 decision 3). */
+export type LoginShellReason = 'no_shell' | 'unsupported_shell' | 'timed_out' | 'exit_failed' | 'unreadable'
+
+export interface AgentEnvView {
+  name: string
+  set: boolean
+  reason?: LoginShellReason
+}
+
 export type AgentBinarySource = 'chosen' | 'env_fallback' | 'none'
 
 /** One Settings, Agents row as the renderer sees it: no path, no environment value. */
@@ -12,7 +21,8 @@ export interface AgentRowView {
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]
-  env: { name: string; set: boolean }[]
+  /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080). */
+  env: AgentEnvView[]
   /** serve refused this row's configuration at the last start (exit 2); it runs without it. */
   invalid: boolean
 }
@@ -32,6 +42,7 @@ export type AgentChange = { ok: true } | { ok: false; reason: 'unknown_adapter' 
 export interface AgentSettingsDeps {
   env: Record<string, string | undefined>
   pickBinary(): Promise<{ canceled: boolean; filePaths: string[] }>
+  loginShell?: { lookup(name: string): { set: boolean; reason: LoginShellReason | null } }
   fs?: typeof import('node:fs')
 }
 

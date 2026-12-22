@@ -169,6 +169,9 @@ const agentsStory = (settings: AgentSettings, shows: string, change?: AgentChang
 export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-config-opencode"]')
 export const AgentsPendingRestart: S = agentsStory({ ...configured, pending: true }, '[data-testid="agents-pending"]')
 export const AgentsTableFailed: S = agentsStory({ catalogue: 'failed', ignored: false, pending: false, adapters: [] }, '[data-testid="agents-table-failed"]')
+// F2.14a (ADR-0080): the login shell timed out, so the configured Claude Code row's key reads not set with the reason.
+const shellTimedOut: AgentSettings = { ...configured, adapters: configured.adapters.map((r) => (r.id === 'claude' ? { ...r, env: [{ name: 'ANTHROPIC_API_KEY', set: false, reason: 'timed_out' as const }] } : r)) }
+export const AgentsLoginShellTimedOut: S = agentsStory(shellTimedOut, '[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]')
 export const AgentsFileIgnored: S = agentsStory({ ...configured, ignored: true }, '[data-testid="agents-table-ignored"]')
 export const AgentsChosenAndRestarted: S = story({ agents: { settings: configured, change: { ok: true, applied: 'restarted', settings: configured } } }, async (ctx: Ctx) => {
   await open('agents', '[data-testid="agent-choose-cursor-agent"]')!(ctx)

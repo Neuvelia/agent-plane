@@ -233,6 +233,35 @@ describe('Settings, Agents rows', () => {
     vi.unstubAllEnvs()
   })
 
+  it('[F2.14a-AC7] a name the login shell could not give shows why, with the shell remedy first and launchctl as an override', async () => {
+    bridge.agentSettings.mockResolvedValue(view(table({ claude: { env: [{ name: 'ANTHROPIC_API_KEY', set: false, reason: 'timed_out' }, { name: 'HOME', set: true }] } })))
+    await openAgents()
+    expect(q('agent-env-reason-claude-ANTHROPIC_API_KEY')?.textContent).toBe('The login shell did not finish within 5 seconds and was stopped. Check your shell startup files.')
+    expect(q('agent-env-reason-claude-HOME')).toBeNull()
+    const help = q('agent-env-help-claude')!.textContent!
+    expect(help).toContain('login shell')
+    expect(help).toContain('~/.zshrc')
+    expect(help.indexOf('~/.zshrc')).toBeLessThan(help.indexOf('launchctl setenv NAME'))
+    act(() => root.unmount())
+    root = createRoot(host)
+    await openAgents('pl')
+    expect(q('agent-env-reason-claude-ANTHROPIC_API_KEY')?.textContent).toBe('Powłoka logowania nie skończyła w ciągu 5 sekund i została zatrzymana. Sprawdź pliki startowe powłoki.')
+    expect(q('agent-env-help-claude')!.textContent).toContain('launchctl setenv NAME')
+  })
+
+  it('[F2.14a-AC7] every login shell reason has its own text in EN and PL', async () => {
+    const reasons = ['no_shell', 'unsupported_shell', 'timed_out', 'exit_failed', 'unreadable'] as const
+    bridge.agentSettings.mockResolvedValue(view(table({ claude: { env: reasons.map((reason) => ({ name: `K_${reason}`, set: false, reason })) } })))
+    for (const locale of ['en', 'pl'] as const) {
+      act(() => root.unmount())
+      root = createRoot(host)
+      await openAgents(locale)
+      const texts = reasons.map((r) => q(`agent-env-reason-claude-K_${r}`)?.textContent ?? '')
+      expect(texts.every((t) => t.length > 0 && !t.includes('settings.agents'))).toBe(true)
+      expect(new Set(texts).size).toBe(reasons.length)
+    }
+  })
+
   it('says the adapter table could not be read and offers a restart (spec Failure behavior) [F2.14-AC1]', async () => {
     bridge.agentSettings.mockResolvedValue(view([], { catalogue: 'failed' }))
     await openAgents()

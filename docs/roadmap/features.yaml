@@ -3911,7 +3911,7 @@ features:
         issue: 334
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
-      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062)."
+      - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062; ADR-0080 adds the login shell for configured adapters, F2.14a)."
       - "Windows execution (F3.4a)."
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
@@ -3920,6 +3920,82 @@ features:
     divergences: []
     tasks: [283, 188, 333, 334, 370]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
+  - id: F2.14a
+    name: "Agent keys from the login shell (desktop)"
+    kind: derived
+    parent: F2.14
+    phase: 2
+    priority: P1
+    status: in_progress
+    owner_package: ui
+    spec: docs/features/F2.14a-agent-keys-from-login-shell.md
+    depends_on: ["F2.14"]
+    acceptance:
+      - id: F2.14a-AC1
+        text: "With Claude Code configured and ANTHROPIC_API_KEY exported only in the login shell ($SHELL), the sidecar's environment holds the shell's value, serve gets --redact-env ANTHROPIC_API_KEY once, and the agent settings view reads {name: ANTHROPIC_API_KEY, set: true}."
+        status: met
+        evidence:
+          - "desktop/test/login-shell.test.ts::F2.14a-AC1"
+        issue: 385
+      - id: F2.14a-AC2
+        text: "A name set in main's environment keeps main's value and is not asked of the shell; with every needed name set in main's environment no shell process starts; a name is asked of the shell at most once per app run, also across sidecar restarts."
+        status: met
+        evidence:
+          - "desktop/test/login-shell.test.ts::F2.14a-AC2"
+        issue: 385
+      - id: F2.14a-AC3
+        text: "The shell's argv names only the missing agent environment names of configured adapters; a variable the shell exports under another name (unrelated, or the key of an unconfigured adapter) is in neither main's kept values nor the sidecar's environment; an adapter dropped by the exit-2 fallback gets no shell value and no --redact-env."
+        status: met
+        evidence:
+          - "desktop/test/login-shell.test.ts::F2.14a-AC3"
+        issue: 385
+      - id: F2.14a-AC4
+        text: "Startup-file output before and after the two random marker tokens (including NUL bytes) is ignored and the value between them is read exactly; a missing end token, an unasked name or a value without its terminating newline makes the read unreadable."
+        status: met
+        evidence:
+          - "desktop/test/login-shell.test.ts::F2.14a-AC4"
+        issue: 385
+      - id: F2.14a-AC5
+        text: "No SHELL or a relative one gives no_shell and an unsupported shell (fish) gives unsupported_shell without starting a process; a non-zero exit or a missing shell binary gives exit_failed; output without markers gives unreadable; a shell that does not finish within the timeout is killed with its whole process group and gives timed_out; in each case the sidecar plan is the one without the key, and on another platform (win32) nothing is read and no reason is given."
+        status: met
+        evidence:
+          - "desktop/test/login-shell.test.ts::F2.14a-AC5"
+        issue: 385
+      - id: F2.14a-AC6
+        text: "A marker value exported in the login shell appears in no agent settings view (the bridge payload), no lookup result, no sidecar argument, no shell argument and no file main writes in user data (agents.json among them); the view carries only {name, set} and, after a failed read, reason."
+        status: met
+        evidence:
+          - "desktop/test/login-shell.test.ts::F2.14a-AC6"
+        issue: 385
+      - id: F2.14a-AC7
+        text: "Settings, Agents and the New run summary show each of the five reason codes under its name with a distinct text in EN and PL, and the remedies name the shell's startup file before launchctl setenv; the Settings story AgentsLoginShellTimedOut passes the story smoke."
+        status: met
+        evidence:
+          - "desktop/test/settings-agents.test.tsx::F2.14a-AC7"
+          - "desktop/test/new-run-summary.test.tsx::F2.14a-AC7"
+          - "desktop/src/settings/settings.stories.tsx"
+          - "desktop/scripts/stories-smoke.cjs"
+        issue: 385
+      - id: F2.14a-AC8
+        text: "The real-Electron e2e, with Claude Code configured, ANTHROPIC_API_KEY absent from the app's environment and a fake $SHELL that prints noise and exports a marker, shows the name set in Settings, starts the sidecar with --redact-env ANTHROPIC_API_KEY (and, on Linux, the marker in its environment) and finds the marker in no user-data file and no renderer text; with a fake $SHELL that never finishes it shows not set with the timed-out reason and the shell process is gone."
+        status: met
+        evidence:
+          - "desktop/e2e/demo.cjs::F2.14a-AC8"
+        issue: 385
+      - id: F2.14a-AC9
+        text: "Manual macOS check by the owner, with the app started from the Dock or Finder: the key only in ~/.zshrc reads set and a Claude Code run succeeds; with launchctl setenv to another value as well, the launchctl value is the one the agent receives; with a ~/.zshrc that hangs or exits non-zero, the name reads not set with the reason and the app still starts."
+        status: open
+        evidence: []
+        issue: 385
+    out_of_scope:
+      - "Keychain or libsecret provider, or any key stored by the app (F3.9)."
+      - "Reading the shell for Shell nodes or names no configured adapter needs; re-reading a name within an app run."
+      - "Non-POSIX shells (fish, nu, tcsh) and Windows (F3.4a)."
+      - "Any engine, API, event, store or graph change."
+    decisions: ["ADR-0080", "ADR-0062"]
+    divergences: []
+    tasks: [385]
+    note: "#385: owner decisions 1 = A (read the login shell's environment, only the needed names, ADR-0062 Alternative A adopted), 2 = A (the app's own environment wins) and 3 = A (failure: start as today, not set with a reason) ticked 2026-12-22. Implementation details (5 s timeout, names asked, marker-delimited printenv script, -l -i, macOS and Linux, POSIX shells) proposed in ADR-0080. In progress until the owner's manual macOS check (AC9)."
   - id: F2.15
     name: "Desktop runner self-check"
     kind: future
