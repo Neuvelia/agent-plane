@@ -65,7 +65,7 @@ func TestRelativeCommandIsResolvedAgainstCwdOnce(t *testing.T) {
 	dir, tool := writeTool(t, "local")
 	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "./tool", "cwd": dir}}
 	got, err := runTool(t, node, LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{tool}}})
-	if err != nil || got != "local|"+tool {
+	if err != nil || got != "local|"+dir+"/./tool" {
 		t.Fatalf("relative command = %q / %v", got, err)
 	}
 }
@@ -89,5 +89,35 @@ func TestAllowlistComparesPathsAfterSymlinks(t *testing.T) {
 	got, err := runTool(t, node, LaunchPolicy{Commands: graph.CommandSet{Declared: true, Names: []string{tool}}})
 	if err != nil || got != "target|"+link {
 		t.Fatalf("symlinked command = %q / %v, want it started from the link path", got, err)
+	}
+}
+
+// The kernel resolves ".." in a relative command or cwd after following a
+// symbolic link in cwd; a lexical join would pick a different binary than exec.Cmd did
+// before T5.
+func TestRelativeCommandWithDotDotFollowsSymlinkedCwd(t *testing.T) {
+	root := t.TempDir()
+	realBin := filepath.Join(root, "real", "bin")
+	lexicalBin := filepath.Join(root, "bin")
+	for _, dir := range []string{realBin, lexicalBin, filepath.Join(root, "real", "work")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for dir, label := range map[string]string{realBin: "physical", lexicalBin: "lexical"} {
+		script := "#!/bin/sh\nprintf '" + label + "'\n"
+		if err := os.WriteFile(filepath.Join(dir, "tool"), []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(filepath.Join(root, "real", "work"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for command, cwd := range map[string]string{"../bin/tool": link, "./bin/tool": link + "/.."} {
+		node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": command, "cwd": cwd}}
+		if got, err := runTool(t, node, LaunchPolicy{}); err != nil || got != "physical" {
+			t.Fatalf("%s in %s = %q / %v, want the binary the kernel resolves from cwd", command, cwd, got, err)
+		}
 	}
 }

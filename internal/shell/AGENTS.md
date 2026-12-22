@@ -25,7 +25,8 @@ runtime owns scheduling, accepted node values, loops and event emission.
   that directory at execution time, not from the graph file. The command is
   resolved once to an absolute path (`launch.go`): a bare name through the
   runner's PATH, never a PATH from the node's `env` (owner decision 2026-12-22
-  on #407), a name with a separator against `cwd`. That path is checked and
+  on #407), a name with a separator against `cwd` without lexical cleaning, so `..`
+  after a symbolic link resolves as the kernel did before. That path is checked and
   started; argv[0] stays the configured command. Reject unknown config fields and malformed
   values before starting a process. `ValidateNodeConfig` checks static config
   without execution.

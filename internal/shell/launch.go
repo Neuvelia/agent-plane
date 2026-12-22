@@ -165,18 +165,14 @@ var errCommandNotAbsolute = errors.New("command did not resolve to an absolute p
 // exec.Cmd.Start did before T5: a bare name through the runner's PATH, a name
 // with a separator against cwd (itself relative to the runner directory).
 func resolveCommand(command, cwd string) (string, error) {
-	if filepath.Base(command) == command {
+	if filepath.Base(command) == command || filepath.IsAbs(command) {
 		return lookPathAbsolute(command)
 	}
-	path := command
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(cwd, path)
-	}
-	absolute, err := filepath.Abs(path)
+	path, err := commandUnderCwd(cwd, command)
 	if err != nil {
 		return "", err
 	}
-	return lookPathAbsolute(absolute)
+	return lookPathAbsolute(path)
 }
 
 // lookPathAbsolute is exec.LookPath that also refuses a relative result, so a
