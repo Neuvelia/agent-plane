@@ -62,6 +62,7 @@ const resources = join('App.app', 'Contents', 'Resources')
 const bundled = join(resources, 'bin', 'agentplane')
 
 describe('packaged sidecar resolution', () => {
+  // roadmap: REL1-AC5 (the packaged app runs its bundled sidecar; the Dock start is docs/validation/REL1-macos-dmg.md)
   it('[REL1-AC2] runs only the engine in the app resources, even with AGENTPLANE_BIN set', () => {
     const probed: string[] = []
     const r = locateSidecar({
