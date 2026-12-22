@@ -21,6 +21,11 @@ const (
 	FailureScheduler         FailureKind = "scheduler"
 	FailureTimeout           FailureKind = "timeout"
 	FailureShutdown          FailureKind = "shutdown"
+	// FailurePolicyBlocked: the node's execution policy blocked it in enforce
+	// mode (F3.9 requirement 16, Open question 4): a policy_violation with
+	// outcome blocked and a red execution_policy Check Result precede it. The
+	// run fails like any other failed run.
+	FailurePolicyBlocked FailureKind = "policy_blocked"
 )
 
 // Failure preserves the error cause or structured diagnostics within the

@@ -13,6 +13,7 @@ import (
 // It returns only nodes eligible for another bounded attempt.
 func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *graph.Definition, results []completedNode, state *batchState) []string {
 	var retry []string
+	machine.recordPolicyBlocks(results)
 	machine.recordSecretScans(results)
 	for _, work := range results {
 		if work.baseline != nil {
@@ -143,6 +144,9 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				}
 				if work.shutdown {
 					nodeResult.Failure.Kind = run.FailureShutdown
+				}
+				if work.blocked != nil {
+					nodeResult.Failure.Kind = run.FailurePolicyBlocked
 				}
 				if len(work.diagnostics) > 0 {
 					nodeResult.Failure.Kind = run.FailureOutputContract

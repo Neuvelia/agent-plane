@@ -52,12 +52,17 @@ func classify(ctx context.Context, waitErr error, c cancellation) error {
 		return newError(StageShutdown, errors.Join(ctx.Err(), c.err), &c.outcome)
 	case c.err != nil:
 		return newError(StageShutdown, c.err, nil)
-	case c.requested && (waitErr != nil || c.outcome.Method != proctree.MethodAlreadyExited):
+	case c.requested && (waitErr != nil || !endedBefore(c.outcome)):
 		return newError(StageCancelled, errors.Join(ctx.Err(), context.Cause(ctx)), &c.outcome)
 	case errors.Is(waitErr, exec.ErrWaitDelay):
 		return nil // leader succeeded; inherited pipes were bounded
 	}
 	return waitErr
+}
+
+// endedBefore reports that the child ended on its own before the request.
+func endedBefore(outcome proctree.Outcome) bool {
+	return outcome.Method == proctree.MethodAlreadyExited || outcome.LeaderEnded
 }
 
 type cancellation struct {

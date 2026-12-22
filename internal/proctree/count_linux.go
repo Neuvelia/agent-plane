@@ -9,24 +9,15 @@ import (
 	"strconv"
 )
 
-// countGroup counts processes (zombies included, as kill(-pgid, 0) does) whose
-// process group id is pgid.
-func countGroup(pgid int) int { return countGroupMembers(pgid, true) }
-
-// countLiveGroup counts the members of the group that can still run: a member
-// counts while any of its threads is not a zombie (ADR-0059). An unreadable
-// /proc counts as one live member.
-func countLiveGroup(pgid int) int {
-	n := countGroupMembers(pgid, false)
-	if n == 0 && !procReadable() {
-		return 1
-	}
-	return n
+// countGroup counts the processes it can read (zombies included, as
+// kill(-pgid, 0) does) whose process group id is pgid.
+func countGroup(pgid int) int {
+	entries, _ := groupStats(procRoot, pgid)
+	return len(entries)
 }
 
 // onlyZombies proves that the group has no member that can run, by the rule of
-// GroupMembers. countLiveGroup is weaker: it scans once and skips what it cannot
-// read.
+// GroupMembers.
 func onlyZombies(pgid int) bool { return onlyZombiesIn(procRoot, pgid) }
 
 func onlyZombiesIn(root string, pgid int) bool {
@@ -34,21 +25,21 @@ func onlyZombiesIn(root string, pgid int) bool {
 	return err == nil && !anyLive(members)
 }
 
-func procReadable() bool {
-	_, err := os.ReadDir("/proc")
-	return err == nil
-}
+// noneListed reports that a complete listing shows no member that can run. That
+// is proof only if no member can fork any more: unlike onlyZombies it does not
+// ask whether processes were created meanwhile, so other programs that keep
+// forking cannot make it fail. Whatever cannot be read makes it false.
+func noneListed(pgid int) bool { return noneListedIn(procRoot, pgid) }
 
-// countGroupMembers skips processes it cannot read.
-func countGroupMembers(pgid int, zombies bool) int {
-	entries, _ := groupStats("/proc", pgid)
-	n := 0
-	for _, e := range entries {
-		if zombies || memberLive(e.dir, e.stat) {
-			n++
-		}
+func noneListedIn(root string, pgid int) bool {
+	if checkListable(root, pgid) != nil {
+		return false
 	}
-	return n
+	members, err := scanGroupTwice(root, pgid)
+	if err != nil || anyLive(members) {
+		return false
+	}
+	return len(members) > 0 || confirmNoGroup(pgid) == nil
 }
 
 // memberLive reports whether the process at dir can still run. Its own stat is
