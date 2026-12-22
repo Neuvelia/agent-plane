@@ -46,7 +46,7 @@ func placeNodes(ctx context.Context, d *graph.Definition, ids []string, plan iso
 			placement.gate, err = placeGate(ctx, d.Nodes[id].Loop.Gate, plan)
 		}
 		if err != nil {
-			return nil, isolationFailure(d, id, fmt.Sprintf("node %q: %v", id, err))
+			return nil, placementFailure(d, id, "", err)
 		}
 		placements[id] = placement
 	}

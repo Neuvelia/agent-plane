@@ -100,12 +100,33 @@ func isolationRequested(n graph.NodeDefinition) (bool, error) {
 	return false, fmt.Errorf(`isolation must be "none" or "worktree", got %q`, fmt.Sprint(raw))
 }
 
+const (
+	isolationSuggestion = "set isolation only on a loop Agent or loop Shell listed in units, in a clean Git repository, with a workspace manager configured"
+	directorySuggestion = "use a directory of the source repository that is in the base commit: commit a file in it, or point the key at a parent directory that is already committed and reach the new directory from the command by a relative path"
+)
+
 func isolationFailure(d *graph.Definition, id, message string) error {
+	return isolationDiagnostic(d, id, message, isolationSuggestion)
+}
+
+// placementFailure reports err, which stopped preflight from finding where an
+// isolated node works. A refused directory gets its own suggestion: the node is
+// eligible for isolation, only the directory it names is not usable.
+func placementFailure(d *graph.Definition, id, step string, err error) error {
+	suggestion := isolationSuggestion
+	var refusal interface{ DirectoryRefused() bool }
+	if errors.As(err, &refusal) && refusal.DirectoryRefused() {
+		suggestion = directorySuggestion
+	}
+	return isolationDiagnostic(d, id, fmt.Sprintf("node %q: %s%v", id, step, err), suggestion)
+}
+
+func isolationDiagnostic(d *graph.Definition, id, message, suggestion string) error {
 	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: []graph.Diagnostic{{
 		Severity: graph.SeverityError, Code: "E_ISOLATION_PREFLIGHT", GraphID: d.ID,
 		Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".config.isolation"},
 		Message:    message,
-		Suggestion: "set isolation only on a loop Agent or loop Shell listed in units, in a clean Git repository, with a workspace manager configured",
+		Suggestion: suggestion,
 	}}}}
 }
 
@@ -185,7 +206,7 @@ func resolveIsolationSource(ctx context.Context, d *graph.Definition, ids []stri
 	for _, id := range ids {
 		workspace, err := sourceWorkspace(ctx, d.Nodes[id], manager)
 		if err != nil {
-			return WorkspaceSource{}, isolationFailure(d, id, fmt.Sprintf("node %q: workspace isolation preflight failed: %v", id, err))
+			return WorkspaceSource{}, placementFailure(d, id, "workspace isolation preflight failed: ", err)
 		}
 		source, seen := resolved[workspace]
 		if !seen {
