@@ -104,7 +104,7 @@ func TestPermissionsReportListsEveryNode(t *testing.T) {
 
 func TestEveryReportedStateIsInTheClosedVocabulary(t *testing.T) {
 	for _, facts := range []Facts{{}, {Landlock: true, UserNamespaces: true, GitEvidence: true}} {
-		for _, mechanisms := range []Mechanisms{{}, {ShellWriteConfinement: true, ShellNetworkIsolation: true}} {
+		for _, mechanisms := range []Mechanisms{{}, {ShellLauncherChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true}} {
 			for _, n := range build(t, reportGraph, facts, mechanisms).Nodes {
 				for _, p := range n.Permissions {
 					switch p.State {
@@ -127,8 +127,10 @@ func TestShellDecisionTable(t *testing.T) {
 		permission string
 		want       string
 	}{
-		{"shell is prevented by the launcher everywhere", Facts{}, Mechanisms{}, events.PolicyPermissionShell, events.PolicyStatePrevented},
-		{"commands are prevented by the launcher everywhere", Facts{}, Mechanisms{}, events.PolicyPermissionCommands, events.PolicyStatePrevented},
+		{"shell is unenforceable without the launcher check", Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
+		{"commands are unenforceable without the launcher check", Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
+		{"shell is prevented by the launcher everywhere", Facts{}, Mechanisms{ShellLauncherChecks: true}, events.PolicyPermissionShell, events.PolicyStatePrevented},
+		{"commands are prevented by the launcher everywhere", Facts{}, Mechanisms{ShellLauncherChecks: true}, events.PolicyPermissionCommands, events.PolicyStatePrevented},
 		{"writes are detected where Git evidence works", Facts{GitEvidence: true, Landlock: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
 		{"writes are unobserved without Git evidence", Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
 		{"writes are prevented with Landlock and its helper", Facts{Landlock: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStatePrevented},
@@ -205,7 +207,7 @@ func TestFailingProbeIsUnenforceable(t *testing.T) {
 func TestAuditPermissionsAreNeverApplied(t *testing.T) {
 	audit := strings.Replace(reportGraph, "mode: enforce", "mode: audit", 1)
 	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
-	report := build(t, audit, everything, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true})
+	report := build(t, audit, everything, Mechanisms{ShellLauncherChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true})
 	if report.Mode != events.PolicyModeAudit {
 		t.Fatalf("mode = %s", report.Mode)
 	}
@@ -225,8 +227,25 @@ func TestAuditPermissionsAreNeverApplied(t *testing.T) {
 	}
 }
 
+// Owner decision D2=A of #376: until the launcher check (T5) exists, Shell
+// `shell: off` and `commands` are unenforceable and never applied.
+func TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks(t *testing.T) {
+	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
+	shellOff := strings.Replace(reportGraph, "shell: on", "shell: off", 1)
+	report := build(t, shellOff, everything, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true})
+	for _, name := range []string{events.PolicyPermissionShell, events.PolicyPermissionCommands} {
+		p := find(t, report, "build", name)
+		if p.Request != RequestRestricted {
+			t.Fatalf("fixture must restrict %s: %+v", name, p)
+		}
+		if p.State != events.PolicyStateUnenforceable || p.Applied {
+			t.Errorf("%s = %+v, want unenforceable and not applied", name, p)
+		}
+	}
+}
+
 func TestEnforceAppliesOnlyRequestedEnforceableStates(t *testing.T) {
-	report := build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{})
+	report := build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{ShellLauncherChecks: true})
 	if p := find(t, report, "build", "commands"); !p.Applied {
 		t.Errorf("commands requested and prevented must be applied: %+v", p)
 	}

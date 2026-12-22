@@ -14,8 +14,7 @@ import (
 // permissionsCommand prints the permissions report of a graph (F3.9a T3,
 // requirement 8): what each node requests and what this machine can do about
 // it. It reads the graph and probes the host; it runs nothing and enforces
-// nothing, and the F3.9b mechanisms are not built in yet, so none of them is
-// reported as available.
+// nothing.
 func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	path, fs, err := commandFlags("graph permissions", args)
 	if err != nil {
@@ -33,7 +32,7 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 	if validation.HasErrors() {
 		return invalidGraphResult("graph permissions", def.ID, validation.Diagnostics, *jsonMode, stdout, stderr)
 	}
-	report, err := permissions.Build(def, permissions.ProbeFacts(ctx, hostprobe.Host{}), permissions.Mechanisms{})
+	report, err := permissions.Build(def, permissions.ProbeFacts(ctx, hostprobe.Host{}), builtMechanisms())
 	if err != nil {
 		return commandError("graph permissions", "error", "graph", err, nil, *jsonMode, stdout, stderr, exitGraph)
 	}
@@ -47,6 +46,14 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 		return presentationError(err, stderr)
 	}
 	return exitOK
+}
+
+// builtMechanisms is the one place that says which enforcement this build
+// implements. None is built yet, so none is reported as available: T5 sets
+// ShellLauncherChecks with the launcher check (owner decision D2=A of #376),
+// F3.9b the kernel mechanisms.
+func builtMechanisms() permissions.Mechanisms {
+	return permissions.Mechanisms{}
 }
 
 func invalidGraphResult(command, graphID string, diagnostics []graph.Diagnostic, jsonMode bool, stdout, stderr io.Writer) int {

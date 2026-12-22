@@ -27,10 +27,14 @@ type Prober interface {
 	Probe(ctx context.Context) (Facts, error)
 }
 
-// Mechanisms names the kernel confinement the running build implements. A fact
-// alone never makes a permission preventable: F3.9a ships none, F3.9b adds the
-// Landlock helper and the namespaces, and each flips one field.
+// Mechanisms names the enforcement the running build implements. A fact alone
+// never makes a permission preventable, and a mechanism that is not built is
+// never reported as available: T5 sets ShellLauncherChecks together with the
+// launcher check for `shell: off` and `commands` (owner decision D2=A of #376,
+// 2026-12-21); F3.9b adds the Landlock helper and the namespaces, and each
+// flips one field.
 type Mechanisms struct {
+	ShellLauncherChecks   bool
 	ShellWriteConfinement bool
 	ShellNetworkIsolation bool
 }
@@ -64,7 +68,10 @@ func (s subject) state(permission string) string {
 	}
 	switch permission {
 	case events.PolicyPermissionShell, events.PolicyPermissionCommands:
-		return events.PolicyStatePrevented // the launcher, on every platform
+		if s.mechanism.ShellLauncherChecks {
+			return events.PolicyStatePrevented // the launcher, on every platform
+		}
+		return events.PolicyStateUnenforceable // until T5 (D2=A of #376)
 	case events.PolicyPermissionPathsWrite:
 		if s.mechanism.ShellWriteConfinement && s.facts.Landlock {
 			return events.PolicyStatePrevented
@@ -91,7 +98,9 @@ func (s subject) agentState(permission string) string {
 }
 
 // afterTheFact is the state of a write request nothing prevents: detected when
-// Git evidence works here, unobserved otherwise.
+// Git evidence works on this host, unobserved otherwise. The spec narrows
+// detected to a node whose cwd is inside a Git work tree; that per-node check
+// is criterion A15 (T6), so until then the state is host-level.
 func (s subject) afterTheFact() string {
 	if s.facts.GitEvidence {
 		return events.PolicyStateDetected
