@@ -1,6 +1,6 @@
 # ADR-0015 - Static units, Return Envelopes and immutable acceptance
 
-**Status:** accepted for F1.7 implementation
+**Status:** accepted for F1.7 implementation; amended by ADR-0041 (`units` also accepts loop Shell nodes)
 **Date:** 2026-10-19
 
 ## Context

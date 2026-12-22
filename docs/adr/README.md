@@ -65,10 +65,10 @@ F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not 
 F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
-Owner-decision gaps (Q17, 2026-11-26; all proposed, none implemented):
-[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c),
+Owner-decision gaps (Q17, 2026-11-26):
+[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c; proposed),
 [ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),
-[ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c).
+[ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c; accepted 2026-12-22, #189 D1 = A; extends ADR-0024 and amends ADR-0015).
 
 F3.1b downstream file visibility (proposed; opt-in and no Human views proposed, owner to confirm):
 [ADR-0077 - Downstream view of integrated units](0077-downstream-view-of-integrated-units.md).

@@ -848,9 +848,8 @@ features:
     divergences:
       - text: "Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha."
         adr: ADR-0024
-      - text: "Brak izolacji Shell nodes."
-        issue: 189
-        deferred_to: F3.1c
+      - text: "Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji."
+        adr: ADR-0041
     tasks: [189]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
@@ -3366,15 +3365,86 @@ features:
     parent: F3.1
     phase: 3
     priority: P1
-    status: not_started
+    status: partial
     owner_package: execution-core
     spec: docs/features/F3.1c-shell-workspace-isolation.md
     depends_on: ["F3.1"]
-    out_of_scope: []
-    decisions: ["ADR-0024", "ADR-0041"]
+    acceptance:
+      - id: F3.1c-AC1
+        text: "A graph without Shell `isolation` has identical hash, events and CLI output to before."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenLimitsAbsent"
+          - "cmd/agentplane/isolation_test.go::TestCLIGraphWithoutIsolationIsUnchangedByIsolationFlags"
+        note: "Holds for valid graphs. The texts of E_UNIT_INVALID and E_ISOLATION_PREFLIGHT for invalid graphs now also name loop Shell nodes."
+      - id: F3.1c-AC2
+        text: "`isolation: worktree` on a standalone Shell node, or one not in `units`, fails preflight naming the node."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationRequiresAnEnrolledLoop"
+          - "cmd/agentplane/isolation_shell_test.go::TestCLIShellIsolationPreflightFailuresExitThree"
+      - id: F3.1c-AC3
+        text: "Two parallel isolated Shell producers writing the same relative file both succeed with no race; the integrated ref reports the clean merge or a conflict with sorted paths."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationParallelProducersWriteTheSameFileWithoutARace"
+          - "cmd/agentplane/isolation_shell_test.go::TestCLIShellIsolationConflictExitsFourAndRetainsTheWorktree"
+      - id: F3.1c-AC4
+        text: "A rejected Shell attempt's files are absent from the integrated ref and the source checkout (asserted on the filesystem)."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationRejectedAttemptNeverLeavesItsWorktree"
+        note: "Proven for a unit that is never accepted. As for Agents (F1.6, ADR-0024), files an earlier attempt left in the worktree are integrated when a later attempt is accepted without removing them."
+      - id: F3.1c-AC5
+        text: "A relative `cwd` of `sub/dir` runs in `<worktree>/sub/dir`; a `cwd` outside the repository fails preflight."
+        status: met
+        evidence:
+          - "cmd/agentplane/isolation_shell_test.go::TestCLIShellIsolationMapsARelativeCwdFromTheRepositoryRoot"
+          - "cmd/agentplane/isolation_shell_test.go::TestCLIShellIsolationPreflightFailuresExitThree"
+          - "internal/worktree/directory_test.go::TestDirectoryMapsOnlyDirectoriesOfTheBaseCommit"
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationMapsProducerAndGateDirectoriesIntoTheWorktree"
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationRefusesDirectoriesItCannotMap"
+      - id: F3.1c-AC6
+        text: "The source checkout, index and branch are untouched after a run (same assertion as ADR-0024)."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationParallelProducersWriteTheSameFileWithoutARace"
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationRejectedAttemptNeverLeavesItsWorktree"
+      - id: F3.1c-AC7
+        text: "A Shell correction loop retries in the same worktree across attempts (F1.6 semantics)."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationRetriesInTheSameWorktree"
+      - id: F3.1c-AC8
+        text: "The embedded Gate observes the worktree, not the source."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationMapsProducerAndGateDirectoriesIntoTheWorktree"
+      - id: F3.1c-AC9
+        text: "Documented non-sandbox test: an absolute-path write escapes and is reported by F1.8 only where Git evidence applies."
+        status: met
+        evidence:
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationIsNotASandbox"
+        note: "The evidence is the ADR-0024 source guard (source_workspace_changed): the F1.8 changed_files_scope Gate needs an Agent producer. A write outside every repository is not reported."
+      - id: F3.1c-AC10
+        text: "Linux and macOS only; Windows fails preflight with the existing platform message."
+        status: open
+        evidence:
+          - "internal/worktree/directory_test.go::TestShellIsolationIsRefusedOutsideLinuxAndDarwin"
+        issue: 324
+        note: "Open: no macOS run is recorded (implemented and tested on Linux). No platform message existed, so a Shell gets its own; the refusal is unit-tested, not run on Windows. Windows support is #324."
+      - id: F3.1c-AC11
+        text: "`go test -race` passes for every package touched, with the existing Windows/git failures unchanged from baseline."
+        status: met
+        evidence:
+          - ".github/workflows/ci.yml"
+          - "internal/runtime/isolation_shell_test.go::TestShellIsolationParallelProducersWriteTheSameFileWithoutARace"
+        note: "CI runs go test -race ./...; race passed locally on Linux on 2026-12-22 for every touched package."
+    out_of_scope: ["Standalone Shell, Gate and Human isolation", "Downstream file views (F3.1b)", "Sandboxing (F3.9)", "Windows support (#324)", "workspaces list"]
+    decisions: ["ADR-0024", "ADR-0041", "ADR-0015"]
     divergences: []
     tasks: [189]
-    note: "Spec i ADR-0041 proposed."
+    note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux; AC10 stays open until a macOS run."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
