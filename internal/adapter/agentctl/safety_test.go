@@ -30,6 +30,7 @@ func TestScannerRefusesWhereShellsReadTheQuotesOtherwise(t *testing.T) {
 		"(( 1 ))#it's\necho {{ x }}":        unquoted,
 		"((true)#'\n)\necho '{{ x }}'":      untracked,
 		"(( 1 #'\n))\necho '{{ x }}'":       untracked,
+		"(( 1 #'\n))\necho {{ x }}":         untracked,
 		`(( (1) > 0 )) && echo {{ x }}`:     unquoted,
 		`(( ((1)) > 0 )) && echo "{{ x }}"`: doubleQuoted,
 	}
@@ -135,5 +136,19 @@ func TestLeadingUnicodeLineSeparatorIsRefused(t *testing.T) {
 	}
 	if definition, report := Import(source("  a: {type: shell, run: \"echo x\\u2028y\"}\n")); definition == nil {
 		t.Errorf("a separator inside a script is refused: %q", refusals(report))
+	}
+}
+
+// A filter or an index is another placeholder form, not part of a name
+// (ADR-0069, decision 2).
+func TestAFilterIsNotPartOfAName(t *testing.T) {
+	for _, body := range []string{"inputs.k|upper", "inputs.k[0]", "inputs.=k", "nodes.a.output.stdout|upper"} {
+		data := source("  a: {type: shell, run: x}\n  b: {type: shell, run: \"echo {{ " + body + " }}\", depends_on: [a]}\n")
+		wantRefused(t, data, "b.run", "unsupported placeholder form")
+	}
+	data := source("  a: {type: shell, run: x}\n  b: {type: shell, run: \"echo {{ nodes.a|upper.output.stdout }}\", depends_on: [a]}\n")
+	wantRefused(t, data, "b.run", "a node the source does not define")
+	if definition, report := Import(source("  a: {type: shell, run: \"echo {{ inputs.A-b_c.2 }}\"}\n")); definition == nil {
+		t.Errorf("a plain input name is refused: %q", refusals(report))
 	}
 }

@@ -19,7 +19,7 @@ const Format = "agentctl-v1"
 
 var (
 	stdoutRef = regexp.MustCompile(`^nodes\.([^{}\s]+)\.output\.stdout$`)
-	inputRef  = regexp.MustCompile(`^inputs\.([^{}\s]+)$`)
+	inputRef  = regexp.MustCompile(`^inputs\.([A-Za-z0-9_.-]+)$`)
 	stateRef  = regexp.MustCompile(`^nodes\.[^{}\s]+\.state$`)
 )
 
