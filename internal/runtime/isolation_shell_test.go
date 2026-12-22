@@ -124,10 +124,11 @@ func rendezvous(t *testing.T) (first, second string) {
 func TestShellIsolationParallelProducersWriteTheSameFileWithoutARace(t *testing.T) {
 	for _, tc := range []struct {
 		name, a, b, merged string
+		files              []string // written in this order; b.txt sorts first
 		conflict           bool
 	}{
-		{name: "clean merge", a: `one-A\ntwo\nthree\n`, b: `one\ntwo\nthree-B\n`, conflict: false, merged: "one-A\ntwo\nthree-B"},
-		{name: "conflict", a: `one\nA\nthree\n`, b: `one\nB\nthree\n`, conflict: true, merged: "one\nA\nthree"},
+		{name: "clean merge", files: []string{"shared.txt"}, a: `one-A\ntwo\nthree\n`, b: `one\ntwo\nthree-B\n`, conflict: false, merged: "one-A\ntwo\nthree-B"},
+		{name: "conflict", files: []string{"shared.txt", "b.txt"}, a: `one\nA\nthree\n`, b: `one\nB\nthree\n`, conflict: true, merged: "one\nA\nthree"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := isoRepo(t)
@@ -135,10 +136,10 @@ func TestShellIsolationParallelProducersWriteTheSameFileWithoutARace(t *testing.
 			meetA, meetB := rendezvous(t)
 			write := func(content string) string {
 				// The content is read back after both units wrote it.
-				return fmt.Sprintf(`printf '%s' >shared.txt; `, content)
+				return fmt.Sprintf(`for f in %s; do printf '%s' >"$f"; done; `, strings.Join(tc.files, " "), content)
 			}
 			verify := func(content string) string {
-				return fmt.Sprintf(`test "$(cat shared.txt)" = "$(printf '%s')" || exit 9`, content)
+				return fmt.Sprintf(`for f in %s; do test "$(cat "$f")" = "$(printf '%s')" || exit 9; done`, strings.Join(tc.files, " "), content)
 			}
 			d := shellUnits(map[string]graph.NodeDefinition{
 				"a": isolatedShell(src, write(tc.a)+meetA+verify(tc.a)+accept, 1),
@@ -149,8 +150,10 @@ func TestShellIsolationParallelProducersWriteTheSameFileWithoutARace(t *testing.
 				t.Fatalf("the source checkout changed:\n%s\n---\n%s", before, after)
 			}
 			requireMergeOutcome(t, result, tc.conflict)
-			if got := isoGit(t, src, "show", result.Isolation.IntegratedCommit+":shared.txt"); got != tc.merged {
-				t.Fatalf("integrated shared.txt = %q, want %q", got, tc.merged)
+			for _, file := range tc.files {
+				if got := isoGit(t, src, "show", result.Isolation.IntegratedCommit+":"+file); got != tc.merged {
+					t.Fatalf("integrated %s = %q, want %q", file, got, tc.merged)
+				}
 			}
 		})
 	}
@@ -169,8 +172,8 @@ func requireMergeOutcome(t *testing.T, result run.Result, conflict bool) {
 	if result.Failure == nil || result.Failure.Kind != run.FailureNeedsIntervention || result.Failure.NodeID != "b" || len(conflicts) != 1 {
 		t.Fatalf("failure=%+v conflicts=%d", result.Failure, len(conflicts))
 	}
-	if paths := conflicts[0].Payload.(events.WorkspaceConflictPayload).Paths; fmt.Sprint(paths) != "[shared.txt]" {
-		t.Fatalf("conflict paths %v", paths)
+	if paths := conflicts[0].Payload.(events.WorkspaceConflictPayload).Paths; fmt.Sprint(paths) != "[b.txt shared.txt]" {
+		t.Fatalf("conflict paths %v, want them sorted", paths)
 	}
 	if retained := result.Isolation.Retained; len(retained) != 1 || retained[0].NodeID != "b" || retained[0].Reason != "conflict" {
 		t.Fatalf("retained %+v", retained)
@@ -424,8 +427,8 @@ func TestShellUnitWithoutIsolationSharesTheCheckout(t *testing.T) {
 	}
 }
 
-// Everything in the worktree is integrated, so the F3.8 scan covers all of it
-// even when the Shell runs in a subdirectory.
+// Non-ignored files are integrated wherever they are in the worktree, so the
+// F3.8 scan covers all of it even when the Shell runs in a subdirectory.
 func TestShellIsolationScansTheWholeWorktreeForGrantedSecrets(t *testing.T) {
 	src := sourceWithDirectory(t)
 	d := shellUnits(map[string]graph.NodeDefinition{"a": isolatedShell(filepath.Join(src, "sub", "dir"), "true"+accept, 1)})
