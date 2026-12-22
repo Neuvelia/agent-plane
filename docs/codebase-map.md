@@ -36,12 +36,12 @@ durable contract.
 | `internal/shell` | Shell node process execution and configuration; `Request`/`Run` carry the granted `secret_env` values and require a grant for every configured variable (F3.8) | `executor.go`, `request.go`, `secret_env.go` |
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
 | `internal/gitlocate` | Resolution of the Git binary shared by the engine and the capability report | `gitlocate.go` |
-| `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread; reads process identities and offers a recorder for owned processes, unused so far (ADR-0028, ADR-0059, ADR-0083; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go`, `identity.go`, `recorder.go` |
+| `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread; reads process identities and offers a recorder for owned processes, implemented by `internal/store` and not wired yet (ADR-0028, ADR-0059, ADR-0083; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go`, `identity.go`, `recorder.go` |
 | `internal/gitstate` | Hardened Git runner, Git-observed workspace baselines and changes, Git control locations and the shared Git control-file guard (ADR-0051 §4) | `run.go`, `snapshot.go`, `control.go`, `guard.go` |
 | `internal/capability` | F2.11 read-only capability report: Git, agent adapters and agent CLIs, with bounded probes (ADR-0025) | `capability.go` |
 | `internal/adapter/attemptdiff` | F2.8b content-aware workspace snapshots and snapshot comparison into bounded, redacted `attempt_diff` payloads (behind `runtime.AttemptDiffer`, composed by the CLI) | `snapshot.go`, `compare.go`, `scratch.go` |
 | `internal/worktree` | F3.1 linked worktrees: preflight, create, snapshot, `merge-tree` integration, removal (behind `runtime.WorkspaceManager`, composed by the CLI) | `preflight.go`, `worktree.go`, `integrate.go` |
-| `internal/store` | Local append-only JSONL run history, run lock, summary snapshot, retention and prune (uses `golang.org/x/sys` for file locks) | `store.go`, `read.go`, `list.go`, `snapshot.go`, `prune.go`, `lock*.go`, `format.go` |
+| `internal/store` | Local append-only JSONL run history, run lock, summary snapshot, retention and prune, owned-process record (ADR-0083, not wired yet) (uses `golang.org/x/sys` for file locks) | `store.go`, `read.go`, `list.go`, `snapshot.go`, `prune.go`, `lock*.go`, `format.go`, `process_*.go` |
 | `internal/api` | Authenticated loopback API: runs, approvals, the graph editor routes (`/graphs/validate`, `/graphs/grants`, `/graphs/open`, `/graphs/stat`, `/graphs/edit`, `/graphs/save`) and the capability report | `server.go`, `docs.go`, `capabilities.go`, `hub.go` |
 | `internal/version` | Build and runtime version metadata | `version.go` |
 | `cmd/agentplane` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `signals.go`, `cli.go`, `serve.go` |
@@ -65,7 +65,8 @@ packages only):
 | `domain/run` | `domain/events`, `domain/graph` |
 | `adapter/yamlgraph` | `domain/graph` |
 | `adapter/yamlgraph/edit` | `adapter/yamlgraph`, `domain/graph`, `fields` |
-| `adapter/system`, `app/trace`, `store` | `domain/events` |
+| `adapter/system`, `app/trace` | `domain/events` |
+| `store` | `domain/events`, `proctree` |
 | `gitstate` | `gitlocate` |
 | `worktree` | `gitstate` |
 | `adapter/attemptdiff` | `domain/diff`, `domain/events`, `gitstate` |
