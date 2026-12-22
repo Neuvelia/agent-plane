@@ -24,6 +24,7 @@ func TestConfigFieldsEqualTheExecutor(t *testing.T) {
 			"shell.config.command":       "/bin/echo",
 			"shell.config.args":          []any{"a", "b"},
 			"shell.config.cwd":           t.TempDir(),
+			"shell.config.isolation":     "worktree",
 			"shell.config.env_allowlist": []any{"HOME"},
 			"shell.config.env":           map[string]any{"MODE": "x"},
 			"shell.config.input_env":     map[string]any{"name": "NAME_VAR"},
@@ -57,5 +58,5 @@ func TestOutputPortsEqualTheExecutor(t *testing.T) {
 }
 
 func TestConfigKeysArePinnedToTheSpec(t *testing.T) {
-	fieldstest.PinKeys(t, ConfigFields(), "command", "args", "cwd", "env_allowlist", "env", "input_env", "secret_env", "stdout_json", "policy")
+	fieldstest.PinKeys(t, ConfigFields(), "command", "args", "cwd", "isolation", "env_allowlist", "env", "input_env", "secret_env", "stdout_json", "policy")
 }

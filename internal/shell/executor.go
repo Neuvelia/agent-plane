@@ -321,6 +321,9 @@ func parseConfig(node graph.NodeDefinition) (config, error) {
 			return cfg, errors.New("cwd must be a string")
 		}
 	}
+	if err := validateIsolation(node.Config); err != nil {
+		return cfg, err
+	}
 	if value, present := node.Config["env_allowlist"]; present {
 		cfg.envAllowlist, err = stringList(value, "env_allowlist")
 		if err != nil {

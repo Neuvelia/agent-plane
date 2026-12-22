@@ -69,6 +69,14 @@ func (g *gitWorkspaces) Remove(ctx context.Context, w runtime.Workspace) error {
 	return g.mgr.Remove(ctx, w.(gitHandle).h)
 }
 
+func (*gitWorkspaces) Repository(ctx context.Context, cwd string) (string, error) {
+	return worktree.Repository(ctx, cwd)
+}
+
+func (*gitWorkspaces) Directory(ctx context.Context, s runtime.WorkspaceSource, cwd string) (string, error) {
+	return worktree.Directory(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, cwd)
+}
+
 func (*gitWorkspaces) UnitRef(runID, nodeID string) (string, error) {
 	return worktree.UnitRef(runID, nodeID)
 }
@@ -151,6 +159,11 @@ func sourceFingerprint(t *testing.T, dir string) string {
 		}
 		if d.IsDir() && d.Name() == ".git" {
 			return filepath.SkipDir
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			target, linkErr := os.Readlink(path)
+			fmt.Fprintf(&b, "%s -> %s\n", path, target)
+			return linkErr
 		}
 		if !d.IsDir() {
 			data, readErr := os.ReadFile(path)

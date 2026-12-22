@@ -13,6 +13,7 @@ import (
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
+	"agentplane/internal/shell"
 	"agentplane/internal/worktree"
 )
 
@@ -65,7 +66,7 @@ func (f isolationFlags) configure(def *graph.Definition, options *runtime.Option
 
 func usesIsolation(def *graph.Definition) bool {
 	for _, n := range def.Nodes {
-		if agent.RequestsWorktreeIsolation(n) {
+		if agent.RequestsWorktreeIsolation(n) || shell.RequestsWorktreeIsolation(n) {
 			return true
 		}
 	}
@@ -103,6 +104,15 @@ func (g *gitWorkspaces) Preflight(ctx context.Context, sourceWorkspace string) (
 		}
 	}
 	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA}, nil
+}
+
+// Repository and Directory implement runtime.WorkspaceDirectories (F3.1c).
+func (*gitWorkspaces) Repository(ctx context.Context, cwd string) (string, error) {
+	return worktree.Repository(ctx, cwd)
+}
+
+func (*gitWorkspaces) Directory(ctx context.Context, s runtime.WorkspaceSource, cwd string) (string, error) {
+	return worktree.Directory(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, cwd)
 }
 
 // resolveRoot applies the default, the user cache directory, never a path

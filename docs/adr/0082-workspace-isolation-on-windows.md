@@ -17,15 +17,16 @@ runner on Windows, F1.8, open), F3.1b, F3.1c (ADR-0041)
 ADR-0024 and the F3.1 spec support Linux and macOS only. On Windows, `internal/worktree` (25 tests) and the
 `TestIsolation*` tests of `internal/runtime` (14) fail: they hard-code `/usr/bin/git`, use POSIX bounded-path checks
 and assume POSIX permissions (Go reports mode 0777 for every writable directory, so `ensureRoot` refuses every
-Windows root with "permissions 777"). There is no platform check and no "platform message"; Windows simply fails
-there.
+Windows root with "permissions 777"). Agent isolation has no platform check and no
+"platform message"; Windows simply fails there. Shell isolation (F3.1c, #403) refuses other platforms with
+`requireShellPlatform` (`internal/worktree/directory.go`).
 
-Open PR #393 fixes the Git runner's null device and no-config paths on Windows (F1.8); in `internal/gitlocate` it
+#393 (merged) fixes the Git runner's null device and no-config paths on Windows (F1.8); in `internal/gitlocate` it
 changes only tests, Git path resolution itself is unchanged. F3.4a (Job Objects) is
 merged, so a process tree can be owned on Windows. Agent adapters still fail closed on Windows
-(`unsupported_platform`, ADR-0060 decision 9). F3.1 isolates only loop-enabled Agent units; Shell loop producers are
-F3.1c (ADR-0041, proposed). So today isolation on Windows matters for running `internal/worktree` and the runtime
-isolation tests natively (#324 D4 = A), for F3.1c Shell loop producers once they land, and for Agent adapters once
+(`unsupported_platform`, ADR-0060 decision 9). F3.1 isolates loop-enabled Agent units and, since
+F3.1c (ADR-0041, accepted), Shell loop producers. So today isolation on Windows matters for running `internal/worktree` and the runtime
+isolation tests natively (#324 D4 = A), for F3.1c Shell loop producers, and for Agent adapters once
 ADR-0060 decision 9 is lifted on Windows. The owner chose D2 = B in #324: support worktree isolation on Windows
 rather than keep it Linux/macOS only.
 
@@ -185,12 +186,12 @@ created (Developer Mode or an elevated process).
 
 ### 6. Interaction with other features
 
-- #393 (Git runner) and F3.4a (process ownership) are prerequisites; the tasks below start after #393 merges.
-- F3.1b (upstream visibility) and F3.1c (Shell isolation, ADR-0041) are Linux/macOS today and inherit this ADR's
-  platform rules when they land.
+- #393 (Git runner) and F3.4a (process ownership) are prerequisites; both are merged.
+- F3.1b (upstream visibility, not implemented) and F3.1c (Shell isolation, ADR-0041) are Linux/macOS today and
+  inherit this ADR's platform rules; W-T4 lifts the F3.1c refusal `requireShellPlatform` on Windows.
 - ADR-0060 decision 9 stays: Agent adapters keep failing closed on Windows. This ADR does not enable them.
 - F3.1b-AC13, `F3.1b-downstream-file-visibility.md`, `F3.1c-shell-workspace-isolation.md` and ADR-0041 say Windows
-  "fails preflight with the existing platform message". No such message exists. Once accepted, this ADR supersedes
+  "fails preflight with the existing platform message". No such message existed; F3.1c added its own refusal. Once accepted, this ADR supersedes
   those Windows lines; they are amended in the first W-task pull request, not in the one that adds this ADR.
 
 ## Alternatives considered

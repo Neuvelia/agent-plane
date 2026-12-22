@@ -14,6 +14,7 @@ import (
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/gitstate"
+	"agentplane/internal/testenv"
 )
 
 const secret = "s3cr3t-token-VALUE"
@@ -164,8 +165,11 @@ func TestScratchPermissionsAndRemovedOnClose(t *testing.T) {
 	dir := newRepo(t, nil)
 	compare(t, r, dir, nil, func() { write(t, dir, "u.txt", "untracked\n") })
 	info, err := os.Stat(r.scratch.dir)
-	if err != nil || info.Mode().Perm() != 0o700 {
+	if err != nil || !info.IsDir() {
 		t.Fatalf("scratch dir: %v %v", info, err)
+	}
+	if testenv.HasUnixPermissions() && info.Mode().Perm() != 0o700 {
+		t.Fatalf("scratch dir mode = %v, want 0700", info.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(r.scratch.dir)
 	if len(entries) == 0 {
@@ -173,7 +177,7 @@ func TestScratchPermissionsAndRemovedOnClose(t *testing.T) {
 	}
 	for _, e := range entries {
 		fi, _ := e.Info()
-		if fi.Mode().Perm() != 0o600 {
+		if testenv.HasUnixPermissions() && fi.Mode().Perm() != 0o600 {
 			t.Errorf("%s mode %v", e.Name(), fi.Mode())
 		}
 	}
