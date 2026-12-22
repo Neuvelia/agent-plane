@@ -197,9 +197,9 @@ func watchCancellation(ctx context.Context, tree *proctree.Tree, e Executor, exi
 }
 
 // classify decides the failure kind from the termination record, not the exit
-// status: a child that traps the request may exit 0 or nonzero. A tree that
-// or a leader that ended on its own before the request is not a cancellation. It
-// returns nil for success.
+// status: a child that traps the request may exit 0 or nonzero. A tree or a
+// leader that ended on its own before the request is not a cancellation. It returns
+// nil for success.
 func classify(ctx context.Context, waitErr error, c cancellation) *ExecutionError {
 	termErr, outcome := c.err, c.outcome
 	var leak *proctree.LeakError
