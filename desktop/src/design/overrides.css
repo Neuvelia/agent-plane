@@ -1,18 +1,5 @@
-/* Local deviations from the design system tokens. Each one exists because the
-   token pair fails the 4.5:1 text contrast required by F2.5a (verified by axe in
-   `npm run stories:test`). Keep this list short and report them upstream.
-
-   --bad-text: the design's `bad` (#FF453A) on `bad-soft` (15% red over black)
-   measures 4.34:1, and 3.77:1 over `warn-wash`. A lighter red for TEXT on those
-   soft backgrounds passes; the `bad` token itself is still used for fills/dots.
-
-   --focus: the design's focus ring is `brand` at 60% opacity, which measures 2.6:1
-   against the black ground, below the 3:1 WCAG asks of a focus indicator (1.4.11).
-   The solid `brand` colour (5.6:1 on the ground) is used instead.
-   (Verified by test/contrast.test.ts.) */
-:root{--bad-text:#FF6961;--focus:#0A84FF}
-
-/* Light theme (F2.5c, ADR-0047). --bad-text is the token `bad` itself (it passes
-   4.5:1 on its soft wash over white); the focus ring is solid `brand` for the
-   same 3:1 reason as in dark; the selection ring follows the light `brand`. */
-:root[data-theme="light"]{--bad-text:#B00018;--focus:#0066CC;--ring-selected:0 0 0 2px #0066CC;--ring-swatch:inset 0 0 0 1px rgba(0,0,0,0.08)}
+/* F2.5j: use a brighter failure label on translucent warning surfaces.
+   The light selection outline tracks the light brand. Both focus colours
+   are solid in tokens.json. See test/contrast.test.ts for composited pairs. */
+:root{--bad-text:#FF9EA2}
+:root[data-theme="light"]{--bad-text:#A11D36;--ring-selected:0 0 0 2px #006B6A;--ring-swatch:inset 0 0 0 1px rgba(0,0,0,0.08)}

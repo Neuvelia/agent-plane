@@ -29,8 +29,8 @@ func finishedEvent(schema int, p NodeFinishedPayload) Event {
 	return Event{SchemaVersion: schema, Type: NodeFinished, Timestamp: time.Unix(1, 0).UTC(), Sequence: 3, RunID: "run", GraphID: "g", GraphVersion: "sha256-v0:x", NodeID: "a", NodeRunID: "nr", Payload: p}
 }
 
-func TestSchemaResumeIsCurrent(t *testing.T) {
-	if SchemaVersion != SchemaResume || SchemaResume != SchemaBlastRadius+1 {
+func TestSchemaResumeFollowsBlastRadius(t *testing.T) {
+	if SchemaVersion < SchemaResume || SchemaResume != SchemaBlastRadius+1 {
 		t.Fatalf("SchemaVersion = %d, SchemaResume = %d", SchemaVersion, SchemaResume)
 	}
 }

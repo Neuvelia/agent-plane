@@ -5,6 +5,7 @@ import { useI18n } from './i18n/context'
 import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, unlistedAgentNodes, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
+import { Icon } from './ui/icons'
 import { Glyph, type GlyphKind } from './ui/glyphs'
 import type { GraphSource } from './newRunPorts'
 import { SettledPick } from './settledPick'
@@ -95,7 +96,7 @@ function GraphGroup({ graph, source, recent, def, locked, pickError, onRecent, o
   const sub = shape ? t('newrun.graph.shape', { count: shape.nodes, types: shape.types.join(', ') }) : undefined
   const fileChosen = graph !== null && source?.kind === 'file'
   return (
-    <Group title={t('newrun.graph')} lede={t('newrun.graph.lede')}>
+    <Group title={t('newrun.graph')} lede={t(!graph && recent.length === 0 ? 'newrun.graph.none' : 'newrun.graph.lede')}>
       <div className="nr-opts" role="radiogroup" aria-label={t('newrun.graph')}>
         {fileChosen && <GraphOption name={graph.label} tag={t('newrun.graph.tag.file')} sub={sub} checked={waiting === null} disabled={locked} onKeyDown={onKeyDown} onPick={() => pick(null)} />}
         {recent.map((r) => {
@@ -104,7 +105,6 @@ function GraphGroup({ graph, source, recent, def, locked, pickError, onRecent, o
           return <GraphOption key={r.id} name={on && graph ? graph.label : r.label} tag={t('newrun.graph.tag.recent')} sub={on ? sub : undefined} checked={checked} disabled={locked} onKeyDown={onKeyDown} onPick={() => pick(r)} />
         })}
       </div>
-      {!graph && recent.length === 0 && <p className="nr-none mu">{t('newrun.graph.none')}</p>}
       {pickError && (
         <p className="nr-err" role="alert" data-testid="pick-error">
           {t('newrun.graph.pickFailed', { message: pickError })}
@@ -112,6 +112,7 @@ function GraphGroup({ graph, source, recent, def, locked, pickError, onRecent, o
       )}
       <div className="nr-choose">
         <button type="button" className="ib-btn" data-testid="choose" disabled={locked} onClick={onFile}>
+          <Icon name="projects" />
           {t('newrun.graph.choose')}
         </button>
       </div>
@@ -137,8 +138,7 @@ function InputsGroup({ chosen, loading, def, values, onChange }: { chosen: boole
   const fields = inputFields(def)
   const empty = !chosen ? 'newrun.inputs.noGraph' : loading ? 'newrun.inputs.loading' : !def ? 'newrun.inputs.unreadable' : fields.length === 0 ? 'newrun.inputs.none' : null
   return (
-    <Group title={t('newrun.inputs')} lede={t('newrun.inputs.lede')}>
-      {empty && <p className="nr-none mu">{t(empty)}</p>}
+    <Group title={t('newrun.inputs')} lede={t(empty ?? 'newrun.inputs.lede')}>
       {fields.map((f) => {
         const id = `nr-in-${f.name}`
         const hint = [t(f.required ? 'newrun.inputs.required' : 'newrun.inputs.optional'), f.type, ...(f.targets.length ? [t('newrun.inputs.passedTo', { nodes: f.targets.join(', ') })] : []), ...(!f.required && f.neededBy.length ? [t('newrun.inputs.neededBy', { nodes: f.neededBy.join(', ') })] : [])].join(' · ')

@@ -313,6 +313,11 @@ over run state. F2.5b (ADR-0046) replaces the Dashboard with the **Inbox**, a tr
 queue (approvals waiting for you, stopped runs, running runs) beside the selected item's
 evidence read from its event stream; an approval is decided in place
 (`src/inbox.ts`, `src/inboxRun.ts`, `src/inboxView.tsx`, `src/InboxDetail.tsx`).
+F2.5j (ADR-0081) lets you fold Recent runs and Later in the sidebar. Later
+starts closed. Use the back arrow in the inspector to return to the Inbox,
+Approvals or the editor. The Runs breadcrumb restores the list filters and
+grouping when you opened the run from that list. These choices last for
+one visit to the inspector. The lists read fresh data on return.
 R3 adds loading and error states for every engine-backed screen (a failed read is
 an error with Retry, never an empty list), a skip link and focus-to-content on
 navigation, contrast-checked colours and reduced-motion support. F2.5a is

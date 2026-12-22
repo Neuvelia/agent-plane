@@ -14,9 +14,21 @@ const (
 	AttemptFinished Type = "attempt_finished"
 )
 
+// AttemptStartedPayload opens one attempt. Number counts the attempts that ran,
+// so a tier attempt skipped by an early escalation has no number.
 type AttemptStartedPayload struct {
 	Number      int `json:"number"`
 	MaxAttempts int `json:"max_attempts"`
+	// Tier is the 1-based tier of the loop's ladder that runs the attempt, and
+	// Adapter the adapter it names. Both exist from SchemaAttemptTier (F1.6b,
+	// ADR-0066) and are absent for a loop without tiers.
+	Tier    int    `json:"tier,omitempty"`
+	Adapter string `json:"adapter,omitempty"`
+	// Model is the model the tier's configuration names; absent when the tier
+	// names none. It is never taken from provider output.
+	Model string `json:"model,omitempty"`
+	// EscalationReason is set on the first attempt of a tier after the first.
+	EscalationReason EscalationReason `json:"escalation_reason,omitempty"`
 }
 
 // AttemptInputPayload is an observable summary, not a replayable provider input.
@@ -50,6 +62,9 @@ func validateAttempt(e Event) error {
 	case AttemptStartedPayload:
 		if p.Number < 1 || p.Number > p.MaxAttempts || p.MaxAttempts > 10 {
 			return errors.New("invalid attempt budget")
+		}
+		if err := validateAttemptTier(e, p); err != nil {
+			return err
 		}
 	case AttemptInputPayload:
 		hash, err := hex.DecodeString(p.TaskFingerprint)

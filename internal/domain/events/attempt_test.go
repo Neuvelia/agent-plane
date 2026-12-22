@@ -10,7 +10,7 @@ func TestAttemptEventsRoundTrip(t *testing.T) {
 	for _, item := range []struct {
 		kind Type
 		p    Payload
-	}{{AttemptStarted, AttemptStartedPayload{1, 3}}, {AttemptInput, AttemptInputPayload{TaskFingerprint: strings.Repeat("a", 64), IntendedScope: []string{}, ScopePresent: true}}, {AttemptFinished, AttemptFinishedPayload{Outcome: "accepted", CheckID: "test"}}} {
+	}{{AttemptStarted, AttemptStartedPayload{Number: 1, MaxAttempts: 3}}, {AttemptInput, AttemptInputPayload{TaskFingerprint: strings.Repeat("a", 64), IntendedScope: []string{}, ScopePresent: true}}, {AttemptFinished, AttemptFinishedPayload{Outcome: "accepted", CheckID: "test"}}} {
 		e := Event{SchemaVersion: 6, Type: item.kind, NodeRunID: "node", AttemptID: "attempt", Payload: item.p}
 		b, err := json.Marshal(e)
 		if err != nil {

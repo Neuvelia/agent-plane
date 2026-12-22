@@ -1,5 +1,5 @@
 import { toolName, type CapabilityReport, type CapabilityTool, type RowText } from './capabilities'
-import type { Definition } from './editor/types'
+import type { Definition, NodeDef } from './editor/types'
 import { verificationOf, type Verification } from './agentVerification'
 import { settingsTool } from './settings/agentConfig'
 import type { AgentRow, AgentSettings, RepositoryEntry } from './types'
@@ -9,10 +9,10 @@ import type { AgentRow, AgentSettings, RepositoryEntry } from './types'
 // (names and set/not set only, ADR-0062) and the repository list. It decides nothing about
 // whether the run may start; the engine checks every start again (ADR-0060 decision 4).
 
-/** One Agent node: its adapter, its workspace as written, the listed repository whose root equals it, and its isolation. */
+/** One Agent node: the distinct adapters it may run (several for a loop with tiers, in tier order), its workspace as written, the listed repository whose root equals it, and its isolation. */
 export interface SummaryNode {
   node: string
-  adapter: string
+  adapters: string[]
   workspace: string
   listed: RepositoryEntry | null
   isolation: 'shared' | 'worktree'
@@ -35,7 +35,12 @@ export interface RunSummaryModel {
   nodes: SummaryNode[]
 }
 
-const adapterOf = (config: Record<string, unknown> | undefined): string => (typeof config?.adapter === 'string' ? config.adapter : '')
+/** The adapters of the loop's tiers (F1.6b), else the one of the config; the engine accepts only one of the two. */
+function adaptersOf(n: NodeDef): string[] {
+  const tiers = n.loop?.tiers ?? []
+  if (tiers.length > 0) return [...new Set(tiers.map((t) => t.adapter))]
+  return [typeof n.config?.adapter === 'string' ? n.config.adapter : '']
+}
 
 /** The Agent nodes of the document, in file order. */
 export function summaryNodes(def: Definition | null, repos: readonly RepositoryEntry[]): SummaryNode[] {
@@ -44,7 +49,7 @@ export function summaryNodes(def: Definition | null, repos: readonly RepositoryE
     .map(([node, n]) => {
       const workspace = typeof n.config?.workspace === 'string' ? n.config.workspace : ''
       const listed = workspace === '' ? null : (repos.find((r) => r.path === workspace) ?? null)
-      return { node, adapter: adapterOf(n.config), workspace, listed, isolation: n.config?.isolation === 'worktree' ? 'worktree' : 'shared' }
+      return { node, adapters: adaptersOf(n), workspace, listed, isolation: n.config?.isolation === 'worktree' ? 'worktree' : 'shared' }
     })
 }
 
@@ -64,7 +69,7 @@ function summaryAdapter(id: string, nodes: string[], report: CapabilityReport | 
 export function runSummary(def: Definition | null, report: CapabilityReport | null, settings: AgentSettings | null, repos: readonly RepositoryEntry[]): RunSummaryModel {
   const nodes = summaryNodes(def, repos)
   const byAdapter = new Map<string, string[]>()
-  for (const n of nodes) byAdapter.set(n.adapter, [...(byAdapter.get(n.adapter) ?? []), n.node])
+  for (const n of nodes) for (const a of n.adapters) byAdapter.set(a, [...(byAdapter.get(a) ?? []), n.node])
   const ids = [...byAdapter.keys()].sort()
   return { adapters: ids.map((id) => summaryAdapter(id, byAdapter.get(id)!, report, settings)), nodes }
 }
