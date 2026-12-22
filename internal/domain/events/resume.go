@@ -22,8 +22,10 @@ const RunResumed Type = "run_resumed"
 
 // ReasonUncertainSideEffect is the terminal reason of a node (and of the run it
 // ends) that was started, never reached a terminal event and is not replayed on
-// resume (F3.3 FR3). It is valid only with failure_kind needs_intervention and
-// is deliberately not part of ValidReason, the cancel-cause vocabulary.
+// resume (F3.3 FR3). It is valid only on a failed node_finished or run_finished
+// with failure_kind needs_intervention (an uncertain node entered running, so
+// never on node_terminated) and is deliberately not part of ValidReason, the
+// cancel-cause vocabulary.
 const ReasonUncertainSideEffect = "uncertain_side_effect"
 
 // MaxRuntimeVersion bounds run_resumed.runtime_version in bytes.
@@ -38,7 +40,9 @@ var valueRefPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // RunResumedPayload records the classification a resume made: the new
 // process's runtime version and the node IDs in each class. It holds IDs only,
 // never a value or a path. Every list is present (empty when no node is in
-// it) and holds each node ID at most once.
+// it) and holds each node ID at most once. Kept, Pending, Uncertain and Waiting
+// are disjoint (a node has one class); Retried is a subset of Uncertain (an
+// uncertain node runs again only with --retry).
 type RunResumedPayload struct {
 	RuntimeVersion string   `json:"runtime_version"`
 	Kept           []string `json:"kept"`
@@ -66,10 +70,36 @@ func (p RunResumedPayload) Validate() error {
 	if version == "" || len(version) > MaxRuntimeVersion || !utf8.ValidString(version) || strings.ContainsAny(version, "\x00\n") {
 		return errors.New("invalid run_resumed runtime version")
 	}
-	lists := map[string][]string{"kept": p.Kept, "pending": p.Pending, "uncertain": p.Uncertain, "retried": p.Retried, "waiting": p.Waiting}
-	for name, list := range lists {
-		if err := validateNodeIDList(name, list); err != nil {
+	classes := []nodeList{{"kept", p.Kept}, {"pending", p.Pending}, {"uncertain", p.Uncertain}, {"waiting", p.Waiting}}
+	all := append(append([]nodeList{}, classes...), nodeList{"retried", p.Retried})
+	for _, l := range all {
+		if err := validateNodeIDList(l.name, l.ids); err != nil {
 			return err
+		}
+	}
+	return validateResumeClasses(classes, p.Uncertain, p.Retried)
+}
+
+type nodeList struct {
+	name string
+	ids  []string
+}
+
+// validateResumeClasses checks the cross-list rules in fixed list order: no
+// node is in two classes, and every retried node is uncertain.
+func validateResumeClasses(classes []nodeList, uncertain, retried []string) error {
+	owner := map[string]string{}
+	for _, l := range classes {
+		for _, id := range l.ids {
+			if first, dup := owner[id]; dup {
+				return fmt.Errorf("run_resumed node %q is in %s and %s", id, first, l.name)
+			}
+			owner[id] = l.name
+		}
+	}
+	for _, id := range retried {
+		if owner[id] != "uncertain" {
+			return fmt.Errorf("run_resumed retried node %q is not uncertain", id)
 		}
 	}
 	return nil

@@ -75,14 +75,16 @@ func TestRunResumedRejectsValuesOutsideTheContract(t *testing.T) {
 		return p
 	}
 	cases := map[string]RunResumedPayload{
-		"no version":     mutate(func(p *RunResumedPayload) { p.RuntimeVersion = "" }),
-		"long version":   mutate(func(p *RunResumedPayload) { p.RuntimeVersion = strings.Repeat("v", MaxRuntimeVersion+1) }),
-		"newline":        mutate(func(p *RunResumedPayload) { p.RuntimeVersion = "v1\nv2" }),
-		"null kept":      mutate(func(p *RunResumedPayload) { p.Kept = nil }),
-		"null waiting":   mutate(func(p *RunResumedPayload) { p.Waiting = nil }),
-		"empty node ID":  mutate(func(p *RunResumedPayload) { p.Pending = []string{" "} }),
-		"duplicate node": mutate(func(p *RunResumedPayload) { p.Uncertain = []string{"b", "b"} }),
-		"not UTF-8":      mutate(func(p *RunResumedPayload) { p.Retried = []string{"\xff"} }),
+		"no version":               mutate(func(p *RunResumedPayload) { p.RuntimeVersion = "" }),
+		"long version":             mutate(func(p *RunResumedPayload) { p.RuntimeVersion = strings.Repeat("v", MaxRuntimeVersion+1) }),
+		"newline":                  mutate(func(p *RunResumedPayload) { p.RuntimeVersion = "v1\nv2" }),
+		"null kept":                mutate(func(p *RunResumedPayload) { p.Kept = nil }),
+		"null waiting":             mutate(func(p *RunResumedPayload) { p.Waiting = nil }),
+		"empty node ID":            mutate(func(p *RunResumedPayload) { p.Pending = []string{" "} }),
+		"duplicate node":           mutate(func(p *RunResumedPayload) { p.Uncertain = []string{"b", "b"} }),
+		"not UTF-8":                mutate(func(p *RunResumedPayload) { p.Retried = []string{"\xff"} }),
+		"kept and pending overlap": mutate(func(p *RunResumedPayload) { p.Pending = []string{"a"} }),
+		"retried not uncertain":    mutate(func(p *RunResumedPayload) { p.Retried = []string{"a"} }),
 	}
 	for name, p := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -197,6 +199,15 @@ func TestUncertainSideEffectReason(t *testing.T) {
 	if _, err := json.Marshal(finishedEvent(SchemaResume-1, uncertain)); err == nil {
 		t.Fatal("uncertain_side_effect was written under schema 20")
 	}
+	terminated := Event{SchemaVersion: SchemaResume, Type: NodeTerminated, Timestamp: time.Unix(1, 0).UTC(), Sequence: 3, RunID: "run", GraphID: "g", GraphVersion: "sha256-v0:x", NodeID: "a", NodeRunID: "nr",
+		Payload: NodeTerminatedPayload{Status: "failed", FailureKind: "needs_intervention", Reason: ReasonUncertainSideEffect}}
+	if _, err := json.Marshal(terminated); err == nil {
+		t.Fatal("uncertain_side_effect was accepted on node_terminated")
+	}
+	older := strings.Replace(string(data), `"event_schema_version":21`, `"event_schema_version":20`, 1)
+	if json.Unmarshal([]byte(older), &back) == nil {
+		t.Fatal("uncertain_side_effect decoded under schema 20")
+	}
 	for name, p := range map[string]NodeFinishedPayload{
 		"other failure": {Status: "failed", FailureKind: "execution_error", Reason: ReasonUncertainSideEffect},
 		"cancelled":     {Status: "cancelled", Reason: ReasonUncertainSideEffect},
@@ -218,23 +229,35 @@ func TestUncertainSideEffectIsNotACancelCause(t *testing.T) {
 	}
 }
 
-// F3.3 acceptance criterion 6 (no value content in run_resumed or acceptance events).
+// F3.3 acceptance criterion 6 (no value content in run_resumed or acceptance
+// events): the encoded payloads have only the contract's keys, and the decoder
+// rejects any field that could carry a value.
 func TestResumeEventsCarryNoValueContent(t *testing.T) {
-	const sentinel = "SENTINEL-OUTPUT-VALUE"
-	for _, e := range []Event{
-		resumedEvent(SchemaResume, resumedPayload()),
-		finishedEvent(SchemaResume, NodeFinishedPayload{Status: "succeeded", ValueRef: map[string]string{"out": testValueHash}}),
-	} {
-		data, err := json.Marshal(e)
-		if err != nil || strings.Contains(string(data), sentinel) {
-			t.Fatalf("event leaks a value or failed: %s %v", data, err)
+	resumed, err := json.Marshal(resumedPayload())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(resumed, &keys); err != nil || len(keys) != 6 {
+		t.Fatalf("run_resumed payload keys = %v (%v), want the six contract keys", keys, err)
+	}
+	ref := NodeFinishedPayload{Status: "succeeded", ValueRef: map[string]string{"out": testValueHash}}
+	for _, hash := range ref.ValueRef {
+		if !valueRefPattern.MatchString(hash) {
+			t.Fatalf("value_ref holds a non-hash %q", hash)
 		}
 	}
-	for _, field := range []string{"value", "values", "output", "outputs", "content"} {
-		line := `{"event_schema_version":21,"type":"node_finished","timestamp":"2026-11-01T09:00:03Z","sequence":3,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","node_id":"a","node_run_id":"nr","payload":{"status":"succeeded","` + field + `":"` + sentinel + `"}}`
-		var back Event
-		if json.Unmarshal([]byte(line), &back) == nil {
-			t.Fatalf("node_finished decoded a %q field", field)
+	const wire = `{"event_schema_version":21,"type":%q,"timestamp":"2026-11-01T09:00:03Z","sequence":3,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","payload":%s}`
+	bases := map[Type]string{
+		NodeFinished: `{"status":"succeeded","%s":"SENTINEL"}`,
+		RunResumed:   `{"runtime_version":"v1","kept":[],"pending":[],"uncertain":[],"retried":[],"waiting":[],"%s":"SENTINEL"}`,
+	}
+	for typ, base := range bases {
+		for _, field := range []string{"value", "values", "output", "outputs", "content"} {
+			var back Event
+			if json.Unmarshal([]byte(fmt.Sprintf(wire, typ, fmt.Sprintf(base, field))), &back) == nil {
+				t.Fatalf("%s decoded a %q field", typ, field)
+			}
 		}
 	}
 }

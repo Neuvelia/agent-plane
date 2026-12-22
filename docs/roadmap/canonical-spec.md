@@ -192,12 +192,14 @@ it ("not computed").
 Schema 21 (ADR-0070, F3.3 T2) adds three facts for resuming an interrupted run.
 `run_resumed` is a run-scoped event (no node correlation) that a new process
 appends first: `{runtime_version, kept, pending, uncertain, retried, waiting}`,
-the last five lists of distinct node IDs, each present and possibly empty;
+the last five lists of distinct node IDs, each present and possibly empty
+(`kept`, `pending`, `uncertain` and `waiting` are disjoint; `retried` is a
+subset of `uncertain`: the uncertain nodes that run again with `--retry`);
 sequence numbers continue the same log. `node_finished.value_ref` is an optional
 map from each accepted output port to the lowercase hex SHA-256 of its private
 value file; it appears only on a succeeded node of a resumable run and never
 holds a value. The terminal `reason` gains `uncertain_side_effect`, valid only
-on a failed node or run whose `failure_kind` is `needs_intervention` (it is not
+on a failed `node_finished` or `run_finished` whose `failure_kind` is `needs_intervention` (never `node_terminated`; it is not
 a cancel cause). A reader rejects all three below schema 21 and any unknown
 field; a log written before 21 decodes without them. No writer emits them yet.
 
