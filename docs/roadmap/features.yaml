@@ -3188,7 +3188,7 @@ features:
           - "desktop/src/screens.stories.tsx"
           - "desktop/scripts/stories-smoke.cjs"
     out_of_scope: ["Execution, persistent history, new preferences and new IPC."]
-    decisions: ["ADR-0081"]
+    decisions: ["ADR-0084"]
     divergences: []
     tasks: []
 
