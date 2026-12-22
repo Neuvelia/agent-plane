@@ -15,7 +15,7 @@ sandbox.
 | Source/root validation, base commit, Git version, dirty-tracked, submodule and filter-driver rejection | `preflight.go` |
 | Root directory, `Create`, `Snapshot`, `Remove`, handle ownership | `worktree.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
-| Source repository and base-commit directory of a Shell `cwd` (F3.1c) | `directory.go` |
+| Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
@@ -68,7 +68,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Root permissions, create, hooks, hostile IDs, snapshot, removal and the
   `gitstate` linked-worktree check: `manager_test.go`.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
-- Shell `cwd` mapping, symlink and traversal refusals: `directory_test.go`.
+- Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
 - Runner environment, limits and error classes: `internal/gitstate/run_test.go`.
 

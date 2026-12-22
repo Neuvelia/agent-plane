@@ -23,7 +23,8 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
-| Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager, source repository from `cwd`, cwd and Gate directory mapping | `isolation_shell.go` |
+| Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
+| Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager (also needed by an Agent whose Gate names a directory), source repository from `cwd` | `isolation_shell.go` |
 | Source checkout guard for isolated runs (`source_workspace_changed`) | `source_guard.go` |
 
 ## Preserve these contracts
@@ -72,8 +73,9 @@ The root `AGENTS.md` still applies. This file adds rules for
   batch's acceptance (`releaseIsolated` in `Run`), with a final sweep in
   `finish` before `run_finished` for the rest (plan: terminal states plus a
   sweep). Workers receive a deep-copied node whose Agent and Gate
-  workspace is the worktree (for a Shell, the producer and Gate directories
-  preflight mapped into it; a Shell directory must be part of the base commit); the graph and semantic version are never changed.
+  workspace is the worktree (a Shell `cwd` and the Gate directories of either
+  type are those preflight mapped into it: symlinks resolved first, part of the
+  base commit, never compared as path text); the graph and semantic version are never changed.
   A conflict fails the node as `needs_intervention` (outputs stay recorded,
   nothing is rerun); snapshot, integrate and create failures are `executor`
   failures with fixed diagnostic codes and no raw Git text. Release uses a
@@ -122,7 +124,8 @@ Before changing a contract, read its feature spec and ADR:
   retention and result; `isolation_git_test.go` composes `internal/worktree`
   over temporary repositories for source-untouched, scoped retry, determinism,
   conflict and scope-gate behavior; `isolation_shell_test.go` runs real Shell
-  units over the same composition.
+  units over the same composition; `isolation_gate_dir_test.go` covers the Gate
+  directories of isolated Agents.
 
 Run `go test ./internal/runtime/...` before the repository gate. For changes
 to concurrency, cancellation or observer callbacks, also run

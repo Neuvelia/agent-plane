@@ -78,8 +78,8 @@ type isolationPlan struct {
 	source  WorkspaceSource
 	nodes   map[string]bool
 	guard   sourceGuard
-	// shells holds the resolved directories of the isolated Shell nodes.
-	shells map[string]shellPlacement
+	// placements holds the resolved directories of every isolated node.
+	placements map[string]nodePlacement
 }
 
 func (p isolationPlan) active() bool { return len(p.nodes) > 0 }
@@ -144,10 +144,7 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if err != nil {
 		return plan, err
 	}
-	if err := checkIsolatedGateDirs(d, ids, plan.source.Root); err != nil {
-		return plan, err
-	}
-	if plan.shells, err = placeShells(ctx, d, ids, plan); err != nil {
+	if plan.placements, err = placeNodes(ctx, d, ids, plan); err != nil {
 		return plan, err
 	}
 	plan.guard = captureSourceGuard(ctx, plan.source.Root)
