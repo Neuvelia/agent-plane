@@ -49,13 +49,16 @@ describe('profile row (F2.5c)', () => {
 })
 
 describe('profile menu (F2.5c)', () => {
-  it('draws the design: header, then Settings and shortcuts, Language and Appearance, Help and About [F2.5c-AC2]', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([['MacIntel', 'Cmd'], ['Win32', 'Ctrl']])('shows the profile menu in order with %s shortcuts [F2.5c-AC2]', (platform, key) => {
+    vi.stubGlobal('navigator', { platform })
     const out = html('open')
     expect(out).toMatch(/<button[^>]*aria-expanded="true"[^>]*data-testid="profile"/)
     expect(out).toContain('role="menu" id=')
     expect(out).toContain('aria-label="Profile"')
     expect(out).toContain('Local profile · stored on this computer')
-    expect(items(out, 'menuitem')).toEqual(['Settings Ctrl ,', 'Keyboard shortcuts Ctrl /', 'Language English', 'Appearance Dark', 'Help and documentation Soon', 'About Tarmind 0.14.0'])
+    expect(items(out, 'menuitem')).toEqual([`Settings ${key} ,`, `Keyboard shortcuts ${key} /`, 'Language English', 'Appearance Dark', 'Help and documentation Soon', 'About Tarmind 0.14.0'])
     // One separator under the header and one between each of the three groups.
     expect((out.match(/<hr\/>/g) ?? []).length).toBe(3)
     for (const absent of ['Log out', 'Upgrade', 'Organisation', 'Sign']) expect(out).not.toContain(absent)
@@ -64,6 +67,7 @@ describe('profile menu (F2.5c)', () => {
     expect(html('open')).toMatch(/<button[^>]*aria-disabled="true"[^>]*data-testid="profile-help"/)
   })
   it('is localised', () => {
+    vi.stubGlobal('navigator', { platform: 'Win32' })
     const out = html('open', 'pl')
     expect(items(out, 'menuitem')).toEqual(['Ustawienia Ctrl ,', 'Skróty klawiszowe Ctrl /', 'Język Polski', 'Wygląd Ciemny', 'Pomoc i dokumentacja Wkrótce', 'O aplikacji Tarmind 0.14.0'])
   })

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { listApprovals, listRuns } from './api'
 import { ConnectionProvider, useConnectionReport } from './connection'
-import { Inbox } from './inboxView'
+import { Inbox, type InboxSelection } from './inboxView'
 import { usePoll } from './hooks'
 import { useI18n } from './i18n/context'
 import { EditorScreen } from './editor/EditorScreen'
@@ -16,14 +16,21 @@ import { AboutDialog, ShortcutsDialog } from './ui/dialogs'
 import { ProfileMenu } from './ui/profileMenu'
 import type { ChosenGraph } from './types'
 import { NewRun } from './NewRun'
-import { Approvals, RunsList } from './views'
+import { Approvals, RunsList, type RunsSelection } from './views'
 import { RunInspector } from './inspector/RunInspector'
 import { markWelcomeDone, welcomeDone } from './capabilities'
 import { useSetupCreate } from './setupCreate'
 import { Welcome } from './welcome'
 import { RecentRuns } from './sidebarRecent'
 
-type Route = { name: 'inbox' } | { name: 'runs' } | { name: 'approvals' } | { name: 'new'; graph?: ChosenGraph } | { name: 'editor' } | { name: 'settings' } | { name: 'run'; id: string } | { name: 'welcome' }
+// ADR-0081: a single return destination holds selection hints only. Leaving the
+// inspector discards it. Never retain file grants, approvals or streams here.
+type RunSource =
+  | { name: 'inbox'; selection?: InboxSelection }
+  | { name: 'runs'; selection?: RunsSelection }
+  | { name: 'approvals'; selected?: string }
+  | { name: 'editor' }
+type Route = RunSource | { name: 'new'; graph?: ChosenGraph } | { name: 'settings' } | { name: 'run'; id: string; from?: RunSource } | { name: 'welcome' }
 
 export default function App() {
   // Every screen that cannot reach the engine reports here; the global bar says so while any does.
@@ -73,14 +80,19 @@ function Shell({ lost }: { lost: boolean }) {
   const mainRef = useRef<HTMLElement>(null)
   const first = useRef(true)
   const routeKey = route.name === 'run' ? `run:${route.id}` : route.name === 'new' ? `new:${route.graph?.grant ?? ''}` : route.name
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (first.current) {
       first.current = false
       return
     }
     // The welcome screen moves focus to its own title.
     if (routeKey === 'welcome') return
-    mainRef.current?.focus({ preventScroll: true })
+    // Reset the shared scroller before a screen can target a specific section.
+    const main = mainRef.current
+    if (main) {
+      main.scrollTop = 0
+      main.focus({ preventScroll: true })
+    }
   }, [routeKey])
 
   const go = (name: Route['name']) => () => {
@@ -91,6 +103,12 @@ function Shell({ lost }: { lost: boolean }) {
     }
     setRoute({ name } as Route)
   }
+
+  const inspect = (id: string, from: RunSource) => setRoute({ name: 'run', id, from })
+  const source = route.name === 'run' ? route.from : undefined
+  const returnToSource = source && source.name !== 'runs'
+    ? { label: t(`ri.return.${source.name}`), onSelect: () => setRoute(source) }
+    : undefined
 
   const openRecordingSettings = () => {
     go('settings')()
@@ -195,17 +213,18 @@ function Shell({ lost }: { lost: boolean }) {
         <main id="content" ref={mainRef} tabIndex={-1} className={setup ? 'setup-host' : undefined}>
           {route.name === 'inbox' && (
             <Inbox
-              onOpenRun={(id) => setRoute({ name: 'run', id })}
+              initialSelection={route.selection}
+              onOpenRun={(id, selection) => inspect(id, { name: 'inbox', selection })}
               onNewRun={() => setRoute({ name: 'new' })}
               onOpenGraph={(graph) => setRoute({ name: 'new', graph })}
               onAllRuns={go('runs')}
             />
           )}
-          {route.name === 'runs' && <RunsList onOpen={(id) => setRoute({ name: 'run', id })} />}
-          {route.name === 'run' && <RunInspector key={route.id} runId={route.id} onBack={go('runs')} onRunAgain={go('new')} onOpenEditor={perform.openGraph} onOpenSettings={openRecordingSettings} />}
-          {route.name === 'approvals' && <Approvals onOpen={(id) => setRoute({ name: 'run', id })} />}
+          {route.name === 'runs' && <RunsList initialSelection={route.selection} onOpen={(id, selection) => inspect(id, { name: 'runs', selection })} />}
+          {route.name === 'run' && <RunInspector key={route.id} runId={route.id} returnToSource={returnToSource} onBack={() => setRoute(source?.name === 'runs' ? source : { name: 'runs' })} onRunAgain={go('new')} onOpenEditor={perform.openGraph} onOpenSettings={openRecordingSettings} />}
+          {route.name === 'approvals' && <Approvals initialSelected={route.selected} onOpen={(id, selected) => inspect(id, { name: 'approvals', selected })} />}
           {route.name === 'settings' && <Settings visit={settingsVisit} lost={lost} onPaneChange={setSettingsPane} initialGroup={settingsGroup} />}
-          {route.name === 'editor' && <EditorScreen g={editor} onRun={(id) => setRoute({ name: 'run', id })} />}
+          {route.name === 'editor' && <EditorScreen g={editor} onRun={(id) => inspect(id, { name: 'editor' })} />}
           {route.name === 'welcome' && <Welcome lost={lost} onCreate={createFromSetup} onOpen={leaveWelcome({ name: 'editor' }, editor.open)} onSkip={leaveWelcome({ name: 'inbox' })} />}
           {route.name === 'new' && <NewRun key={route.graph?.grant ?? ''} initialGraph={route.graph} onStarted={(id) => setRoute({ name: 'run', id })} />}
         </main>

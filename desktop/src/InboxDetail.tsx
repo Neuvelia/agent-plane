@@ -360,8 +360,9 @@ export function InboxDetail({ item, age, onOpenRun, onDecided, onSettled, onNext
       <div className="inbox-body">
         <header>
           <div className={`inbox-kind k-${item.kind}`}>
+            <Glyph kind={KIND_GLYPH[item.kind]} />
             <span>{kind}</span>
-            {age && <span className="mu">· {age}</span>}
+            {age && <span className="mu">{age}</span>}
           </div>
           <h2 ref={headingRef} tabIndex={-1}>{title}</h2>
           {!unreadable && <p className="inbox-lede">{lede}</p>}

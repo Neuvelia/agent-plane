@@ -18,16 +18,10 @@ const FILLED = {
 
 // Outline glyphs of the navigation (Tarmind Dashboard UX sidebar), stroked with currentColor.
 const STROKED = {
-  inbox: (
-    <>
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" />
-    </>
-  ),
-  runs: <path d="M5 6h14M5 12h14M5 18h9" />,
-  approvals: <path d="M12 3 4.5 6v5.5c0 4.5 3.1 8.4 7.5 9.5 4.4-1.1 7.5-5 7.5-9.5V6z" />,
+  inbox: <path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.8" /><path d="m16 16 5 5" /></>,
+  runs: <path d="M3 10a9 9 0 1 1 2 8M3 5v5h5m4-3v5l3 2" />,
+  approvals: <path d="M12 3 4.5 6v5.5c0 4.5 3.1 8.4 7.5 9.5 4.4-1.1 7.5-5 7.5-9.5V6zM9 12l2 2 4-4" />,
   new: <path d="M12 5v14M5 12h14" />,
   editor: (
     <>
