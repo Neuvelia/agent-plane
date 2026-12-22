@@ -77,7 +77,7 @@ func (p RunResumedPayload) Validate() error {
 			return err
 		}
 	}
-	return validateResumeClasses(classes, p.Uncertain, p.Retried)
+	return validateResumeClasses(classes, p.Retried)
 }
 
 type nodeList struct {
@@ -87,7 +87,7 @@ type nodeList struct {
 
 // validateResumeClasses checks the cross-list rules in fixed list order: no
 // node is in two classes, and every retried node is uncertain.
-func validateResumeClasses(classes []nodeList, uncertain, retried []string) error {
+func validateResumeClasses(classes []nodeList, retried []string) error {
 	owner := map[string]string{}
 	for _, l := range classes {
 		for _, id := range l.ids {
