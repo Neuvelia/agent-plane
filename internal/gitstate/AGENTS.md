@@ -28,7 +28,7 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   the `git` found on PATH (`gitlocate.ResolveGit`, `ErrGitNotFound` when absent; relative results refused, macOS shim guarded) with structured arguments, a controlled environment (`Environment`),
   disabled optional locks/fsmonitor and no configured hooks or global/system
   config. `HOME` is the user's home so a `~/` path in the repository's local
-  config expands (issue #253); `XDG_CONFIG_HOME=/dev/null` keeps the per-user
+  config expands (issue #253); `GIT_CONFIG_GLOBAL`, `XDG_CONFIG_HOME` and `core.hooksPath` are the platform null device (`os.DevNull`: `/dev/null` on Unix, `NUL` on Windows; no config or hooks can be read from it), which keeps the per-user
   default ignore/attributes files out, so evidence follows the repository's
   rules only. By default each Git subprocess has a five-second context bound and a
   16 MiB stdout bound (callers such as `internal/worktree` pass larger

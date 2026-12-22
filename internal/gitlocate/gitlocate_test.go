@@ -9,11 +9,18 @@ import (
 	"testing"
 )
 
+// execInfo is a regular file with the execute bits set on every host; the
+// permission bits of a real file on Windows carry no execute bit.
+type execInfo struct{ os.FileInfo }
+
+func (execInfo) Mode() os.FileMode { return 0o755 }
+
 func fakeStat(present ...string) func(string) (os.FileInfo, error) {
 	return func(p string) (os.FileInfo, error) {
 		for _, w := range present {
 			if p == w {
-				return os.Stat(os.Args[0]) // any regular executable file
+				info, err := os.Stat(os.Args[0])
+				return execInfo{info}, err
 			}
 		}
 		return nil, os.ErrNotExist
@@ -26,7 +33,24 @@ func lookTo(path string) func(string) (string, error) {
 	return func(string) (string, error) { return path, nil }
 }
 
+// The Darwin fixtures are POSIX locations compared by string equality: Check
+// takes GOOS as an injected seam and reads no real filesystem, so these tests
+// run on every host. Resolve additionally requires a path that is absolute on
+// the host (filepath.IsAbs), which a POSIX path is not on Windows, so the
+// guard is exercised through Check.
 func TestDarwinShimWithoutDeveloperToolsIsRefused(t *testing.T) {
+	l := Locator{GOOS: "darwin", Stat: fakeStat(), Readlink: noLink}
+	if err := l.Check(DarwinGitShim); !errors.Is(err, ErrDeveloperToolsMissing) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// Resolve wires LookPath to the guard; the POSIX shim path is only absolute on
+// POSIX hosts.
+func TestResolveAppliesDarwinShimGuard(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("/usr/bin/git is not an absolute path on Windows; the guard itself is covered by Check on every host")
+	}
 	l := Locator{GOOS: "darwin", LookPath: lookTo(DarwinGitShim), Stat: fakeStat(), Readlink: noLink}
 	if _, err := l.Resolve(); !errors.Is(err, ErrDeveloperToolsMissing) {
 		t.Fatalf("got %v", err)
@@ -44,17 +68,17 @@ func TestDarwinShimWithDeveloperToolsIsAccepted(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			l.GOOS, l.LookPath = "darwin", lookTo(DarwinGitShim)
-			if got, err := l.Resolve(); err != nil || got != DarwinGitShim {
-				t.Fatalf("got %q %v", got, err)
+			l.GOOS = "darwin"
+			if err := l.Check(DarwinGitShim); err != nil {
+				t.Fatalf("got %v", err)
 			}
 		})
 	}
 }
 
 func TestNonShimGitOnDarwinIsNotGuarded(t *testing.T) {
-	l := Locator{GOOS: "darwin", LookPath: lookTo("/opt/homebrew/bin/git"), Stat: fakeStat(), Readlink: noLink}
-	if _, err := l.Resolve(); err != nil {
+	l := Locator{GOOS: "darwin", Stat: fakeStat(), Readlink: noLink}
+	if err := l.Check("/opt/homebrew/bin/git"); err != nil {
 		t.Fatal(err)
 	}
 }

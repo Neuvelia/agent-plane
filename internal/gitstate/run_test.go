@@ -3,19 +3,26 @@ package gitstate
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
+
+	"agentplane/internal/gitlocate"
 )
 
 func runTestRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	gitPath, err := gitlocate.ResolveGit()
+	if err != nil {
+		t.Skipf("no git: %v", err)
+	}
 	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@e.invalid", "commit", "-q", "--allow-empty", "-m", "x"}} {
-		cmd := exec.Command("/usr/bin/git", args...)
+		cmd := exec.Command(gitPath, args...)
 		cmd.Dir = dir
-		cmd.Env = []string{"PATH=/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+		cmd.Env = Environment(gitPath)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
@@ -44,9 +51,9 @@ func TestRunUsesControlledEnvironmentAndDisabledHooks(t *testing.T) {
 	t.Setenv("GIT_DIR", t.TempDir()) // an inherited GIT_DIR would redirect Git away from dir
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
-	t.Setenv("GIT_CONFIG_VALUE_0", "/tmp")
+	t.Setenv("GIT_CONFIG_VALUE_0", t.TempDir())
 	res, err := Run(context.Background(), dir, RunOptions{}, "config", "--get", "core.hooksPath")
-	if err != nil || strings.TrimSpace(string(res.Stdout)) != "/dev/null" {
+	if err != nil || strings.TrimSpace(string(res.Stdout)) != os.DevNull {
 		t.Fatalf("hooks must be disabled regardless of the caller environment: %q %v", res.Stdout, err)
 	}
 	if _, err = Run(context.Background(), dir, RunOptions{}, "rev-parse", "--show-toplevel"); err != nil {
@@ -77,7 +84,7 @@ func TestRunEnforcesTimeoutAndStdoutLimitAndHidesStderr(t *testing.T) {
 }
 
 func TestEnvironmentDisablesTerminalPrompts(t *testing.T) {
-	for _, kv := range Environment("/usr/bin/git") {
+	for _, kv := range Environment(gitBinary(t)) {
 		if kv == "GIT_TERMINAL_PROMPT=0" {
 			return
 		}
