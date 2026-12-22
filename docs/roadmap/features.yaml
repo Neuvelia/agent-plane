@@ -4,6 +4,9 @@
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
 needs_decision:
+  - id: F3.1-Q10
+    feature: F3.1
+    text: "Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the default root %LOCALAPPDATA%\\agentplane\\wt with hashed directory names; the line-endings rule, Windows only (core.autocrlf/core.eol read at preflight, passed with -c); the event schema number when event paths also accept absolute Windows paths (recommended: keep 20, validation only accepts more, as in ADR-0074; alternative: take the next number); the platform-neutral preflight codes (symlinks_unsupported, path_too_long, case_collision which also changes macOS, unrepresentable_path); the W-T1..W-T6 split in the F3.1 spec. Once accepted, ADR-0082 supersedes the Windows lines of F3.1b-AC13, the F3.1b/F3.1c specs and ADR-0041 (they cite a platform message that does not exist)."
   - id: F3.3-Q6
     feature: F3.3
     text: "Interrupted run whose log has a run-scoped cancel_requested and no run_finished: resume finishes it cancelled with the recorded reason (recommended), or refuses with E_RESUME_CANCEL_REQUESTED and leaves it interrupted. See docs/features/F3.3-resume-recovery.md, T0 open question 6."
@@ -868,13 +871,15 @@ features:
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
     out_of_scope:
       - "Zaawansowane semantic merge/rebase może pozostać manualne."
-    decisions: ["ADR-0024"]
+    decisions: ["ADR-0024", "ADR-0082"]
     divergences:
       - text: "Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha."
         adr: ADR-0024
       - text: "Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji."
         adr: ADR-0041
-    tasks: [189]
+      - text: "Tylko Linux i macOS; Windows proponowany w ADR-0082."
+        issue: 324
+    tasks: [189, 324]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap
