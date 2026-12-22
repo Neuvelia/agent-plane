@@ -9,6 +9,7 @@ spec before changing an IPC or API boundary.
 | Concern | Start here |
 | --- | --- |
 | Sidecar lifecycle, token, API forwarding, SSE and window setup | `main.cjs` |
+| Sidecar binary: checkout (`AGENTPLANE_BIN`, `bin/`) or packaged (resources only, version must equal the app's; REL1 requirements 6 and 7) | `sidecar.cjs` |
 | Exact renderer request routes | `allowlist.cjs` |
 | The narrow `window.agentplane` bridge and subscriptions | `preload.cjs` |
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |

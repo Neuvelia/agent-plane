@@ -155,6 +155,19 @@ when the e2e fails. The e2e and smoke steps are not blocking: a failure shows
 as a failed step and a warning, not a failed job. If the e2e flakes, capture a
 Playwright trace rather than retrying silently.
 
+`desktop package (macos-arm64)` (`macos-latest`, REL1 first step) runs for the
+same paths as `desktop`. It is advisory, not a required check, and the
+workflow does not fail with it (`continue-on-error`). It runs `make
+desktop-package`, then checks the `.dmg` and the `.app`: the bundled sidecar is
+a darwin/arm64 binary that reports the app's version, the ad-hoc signature
+verifies, `app.asar` holds no sources, tests, source maps or `node_modules`,
+and the mounted image holds the app and an `Applications` link. Last it starts
+the app with `open` (LaunchServices, as the Finder or Dock does) with
+`AGENTPLANE_BIN=/usr/bin/false`, waits for the bundled sidecar's `serve`, quits
+the app and expects no sidecar left. Then it starts a copy of the app whose
+sidecar is a plain `go build` (`0.0.0-dev`) and expects the version error and
+no `serve`. It publishes nothing, uploads no artifact and uses no secret.
+
 `.github/workflows/ci-other-os.yml` runs `scripts/check.sh` on `windows-x64`
 (`windows-latest`), only when started by hand on a branch (Actions,
 `ci-other-os`, Run workflow). Windows is not yet a supported target because

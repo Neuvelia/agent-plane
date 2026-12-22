@@ -27,10 +27,20 @@ same target writes the right name on every platform; without `make`, run
 with an error naming the path that was tried and how to build it
 (`test/sidecar.test.ts`).
 
-Packaged app (not implemented): the repository-relative default holds only for a
-checkout (`npm start`). A packaged app is expected to ship the engine under
-`process.resourcesPath` and pass that path through the same resolver; that choice
-is deferred until packaging is activated.
+Packaged app (REL1 first step, macOS arm64 `.dmg`, `make desktop-package`; see
+the root README, "Install / run from a .dmg"): the repository default and
+`AGENTPLANE_BIN` hold only for a checkout (`npm start`). When `app.isPackaged`
+is true, `locateSidecar` resolves only `<process.resourcesPath>/bin/agentplane`,
+reads no environment variable and never falls back to `PATH`; before each start
+`checkSidecarVersion` runs `agentplane version` (empty environment, 10 s bound)
+and refuses an engine whose first output line is not exactly `app.getVersion()`
+(`test/sidecar.test.ts`). "Version" today means `desktop/package.json`'s
+`version` (`0.0.0` until the first release tag): `make desktop-package` stamps
+the sidecar with it through `-ldflags -X agentplane/internal/version.current`,
+while `make build` leaves `0.0.0-dev`, so a packaged app refuses an engine from
+a plain build. The package configuration is `electron-builder.cjs`
+(`electron-builder` is a pinned development-only dependency, ADR-0030;
+`test/package-config.test.ts`).
 
 Verified platforms:
 
