@@ -6,19 +6,11 @@
 .su{
   --su-line:var(--card-line);
   --su-control:var(--raised);--su-control-hover:var(--raised-hover);
-  --su-pr-bg:var(--fg);--su-pr-fg:#0A0A0A;--su-pr-hover:#FFFFFF;
-  --su-shadow:0 6px 20px rgba(0,0,0,.55);
-  /* Brand text on brand-soft: the solid brand measures 4.3:1 there, this lighter one passes (canvas tm.css brand-text). */
-  --su-brand-text:#6CB4FF;
+  --su-pr-bg:var(--primary-bg);--su-pr-fg:var(--primary-fg);--su-pr-hover:var(--primary-hover);
+  --su-shadow:var(--elevation);
+  --su-brand-text:var(--brand-text);
   --su-ease:cubic-bezier(.2,.8,.2,1);
   display:flex;flex-direction:column;height:100%;min-height:0;background:var(--bg);color:var(--fg);font-size:var(--type-body-size);line-height:1.45
-}
-/* Light theme (F2.5c): the canvas's light artboards ("Setup, revised" 1-4 · light, tm.css .light). */
-:root[data-theme="light"] .su{
-  --su-line:rgba(0,0,0,.14);
-  --su-pr-bg:#1D1D1F;--su-pr-fg:#FFFFFF;--su-pr-hover:#2C2C2E;
-  --su-shadow:0 2px 10px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.04);
-  --su-brand-text:var(--brand)
 }
 .su :is(h1,h2,p){margin:0}
 
@@ -71,8 +63,8 @@
 
 /* Step 1: the graph */
 .su-flow{position:relative;width:100%;display:flex;align-items:center;justify-content:center;padding:28px 0}
-.su-node{position:relative;z-index:1;width:150px;flex:none;border:1px solid var(--su-line);border-radius:var(--radius-12);background:var(--bg);padding:16px 14px;display:flex;flex-direction:column;align-items:center;gap:var(--space-8);box-shadow:var(--su-shadow)}
-.su-node .su-glyph{width:44px;height:44px;border-radius:12px;background:var(--fill-6);display:flex;align-items:center;justify-content:center}
+.su-node{position:relative;z-index:1;width:min(150px,21%);flex:none;border:1px solid var(--su-line);border-radius:var(--radius-12);background:var(--bg);padding:16px 14px;display:flex;flex-direction:column;align-items:center;gap:var(--space-8);box-shadow:var(--su-shadow)}
+.su-node .su-glyph{width:44px;height:44px;border-radius:12px;background:var(--brand-wash);color:var(--brand-text);display:flex;align-items:center;justify-content:center}
 .su-node b{font-size:var(--type-lede-size);font-weight:600}
 .su-node .id{font:400 var(--type-small-size) var(--font-mono);color:var(--muted)}
 .su-link{flex:1 1 40px;max-width:72px;height:2px;position:relative}
@@ -154,11 +146,18 @@
 .su-foot{flex:none;min-height:72px;display:flex;align-items:center;gap:var(--space-12);padding:var(--space-12) 24px;border-top:1px solid var(--hairline);flex-wrap:wrap;background:var(--bg)}
 .su-foot .hint{font-size:var(--type-small-size);color:var(--muted)}
 
+@media (max-height:780px){
+  .su .su-stage{padding:24px 16px}
+  .su-col{gap:20px}
+  .su-flow{padding:12px 0}
+  .su-h{font-size:32px}
+}
 @media (max-width:900px){
   .su-stage{padding:40px 16px 24px}
   .su-h{font-size:32px}
   .su-flow{flex-wrap:wrap;gap:12px}
   .su-link,.su-pulse{display:none}
+  .su-node{width:130px}
   .su-tpls,.su-lanes{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){

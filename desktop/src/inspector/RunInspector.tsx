@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Icon } from '../ui/icons'
 import { copyDisplayed } from '../clipboard'
 import { useConnectionReport } from '../connection'
 import { useRunStream } from '../hooks'
@@ -18,6 +19,7 @@ import './inspector.css'
 export interface RunInspectorProps {
   runId: string
   onBack: () => void
+  returnToSource?: { label: string; onSelect: () => void }
   /** Run again…: opens New run, where the person picks the graph and inputs. */
   onRunAgain?: () => void
   /** "Open a graph…": opens the editor's file chooser (the run holds no grant to its file). */
@@ -81,7 +83,7 @@ function CopyId({ id }: { id: string }) {
   )
 }
 
-export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSettings }: RunInspectorProps) {
+export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpenEditor, onOpenSettings }: RunInspectorProps) {
   const { t, locale } = useI18n()
   const { run, graph, yaml, following, notFound, unsupported, lost, reconnect } = useRunStream(runId)
   const list = useMemo(() => steps(run, graph), [run, graph])
@@ -92,6 +94,11 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSe
   const bar = (
     <header className="ri-bar">
       <nav className="ri-crumb" aria-label={t('ri.breadcrumb')}>
+        {returnToSource && (
+          <button type="button" className="ri-return" onClick={returnToSource.onSelect} aria-label={returnToSource.label} title={returnToSource.label} data-testid="run-return">
+            <Icon name="back" />
+          </button>
+        )}
         <button type="button" className="ri-link" onClick={onBack} data-testid="run-back">
           {t('nav.runs')}
         </button>
@@ -101,11 +108,10 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSe
         <span className="ri-name">{run.graphId ?? t('ri.run')}</span>
         {!notFound && !unsupported && <CopyId id={runId} />}
       </nav>
-      <span className="ri-sp" />
       {!notFound && !unsupported && (active ? (
         <RunCancel runId={runId} run={run} look={CANCEL_LOOK} />
       ) : (
-        <>
+        <div className="ri-actions">
           <button type="button" className="btn hit" onClick={onOpenEditor} data-testid="run-open-editor">
             {t('ri.openEditor')}
           </button>
@@ -115,7 +121,7 @@ export function RunInspector({ runId, onBack, onRunAgain, onOpenEditor, onOpenSe
             </svg>
             {t('ri.runAgain')}
           </button>
-        </>
+        </div>
       ))}
     </header>
   )

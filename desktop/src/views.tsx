@@ -15,11 +15,16 @@ import { Button, Card, Field, HelpTip, ListRow, Pill, SegmentedControl } from '.
 // Runs list and Approvals on the design system. The run inspector lives in
 // inspector/ (F2.5g), New run in NewRun.tsx (F2.5e).
 
-export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
+export interface RunsSelection {
+  filter: RunFilter
+  groupBy: RunGroupBy
+}
+
+export function RunsList({ onOpen, initialSelection }: { onOpen: (id: string, selection: RunsSelection) => void; initialSelection?: RunsSelection }) {
   const { t, locale } = useI18n()
   const { data: runs, status, retry } = usePoll(listRuns, 1500)
-  const [filter, setFilter] = useState<RunFilter>({ repo: '', graph: '' })
-  const [groupBy, setGroupBy] = useState<RunGroupBy>('none')
+  const [filter, setFilter] = useState<RunFilter>(initialSelection?.filter ?? { repo: '', graph: '' })
+  const [groupBy, setGroupBy] = useState<RunGroupBy>(initialSelection?.groupBy ?? 'none')
   useConnectionReport('runs', status === 'error')
   const shown = useMemo(() => filterRuns(runs ?? [], filter), [runs, filter])
   const labels = useMemo(() => repoLabels(runs ?? []), [runs])
@@ -28,7 +33,7 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
   const graphs = useMemo(() => sortedUnique((runs ?? []).map((r) => r.graph_id)), [runs])
   const groupLabel = (key: string) => (groupBy === 'repo' ? repoLabel(key) : key)
   return (
-    <section>
+    <section className="list-page">
       <h1>{t('runs.title')}</h1>
       {status === 'error' ? (
         <EngineErrorState onRetry={retry} />
@@ -44,6 +49,7 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
             <Field label={t('runs.filter.repo')} htmlFor="runs-filter-repo">
               <select id="runs-filter-repo" className="input" value={filter.repo} onChange={(e) => setFilter({ ...filter, repo: e.target.value })} data-testid="runs-filter-repo">
                 <option value="">{t('runs.filter.all')}</option>
+                {filter.repo && !repos.includes(filter.repo) && <option value={filter.repo}>{t('runs.filter.unavailable')}</option>}
                 {repos.map((r) => (
                   <option key={r} value={r}>
                     {repoLabel(r)}
@@ -54,6 +60,7 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
             <Field label={t('runs.filter.graph')} htmlFor="runs-filter-graph">
               <select id="runs-filter-graph" className="input" value={filter.graph} onChange={(e) => setFilter({ ...filter, graph: e.target.value })} data-testid="runs-filter-graph">
                 <option value="">{t('runs.filter.all')}</option>
+                {filter.graph && !graphs.includes(filter.graph) && <option value={filter.graph}>{filter.graph}</option>}
                 {graphs.map((g) => (
                   <option key={g} value={g}>
                     {g}
@@ -61,12 +68,15 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
                 ))}
               </select>
             </Field>
-            <SegmentedControl
-              label={t('runs.groupBy')}
-              value={groupBy}
-              onChange={setGroupBy}
-              segments={(['none', 'repo', 'graph'] as const).map((g) => ({ value: g, label: t(`runs.group.${g}`), testId: `runs-group-${g}` }))}
-            />
+            <div className="field runs-group">
+              <span className="lb">{t('runs.groupBy')}</span>
+              <SegmentedControl
+                label={t('runs.groupBy')}
+                value={groupBy}
+                onChange={setGroupBy}
+                segments={(['none', 'repo', 'graph'] as const).map((g) => ({ value: g, label: t(`runs.group.${g}`), testId: `runs-group-${g}` }))}
+              />
+            </div>
           </div>
           {shown.length === 0 ? (
             <div className="empty-state" data-testid="runs-no-match">
@@ -105,7 +115,7 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
                         </td>
                         {/* A real button; its ::after stretches over the row so the whole row is clickable. */}
                         <td>
-                          <button type="button" className="row-link" onClick={() => onOpen(r.run_id)} data-testid="run-open">
+                          <button type="button" className="row-link" onClick={() => onOpen(r.run_id, { filter, groupBy })} data-testid="run-open">
                             {r.graph_id}
                           </button>
                         </td>
@@ -134,14 +144,14 @@ export function RunsList({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-export function Approvals({ onOpen }: { onOpen: (runId: string) => void }) {
+export function Approvals({ onOpen, initialSelected }: { onOpen: (runId: string, selected: string) => void; initialSelected?: string }) {
   const { t } = useI18n()
   const { data: approvals, status, retry } = usePoll(listApprovals, 1000)
-  const [chosen, setChosen] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string | null>(initialSelected ?? null)
   useConnectionReport('approvals', status === 'error')
   if (status === 'error' || !approvals || approvals.length === 0)
     return (
-      <section>
+      <section className="list-page">
         <h1>{t('approvals.title')}</h1>
         {status === 'error' ? (
           <EngineErrorState onRetry={retry} />
@@ -157,7 +167,7 @@ export function Approvals({ onOpen }: { onOpen: (runId: string) => void }) {
   // Unless the person picked one that is still pending, show the first.
   const current = approvals.find((a) => a.node_run_id === chosen) ?? approvals[0]!
   return (
-    <section>
+    <section className="list-page">
       <h1>{t('approvals.title')}</h1>
       <div className="approvals-grid">
         <Card title={t('approvals.inbox')} subtitle={t('approvals.pendingCount', { count: approvals.length })} action={<HelpTip>{t('approvals.inboxHelp')}</HelpTip>} testId="approvals-inbox">
@@ -173,7 +183,7 @@ export function Approvals({ onOpen }: { onOpen: (runId: string) => void }) {
           key={current.node_run_id}
           title={current.node_id}
           subtitle={t('approvals.run', { id: current.run_id.slice(0, 8) })}
-          action={<Button size="sm" onClick={() => onOpen(current.run_id)}>{t('approval.openRun')}</Button>}
+          action={<Button size="sm" onClick={() => onOpen(current.run_id, current.node_run_id)}>{t('approval.openRun')}</Button>}
           testId="approval-card"
         >
           <ApprovalBox runId={current.run_id} nodeRunId={current.node_run_id} prompt={current.prompt} context={current.context} blastRadius={readBlastRadius(current.blast_radius)} />

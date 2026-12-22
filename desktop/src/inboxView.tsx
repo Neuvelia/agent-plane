@@ -9,6 +9,7 @@ import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import { EngineErrorState, LoadingState } from './states'
 import type { ChosenGraph, RunSummary } from './types'
+import { GraphIllustration } from './ui/GraphIllustration'
 import { Glyph } from './ui/glyphs'
 
 // F2.5b: the Inbox is a triage queue (Tarmind Dashboard UX canvas, artboard
@@ -69,7 +70,7 @@ function QueueRow({ item, selected, age, decision, held, onPick }: { item: Inbox
       <button type="button" className={cls} aria-current={selected ? 'true' : undefined} onClick={onPick} data-testid="inbox-item" data-kind={item.kind} data-held={held ? 'true' : undefined}>
         <span className="inbox-row-glyph"><Glyph kind={KIND_GLYPH[item.kind]} /></span>
         <span className="inbox-row-text">
-          <span className="inbox-row-name">{item.graphId}</span>
+          <span className="inbox-row-name" title={item.graphId}>{item.graphId}</span>
           {item.kind === 'approval' && !decision && <span className="sr-only">{t('status.approval.pending')}</span>}
           <span className="inbox-row-sub">{sub}</span>
         </span>
@@ -95,7 +96,7 @@ function InboxEmpty({ onNewRun, onOpenGraph, onAllRuns }: { onNewRun: () => void
   }
   return (
     <div className="inbox-empty" data-testid="inbox-empty">
-      <Glyph kind="ok" />
+      <GraphIllustration />
       <h2>{t('inbox.empty.title')}</h2>
       <p className="mu">{t('inbox.empty.body')}</p>
       <div className="inbox-empty-actions">
@@ -108,8 +109,14 @@ function InboxEmpty({ onNewRun, onOpenGraph, onAllRuns }: { onNewRun: () => void
   )
 }
 
+export interface InboxSelection {
+  filter: InboxFilter
+  key: string
+}
+
 export interface InboxProps {
-  onOpenRun: (id: string) => void
+  initialSelection?: InboxSelection
+  onOpenRun: (id: string, selection: InboxSelection) => void
   onNewRun: () => void
   onOpenGraph: (graph: ChosenGraph) => void
   onAllRuns: () => void
@@ -117,14 +124,14 @@ export interface InboxProps {
   nowOverride?: Date
 }
 
-export function Inbox({ onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride }: InboxProps) {
+export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride }: InboxProps) {
   const { t, locale } = useI18n()
   const polledRuns = usePoll(listRuns, 1500)
   const polledApprovals = usePoll(listApprovals, 1000)
   const failed = polledRuns.status === 'error' || polledApprovals.status === 'error'
   useConnectionReport('inbox', failed)
-  const [filter, setFilter] = useState<InboxFilter>('all')
-  const [picked, setPicked] = useState<string | null>(null)
+  const [filter, setFilter] = useState<InboxFilter>(initialSelection?.filter ?? 'all')
+  const [picked, setPicked] = useState<string | null>(initialSelection?.key ?? null)
   const [decisions, setDecisions] = useState<Decisions>(noDecisions)
   // After Next, the item Next went to takes focus once (a one-shot token, cleared when used).
   const [focusKey, setFocusKey] = useState<string | null>(null)
@@ -163,11 +170,11 @@ export function Inbox({ onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride
   // Rows the list no longer holds, kept because their decision was taken here and recorded.
   const liveKeys = new Set(live.map((i) => i.key))
   return (
-    <section className="inbox" data-testid="inbox" aria-labelledby="inbox-title">
-      <div className="inbox-queue" role="region" aria-label={t('inbox.queue')}>
+    <section className="inbox" data-testid="inbox" aria-label={t('inbox.title')}>
+      <div className="inbox-queue" role="region" aria-labelledby="inbox-title">
         <header className="inbox-head">
-          <div>
-            <h1 id="inbox-title">{t('inbox.title')}</h1>
+          <div className="inbox-heading">
+            <h1 id="inbox-title">{t('inbox.queue')}</h1>
             <div className="mu inbox-date">{date}</div>
           </div>
           <RecentRuns runs={polledRuns.data!} />
@@ -198,7 +205,7 @@ export function Inbox({ onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride
             focusOnMount={focusKey === current.key}
             onFocused={() => setFocusKey(null)}
             decidedHere={decisions.here[current.key] !== undefined}
-            onOpenRun={onOpenRun}
+            onOpenRun={(id) => onOpenRun(id, { filter, key: current.key })}
             onDecided={() => setDecisions((d) => markDecidedHere(d, current))}
             onSettled={(decision) => setDecisions((d) => recordDecision(d, current.key, decision))}
             onNext={next}
