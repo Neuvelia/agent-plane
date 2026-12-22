@@ -132,14 +132,88 @@ func TestRunWithPolicyHoldsNoSecretValue(t *testing.T) {
 	}
 }
 
-// Until serve --policy-mode lands, a served run evaluates a policy in audit
-// mode, like run without the flag: the sidecar composes the probe and root
-// resolution, so a paths.write policy does not fail preflight.
-func TestServeRunEvaluatesPolicyInAuditMode(t *testing.T) {
-	path := policyGraph(t, "{defaults: {network: off, paths: {write: [out/**]}}}")
-	s := startServe(t)
+// Owner decision N3 of #376: serve --policy-mode applies to every run the
+// sidecar starts and, like run, a graph can raise it and never lower it. A run
+// that fails policy preflight is refused by POST /runs (422, the diagnostics)
+// before any store entry exists, as a failed secret preflight is. The default
+// is audit, like run's, so a paths.write policy does not fail preflight there.
+func TestServePolicyModeFlagCannotBeLowered(t *testing.T) {
+	audit := policyGraph(t, "{mode: audit, defaults: {network: off, paths: {write: [out/**]}}}")
+	enforce := policyGraph(t, "{mode: enforce, defaults: {network: off}}")
+	for i, tc := range []struct {
+		flags    []string
+		graph    string
+		wantCode int
+	}{
+		{nil, audit, http.StatusAccepted},
+		{[]string{"--policy-mode", "audit"}, audit, http.StatusAccepted},
+		{[]string{"--policy-mode", "enforce"}, audit, http.StatusUnprocessableEntity},
+		{[]string{"--policy-mode", "audit"}, enforce, http.StatusUnprocessableEntity},
+	} {
+		s := startServe(t, tc.flags...)
+		code, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(tc.graph)+`}`)
+		if code != tc.wantCode {
+			t.Fatalf("case %d %v: %d %s", i, tc.flags, code, body)
+		}
+		if code == http.StatusAccepted {
+			continue
+		}
+		if !strings.Contains(body, "policy_unenforceable") {
+			t.Fatalf("%v: refusal does not name policy_unenforceable: %s", tc.flags, body)
+		}
+		if entries, _ := os.ReadDir(s.dir); len(entries) != 0 {
+			t.Fatalf("%v: a failed policy preflight left store entries: %v", tc.flags, entries)
+		}
+	}
+}
+
+// An invalid serve --policy-mode is a usage error, as it is for run.
+func TestServeRejectsUnknownPolicyMode(t *testing.T) {
+	code, _, stderr := invoke(t, context.Background(), "serve", "--policy-mode", "strict")
+	if code != exitUsage || !strings.Contains(stderr, "--policy-mode must be audit or enforce") {
+		t.Fatalf("exit=%d stderr=%q", code, stderr)
+	}
+}
+
+// Acceptance map row 16 on serve: a policy graph with an echoed secret keeps
+// the value out of every API response and the store, in audit and in enforce
+// mode (serve shows no report).
+func TestServeWithPolicyHoldsNoSecretValue(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/base64")
+	t.Setenv(deliveryEnvName, deliveryValue)
+	node := strings.Replace(leakNode, "secret_env: {GH_TOKEN: tok}}", "secret_env: {GH_TOKEN: tok}, policy: {network: on}}", 1)
+	path := writeGraph(t, secretGraphText(node))
+	for _, mode := range []string{"audit", "enforce"} {
+		s := startServe(t, "--policy-mode", mode)
+		_, bodies := startSecretRun(t, s, path)
+		for _, body := range bodies {
+			testenv.AssertNoSecretText(t, mode+" API response", body, deliveryValue)
+		}
+		s.closeStdin()
+		testenv.AssertNoSecretBytes(t, s.dir, deliveryValue)
+	}
+}
+
+// Requirement 9 on serve: a served run that fails policy preflight in enforce
+// mode is refused by POST /runs (422) naming policy_unenforceable and the
+// denied grant; the node never starts, no store entry exists and the secret's
+// value is in no response.
+func TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/env")
+	t.Setenv(deliveryEnvName, deliveryValue)
+	dump := filepath.Join(t.TempDir(), "dump")
+	node := strings.Replace(dumpEnvNode("a", "GH_TOKEN: tok", dump), "secret_env: {GH_TOKEN: tok}}", "secret_env: {GH_TOKEN: tok}, policy: {network: on, paths: {write: [out/**]}}}", 1)
+	path := writeGraph(t, secretGraphText(node))
+	s := startServe(t, "--policy-mode", "enforce")
 	code, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(path)+`}`)
-	if code != http.StatusAccepted {
-		t.Fatalf("serve refused an audit policy: %d %s", code, body)
+	if code != http.StatusUnprocessableEntity || !strings.Contains(body, "policy_unenforceable") || !strings.Contains(body, "secret_policy_denied") {
+		t.Fatalf("%d %s", code, body)
+	}
+	testenv.AssertNoSecretText(t, "POST /runs refusal", body, deliveryValue)
+	if _, err := os.Stat(dump); err == nil {
+		t.Error("the node ran although policy preflight failed")
+	}
+	if entries, _ := os.ReadDir(s.dir); len(entries) != 0 {
+		t.Fatalf("a failed policy preflight left store entries: %v", entries)
 	}
 }

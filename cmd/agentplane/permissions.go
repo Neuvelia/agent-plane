@@ -61,9 +61,9 @@ func builtMechanisms() permissions.Mechanisms {
 }
 
 // policyModeFlag registers --policy-mode (F3.9 requirement 4): the runner's
-// mode, which a graph can raise to enforce and never lower. `run` has it;
-// `serve` gets the same flag for every run it starts (owner decision N3 of
-// #376) in a follow-up change on #376.
+// mode, which a graph can raise to enforce and never lower. `run` has it for
+// one run; `serve` has it for every run that sidecar starts (owner decision N3
+// of #376).
 func policyModeFlag(fs *flag.FlagSet) *string {
 	return fs.String("policy-mode", string(graph.PolicyModeAudit), "execution policy mode: audit or enforce; a graph can raise it, never lower it")
 }

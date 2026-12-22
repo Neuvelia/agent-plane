@@ -41,6 +41,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store")
+	policyModeText := policyModeFlag(fs)
 	var redactEnv inputFlags
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
 	var isolation isolationFlags
@@ -64,6 +65,10 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	serveAgents.build()
 	if *concurrency < 1 {
 		return usageError("serve", errors.New("--max-concurrency must be at least 1"), false, stdout, stderr)
+	}
+	policyMode, err := parsePolicyMode(*policyModeText)
+	if err != nil {
+		return usageError("serve", err, false, stdout, stderr)
 	}
 	if _, err := isolation.policy(); err != nil {
 		return usageError("serve", err, false, stdout, stderr)
@@ -111,7 +116,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		WorkspaceCount:     countWorkspace,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories})
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -185,6 +190,10 @@ type serveRunOptions struct {
 	// registered reads the sidecar's registered repository set (ADR-0063); nil
 	// means an empty set, so every Agent graph is refused.
 	registered registeredRoots
+	// policyMode is --policy-mode, the runner's mode for every run this
+	// sidecar starts; a graph can raise it, never lower it (owner decision N3
+	// of #376). Served runs show no report: the desktop view is F3.9c.
+	policyMode graph.PolicyMode
 }
 
 // runConcurrency is the bound one served run uses: the lower per-run value
@@ -247,9 +256,10 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
-		// Served runs evaluate a policy like `run` in its default audit mode and
-		// show no report (the desktop view is F3.9c); --policy-mode follows (N3 of #376).
-		opts.Policy = runPolicy(graph.PolicyModeAudit, nil)
+		// Served runs evaluate a policy like `run` does, in the --policy-mode
+		// mode, and show no report (the desktop view is F3.9c). A preflight
+		// failure is the 422 StartError below, before any store entry exists.
+		opts.Policy = runPolicy(config.policyMode, nil)
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
