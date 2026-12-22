@@ -134,9 +134,41 @@ func TestDiffCancelledContextReturnsWithoutPartialPayloads(t *testing.T) {
 
 func TestDiffUnrepresentablePathIsCountedNotListed(t *testing.T) {
 	dir := newRepo(t, nil)
+	if !hasLiteralColonName(t) {
+		t.Skip("this file system cannot hold a ':' in a file name (NTFS treats it as an alternate data stream)")
+	}
 	got := compare(t, newRecorder(t), dir, nil, func() {
 		write(t, dir, "ok.txt", "x\n")
 		write(t, dir, "colon:name.txt", "x\n")
+	})
+	if !equalStrings(paths(got), []string{"ok.txt"}) || got.Summary.DiagnosticCode != events.DiffUnsupportedEntry {
+		t.Fatalf("files=%v summary=%+v", paths(got), got.Summary)
+	}
+}
+
+// hasLiteralColonName probes whether a file named "colon:name.txt" appears
+// under exactly that name in a directory listing.
+func hasLiteralColonName(t *testing.T) bool {
+	t.Helper()
+	probe := t.TempDir()
+	if os.WriteFile(filepath.Join(probe, "colon:name.txt"), []byte("x"), 0o644) != nil {
+		return false
+	}
+	entries, err := os.ReadDir(probe)
+	return err == nil && len(entries) == 1 && entries[0].Name() == "colon:name.txt"
+}
+
+func TestDiffOverlongPathIsCountedNotListed(t *testing.T) {
+	dir := newRepo(t, nil)
+	gitIn(t, dir, "config", "core.longpaths", "true") // Git for Windows; ignored elsewhere
+	seg := strings.Repeat("a", 250)                   // <= NAME_MAX on Linux/macOS
+	long := strings.Join([]string{seg, seg, seg, seg, seg, "f.txt"}, "/")
+	if len(long) <= events.MaxAttemptDiffPathBytes {
+		t.Fatalf("fixture path is only %d bytes", len(long))
+	}
+	got := compare(t, newRecorder(t), dir, nil, func() {
+		write(t, dir, "ok.txt", "x\n")
+		write(t, dir, long, "x\n")
 	})
 	if !equalStrings(paths(got), []string{"ok.txt"}) || got.Summary.DiagnosticCode != events.DiffUnsupportedEntry {
 		t.Fatalf("files=%v summary=%+v", paths(got), got.Summary)
