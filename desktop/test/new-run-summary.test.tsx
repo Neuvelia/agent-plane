@@ -92,6 +92,16 @@ describe('[F2.14-AC2] the summary model', () => {
     ])
   })
 
+  it('names every adapter of a loop with tiers once, in tier order, and never an empty one (F1.6b)', () => {
+    const def = agentGraph('claude').definition
+    const { adapter: _, ...config } = def.nodes.fix!.config!
+    const tiers = [{ adapter: 'codex', attempts: 1 }, { adapter: 'claude', attempts: 1 }, { adapter: 'codex', attempts: 1 }]
+    def.nodes.fix = { ...def.nodes.fix!, config, loop: { max_attempts: 3, tiers, gate: {}, bindings: [] } }
+    const s = runSummary(def, claudeAvailable, claudeSettings, [repo])
+    expect(s.nodes.map((n) => n.adapters)).toEqual([['codex', 'claude']])
+    expect(s.adapters.map((a) => [a.id, a.nodes])).toEqual([['claude', ['fix']], ['codex', ['fix']]])
+  })
+
   it('shows no version for an adapter the engine does not report as available', () => {
     const s = runSummary(agentGraph('claude').definition, linux, null, [])
     expect(s.adapters[0]!.tool).toMatchObject({ kind: 'agent_adapter', status: 'not_configured' })
