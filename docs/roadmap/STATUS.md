@@ -201,11 +201,8 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-- **F3.3-Q1** (F3.3): Run deadline across a resume (F3.4 Q8): time spent running, wall clock since the original run_started, or a fresh deadline at each resume. Recommended: time spent running. Needed by T7 (F3.4 D4). See docs/features/F3.3-resume-recovery.md, T0 open question 1.
-- **F3.3-Q2** (F3.3): Whether a Gate node interrupted mid-evaluation is re-evaluated automatically instead of becoming uncertain. Recommended: yes for Gate, uncertain for Shell and Agent. T0 open question 2.
-- **F3.3-Q3** (F3.3): Whether --retry is supported for a node inside a loop in v1. Recommended: refuse with E_RESUME_RETRY_UNSUPPORTED. T0 open question 3.
-- **F3.3-Q4** (F3.3): Whether E_RESUME_VALUES_MISSING lists every missing node and port or only the first. Recommended: list all. T0 open question 4.
-- **F3.3-Q5** (F3.3): Resume under a different runtime version: refuse only when the binary cannot read the log's event schema, otherwise allow and record. Recommended: that. T0 open question 5.
+- **F3.3-Q6** (F3.3): Interrupted run whose log has a run-scoped cancel_requested and no run_finished: resume finishes it cancelled with the recorded reason (recommended), or refuses with E_RESUME_CANCEL_REQUESTED and leaves it interrupted. See docs/features/F3.3-resume-recovery.md, T0 open question 6.
+- **F3.3-Q7** (F3.3): Whether the private run manifest resume.json and graph-input value files are part of FR4/FR5 (FR2 cannot be evaluated without them). Recommended: yes. T0 open question 7.
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 
 ## Open criteria
