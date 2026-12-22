@@ -939,7 +939,7 @@ features:
           - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
-        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. Terminate uznaje grupę za pustą tylko z dowodem (#412 D1 = A, poprawka ADR-0059 z 2026-12-22); przy obcym lub ukrytym /proc grupa samych niezebranych zombie kończy się jako leak. macOS nie testowany (brak hosta)."
+        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. Terminate uznaje grupę za pustą tylko z dowodem (#412 D1 = A, poprawka ADR-0059 z 2026-12-22); przy obcym lub ukrytym /proc grupa samych niezebranych zombie kończy się jako leak. Właściciel przyjął 2026-12-22 dwa ograniczenia (poprawka ADR-0059, punkty 3 i 4): po SIGKILL można przeoczyć proces innego użytkownika, którego nie wolno sygnalizować i który ciągle się rozwidla, a sprzątanie z łańcucha bardzo krótkich procesów może zostać przerwane przed końcem grace i zapisane jako graceful. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
         status: met

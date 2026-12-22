@@ -157,10 +157,11 @@ func (t *Tree) look() groupState {
 // A complete listing without a live member is therefore proof, however many
 // other programs keep forking.
 //
-// The signal does not reach a member that we may not signal, for example one that
-// became another user. Such a member would have to be replaced by its own child
-// during each of the two scans to be missed; it could as well leave the group,
-// which is out of scope. Empty does not rely on this proof.
+// This holds only for members that got the signal. kill succeeds when it reached at
+// least one member, so a member that we may not signal (one that became another
+// user, unless we have CAP_KILL) can go on forking unnoticed. If it keeps handing
+// over to a new child, the listing misses it and the group is called gone while a
+// member runs. Empty does not rely on this rule.
 func (t *Tree) lookAfterKill() groupState {
 	state := t.glance()
 	if state == noneSeen {
@@ -190,7 +191,7 @@ func (t *Tree) signal(sig syscall.Signal) error {
 
 // patiently answers noneSeen only after look has said so for unseenBound without a
 // break, and maybeLive until then.
-func patiently(look func() groupState) func() groupState {
+func patiently(look func() groupState, now func() time.Time) func() groupState {
 	var since time.Time
 	return func() groupState {
 		state := look()
@@ -199,9 +200,9 @@ func patiently(look func() groupState) func() groupState {
 			return state
 		}
 		if since.IsZero() {
-			since = time.Now()
+			since = now()
 		}
-		if time.Since(since) < unseenBound {
+		if now().Sub(since) < unseenBound {
 			return maybeLive
 		}
 		return noneSeen
@@ -215,7 +216,7 @@ func (t *Tree) waitGone(ctx context.Context, limit time.Duration, escalate <-cha
 	defer timer.Stop()
 	tick := time.NewTicker(pollInterval)
 	defer tick.Stop()
-	exited, patientLook := t.done, patiently(look)
+	exited, patientLook := t.done, patiently(look, time.Now)
 	for {
 		if state := patientLook(); state != maybeLive {
 			return state
@@ -255,8 +256,8 @@ func (t *Tree) terminate(ctx context.Context, p Policy) (Outcome, error) {
 	}
 	out.Method = MethodForced
 	if stopped == noneSeen && look() == provenGone {
-		// Every member that was seen had ended before SIGKILL, which only made the
-		// listing conclusive.
+		// No complete listing showed a live member before SIGKILL or after it. A
+		// member in the middle of a hand-over may still have been killed.
 		out.Method = MethodGraceful
 	}
 	state := t.waitGone(context.Background(), verifyBound, nil, look)

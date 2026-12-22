@@ -26,8 +26,10 @@ func (p Policy) grace() time.Duration {
 }
 
 // Method records how a tree ended: a graceful stop within the grace, a forced
-// kill after it, or a tree that was already gone. On Linux a graceful stop may
-// include a SIGKILL that was sent only to prove that nothing was left (ADR-0059).
+// kill after it, or a tree that was already gone. On Linux "graceful" does not
+// exclude a SIGKILL: it is sent before the grace is over when no live member is
+// seen but forks cannot be ruled out, and it can cut short a cleanup whose steps
+// each fork the next one and exit (ADR-0059, amendment for #412).
 type Method string
 
 // Method values reported by Terminate.
@@ -42,12 +44,13 @@ type Outcome struct {
 	Method  Method
 	Grace   time.Duration // configured
 	Elapsed time.Duration // request to verified empty
-	Leaked  int           // members left after force, unreaped zombies included; at least 1 if the group is not proven empty
+	Leaked  int           // members counted after force, unreaped zombies included; at least 1 if the tree is not proven empty
 }
 
-// LeakError reports a tree that could not be emptied.
+// LeakError reports a tree that is not proven empty after force. The processes it
+// counts may be alive, or zombies where the process table cannot be trusted.
 type LeakError struct{ Leaked int }
 
 func (e *LeakError) Error() string {
-	return fmt.Sprintf("process tree not empty after forced termination: %d process(es) alive", e.Leaked)
+	return fmt.Sprintf("process tree not proven empty after forced termination: %d process(es) may be left", e.Leaked)
 }

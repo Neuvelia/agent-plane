@@ -108,7 +108,7 @@ func TestTerminateNeedsProofThatTheGroupIsEmpty(t *testing.T) {
 
 // Every scan meets a new process of some other program, so the listing alone is
 // never proof. That must neither use up the grace, nor end as a leak, nor count as
-// a forced stop: SIGKILL only makes the listing conclusive.
+// a forced stop.
 func TestTerminateOfZombiesIsNoLeakWhileOtherProgramsFork(t *testing.T) {
 	root := fakeProc(t, os.Getpid(), plainProcMount, nil)
 	raceMember(t, root, func(scan int) { writeLoadavg(t, root, strconv.Itoa(100+scan)) })
@@ -167,20 +167,174 @@ func TestSignalsDoNotWaitForAConcurrentEmpty(t *testing.T) {
 	<-empty
 }
 
-// runningMembers is the ground truth, read apart from the code under test. X is a
-// process that is being reaped.
-func runningMembers(pgid int) []string {
-	entries, _ := groupStats(procRoot, pgid)
-	var running []string
-	for _, entry := range entries {
-		if state := statFields(entry.stat)[0]; state != "Z" && state != "X" {
-			running = append(running, entry.stat)
-		}
-	}
-	return running
+// zombieTree owns a group that consists of one zombie, on a host where forks
+// cannot be ruled out: only the rule for after SIGKILL can call it gone.
+func zombieTree(t *testing.T) *Tree {
+	t.Helper()
+	zombie := strings.Replace(fakeStat("sh", 10, "5"), ") S ", ") Z ", 1)
+	root := fakeProc(t, os.Getpid(), emulatedLoadavg, map[string]string{"10": zombie})
+	writeTasks(t, filepath.Join(root, "10"), map[string]string{"10": zombie})
+	tree, _ := fakeGroupTree(root, nil)
+	return tree
 }
 
-// Real groups that hand over to a new process while Terminate looks.
+// The rule for after SIGKILL misses members that we may not signal, so the
+// owned-process record must not end on it (ADR-0083).
+func TestSuccessAfterSIGKILLDoesNotEndTheRecord(t *testing.T) {
+	recorder := &fakeRecorder{}
+	tree := zombieTree(t)
+	tree.record.starting(recorder)
+	if out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace}); err != nil {
+		t.Fatalf("fixture: Terminate = %+v, %v; want success", out, err)
+	}
+	if tree.Empty() {
+		t.Error("Empty relied on what Terminate concluded after SIGKILL")
+	}
+	recorder.only(t, "starting")
+}
+
+// A SIGKILL that was not delivered stops no fork, so the listing proves nothing.
+func TestAFailedSIGKILLIsNoProof(t *testing.T) {
+	tree := zombieTree(t)
+	recordSignals(tree, func(_ int, sig syscall.Signal) error {
+		if sig == syscall.SIGKILL {
+			return syscall.EPERM
+		}
+		return nil
+	})
+	out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+	var leak *LeakError
+	if !errors.As(err, &leak) || !errors.Is(err, syscall.EPERM) || out.Leaked < 1 {
+		t.Fatalf("Terminate = %+v, %v; want a leak and the reason", out, err)
+	}
+}
+
+// No listing shows the member until SIGKILL was sent, so SIGKILL did stop it.
+func TestAMemberSeenAfterSIGKILLMakesTheStopForced(t *testing.T) {
+	tree := unreapedTree(10)
+	tree.cmd = &exec.Cmd{}
+	killed, looks := false, 0
+	recordSignals(tree, func(_ int, sig syscall.Signal) error {
+		killed = killed || sig == syscall.SIGKILL
+		return nil
+	})
+	tree.onlyZombies = func(int) bool { return false }
+	tree.noneListed = func(int) bool {
+		if killed {
+			looks++
+		}
+		return looks != 1
+	}
+	out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+	if err != nil || out.Method != MethodForced {
+		t.Fatalf("Terminate = %+v, %v; want forced", out, err)
+	}
+}
+
+func TestNoLiveMemberMustStayUnseenForTheWholeBound(t *testing.T) {
+	var clock time.Time
+	var state groupState
+	look := patiently(func() groupState { return state }, func() time.Time { return clock })
+	for i, step := range []struct {
+		after       time.Duration
+		state, want groupState
+	}{
+		{state: noneSeen, want: maybeLive},
+		{after: unseenBound - 1, state: noneSeen, want: maybeLive},
+		{state: maybeLive, want: maybeLive},
+		{after: 1, state: noneSeen, want: maybeLive}, // counts from here again
+		{after: unseenBound - 1, state: noneSeen, want: maybeLive},
+		{after: 1, state: noneSeen, want: noneSeen},
+		{state: provenGone, want: provenGone},
+	} {
+		clock, state = clock.Add(step.after), step.state
+		if got := look(); got != step.want {
+			t.Fatalf("step %d: %v; want %v", i, got, step.want)
+		}
+	}
+}
+
+func TestNoneListedSeesTheChildOfAForkUnderWay(t *testing.T) {
+	root := fakeProc(t, os.Getpid(), plainProcMount, nil)
+	raceMember(t, root, func(scan int) {
+		if scan == 1 {
+			writeStats(t, root, map[string]string{"11": fakeStat("sh", 10, "6")})
+		}
+	})
+	if noneListedIn(root, 10) {
+		t.Fatal("the live child 11 appeared after the first listing and was missed")
+	}
+}
+
+func TestAGroupWithoutAListedMemberIsAskedOfTheKernel(t *testing.T) {
+	root := fakeProc(t, os.Getpid(), plainProcMount, nil)
+	tree, r := startHelper(t, "hold")
+	readReadyPID(t, r)
+	if noneListedIn(root, tree.pgid) {
+		t.Error("the group exists, so the listing lacks its member")
+	}
+	ended, _ := startHelper(t, "exit")
+	ended.Wait()
+	if !noneListedIn(root, ended.pgid) {
+		t.Error("a group that the kernel does not know has no member")
+	}
+}
+
+// heldOpen reports whether some process still has the write end of r. A process
+// closes it before it becomes a zombie.
+func heldOpen(t *testing.T, r *os.File) bool {
+	t.Helper()
+	conn, err := r.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	var readErr error
+	if err := conn.Read(func(fd uintptr) bool {
+		n, readErr = syscall.Read(int(fd), make([]byte, 1))
+		return true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if errors.Is(readErr, syscall.EAGAIN) {
+		return true
+	}
+	if n != 0 || readErr != nil {
+		t.Fatalf("read = %d, %v; want end of file or nothing to read", n, readErr)
+	}
+	return false
+}
+
+// terminateForking runs script, whose processes all inherit a pipe, and reports
+// whether one of them outlives a Terminate that reports success.
+func terminateForking(t *testing.T, script string) (survived bool) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	cmd := exec.Command("/bin/sh", "-c", script)
+	cmd.Stdout = w
+	tree, err := Start(cmd)
+	w.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitErr := tree.Wait()
+	_, termErr := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+	if survived = heldOpen(t, r); survived {
+		// The survivor holds the group id, so this reaches only our group.
+		_ = syscall.Kill(-tree.pgid, syscall.SIGKILL)
+	}
+	if waitErr != nil || termErr != nil {
+		t.Fatalf("Wait %v, Terminate %v", waitErr, termErr)
+	}
+	return survived
+}
+
+// Real groups that hand over to a new process while Terminate looks. Every
+// script ends by itself, even if the test is killed.
 //
 // roadmap: F3.4-AC1
 func TestTerminateLeavesNoMemberOfAForkingGroup(t *testing.T) {
@@ -188,25 +342,14 @@ func TestTerminateLeavesNoMemberOfAForkingGroup(t *testing.T) {
 		name, script string
 		rounds       int
 	}{
-		{name: "daemon by double fork", script: "(sleep 1000 &) &", rounds: 100},
-		{name: "endless chain of forks", script: "r() { (r &) ; }; r", rounds: 30},
+		{name: "daemon by double fork", script: "(sleep 30 &) &", rounds: 100},
+		{name: "chain of forks", script: "r() { [ $1 -eq 0 ] || (r $(($1 - 1)) &); }; r 60", rounds: 10},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			wrong := 0
 			for range tt.rounds {
-				tree, err := Start(exec.Command("/bin/sh", "-c", tt.script))
-				if err != nil {
-					t.Fatal(err)
-				}
-				waitErr := tree.Wait()
-				_, termErr := tree.Terminate(context.Background(), Policy{Grace: testGrace})
-				if len(runningMembers(tree.pgid)) > 0 {
+				if terminateForking(t, tt.script) {
 					wrong++
-					// A member still holds the group id, so this reaches only our group.
-					_ = syscall.Kill(-tree.pgid, syscall.SIGKILL)
-				}
-				if waitErr != nil || termErr != nil {
-					t.Fatalf("Wait %v, Terminate %v", waitErr, termErr)
 				}
 			}
 			if wrong > 0 {

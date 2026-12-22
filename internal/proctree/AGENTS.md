@@ -60,11 +60,16 @@ it and reaches Git only through `gitstate.Run`.
   `/proc` uses up the grace and ends as a leak, even if only zombies are left. A complete
   listing without a live member that lacks the proof only because processes may have
   been forked (`noneSeen`) ends the grace after `unseenBound`, and then SIGKILL
-  decides; the outcome is still `graceful` if the next look shows nothing alive.
-- After a SIGKILL to the group one complete listing without a live member is proof,
-  whatever other programs fork: the argument is at `lookAfterKill`. It latches `gone`
-  but not `proven`, because it does not cover a member that we may not signal; an owned-process
-  record must not depend on `gone`. Never use that rule before SIGKILL was sent.
+  decides; the outcome is still `graceful` if the next look shows nothing alive. This
+  can cut short a cleanup whose steps each fork the next one and exit.
+- After a SIGKILL to the group one complete listing without a live member counts as
+  proof, whatever other programs fork: the argument is at `lookAfterKill`. It is
+  wrong for a member that did not get the signal: `kill` succeeds when it reached one
+  member, so a fork chain under another uid is reported gone while it runs. The rule
+  therefore latches `gone` but not `proven`; an owned-process record must not depend
+  on `gone`. Never use it before SIGKILL was sent, or when sending it failed.
+- The owner accepted the last rule and the early end of the grace, with these
+  limitations, on 2026-12-22 (ADR-0059 amendment, points 3 and 4).
 - Never hold `goneMu` while reading the process table: a signal would wait for it.
 - `GroupMembers` refuses a `/proc` of another pid namespace or mounted with
   `hidepid`, for root too: a hidden member would make the list wrong without a sign.
