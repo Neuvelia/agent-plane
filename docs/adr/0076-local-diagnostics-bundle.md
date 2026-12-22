@@ -12,12 +12,12 @@ contents nor secrets by default.
 Verified facts that bound the decision:
 
 - The capability report already exists (ADR-0025, `internal/capability/capability.go`, `GET /capabilities`
-  in `internal/api/server.go:171`). Its DTO never contains a path, an environment value, error text or raw
+  in `internal/api/server.go:238`). Its DTO never contains a path, an environment value, error text or raw
   probe output.
 - `agentplane self-check` exists (`cmd/agentplane/selfcheck.go:57`, F2.11a) and persists nothing.
 - The store is JSONL under `<store>/<run_id>/` with a `store.json` format marker (ADR-0027,
   `internal/store/format.go:28`). `store.Store.List` returns `Summary` values
-  (`internal/store/store.go:118`), and `Summary` carries fields that must not leave the machine
+  (`internal/store/store.go:119`), and `Summary` carries fields that must not leave the machine
   (`GraphID`, `RepoName`, `RepoBranch`, `Error` text).
 - The desktop "Copy diagnostics" action copies versions and counts only
   (`desktop/src/ui/dialogs.tsx:157`).
