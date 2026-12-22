@@ -446,3 +446,26 @@ func TestEnforceWithoutLaunchEnforcerFailsPreflight(t *testing.T) {
 		t.Fatalf("events = %d, starts = %d, want neither", len(sink), starts(t, marker))
 	}
 }
+
+// unobservedEnforcer declares LaunchEnforcer but is not an ObservedExecutor,
+// so it never receives ExecutionObservation.Launch.
+type unobservedEnforcer struct{ shell.Executor }
+
+func (unobservedEnforcer) EnforcesLaunch(string) bool { return true }
+
+// A declared LaunchEnforcer that cannot receive the rules (no
+// ExecuteNodeObserved) is no enforcer: enforce mode fails preflight.
+func TestEnforceWithUnobservedLaunchEnforcerFailsPreflight(t *testing.T) {
+	requirePOSIXShell(t)
+	marker := filepath.Join(t.TempDir(), "started")
+	def := launchGraph(map[string]graph.NodeDefinition{"build": markerNode(marker, map[string]any{"shell": "off"})})
+	var sink []events.Event
+	_, err := runtime.Run(context.Background(), def, nil, unobservedEnforcer{}, launchOptions(graph.PolicyModeEnforce, &sink))
+	var preflight *run.PreflightError
+	if !errors.As(err, &preflight) || preflight.Diagnostics.Diagnostics[0].Code != permissions.CodeUnenforceable {
+		t.Fatalf("err = %v, want a policy_unenforceable preflight error", err)
+	}
+	if len(sink) != 0 || starts(t, marker) != 0 {
+		t.Fatalf("events = %d, starts = %d, want neither", len(sink), starts(t, marker))
+	}
+}

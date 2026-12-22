@@ -42,9 +42,10 @@ type LaunchRestrictions struct {
 
 // LaunchEnforcer is an optional capability of an Executor: it states for which
 // node types it hands ExecutionObservation.Launch to the launcher. An executor
-// that does not declare it would start a node less confined than the report
-// says, so an enforce-mode run with enforced launcher rules fails preflight
-// with policy_unenforceable instead (fail closed).
+// that does not declare it, or that is not an ObservedExecutor (only those
+// receive ExecutionObservation), would start a node less confined than the
+// report says, so an enforce-mode run with enforced launcher rules fails
+// preflight with policy_unenforceable instead (fail closed).
 type LaunchEnforcer interface {
 	EnforcesLaunch(nodeType string) bool
 }
@@ -53,11 +54,12 @@ type LaunchEnforcer interface {
 // node's enforced launcher rules to the launcher. Nodes are reported in ID
 // order.
 func checkLaunchDelivery(definition *graph.Definition, plans map[string]LaunchRestrictions, executor Executor) error {
-	enforcer, _ := executor.(LaunchEnforcer)
+	enforcer, declared := executor.(LaunchEnforcer)
+	_, observed := executor.(ObservedExecutor)
 	var faults []permissions.Fault
 	for _, id := range sortedDefinitionIDs(definition) {
 		plan, ok := plans[id]
-		if !ok || !plan.Enforce.restricts() || enforcer != nil && enforcer.EnforcesLaunch(definition.Nodes[id].Type) {
+		if !ok || !plan.Enforce.restricts() || declared && observed && enforcer.EnforcesLaunch(definition.Nodes[id].Type) {
 			continue
 		}
 		faults = append(faults, permissions.Fault{
