@@ -13,7 +13,8 @@ const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { createAgentSettings } = require('./agentSettings.cjs')
-const { activeRuns, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
+const { activeRuns, agentEnvNames, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
+const { createLoginShell } = require('./loginShell.cjs')
 const { applyMaxConcurrency, createExecutionSettings } = require('./execution.cjs')
 const { checkSidecarVersion, locateSidecar } = require('./sidecar.cjs')
 
@@ -42,8 +43,11 @@ const recordingSettings = createRecordingSettings(path.join(app.getPath('userDat
 let session = { recording: false, diffs: false, shellLogs: false, missing: [] }
 // Agent adapters (F2.14, ADR-0060, ADR-0062): agents.json holds the chosen
 // binaries and extra names; values stay in this process and the sidecar.
+// Names main's environment lacks are asked of the login shell (ADR-0080).
+const loginShell = createLoginShell({ platform: process.platform, env: process.env })
 const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'agents.json'), {
   env: process.env,
+  loginShell,
   pickBinary: () => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, { title: 'Choose the agent CLI', properties: ['openFile'] }),
 })
 // Default max concurrency (F2.5i, ADR-0064 amendment): execution.json holds the
@@ -104,7 +108,10 @@ async function launch() {
   const recording = recordingSettings.load()
   const config = agentSettings.config()
   const concurrency = executionSettings.startFlag()
-  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude, concurrency: concurrency.args })
+  const names = agentEnvNames(catalogue, config, process.env)
+  await loginShell.resolve(names)
+  const login = loginShell.valuesFor(names)
+  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude, concurrency: concurrency.args, login })
   const { plan, invalid } = await startWithFallback(planFor, startSidecar)
   session = plan.recording
   agentSettings.started(invalid, config)

@@ -24,6 +24,7 @@ spec before changing an IPC or API boundary.
 | Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
 | Settings, Agents state: rows, dialog choice, model, extra names, `{name, set}` (F2.14) | `agentSettings.cjs` |
 | Sidecar adapter flags, environment and `--redact-env`, exit-2 fallback, restart gate (ADR-0060, ADR-0062) | `agentSidecar.cjs` |
+| Missing agent environment names read from the login shell (F2.14a, ADR-0080) | `loginShell.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
 | Go API routes, grant checks and run decisions | `internal/api/AGENTS.md` |
 
@@ -118,7 +119,15 @@ spec before changing an IPC or API boundary.
   Each set agent name is passed once as `--redact-env`, deduplicated with the
   recording list, whose names are checked against the sidecar's environment.
   A binary path enters only from main's file dialog; the bridge carries ids,
-  base names, names, the model and `{name, set}` pairs, never a path or value.
+  base names, names, the model and `{name, set}` pairs (plus a login shell
+  `reason` code), never a path or value.
+  Agent environment names of configured adapters that main's environment
+  lacks are asked of the login shell (F2.14a, ADR-0080, `loginShell.cjs`):
+  `$SHELL -l -i -c` with argv only, stdin ignored, its own process group
+  killed after 5 s, only the asked names printed between random markers,
+  at most once per name per app run and not at all when every name is set.
+  Main's value wins; a shell value enters the sidecar's environment only for
+  a name of an adapter that start configures, and is redacted like main's.
   A saved change restarts the sidecar at once only when `GET /runs` shows no
   `running` run; otherwise it is `pending` until `restartEngine`, which is
   refused while runs are active or unknown, or while a `POST /runs` sent
@@ -167,6 +176,7 @@ requirements, when describing implemented behavior.
   `desktop/test/capabilities-flags.test.ts`.
 - `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
+- Login shell read, precedence, parsing, failures and the value-free view: `desktop/test/login-shell.test.ts`.
 - `execution.json`, the core bound, the `--max-concurrency` argument and the save through the gate: `desktop/test/execution-settings.test.ts`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.
 - API auth, SSE and grant checks: `internal/api/server_test.go`,

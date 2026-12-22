@@ -105,11 +105,12 @@ blocks its first start once. Approve it once, either:
 - remove the quarantine attribute from that one app in a terminal:
   `xattr -dr com.apple.quarantine /Applications/AgentPlane.app`.
 
-Do not turn off Gatekeeper globally. Provider keys exported only in
-`~/.zshrc` (or another shell startup file) are still not seen by an app
-started from the Finder or the Dock (ADR-0062 decision 1; tracked in #385):
-use `launchctl setenv` as Settings → Agents describes (ADR-0062), or start
-the app from a terminal for now. Limits of this step: macOS arm64 only, no release workflow
+Do not turn off Gatekeeper globally. Provider keys exported in `~/.zshrc`
+or `~/.zprofile` reach a configured agent when the app is started from the
+Finder or the Dock: the app asks the login shell, once per app run, for the
+agent environment names its own environment lacks (F2.14a, ADR-0080).
+`launchctl setenv` or a terminal start stay as overrides, since the app's own
+environment wins; Settings → Agents shows why a name reads not set. Limits of this step: macOS arm64 only, no release workflow
 or downloads, no auto-update (the app makes no update request).
 
 ## CLI runner
