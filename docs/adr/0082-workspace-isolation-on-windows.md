@@ -57,7 +57,7 @@ rewrites onto `refs/agentplane/...`.
 Proposed rule: preflight reads the effective `core.autocrlf` and `core.eol` once, with a separate read-only
 `git config` that includes the system and global scopes, and the runner passes them with `-c` on every Git
 invocation for that source (status, `worktree add`, snapshot, guard). Source and worktree then see the same
-conversion. Any other system or global key stays ignored. A CRLF write in the worktree produces an LF blob.
+conversion. Any other system or global key stays ignored. When the user's `core.autocrlf` is `true` or `input`, with `core.autocrlf` `true` or `input`, a CRLF write in the worktree produces an LF blob.
 
 ### 2. Path canonicalisation and reparse points
 
@@ -95,8 +95,8 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
 ### 4. Permissions, locking and removal
 
 - ACL: the current user's SID (who must also be the owner), SYSTEM and `BUILTIN\Administrators` are the allowed
-  ACEs, because children of `%LOCALAPPDATA%` inherit exactly those. Any other ACE that grants read or write
-  (Everyone, Users, Authenticated Users, another user's SID) makes preflight refuse the root (`worktree_root`). A
+  ACEs; a stock profile grants exactly those, but installed software can add entries (an app-sandbox SID, a sandbox users group). Any other ACE that grants read or write
+  (Everyone, Users, Authenticated Users, another user's SID) makes preflight refuse an existing root (`worktree_root`) with an actionable message naming the ACE. The default root therefore does not depend on inheritance: the runtime creates it with a protected DACL. A
   root the runtime creates gets a protected DACL with exactly those three. On Windows this replaces the POSIX mode
   check in `ensureRoot`. This is verification of the root, not a sandbox.
 - Removal: one `git worktree remove --force`. After a failure Git has already deleted most files and unregistered the
@@ -189,7 +189,7 @@ that points here, once this ADR is accepted.
 - A CRLF checkout with a touched file is not reported dirty; a CRLF write in the worktree produces an LF blob.
 - A removal test holds an open file with share mode none and asserts one Git call, the bounded retries (back-off
   injected, no sleeps), `git worktree prune`, `cleanup_failed` and the reported path.
-- ACL tests: inherited `%LOCALAPPDATA%` child accepted; an extra Users or Everyone ACE refused.
+- ACL tests build the ACL explicitly (they do not rely on inheritance): owner, SYSTEM and Administrators accepted; an extra Users, Everyone or sandbox-group ACE refused with an actionable message; a runtime-created root has a protected DACL with exactly those three.
 - After W-T1..W-T5 and the other #324 groups (#393, #394, #395) are green, `check (windows-x64)` moves from the
   manual `ci-other-os.yml` into `ci.yml` as a required check (#324 D4 = A).
 - The real-agent demo stays Linux/macOS until an adapter leaves `unsupported_platform`.
