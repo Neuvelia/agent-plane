@@ -9,6 +9,7 @@ import (
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/scope"
 	"agentplane/internal/domain/secrets"
 )
 
@@ -17,7 +18,9 @@ import (
 // to scan and what the result means; an adapter owns Git and file access. A
 // scanner reports "no evidence" by returning an error that wraps
 // secrets.ErrUnobservable; any other error is recorded as a failed observation.
-// Neither ever changes the outcome of the node.
+// Neither ever changes the outcome of the node. The execution policy reads the
+// same window: a red result blocks the node in enforce mode, and the changed
+// paths are checked against a detected paths.write (policy_workspace.go).
 type WorkspaceScanner interface {
 	// Begin captures the state of root. An empty root means the runner's own
 	// working directory; the adapter resolves it. The returned window must not
@@ -26,7 +29,9 @@ type WorkspaceScanner interface {
 }
 
 // ScanWindow reports which of the granted values the files changed since Begin
-// contain. The report holds paths and secret names, never a value.
+// contain, and which paths changed (ScanReport.Changed). With no target it
+// reads no file content. The report holds paths and secret names, never a
+// value.
 type ScanWindow interface {
 	Scan(ctx context.Context, targets []secrets.ScanTarget) (secrets.ScanReport, error)
 }
@@ -36,9 +41,12 @@ type ScanWindow interface {
 const scanTimeout = 30 * time.Second
 
 // scanSession is the open window of one node run, or why there is none.
+// secrets records whether the node holds a grant, so that only such a node
+// ever gets a secret_in_workspace result.
 type scanSession struct {
-	window ScanWindow
-	err    error
+	window  ScanWindow
+	err     error
+	secrets bool
 }
 
 // scanBook holds the open scan sessions by node ID. A node is driven by one
@@ -87,19 +95,22 @@ type scanRequest struct {
 	worktree string
 }
 
-// scanned wraps one worker cycle. A node without a grant runs untouched: no
-// port call and no event. A granted node gets its window before the first
-// attempt and one scan after the last one, in the worker goroutine so a slow
-// scan never blocks the coordinator or sibling nodes. A cancelled run is not
-// scanned: nothing is known about the workspace and an event would blur the
-// trace. The result is carried on the worker result; the coordinator emits it.
+// scanned wraps one worker cycle. A node without a grant and without
+// detected paths.write runs untouched: no port call and no event. Any other
+// node gets its window before the first attempt and one scan after the last
+// one, in the worker goroutine so a slow scan never blocks the coordinator or
+// sibling nodes. A cancelled run is not scanned: nothing is known about the
+// workspace and an event would blur the trace. The result is carried on the
+// worker result; the coordinator records it.
 func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce func() completedNode) completedNode {
-	targets := m.secretEnvFor(request.id, request.node).Targets()
-	if len(targets) == 0 || ctx.Err() != nil {
+	plan := m.scanPlanFor(request)
+	if !plan.needed() || ctx.Err() != nil {
 		return produce()
 	}
 	if _, open := m.scans.lookup(request.id); !open {
-		m.scans.store(request.id, m.beginScan(ctx, scanRoot(request)))
+		session := m.beginScan(ctx, scanRoot(request))
+		session.secrets = len(plan.targets) > 0
+		m.scans.store(request.id, session)
 	}
 	work := produce()
 	if ctx.Err() != nil {
@@ -109,9 +120,24 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 	if attemptWillRetry(ctx, request, work) {
 		return work
 	}
-	check := m.finishScan(ctx, m.scans.take(request.id), targets, request.redactor)
-	work.scan = &check
+	scan := m.finishScan(ctx, m.scans.take(request.id), plan, request.redactor)
+	work.scan = &scan
 	return work
+}
+
+// scanPlan is what one node run's window is read for: the granted values to
+// look for and, for a node whose writes the run detects, its paths.write rules.
+type scanPlan struct {
+	targets []secrets.ScanTarget
+	rules   scope.Rules
+	writes  bool
+}
+
+func (p scanPlan) needed() bool { return len(p.targets) > 0 || p.writes }
+
+func (m *runMachine) scanPlanFor(request scanRequest) scanPlan {
+	rules, writes := m.writeRulesFor(request.id, request.node)
+	return scanPlan{targets: m.secretEnvFor(request.id, request.node).Targets(), rules: rules, writes: writes}
 }
 
 // scanRoot is the directory a node works in: its isolated worktree, the Agent
@@ -141,7 +167,23 @@ func (m *runMachine) beginScan(ctx context.Context, root string) scanSession {
 	return scanSession{window: window, err: err}
 }
 
-func (m *runMachine) finishScan(ctx context.Context, session scanSession, targets []secrets.ScanTarget, redactor *logRedactor) events.GateCheckPayload {
+// finishScan reads the window once and derives both results from that one
+// observation: the secret check of a granted node and the stray writes of a
+// node whose writes the run detects.
+func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan scanPlan, redactor *logRedactor) workspaceScan {
+	observation := m.observe(ctx, session, plan.targets)
+	var scan workspaceScan
+	if len(plan.targets) > 0 {
+		check := secretScanCheck(observation, pathRedactor(redactor))
+		scan.secret = &check
+	}
+	if plan.writes && observation.err == nil {
+		scan.strayWrites = strayWrites(observation.report.Changed, plan.rules, pathRedactor(redactor))
+	}
+	return scan
+}
+
+func (m *runMachine) observe(ctx context.Context, session scanSession, targets []secrets.ScanTarget) scanObservation {
 	observation := scanObservation{err: session.err}
 	if session.err == nil && session.window == nil {
 		observation.err = errors.New("no open scan window for this node run")
@@ -153,7 +195,7 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, target
 		observation.report, observation.err = session.window.Scan(ctx, targets)
 		observation.duration = m.clock.Now().Sub(started)
 	}
-	return secretScanCheck(observation, pathRedactor(redactor))
+	return observation
 }
 
 // attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
@@ -161,20 +203,6 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, target
 func attemptWillRetry(ctx context.Context, request scanRequest, work completedNode) bool {
 	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
 		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
-}
-
-// recordSecretScans emits each finished node's scan result before anything else
-// the coordinator derives from the batch, so the fact precedes
-// workspace_integrated and node_finished. Until F3.9 adds a policy mode a red
-// result is an audit fact only: it changes neither node nor run outcome. F3.9
-// hooks its enforcement decision here (docs/features/F3.8-secrets-references.md).
-func (m *runMachine) recordSecretScans(results []completedNode) {
-	for _, work := range results {
-		if work.scan == nil {
-			continue
-		}
-		m.emitSecretScan(work.id, *work.scan)
-	}
 }
 
 func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {
@@ -196,8 +224,7 @@ func (m *runMachine) closeUnscannedWindows(ctx context.Context, results []comple
 		if _, open := m.scans.lookup(work.id); !open {
 			continue
 		}
-		m.scans.take(work.id)
-		if ctx.Err() == nil {
+		if session := m.scans.take(work.id); ctx.Err() == nil && session.secrets {
 			m.emitSecretScan(work.id, unobservedCheck(scanObservation{}, "scan_not_completed"))
 		}
 	}

@@ -427,6 +427,8 @@ func TestPolicyEvaluatedRecordsAbsoluteShellRoot(t *testing.T) {
 
 // Acceptance map row 16: no recorded policy fact carries a secret value, and a
 // scope root holding a redacted value is not recorded.
+//
+// roadmap: F3.9-AC11
 func TestPolicyEventsHoldNoSecretValue(t *testing.T) {
 	cwd := filepath.Join(t.TempDir(), "dir-"+secretCanary)
 	def := withPolicy(ghDefinition(), "a", map[string]any{"network": "off"})
@@ -447,6 +449,8 @@ func TestPolicyEventsHoldNoSecretValue(t *testing.T) {
 
 // Acceptance map row 16: the permissions report shown before run_started holds
 // no secret value either, even when a declared pattern contains one.
+//
+// roadmap: F3.9-AC11
 func TestPermissionsReportHoldsNoSecretValue(t *testing.T) {
 	def := withPolicy(ghDefinition(), "a", map[string]any{"network": "off", "paths": map[string]any{"write": []any{"dir-" + secretCanary + "/**"}}})
 	options := policyOptions(ghResolver(), &persisted{}, graph.PolicyModeAudit, permissions.Facts{})

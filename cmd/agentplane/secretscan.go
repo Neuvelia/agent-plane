@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
+	"time"
 
 	"agentplane/internal/adapter/secretscan"
 	"agentplane/internal/domain/secrets"
@@ -22,8 +24,9 @@ type gitWorkspaceScanner struct {
 	files secretscan.Scanner
 }
 
-// configureSecretScan gives a run the Git-backed scanner. Nodes without a
-// secret grant never reach it, so a graph without secrets does no Git work.
+// configureSecretScan gives a run the Git-backed scanner. Only nodes with a
+// secret grant, or whose paths.write the run detects (F3.9a T6b), reach it, so
+// a graph with neither does no Git work.
 func configureSecretScan(options *runtime.Options) {
 	options.WorkspaceScanner = gitWorkspaceScanner{}
 }
@@ -43,6 +46,32 @@ func (g gitWorkspaceScanner) Begin(ctx context.Context, root string) (runtime.Sc
 	return gitScanWindow{baseline: baseline, files: g.files}, nil
 }
 
+// gitWorkTrees answers, for the permissions report, whether a node's directory
+// is a Git work tree root that the scan window (Begin) can observe. It applies
+// the same rule as Begin, so a node reported detected is one whose window
+// opens: the directory, resolved through symbolic links, is exactly the top of
+// a non-bare work tree with a HEAD (gitstate.CanonicalWorkspace, F1.8); a
+// subdirectory and Windows are not (criterion A15, #399).
+type gitWorkTrees struct{}
+
+// workTreeTimeout bounds one answer, so a slow Git leaves the node unobserved.
+const workTreeTimeout = 10 * time.Second
+
+// WorkTreeRoot implements permissions.WorkTreeProber.
+func (gitWorkTrees) WorkTreeRoot(ctx context.Context, dir string) bool {
+	if goruntime.GOOS == "windows" {
+		return false // Git evidence is POSIX-only (hostprobe.gitEvidence)
+	}
+	absolute, err := absoluteScanRoot(dir)
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, workTreeTimeout)
+	defer cancel()
+	_, err = gitstate.CanonicalWorkspace(ctx, absolute)
+	return err == nil
+}
+
 // absoluteScanRoot resolves the empty root to the runner's working directory;
 // the environment is read here, never in the runtime.
 func absoluteScanRoot(root string) (string, error) {
@@ -58,10 +87,17 @@ type gitScanWindow struct {
 }
 
 // Scan reads the files changed since Begin and looks for the granted values.
+// The report also lists the changed paths, read from the one Git snapshot, so
+// a node without a grant (no targets) reads no file content at all.
 func (w gitScanWindow) Scan(ctx context.Context, targets []secrets.ScanTarget) (secrets.ScanReport, error) {
 	changed, err := gitstate.Changed(ctx, w.baseline)
 	if err != nil {
 		return secrets.ScanReport{}, fmt.Errorf("%w: %w", secrets.ErrUnobservable, err)
 	}
-	return w.files.ScanFiles(ctx, w.baseline.Root, changed, targets, secrets.DefaultScanLimits())
+	report, err := w.files.ScanFiles(ctx, w.baseline.Root, changed, targets, secrets.DefaultScanLimits())
+	if err != nil {
+		return secrets.ScanReport{}, err
+	}
+	report.Changed = changed
+	return report, nil
 }

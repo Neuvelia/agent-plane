@@ -27,6 +27,7 @@ func TestGraphPermissionsJSONGolden(t *testing.T) {
 	compareGolden(t, "permissions.golden.json", stdout)
 }
 
+// roadmap: F3.9-AC11
 func TestGraphPermissionsHoldsNoSecretValue(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
