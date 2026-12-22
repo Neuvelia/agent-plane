@@ -47,10 +47,18 @@ it and reaches Git only through `gitstate.Run`.
 - The recorder never decides whether a child runs (ADR-0083 decision 2): its
   methods return no error. `Started` is called before the goroutine that reaps the
   child exists, so the identity is always our child's; it is not called when the
-  identity cannot be read. `Ended` means a failed start or a group observed empty
-  by `Terminate` or `Empty`, never an assumption.
-- `Empty` shares its observation with `Terminate`, sends no signal and answers
-  false in doubt.
+  identity cannot be read. `Ended` means a failed start or a group proven empty in
+  `Terminate` or `Empty`, never an assumption. It runs at most once, on the
+  goroutine of the caller that had the proof and outside every lock of the Tree;
+  other callers do not wait for it. Never call `Start*`, `Terminate` or `Empty`
+  while holding a lock the recorder takes.
+- `Empty` sends no signal and answers false in doubt. Its proof (`proven`) is
+  stricter than `gone`, on which `Terminate` stops signalling: ESRCH for the group,
+  a reused pid of the reaped leader, or on Linux a completely read process table
+  that shows no live member. `gone` alone may rest on a `/proc` that could not be
+  fully read, so an owned-process record must not depend on it.
+- `GroupMembers` refuses a `/proc` of another pid namespace or mounted with
+  `hidepid`, for root too: a hidden member would make the list wrong without a sign.
 - Reading an identity reports "cannot be read" as an error, never as a guess or
   as `ErrNoProcess`: that needs ESRCH from the kernel. Reading signals nothing
   and gives no right to signal.
