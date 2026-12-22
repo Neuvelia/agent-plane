@@ -193,3 +193,27 @@ func TestServeWithPolicyHoldsNoSecretValue(t *testing.T) {
 		testenv.AssertNoSecretBytes(t, s.dir, deliveryValue)
 	}
 }
+
+// Requirement 9 on serve: a served run that fails policy preflight in enforce
+// mode is refused by POST /runs (422) naming policy_unenforceable and the
+// denied grant; the node never starts, no store entry exists and the secret's
+// value is in no response.
+func TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/env")
+	t.Setenv(deliveryEnvName, deliveryValue)
+	dump := filepath.Join(t.TempDir(), "dump")
+	node := strings.Replace(dumpEnvNode("a", "GH_TOKEN: tok", dump), "secret_env: {GH_TOKEN: tok}}", "secret_env: {GH_TOKEN: tok}, policy: {network: on, paths: {write: [out/**]}}}", 1)
+	path := writeGraph(t, secretGraphText(node))
+	s := startServe(t, "--policy-mode", "enforce")
+	code, body := s.call(t, "POST", "/runs", `{"graph_path":`+quote(path)+`}`)
+	if code != http.StatusUnprocessableEntity || !strings.Contains(body, "policy_unenforceable") || !strings.Contains(body, "secret_policy_denied") {
+		t.Fatalf("%d %s", code, body)
+	}
+	testenv.AssertNoSecretText(t, "POST /runs refusal", body, deliveryValue)
+	if _, err := os.Stat(dump); err == nil {
+		t.Error("the node ran although policy preflight failed")
+	}
+	if entries, _ := os.ReadDir(s.dir); len(entries) != 0 {
+		t.Fatalf("a failed policy preflight left store entries: %v", entries)
+	}
+}

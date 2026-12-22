@@ -769,7 +769,8 @@ prints the permissions report (`agentplane run`) and records one
 run a sidecar starts; the effective mode is the stronger of the runner's and
 the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
 this build cannot prevent, contain or delegate fails preflight with
-`policy_unenforceable` (exit 3, no events): today that is every Shell request
+`policy_unenforceable` (exit 3, no events; under `serve`, `POST /runs`
+refuses the run with 422 and writes no store entry): today that is every Shell request
 (launcher enforcement is T5, kernel confinement F3.9b) and every Agent request
 (`paths.write` under `isolation: worktree` becomes `contained` with the
 integration refusal of T7). A node holding a secret in
