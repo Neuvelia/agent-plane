@@ -56,6 +56,7 @@ var legacyLayers = map[string]layer{
 	"internal/api":               layerDelivery,
 	"internal/version":           layerNeutral,
 	"internal/gitlocate":         layerNeutral, // resolves the git executable; shared by adapters and runtime
+	"internal/canonpath":         layerNeutral, // canonical form of an existing path; shared by adapters and delivery
 	"internal/fields":            layerNeutral, // config field descriptors shared by domain, adapters and delivery
 	"internal/fields/fieldstest": layerNeutral,
 	"internal/proctree":          layerNeutral, // owns child process trees; stdlib and golang.org/x/sys/unix only, shared by every process-running adapter

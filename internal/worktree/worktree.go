@@ -2,13 +2,17 @@ package worktree
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"agentplane/internal/canonpath"
 	"agentplane/internal/gitstate"
 )
 
@@ -55,7 +59,7 @@ func NewManager(root string) (*Manager, error) {
 	if err := ensureRoot(root); err != nil {
 		return nil, err
 	}
-	real, err := filepath.EvalSymlinks(root)
+	real, err := canonpath.Resolve(root)
 	if err != nil {
 		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
@@ -77,8 +81,8 @@ func ensureRoot(root string) error {
 	case err != nil:
 		return fail(CodeWorktreeRoot, "cannot inspect the worktree root", err)
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink or file", nil)
+	if canonpath.IsLink(info.Mode()) || !info.IsDir() {
+		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink, junction or file", nil)
 	}
 	if info.Mode().Perm()&0o077 != 0 {
 		return fail(CodeWorktreeRoot, fmt.Sprintf("worktree root permissions %o expose it to other users; run chmod 700 on it", info.Mode().Perm()), nil)
@@ -167,6 +171,9 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if hasGitlink(staged.Stdout) {
 		return SnapshotResult{}, fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
 	}
+	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
+		return SnapshotResult{}, err
+	}
 	tree, err := gitstate.Run(ctx, h.path, opts, "write-tree")
 	if err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not write the worktree tree", err)
@@ -183,6 +190,30 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 		return SnapshotResult{}, err
 	}
 	return SnapshotResult{Commit: commit, ChangedPaths: changed}, nil
+}
+
+// rejectFilesBehindLinks refuses staged files whose directory, below root, is a
+// link: they lie outside the worktree. Git never follows a symlinked directory,
+// but an agent can create a Windows junction, which Git may treat as a plain one.
+func rejectFilesBehindLinks(root string, stage []byte) error {
+	checked := map[string]bool{".": true}
+	for _, entry := range strings.Split(string(stage), "\x00") {
+		_, file, _ := strings.Cut(entry, "\t")
+		for dir := path.Dir(file); !checked[dir]; dir = path.Dir(dir) {
+			checked[dir] = true
+			info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(dir)))
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // removed since it was staged: not a link
+			}
+			if err != nil {
+				return fail(CodeSnapshot, "cannot inspect a directory of the unit's worktree", err)
+			}
+			if canonpath.IsLink(info.Mode()) {
+				return fail(CodeSnapshot, "the unit's worktree contains files behind a directory junction or symlink; remove the link before the unit can be integrated", nil)
+			}
+		}
+	}
+	return nil
 }
 
 // commitTree writes a commit object with the fixed identity and parents. It

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"agentplane/internal/canonpath"
 )
 
 const (
@@ -152,10 +154,10 @@ func (r *repoState) hold(requested, root string) (string, error) {
 func (r *repoState) drop(path string) {
 	clean := filepath.Clean(path)
 	keys := []string{clean}
-	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+	if resolved, err := canonpath.Resolve(clean); err == nil {
 		keys = append(keys, resolved)
 	}
-	if parent, err := filepath.EvalSymlinks(filepath.Dir(clean)); err == nil {
+	if parent, err := canonpath.Resolve(filepath.Dir(clean)); err == nil {
 		keys = append(keys, filepath.Join(parent, filepath.Base(clean)))
 	}
 	r.mu.Lock()

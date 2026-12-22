@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"agentplane/internal/api"
+	"agentplane/internal/canonpath"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/gitstate"
 )
@@ -65,7 +66,7 @@ func workspaceRegistered(ctx context.Context, workspace string, roots map[string
 	// CanonicalWorkspace returns the symlink-resolved path on success, so a
 	// folder whose resolved path is no registered root can never match: no Git
 	// runs in an unregistered folder.
-	resolved, err := filepath.EvalSymlinks(workspace)
+	resolved, err := canonpath.Resolve(workspace)
 	if err != nil {
 		return false, ctx.Err()
 	}

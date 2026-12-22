@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"agentplane/internal/canonpath"
 	"agentplane/internal/gitstate"
 )
 
@@ -52,6 +53,9 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
 	if err != nil {
 		return Source{}, fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
+	}
+	if canonpath.IsNetwork(root) {
+		return Source{}, fail(CodeWorkspace, "source workspace must be on a local drive, not a network share", nil)
 	}
 	version, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "--version")
 	if err != nil {
@@ -95,6 +99,9 @@ func checkWorktreeRoot(sourceRoot, worktreeRoot string) error {
 	if err != nil {
 		return fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
+	if canonpath.IsNetwork(resolved) {
+		return fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
+	}
 	if within(sourceRoot, resolved) {
 		return fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
 	}
@@ -110,7 +117,7 @@ func resolveLoose(path string) (string, error) {
 	for {
 		_, err := os.Lstat(current)
 		if err == nil {
-			real, err := filepath.EvalSymlinks(current)
+			real, err := canonpath.Resolve(current)
 			if err != nil {
 				return "", err
 			}
@@ -128,6 +135,8 @@ func resolveLoose(path string) (string, error) {
 	}
 }
 
+// within compares canonical paths (canonpath.Resolve), so it needs no case
+// folding on Windows.
 func within(parent, child string) bool {
 	if child == parent {
 		return true
