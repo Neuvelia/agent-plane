@@ -182,21 +182,9 @@ func (r *eventRenderer) Event(event events.Event) error {
 		if _, err := fmt.Fprintf(r.stderr, "%s gate %s: %s (%s)\n", event.NodeID, p.CheckID, p.Verdict, p.Reason); err != nil {
 			return err
 		}
-		for _, e := range p.Evidence {
-			exit := "absent"
-			if e.ExitCode != nil {
-				exit = fmt.Sprint(*e.ExitCode)
-			}
-			if _, err := fmt.Fprintf(r.stderr, "  source=%s path=%q exit=%s stdout=%q stderr=%q omitted=%d/%d/%d\n", e.Source, e.Path, exit, e.Stdout, e.Stderr, e.StdoutOmitted, e.StderrOmitted, e.Omitted); err != nil {
-				return err
-			}
-			if e.SecretName == "" {
-				continue
-			}
-			if _, err := fmt.Fprintf(r.stderr, "  secret=%s\n", e.SecretName); err != nil {
-				return err
-			}
-		}
+		return r.checkEvidence(p.Evidence)
+	case events.BaselineCheck:
+		return r.baselineCheck(event.NodeID, event.Payload.(events.BaselineCheckPayload))
 	case events.NodeEvidence:
 		p := event.Payload.(events.NodeEvidencePayload)
 		label := event.NodeID
@@ -241,9 +229,42 @@ func (r *eventRenderer) Event(event events.Event) error {
 	return nil
 }
 
+// checkEvidence prints one line per evidence item of a Check Result.
+func (r *eventRenderer) checkEvidence(evidence []events.GateEvidence) error {
+	for _, e := range evidence {
+		exit := "absent"
+		if e.ExitCode != nil {
+			exit = fmt.Sprint(*e.ExitCode)
+		}
+		if _, err := fmt.Fprintf(r.stderr, "  source=%s path=%q exit=%s stdout=%q stderr=%q omitted=%d/%d/%d\n", e.Source, e.Path, exit, e.Stdout, e.Stderr, e.StdoutOmitted, e.StderrOmitted, e.Omitted); err != nil {
+			return err
+		}
+		if e.SecretName == "" {
+			continue
+		}
+		if _, err := fmt.Fprintf(r.stderr, "  secret=%s\n", e.SecretName); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// baselineCheck prints the classification of a loop's baseline (F1.4c), why it
+// stopped the node, and the check's evidence.
+func (r *eventRenderer) baselineCheck(node string, p events.BaselineCheckPayload) error {
+	if _, err := fmt.Fprintf(r.stderr, "%s baseline %s\n", node, withReason(string(p.Classification), p.Reason)); err != nil {
+		return err
+	}
+	if p.Check == nil {
+		return nil
+	}
+	return r.checkEvidence(p.Check.Evidence)
+}
+
 // withReason appends the typed cancel or timeout reason of a terminal fact
-// (F3.4): "cancelled (run_timeout)". The reason comes from a closed
-// vocabulary, never from process output.
+// (F3.4): "cancelled (run_timeout)". That reason comes from a closed
+// vocabulary, never from process output. A baseline's reason (F1.4c) is bounded,
+// redacted text without control characters.
 func withReason(status, reason string) string {
 	if reason == "" {
 		return status

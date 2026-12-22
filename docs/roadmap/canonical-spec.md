@@ -54,6 +54,8 @@ agentplane version
 - The spelling is `cancelled`.
 - An exhausted correction loop leaves the node `failed`, with failure kind
   `needs_intervention`.
+- A baseline that stops a loop before attempt 1 leaves the node `failed`, with
+  failure kind `baseline_green` or `check_broken` (ADR-0067).
 - `queued` does not exist until a feature adds queued runs through an ADR.
 
 ### 2.2 Derived statuses (computed by readers, never written as events)
@@ -84,7 +86,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **22**, ADR-0066), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **23**, ADR-0067), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -115,6 +117,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` defined, not yet emitted) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
+| `baseline_check` | 23 | F1.4c / ADR-0067 | none |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -215,6 +218,16 @@ slice does) and, on the first attempt of each later tier, `escalation_reason`
 (`tier_exhausted` or `identical_evidence`). A loop without tiers emits none of
 them. A reader rejects them below schema 22, an unknown reason, and any of the
 last three without `tier`.
+
+Schema 23 (ADR-0067 decision 6, F1.4c) adds `baseline_check`: the one run of a
+`test_command` loop check before attempt 1, for a loop that declares
+`loop.baseline`. It names the node run and no attempt. Payload: `classification`
+(`red`, `baseline_green` or `check_broken`), `exit_code` and `check` (the
+version-1 Check Result), both absent only when the check could not start, and
+`reason`, present exactly when the classification stops the node. `baseline_green`
+and `check_broken` are also failure kinds of that node and its run. A reader
+rejects the type below schema 23, an unknown classification and an exit code that
+contradicts it. The golden proof of ADR-0067 is not implemented and has no field.
 
 ## 4. Graph format (ADR-0033)
 
