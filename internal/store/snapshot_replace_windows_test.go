@@ -42,7 +42,7 @@ func TestASnapshotReaderOnWindowsOnlyDelaysTheReplace(t *testing.T) {
 			_ = fs.reader.Close()
 		}
 	})
-	rec.Summary.Status = "failed"
+	rec.Status = "failed"
 	if err := writeSnapshotFile(fs, filepath.Dir(snapshotPath(s, runA)), rec.Summary, rec.LogBytes); err != nil {
 		t.Fatalf("a reader's handle made the snapshot replace fail: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestAReaderThatNeverLetsGoKeepsTheOldSnapshotAndLeavesNoTempFile(t *testing
 	defer reader.Close()
 	dir := filepath.Dir(snapshotPath(s, runA))
 	oldStatus := rec.Status
-	rec.Summary.Status = "failed"
+	rec.Status = "failed"
 	err = writeSnapshotFile(osFS{}, dir, rec.Summary, rec.LogBytes)
 	var werr *SnapshotWriteError
 	if !errors.As(err, &werr) {
