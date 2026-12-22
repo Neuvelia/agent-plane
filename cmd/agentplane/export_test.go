@@ -398,7 +398,7 @@ func TestRunsExportToAnUnwritableOutputExitsOneAndLeavesNothing(t *testing.T) {
 func TestRunsExportRefusesAnOutputInsideTheStore(t *testing.T) {
 	storeDir := t.TempDir()
 	runDir := storeLogFixture(t, storeDir, "v1.jsonl")
-	relative, err := filepath.Rel(mustGetwd(t), filepath.Join(runDir, "export.json"))
+	relative, err := filepath.Rel(chdirToTemp(t), filepath.Join(runDir, "export.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,13 +464,26 @@ func TestRunsExportToADirectoryOutputExitsOneAndLeavesNothing(t *testing.T) {
 	}
 }
 
-func mustGetwd(t *testing.T) string {
+// chdirToTemp makes a fresh temporary directory the working directory for the
+// test and returns it. On Windows a relative path cannot cross drives, and the
+// checkout and the temporary directory may be on different ones; two temporary
+// directories of a test never are.
+func chdirToTemp(t *testing.T) string {
 	t.Helper()
-	wd, err := os.Getwd()
+	previous, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return wd
+	dir := t.TempDir()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(previous); err != nil {
+			t.Error(err)
+		}
+	})
+	return dir
 }
 
 // runDirectoryState lists every entry under dir with its mode, mtime and bytes.
