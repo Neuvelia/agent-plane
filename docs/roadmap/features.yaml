@@ -19,9 +19,6 @@ needs_decision:
   - id: F3.3-Q7
     feature: F3.3
     text: "Launch context of a resume. 7.1: are the versioned private manifest resume.json and graph-input value files part of FR4/FR5 (recommended: yes; amends ADR-0070 decision 4)? 7.2: is every run without --resumable refused (recommended; amends ADR-0070), or is a manifest written for every stored run? See docs/features/F3.3-resume-recovery.md, T0 open question 7."
-  - id: F3.3-Q8
-    feature: F3.3
-    text: "runs resume without --retry for an uncertain node: (a) refuse before any append and list the uncertain nodes (recommended; changes acceptance criterion 2 wording and ADR-0070 decision 3), (b) record the block but keep the run resumable, or (c) end the run needs_intervention by design with a documented warning, after which --retry is refused. See docs/features/F3.3-resume-recovery.md, T0 open question 8."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
@@ -918,7 +915,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: execution-core
     spec: docs/features/F3.3-resume-recovery.md
     depends_on: ["F3.1", "F3.2", "F2.10"]
@@ -936,7 +933,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22; kod nie rozpoczęty."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6 i Q7 pozostają otwarte. Kryteria pozostają otwarte (T3-T9)."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
@@ -3555,7 +3552,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 21); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; część B/C czeka na F1.6b-Q1. Akceptowany tier w summary.json i widok tierów w inspektorze desktopu jeszcze nie istnieją."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; część B/C czeka na F1.6b-Q1. Akceptowany tier w summary.json i widok tierów w inspektorze desktopu jeszcze nie istnieją."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived

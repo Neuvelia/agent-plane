@@ -59,7 +59,10 @@ func cloneLifecyclePayload(payload Payload) (Payload, bool) {
 	case NodeFinishedPayload:
 		p.DiagnosticCodes = append([]string(nil), p.DiagnosticCodes...)
 		p.DurationMS = cloneInt64(p.DurationMS)
+		p.ValueRef = cloneValueRef(p.ValueRef)
 		return p, true
+	case RunResumedPayload:
+		return p.Clone(), true
 	case NodeTerminatedPayload:
 		p.DiagnosticCodes = append([]string(nil), p.DiagnosticCodes...)
 		return p, true

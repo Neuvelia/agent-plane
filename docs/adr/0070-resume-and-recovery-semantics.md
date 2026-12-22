@@ -5,6 +5,9 @@
 **Accepted:** by the owner on 2026-12-21 (PR #208), together with the F3.3 spec decisions: value
 persistence is opt-in with `--resumable` (alternative C rejected); no `recovery: replay` declaration in v1;
 no resume with a changed graph (a later feature, with an ADR).
+**Amendment (2026-12-22, owner decision F3.3-Q8 = a, in chat):** `runs resume` with an uncertain node and no
+`--retry` for it is refused before any append, and the run stays `interrupted`. Decisions 3 and 6 below were edited
+to say so; each records what it replaces.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -31,15 +34,24 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 3. **Classification is a pure function of the log.**
    - Succeeded nodes are **kept** and never executed.
    - Nodes never started are **pending**.
-   - Nodes started without a terminal event are **uncertain**: they become
-     `needs_intervention` with reason `uncertain_side_effect`, and run again
+   - Nodes started without a terminal event are **uncertain**: they run again
      only with an explicit `--retry NODE`, under a new node-run ID linked to
-     the old one.
+     the old one. If an uncertain node has no `--retry`, resume is refused with
+     `E_RESUME_UNCERTAIN_NODES`, which lists every uncertain node, sorted. The
+     run stays `interrupted` and can be resumed with `--retry`. A resume that
+     only finishes the run and starts no node is not refused for this reason.
    - Waiting human nodes return to waiting and can be decided with
      `--approve` / `--reject`.
    - Failed and skipped nodes are unchanged.
 
    There is no `recovery: replay` declaration in v1.
+
+   *Amendment 2026-12-22 (owner decision F3.3-Q8 = a):* this replaces "they
+   become `needs_intervention` with reason `uncertain_side_effect`". That
+   outcome was terminal, so one resume without the flag would have made the
+   run impossible to resume with `--retry`. Accepted trade-off: independent
+   pending nodes wait for the decision too, and an operator who does not want
+   to retry cannot continue the run.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
@@ -48,8 +60,12 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 5. **Isolated units:** kept units are already integrated on the run-scoped ref.
    An uncertain unit's worktree is discarded and never integrated.
 6. **Events:** `run_resumed` is appended first, with the runtime version and the
-   node lists. The `needs_intervention` reason gains `uncertain_side_effect`.
-   This is an additive schema bump.
+   node lists. This is an additive schema bump.
+
+   *Amendment 2026-12-22 (owner decision F3.3-Q8 = a):* the reason
+   `uncertain_side_effect`, which this decision added to `needs_intervention`,
+   is dropped before any release: nothing would emit it. No event schema
+   contains it.
 7. **Every refusal leaves the log byte-identical.** Refusals are checked before
    any append, under the run lock.
 

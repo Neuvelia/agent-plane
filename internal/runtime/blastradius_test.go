@@ -41,7 +41,7 @@ func TestApprovalRequestedCarriesBlastRadius(t *testing.T) {
 		t.Fatalf("run = %+v, err = %v", result, err)
 	}
 	requested, _ := humanEvents(result)
-	if len(requested) != 1 || requested[0].SchemaVersion < events.SchemaBlastRadius {
+	if len(requested) != 1 || requested[0].SchemaVersion != events.SchemaVersion {
 		t.Fatalf("approval_requested = %+v", requested)
 	}
 	// A Shell producer records no node_evidence: a missing fact, at least L2.

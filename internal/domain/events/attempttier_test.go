@@ -15,6 +15,12 @@ func attemptStartedWire(schema int, payload string) string {
 	return fmt.Sprintf(`{"event_schema_version":%d,"type":"attempt_started","timestamp":"2026-11-01T09:00:01Z","sequence":3,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","node_id":"n","node_run_id":"nr","attempt_id":"a","payload":%s}`, schema, payload)
 }
 
+func TestSchemaAttemptTierIsCurrent(t *testing.T) {
+	if SchemaVersion != SchemaAttemptTier || SchemaAttemptTier != SchemaResume+1 {
+		t.Fatalf("SchemaVersion = %d, SchemaAttemptTier = %d", SchemaVersion, SchemaAttemptTier)
+	}
+}
+
 func TestAttemptTierRoundTripsAtItsSchema(t *testing.T) {
 	wire := attemptStartedWire(SchemaAttemptTier, `{"number":3,"max_attempts":3,"tier":2,"adapter":"claude","model":"m","escalation_reason":"identical_evidence"}`)
 	var e Event

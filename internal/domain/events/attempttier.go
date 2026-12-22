@@ -7,13 +7,13 @@ import (
 	"unicode/utf8"
 )
 
-// SchemaAttemptTier is the first event schema (21, ADR-0066 decision 7, F1.6b)
+// SchemaAttemptTier is the first event schema (22, ADR-0066 decision 7, F1.6b)
 // whose attempt_started may carry tier, adapter, model and escalation_reason:
 // the position of the attempt on its loop's tier ladder. A log written before
 // it, and every loop without tiers, decodes with the fields absent; a reader of
 // schema 20 or older rejects a newer log as an unsupported schema (ADR-0027
 // decision 3).
-const SchemaAttemptTier = 21
+const SchemaAttemptTier = 22
 
 const (
 	// maxAttemptTiers is the loop budget bound: every tier holds at least one
