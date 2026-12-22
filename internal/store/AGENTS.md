@@ -61,6 +61,8 @@ it does not execute graphs or define event payloads.
   valid) up to `run_finished`; `Proceed` refuses a log that changed; a refused
   event writes nothing and latches. `Summary.ResumeCount` counts `run_resumed`;
   `RuntimeVersion` stays the version that started the run.
+  A reopened writer has no owned-process record: `processes.jsonl` stays as it
+  is until F3.4 task O6 continues it (ADR-0083 decision 7).
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and
   `serve` default to `.agentplane/runs`, and the server stores every run.
   `Check` probes writability before execution. The writer latches the first

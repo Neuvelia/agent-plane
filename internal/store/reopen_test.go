@@ -529,3 +529,24 @@ func TestResumeCountSurvivesTheSnapshot(t *testing.T) {
 		t.Fatalf("%v %+v", err, list)
 	}
 }
+
+// Continuing the owned-process record of a reopened run is F3.4 task O6
+// (ADR-0083 decision 7). Until then neither phase touches the file.
+func TestReopenLeavesTheProcessRecordAlone(t *testing.T) {
+	s, _ := interrupted(t)
+	record := filepath.Join(s.Dir, runA, processesFile)
+	const left = `{"type":"runner","version":1,"pid":4242}` + "\n" + `{"type":"starting","entry":1,"kind":"shell"`
+	overwrite(t, record, left)
+	if err := reopen(t, s).Close(); err != nil {
+		t.Fatal(err)
+	}
+	w := proceed(t, s)
+	if w.Processes() != nil {
+		t.Fatal("a reopened writer has no process record")
+	}
+	appendAll(t, w, resumed(runA, 3), finished(runA, 4, "cancelled", reopenAt))
+	closeWriter(t, w)
+	if got := readBytes(t, record); got != left {
+		t.Fatalf("the process record changed: %q", got)
+	}
+}
