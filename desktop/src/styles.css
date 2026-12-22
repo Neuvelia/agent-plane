@@ -169,8 +169,11 @@ textarea{min-height:64px;resize:vertical}
 .timeline{display:flex;flex-direction:column;gap:4px}
 .tl-row{display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:var(--space-8);align-items:center}
 .tl-dots{display:flex;gap:2px;flex-wrap:nowrap;overflow:hidden}
-.event-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:320px;overflow:auto}
-.event-log li{display:grid;grid-template-columns:36px 92px max-content minmax(0,1fr);gap:var(--space-12);padding:3px var(--space-12);border-radius:var(--radius-10)}
+/* One grid for all rows, so every detail starts at the same x; a narrow log puts the detail under its event type. */
+.event-log{container-type:inline-size;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(36px,max-content) 92px minmax(0,max-content) minmax(0,1fr);column-gap:var(--space-12);align-content:start;max-height:320px;overflow:auto}
+.event-log li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;padding:3px var(--space-12);border-radius:var(--radius-10)}
+.event-log li>:nth-child(n+3){overflow-wrap:anywhere}
+@container (max-width:560px){.event-log li>:nth-child(n+3){grid-column:3/-1}}
 .event-log li.ev-w{background:var(--warn-wash)}
 .empty-line{padding:var(--space-12)}
 .code{margin:0;background:var(--code-bg);border:1px solid var(--hairline);border-radius:var(--radius-16);padding:var(--space-12) 0;overflow:auto;font:var(--type-code-weight) var(--type-code-size)/var(--type-code-line) var(--font-mono)}
@@ -256,11 +259,12 @@ table.runs{width:100%;border-collapse:collapse}
 .react-flow__handle{opacity:0}
 .banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--radius-12);background:var(--bad-soft);color:var(--fg)}
 /* F2.8a attempt compare */
-.cmp{display:flex;flex-direction:column;gap:var(--space-10)}
+.cmp{container-type:inline-size;display:flex;flex-direction:column;gap:var(--space-10);overflow-wrap:anywhere}
 .cmp p{margin:0}
 .cmp-controls{display:flex;align-items:flex-end;gap:var(--space-8);flex-wrap:wrap}
 .cmp-controls .field{flex:1 1 140px;min-width:0}
 .cmp select{width:100%}
+@container (max-width:560px){.cmp-controls .field{flex-basis:100%}}
 .cmp-scroll{overflow-x:auto}
 .cmp-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
 .cmp-table th,.cmp-table td{text-align:left;vertical-align:top;padding:var(--space-8);border-bottom:1px solid var(--fill-6);overflow-wrap:anywhere}

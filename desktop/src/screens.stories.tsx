@@ -1,8 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
+import { AttemptCompare } from './AttemptCompare'
+import { defaultPair } from './compare'
+import { nodeView, reduceAll } from './reducer'
+import { overflowing } from './storybook/overflow'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
-import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -154,6 +158,23 @@ const agentScope = recorded(agentScopeRetry, 'succeeded', agentScopeGraph, agent
 export const InspectorCompareAgentScope: S = { ...inspectorOf(agentScope), play: openAttempt(2, 'tab-compare') }
 // Attempt 2's scope check could not inspect Git (warn mode): shown as undetermined, not clean.
 export const InspectorCompareScopeIndeterminate: S = { ...inspectorOf(recorded(agentScopeIndeterminate, 'succeeded', agentScopeGraph, agentScopeYaml)), play: openAttempt(2, 'tab-compare') }
+// #232: at the panel's narrow width identifiers wrap after `_`, `.` and `/`, each select has its own row and nothing overflows.
+const longRun = reduceAll(agentScopeLongIdentifiers)
+const longNode = nodeView(longRun, 'work')
+const longPair = defaultPair(longNode)!
+export const CompareNarrowLongIdentifiers: S = {
+  render: () => (
+    <div className="ri" style={{ width: 400 }} data-testid="narrow-panel">
+      <AttemptCompare run={longRun} node={longNode} kind="agent" from={longPair.from} to={longPair.to} onChange={noop} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const panel = await waitFor(canvasElement, '[data-testid="narrow-panel"]')
+    check(overflowing(panel).length === 0, `nothing is wider than the panel: ${overflowing(panel).join(', ')}`)
+    check([...panel.querySelectorAll('wbr')].every((w) => !/flex|grid/.test(getComputedStyle(w.parentElement!).display)), 'an identifier is one run of text, not separate boxes')
+    check([...panel.querySelectorAll('select')].every((s) => s.offsetWidth === 400), 'each select takes the full row')
+  },
+}
 // F2.8b: Attempt Compare shows each attempt's recorded diff; one without a recording says so, and a capture problem is said.
 const compareDiff = (events: ApEvent[], recordedFiles: number): S => ({
   ...inspectorOf(recorded(events, 'succeeded', agentDiffGraph, agentDiffYaml)),

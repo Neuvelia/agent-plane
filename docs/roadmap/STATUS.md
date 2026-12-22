@@ -66,7 +66,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
 | [F2.6](../../docs/features/F2.6-run-inspector-overview.md) | Run Inspector - Overview | P0 | done | 2/2 |  |
 | [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | done | 2/2 |  |
-| [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | done | 1/1 |  |
+| [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | done | 1/1 | #232 |
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | diverged | 1/1 | #188, #85 |
@@ -80,7 +80,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324 |
+| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 0/2 | #207 |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #334, #335, #412 |
@@ -202,7 +202,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 
 ## Open decisions (`needs_decision`)
 
-- **F3.1-Q10** (F3.1): Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the default root %LOCALAPPDATA%\agentplane\wt with hashed directory names; the line-endings rule, Windows only (core.autocrlf/core.eol read at preflight, passed with -c); the event schema number when event paths also accept absolute Windows paths (recommended: keep 20, validation only accepts more, as in ADR-0074; alternative: take the next number); the platform-neutral preflight codes (symlinks_unsupported, path_too_long, case_collision which also changes macOS, unrepresentable_path); the W-T1..W-T6 split in the F3.1 spec. Once accepted, ADR-0082 supersedes the Windows lines of F3.1b-AC13, the F3.1b/F3.1c specs and ADR-0041 (they cite a platform message that does not exist).
+- **F3.1-Q10** (F3.1): Accept ADR-0082 (proposed): worktree isolation on Windows (#324 D2 = B). Open: the default root %LOCALAPPDATA%\agentplane\wt with hashed directory names; the line-endings rule, Windows only (core.autocrlf/core.eol read at preflight, passed with -c); the event schema number when the workspace_* event paths also accept absolute Windows paths (the policy scope_root already does without a new number, ADR-0085; recommended: keep the current number, validation only accepts more, as in ADR-0074; alternative: take the next number); the platform-neutral preflight codes (symlinks_unsupported, path_too_long, case_collision which also changes macOS, unrepresentable_path); the W-T1..W-T6 split in the F3.1 spec. Once accepted, ADR-0082 supersedes the Windows lines of F3.1b-AC13, the F3.1b/F3.1c specs and ADR-0041 (they cite a platform message that does not exist).
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 
 ## Open criteria
@@ -256,6 +256,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |
 | F3.1 | Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji. | ADR-0041 |  |  |
 | F3.1 | Tylko Linux i macOS; Windows proponowany w ADR-0082. |  | #324 |  |
+| F3.1 | Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); Agent, który w trakcie próby podmieni ten katalog na symlink, nadal może przekierować test_command. | ADR-0024 |  |  |
 | F3.2 | Testy store uruchomił natywnie na Windows autor PR #394 na lokalnej maszynie 2026-12-22 (według jego raportu; zamiana snapshotu z ponowieniem, zamknięcie uchwytów, wstrzyknięty błąd fsync; #324 grupa 3); TestListFiveThousandRunsMeetsTheBudget raz nie przeszedł z przejściowym błędem współdzielenia i przeszedł przy ponowieniach. Runner Windows na GitHubie nie uruchomił jeszcze tych poprawek (job windows-x64 jest ręczny); run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
 | F3.4 | Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); żaden run jeszcze ich nie wywołuje, podłączenie wykonawców, raport, terminacja i resume to O3-O7. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |

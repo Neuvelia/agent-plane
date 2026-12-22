@@ -11,7 +11,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | --- | --- |
 | Bridge types and thin API calls | `types.ts`, `api.ts`; editor calls in `editor/api.ts` |
 | Event-derived node/run/approval detail | `reducer.ts` |
-| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` (evidence list) |
+| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` (evidence list), `ui/breakable.tsx` (identifiers wrap after `_`, `.`, `/`) |
 | Node detail (F2.7), shown in the run inspector's step and attempt detail: facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
 | Node detail Data tab (F2.7 D): declared ports joined with bindings and recorded values; states shared with the edge inspector (`sourceValueView`) | `nodeData.ts` (pure model), `nodeDataView.tsx` |
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
@@ -107,7 +107,7 @@ as implemented merely because the full spec describes it.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.
 - Welcome screen, capability text, the shared row tone and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
 - Template picker, draft (only the `id` line changes), notices and EN/PL keys: `desktop/test/templates.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
-- Attempt compare model and view: `desktop/test/compare.test.tsx`.
+- Attempt compare model and view: `desktop/test/compare.test.tsx`; identifier break points: `desktop/test/breakable.test.tsx`.
 - Node detail (F2.7: facts, check scope, files and diff summary, activity and its bounds, attempt input, log cut marker, replay equality): `desktop/test/node-detail.test.tsx` (jsdom), `desktop/test/node-detail-model.test.ts`; fixture `test/fixtures/agent-progress.json` is recorded by `internal/runtime/desktop_progress_fixture_test.go`. Data tab states: `desktop/test/node-data.test.tsx` (jsdom); values stay out of `reducer.ts`.
 - Command palette (F2.5d: filtering, `>`/`#` scopes, Tab, active row, shortcuts, dialog/combobox markup, states): `desktop/test/palette.test.ts`, `desktop/test/palette-view.test.tsx`, DOM behaviour under jsdom in `desktop/test/palette-dom.test.tsx` (the file opts in with `// @vitest-environment jsdom`; jsdom has no `<dialog>` methods, so the test stubs them), stories `ui/palette.stories.tsx`.
 - API/list/preflight failures: `desktop/test/api.test.ts`,

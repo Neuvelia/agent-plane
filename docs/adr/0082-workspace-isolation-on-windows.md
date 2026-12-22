@@ -86,7 +86,8 @@ enough, because since Go 1.23 it does not evaluate mount points and fails on a p
 
 Today every isolated node would fail on Windows even with a working worktree. `validLocalDirectory`
 (`internal/domain/events/workspace.go`) requires a leading `/` for `workspace_prepared.path` and `source_root`,
-`workspace_released.path` and the policy `scope_root`; `prepareIsolated` (`internal/runtime/isolation.go`) validates
+`workspace_released.path` (the policy `scope_root` accepts a drive path since
+[ADR-0085](0085-windows-scope-root-in-policy-events.md)); `prepareIsolated` (`internal/runtime/isolation.go`) validates
 the payload and fails the node with `E_WORKSPACE_CREATE`. `validateIntegrateInput` (`internal/worktree/integrate.go`)
 has the same check on `src.Root`.
 
@@ -97,8 +98,8 @@ lexical and the same on every OS, so a log written on Windows can be read on Lin
 `filepath.IsAbs`, as `validateCreate` already does.
 
 No event type or field changes, but the accepted values of a durable contract do. Whether that takes a new event
-schema number is an owner decision (F3.1-Q10). The decoder validates payloads, so an older binary refuses such a
-record either way:
+schema number is an owner decision (F3.1-Q10; for `scope_root` ADR-0085 decided: no new number). The decoder
+validates payloads, so an older binary refuses such a record either way:
 
 - **Keep the current number (recommended).** Validation only accepts more than before, as in ADR-0074. An older binary
   reports a log holding a Windows path as corrupt; logs without one stay readable by it.

@@ -58,7 +58,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		}
 		node, worktree := state.attemptNode(id, m.definition.Nodes[id]), ""
 		if w := m.worktrees[id]; w != nil {
-			node, worktree = m.isolation.effectiveNode(id, node, w.path), w.path
+			node, worktree = m.isolation.placements[id].apply(node, w.path), w.path
 		}
 		resolved := m.resolved[id]
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
