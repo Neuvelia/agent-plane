@@ -3441,7 +3441,7 @@ features:
         evidence:
           - "internal/worktree/directory_test.go::TestShellIsolationIsRefusedOutsideLinuxAndDarwin"
         issue: 324
-        note: "Open: no macOS run is recorded (implemented and tested on Linux). No platform message existed, so a Shell gets its own; the refusal is unit-tested, not run on Windows. Windows support is #324."
+        note: "Open for Windows only (#324): the refusal is unit-tested, not run on Windows. No platform message existed, so a Shell gets its own. Linux and macOS are tested: CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)."
       - id: F3.1c-AC11
         text: "`go test -race` passes for every package touched, with the existing Windows/git failures unchanged from baseline."
         status: met
@@ -3453,7 +3453,7 @@ features:
     decisions: ["ADR-0024", "ADR-0041", "ADR-0015"]
     divergences: []
     tasks: [189]
-    note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux; AC10 stays open until a macOS run."
+    note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); AC10 stays open for Windows only (#324)."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived

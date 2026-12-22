@@ -57,7 +57,9 @@ The text above left these points open; each takes the narrower reading and can b
   first, so a tracked symlink that names the source checkout by absolute path maps to its real place in the worktree
   instead of leading back to the source.
 - **Embedded Gate.** A Gate `workspace` or `cwd` of an isolated Shell loop follows the same rule.
-- **Secret scan.** A Shell with `secret_env` is scanned (F3.8) over its whole worktree, because all of it is integrated.
+- **Secret scan.** A Shell with `secret_env` is scanned (F3.8) over its whole worktree, not only its `cwd`: every
+  file Git does not ignore is integrated, wherever it is. Ignored files are scanned too, although they are not
+  integrated and are deleted with the worktree under the default retention.
 - **Events.** The isolation events do not carry the node type and gain no field; it is read from the graph. The Return
   Envelope of a Shell unit has an empty `intended_scope`: a Shell declares none.
 

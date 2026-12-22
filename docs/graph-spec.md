@@ -1145,5 +1145,7 @@ not contain, fails preflight. An embedded Gate `cwd` or `workspace` follows the
 same rule. `command` and `args` are never rewritten: an absolute path in them
 reaches the source checkout. A Shell unit declares no scope, so its Return
 Envelope has an empty `intended_scope`, and `changed_files_scope` stays
-unavailable to it. All files left in the worktree by the accepted attempt are
-integrated, including those of earlier rejected attempts that it did not remove.
+unavailable to it. All files left in the worktree by the accepted attempt that
+Git does not ignore are integrated, including those of earlier rejected attempts
+that it did not remove. Ignored files are not integrated: they are deleted with
+the worktree under the default retention.

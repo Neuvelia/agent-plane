@@ -78,8 +78,10 @@ type scanRequest struct {
 	node     graph.NodeDefinition
 	number   int
 	redactor *logRedactor
-	// worktree is the isolated node's whole worktree, or empty. Everything in it
-	// is integrated, so it is scanned even when the Shell cwd is a subdirectory.
+	// worktree is the isolated node's whole worktree, or empty. Its non-ignored
+	// files are integrated wherever they are, so all of it is scanned even when
+	// the Shell cwd is a subdirectory. The scan also covers ignored files, which
+	// are not integrated and go with the worktree under the default retention.
 	worktree string
 }
 
