@@ -202,6 +202,11 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 ## Open decisions (`needs_decision`)
 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
+- **F3.4-Q9** (F3.4): D3, Unix orphans after a runner crash: (a) report by default and terminate only with the explicit command runs orphans RUN_ID --terminate (recommended), (b) report only, or (c) terminate automatically at serve start and resume. See docs/adr/0083-owned-process-record-and-orphans-after-a-crash.md (proposed), Q1; accepting the ADR is part of this decision.
+- **F3.4-Q10** (F3.4): D3, where the owned-process record lives: (a) a private file processes.jsonl in the run directory (recommended) or (b) an event with pid and start time (event schema bump). See ADR-0083, Q2.
+- **F3.4-Q11** (F3.4): D3, a process group whose leader is gone cannot be proven ours: (a) report only, never signal (recommended) or (b) allow termination with a second explicit flag. See ADR-0083, Q3.
+- **F3.4-Q12** (F3.4): D3 and F3.3, resume of a run while a confirmed orphan is alive: (a) refuse with E_RESUME_ORPHAN_ALIVE (recommended) or (b) allow with a warning. See ADR-0083, Q4.
+- **F3.4-Q13** (F3.4): D3, which processes are recorded: (a) Shell nodes, agent CLIs, command Gates and the mutating Git helpers of worktree isolation (recommended) or (b) the same without Git helpers, which narrows D3. See ADR-0083, Q5.
 
 ## Open criteria
 
@@ -245,6 +250,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | Izolacja tylko dla Agent unitów w pętli (opt-in); wynik na refie integracyjnym, bez merge do brancha. | ADR-0024 |  |  |
 | F3.1 | Brak izolacji Shell nodes. |  | #189 | F3.1c |
 | F3.2 | Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
-| F3.4 | Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie), D3 (rekord osieroconych procesów), D4 (deadline po restarcie, Q8). |  | #190 |  |
+| F3.4 | Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w PR #392); D3 (rekord osieroconych procesów): ADR-0083 proposed, bez kodu, czeka na decyzje F3.4-Q9 do F3.4-Q13, plan O1-O7 w specu. |  | #190 |  |
 | F3.8 | Tylko provider env i Shell nodes; keychain i Agent secret_env odroczone. | ADR-0029 |  |  |
 | F3.9 | graph permissions reports Shell and Agent paths.write as detected when Git is available on the host, not only when the node's cwd is inside a Git work tree (spec, F3.9a consequences); the per-node check is spec criterion A15 (F3.9a T6). |  |  | F3.9 |
