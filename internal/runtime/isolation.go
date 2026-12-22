@@ -10,6 +10,7 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/gitstate"
 )
 
 const nodeTypeAgent = "agent"
@@ -35,6 +36,8 @@ const (
 type WorkspaceSource struct {
 	Root    string
 	BaseSHA string
+	// LineEndings apply to every Git observation of the source and its worktrees.
+	LineEndings gitstate.LineEndings
 }
 
 // Workspace is one isolated working directory created for a node run.
@@ -174,7 +177,7 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if plan.placements, err = placeNodes(ctx, d, ids, plan); err != nil {
 		return plan, err
 	}
-	plan.guard = captureSourceGuard(ctx, plan.source.Root)
+	plan.guard = captureSourceGuard(gitstate.WithLineEndings(ctx, plan.source.LineEndings), plan.source.Root)
 	return plan, nil
 }
 

@@ -107,7 +107,7 @@ func (g *gitWorkspaces) Preflight(ctx context.Context, sourceWorkspace string) (
 			return runtime.WorkspaceSource{}, err
 		}
 	}
-	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA}, nil
+	return runtime.WorkspaceSource(src), nil
 }
 
 // Repository and Directory implement runtime.WorkspaceDirectories (F3.1c).
@@ -116,7 +116,7 @@ func (*gitWorkspaces) Repository(ctx context.Context, cwd string) (string, error
 }
 
 func (*gitWorkspaces) Directory(ctx context.Context, s runtime.WorkspaceSource, cwd string) (string, error) {
-	return worktree.Directory(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, cwd)
+	return worktree.Directory(ctx, worktree.Source(s), cwd)
 }
 
 // resolveRoot applies the default, the user cache directory, never a path
@@ -146,7 +146,7 @@ func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, r
 	if err != nil {
 		return nil, err
 	}
-	h, err := m.Create(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, runID, nodeRunID)
+	h, err := m.Create(ctx, worktree.Source(s), runID, nodeRunID)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource
 	if err != nil {
 		return runtime.WorkspaceIntegration{}, err
 	}
-	res, err := m.Integrate(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, tipRef, unitCommit)
+	res, err := m.Integrate(ctx, worktree.Source(s), tipRef, unitCommit)
 	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
 }
 

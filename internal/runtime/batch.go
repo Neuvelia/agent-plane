@@ -56,9 +56,10 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.appendEvent(events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: state.startAttempt(id, l)})
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
 		}
-		node, isolated := state.attemptNode(id, m.definition.Nodes[id]), m.directoriesOf(id)
+		nodeCtx, node, isolated := ctx, state.attemptNode(id, m.definition.Nodes[id]), m.directoriesOf(id)
 		if path := isolated.root(); path != "" {
 			node = isolated.placement.apply(node, path)
+			nodeCtx = gitstate.WithLineEndings(ctx, m.isolation.source.LineEndings)
 		}
 		resolved := m.resolved[id]
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
@@ -67,8 +68,8 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			request.endsLoop = state.forecast(id, loop)
 		}
 		go func(id string) {
-			completed <- m.scanned(ctx, request, func() completedNode {
-				return m.cycle(ctx, executor, request, resolved, aid, number, feedback, baseline, carried)
+			completed <- m.scanned(nodeCtx, request, func() completedNode {
+				return m.cycle(nodeCtx, executor, request, resolved, aid, number, feedback, baseline, carried)
 			})
 		}(id)
 		started++

@@ -49,7 +49,7 @@ Phase 3:
 [ADR-0024 - Workspace isolation with Git worktrees and deterministic integration](0024-workspace-isolation-with-git-worktrees.md)
 (accepted; real-Codex sandbox spike passed; implemented by F3.1, with a real-Codex run recorded in
 `docs/validation/F3.1-real-codex-demo.md`).
-[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; accepted 2026-12-22 by the owner, W-T1 and W-T2a implemented; D2 = B on #324; amends the platform scope of ADR-0024).
+[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; accepted 2026-12-22 by the owner, W-T1 and W-T2 implemented; D2 = B on #324; amends the platform scope of ADR-0024).
 
 F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).

@@ -74,7 +74,13 @@ type RunResult struct {
 // repository's own local configuration trustworthy; callers that create
 // checkouts must additionally refuse repositories that configure filter
 // drivers.
+//
+// Line-ending settings set with WithLineEndings are passed with -c.
 func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunResult, error) {
+	return run(ctx, dir, opts, Environment, append(lineEndingsFrom(ctx).config(), args...)...)
+}
+
+func run(ctx context.Context, dir string, opts RunOptions, environment func(gitPath string) []string, args ...string) (RunResult, error) {
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = 5 * time.Second
@@ -92,7 +98,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	argv := append(fixedConfig(gitPath), args...)
 	cmd := exec.Command(gitPath, argv...)
 	cmd.Dir = dir
-	cmd.Env = Environment(gitPath)
+	cmd.Env = environment(gitPath)
 	var out limitedBuffer
 	out.limit = limit
 	// limitedBuffer embeds bytes.Buffer, whose promoted ReadFrom would let

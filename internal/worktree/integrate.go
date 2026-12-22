@@ -31,6 +31,7 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit st
 	if err := validateIntegrateInput(src, tipRef, unitCommit); err != nil {
 		return IntegrateResult{}, err
 	}
+	ctx = src.context(ctx)
 	opts := gitstate.RunOptions{Timeout: mutateTimeout}
 	tip, expected, err := readTip(ctx, src, opts, tipRef)
 	if err != nil {
