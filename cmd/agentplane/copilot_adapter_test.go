@@ -66,7 +66,7 @@ func TestCopilotAdapterRegistersNextToTheOthers(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, installedAdapters())
-	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "claude", "--claude-bin", "/opt/claude", "--adapter", "cursor-agent", "--cursor-agent-bin", "/opt/cursor", "--adapter", "gemini", "--gemini-bin", "/opt/gemini", "--adapter", "copilot", "--copilot-bin", "/opt/copilot"}
+	args := []string{"--adapter", "codex", "--codex-bin", testenv.AbsPath("/opt/codex"), "--adapter", "claude", "--claude-bin", testenv.AbsPath("/opt/claude"), "--adapter", "cursor-agent", "--cursor-agent-bin", testenv.AbsPath("/opt/cursor"), "--adapter", "gemini", "--gemini-bin", testenv.AbsPath("/opt/gemini"), "--adapter", "copilot", "--copilot-bin", testenv.AbsPath("/opt/copilot")}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +160,7 @@ func TestServeCapabilityCopilotIsAnAdapterRow(t *testing.T) {
 func TestCopilotAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads it on Windows
 	if got := newCopilotAdapter("/opt/copilot", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/store"
@@ -65,24 +66,25 @@ type cliRetained struct {
 }
 
 type cliDocument struct {
-	SchemaVersion int                `json:"cli_schema_version"`
-	Command       string             `json:"command"`
-	Status        string             `json:"status"`
-	Reason        run.CancelReason   `json:"reason,omitempty"`
-	GraphID       string             `json:"graph_id,omitempty"`
-	GraphVersion  string             `json:"graph_version,omitempty"`
-	RunID         events.RunID       `json:"run_id,omitempty"`
-	Diagnostics   []graph.Diagnostic `json:"diagnostics"`
-	Nodes         *[]cliNode         `json:"nodes,omitempty"`
-	Outputs       *[]cliOutput       `json:"outputs,omitempty"`
-	Events        *[]events.Event    `json:"events,omitempty"`
-	Artifacts     *[]cliArtifact     `json:"artifacts,omitempty"`
-	Isolation     *cliIsolation      `json:"workspace_isolation,omitempty"`
-	Runs          *[]store.Summary   `json:"runs,omitempty"`
-	Prune         *cliPrune          `json:"prune,omitempty"`
-	Truncated     bool               `json:"truncated,omitempty"`
-	Failure       *cliFailure        `json:"failure"`
-	Error         *cliError          `json:"error"`
+	SchemaVersion int                 `json:"cli_schema_version"`
+	Command       string              `json:"command"`
+	Status        string              `json:"status"`
+	Reason        run.CancelReason    `json:"reason,omitempty"`
+	GraphID       string              `json:"graph_id,omitempty"`
+	GraphVersion  string              `json:"graph_version,omitempty"`
+	RunID         events.RunID        `json:"run_id,omitempty"`
+	Diagnostics   []graph.Diagnostic  `json:"diagnostics"`
+	Nodes         *[]cliNode          `json:"nodes,omitempty"`
+	Outputs       *[]cliOutput        `json:"outputs,omitempty"`
+	Events        *[]events.Event     `json:"events,omitempty"`
+	Artifacts     *[]cliArtifact      `json:"artifacts,omitempty"`
+	Isolation     *cliIsolation       `json:"workspace_isolation,omitempty"`
+	Runs          *[]store.Summary    `json:"runs,omitempty"`
+	Prune         *cliPrune           `json:"prune,omitempty"`
+	Permissions   *permissions.Report `json:"permissions,omitempty"`
+	Truncated     bool                `json:"truncated,omitempty"`
+	Failure       *cliFailure         `json:"failure"`
+	Error         *cliError           `json:"error"`
 }
 
 func nonNilDiagnostics(diagnostics []graph.Diagnostic) []graph.Diagnostic {

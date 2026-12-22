@@ -8,9 +8,10 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
+	"agentplane/internal/testenv"
 )
 
-const testRoot = "/ws"
+var testRoot = testenv.AbsPath("/ws")
 
 func feed(p *progress, records ...string) {
 	for _, r := range records {
@@ -103,7 +104,7 @@ func TestToolOutsideTheAllowlistIsAPermissionsFailure(t *testing.T) {
 		"bash rejected":        {recBashTU, strings.Replace(recBashTR, `"is_error":false`, `"is_error":true`, 1)},
 		"web fetch":            {toolUseRecord("w", "WebFetch", "x")},
 		"mcp tool":             {toolUseRecord("m", "mcp__server__tool", "x")},
-		"multi edit":           {toolUseRecord("e", "MultiEdit", "/ws/a.go")},
+		"multi edit":           {toolUseRecord("e", "MultiEdit", testRoot+"/a.go")},
 		"unreadable name":      {`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"x","name":"bad name PRIVATE_NAME","input":{}}]}}`},
 		"missing name":         {`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"x","input":{}}]}}`},
 		"after allowed tools":  {recReadTU, recReadTR, recBashTU},
@@ -137,7 +138,7 @@ func TestSkippedRecordCannotHideATool(t *testing.T) {
 		"unparseable, no result":    {`{broken PRIVATE`, recResult},
 		"duplicate key":             {`{"type":"assistant","type":"evil"}`, recResult},
 		"not an object":             {`[1,2]`, recResult},
-		"oversized assistant write": {`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"w","name":"Write","input":{"file_path":"/ws/a","content":"` + strings.Repeat("x", maxRecord) + `"}}]}}`, toolResultRecord("w", false), recResult},
+		"oversized assistant write": {`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"w","name":"Write","input":{"file_path":"` + testRoot + `/a","content":"` + strings.Repeat("x", maxRecord) + `"}}]}}`, toolResultRecord("w", false), recResult},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, _ := newCollected()
@@ -228,13 +229,13 @@ func TestFileChangedOnlyForConfirmedSuccessfulPaths(t *testing.T) {
 	p, c := newCollected()
 	var records []string
 	for _, r := range [][]string{
-		{toolUseRecord("a", "Write", "/ws/a.go"), toolResultRecord("a", false)},
+		{toolUseRecord("a", "Write", testRoot+"/a.go"), toolResultRecord("a", false)},
 		{toolUseRecord("b", "Edit", "b.go"), toolResultRecord("b", false)},
-		{toolUseRecord("c", "Write", "/ws/c.go"), toolResultRecord("c", true)},
-		{toolUseRecord("d", "Write", "/etc/passwd"), toolResultRecord("d", false)},
-		{toolUseRecord("e", "Edit", "/ws/.git/config"), toolResultRecord("e", false)},
-		{toolUseRecord("f", "Read", "/ws/read.go"), toolResultRecord("f", false)},
-		{toolUseRecord("g", "Write", "/ws/../ws2/x.go"), toolResultRecord("g", false)},
+		{toolUseRecord("c", "Write", testRoot+"/c.go"), toolResultRecord("c", true)},
+		{toolUseRecord("d", "Write", testenv.AbsPath("/etc/passwd")), toolResultRecord("d", false)},
+		{toolUseRecord("e", "Edit", testRoot+"/.git/config"), toolResultRecord("e", false)},
+		{toolUseRecord("f", "Read", testRoot+"/read.go"), toolResultRecord("f", false)},
+		{toolUseRecord("g", "Write", testRoot+"/../ws2/x.go"), toolResultRecord("g", false)},
 	} {
 		records = append(records, r...)
 	}

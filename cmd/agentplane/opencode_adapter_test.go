@@ -65,7 +65,7 @@ func TestOpenCodeAdapterRegistersNextToTheOthers(t *testing.T) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	choice.register(fs, installedAdapters())
-	args := []string{"--adapter", "codex", "--codex-bin", "/opt/codex", "--adapter", "gemini", "--gemini-bin", "/opt/gemini", "--adapter", "opencode", "--opencode-bin", "/opt/opencode", "--opencode-model", "openai/model-x"}
+	args := []string{"--adapter", "codex", "--codex-bin", testenv.AbsPath("/opt/codex"), "--adapter", "gemini", "--gemini-bin", testenv.AbsPath("/opt/gemini"), "--adapter", "opencode", "--opencode-bin", testenv.AbsPath("/opt/opencode"), "--opencode-model", "openai/model-x"}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
 	}
@@ -167,6 +167,7 @@ func TestServeCapabilityOpenCodeBecomesAnAdapterRowWhenConfigured(t *testing.T) 
 func TestOpenCodeAdapterReceivesTheRealUserHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads it on Windows
 	if got := newOpenCodeAdapter("/opt/opencode", "a/b", "", sharedGitGuard).UserHome; got != home {
 		t.Fatalf("UserHome = %q, want %q", got, home)
 	}
