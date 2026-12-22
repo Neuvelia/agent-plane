@@ -54,7 +54,8 @@ A static reading is not a spike: no run with a token was made, and the spike and
 
 1. **Mechanism (owner decision 1 = A).** An Agent node authenticates with a Claude account by naming
    `CLAUDE_CODE_OAUTH_TOKEN` in `config.environment_refs`. The person creates the token with `claude setup-token`
-   and puts it in the environment of `agentplane run` or of the desktop app (ADR-0062 decision 7 remedies). The
+   and puts it in the environment of `agentplane run` or of the desktop app (ADR-0062 decision 7 remedies; since
+   ADR-0080 the desktop also reads a name missing from its own environment from the login shell). The
    adapter delivers the value only through the child's explicit environment, as any `environment_refs` value: never
    in argv, stdin, a file or the private `HOME`. ADR-0058 applies unchanged: `run` refuses unless `--redact-env`
    names it. The private `HOME`/`CLAUDE_CONFIG_DIR` (D5), the stripped environment, the Git guard and the tool set
