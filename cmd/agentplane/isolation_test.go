@@ -260,6 +260,33 @@ func TestCLIIsolationAgentGateRunsInTheWorktreeThroughASymlink(t *testing.T) {
 	}
 }
 
+// The Agent is expected to create the Gate's directory: the refusal must say
+// what to do about the directory, not how to enable isolation.
+func TestCLIIsolationExplainsAMissingGateDirectory(t *testing.T) {
+	f := newIsolationFixture(t, false)
+	graph, err := os.ReadFile(f.graphPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := fmt.Sprintf(`kind: changed_files_scope, input: candidate, mode: warn, workspace: %q, allowed_paths: ["./"]`, f.source)
+	command := fmt.Sprintf(`kind: test_command, input: candidate, command: /bin/true, cwd: %q, side_effects: none`, filepath.Join(f.source, "newpkg"))
+	if strings.Count(string(graph), scope) != 2 {
+		t.Fatalf("the fixture's Gate changed: %s", graph)
+	}
+	if err := os.WriteFile(f.graphPath, []byte(strings.ReplaceAll(string(graph), scope, command)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, exit := runGolden(t, buildGoldenBinary(t), f.args()...)
+	if exit != 3 {
+		t.Fatalf("exit=%d stderr=%s", exit, stderr)
+	}
+	for _, want := range []string{"E_ISOLATION_PREFLIGHT", `node "a"`, "loop.gate.config.cwd", "it must exist in the base commit", "hint: use a directory of the source repository that is in the base commit"} {
+		if !strings.Contains(stderr, want) {
+			t.Fatalf("output lacks %q:\n%s", want, stderr)
+		}
+	}
+}
+
 func TestCLIIsolationPreflightFailuresExitThree(t *testing.T) {
 	f := newIsolationFixture(t, false)
 	binary := buildGoldenBinary(t)

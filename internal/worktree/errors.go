@@ -40,6 +40,10 @@ type Error struct {
 func (e *Error) Error() string { return "worktree: " + e.Message }
 func (e *Error) Unwrap() error { return e.cause }
 
+// DirectoryRefused reports whether the failure is about a directory the graph
+// names, which the runtime answers with its own suggestion.
+func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
+
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}
 }

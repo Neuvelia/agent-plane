@@ -53,6 +53,9 @@ check is a real data dependency on the candidate. The child environment is empty
 except `env_allowlist` entries present in the runner and explicit `env` values;
 `AGENTPLANE_ATTEMPT` is rejected as for Shell nodes.
 
+**Note (2026-12-22, #404):** with isolation, a `cwd` that is not a directory of the base commit is refused too, and
+symlinks are resolved first; see the ADR-0024 amendment "directories of the embedded Gate".
+
 ### Side-effect and read-only policy
 
 `test_command` is not read-only and the Gate does not claim it is. A test runner

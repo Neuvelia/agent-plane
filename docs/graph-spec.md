@@ -1201,7 +1201,12 @@ The embedded Gate's `cwd` (`command`, `test_command`) or `workspace`
 (`changed_files_scope`) is moved to the same directory of the node's worktree
 (#404, ADR-0024 amendment of 2026-12-22). Symlinks are resolved in the source
 first, so a tracked symlink to an absolute path of the source checkout leads to
-the worktree's own copy. Preflight fails, naming the node and the key, when the
+the worktree's own copy. The Gate's `command` and `args` are never rewritten: an
+absolute source path in them reaches the source checkout, not the candidate. To
+check a directory the Agent will create, commit a file in it first, or set `cwd`
+to a committed parent and enter the new directory from the command by a relative
+path (`cd newpkg && go test ./...` run by a shell).
+Preflight fails, naming the node and the key, when the
 directory is outside the repository, does not exist in the source checkout, or is
 not a directory of the base commit; an untracked or ignored directory, or one the
 Agent is expected to create, therefore cannot be a Gate directory.
