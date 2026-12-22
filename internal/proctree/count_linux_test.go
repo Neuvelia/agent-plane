@@ -46,12 +46,20 @@ func TestTaskLivenessOfAReapedProcess(t *testing.T) {
 
 func writeTasks(t *testing.T, dir string, tasks map[string]string) {
 	t.Helper()
-	for id, stat := range tasks {
-		taskDir := filepath.Join(dir, "task", id)
-		if err := os.MkdirAll(taskDir, 0o700); err != nil {
+	if tasks != nil {
+		writeStats(t, filepath.Join(dir, "task"), tasks)
+	}
+}
+
+// writeStats lays out <root>/<id>/stat as procfs does, for lines and markers.
+func writeStats(t *testing.T, root string, stats map[string]string) {
+	t.Helper()
+	for id, stat := range stats {
+		dir := filepath.Join(root, id)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		statPath := filepath.Join(taskDir, "stat")
+		statPath := filepath.Join(dir, "stat")
 		var err error
 		switch stat {
 		case vanishedStat:

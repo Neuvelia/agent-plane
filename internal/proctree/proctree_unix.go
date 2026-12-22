@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -15,11 +16,15 @@ const pollInterval = 5 * time.Millisecond
 
 // owner is the Unix ownership state: the group id equals the leader pid.
 type owner struct {
-	pgid int
+	pgid   int
+	goneMu sync.Mutex // guards gone and proven: Empty may run beside Terminate
 	// gone latches once the group was observed empty, so a recycled group id
 	// is never signalled afterwards.
 	gone bool
-	kill func(pid int, sig syscall.Signal) error
+	// proven latches once provenEmpty had proof; it implies gone.
+	proven      bool
+	kill        func(pid int, sig syscall.Signal) error
+	onlyZombies func(pgid int) bool
 }
 
 func (t *Tree) attach(cmd *exec.Cmd) error {
@@ -30,7 +35,7 @@ func (t *Tree) attach(cmd *exec.Cmd) error {
 		return errors.New("proctree: SysProcAttr.Pgid must be zero; the tree owns a fresh group")
 	}
 	cmd.SysProcAttr.Setpgid = true
-	t.kill = syscall.Kill
+	t.kill, t.onlyZombies = syscall.Kill, onlyZombies
 	return nil
 }
 
@@ -39,7 +44,33 @@ func (t *Tree) started() error {
 	return nil
 }
 
+// provenEmpty reports whether the group provably has no member that can run. It
+// is stricter than groupEmpty, whose latch may rest on a process table that
+// could not be read completely: an owned-process record is dropped on this
+// answer (ADR-0083). It changes nothing for Terminate unless it proves the group
+// empty.
+func (t *Tree) provenEmpty() bool {
+	t.goneMu.Lock()
+	defer t.goneMu.Unlock()
+	if !t.proven && t.proveEmpty() {
+		t.proven, t.gone = true, true
+	}
+	return t.proven
+}
+
+// proveEmpty needs goneMu. A number is not reused while a group still has it, so
+// a live process with the reaped leader's pid proves the group ended too.
+func (t *Tree) proveEmpty() bool {
+	if t.leaderReaped() && t.kill(t.pgid, 0) == nil {
+		return true
+	}
+	err := t.kill(-t.pgid, 0)
+	return errors.Is(err, syscall.ESRCH) || (err == nil && t.onlyZombies(t.pgid))
+}
+
 func (t *Tree) groupEmpty() bool {
+	t.goneMu.Lock()
+	defer t.goneMu.Unlock()
 	if t.gone {
 		return true
 	}
