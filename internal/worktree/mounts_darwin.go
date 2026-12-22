@@ -2,15 +2,22 @@ package worktree
 
 import (
 	"errors"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
 )
 
-// comparableMount folds letter case: the kernel reports the case stored on disk
-// and a worktree root keeps the case the user typed. On a case-sensitive volume
-// this can only refuse too much.
-func comparableMount(path string) string { return strings.ToLower(path) }
+// mountedIn reports whether point is root or lies below it. The kernel reports a
+// path as stored on disk, while root keeps the letter case and the Unicode form
+// the user typed, so a plain comparison of the parents could miss a mount. The
+// name of root itself is ASCII and holds the random run and node run IDs, so any
+// path with that component counts. That can only refuse too much.
+func mountedIn(root, point string) bool {
+	root, point = strings.ToLower(root), strings.ToLower(point)
+	return within(root, point) || slices.Contains(strings.Split(point, "/"), filepath.Base(root))
+}
 
 // readMountPoints lists the mounted file systems. It asks for cached entries
 // (MNT_NOWAIT), so an unreachable network share cannot block the cleanup.
@@ -27,7 +34,7 @@ func readMountPoints() ([]string, error) {
 			return nil, err
 		}
 		if read == 0 {
-			return nil, errors.New("the mount table is empty")
+			return nil, errMountEmpty
 		}
 		if read < len(table) { // a full buffer may have been cut off
 			return mountNames(table[:read]), nil

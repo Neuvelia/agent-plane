@@ -17,8 +17,9 @@ const (
 	maxMountLine  = 1 << 20
 )
 
-// comparableMount returns a path as it is: Linux paths are compared exactly.
-func comparableMount(path string) string { return path }
+// mountedIn reports whether point is root or lies below it. Linux paths are
+// compared exactly.
+func mountedIn(root, point string) bool { return within(root, point) }
 
 // readMountPoints lists the mount points of this process's mount namespace as
 // paths below its root directory, the form of every other path it uses, also in
@@ -49,13 +50,16 @@ func parseMountTable(table io.Reader, limit int64) ([]string, error) {
 		points = append(points, point)
 	}
 	if err := lines.Err(); err != nil {
+		if errors.Is(err, bufio.ErrTooLong) {
+			err = errMountFormat
+		}
 		return nil, fmt.Errorf("reading the mount table: %w", err)
 	}
 	if limited.N == 0 {
-		return nil, fmt.Errorf("the mount table is larger than %d bytes", limit)
+		return nil, errMountSize
 	}
 	if len(points) == 0 {
-		return nil, errors.New("the mount table is empty")
+		return nil, errMountEmpty
 	}
 	return points, nil
 }
@@ -67,7 +71,7 @@ func parseMountPoint(line string) (string, error) {
 	mount, _, complete := strings.Cut(line, " - ")
 	fields := strings.Split(mount, " ")
 	if !complete || len(fields) < 6 || !strings.HasPrefix(fields[4], "/") {
-		return "", errors.New("unexpected format")
+		return "", errMountFormat
 	}
 	return unescapeMount(fields[4])
 }
@@ -83,11 +87,11 @@ func unescapeMount(field string) (string, error) {
 			return path.String(), nil
 		}
 		if len(escaped) < 3 {
-			return "", errors.New("unexpected escape")
+			return "", errMountFormat
 		}
 		value, err := strconv.ParseUint(escaped[:3], 8, 8)
 		if err != nil {
-			return "", errors.New("unexpected escape")
+			return "", errMountFormat
 		}
 		path.WriteByte(byte(value))
 		field = escaped[3:]

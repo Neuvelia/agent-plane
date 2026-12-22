@@ -1,60 +1,103 @@
 package worktree
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"agentplane/internal/canonpath"
 )
 
 // maxNamedMounts bounds how many mount points one message names.
 const maxNamedMounts = 8
 
-// unmountAdvice deliberately contains no command with a mount point in it: that
-// path is untrusted text and would be pasted into a shell. The command that
-// deletes comes last, after the condition that makes it safe.
-const unmountAdvice = "Unmount everything mounted there yourself (umount), check with mount that nothing is left, and only then delete the worktree with git worktree remove --force"
+// The advice deliberately contains no command with a mount point in it: that path
+// is untrusted text and would be pasted into a shell. What deletes comes last,
+// after the condition that makes it safe.
+const (
+	unmountAdvice  = "Unmount everything mounted there yourself (umount, or fusermount3 -u for FUSE), check with mount that nothing is left, and only then "
+	unlistedAdvice = "Find out from a place that can list mounts, such as the host of this container, whether something is mounted there, because the mount command may show nothing here either. Unmount it, and only then "
+	deleteAdvice   = "delete the worktree with git worktree remove --force"
+	// Git drops the registration before it reports a busy directory.
+	leftoverAdvice = "delete what is left of the directory by hand; git worktree remove works only while git worktree list still shows it"
+)
 
-// refuseMounts fails when a mount lies inside the worktree or over its root.
-// Git deletes recursively and crosses mount points, so it would delete the files
-// behind one (#434). A table that cannot be read refuses as well: keeping a
-// worktree costs disk space, deleting through a mount costs the user's files.
-//
-// The answer holds only for the moment of the call; call it directly before Git.
-func (m *Manager) refuseMounts(h *Handle) error {
-	points, err := m.mountPoints()
-	if err != nil {
-		return fail(CodeMountTable, "cannot tell whether something is mounted inside the worktree, because the list of mounts is not readable; nothing was deleted. "+unmountAdvice, err)
+// mountTableError says why the list of mounts is not usable. It is fixed text.
+type mountTableError string
+
+func (e mountTableError) Error() string { return string(e) }
+
+const (
+	errMountFormat mountTableError = "the list of mounts has an unknown format"
+	errMountSize   mountTableError = "the list of mounts is too large"
+	errMountEmpty  mountTableError = "the list of mounts is empty"
+)
+
+// unlistedReason describes err without the text of the operating system.
+func unlistedReason(err error) string {
+	var table mountTableError
+	switch {
+	case errors.As(err, &table):
+		return string(table)
+	case errors.Is(err, fs.ErrNotExist):
+		return "the list of mounts does not exist (is /proc mounted?)"
+	case errors.Is(err, fs.ErrPermission):
+		return "reading the list of mounts is not permitted"
 	}
-	inside := mountsInside(h.path, points)
+	return "the list of mounts cannot be read"
+}
+
+// refuseMounts fails when a mount lies inside the worktree or its Git directory,
+// or over the root of either. Git deletes both recursively and crosses mount
+// points, so it would delete the files behind one (#434). A table that cannot be
+// read refuses as well: keeping a worktree costs disk space, deleting through a
+// mount costs the user's files. The answer holds only for the moment of the call.
+func (m *Manager) refuseMounts(h *Handle) error {
+	inside, err := m.mountsIn(h)
+	if err != nil {
+		return fail(CodeMountTable, "cannot tell whether something is mounted inside the worktree, because "+unlistedReason(err)+"; nothing was deleted. "+unlistedAdvice+deleteAdvice, err)
+	}
 	if len(inside) == 0 {
 		return nil
 	}
-	return fail(CodeMounted, "something is mounted inside the worktree, at "+nameMounts(inside)+", and deleting the worktree would delete the files behind it; nothing was deleted. "+unmountAdvice, nil)
+	return fail(CodeMounted, "something is mounted inside the worktree or its Git directory, at "+nameMounts(inside)+", and deleting the worktree would delete the files behind it; nothing was deleted. "+unmountAdvice+deleteAdvice, nil)
 }
 
-// removeFailure describes a failed Git removal. A mount that appeared after the
-// check makes Git fail with a busy directory; the general advice to delete by
-// force would then finish off the files behind it.
-func (m *Manager) removeFailure(h *Handle, cause error) error {
+// mountsIn lists the mounts in the two directories that Git deletes.
+func (m *Manager) mountsIn(h *Handle) ([]string, error) {
 	points, err := m.mountPoints()
 	if err != nil {
-		points = nil // the check before Git could read it: report Git's failure
+		return nil, err
 	}
-	if inside := mountsInside(h.path, points); len(inside) > 0 {
-		return fail(CodeMounted, "git could not remove the worktree, and something was mounted inside it meanwhile, at "+nameMounts(inside)+"; files behind it may already be deleted. "+unmountAdvice, cause)
-	}
-	return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", cause)
+	return mountsInside(points, h.path, h.metadata), nil
 }
 
-// mountsInside returns the mount points at root or below it, the last mounted
-// first, which is the order to unmount them in. A stack of mounts on one
-// directory yields one entry each. Mounts above root are normal: /tmp is often
+// metadataDir returns the canonical Git directory that the .git file of the new
+// worktree at path names. Git can be configured to write it relative to path.
+func metadataDir(path string, pointer []byte) (string, error) {
+	name, found := strings.CutPrefix(strings.TrimRight(string(pointer), "\r\n"), "gitdir: ")
+	if !found {
+		return "", errors.New("the .git file names no directory")
+	}
+	name = filepath.FromSlash(name)
+	if !filepath.IsAbs(name) {
+		name = filepath.Join(path, name)
+	}
+	return canonpath.Resolve(name)
+}
+
+// mountsInside returns the mount points at one of roots or below it, the last
+// mounted first, which is the order to unmount them in. A stack of mounts on one
+// directory yields one entry each. Mounts above a root are normal: /tmp is often
 // one.
-func mountsInside(root string, points []string) []string {
+func mountsInside(points []string, roots ...string) []string {
 	var inside []string
 	for _, point := range points {
-		if within(comparableMount(root), comparableMount(point)) {
+		if slices.ContainsFunc(roots, func(root string) bool { return mountedIn(root, point) }) {
 			inside = append(inside, point)
 		}
 	}

@@ -397,7 +397,7 @@ stopped before it starts; after a last timed-out attempt nothing more runs in th
 - Not covered: a symlinked file inside the directory and absolute paths to the source.
 - Not covered: changes to the worktree's Git metadata in the source's `.git/worktrees/<id>`. With its index replaced by a
   link to the source index, the snapshot stages into the source index (reproduced).
-- Not covered by this amendment: a mount inside the worktree. It needs mount rights and does not stop the node. The
+- Not covered by this amendment: a mount inside the worktree. It does not stop the node, unless it covers the root or `.git`. The
   next amendment (#434) keeps the cleanup from deleting through it.
 - Only confinement closes these gaps (F3.9).
 - An Agent adapter collects its own evidence before the runtime can check. Through a replaced root it only reads the
@@ -409,36 +409,47 @@ stopped before it starts; after a last timed-out attempt nothing more runs in th
 **Decided by:** the owner, #434 D1 = A. It applies to isolated Agent and Shell nodes (ADR-0041).
 
 **Why.** `git worktree remove --force` deletes recursively and crosses mount points. With a directory bind-mounted into the
-worktree, Git emptied that directory and then failed with a busy mount point (reproduced on Linux).
+worktree, Git emptied that directory and then failed with a busy mount point (reproduced on Linux). The same command
+deletes the worktree's Git directory, `.git/worktrees/<id>` of the source, in the same way. Root is not needed to mount:
+ordinary users can with FUSE (`fusermount3`) and on macOS with `hdiutil`.
 
-**Change.** Directly before that Git command, `Remove` lists the mount points. When one is the worktree root or lies below
-it, nothing is deleted: the worktree is kept, and the result names the mounts, the last mounted first, and the steps by
+**Change.** Directly before that Git command, `Remove` lists the mount points. When one is the worktree root, the
+worktree's Git directory as recorded at creation, or lies below either, nothing is deleted: the worktree is kept, and the result names the mounts, the last mounted first, and the steps by
 hand: unmount, check that nothing is left, only then delete. AgentPlane never unmounts anything. The node is not stopped
-and its result does not change (option B was rejected). Mounts above the worktree, such as a tmpfs `/tmp`, are normal.
+and its result does not change (option B was rejected), with one exception that #425 already made: a mount over the
+worktree root or its `.git` file changes that file, so it ends the node with `E_WORKSPACE_REPLACED`. Mounts above the
+worktree, such as a tmpfs `/tmp`, are normal. The mounts are also listed once before the root is resolved, because a dead
+FUSE or network mount over it looks like a replaced root or blocks.
 
 - **Linux:** `/proc/self/mountinfo`. Device numbers do not work: a bind mount from the same file system has the same one.
   Paths are compared by component after their octal escapes are decoded. The kernel lists them relative to the root
   directory of the process, so a container or chroot needs nothing special.
 - **An unreadable table refuses.** A missing `/proc`, a line in an unknown format, an empty table and one above 64 MiB all
-  keep the worktree. Runs stay usable on such a host, because a cleanup failure never changes a status; the cost is one
+  keep the worktree; the advice names which it was. Runs stay usable on such a host, because a cleanup failure never changes a status; the cost is one
   reported worktree per removal. The alternative, to delete anyway, risks the user's files.
-- **macOS:** `getfsstat` through `golang.org/x/sys`, already a dependency. Letter case is ignored in the comparison, because
-  the root keeps the case the user typed. It is compiled and vetted, but was not run on macOS with a real mount.
+- **macOS:** `getfsstat` through `golang.org/x/sys`, already a dependency. The root keeps the letter case and
+  the Unicode form the user typed, the kernel reports what is on disk. A mount therefore also counts when its path has a
+  component with the name of the worktree, which is ASCII and holds the random run and node run IDs. It is compiled and vetted, but was not run on macOS with a real mount.
 - **Windows and other systems:** no check. Junctions and mounted volumes belong to ADR-0082.
 
 **Reporting.** `workspace_released` keeps the reason `cleanup_failed`; its `cleanup_error` is the new class
 `mount_check_failed`, or `remove_timeout` as before. The event schema is unchanged: the field was never a closed
 vocabulary, and mount points stay out of events. The run result carries the instructions: the CLI prints them in place of
 its general advice to delete by force, and `--json` has the new optional field `cleanup_advice` in
-`workspace_isolation.retained[]`, absent in every other case. The CLI envelope version stays 1. An API client sees the
+`workspace_isolation.retained[]`. The refusal to remove a replaced root (#425) has it too, still with the class
+`remove_failed`: a forced removal by hand deletes what the root leads to when a copy of the `.git` file is there
+(reproduced). It is absent in every other case. The CLI envelope version stays 1. An API client sees the
 class and the path of the worktree, not the mount point.
 
 **Consequences.**
 
 - The check and the removal are two steps. A process that is still running can mount in between, and Git then deletes
   through that mount. Git has no option against it, and an own recursive delete is no replacement (decision 8). When Git
-  fails, the mounts are read again, so that the user is not told to delete by force over a mount.
+  fails, the mounts are read again, so that the user is not told to delete by force over a mount, also when they can no
+  longer be listed. Git has then usually dropped the registration, so the advice is to delete the rest by hand.
 - Mounts made in a producer's own mount namespace are not visible to AgentPlane, and Git does not cross them.
 - A snapshot still records the files behind a mount as the unit's own, and a producer can write through it. Only
   confinement closes that (F3.9).
-- A worktree that a retention policy keeps is not checked: AgentPlane deletes nothing there.
+- A worktree that is kept for another reason (`failed` or `always`) is not checked, and its report carries no warning
+  about mounts: whoever deletes it by hand must look for them.
+- Git metadata a producer rewrites to name another directory is still not detected, as in the previous amendment.

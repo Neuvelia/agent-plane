@@ -28,18 +28,23 @@ func TestIsolationHungCleanupIsBoundedAndReported(t *testing.T) {
 	}
 }
 
-type mountedError struct{ cause error }
+type mountedError struct {
+	cause    error
+	replaced bool
+}
 
 func (mountedError) Error() string         { return "refused /secret/path" }
 func (mountedError) CleanupAdvice() string { return "unmount /secret/path" }
+func (e mountedError) MountRefused() bool  { return !e.replaced }
 func (e mountedError) Unwrap() error       { return e.cause }
 
-// A refusal because of a mount changes no status. The event carries only the
+// A refusal because of a mount or a replaced root changes no status. The event carries only the
 // error class; the path and the instructions stay in the run result.
 func TestIsolationMountRefusalIsReportedWithAdvice(t *testing.T) {
 	for class, refusal := range map[string]error{
 		"mount_check_failed": mountedError{},
 		"remove_timeout":     mountedError{cause: context.DeadlineExceeded},
+		"remove_failed":      mountedError{replaced: true},
 	} {
 		t.Run(class, func(t *testing.T) {
 			w := &fakeWorkspaces{root: t.TempDir(), removeErr: refusal}

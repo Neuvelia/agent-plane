@@ -63,3 +63,28 @@ func requireKeptForMount(t *testing.T, result run.Result, target string) {
 		t.Fatalf("retained %+v does not name the mount", retained)
 	}
 }
+
+// A mount over the worktree root hides its .git file, so it ends the node as a
+// replaced root (#425); the cleanup still names the mount.
+func TestIsolatedWorktreeUnderAMountFailsAndIsKept(t *testing.T) {
+	testenv.RequireBindMounts(t)
+	src := preciousSource(t)
+	behind := t.TempDir()
+	isoWrite(t, behind, "f", "keep me\n")
+	var target string // written by the only attempt, read after the run
+	producer, _ := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, _ int) bool {
+		target = in.Workspace
+		testenv.BindMount(t, behind, target)
+		return true
+	})
+	result := runWith(t, isolatedLoop(src), compose(producer), gitOptions(newGitWorkspaces(t), runtime.RetainNever))
+	if got := isoRead(t, behind, "f"); got != "keep me\n" {
+		t.Errorf("the file behind the mount = %q", got)
+	}
+	if result.Failure == nil || !strings.Contains(result.Failure.Err.Error(), "no longer leads to its directory") {
+		t.Fatalf("failure %+v", result.Failure)
+	}
+	if kept := result.Isolation.Retained; len(kept) != 1 || !strings.Contains(kept[0].CleanupAdvice, strconv.Quote(target)) {
+		t.Fatalf("retained %+v does not name the mount", kept)
+	}
+}

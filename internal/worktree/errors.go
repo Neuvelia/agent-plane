@@ -46,15 +46,19 @@ func (e *Error) Unwrap() error { return e.cause }
 // names, which the runtime answers with its own suggestion.
 func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
 
-// CleanupAdvice returns what the user must do by hand when a worktree was kept
-// because of a mount, or because mounts could not be ruled out, and "" for every
-// other failure.
+// CleanupAdvice returns what the user must know before removing by hand a
+// worktree that Remove kept because of a mount, because mounts could not be ruled
+// out or because its root was replaced, and "" for every other failure.
 func (e *Error) CleanupAdvice() string {
-	if e.Code == CodeMounted || e.Code == CodeMountTable {
+	if e.MountRefused() || e.Code == CodeReplaced {
 		return e.Message
 	}
 	return ""
 }
+
+// MountRefused reports whether the failure is about a mount inside the worktree
+// or a list of mounts that cannot be read.
+func (e *Error) MountRefused() bool { return e.Code == CodeMounted || e.Code == CodeMountTable }
 
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}

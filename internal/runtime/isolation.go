@@ -71,8 +71,8 @@ type WorkspaceManager interface {
 	Create(ctx context.Context, source WorkspaceSource, runID, nodeRunID string) (Workspace, error)
 	Snapshot(ctx context.Context, workspace Workspace, unitRef string) (WorkspaceSnapshot, error)
 	Integrate(ctx context.Context, source WorkspaceSource, tipRef, unitCommit string) (WorkspaceIntegration, error)
-	// Remove deletes the workspace. An error with a non-empty CleanupAdvice()
-	// string method refused because of a mount; the text reaches the run result.
+	// Remove deletes the workspace. Its error may be a cleanupRefusal, whose
+	// advice reaches the run result.
 	Remove(ctx context.Context, workspace Workspace) error
 	UnitRef(runID, nodeID string) (string, error)
 	IntegratedRef(runID string) (string, error)
@@ -425,27 +425,29 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 // removeInto removes the worktree and records the outcome in the release fact.
 func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, released *events.WorkspaceReleasedPayload) {
 	err := m.removeBounded(ctx, w.handle)
-	w.advice = cleanupAdvice(err)
+	var refusal cleanupRefusal
+	refused := errors.As(err, &refusal)
+	if refused {
+		w.advice = refusal.CleanupAdvice()
+	}
 	switch {
 	case err == nil:
 		released.Action = events.WorkspaceRemoved
 	case errors.Is(err, context.DeadlineExceeded):
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_timeout"
-	case w.advice != "":
+	case refused && refusal.MountRefused():
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "mount_check_failed"
 	default:
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_failed"
 	}
 }
 
-// cleanupAdvice returns the manager's own instructions for a worktree it did not
-// remove (WorkspaceManager.Remove), or "".
-func cleanupAdvice(err error) string {
-	var kept interface{ CleanupAdvice() string }
-	if errors.As(err, &kept) {
-		return kept.CleanupAdvice()
-	}
-	return ""
+// cleanupRefusal is an error of WorkspaceManager.Remove that knows why deleting
+// by force could destroy files. The advice is safe to show; it is "" when the
+// general advice holds.
+type cleanupRefusal interface {
+	CleanupAdvice() string
+	MountRefused() bool
 }
 
 // removeBounded removes a worktree under a context detached from cancellation

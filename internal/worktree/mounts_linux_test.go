@@ -63,6 +63,7 @@ func TestRemoveNeverDeletesFilesBehindABindMount(t *testing.T) {
 		"directory":              "sub/dir",
 		"name with odd bytes":    "sub/a b\\\n\x1b",
 		"over the worktree root": ".",
+		"in the git directory":   "METADATA",
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -70,6 +71,9 @@ func TestRemoveNeverDeletesFilesBehindABindMount(t *testing.T) {
 			writeFile(t, filepath.Join(precious, "deep", "f"), "keep me\n")
 			h := f.create(t, nodeA)
 			target := filepath.Join(h.Path(), relative)
+			if relative == "METADATA" {
+				target = filepath.Join(f.src, ".git", "worktrees", filepath.Base(h.Path()), "cache")
+			}
 			if err := os.MkdirAll(target, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -107,5 +111,23 @@ func TestRemoveAcceptsAWorktreeRootThatIsAMount(t *testing.T) {
 	}
 	if err := f.mgr.Remove(context.Background(), f.create(t, nodeA)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Git drops the registration of a worktree before it reports a busy directory,
+// so after unmounting only a deletion by hand is left.
+func TestRemoveAdviceFitsAWorktreeGitAlreadyForgot(t *testing.T) {
+	testenv.RequireBindMounts(t)
+	f := newFixture(t)
+	h := f.create(t, nodeA)
+	target := filepath.Join(h.Path(), "late")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testenv.BindMount(t, t.TempDir(), target)
+	f.mountedAfter(2, readMountPoints)
+	requireLeftoverAdvice(t, wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted))
+	if list := gitIn(t, f.src, "worktree", "list"); strings.Contains(list, h.Path()) {
+		t.Fatalf("still registered: %s", list)
 	}
 }

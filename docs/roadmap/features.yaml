@@ -856,7 +856,7 @@ features:
         issue: 324
       - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i zapis przez mount wewnątrz worktree."
         adr: ADR-0024
-      - text: "Worktree z mountem w środku albo na jego korzeniu nie jest usuwany (#434): zostaje na dysku, a wynik runa podaje mount i kroki ręczne; tak samo, gdy listy mountów nie da się odczytać. Nadal otwarte: mount powstały między sprawdzeniem a usunięciem, punkt montowania niewidoczny w API (event ma tylko klasę mount_check_failed), macOS bez próby z prawdziwym mountem, Windows bez sprawdzenia (ADR-0082)."
+      - text: "Worktree z mountem w środku, na jego korzeniu albo w jego .git/worktrees/<id> nie jest usuwany (#434): zostaje na dysku, a wynik runa podaje mount i kroki ręczne; tak samo, gdy listy mountów nie da się odczytać. Nadal otwarte: mount powstały między sprawdzeniem a usunięciem, punkt montowania niewidoczny w API (event ma tylko klasę mount_check_failed), macOS bez próby z prawdziwym mountem, Windows bez sprawdzenia (ADR-0082)."
         adr: ADR-0024
     tasks: [189, 324, 404, 425, 434]
   - id: F3.2

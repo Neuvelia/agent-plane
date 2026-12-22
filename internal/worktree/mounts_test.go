@@ -3,16 +3,30 @@ package worktree
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"agentplane/internal/gitstate"
 )
 
 func (f fixture) mounted(points ...string) {
 	f.mgr.mountPoints = func() ([]string, error) { return points, nil }
+}
+
+// mountedAfter answers the first reads with an empty worktree, the rest with late.
+func (f fixture) mountedAfter(reads int, late func() ([]string, error)) {
+	f.mgr.mountPoints = func() ([]string, error) {
+		if reads--; reads >= 0 {
+			return []string{"/"}, nil
+		}
+		return late()
+	}
 }
 
 // requireKept asserts that h is complete and can still be removed later.
@@ -32,18 +46,24 @@ func requireKept(t *testing.T, f fixture, h *Handle) {
 
 func TestRemoveRefusesAWorktreeWithAMount(t *testing.T) {
 	for name, below := range map[string]string{
-		"over the root":     "",
-		"in a directory":    "/sub/dir",
-		"over a file":       "/a.txt",
-		"over the git file": "/.git",
-		"deleted":           "/sub//deleted",
+		"over the root":        ".",
+		"in a directory":       "/sub/dir",
+		"over a file":          "/a.txt",
+		"over the git file":    "/.git",
+		"deleted":              "/sub//deleted",
+		"git directory":        "META",
+		"in the git directory": "META/cache",
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			h := f.create(t, nodeA)
-			f.mounted("/", f.root, h.Path()+below)
+			point := strings.TrimSuffix(h.Path()+below, ".")
+			if metadata, found := strings.CutPrefix(below, "META"); found {
+				point = filepath.Join(f.src, ".git", "worktrees", filepath.Base(h.Path())) + metadata
+			}
+			f.mounted("/", f.root, point)
 			refused := wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
-			if !strings.Contains(refused.CleanupAdvice(), nameMounts([]string{h.Path() + below})) {
+			if !strings.Contains(refused.CleanupAdvice(), nameMounts([]string{point})) {
 				t.Fatalf("the mount is not named: %s", refused.Message)
 			}
 			requireKept(t, f, h)
@@ -54,7 +74,7 @@ func TestRemoveRefusesAWorktreeWithAMount(t *testing.T) {
 func TestRemoveIgnoresMountsOutsideTheWorktree(t *testing.T) {
 	f := newFixture(t)
 	h := f.create(t, nodeA)
-	f.mounted("/", filepath.Dir(f.root), f.root, h.Path()+"-other", h.Path()+"-other/sub", f.src)
+	f.mounted("/", filepath.Dir(f.root), f.root, h.Path()+"-other", h.Path()+"-other/sub", f.src, filepath.Join(f.src, ".git"), h.metadata+"1")
 	if err := f.mgr.Remove(context.Background(), h); err != nil {
 		t.Fatal(err)
 	}
@@ -63,13 +83,56 @@ func TestRemoveIgnoresMountsOutsideTheWorktree(t *testing.T) {
 func TestRemoveRefusesWhenMountsCannotBeListed(t *testing.T) {
 	f := newFixture(t)
 	h := f.create(t, nodeA)
-	cause := errors.New("no table")
-	f.mgr.mountPoints = func() ([]string, error) { return nil, cause }
-	err := f.mgr.Remove(context.Background(), h)
-	if refused := wantCode(t, err, CodeMountTable); refused.CleanupAdvice() == "" || !errors.Is(err, cause) {
-		t.Fatalf("no advice or cause: %v", err)
+	for reason, cause := range map[string]error{
+		"does not exist":        &fs.PathError{Op: "open", Path: "/proc/self/mountinfo", Err: fs.ErrNotExist},
+		"is not permitted":      &fs.PathError{Op: "open", Path: "/proc/self/mountinfo", Err: fs.ErrPermission},
+		"an unknown format":     fmt.Errorf("line 3: %w", errMountFormat),
+		"is too large":          errMountSize,
+		"is empty":              errMountEmpty,
+		"mounts cannot be read": errors.New("secret detail"),
+	} {
+		f.mgr.mountPoints = func() ([]string, error) { return nil, cause }
+		err := f.mgr.Remove(context.Background(), h)
+		refused := wantCode(t, err, CodeMountTable)
+		if !strings.Contains(refused.CleanupAdvice(), reason) || strings.Contains(refused.Message, "secret") || !errors.Is(err, cause) {
+			t.Fatalf("want %q: %v", reason, err)
+		}
 	}
 	requireKept(t, f, h)
+}
+
+// A dead FUSE or network mount over the root cannot be resolved, like a replaced
+// root, and touching it may block.
+func TestRemoveNamesAMountOverARootThatNoLongerResolves(t *testing.T) {
+	f := newFixture(t)
+	h := f.create(t, nodeA)
+	swap(t, h.Path(), f.src)
+	f.mounted("/", h.Path())
+	wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
+}
+
+// A mount can appear while the root is being checked.
+func TestRemoveChecksMountsAgainDirectlyBeforeGit(t *testing.T) {
+	f := newFixture(t)
+	h := f.create(t, nodeA)
+	f.mountedAfter(1, func() ([]string, error) { return []string{h.Path() + "/late"}, nil })
+	wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
+	requireKept(t, f, h)
+}
+
+func TestMetadataDirFollowsARelativeGitFile(t *testing.T) {
+	f := newFixture(t)
+	h := f.create(t, nodeA)
+	relative, err := filepath.Rel(h.Path(), h.metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := metadataDir(h.Path(), []byte("gitdir: "+filepath.ToSlash(relative)+"\n")); err != nil || got != h.metadata {
+		t.Fatalf("got %q, %v; want %q", got, err, h.metadata)
+	}
+	if got, err := metadataDir(h.Path(), []byte("something else\n")); err == nil {
+		t.Fatalf("accepted %q", got)
+	}
 }
 
 // The general advice after a failed removal is to delete the worktree by force,
@@ -78,17 +141,36 @@ func TestRemoveNamesAMountThatAppearsDuringTheRemoval(t *testing.T) {
 	f := newFixture(t)
 	h := f.create(t, nodeA)
 	remove(t, filepath.Join(f.src, ".git")) // makes Git fail
-	calls := 0
-	f.mgr.mountPoints = func() ([]string, error) {
-		calls++
-		if calls == 1 {
-			return []string{"/"}, nil
-		}
-		return []string{"/", h.Path() + "/late"}, nil
-	}
+	f.mountedAfter(2, func() ([]string, error) { return []string{"/", h.Path() + "/late"}, nil })
 	refused := wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
-	if !strings.Contains(refused.Message, "/late") || !strings.Contains(refused.Message, "may already be deleted") || refused.Unwrap() == nil {
-		t.Fatalf("message %q, cause %v", refused.Message, refused.Unwrap())
+	if !strings.Contains(refused.Message, "/late") {
+		t.Fatalf("the mount is not named: %s", refused.Message)
+	}
+	requireLeftoverAdvice(t, refused)
+}
+
+func TestRemoveDoesNotAdviseForceWhenMountsCanNoLongerBeListed(t *testing.T) {
+	f := newFixture(t)
+	h := f.create(t, nodeA)
+	remove(t, filepath.Join(f.src, ".git"))
+	f.mountedAfter(2, func() ([]string, error) { return nil, errMountFormat })
+	refused := wantCode(t, f.mgr.Remove(context.Background(), h), CodeMountTable)
+	if !strings.Contains(refused.Message, string(errMountFormat)) {
+		t.Fatalf("no reason: %s", refused.Message)
+	}
+	requireLeftoverAdvice(t, refused)
+}
+
+// requireLeftoverAdvice asserts the advice after a removal that began: files may
+// be lost, Git's failure is kept, and Git may no longer know the worktree.
+func requireLeftoverAdvice(t *testing.T, refused *Error) {
+	t.Helper()
+	var git *gitstate.RunError
+	if !asRunError(refused, &git) {
+		t.Fatalf("Git's failure is lost: %v", refused.Unwrap())
+	}
+	if text := refused.CleanupAdvice(); !strings.Contains(text, "may already be deleted") || !strings.HasSuffix(text, leftoverAdvice) {
+		t.Fatalf("advice %q", text)
 	}
 }
 
@@ -102,8 +184,8 @@ func TestRemoveKeepsTheGeneralAdviceWithoutAMount(t *testing.T) {
 }
 
 func TestMountsInsideListsTheLastMountedFirst(t *testing.T) {
-	got := mountsInside("/w/t", []string{"/", "/w", "/w/t/a", "/w/tt", "/w/t", "/x/w/t", "/w/t/a"})
-	if want := []string{"/w/t/a", "/w/t", "/w/t/a"}; !slices.Equal(got, want) {
+	got := mountsInside([]string{"/", "/w", "/w/t/a", "/w/tt", "/g/t/c", "/w/t", "/x/w/t", "/w/t/b", "/w/t/b"}, "/w/t", "/g/t")
+	if want := []string{"/w/t/b", "/w/t/b", "/w/t", "/g/t/c", "/w/t/a"}; !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
@@ -117,9 +199,10 @@ func TestMountAdviceIsSafeToShow(t *testing.T) {
 	if strings.ContainsAny(text, "\x1b\n\u202e") || !strings.HasSuffix(text, " and 2 more") {
 		t.Fatalf("unsafe or unbounded: %q", text)
 	}
-	unmount, deletion := strings.Index(unmountAdvice, "umount"), strings.Index(unmountAdvice, "git worktree remove")
-	if unmount < 0 || deletion < unmount {
-		t.Fatalf("the advice deletes before it unmounts: %s", unmountAdvice)
+	for _, advice := range []string{unmountAdvice, unlistedAdvice} {
+		if strings.Contains(advice, "delete") || !strings.HasSuffix(advice, "nmount it, and only then ") && !strings.HasSuffix(advice, "nothing is left, and only then ") {
+			t.Fatalf("the deletion does not come last: %s", advice)
+		}
 	}
 }
 

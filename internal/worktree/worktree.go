@@ -46,6 +46,7 @@ type Handle struct {
 	runID     string
 	nodeRunID string
 	pointer   []byte // contents of the .git file Git wrote at creation
+	metadata  string // canonical .git/worktrees/<id> that file named, in the source
 }
 
 // Path returns the absolute canonical worktree directory.
@@ -119,7 +120,11 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err != nil {
 		return nil, fail(CodeCreate, "cannot read the .git file of the new worktree", err)
 	}
-	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer}
+	metadata, err := metadataDir(path, pointer)
+	if err != nil {
+		return nil, fail(CodeCreate, "cannot find the Git directory of the new worktree", err)
+	}
+	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer, metadata: metadata}
 	m.mu.Lock()
 	m.live[h] = struct{}{}
 	m.mu.Unlock()
@@ -268,31 +273,6 @@ func countChanged(ctx context.Context, dir, from, to string) (int, error) {
 		}
 	}
 	return n, nil
-}
-
-// Remove deletes a worktree this manager created, including untracked and
-// ignored files inside it. It never accepts a path, so a graph-controlled
-// string can never select what is deleted, and it refuses a path that now leads
-// somewhere else, such as the source checkout, and a worktree with a mount in
-// it. On failure the directory is left in place and stays tracked, so the caller
-// can report its path and retry.
-func (m *Manager) Remove(ctx context.Context, h *Handle) error {
-	if err := m.requireLive(h); err != nil {
-		return err
-	}
-	if redirected(h.path) {
-		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
-	}
-	if err := m.refuseMounts(h); err != nil {
-		return err
-	}
-	if _, err := gitstate.Run(ctx, h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
-		return m.removeFailure(h, err)
-	}
-	m.mu.Lock()
-	delete(m.live, h)
-	m.mu.Unlock()
-	return nil
 }
 
 func (m *Manager) requireLive(h *Handle) error {

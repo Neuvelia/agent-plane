@@ -128,7 +128,8 @@ type RetainedWorkspace struct {
 	Path   string
 	Reason string
 	// CleanupAdvice says why the worktree was not removed and how to do it by
-	// hand. It is set only when a mount was found in it or could not be ruled out.
+	// hand. It is set only when deleting by force could destroy other files: a
+	// mount was found or could not be ruled out, or the root was replaced.
 	CleanupAdvice string
 }
 
