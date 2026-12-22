@@ -21,23 +21,24 @@ it and reaches Git only through `gitstate.Run`.
 | `Recorder`, `RecordEntry`: what an owned-process record is told | `recorder.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `terminate_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
 
 ## Preserve these contracts
 
 - Only a tree this package created is signalled: the group id of the leader it
-  started. Never look a process up by PID or name. Once the group is observed
+  started. Never look a process up by PID or name. Once the group is known to be
   empty it is never signalled again, which guards group-id reuse. After the leader is reaped, a live process
-  with the leader's pid is a stranger and the group is treated as gone. A
-  microsecond window between that check and the signal remains on every Unix.
+  with the leader's pid is a stranger and the group is treated as gone. `signal`
+  repeats that check itself, after any listing; a microsecond window between it and
+  the signal remains on every Unix.
 - `Start` keeps a caller's `SysProcAttr` and merges `Setpgid`. A `Prepare` hook
   runs before proctree sets its fields, so the hook cannot overwrite them. A
   preset `Pgid` is rejected.
 - A start failure is returned unchanged (`*exec.Error`) so callers keep their
   start classification.
 - `Terminate` is idempotent and safe on a nil `Tree`; its context only shortens
-  the grace. A tree that stays non-empty after SIGKILL and the 1 s verify bound
-  yields `*LeakError`. A descendant that left the group (`setsid`) is out of
+  the grace. A tree that is not proven empty within 1 s after SIGKILL yields
+  `*LeakError`. A descendant that left the group (`setsid`) is out of
   scope.
 - A member is alive while any of its threads is not a zombie (ADR-0059):
   `/proc/<pid>/stat` is the main thread only and reads `Z` after the main thread
@@ -52,10 +53,19 @@ it and reaches Git only through `gitstate.Run`.
   goroutine of the caller that had the proof and outside every lock of the Tree;
   other callers do not wait for it. Never call `Start*`, `Terminate` or `Empty`
   while holding a lock the recorder takes.
-- `Empty` sends no signal and answers false in doubt. Its proof (`proven`) is
-  stricter than `gone`, on which `Terminate` stops signalling: ESRCH for the group,
-  a reused pid of the reaped leader, or on Linux the listing below. `gone` alone may rest on a `/proc` that could not be
-  fully read, so an owned-process record must not depend on it.
+- `Empty` sends no signal and answers false in doubt. Its proof (`proven`) is ESRCH
+  for the group, a reused pid of the reaped leader, or on Linux the listing below.
+- `Terminate` needs the same proof before it reports `already_exited` or `graceful`
+  (#412 D1 = A, ADR-0059 amendment). In doubt it keeps signalling: an unreadable, foreign or hidden
+  `/proc` uses up the grace and ends as a leak, even if only zombies are left. A complete
+  listing without a live member that lacks the proof only because processes may have
+  been forked (`noneSeen`) ends the grace after `unseenBound`, and then SIGKILL
+  decides; the outcome is still `graceful` if the next look shows nothing alive.
+- After a SIGKILL to the group one complete listing without a live member is proof,
+  whatever other programs fork: the argument is at `lookAfterKill`. It latches `gone`
+  but not `proven`, because it does not cover a member that we may not signal; an owned-process
+  record must not depend on `gone`. Never use that rule before SIGKILL was sent.
+- Never hold `goneMu` while reading the process table: a signal would wait for it.
 - `GroupMembers` refuses a `/proc` of another pid namespace or mounted with
   `hidepid`, for root too: a hidden member would make the list wrong without a sign.
 - One scan of `/proc` proves nothing: a member may fork and exit between being

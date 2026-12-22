@@ -26,7 +26,8 @@ func (p Policy) grace() time.Duration {
 }
 
 // Method records how a tree ended: a graceful stop within the grace, a forced
-// kill after it, or a tree that was already gone.
+// kill after it, or a tree that was already gone. On Linux a graceful stop may
+// include a SIGKILL that was sent only to prove that nothing was left (ADR-0059).
 type Method string
 
 // Method values reported by Terminate.
@@ -41,7 +42,7 @@ type Outcome struct {
 	Method  Method
 	Grace   time.Duration // configured
 	Elapsed time.Duration // request to verified empty
-	Leaked  int           // members still alive after force; exact on Linux, otherwise at least 1
+	Leaked  int           // members left after force, unreaped zombies included; at least 1 if the group is not proven empty
 }
 
 // LeakError reports a tree that could not be emptied.

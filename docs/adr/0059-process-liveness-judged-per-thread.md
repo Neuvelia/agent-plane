@@ -2,6 +2,8 @@
 
 **Status:** accepted (owner, 2026-12-02, #278 D1=A)
 **Date:** 2026-12-02
+**Amended:** 2026-12-22 by the owner (#412 D1 = A): `Terminate` reports a group as gone only with proof; see
+"Amendment 2026-12-22" at the end.
 
 Amends [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md),
 decision 3 ("verify empty").
@@ -126,3 +128,38 @@ a run that used to report `already_exited` for such a process now reports
 - `internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited`.
 - Unit tests over fake `/proc` task trees cover "another thread runs", "all
   zombie", "thread vanished" and "unreadable" (fails toward alive).
+
+## Amendment 2026-12-22 (#412, owner decision D1 = A)
+
+**Problem.** The rule above says when one member is dead, not how all members are found. `Terminate` accepted one
+scan of `/proc` that skipped what it could not read. A member that forked and exited during the scan hid its child, and a
+`/proc` of another pid namespace or mounted with `hidepid` hid members altogether. `Terminate` then reported
+`already_exited` or `graceful` while a member was running.
+
+**Decision.** On Linux:
+
+1. Without a kernel answer (`ESRCH`, or a stranger with the pid of the reaped leader), `already_exited` and `graceful`
+   need the proof that ADR-0083 introduced for `Tree.Empty`: a complete listing in which nothing was forked meanwhile.
+2. In doubt `Terminate` keeps signalling: SIGTERM, the grace, SIGKILL. What is not proven empty 1 s after SIGKILL is a
+   leak.
+3. After SIGKILL was sent to the group, a complete listing without a live member is proof even if other programs keep
+   forking. The kernel adds a child to a group under the same lock that a group signal takes, and gives up the fork if
+   the parent has a fatal signal pending, so no member can appear any more.
+4. If complete listings show no live member for 100 ms and only forks cannot be ruled out, the rest of the grace is
+   skipped. No member is known that needs it, and SIGKILL makes the next listing conclusive. If that listing shows no
+   live member, the outcome is `graceful`: every member that was seen had ended before SIGKILL.
+
+**Consequences.**
+
+- Where `/proc` belongs to another pid namespace or may hide processes, a group of only unreaped zombies ends as a
+  leak, after the full grace, instead of `already_exited`. This also applies to the sweep after a normal exit of an
+  agent CLI, a command Gate or a Git helper, whose result is then a shutdown failure. It needs a zombie that nobody
+  reaps; a group that is gone is still recognised everywhere.
+- On a readable `/proc` such a group may be reported as `graceful` instead of `already_exited` while other programs keep
+  forking, or where `/proc/loadavg` is emulated (lxcfs). It is not a leak. `graceful` does not exclude that SIGKILL
+  was sent, or that it ended a member that no listing had shown.
+- Point 3 does not cover a member that we may not signal (one that became another user). To be missed it would have to
+  be replaced by its own child during each of two scans. `Tree.Empty` and the owned-process record do not use point 3.
+- macOS and other Unix systems are unchanged (decision 4). `countLiveGroup`, named there, no longer exists; a listing
+  still proves nothing on those systems.
+- No event, graph, API or storage change.

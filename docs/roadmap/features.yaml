@@ -925,6 +925,9 @@ features:
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
           - "internal/proctree/thread_linux_test.go::TestTerminateKillsAProcessWhoseMainThreadExited"
           - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"
+          - "internal/proctree/terminate_linux_test.go::TestTerminateSeesAMemberThatAppearsBetweenListingAndReading"
+          - "internal/proctree/terminate_linux_test.go::TestTerminateNeedsProofThatTheGroupIsEmpty"
+          - "internal/proctree/terminate_linux_test.go::TestTerminateLeavesNoMemberOfAForkingGroup"
           - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
           - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
           - "cmd/agentplane/signals_test.go::TestInterruptContextCountsSignals"
@@ -933,7 +936,7 @@ features:
           - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
           - "cmd/agentplane/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
-        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. macOS nie testowany (brak hosta)."
+        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. Terminate uznaje grupę za pustą tylko z dowodem (#412 D1 = A, poprawka ADR-0059 z 2026-12-22); przy obcym lub ukrytym /proc grupa samych niezebranych zombie kończy się jako leak. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
         status: met
@@ -981,7 +984,7 @@ features:
     divergences:
       - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); żaden run jeszcze ich nie wywołuje, podłączenie wykonawców, raport, terminacja i resume to O3-O7."
         issue: 190
-    tasks: [190, 278, 334, 335]
+    tasks: [190, 278, 334, 335, 412]
     note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent)."
   - id: F3.5
     name: "Artifact Store Local"
