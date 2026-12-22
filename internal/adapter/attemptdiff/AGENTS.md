@@ -22,7 +22,8 @@ never changes an execution outcome.
 
 - Start Git only through `gitstate.Run`, only for `ls-files`, `cat-file blob <id>`
   and (via `gitstate`) `rev-parse`. Never `diff`, `status`, `add`, `stash` or
-  anything that writes; `Recorder.run` refuses other subcommands. Never include
+  anything that writes; `Recorder.run` refuses other subcommands. It prefixes
+  `gitstate.ObservationArgs()` after that check (Windows long paths). Never include
   Git stderr, absolute paths or repository text in an error.
 - Never write into the repository or `.git`. Before-content that Git cannot
   return (dirty, eol/filter divergence, untracked) goes to scratch; `Close`
@@ -31,7 +32,8 @@ never changes an execution outcome.
   describe the original bytes. Ignored files are `Lstat`-ed, never opened.
 - Open files with the Lstat/Fstat `SameFile` check, never follow symlinks and
   confine every path with `gitstate.ConfinedPath`. An entry that cannot be
-  observed is `unreadable`, never fatal.
+  observed is `unreadable`, never fatal. On Windows a name `ConfinedPath`
+  refuses because Win32 would rewrite it is `E_DIFF_UNSUPPORTED_ENTRY`.
 - Bounds: 1 MiB per side, 16 KiB patch per file, 256 KiB per attempt,
   256 listed files, 20,000 ignored entries, 64 MiB scratch, 60 s per snapshot.
 

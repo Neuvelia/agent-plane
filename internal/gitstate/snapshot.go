@@ -56,7 +56,7 @@ func fail(_ string, message string, cause error) error {
 }
 
 func git(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	result, err := Run(ctx, dir, RunOptions{}, args...)
+	result, err := Run(ctx, dir, RunOptions{}, append(ObservationArgs(), args...)...)
 	if err != nil {
 		var runErr *RunError
 		if errors.As(err, &runErr) && runErr.Class == RunOutputLimit {
@@ -201,10 +201,8 @@ func ConfinedPath(root, path string) (string, error) {
 		return "", fail("git", "invalid Git path", nil)
 	}
 	components := strings.Split(path, "/")
-	for _, p := range components {
-		if p == "" || p == "." || p == ".." || strings.EqualFold(p, ".git") {
-			return "", fail("git", "unsafe Git path", nil)
-		}
+	if err := checkComponents(components); err != nil {
+		return "", err
 	}
 	parent := root
 	for _, p := range components[:len(components)-1] {
@@ -218,6 +216,17 @@ func ConfinedPath(root, path string) (string, error) {
 		}
 	}
 	return filepath.Join(root, filepath.FromSlash(path)), nil
+}
+func checkComponents(components []string) error {
+	for _, p := range components {
+		if p == "" || p == "." || p == ".." || strings.EqualFold(p, ".git") {
+			return fail("git", "unsafe Git path", nil)
+		}
+		if rewrittenByWin32(p) {
+			return fail("git", "the workspace holds a file or folder whose name Windows rewrites (it ends in a dot or a space, is a reserved device name or contains a colon); rename it", nil)
+		}
+	}
+	return nil
 }
 func changed(before, after gitSnapshot) []string {
 	paths := map[string]bool{}

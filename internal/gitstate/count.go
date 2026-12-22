@@ -116,7 +116,7 @@ func rejectFilterDrivers(ctx context.Context, root string) error {
 }
 
 func countRun(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	result, err := Run(ctx, dir, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, args...)
+	result, err := Run(ctx, dir, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, append(ObservationArgs(), args...)...)
 	if err == nil {
 		return result.Stdout, nil
 	}

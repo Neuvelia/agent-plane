@@ -57,9 +57,17 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   paths. A rename appears as old-path removal and new-path addition.
   Reject unresolved index stages, submodules and unsupported filesystem
   entries. Hash a symlink's target text without following the final symlink.
+- On Windows every Git call that observes a workspace (`git()`, `countRun`,
+  and attemptdiff's `Recorder.run`) starts with `ObservationArgs()`
+  (`-c core.longpaths=true`, `observe.go`): without it Git omits untracked
+  files past `MAX_PATH` and still exits 0. `Run` itself does not add it
+  (worktree creation is ADR-0082 task W-T2) and nothing is written to config.
 - `ConfinedPath` rejects absolute, empty, invalid UTF-8 and NUL paths, dot
   or parent segments, `.git` in any letter case, and symlink or non-directory
-  ancestors. Validate each listed path before inspection; do not replace
+  ancestors. On Windows it also rejects a component Win32 would rewrite
+  (trailing dot or space, reserved device name, or a colon), so such a file is
+  an inspection error, never silently skipped or read as its sibling; these
+  names are ordinary elsewhere. Validate each listed path before inspection; do not replace
   this with string prefix matching. These checks handle untrusted Git paths
   but do not make concurrent workspace writes safe or provide a filesystem
   sandbox.

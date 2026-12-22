@@ -255,3 +255,35 @@ func TestChangedFilesScopeLiteralOutsidePaths(t *testing.T) {
 		}
 	}
 }
+
+// Issue #324 (F1.8). It uses the Git on PATH so it also runs on Windows, where
+// an untracked file past MAX_PATH used to be missing and the Gate stayed green.
+func TestChangedFilesScopeRedForOverlongPathOutOfScope(t *testing.T) {
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skipf("no git: %v", err)
+	}
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"commit", "-q", "--allow-empty", "-m", "base"}} {
+		c := exec.Command(gitPath, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid"}, args...)...)
+		c.Dir = dir
+		c.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	b := captureScope(t, dir)
+	seg := strings.Repeat("d", 100)
+	long := strings.Join([]string{seg, seg, seg, "f.txt"}, "/")
+	full := filepath.Join(dir, filepath.FromSlash(long))
+	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := checkScope(t, b, []string{"src/**"}, "deny")
+	if p.Verdict != events.CheckRed || !reflect.DeepEqual(pathsOf(p), []string{long}) {
+		t.Fatalf("over-long file out of scope: %+v", p)
+	}
+}

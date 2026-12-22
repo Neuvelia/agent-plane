@@ -171,8 +171,7 @@ func TestDiffOverlongPathIsCountedNotListed(t *testing.T) {
 		t.Skip("macOS PATH_MAX is 1024 bytes, so a path over MaxAttemptDiffPathBytes (1024) cannot be created")
 	}
 	dir := newRepo(t, nil)
-	gitIn(t, dir, "config", "core.longpaths", "true") // Git for Windows; ignored elsewhere
-	seg := strings.Repeat("a", 250)                   // below the 255 limit per name on Linux and Windows
+	seg := strings.Repeat("a", 250) // below the 255 limit per name on Linux and Windows
 	long := strings.Join([]string{seg, seg, seg, seg, seg, "f.txt"}, "/")
 	if len(long) <= events.MaxAttemptDiffPathBytes {
 		t.Fatalf("fixture path is only %d bytes", len(long))
@@ -182,6 +181,18 @@ func TestDiffOverlongPathIsCountedNotListed(t *testing.T) {
 		write(t, dir, long, "x\n")
 	})
 	if !equalStrings(paths(got), []string{"ok.txt"}) || got.Summary.DiagnosticCode != events.DiffUnsupportedEntry {
+		t.Fatalf("files=%v summary=%+v", paths(got), got.Summary)
+	}
+}
+
+// Issue #324 (F2.8b): a path over the Windows MAX_PATH of 260 is listed when
+// it is within the event limit.
+func TestDiffListsAPathOverMaxPath(t *testing.T) {
+	dir := newRepo(t, nil)
+	seg := strings.Repeat("d", 100)
+	long := strings.Join([]string{seg, seg, seg, "f.txt"}, "/")
+	got := compare(t, newRecorder(t), dir, nil, func() { write(t, dir, long, "x\n") })
+	if !equalStrings(paths(got), []string{long}) || got.Summary.DiagnosticCode != "" {
 		t.Fatalf("files=%v summary=%+v", paths(got), got.Summary)
 	}
 }
