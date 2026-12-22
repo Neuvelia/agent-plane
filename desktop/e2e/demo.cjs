@@ -104,10 +104,41 @@ const watchdog = setTimeout(() => {
   process.exit(1)
 }, watchdogMs)
 
+// roadmap: REL1-AC6
+// REL1 requirement 8 (#389): every launch writes a Chromium net-log, which records the browser
+// process's own requests too (the spellchecker's dictionary download was one); a renderer
+// request hook does not see those. Engine calls from main use Node's fetch and are not in it.
+// Read after the last app is closed; a line cut off by a killed app is skipped.
+let netLogs = 0
+async function noOutboundRequests(app) {
+  await closeApp(app, 'no outbound request: close the app')
+  const local = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
+  const outside = new Set()
+  let events = 0
+  for (const file of fs.readdirSync(work).filter((f) => /^net-log-\d+\.json$/.test(f))) {
+    for (const line of fs.readFileSync(path.join(work, file), 'utf8').split('\n')) {
+      let params
+      try {
+        params = JSON.parse(line.replace(/,$/, '')).params
+      } catch {
+        continue // the constants header, the list brackets or a cut-off line
+      }
+      events++
+      // A url names a request; a host (a bare name or a scheme://name) names a lookup or a connection.
+      const host = typeof params?.host === 'string' && (params.host.includes('://') ? params.host : `http://${params.host}`)
+      for (const url of [params?.url, host].filter((u) => typeof u === 'string').map((u) => URL.parse(u)).filter(Boolean)) {
+        if (/^(https?|wss?):$/.test(url.protocol) && !local.has(url.hostname)) outside.add(url.hostname)
+      }
+    }
+  }
+  assert.ok(events > 0, 'the launches wrote net-log events')
+  assert.deepEqual([...outside], [], 'the app made a network request outside loopback on its own (REL1 requirement 8)')
+}
+
 async function launch() {
   const app = await _electron.launch({
     executablePath: require('electron'),
-    args: [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user')}`],
+    args: [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user')}`, `--log-net-log=${path.join(work, `net-log-${netLogs++}.json`)}`],
     env,
   })
   liveApp = app
@@ -2163,6 +2194,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-inbox"]')
     await page.waitForFunction(() => /Connection lost/.test(document.querySelector('[data-testid="connection-indicator"]')?.textContent || ''), null, { timeout: 15000 })
     assert.deepEqual(page.external, [], 'no request may leave the app')
+    await noOutboundRequests(app)
     console.log('desktop e2e: OK')
   } catch (err) {
     console.error(`desktop e2e: failed; last step reached: ${lastStep}`)

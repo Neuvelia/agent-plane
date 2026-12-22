@@ -224,16 +224,26 @@ acceptance of REL1 as a whole):
   root README documents the build, the approval steps and how provider keys reach a
   Dock-started app (read from the login shell, `launchctl setenv` as an override;
   ADR-0062 as amended by ADR-0080, F2.14a, #385).
+- REL1-AC6: on Linux and Windows every session of the desktop app has the
+  spellchecker off and no spellchecker languages, so Chromium downloads no Hunspell
+  dictionary; macOS keeps the system spellchecker. The desktop e2e writes a
+  Chromium net-log for every launch (it records the browser process's own requests,
+  which a renderer request hook does not see) and fails when any entry names a
+  host other than `127.0.0.1`, `localhost` or `::1` (#389).
 
 Left for later REL1 steps (still open above): the `tarmind` rename, the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
 universal build; Linux `AppImage` and `.deb`; Developer ID signing and
 notarization; Electron fuses (requirement 15); the license files in the package
-(requirement 1); the packet-capture check of requirement 8. Observed while
-checking this step on Linux (2026-12-22): the unpacked Linux app, like `npm start`,
-connects to `redirector.gvt1.com` at start, most likely Chromium's spellchecker
-dictionary download; requirement 8 forbids that and it must be closed before Linux
-packages ship. The macOS app uses the system spellchecker.
+(requirement 1); the packet-capture check of requirement 8 in the release smoke
+test. Observed while checking this step on Linux (2026-12-22) and fixed by #389
+(REL1-AC6): the unpacked Linux app, like `npm start`, connected to
+`redirector.gvt1.com` at start. A net-log confirmed the cause: Chromium's
+spellchecker fetching `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic`,
+its only request outside loopback. `setSpellCheckerEnabled(false)` alone still
+downloads; an empty language list stops it. Text fields have no spellchecking on
+Linux and Windows (owner decision on #389); the macOS app uses the system
+spellchecker.
 
 ## Data / API contracts affected
 
