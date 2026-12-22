@@ -130,7 +130,7 @@ func codexAndClaudeRows(policy proctree.Policy) adapterTable {
 			unguarded: "Codex runs inside its own workspace-write OS sandbox (ADR-0010), not under file-tool permissions; whether it also needs the guard is outside F1.2b",
 		},
 		{
-			id: claudeAdapterID, display: "Claude Code", providerEnv: []string{"ANTHROPIC_API_KEY"},
+			id: claudeAdapterID, display: "Claude Code", providerEnv: []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"},
 			build: func(binary string, guard gitGuardFactory) agent.AgentAdapter {
 				adapter := newClaudeAdapter(binary, guard)
 				adapter.Termination = policy
