@@ -102,7 +102,7 @@ graph semantics, scheduler transitions or event schemas.
   check 4.1 reads (ADR-0058). Preserve the narrow Electron/API boundary in the owning
   packages when changing this composition.
 
-- Workspace isolation (F3.1) is composed only here: `workspaces.go` adapts
+- Workspace isolation (F3.1, F3.1c) is composed only here: `workspaces.go` adapts
   `internal/worktree` to the runtime port and builds it only for a graph that
   sets `isolation: worktree`, so other graphs do no Git or directory work. The
   worktree root defaults to the user cache directory, must be absolute and is
@@ -111,7 +111,7 @@ graph semantics, scheduler transitions or event schemas.
   stays 1); human output states the base commit, refs, retained paths and that
   a worktree is not a sandbox. `serve` accepts the same flags, adds no endpoint,
   and cannot run Agent nodes in this slice, so an isolated graph stops at the
-  Agent preflight there.
+  Agent preflight there; a graph that isolates only Shell units runs.
 
 Read `docs/features/F0.7-cli-runner.md`,
 `docs/adr/0007-cli-runner-contract.md`,
@@ -142,7 +142,8 @@ needs a feature spec and, where required by root policy, an ADR.
   `TestCrashEventsHelperProcess`).
 - `runs prune`, its exit codes and the serve-start retention: `prune_test.go`.
 - Worktree isolation flags, JSON/human result, exit codes and the
-  no-isolation golden guard: `isolation_test.go`.
+  no-isolation golden guard: `isolation_test.go`; Shell units:
+  `isolation_shell_test.go`.
 - Server handshake, persistence, invalid graphs and shutdown:
   `serve_test.go`.
 - Executor selection and human prompts: `adapter_test.go`,

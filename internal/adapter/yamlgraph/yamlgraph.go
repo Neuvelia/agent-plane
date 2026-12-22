@@ -120,7 +120,7 @@ func checkUnits(units *yaml.Node) error {
 		return nil
 	}
 	if units.Kind != yaml.SequenceNode || len(units.Content) == 0 {
-		return errors.New("parse graph definition: units must be a nonempty list of loop Agent node IDs")
+		return errors.New("parse graph definition: units must be a nonempty list of loop Agent or loop Shell node IDs")
 	}
 	for _, unit := range units.Content {
 		unit = resolveAlias(unit)
