@@ -386,6 +386,11 @@ instead of failing on an unknown field.
   (`internal/domain/blastradius`, called from `internal/runtime/human.go`).
   `run.ApprovalRequest` and `GET /approvals` carry it. Readers reject it below
   20; a request without it was not computed.
+- **`attempt_started` tier fields (F1.6b, schema 21, ADR-0066).** For a loop with
+  `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
+  `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
+  attempt of each later tier. Readers reject them below 21; a loop without tiers
+  has none.
 
 ## Selected values (schema 16)
 

@@ -23,6 +23,7 @@ the CLI, local run store, loopback API and desktop client.
 | Artifact metadata fact `artifact_recorded` (schema 18, ADR-0074), closed type vocabulary | `artifact.go` |
 | `run_started.max_concurrency` (schema 19, ADR-0064) | `concurrency.go` |
 | `approval_requested.blast_radius` (schema 20, ADR-0078), closed level and code vocabularies, bounds | `blastradius.go` |
+| `attempt_started` tier, adapter, model and escalation reason (schema 21, ADR-0066) | `attempttier.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts
@@ -33,7 +34,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 20 (`SchemaBlastRadius`). JSON readers accept schemas 1 through 20
+- New events use `SchemaVersion` 21 (`SchemaAttemptTier`). JSON readers accept schemas 1 through 21
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct

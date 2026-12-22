@@ -84,7 +84,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **20**, ADR-0078), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **21**, ADR-0066), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -189,6 +189,14 @@ provider and the Inbox receive it. The level is advisory: it never approves,
 skips a Human node or changes a Check Result. A reader rejects the field below
 schema 20 and an unknown level or code; a log written before 20 decodes without
 it ("not computed").
+
+Schema 21 (ADR-0066 decision 7, F1.6b) adds four optional fields to
+`attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),
+`adapter`, `model` (absent while the tier names none; no adapter of the first
+slice does) and, on the first attempt of each later tier, `escalation_reason`
+(`tier_exhausted` or `identical_evidence`). A loop without tiers emits none of
+them. A reader rejects them below schema 21, an unknown reason, and any of the
+last three without `tier`.
 
 ## 4. Graph format (ADR-0033)
 
