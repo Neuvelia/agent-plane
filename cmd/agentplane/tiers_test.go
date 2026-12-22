@@ -214,3 +214,24 @@ func TestServeStartChecksCoverEveryTierAdapter(t *testing.T) {
 		t.Fatalf("nodes of a repeated adapter = %v, want one entry", nodes)
 	}
 }
+
+func TestServeRefusalNamesANodeOnceWhenSeveralTierAdaptersFail(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "adapter detection")
+	def := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"work": {Type: "agent", Config: graph.NodeConfig{}, Loop: &graph.LoopDefinition{
+		Tiers: []graph.LoopTier{{Adapter: "probe-a", Attempts: 1}, {Adapter: "probe-b", Attempts: 1}},
+	}}}}
+	missing := func(context.Context) (agent.CapabilityReport, error) { return agent.CapabilityReport{}, nil }
+	unavailable := serveAdapters{built: map[agent.AdapterID]agent.AgentAdapter{
+		"probe-a": probeAdapter{id: "probe-a", detect: missing},
+		"probe-b": probeAdapter{id: "probe-b", detect: missing},
+	}}
+	for name, err := range map[string]error{
+		"unregistered": refuseUnregisteredAdapters(def, serveAdapters{}),
+		"unavailable":  refuseUnavailableAdapters(context.Background(), def, unavailable),
+	} {
+		var refusal *api.StartError
+		if !errors.As(err, &refusal) || strings.Join(refusal.Nodes, ",") != "work" || !strings.Contains(refusal.Message, "probe-a") || !strings.Contains(refusal.Message, "probe-b") {
+			t.Errorf("%s: error %#v", name, err)
+		}
+	}
+}

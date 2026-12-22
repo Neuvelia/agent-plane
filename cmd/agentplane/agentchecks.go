@@ -99,6 +99,13 @@ func sortedAdapters(byAdapter map[agent.AdapterID][]string) []agent.AdapterID {
 	return ids
 }
 
+// distinctSorted sorts node ids and drops repeats: a node with tiers can name
+// several refused adapters.
+func distinctSorted(ids []string) []string {
+	sort.Strings(ids)
+	return slices.Compact(ids)
+}
+
 // refuseUnregisteredAdapters is ADR-0060 decision 4.3: every adapter an Agent
 // node names must be registered. The refusal carries the serve remedy of
 // decision 5 and the sorted ids of the nodes that name an unregistered
@@ -116,8 +123,7 @@ func refuseUnregisteredAdapters(def *graph.Definition, adapters serveAdapters) e
 	if len(nodes) == 0 {
 		return nil
 	}
-	sort.Strings(nodes)
-	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterNotRegisteredCode, Message: strings.Join(remedies, "; "), Nodes: nodes}
+	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterNotRegisteredCode, Message: strings.Join(remedies, "; "), Nodes: distinctSorted(nodes)}
 }
 
 // refuseUnavailableAdapters is ADR-0060 decision 4.4: Detect of every named
@@ -152,8 +158,7 @@ func refuseUnavailableAdapters(ctx context.Context, def *graph.Definition, adapt
 	if len(nodes) == 0 {
 		return nil
 	}
-	sort.Strings(nodes)
-	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterUnavailableCode, Message: strings.Join(reasons, "; "), Nodes: nodes}
+	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: adapterUnavailableCode, Message: strings.Join(reasons, "; "), Nodes: distinctSorted(nodes)}
 }
 
 // unavailableText is "<display> is not available (status[, reason]): remedy".
