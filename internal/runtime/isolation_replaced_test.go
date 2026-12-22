@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/runtime"
+	"agentplane/internal/shell"
 )
 
 // replacements are the ways a process in <worktree>/sub/dir can lead later
@@ -315,4 +317,116 @@ func TestIsolatedReplacedRootIsNotScannedForSecrets(t *testing.T) {
 	if check := onlyCheck(t, result); check.Reason != "secret_scan_unobserved" {
 		t.Fatalf("scan check %+v", check)
 	}
+}
+
+// A replacement often makes the producer itself fail. The error then names the
+// node and the key and keeps the original failure.
+func TestIsolatedProducerThatReplacesItsDirectoryAndFailsReportsBoth(t *testing.T) {
+	eachReplacement(t, func(t *testing.T, kind, src string) {
+		before := sourceFingerprint(t, src)
+		node := isolatedShell(filepath.Join(src, "sub", "dir"), replacement(kind, src)+"exit 7", 2)
+		result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), "")
+		requireReplacedFailure(t, result, "config.cwd", 1)
+		var original *shell.ExecutionError
+		if !errors.As(result.Failure.Err, &original) || !strings.Contains(result.Failure.Err.Error(), "exit status 7") {
+			t.Fatalf("the original failure is lost: %v", result.Failure.Err)
+		}
+		requireSourceUntouched(t, src, before, result)
+	})
+}
+
+func TestIsolatedProducerFailureWithoutAReplacementIsUnchanged(t *testing.T) {
+	src := preciousSource(t)
+	node := isolatedShell(filepath.Join(src, "sub", "dir"), "exit 7", 2)
+	result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), "")
+	if _, direct := result.Failure.Err.(*shell.ExecutionError); !direct { //nolint:errorlint // proves that nothing wraps the error
+		t.Fatalf("failure %T %v", result.Failure.Err, result.Failure.Err)
+	}
+	if got := outcomes(result); len(got) != 1 || got[0] != "execution_error" {
+		t.Fatalf("outcomes %v", got)
+	}
+}
+
+// Evidence of an attempt that ended before the run was cancelled stays recorded.
+func TestIsolatedAgentCancelledBeforeItsGateKeepsItsEvidence(t *testing.T) {
+	src := preciousSource(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	a := newLoopAdapter()
+	succeed := a.produce
+	a.produce = func(produceCtx context.Context, in agent.AgentExecutionInput, attempt int) (agent.AgentExecutionOutput, error) {
+		cancel()
+		return succeed(produceCtx, in, attempt)
+	}
+	d := testCommandAgent(src, filepath.Join(src, "sub", "dir"), "true")
+	result, err := runtime.Run(ctx, d, nil, compose(a), gitOptions(newGitWorkspaces(t), ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(eventsOf(result, events.NodeEvidence)); result.State != run.RunCancelled || got != 1 {
+		t.Fatalf("run %s with %d node_evidence events, want one", result.State, got)
+	}
+}
+
+// timingOutShell replaces its directory in the first attempt and then waits for
+// the node deadline.
+type timingOutShell struct {
+	shellRunner
+	t      *testing.T
+	script string
+}
+
+func (e timingOutShell) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	if n.Type != "shell" || o.AttemptNumber != 1 {
+		return e.shellRunner.ExecuteNodeObserved(ctx, id, n, in, o)
+	}
+	runIn(e.t, n.Config["cwd"].(string), e.script)
+	<-ctx.Done()
+	return nil, nil, ctx.Err()
+}
+
+func runTimingOut(t *testing.T, src string, attempts int) (run.Result, *fakeScanner) {
+	t.Helper()
+	node := isolatedShell(filepath.Join(src, "sub", "dir"), "rm -rf precious"+accept, attempts)
+	timeout := 1
+	node.TimeoutSeconds = &timeout
+	node.Config["secret_env"] = map[string]any{"GH_TOKEN": "gh_token"}
+	d := shellUnits(map[string]graph.NodeDefinition{"a": node})
+	d.Secrets = map[string]graph.SecretDefinition{"gh_token": {SecretRef: "env/GITHUB_TOKEN"}}
+	var sink []events.Event
+	options := deliveryOptions(tokenResolver{}, &sink)
+	scanner := &fakeScanner{}
+	options.WorkspaceScanner, options.Workspaces = scanner, newGitWorkspaces(t)
+	// The executor returns by itself after the deadline, however slow the script.
+	options.TimeLimits = runtime.TimeLimits{SecondUnit: 20 * time.Millisecond, AbandonBound: time.Minute}
+	e := timingOutShell{shellRunner{agents: compose(newLoopAdapter())}, t, replacement("root", src)}
+	return runWith(t, d, e, options), scanner
+}
+
+// The retry after a timeout opens a new scan window and would start a producer:
+// neither may use the replaced root.
+func TestIsolatedReplacedRootIsNotUsedByTheRetryAfterATimeout(t *testing.T) {
+	src := preciousSource(t)
+	before := sourceFingerprint(t, src)
+	result, scanner := runTimingOut(t, src, 2)
+	requireReplacedFailure(t, result, "config.cwd", 2)
+	if got := outcomes(result); !slices.Equal(got, []string{"timeout", "execution_error"}) {
+		t.Fatalf("outcomes %v", got)
+	}
+	if begins, scans := scanner.counts(); begins != 1 || scans != 0 {
+		t.Fatalf("begins/scans = %d/%d, want 1/0", begins, scans)
+	}
+	requireSourceUntouched(t, src, before, result)
+}
+
+// After the last attempt nothing else runs in the worktree, so its timeout
+// stays the outcome (ADR-0028).
+func TestIsolatedLastAttemptThatTimedOutStaysATimeout(t *testing.T) {
+	src := preciousSource(t)
+	before := sourceFingerprint(t, src)
+	result, _ := runTimingOut(t, src, 1)
+	if result.Failure == nil || result.Failure.Kind != run.FailureTimeout || result.Isolation == nil || len(result.Isolation.Units) != 0 {
+		t.Fatalf("failure %+v", result.Failure)
+	}
+	requireSourceUntouched(t, src, before, result)
 }

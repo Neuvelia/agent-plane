@@ -45,7 +45,8 @@ sandbox.
   a replaced root writes the source index; `Remove` and `Create` refuse a
   redirected path. Check before any new Git command that runs in a worktree. A
   missing directory is not a replacement. A process still running can defeat the
-  check.
+  check. It does not see changed metadata in the source's `.git/worktrees/<id>`
+  or a mount inside the worktree, which `Remove` deletes through.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a

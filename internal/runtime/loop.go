@@ -137,7 +137,7 @@ func attemptInput(n graph.NodeDefinition, in map[string]graph.Value, f *run.Corr
 }
 
 //nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
-func (m *runMachine) cycle(ctx context.Context, e Executor, request scanRequest, in map[string]graph.Value, aid events.AttemptID, number int, f *run.CorrectionFeedback, baseline *gitstate.Baseline, carried DiffSnapshot) completedNode {
+func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in map[string]graph.Value, aid events.AttemptID, number int, f *run.CorrectionFeedback, baseline *gitstate.Baseline, carried DiffSnapshot) completedNode {
 	id, n, r := request.id, request.node, request.redactor
 	if n.Type == "human" {
 		return m.humanNode(ctx, id, n, in, r)

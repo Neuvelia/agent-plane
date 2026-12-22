@@ -81,6 +81,8 @@ The root `AGENTS.md` still applies. This file adds rules for
   nothing is rerun); snapshot, integrate and create failures are `executor`
   failures with fixed diagnostic codes and no raw Git text. A replaced directory
   is the `executor` failure `E_WORKSPACE_REPLACED`: never a verdict, never retried.
+  It also wraps an ordinary producer failure, but never replaces a cancellation,
+  timeout or abandonment.
   Any new step that runs a process or Git in a worktree needs that check first.
   Release uses a
   context detached from cancellation but bounded by `Options.CleanupTimeout`

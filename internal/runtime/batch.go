@@ -62,7 +62,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		}
 		resolved := m.resolved[id]
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
-		request := scanRequest{id: id, node: node, redactor: redactor, isolated: isolated}
+		request := nodeWork{id: id, node: node, redactor: redactor, isolated: isolated}
 		if loop := m.definition.Nodes[id].Loop; loop != nil {
 			request.endsLoop = state.forecast(id, loop)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -92,6 +93,22 @@ func TestCheckDirectoryFindsReplacements(t *testing.T) {
 			}
 			wantCode(t, err, CodeReplaced)
 		})
+	}
+}
+
+// A sparse file of 1 GiB costs a producer nothing; the check must not load it.
+func TestCheckDirectoryDoesNotLoadAHugeGitFile(t *testing.T) {
+	h := newFixture(t).create(t, nodeA)
+	if err := os.Truncate(filepath.Join(h.Path(), ".git"), 1<<30); err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	err := h.CheckDirectory(".")
+	runtime.ReadMemStats(&after)
+	wantCode(t, err, CodeReplaced)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 1<<20 {
+		t.Fatalf("the check allocated %d bytes", allocated)
 	}
 }
 

@@ -72,8 +72,8 @@ func (b *scanBook) take(id string) scanSession {
 	return session
 }
 
-// scanRequest identifies the node run a worker drives.
-type scanRequest struct {
+// nodeWork is the node run a worker drives.
+type nodeWork struct {
 	id       string
 	node     graph.NodeDefinition
 	redactor *logRedactor
@@ -93,7 +93,7 @@ type scanRequest struct {
 // scan never blocks the coordinator or sibling nodes. A cancelled run is not
 // scanned: nothing is known about the workspace and an event would blur the
 // trace. The result is carried on the worker result; the coordinator emits it.
-func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce func() completedNode) completedNode {
+func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func() completedNode) completedNode {
 	targets := m.secretEnvFor(request.id, request.node).Targets()
 	if len(targets) == 0 || ctx.Err() != nil {
 		return produce()
@@ -120,7 +120,7 @@ func (m *runMachine) scanned(ctx context.Context, request scanRequest, produce f
 
 // scanRoot is the directory a node works in: its isolated worktree, the Agent
 // workspace or the Shell cwd. Empty means the runner's own.
-func scanRoot(request scanRequest) string {
+func scanRoot(request nodeWork) string {
 	if root := request.isolated.root(); root != "" {
 		return root
 	}
@@ -132,7 +132,7 @@ func scanRoot(request scanRequest) string {
 	return ""
 }
 
-func (m *runMachine) beginScan(ctx context.Context, request scanRequest) scanSession {
+func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSession {
 	if m.scanner == nil {
 		return scanSession{err: errScannerNotConfigured}
 	}
@@ -165,7 +165,7 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, target
 
 // attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
 // check; whether the loop has an attempt left is the same decision (endsLoop).
-func attemptWillRetry(ctx context.Context, request scanRequest, work completedNode) bool {
+func attemptWillRetry(ctx context.Context, request nodeWork, work completedNode) bool {
 	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
 		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
 }

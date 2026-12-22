@@ -156,9 +156,10 @@ type SnapshotResult struct {
 
 // Snapshot records the worktree's current contents as a commit whose only
 // parent is the base commit and stores it at ref. Ignored files are excluded.
-// It never moves a branch and never touches the source index or working tree;
-// a worktree whose root or .git file was replaced is refused, because staging
-// there would write another index.
+// It never moves a branch. It refuses a worktree whose root or .git file was
+// replaced, because staging there would write the source index. It trusts the
+// worktree's Git metadata in the source's .git/worktrees: a process that made
+// the index there a link to the source index still redirects the staging.
 func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (SnapshotResult, error) {
 	if err := m.requireLive(h); err != nil {
 		return SnapshotResult{}, err

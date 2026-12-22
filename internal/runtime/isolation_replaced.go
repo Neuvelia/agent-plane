@@ -39,6 +39,11 @@ func (d isolatedDirectories) check(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	return d.replaced()
+}
+
+// replaced is check without a context, for a node with a workspace.
+func (d isolatedDirectories) replaced() error {
 	if err := d.checkKey("config."+d.placement.key, d.placement.producer); err != nil {
 		return err
 	}
@@ -62,11 +67,22 @@ func (d isolatedDirectories) checkKey(key, relative string) error {
 	return &isolationError{code: codeWorkspaceReplaced, err: fmt.Errorf("node %q: %s no longer leads to its directory in the isolated worktree: %w", d.id, key, err)}
 }
 
-// checked returns the producer's result, failed when the producer succeeded
-// but left a replaced directory behind.
+// checked returns the producer's result, failed when the producer left a
+// replaced directory behind. An ordinary failure is kept beside the replacement,
+// which often caused it. A result that a cancellation, a deadline or an
+// abandoned executor ended is returned as it is: its cause decides the outcome,
+// and a retry is checked before it starts.
 func (d isolatedDirectories) checked(ctx context.Context, work completedNode) completedNode {
-	if work.err == nil {
-		work.err = d.check(ctx)
+	if d.workspace == nil || ctx.Err() != nil || work.timedOut || work.shutdown {
+		return work
+	}
+	replaced := d.replaced()
+	switch {
+	case replaced == nil:
+	case work.err == nil:
+		work.err = replaced
+	default:
+		work.err = &isolationError{code: codeWorkspaceReplaced, err: fmt.Errorf("%w; the attempt itself failed: %w", replaced, work.err)}
 	}
 	return work
 }

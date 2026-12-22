@@ -3,6 +3,7 @@ package worktree
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,9 @@ import (
 
 // gitPointer is the file that links a worktree to its Git directory.
 const gitPointer = ".git"
+
+// maxPointer bounds how much of that file is read: "gitdir: " and one path.
+const maxPointer = 8 << 10
 
 // CheckDirectory fails when relative, a directory Directory returned, can no
 // longer be trusted to be the worktree's own: the worktree root resolves
@@ -67,7 +71,8 @@ func redirected(path string) bool {
 }
 
 // readPointer reads the .git file of a linked worktree. It refuses anything but
-// a regular file, so a FIFO or a directory put in its place is never opened.
+// a small regular file: a FIFO or a directory put in its place is never opened
+// and a huge file is never read into memory.
 func readPointer(root string) ([]byte, error) {
 	path := filepath.Join(root, gitPointer)
 	info, err := os.Lstat(path)
@@ -77,5 +82,17 @@ func readPointer(root string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("not a regular file")
 	}
-	return os.ReadFile(path)
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }() // read-only: a close failure loses nothing
+	pointer, err := io.ReadAll(io.LimitReader(file, maxPointer+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(pointer) > maxPointer {
+		return nil, errors.New("larger than any path")
+	}
+	return pointer, nil
 }

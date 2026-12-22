@@ -52,12 +52,43 @@ func TestCLIShellIsolationStopsAtAReplacedDirectory(t *testing.T) {
 	}
 }
 
-// The fake Codex replaces the root of its worktree. The Gate would pass in the
-// source checkout and the snapshot would stage untracked.txt there. (A replaced
-// tracked subdirectory is already refused by the Codex adapter's own evidence.)
-func TestCLIAgentIsolationStopsAtAReplacedWorktreeRoot(t *testing.T) {
+func TestCLIShellIsolationReportsAReplacementBesideTheExitStatus(t *testing.T) {
 	f := newShellIsolationFixture(t)
 	addUntracked(t, f.source)
+	cwd := filepath.Join(f.source, "sub", "dir")
+	node := shellIsolationNode("a", cwd, fmt.Sprintf("mv ../dir ../moved && ln -s %s/sub/dir ../dir; exit 7", f.source))
+	doc, stdout, exit := f.run(t, f.source, "units: [a]\n", node, cwd)
+	requireReplacedDirectory(t, f.source, "config.cwd", doc, stdout, exit)
+	if !strings.Contains(stdout, "exit status 7") {
+		t.Fatalf("the exit status is lost: %s", stdout)
+	}
+}
+
+// A replaced root would let the Gate pass in the source checkout and the
+// snapshot stage untracked.txt there. After a replaced tracked subdirectory the
+// Codex adapter's own evidence fails first; the user must still see the cause.
+func TestCLIAgentIsolationStopsAtAReplacedDirectory(t *testing.T) {
+	for name, tc := range map[string]struct{ swap, key, original string }{
+		"directory": {`cd "$work/sub" && mv dir moved && ln -s 'SRC/sub/dir' dir`, "loop.gate.config.cwd", "codex_git"},
+		"parent":    {`cd "$work" && mv sub moved && ln -s 'SRC/sub' sub`, "loop.gate.config.cwd", "codex_git"},
+		"root":      {`mv "$work" "$work.moved" && ln -s 'SRC' "$work"`, "config.workspace", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newShellIsolationFixture(t)
+			addUntracked(t, f.source)
+			doc, stdout, exit := f.runReplacingCodex(t, strings.ReplaceAll(tc.swap, "SRC", f.source))
+			requireReplacedDirectory(t, f.source, tc.key, doc, stdout, exit)
+			if !strings.Contains(stdout, tc.original) {
+				t.Fatalf("the adapter's own error %s is lost: %s", tc.original, stdout)
+			}
+		})
+	}
+}
+
+// runReplacingCodex runs one isolated Agent whose fake Codex executes swap, with
+// the worktree in $work, and then reports success.
+func (f shellIsolationFixture) runReplacingCodex(t *testing.T, swap string) (doc isolationJSON, stdout string, exit int) {
+	t.Helper()
 	codex := filepath.Join(t.TempDir(), "codex")
 	script := `#!/bin/sh
 case "$*" in
@@ -66,7 +97,7 @@ case "$*" in
 esac
 while [ $# -gt 0 ];do case "$1" in --cd) shift;work=$1;; --output-last-message) shift;result=$1;; esac;shift;done
 cat >/dev/null
-mv "$work" "$work.moved" && ln -s '` + f.source + `' "$work" || exit 1
+` + swap + ` || exit 1
 printf '{"summary":"done","artifacts":[]}' >"$result"
 `
 	if err := os.WriteFile(codex, []byte(script), 0o700); err != nil {
@@ -95,10 +126,9 @@ outputs: {}
 	if err := os.WriteFile(graphPath, []byte(graph), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stdout, stderr, exit := runGolden(t, f.binary, "run", graphPath, "--adapter", "codex", "--codex-bin", codex, "--worktree-root", f.root, "--json")
-	var doc isolationJSON
-	if err := json.Unmarshal(stdout, &doc); err != nil {
-		t.Fatalf("%v in %s (stderr %s)", err, stdout, stderr)
+	out, stderr, exit := runGolden(t, f.binary, "run", graphPath, "--adapter", "codex", "--codex-bin", codex, "--worktree-root", f.root, "--json")
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatalf("%v in %s (stderr %s)", err, out, stderr)
 	}
-	requireReplacedDirectory(t, f.source, "config.workspace", doc, string(stdout), exit)
+	return doc, string(out), exit
 }

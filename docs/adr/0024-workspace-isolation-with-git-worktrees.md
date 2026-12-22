@@ -366,7 +366,7 @@ the source, the next Shell attempt deleted files there, and the snapshot's `git 
 must still be the worktree's own:
 
 - before every producer attempt, which also covers the changed-files baseline and the first diff snapshot;
-- after a producer that succeeded, before the diff capture and the Gate;
+- after the producer, before the diff capture and the Gate;
 - before the snapshot of an accepted unit.
 
 The worktree root alone is checked before the secret scan opens and reads its window, in `Snapshot`, and before `Remove`;
@@ -380,7 +380,11 @@ same outcome: a `.git` file that names the source makes `git add --all` write th
 **Failure.** An `executor` failure with the diagnostic code `E_WORKSPACE_REPLACED` and an error that names the node and the
 key. It is not a verdict and is not retried, also not on the next tier of `loop.tiers`; a cancelled run stays cancelled.
 Before the Gate or a producer the attempt ends with `execution_error`. Before the snapshot the attempt is already accepted
-and its values stay recorded, as for every snapshot failure. The worktree is retained for inspection
+and its values stay recorded, as for every snapshot failure. When the producer failed by itself, which a replacement often
+causes, the error reports the replacement first and keeps the original error. An attempt ended by a cancellation, a
+timeout or an abandoned executor keeps that outcome: the typed cause decides it (ADR-0028). A retry after a timeout is
+stopped before it starts; after a last timed-out attempt nothing more runs in the worktree, so the node stays failed with
+`timeout` and the replacement is not reported. The worktree is retained for inspection
 (`error`); with `--retain-worktrees never` a replaced root is not removed and is reported as `cleanup_failed`.
 
 **Consequences.**
@@ -390,7 +394,12 @@ and its values stay recorded, as for every snapshot failure. The worktree is ret
 - Unchanged: symlinks anywhere else in the worktree, and a mapped directory that was deleted, recreated or became a file.
   It leads nowhere else: a process started there fails by itself, and a snapshot records the change.
 - The check and the use are two steps. A process that outlives its attempt can replace the directory in between.
-- Not covered: a symlinked file inside the directory, absolute paths to the source, and changes to the Git metadata in
-  the source's `.git/worktrees`. An Agent adapter collects its own evidence before the runtime can check; through a
-  replaced root it only reads the source, and that evidence is dropped. Only confinement closes these (F3.9).
+- Not covered: a symlinked file inside the directory and absolute paths to the source.
+- Not covered: changes to the worktree's Git metadata in the source's `.git/worktrees/<id>`. With its index replaced by a
+  link to the source index, the snapshot stages into the source index (reproduced).
+- Not covered: a mount inside the worktree. It needs mount rights and is not detected, and `git worktree remove --force`
+  deletes the mounted files (reproduced with a bind mount on Linux). This predates the amendment.
+- Only confinement closes these gaps (F3.9).
+- An Agent adapter collects its own evidence before the runtime can check. Through a replaced root it only reads the
+  source, and that evidence is dropped.
 - No graph schema, semantic hash, event schema or exit code change. The diagnostic code is new.

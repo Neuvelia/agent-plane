@@ -1213,8 +1213,12 @@ root was replaced with a symlink and that the worktree's `.git` file is unchange
 A replacement fails the node with `E_WORKSPACE_REPLACED`, naming the node and the
 key; it is not a red verdict and is not retried. Symlinks elsewhere in the
 worktree are allowed, and deleting the directory is an ordinary change. The check
-is not confinement: a symlinked file inside the directory, an absolute path or a
-process left running can still reach the source checkout.
+also runs after an attempt that failed by itself and then reports both errors; a
+timed-out attempt keeps `failure_kind: timeout`, and its retry is checked before
+it starts. The check is not confinement: a symlinked file inside the directory, an
+absolute path, a process left running, changed metadata in the source's
+`.git/worktrees/<id>` or a mount inside the worktree can still reach files outside
+the worktree.
 
 A Shell has no `workspace`, so its `cwd` decides (F3.1c, ADR-0041). An absolute
 `cwd` selects the Git worktree that contains it; a relative or absent `cwd`
