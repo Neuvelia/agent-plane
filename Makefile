@@ -1,4 +1,4 @@
-.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories
+.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package
 
 fmt:
 	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/reviewwarrior
@@ -54,3 +54,19 @@ desktop-e2e: build
 # Opens every Storybook story in a real browser (EN and PL): a11y, no network.
 desktop-stories:
 	cd desktop && npm ci && (npx playwright install chromium || echo 'browser download failed; set AP_CHROMIUM=/path/to/chrome to use an installed one') && npm run build-storybook && npm run stories:test
+
+# An unsigned macOS arm64 .dmg of the desktop app (REL1 first step, #384,
+# ADR-0030), written to desktop/release/. It needs an Apple silicon Mac: the
+# image is made by hdiutil. The sidecar is built for the same target and
+# stamped with the app's version (desktop/package.json), the only version the
+# packaged app accepts (REL1 requirement 7). No publish, no Developer ID.
+DESKTOP_VERSION = $(shell node -p "require('./desktop/package.json').version")
+
+desktop-package:
+	@if [ "$$(uname -s)/$$(uname -m)" != "Darwin/arm64" ]; then \
+		echo "desktop-package builds a macOS arm64 .dmg and needs an Apple silicon Mac (this is $$(uname -s)/$$(uname -m))" >&2; exit 2; fi
+	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath \
+		-ldflags "-X agentplane/internal/version.current=$(DESKTOP_VERSION)" \
+		-o desktop/release-sidecar/agentplane ./cmd/agentplane
+	cd desktop && npm ci --ignore-scripts && npm run build && \
+		npx --no-install electron-builder --mac dmg --arm64 --publish never

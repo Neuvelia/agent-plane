@@ -15,11 +15,20 @@ const { readCatalogue } = require('./agents.cjs')
 const { createAgentSettings } = require('./agentSettings.cjs')
 const { activeRuns, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
 const { applyMaxConcurrency, createExecutionSettings } = require('./execution.cjs')
-const { resolveSidecar } = require('./sidecar.cjs')
+const { checkSidecarVersion, locateSidecar } = require('./sidecar.cjs')
 
-// The sidecar is the Go engine. The renderer is only a client of its API.
+// The sidecar is the Go engine. The renderer is only a client of its API. A
+// packaged app runs only the engine in its own resources (REL1 requirement 6);
+// AGENTPLANE_BIN and the repository's bin/ apply to a checkout only.
 const repoRoot = path.resolve(__dirname, '..', '..')
-const sidecarBinary = resolveSidecar({ platform: process.platform, repoRoot, env: process.env, exists: fs.existsSync })
+const sidecarBinary = locateSidecar({
+  packaged: app.isPackaged,
+  resourcesPath: process.resourcesPath,
+  platform: process.platform,
+  repoRoot,
+  env: process.env,
+  exists: fs.existsSync,
+})
 const binary = sidecarBinary.path
 const storeDir = process.env.AGENTPLANE_STORE_DIR || path.join(app.getPath('userData'), 'runs')
 
@@ -56,7 +65,8 @@ function startSidecar(plan) {
         reject(err)
       }
     }
-    child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. Run "make build" first.`)))
+    const remedy = app.isPackaged ? 'Install the app again.' : 'Run "make build" first.'
+    child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. ${remedy}`)))
     child.on('exit', (code) => {
       if (sidecar === child) {
         api = null
@@ -86,6 +96,9 @@ function startSidecar(plan) {
 // row and marked invalid (F2.14 Failure behavior).
 async function launch() {
   if (sidecarBinary.error) throw new Error(sidecarBinary.error)
+  // A packaged app refuses an engine of another version (REL1 requirement 7).
+  const mismatch = app.isPackaged ? await checkSidecarVersion(binary, app.getVersion()) : null
+  if (mismatch) throw new Error(mismatch)
   const catalogue = await readCatalogue(binary)
   agentSettings.setCatalogue(catalogue)
   const recording = recordingSettings.load()
@@ -305,7 +318,7 @@ app.whenReady().then(() => {
     app.quit()
   })
   // macOS shows the Dock icon from the app bundle; running from source needs it set.
-  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(ICON_FILES.png)
+  if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(ICON_FILES.png)
   createWindow()
 })
 app.on('window-all-closed', () => app.quit())

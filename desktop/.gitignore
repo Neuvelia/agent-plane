@@ -2,3 +2,5 @@ node_modules/
 dist/
 storybook-static/
 e2e-shots/
+release/
+release-sidecar/

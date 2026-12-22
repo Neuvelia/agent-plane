@@ -90,7 +90,7 @@ feature contract.
 
 | Feature | Spec status |
 | --- | --- |
-| `REL1-release-engineering.md` | Draft; ADR-0030 (proposed); includes the `agentplane` -> `tarmind` rename prerequisite |
+| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; includes the `agentplane` -> `tarmind` rename prerequisite |
 | `REL2-public-roadmap-status.md` | Draft; ADR-0031 (proposed) |
 
 ## Later phases

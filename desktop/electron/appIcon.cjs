@@ -2,8 +2,8 @@
 const path = require('node:path')
 
 // Tarmind app icon (F2.5a). Paths are fixed and built from __dirname; nothing
-// here comes from user input. Packaging is out of scope (D1 = A), so these are
-// the runtime icons only; the same files are what a packager would pick up.
+// here comes from user input. These are the runtime icons of a checkout; the
+// macOS package (electron-builder.cjs) takes its bundle icon from icon.icns.
 const buildDir = path.join(__dirname, '..', 'build')
 
 const ICON_FILES = {

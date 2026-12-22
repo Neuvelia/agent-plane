@@ -3981,11 +3981,44 @@ features:
     owner_package: release
     spec: docs/features/REL1-release-engineering.md
     depends_on: []
+    acceptance:
+      - id: REL1-AC1
+        text: "make desktop-package on an Apple silicon Mac builds an unsigned macOS arm64 .dmg whose AgentPlane.app holds the darwin/arm64 sidecar at Contents/Resources/bin/agentplane, reporting the app's version, and whose app.asar holds no sources, typings, tests, e2e, Storybook, source maps or node_modules; the package has no publish target and only the arm64 dmg target."
+        status: open
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC1"
+          - ".github/workflows/ci.yml::desktop-package-macos"
+        note: "First step (#384). The configuration half is pinned by the vitest (arm64 dmg only, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link."
+      - id: REL1-AC2
+        text: "In a packaged app main resolves the sidecar only from process.resourcesPath, also when AGENTPLANE_BIN names another binary; a missing bundled sidecar is an error with no fallback; an unpackaged app keeps AGENTPLANE_BIN and the repository default."
+        status: met
+        evidence:
+          - "desktop/test/sidecar.test.ts::REL1-AC2"
+        note: "locateSidecar takes app.isPackaged from main. Also seen on Linux (2026-12-22): the electron-builder --linux dir build started with AGENTPLANE_BIN=/bin/false ran resources/bin/agentplane serve."
+      - id: REL1-AC3
+        text: "A packaged app refuses a sidecar whose version output differs from the app's version or cannot be read, with an error naming the engine path, both versions and the fix, and starts no sidecar."
+        status: met
+        evidence:
+          - "desktop/test/sidecar.test.ts::REL1-AC3"
+          - ".github/workflows/ci.yml::Refuse a sidecar of another version"
+        note: "checkSidecarVersion runs agentplane version (empty environment, 10 s bound) before every sidecar start of a packaged app; main throws its error into the existing engine-unavailable error box. Also seen on Linux (2026-12-22): the unpacked app with a 0.0.0-dev sidecar started no serve. The advisory macOS job repeats that with a copy of the .app."
+      - id: REL1-AC4
+        text: "agentplane version prints the version stamped at link time (-X agentplane/internal/version.current) and 0.0.0-dev without stamping."
+        status: met
+        evidence:
+          - "cmd/agentplane/version_stamp_test.go::TestVersionIsStampedAtLinkTime"
+      - id: REL1-AC5
+        text: "On an Apple silicon Mac the .app copied from the .dmg starts from the Finder or the Dock (after the one-time Gatekeeper approval for a quarantined copy) and runs its bundled sidecar; quitting it leaves no sidecar process; the root README documents the build, the approval steps and that keys exported only in a shell startup file are not seen (ADR-0062, #385)."
+        status: open
+        evidence:
+          - ".github/workflows/ci.yml::Start the packaged app"
+          - "README.md::Install / run from a .dmg"
+        note: "README section done. The advisory CI job starts the app with open (LaunchServices, as the Finder or Dock) with AGENTPLANE_BIN=/usr/bin/false, waits for the bundled serve and checks that none is left after quitting. Open until the owner's manual check on a Mac (Finder, Dock, Gatekeeper approval of a quarantined copy) is recorded."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
-    tasks: []
-    note: "LICENSE jest; brak tagów i paczek."
+    tasks: [384]
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), brak żądań sieciowych (wym. 8; na Linuksie widać redirector.gvt1.com, prawdopodobnie słowniki spellcheckera)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

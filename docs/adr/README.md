@@ -75,9 +75,10 @@ F3.1b downstream file visibility (proposed; opt-in and no Human views proposed, 
 
 F2.10: [ADR-0043 - Human reject routing and approval context](0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27).
 
-Release engineering (proposed):
-[ADR-0030 - Distribution channels, desktop shell and release tooling](0030-distribution-and-release-channels.md),
-[ADR-0031 - Public roadmap status feed and landing synchronization](0031-public-roadmap-status-feed.md).
+Release engineering:
+[ADR-0030 - Distribution channels, desktop shell and release tooling](0030-distribution-and-release-channels.md)
+(accepted 2026-12-22 by the owner, #384; REL1 first step: local macOS arm64 `.dmg`),
+[ADR-0031 - Public roadmap status feed and landing synchronization](0031-public-roadmap-status-feed.md) (proposed).
 
 Roadmap decisions from the 2026-11-25 audit (accepted 2026-11-26; index in
 `docs/roadmap/decisions/README.md`):
