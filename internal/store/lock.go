@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 )
 
 const lockFile = "run.lock"
@@ -44,6 +45,40 @@ func acquireRunLock(path string, wait bool) (*runLock, error) {
 	}
 	return nil, ErrRunLocked
 }
+
+// lockRetry bounds how long a writer that lost its lock waits to get it back.
+type lockRetry struct {
+	attempts int
+	pause    func()
+}
+
+// defaultLockRetry waits about 2 s. Whoever holds the lock then only probes it,
+// or refuses because this runner is alive (ADR-0083 decision 1).
+func defaultLockRetry() lockRetry {
+	return lockRetry{attempts: 100, pause: func() { time.Sleep(20 * time.Millisecond) }}
+}
+
+// reacquireRunLock takes the exclusive lock of a run directory that already has
+// a lock file. It never creates one: prune may have removed the directory.
+func reacquireRunLock(path string, retry lockRetry) (*runLock, error) {
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return nil, fmt.Errorf("open run lock: %w", err)
+	}
+	for attempt := 1; ; attempt++ {
+		held, err := tryLock(f, true, false)
+		if err == nil && held {
+			return &runLock{f: f}, nil
+		}
+		if err != nil || attempt >= retry.attempts {
+			return nil, errors.Join(ErrRunLocked, err, f.Close())
+		}
+		retry.pause()
+	}
+}
+
+// held reports whether this handle still owns the lock.
+func (l *runLock) held() bool { return l != nil && l.f != nil }
 
 // release unlocks and closes the lock file. It is idempotent.
 func (l *runLock) release() error {

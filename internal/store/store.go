@@ -64,7 +64,7 @@ type Store struct {
 	SnapshotWarn func(runID string, err error)
 	fs           fsOps
 	parsed       func(runID string) // test hook: called for every log List parses
-	afterLstat   func()             // test hook: runs in OpenArtifact between Lstat and Open
+	afterLstat   func()             // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the
@@ -172,6 +172,8 @@ type Writer struct {
 	// runDir is the run directory this writer created; empty until then. The
 	// snapshot belongs to that directory and to nothing else.
 	runDir string
+	// processes is the owned-process record (ADR-0083); nil without one.
+	processes *ProcessRecord
 }
 
 // logFile is the part of *os.File the writer needs; a seam for fault injection.
@@ -228,12 +230,15 @@ func (w *Writer) Append(e events.Event) error {
 }
 
 // fail latches err and releases the run lock: a writer that can never append
-// again must not make its run look live.
+// again must not make its run look live. The process record ends first, because
+// it may only be written under that lock.
 func (w *Writer) fail(err error) error {
 	w.err = err
+	notice := w.processes.logFailed(w.summary.RunID)
 	if lerr := w.lock.release(); lerr != nil {
 		w.err = errors.Join(err, lerr)
 	}
+	w.processes.warn(notice)
 	return w.err
 }
 
@@ -289,13 +294,15 @@ func (w *Writer) open(first events.Event) error {
 }
 
 // populate fills a run directory that no reader can list yet: the lock first, so
-// that nothing is ever visible without a holder, then graph.yaml and the log.
+// that nothing is ever visible without a holder, then the process record (which
+// cannot fail the creation), graph.yaml and the log.
 func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 	lock, err := acquireRunLock(filepath.Join(dir, lockFile), true)
 	if err != nil {
 		return nil, fmt.Errorf("lock run %s: %w", id, err)
 	}
 	w.lock = lock
+	w.processes.create(dir, w.runDir)
 	if err := fs.WriteFileSync(filepath.Join(dir, graphFile), w.graph); err != nil {
 		return nil, fmt.Errorf("write graph snapshot: %w", err)
 	}
@@ -319,9 +326,11 @@ func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 // is listed as starting, not corrupt. Directory sync is a no-op on Windows
 // (syncdir_windows.go); the log itself still is synced.
 
-// Close flushes and closes the log. It is safe to call without any Append.
+// Close flushes and closes the log and ends the process record, whose problems
+// are not part of the result. It is safe to call without any Append.
 func (w *Writer) Close() error {
 	if w.file == nil {
+		w.closeProcesses()
 		return w.err
 	}
 	err := w.file.Sync()
@@ -329,6 +338,7 @@ func (w *Writer) Close() error {
 		err = cerr
 	}
 	w.file = nil
+	w.closeProcesses()
 	if lerr := w.lock.release(); err == nil {
 		err = lerr
 	}
