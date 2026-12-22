@@ -876,7 +876,7 @@ features:
       - "Rozproszony event bus nie jest potrzebny lokalnie."
     decisions: ["ADR-0027"]
     divergences:
-      - text: "Testy Windows nie były uruchamiane; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu)."
+      - text: "Testy store działają teraz natywnie na Windows (zamiana snapshotu z ponowieniem, zamknięcie uchwytów, wstrzyknięty błąd fsync; #324 grupa 3), bez pominięć w tej grupie; run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu)."
         adr: ADR-0027
     tasks: []
   - id: F3.3
