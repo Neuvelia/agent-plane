@@ -83,7 +83,13 @@ func TestPreflightReadsTheUsersLineEndingsOnWindowsOnly(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_CONFIG_GLOBAL", config)
 	file := filepath.Join(src, "a.txt")
-	writeFile(t, file, "a\r\n")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, src, "-c", "core.autocrlf=true", "checkout", "--", "a.txt")
+	if got, err := os.ReadFile(file); err != nil || string(got) != "a\r\n" {
+		t.Fatalf("checked out %q, %v", got, err)
+	}
 	touched := time.Now().Add(-time.Hour)
 	if err := os.Chtimes(file, touched, touched); err != nil {
 		t.Fatal(err)

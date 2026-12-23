@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// gitTrue is the canonical spelling of a true Git boolean.
+const gitTrue = "true"
+
 // LineEndings is the user's effective core.autocrlf and core.eol. The zero
 // value passes nothing. It holds only values its constructor accepted, so it
 // cannot carry other configuration into a Git command.
@@ -22,8 +25,8 @@ func NewLineEndings(autoCRLF, eol string) (LineEndings, error) {
 	case "":
 	case "input":
 		result.autoCRLF = "input"
-	case "true", "yes", "on", "1":
-		result.autoCRLF = "true"
+	case gitTrue, "yes", "on", "1":
+		result.autoCRLF = gitTrue
 	case "false", "no", "off", "0":
 		result.autoCRLF = "false"
 	default:
@@ -88,7 +91,7 @@ func readLineEndings(ctx context.Context, dir string) (LineEndings, error) {
 	for _, entry := range strings.Split(string(result.Stdout), "\x00") {
 		key, value, hasValue := strings.Cut(entry, "\n")
 		if !hasValue {
-			value = "true" // a key without "=" is a true boolean
+			value = gitTrue // a key without "=" is a true boolean
 		}
 		values[key] = value // Git lists the winning value last
 	}
