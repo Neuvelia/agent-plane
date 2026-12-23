@@ -121,8 +121,8 @@ resolved values and an after-the-fact workspace scan. It is not a sandbox, does 
 protect a value from the process it is granted to, and leaves Agent `secret_env`, the
 keychain provider and policy enforcement to later work (F3.9).
 F3.9a (event schema 24, ADR-0086) adds the execution policy: `run` and `serve`
-take `--policy-mode audit|enforce`, preflight prints the permissions report and
-each Shell/Agent node run of a graph with a policy records `policy_evaluated`. The Shell launcher resolves
+take `--policy-mode audit|enforce`, `run` prints the permissions report in preflight
+(`serve` shows none) and each Shell/Agent node run of a graph with a policy records `policy_evaluated`. The Shell launcher resolves
 a command once through the runner's PATH and refuses `shell: off` and a command
 outside the `commands` allowlist; in enforce mode a refusal is a `policy_violation`
 with the red `execution_policy` Check Result and failure kind `policy_blocked`,
