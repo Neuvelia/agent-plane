@@ -6,13 +6,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 )
 
 const (
-	tempPattern             = ".agentplane-edit-*.tmp"
-	newDirMode  fs.FileMode = 0o755
+	tempPattern              = ".agentplane-edit-*.tmp"
+	backupSuffix             = ".bak.tmp"
+	newDirMode   fs.FileMode = 0o755
 	// defaultMode stages a new file with 0666 less the process umask, so that
 	// no file gets wider permissions than the user's own tools would give it.
 	// It is not a permission value.
@@ -24,6 +23,8 @@ type disk struct {
 	mkdir  func(string) error
 	stage  func(dir string, data []byte, mode fs.FileMode) (string, error)
 	rename func(from, to string) error
+	link   func(from, to string) error // never replaces an existing "to"
+	remove func(string) error
 }
 
 func osDisk() disk {
@@ -31,6 +32,8 @@ func osDisk() disk {
 		mkdir:  func(dir string) error { return os.Mkdir(dir, newDirMode) },
 		stage:  stageFile,
 		rename: os.Rename,
+		link:   os.Link,
+		remove: os.Remove,
 	}
 }
 
@@ -43,7 +46,7 @@ func stageFile(dir string, data []byte, mode fs.FileMode) (name string, err erro
 	defer func() {
 		err = errors.Join(err, file.Close())
 		if err != nil {
-			_ = os.Remove(file.Name()) // best effort; err already reports the failure
+			err = errors.Join(err, os.Remove(file.Name()))
 			name = ""
 		}
 	}()
@@ -72,19 +75,47 @@ func createStage(dir string, mode fs.FileMode) (*os.File, error) {
 	return os.OpenFile(file.Name(), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 }
 
-// staged is one file on its way: next replaces target, backup restores it.
-type staged struct {
-	path, target, next, backup string
+// identify returns the file info of name with its identity already loaded, so
+// that os.SameFile still works after a rename (Windows loads it lazily).
+func identify(name string) (fs.FileInfo, error) {
+	info, err := os.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !os.SameFile(info, info) {
+		return nil, fmt.Errorf("cannot read the identity of %q", name)
+	}
+	return info, nil
 }
 
-// transaction writes all changes or restores the tree. Every file and every
-// backup is staged before the first rename, so restoring needs only renames.
+// staged is one file on its way: next becomes the target, backup restores it.
+type staged struct {
+	change       change
+	target       string
+	next, backup string
+	own          fs.FileInfo // identity of the file this call installs
+}
+
+type madeDir struct {
+	path string
+	info fs.FileInfo
+}
+
+// leftover is a temporary file or directory that could not be removed.
+type leftover struct {
+	path string // workspace-relative
+	err  error
+}
+
+// transaction writes all changes or restores what it wrote. Every file and
+// every backup is staged before the first install, so restoring needs no space.
 type transaction struct {
 	disk      disk
 	workspace workspace
-	dirs      []string // created by this transaction
+	dirs      []madeDir // created by this transaction
 	files     []staged
 	installed int
+	leftovers []leftover
 }
 
 func (t *transaction) apply(changes []change) error {
@@ -95,103 +126,62 @@ func (t *transaction) apply(changes []change) error {
 	}
 	for _, f := range t.files {
 		if err := t.install(f); err != nil {
-			return t.abort(fmt.Errorf("replace %q: %w", f.path, err))
+			return t.abort(fmt.Errorf("replace %q: %w", f.change.path, err))
 		}
 		t.installed++
 	}
 	for _, f := range t.files {
-		remove(f.backup)
+		t.discard(f.backup)
 	}
 	return nil
 }
 
 func (t *transaction) prepare(c change) error {
-	target := t.workspace.abs(c.path)
 	if err := t.makeParents(c.path); err != nil {
 		return err
 	}
+	f := staged{change: c, target: t.workspace.abs(c.path)}
 	mode := defaultMode
 	if c.before.exists {
 		mode = c.before.mode
 	}
-	next, err := t.disk.stage(filepath.Dir(target), c.after, mode)
-	if err != nil {
+	var err error
+	if f.next, err = t.disk.stage(filepath.Dir(f.target), c.after, mode); err != nil {
 		return err
 	}
-	t.files = append(t.files, staged{path: c.path, target: target, next: next})
-	if !c.before.exists {
-		return nil
+	f.own, err = identify(f.next)
+	if err == nil && c.before.exists {
+		f.backup, err = t.backup(f)
 	}
-	backup, err := t.disk.stage(filepath.Dir(target), c.before.data, mode)
-	t.files[len(t.files)-1].backup = backup
+	t.files = append(t.files, f) // also on error, so that abort removes next
 	return err
 }
 
-func (t *transaction) makeParents(path string) error {
-	segments := strings.Split(path, "/")
-	for depth := 1; depth < len(segments); depth++ {
-		dir := t.workspace.abs(strings.Join(segments[:depth], "/"))
-		info, err := os.Lstat(dir)
-		switch {
-		case err == nil && info.Mode()&fs.ModeType == fs.ModeDir:
-			continue
-		case err == nil:
-			return errors.New("a parent is no longer a directory")
-		case !errors.Is(err, fs.ErrNotExist):
-			return err
-		}
-		if err := t.disk.mkdir(dir); err != nil {
-			return err
-		}
-		t.dirs = append(t.dirs, dir)
+// backup keeps the original file itself by a hard link, so that a rollback
+// brings it back whole. Where the link fails, it keeps a copy of the content and
+// permission bits.
+func (t *transaction) backup(f staged) (string, error) {
+	name := f.next + backupSuffix
+	if t.disk.link(f.target, name) == nil {
+		return name, nil
 	}
-	return nil
+	return t.disk.stage(filepath.Dir(f.target), f.change.before.data, f.change.before.mode)
 }
 
-// install looks at the path once more before the rename. This narrows, and does
-// not close, the window for a concurrent change.
-func (t *transaction) install(f staged) error {
-	info, reason, err := t.workspace.locate(f.path)
-	switch {
-	case err != nil:
-		return err
-	case reason != "" || (info != nil) != (f.backup != ""):
-		return errors.New("the path changed while the reply was being applied")
+// discard removes a temporary file, if there is one, and records a failure.
+func (t *transaction) discard(name string) {
+	if name == "" {
+		return
 	}
-	return t.disk.rename(f.next, f.target)
+	if err := t.disk.remove(name); err != nil {
+		t.note(name, err)
+	}
 }
 
-// abort restores installed files and removes everything the transaction made.
-// A backup whose restore fails is left on disk and named in the error.
-func (t *transaction) abort(cause error) error {
-	failures := []error{cause}
-	for i, f := range t.files {
-		if i >= t.installed {
-			remove(f.next)
-			remove(f.backup)
-			continue
-		}
-		if err := t.restore(f); err != nil {
-			failures = append(failures, fmt.Errorf("workspace left changed, restore %q: %w", f.path, err))
-		}
+func (t *transaction) note(name string, err error) {
+	rel, relErr := filepath.Rel(t.workspace.root, name)
+	if relErr != nil {
+		rel = name
 	}
-	for _, dir := range slices.Backward(t.dirs) {
-		remove(dir)
-	}
-	return errors.Join(failures...)
-}
-
-func (t *transaction) restore(f staged) error {
-	if f.backup == "" {
-		return os.Remove(f.target)
-	}
-	return t.disk.rename(f.backup, f.target)
-}
-
-// remove deletes a leftover of the transaction, if there is one. It is best
-// effort: the outcome of the transaction is already decided.
-func remove(name string) {
-	if name != "" {
-		_ = os.Remove(name)
-	}
+	t.leftovers = append(t.leftovers, leftover{path: filepath.ToSlash(rel), err: err})
 }

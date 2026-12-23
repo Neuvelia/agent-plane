@@ -29,6 +29,17 @@ type Rejection struct {
 	Path string
 }
 
+// FromWorkspace reports that the state of the workspace, not the reply, caused
+// the rejection: no other reply could have edited that path. A caller can check
+// for these states before it asks a model.
+func (r *Rejection) FromWorkspace() bool {
+	switch r.Reason {
+	case reasonSymlink, reasonNotRegular, reasonNameAlias, reasonFileSize, reasonFileEncoding, reasonFileCRLF:
+		return true
+	}
+	return false
+}
+
 // Error renders the fields of the rejection.
 func (r *Rejection) Error() string {
 	text := fmt.Sprintf("%s: %s", r.Kind, r.Reason)
@@ -67,6 +78,7 @@ const (
 	reasonMissingFile    = "EDIT names a file that does not exist"
 	reasonExistingFile   = "FILE names a file that already exists"
 	reasonFileSize       = "the file is larger than the limit"
+	reasonResultSize     = "the edited file would be larger than the limit"
 	reasonFileEncoding   = "the file is not valid UTF-8"
 	reasonFileCRLF       = "the file has CRLF line endings, which EDIT does not support"
 	reasonSearchAbsent   = "the SEARCH text does not occur in the file"

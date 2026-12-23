@@ -59,6 +59,12 @@ func TestApplyKeepsPermissionBits(t *testing.T) {
 	}
 }
 
+// workspaceStates names the cases that no other reply could have passed.
+var workspaceStates = map[string]bool{
+	"listed, on disk in another case": true, "parent is a file": true,
+	"CRLF file": true, "non-UTF-8 file": true, "file too large": true,
+}
+
 // roadmap: F1.6b-AC3 (nothing written; the Check Result does not exist yet)
 // Every rejected reply starts with a valid edit of "ok", which must not happen.
 func TestRejectedReplyLeavesTheTreeUntouched(t *testing.T) {
@@ -102,6 +108,9 @@ func TestRejectedReplyLeavesTheTreeUntouched(t *testing.T) {
 		if rejection.Kind != c.kind || rejection.Reason != c.reason || rejection.Path != c.path {
 			t.Errorf("%s: %+v", c.name, *rejection)
 		}
+		if rejection.FromWorkspace() != workspaceStates[c.name] {
+			t.Errorf("%s: FromWorkspace = %v", c.name, rejection.FromWorkspace())
+		}
 		for _, leak := range []string{"secret", root} {
 			if strings.Contains(rejection.Error(), leak) {
 				t.Errorf("%s: rejection leaks %q: %s", c.name, leak, rejection)
@@ -117,7 +126,7 @@ func TestResultSizeIsBounded(t *testing.T) {
 	root := tree(t, map[string]string{"a": "x\n" + strings.Repeat("y", MaxFileBytes-3) + "\n"})
 	before := snapshot(t, root)
 	_, err := Apply(root, []string{"a"}, edit("a", "x\n", "xx\n"))
-	if rejection := rejected(t, err); rejection.Reason != reasonFileSize {
+	if rejection := rejected(t, err); rejection.Reason != reasonResultSize || rejection.FromWorkspace() {
 		t.Fatal(rejection)
 	}
 	if !reflect.DeepEqual(snapshot(t, root), before) {

@@ -144,7 +144,11 @@ func (p *parser) fileBody(b *block) *Rejection {
 		if line == endMarker {
 			return nil
 		}
-		if _, header := parseHeader(line); header {
+		trimmed := strings.TrimRight(line, " \t")
+		if trimmed == endMarker {
+			return p.reject(reasonMarker)
+		}
+		if _, header := parseHeader(trimmed); header {
 			return p.reject(reasonUnclosed)
 		}
 		b.content = append(b.content, line)
@@ -192,7 +196,8 @@ func (p *parser) hunk(b *block) *Rejection {
 	return nil
 }
 
-// section reads lines until the marker end. Any other marker is an error.
+// section reads lines until the marker end. Any other marker or block header,
+// also with trailing blanks, is an error rather than content.
 func (p *parser) section(end string) ([]string, *Rejection) {
 	var lines []string
 	for {
@@ -203,12 +208,23 @@ func (p *parser) section(end string) ([]string, *Rejection) {
 		if line == end {
 			return lines, nil
 		}
-		switch line {
-		case searchMarker, separator, replaceMarker, endMarker:
+		if isReserved(line) {
 			return nil, p.reject(reasonMarker)
 		}
 		lines = append(lines, line)
 	}
+}
+
+// isReserved reports whether a line inside a hunk would be a marker or a block
+// header, ignoring trailing blanks.
+func isReserved(line string) bool {
+	trimmed := strings.TrimRight(line, " \t")
+	switch trimmed {
+	case searchMarker, separator, replaceMarker, endMarker:
+		return true
+	}
+	_, header := parseHeader(trimmed)
+	return header
 }
 
 func isBlank(line string) bool { return strings.Trim(line, " \t") == "" }

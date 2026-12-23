@@ -59,7 +59,7 @@ func planBlock(b block, state fileState) ([]byte, *Rejection) {
 		after = edited
 	}
 	if len(after) > MaxFileBytes {
-		return nil, &Rejection{Reason: reasonFileSize, Line: b.line}
+		return nil, &Rejection{Reason: reasonResultSize, Line: b.line}
 	}
 	return after, nil
 }

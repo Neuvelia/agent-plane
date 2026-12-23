@@ -53,3 +53,14 @@ func TestWorkspaceMayItselfBeReachedThroughALink(t *testing.T) {
 		t.Fatalf("a = %q", got)
 	}
 }
+
+// A rule whose parent is a link is not looked up behind the link.
+func TestDirectoryBehindALinkIsNotACallerError(t *testing.T) {
+	outside := tree(t, map[string]string{"sub/f": "x\n"})
+	root := t.TempDir()
+	link(t, outside, filepath.Join(root, "link"))
+	_, err := Apply(root, []string{"link/sub"}, edit("link/sub", "x\n", "y\n"))
+	if got := rejected(t, err); got.Reason != reasonSymlink || !got.FromWorkspace() {
+		t.Fatal(got)
+	}
+}

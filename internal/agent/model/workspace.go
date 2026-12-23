@@ -34,7 +34,7 @@ func openWorkspace(dir string, allowed []string) (workspace, error) {
 		if err := checkAllowedPath(path); err != nil {
 			return workspace{}, fmt.Errorf("allowed_paths[%d]: %w", i, err)
 		}
-		if info, err := os.Lstat(w.abs(path)); err == nil && info.IsDir() {
+		if w.isDirectory(path) {
 			return workspace{}, fmt.Errorf("allowed_paths[%d]: names a directory, not a file", i)
 		}
 		w.allowed[path] = true
@@ -44,6 +44,20 @@ func openWorkspace(dir string, allowed []string) (workspace, error) {
 
 func (w workspace) abs(path string) string {
 	return filepath.Join(w.root, filepath.FromSlash(path))
+}
+
+// isDirectory reports whether path names a directory, reached without following
+// links: a path through a link is rejected later and nothing behind it is read.
+func (w workspace) isDirectory(path string) bool {
+	name := w.root
+	for _, segment := range strings.Split(path, "/") {
+		name = filepath.Join(name, segment)
+		info, err := os.Lstat(name)
+		if err != nil || info.Mode()&fs.ModeType != fs.ModeDir {
+			return false
+		}
+	}
+	return true
 }
 
 // authorize rejects blocks outside allowed_paths, then block paths that would
