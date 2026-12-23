@@ -122,12 +122,18 @@ agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--r
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
+agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
 agentplane version
 ```
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
 API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
+
+`runs orphans` reports the processes a stored run may have left behind after its runner died
+(ADR-0083). It only reports: it signals nothing and changes no file. No run writes a process record
+yet (F3.4 task O3), so an interrupted run currently reads "no process record", which does not mean
+that nothing of it is still running.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory

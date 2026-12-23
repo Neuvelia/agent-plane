@@ -22,6 +22,7 @@ graph semantics, scheduler transitions or event schemas.
 | CLI adapter constructors and `--opencode-model`; the one Git evidence port every CLI adapter row shares (`gitEvidence` over `internal/gitstate`, a nil guard fails closed) | `cliadapters.go`, `gitevidence.go` |
 | Local or interactive human decisions | `approvals.go` |
 | `runs list/show` and stored-run replay | `runs.go` |
+| `runs orphans`, the `processes` report of `runs show`, the `serve` start line and the real process table (F3.4 O4, ADR-0083) | `orphans.go`, `orphansreport.go`, `orphansrender.go`, `orphansserve.go`, `hostprocesses.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
 | `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
@@ -127,6 +128,15 @@ relevant feature spec and ADR when changing an Agent, Gate, loop or human
 decision path. A CLI JSON, exit-code, storage or serve trust-boundary change
 needs a feature spec and, where required by root policy, an ADR.
 
+## Process reports (ADR-0083)
+
+The reports only report: they send no signal and write no file (no snapshot
+refresh, so they never call `store.List`). A held run lock is the whole answer.
+Never print the boot identity, and quote node IDs: the record is untrusted. No
+text may claim that nothing else is running. Windows writes no record and says
+so. Classification is in `internal/app/orphans`; this package only maps the
+stored segments, supplies the process table and prints.
+
 ## Choose regression tests
 
 - Routing, errors, JSON shape, redaction and typed inputs: `cli_test.go`,
@@ -141,6 +151,8 @@ needs a feature spec and, where required by root policy, an ADR.
   processes: `crash_test.go` (helper processes `TestCrashHelperProcess`,
   `TestCrashEventsHelperProcess`).
 - `runs prune`, its exit codes and the serve-start retention: `prune_test.go`.
+- Process reports: `orphans_test.go` (fake process table, store unchanged),
+  `orphans_unix_test.go`, `orphans_linux_test.go` (real processes).
 - Worktree isolation flags, JSON/human result, exit codes and the
   no-isolation golden guard: `isolation_test.go`; Shell units:
   `isolation_shell_test.go`.
