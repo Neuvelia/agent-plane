@@ -27,8 +27,8 @@ func baselineEvent(p BaselineCheckPayload) Event {
 
 func intOf(n int) *int { return &n }
 
-func TestSchemaBaselineCheckIsCurrent(t *testing.T) {
-	if SchemaVersion != SchemaBaselineCheck || SchemaBaselineCheck != SchemaAttemptTier+1 {
+func TestSchemaBaselineCheckFollowsAttemptTier(t *testing.T) {
+	if SchemaVersion < SchemaBaselineCheck || SchemaBaselineCheck != SchemaAttemptTier+1 {
 		t.Fatalf("SchemaVersion = %d, SchemaBaselineCheck = %d", SchemaVersion, SchemaBaselineCheck)
 	}
 }

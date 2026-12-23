@@ -104,7 +104,10 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 // run_resumed event, the facts schema 21 adds (ADR-0070, F3.3 T2);
 // v22 records a loop that escalates to its second tier, the one fact schema 22
 // adds (ADR-0066, F1.6b); v23 records a loop whose red baseline_check precedes
-// attempt 1, the one fact schema 23 adds (ADR-0067, F1.4c).
+// attempt 1, the one fact schema 23 adds (ADR-0067, F1.4c); v24 records an
+// audit node whose scan window could not be read: a policy_violation with
+// permission secrets and reason scan_unobserved, the values schema 24 admits
+// (ADR-0086, F3.9a, #448).
 // Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.
 //

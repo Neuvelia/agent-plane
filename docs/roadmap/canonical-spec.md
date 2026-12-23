@@ -87,7 +87,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **23**, ADR-0067), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **24**, ADR-0086), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -115,7 +115,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `workspace_prepared`, `workspace_integrated`, `workspace_conflict`, `workspace_released`, `source_workspace_changed` | 11 | F3.1 / ADR-0024 | none |
 | `attempt_diff` | 12 | F2.8b / ADR-0026 | none |
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
-| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment) | none |
+| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment, read from schema 24 only, ADR-0086) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 | `baseline_check` | 23 | F1.4c / ADR-0067 | none |
@@ -240,6 +240,16 @@ contradicts it. A baseline that gave no classification (check timeout, signal,
 unusable result) emits no `baseline_check`; the node fails as `executor` with
 `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR` in
 `node_finished.diagnostic_codes`. The golden proof of ADR-0067 is not implemented and has no field.
+
+Schema 24 (ADR-0086, F3.9a, #448 decisions 1 and 2 = A) widens `policy_violation`:
+the permission value `secrets` (added by F3.9a T6b inside schema 14 and moved here)
+pairs with `secret_in_workspace` or the new reason `scan_unobserved`, and
+`scan_unobserved` pairs with `secrets` or `paths_write`. `scan_unobserved` names a
+node run whose scan window, opened for a secret grant or a detected `paths.write`,
+could not be read: enforce mode blocks the node (`outcome: blocked`, a red
+`execution_policy` Check Result, failure kind `policy_blocked`), audit mode records
+it (`outcome: recorded`); its evidence is empty. A reader rejects both values below
+schema 24.
 
 ## 4. Graph format (ADR-0033)
 

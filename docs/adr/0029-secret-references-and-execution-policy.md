@@ -165,6 +165,8 @@ not prevented) and the approval context of a human node (redacted, not rejected)
 
 **Decided by:** the owner, #414 decisions 3 = A and 4 = A; the `secrets` permission value is the change the F3.9 spec
 ("Secret violations") assigned to this amendment.
+**Amended by:** [ADR-0086](0086-fail-closed-on-an-unobserved-scan-and-schema-24.md) (2026-12-23, #448): item 1 moves to
+event schema 24, and an unobserved scan window blocks in enforce mode and is recorded in audit mode.
 
 **Why.** Decision 9 blocks a node on a violation, and the F3.9 spec lists a `secret_in_workspace` hit as one. The
 schema 14 vocabulary had no permission that names it, the workspace scan (C4.7b above) left attribution in a shared
@@ -176,6 +178,10 @@ workspace and its Check Result reason open, and enforce mode needs both settled 
    additive within event schema 14: no field or type changes, validation only accepts more than before, and no log
    written before this amendment holds it. `policy_evaluated` keeps exactly four permissions and carries secret
    assignments in its `secrets` section, never as a permission.
+   *Superseded for the schema number on 2026-12-23 (owner decision 2 = A on #448,
+   [ADR-0086](0086-fail-closed-on-an-unobserved-scan-and-schema-24.md)):* the value is no longer additive within
+   schema 14. It is read from event schema 24 only, together with the new reason `scan_unobserved`, and a reader
+   rejects either in a log stamped 14 to 23. ADR-0086 also lets `secrets` pair with `scan_unobserved`.
 2. A red `secret_in_workspace` Check Result of a node run with a `policy_evaluated` record is also a
    `policy_violation` (`secrets`, `secret_in_workspace`, evidence: the redacted paths). Audit mode records it
    (`outcome: recorded`) and leaves the node's outcome unchanged. Enforce mode blocks the node (`outcome: blocked`,
@@ -195,4 +201,5 @@ workspace and its Check Result reason open, and enforce mode needs both settled 
 - A graph with secrets and no `policy` (audit) now records a `policy_violation` next to a red scan result; it already
   emitted `policy_evaluated` since F3.9a T4.
 - Older binaries that read a log holding `permission: secrets` report it as an invalid event, as for any value they
-  do not know; no such log could be written before.
+  do not know; no such log could be written before. Since ADR-0086 (schema 24) an older binary reports such a log as an unsupported
+  schema instead.
