@@ -413,6 +413,28 @@ func TestHumanNodeThatHasYetToAskTakesADecision(t *testing.T) {
 	}
 }
 
+func TestDecisionsAreSortedByNode(t *testing.T) {
+	facts := goodFacts()
+	audit := facts.Definition.Nodes["review"]
+	audit.Inputs = nil
+	facts.Definition.Nodes["audit"] = audit
+	want := []Decision{{NodeID: "audit"}, {NodeID: "review", Approve: true}}
+	for range 20 { // map order differs between runs
+		plan := mustBuild(t, newLog(), facts, Selection{Approve: []string{"review"}, Reject: []string{"audit"}})
+		if !reflect.DeepEqual(plan.Decisions, want) {
+			t.Fatalf("decisions = %+v", plan.Decisions)
+		}
+	}
+}
+
+func TestANodeRejectedTwiceIsAUsageError(t *testing.T) {
+	_, err := Build(newLog().events, goodFacts(), Selection{Reject: []string{"review", "review"}})
+	var selection *SelectionError
+	if !errors.As(err, &selection) || selection.Flag != "--reject" || selection.Position != 2 || selection.NodeID != "review" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestDecisionForANodeThatWillNotAskIsAUsageError(t *testing.T) {
 	uncertain := newLog().start("review", "r1")
 	cases := map[string]struct {
@@ -421,6 +443,7 @@ func TestDecisionForANodeThatWillNotAskIsAUsageError(t *testing.T) {
 		node      string
 		problem   string
 	}{
+		"succeeded":               {newLog().succeed("review", "r1"), Selection{Approve: []string{"review"}}, "review", "already ended"},
 		"uncertain without retry": {uncertain, Selection{Approve: []string{"review"}}, "review", "--retry"},
 		"ended":                   {newLog().start("review", "r1").fail("review", "r1"), Selection{Approve: []string{"review"}}, "review", "already ended"},
 		"pending shell":           {newLog(), Selection{Approve: []string{"b"}}, "b", "not a human node"},
