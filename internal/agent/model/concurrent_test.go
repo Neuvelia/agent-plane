@@ -223,7 +223,7 @@ func TestFileAppearingWhereLinksFailIsKept(t *testing.T) {
 }
 
 func TestModeChangedSinceTheReadIsKept(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == goosWindows {
 		t.Skip("Windows has no Unix permission bits")
 	}
 	root := tree(t, map[string]string{"a": "old\n"})

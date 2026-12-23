@@ -191,11 +191,14 @@ func (t *transaction) backup(f staged) (string, error) {
 	return t.disk.stage(filepath.Dir(f.target), f.change.before.data, f.change.before.mode)
 }
 
+// goosWindows is runtime.GOOS on Windows.
+const goosWindows = "windows"
+
 // canLinkBackup is false for a read-only file on Windows: the attribute belongs
 // to the file, all its links share it, and os.Remove clears it to delete one.
 // Removing a linked backup would make the original writable.
 func canLinkBackup(goos string, mode fs.FileMode) bool {
-	return goos != "windows" || mode&0o200 != 0
+	return goos != goosWindows || mode&0o200 != 0
 }
 
 func sameFile(a, b string) bool {

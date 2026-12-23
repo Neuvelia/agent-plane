@@ -88,7 +88,7 @@ func TestBackupLinkThatTookEffectAndFailedIsUsed(t *testing.T) {
 
 // When the target cannot be looked at, the backup stays.
 func TestBackupStaysWhenTheInstallCannotBeTold(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == goosWindows {
 		t.Skip("Windows reports a path below a file as missing, not as unreadable")
 	}
 	root := tree(t, map[string]string{"d/a": "old\n"})
@@ -125,8 +125,8 @@ func TestCanLinkBackup(t *testing.T) {
 		mode fs.FileMode
 		want bool
 	}{
-		{"windows", 0o444, false},
-		{"windows", 0o666, true},
+		{goosWindows, 0o444, false},
+		{goosWindows, 0o666, true},
 		{"linux", 0o444, true},
 		{"darwin", 0o400, true},
 	}
