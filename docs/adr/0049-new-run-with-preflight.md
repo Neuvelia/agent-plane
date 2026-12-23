@@ -2,6 +2,7 @@
 
 **Status:** proposed
 **Amended by:** [ADR-0064](0064-per-run-max-concurrency.md): decision 3 for max concurrency (the engine takes a lower-only per-run value; default and limit come from `GET /capabilities`).
+**Amendment (2026-12-22, owner decision of 2026-12-03, #210 D1 = A):** decision 3 for the Agent workspace: the graph file is the contract, no per-run override; the switch stays read-only.
 **Date:** 2026-11-27
 **Amends:** F2.5a requirement 17 (New run)
 **Feature:** F2.5e (`docs/features/F2.5e-new-run-preflight.md`)
@@ -24,6 +25,8 @@ The artboard also shows per-run options that the engine does not accept yet.
    `isolation` value as written). Only the engine's validation status enables Run; other rows warn.
 3. Options the engine cannot take per run (max concurrency, Agent workspace) are shown disabled
    with their current source. Making them work is a separate API decision (#209, #210).
+   *Amendment 2026-12-22 (owner decision #210 D1 = A):* the Agent workspace gets no per-run
+   setting. The graph file is the contract; the switch stays disabled and shows what it declares.
 
 ## Alternatives considered
 
@@ -50,7 +53,8 @@ Cons: changes the API and workspace-isolation semantics (F3.1); needs its own AD
 
 - One extra `POST /graphs/open` per chosen graph.
 - Inputs not declared by the graph can no longer be typed (the engine rejects them anyway).
-- Two disabled controls until #209/#210 land.
+- Two disabled controls until #209/#210 land (amended 2026-12-22: #209 landed with ADR-0064; the Agent
+  workspace switch stays read-only by decision, #210).
 
 ## Compatibility and migration
 

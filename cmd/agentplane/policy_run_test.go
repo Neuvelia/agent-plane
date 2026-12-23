@@ -69,7 +69,7 @@ func TestRunPrintsPermissionsReportBeforeStart(t *testing.T) {
 	for _, extra := range [][]string{nil, {"--watch"}} {
 		code, _, stderr := invoke(t, context.Background(), append([]string{"run", path}, extra...)...)
 		report, started := strings.Index(stderr, "Policy mode: audit"), strings.Index(stderr, "Run started:")
-		if code != exitOK || report < 0 || started < 0 || report > started || !strings.Contains(stderr, "network      requested [off]  state=unenforceable applied=false") {
+		if code != exitOK || report < 0 || started < 0 || report > started || !strings.Contains(stderr, "network      requested [off]  state=unobserved applied=false") {
 			t.Fatalf("%v: exit=%d stderr=%q", extra, code, stderr)
 		}
 	}
@@ -112,6 +112,8 @@ func TestRunEnforceShellPathsWriteNeverStartsProcess(t *testing.T) {
 // Acceptance map row 16 on the CLI: a policy graph with an echoed secret keeps
 // the value out of stdout, stderr (including the report) and the store, in
 // audit and in enforce mode.
+//
+// roadmap: F3.9-AC11
 func TestRunWithPolicyHoldsNoSecretValue(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/base64")
 	t.Setenv(deliveryEnvName, deliveryValue)
@@ -178,6 +180,8 @@ func TestServeRejectsUnknownPolicyMode(t *testing.T) {
 // Acceptance map row 16 on serve: a policy graph with an echoed secret keeps
 // the value out of every API response and the store, in audit and in enforce
 // mode (serve shows no report).
+//
+// roadmap: F3.9-AC11
 func TestServeWithPolicyHoldsNoSecretValue(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/base64")
 	t.Setenv(deliveryEnvName, deliveryValue)
@@ -198,6 +202,8 @@ func TestServeWithPolicyHoldsNoSecretValue(t *testing.T) {
 // mode is refused by POST /runs (422) naming policy_unenforceable and the
 // denied grant; the node never starts, no store entry exists and the secret's
 // value is in no response.
+//
+// roadmap: F3.9-AC11
 func TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/env")
 	t.Setenv(deliveryEnvName, deliveryValue)

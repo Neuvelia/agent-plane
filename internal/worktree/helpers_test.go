@@ -7,15 +7,22 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"agentplane/internal/canonpath"
+	"agentplane/internal/gitlocate"
 )
 
 // gitIn runs plain Git in dir with a clean environment and a fixed identity.
 // It is the test's independent oracle; production code goes through gitstate.Run.
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("/usr/bin/git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+	git, err := gitlocate.ResolveGit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
 	cmd.Dir = dir
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "LC_ALL=C"}
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
@@ -35,7 +42,7 @@ func writeFile(t *testing.T, path, content string) {
 
 func canonical(t *testing.T, path string) string {
 	t.Helper()
-	real, err := filepath.EvalSymlinks(path)
+	real, err := canonpath.Resolve(path)
 	if err != nil {
 		t.Fatal(err)
 	}

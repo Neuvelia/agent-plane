@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -39,6 +40,11 @@ func TestDirectoryMapsOnlyDirectoriesOfTheBaseCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	sub := filepath.Join("sub", "dir")
+	// Windows drops "link/.." from a path before it looks at the link.
+	afterLink := "sub"
+	if runtime.GOOS == "windows" {
+		afterLink = "."
+	}
 	for _, tc := range []struct{ name, cwd, want, refusal string }{
 		{name: "absent", cwd: "", want: "."},
 		{name: "root", cwd: src.Root, want: "."},
@@ -48,7 +54,7 @@ func TestDirectoryMapsOnlyDirectoriesOfTheBaseCommit(t *testing.T) {
 		{name: "through an outside alias", cwd: filepath.Join(alias, "sub"), want: "sub"},
 		{name: "tracked link inside", cwd: "inside", want: sub},
 		{name: "link to an absolute source path", cwd: "absolute", want: "sub"},
-		{name: "dots after a link follow the link", cwd: "inside/..", want: "sub"},
+		{name: "dots after a link end up where the system does", cwd: "inside/..", want: afterLink},
 		{name: "parent", cwd: "..", refusal: "outside the source repository"},
 		{name: "nested parent", cwd: "sub/../../", refusal: "outside the source repository"},
 		{name: "outside", cwd: filepath.Dir(src.Root), refusal: "outside the source repository"},

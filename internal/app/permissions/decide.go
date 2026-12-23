@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
 )
 
 // Facts are what the machine can do, as reported by a Prober. The zero value
@@ -29,10 +30,11 @@ type Prober interface {
 
 // Mechanisms names the enforcement the running build implements. A fact alone
 // never makes a permission preventable, and a mechanism that is not built is
-// never reported as available: T6 sets ShellLauncherChecks together with the
-// policy_blocked failure kind, enabling the launcher check for `shell: off` and
-// `commands` that T5 built in internal/shell (owner decision D2=A of #376,
-// 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
+// never reported as available: the CLI composition root sets
+// ShellLauncherChecks since T6a, together with the policy_blocked failure
+// kind, because its Shell executor hands the run's launcher rules for
+// `shell: off` and `commands` to the launcher T5 built in internal/shell
+// (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
 // integration refusal of an isolated Agent's out-of-scope change (owner
 // decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b adds
 // the Landlock helper and the namespaces, and each flips one field.
@@ -41,6 +43,61 @@ type Mechanisms struct {
 	ShellWriteConfinement          bool
 	ShellNetworkIsolation          bool
 	AgentWorktreeIntegrationChecks bool
+}
+
+// Machine is what a report is decided against: the host's facts, the
+// mechanisms this build implements and the nodes whose writes Git evidence can
+// observe.
+type Machine struct {
+	Facts      Facts
+	Mechanisms Mechanisms
+	// WorkTrees holds the IDs of the Shell and Agent nodes whose root is a Git
+	// work tree (ObserveWorkTrees). An absent node is unobserved.
+	WorkTrees map[string]bool
+}
+
+// WorkTreeProber tells whether F1.8 Git evidence can observe the writes made
+// in a node's directory. It must be side-effect free and bounded.
+type WorkTreeProber interface {
+	// WorkTreeRoot reports whether dir, resolved against the runner's working
+	// directory and through symbolic links, is the root of a non-bare Git work
+	// tree with a commit, as F1.8 resolves a workspace; a subdirectory is not.
+	// An empty dir is the runner's working directory. Any failure is false.
+	WorkTreeRoot(ctx context.Context, dir string) bool
+}
+
+// ObserveWorkTrees decides, per Shell and Agent node, whether its writes land
+// in a Git work tree: the Shell cwd or the Agent workspace is asked of prober,
+// and an isolated node (isolation: worktree) works in a linked Git worktree by
+// construction. A nil prober observes nothing but isolated nodes.
+func ObserveWorkTrees(ctx context.Context, definition *graph.Definition, prober WorkTreeProber) map[string]bool {
+	observed := map[string]bool{}
+	for id, node := range definition.Nodes {
+		key := rootKey(node.Type)
+		if key == "" {
+			continue
+		}
+		if node.Config["isolation"] == "worktree" {
+			observed[id] = true
+			continue
+		}
+		if prober != nil {
+			dir, _ := node.Config[key].(string)
+			observed[id] = prober.WorkTreeRoot(ctx, dir)
+		}
+	}
+	return observed
+}
+
+// rootKey is the config key holding the directory a node writes in.
+func rootKey(nodeType string) string {
+	switch nodeType {
+	case "shell":
+		return "cwd"
+	case "agent":
+		return "workspace"
+	}
+	return ""
 }
 
 // ProbeFacts asks prober for facts. A probe that fails, or a nil prober, means
@@ -59,7 +116,9 @@ func ProbeFacts(ctx context.Context, prober Prober) Facts {
 // subject is one node as the decision table sees it.
 type subject struct {
 	nodeType  string
-	worktree  bool // Agent with isolation: worktree
+	mode      string // the effective mode: audit or enforce
+	worktree  bool   // Agent with isolation: worktree
+	workTree  bool   // the node's writes land in a Git work tree F1.8 can read
 	facts     Facts
 	mechanism Mechanisms
 }
@@ -75,18 +134,29 @@ func (s subject) state(permission string) string {
 		if s.mechanism.ShellLauncherChecks {
 			return events.PolicyStatePrevented // the launcher, on every platform
 		}
-		return events.PolicyStateUnenforceable // until T6 (D2=A of #376 and #407)
+		return events.PolicyStateUnenforceable // a build without the launcher check (D2=A of #376 and #407)
 	case events.PolicyPermissionPathsWrite:
 		if s.mechanism.ShellWriteConfinement && s.facts.Landlock {
 			return events.PolicyStatePrevented
 		}
-		return s.afterTheFact()
+		return s.unconfined(s.afterTheFact())
 	default:
 		if s.mechanism.ShellNetworkIsolation && s.facts.UserNamespaces {
 			return events.PolicyStatePrevented
 		}
+		return s.unconfined(events.PolicyStateUnobserved) // nothing sees a connection
+	}
+}
+
+// unconfined is the state of a Shell request that nothing prevents: enforce
+// mode cannot hold it, so it is unenforceable and fails preflight
+// (policy_unenforceable); audit mode records what the machine can still see
+// ("F3.9a consequences": writes detected or unobserved, network unobserved).
+func (s subject) unconfined(audit string) string {
+	if s.mode == events.PolicyModeEnforce {
 		return events.PolicyStateUnenforceable
 	}
+	return audit
 }
 
 // agentState: network is unenforceable until the Codex pin exists (T10), shell
@@ -108,11 +178,10 @@ func (s subject) agentState(permission string) string {
 }
 
 // afterTheFact is the state of a write request nothing prevents: detected when
-// Git evidence works on this host, unobserved otherwise. The spec narrows
-// detected to a node whose cwd is inside a Git work tree; that per-node check
-// is criterion A15 (T6), so until then the state is host-level.
+// Git evidence works on this host and the node's root is a Git work tree that
+// F1.8 can read (criterion A15, #399), unobserved otherwise.
 func (s subject) afterTheFact() string {
-	if s.facts.GitEvidence {
+	if s.facts.GitEvidence && s.workTree {
 		return events.PolicyStateDetected
 	}
 	return events.PolicyStateUnobserved

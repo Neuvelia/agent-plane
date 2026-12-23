@@ -117,7 +117,7 @@ func remedy(nodeType, permission string) string {
 	case events.PolicyPermissionNetwork:
 		return "Shell network isolation needs user and network namespaces (F3.9b); run in audit mode until then"
 	}
-	return "the launcher check for shell and commands is not enabled until a refused launch can end the node as policy_blocked (F3.9a T6); run in audit mode until then"
+	return "this runner does not build the launcher check for shell and commands (agentplane enables it since F3.9a T6a); use a runner that does, or run in audit mode"
 }
 
 // WarnUnheldWrites records, in audit mode, that a node's paths.write cannot be

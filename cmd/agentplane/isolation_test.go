@@ -222,6 +222,71 @@ func TestCLIIsolationConflictExitsFourAndRetainsWorktree(t *testing.T) {
 	}
 }
 
+// The Gate names its directory through a tracked symlink whose target is an
+// absolute path into the source checkout (#404). a.txt, written by the fake
+// Codex, is beside that directory only in the worktree.
+func TestCLIIsolationAgentGateRunsInTheWorktreeThroughASymlink(t *testing.T) {
+	f := newIsolationFixture(t, false)
+	service := filepath.Join(f.source, "service")
+	if err := os.Mkdir(service, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(service, "f"), []byte("f"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(service, filepath.Join(f.source, "link")); err != nil {
+		t.Fatal(err)
+	}
+	isolationGit(t, f.source, "add", ".")
+	isolationGit(t, f.source, "commit", "-qm", "service")
+	graph, err := os.ReadFile(f.graphPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := fmt.Sprintf(`kind: changed_files_scope, input: candidate, mode: warn, workspace: %q, allowed_paths: ["./"]`, f.source)
+	command := fmt.Sprintf(`kind: test_command, input: candidate, command: /bin/sh, args: ["-c", "test -f ../a.txt || test -f ../b.txt"], cwd: %q, side_effects: none`, filepath.Join(f.source, "link"))
+	if strings.Count(string(graph), scope) != 2 {
+		t.Fatalf("the fixture's Gate changed: %s", graph)
+	}
+	if err := os.WriteFile(f.graphPath, []byte(strings.ReplaceAll(string(graph), scope, command)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, exit := runGolden(t, buildGoldenBinary(t), f.args("--json")...)
+	if exit != 0 {
+		t.Fatalf("exit=%d stdout=%s stderr=%s", exit, stdout, stderr)
+	}
+	if status := isolationGit(t, f.source, "status", "--porcelain"); status != "" {
+		t.Fatalf("source checkout changed: %s", status)
+	}
+}
+
+// The Agent is expected to create the Gate's directory: the refusal must say
+// what to do about the directory, not how to enable isolation.
+func TestCLIIsolationExplainsAMissingGateDirectory(t *testing.T) {
+	f := newIsolationFixture(t, false)
+	graph, err := os.ReadFile(f.graphPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := fmt.Sprintf(`kind: changed_files_scope, input: candidate, mode: warn, workspace: %q, allowed_paths: ["./"]`, f.source)
+	command := fmt.Sprintf(`kind: test_command, input: candidate, command: /bin/true, cwd: %q, side_effects: none`, filepath.Join(f.source, "newpkg"))
+	if strings.Count(string(graph), scope) != 2 {
+		t.Fatalf("the fixture's Gate changed: %s", graph)
+	}
+	if err := os.WriteFile(f.graphPath, []byte(strings.ReplaceAll(string(graph), scope, command)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, exit := runGolden(t, buildGoldenBinary(t), f.args()...)
+	if exit != 3 {
+		t.Fatalf("exit=%d stderr=%s", exit, stderr)
+	}
+	for _, want := range []string{"E_ISOLATION_PREFLIGHT", `node "a"`, "loop.gate.config.cwd", "it must exist in the base commit", "hint: use a directory of the source repository that is in the base commit"} {
+		if !strings.Contains(stderr, want) {
+			t.Fatalf("output lacks %q:\n%s", want, stderr)
+		}
+	}
+}
+
 func TestCLIIsolationPreflightFailuresExitThree(t *testing.T) {
 	f := newIsolationFixture(t, false)
 	binary := buildGoldenBinary(t)

@@ -75,7 +75,7 @@ func readProcess(root string, pid int) (Process, error) {
 func GroupMembers(pgid int) ([]Process, error) { return groupMembers(procRoot, pgid) }
 
 func groupMembers(root string, pgid int) ([]Process, error) {
-	if err := errors.Join(checkGroup(pgid), checkOwnProc(root), checkNothingHidden(root)); err != nil {
+	if err := checkListable(root, pgid); err != nil {
 		return nil, err
 	}
 	for range settleAttempts {
@@ -98,6 +98,11 @@ func groupMembers(root string, pgid int) ([]Process, error) {
 		}
 	}
 	return nil, fmt.Errorf("listing process group %d: new processes kept starting", pgid)
+}
+
+// checkListable refuses a /proc that may lack a member of the group.
+func checkListable(root string, pgid int) error {
+	return errors.Join(checkGroup(pgid), checkOwnProc(root), checkNothingHidden(root))
 }
 
 // settleAttempts bounds how often a listing without a live member is repeated

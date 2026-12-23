@@ -65,6 +65,17 @@ func TestRunCancellationTerminatesTree(t *testing.T) {
 	}
 }
 
+func TestRunCancelledChildThatExitsZeroStaysCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ready := writerFunc(func(p []byte) (int, error) { cancel(); return len(p), nil })
+	script := "trap 'exit 0' TERM; /bin/sleep 30 & echo ready; while :; do wait; done"
+	err := cliproc.Run(ctx, cliproc.Spec{Binary: "/bin/sh", Args: []string{"-c", script}, Env: []string{}, Stdout: ready})
+	if typed, ok := cliproc.AsError(err); !ok || typed.Stage != cliproc.StageCancelled || typed.Termination == nil || typed.Termination.LeaderEnded {
+		t.Fatalf("error=%v; want cancelled, with a leader that had not ended", err)
+	}
+}
+
 // writerFunc adapts a function to io.Writer.
 type writerFunc func([]byte) (int, error)
 

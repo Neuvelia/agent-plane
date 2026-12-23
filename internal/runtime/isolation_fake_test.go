@@ -15,6 +15,9 @@ type fakeHandle struct{ path string }
 
 func (h *fakeHandle) Path() string { return h.path }
 
+// CheckDirectory accepts everything: the paths of a fake worktree do not exist.
+func (*fakeHandle) CheckDirectory(string) error { return nil }
+
 // fakeWorkspaces is a scripted runtime.WorkspaceManager. Fields are set before
 // the run starts; the recorded calls are read after it returns.
 type fakeWorkspaces struct {

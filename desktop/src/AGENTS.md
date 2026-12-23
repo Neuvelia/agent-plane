@@ -11,7 +11,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | --- | --- |
 | Bridge types and thin API calls | `types.ts`, `api.ts`; editor calls in `editor/api.ts` |
 | Event-derived node/run/approval detail | `reducer.ts` |
-| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` (evidence list) |
+| Attempt compare (F2.8a): pure model and view | `compare.ts`, `AttemptCompare.tsx`, `check.tsx` (evidence list), `ui/breakable.tsx` (identifiers wrap after `_`, `.`, `/`) |
 | Node detail (F2.7), shown in the run inspector's step and attempt detail: facts, check scope, observed/reported files, activity, attempt input | `nodeDetail.ts` (pure model), `nodeDetailView.tsx`, `activity.ts` (bounded activity reducer), `eventPayloads.ts` |
 | Node detail Data tab (F2.7 D): declared ports joined with bindings and recorded values; states shared with the edge inspector (`sourceValueView`) | `nodeData.ts` (pure model), `nodeDataView.tsx` |
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
@@ -20,6 +20,8 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
 | New run with preflight (F2.5e): view, state, pure preflight model; the per-run max concurrency (ADR-0064): stepper bounds, request value, the typed 422 and the value a run recorded (`concurrency.ts`, shown in `RunIdentity` in `overview.tsx`) | `NewRun.tsx`, `concurrency.ts`, `newRunCheckRow.tsx` (the preflight row), `NewRunRepositories.tsx` (F2.13: Agent workspace against the repository list, pending change, Save to graph file), `useNewRun.ts`, `newRunSession.ts` (pick/grant ordering, pending change, the F2.14 requirement 9 block), `newRunPorts.ts` (the session's ports, state and the pending-change write), `settledPick.ts` (arrow-key picks), `newRunModel.ts`, `preflight.ts`; the confirmation summary of an Agent graph and the typed Agent start refusals (F2.14 requirements 7, 8, 9a, 11, 12): `NewRunSummary.tsx`, `runSummaryModel.ts` (pure), `agentRefusal.ts` (by `error.code`), `agentVerification.ts` (badge from `agentVerification.json`, never a list in code) |
 | Cancel of a running run (ADR-0079): typed outcome of `POST /runs/{id}/cancel` by `error.code`, the control derived from the run's `cancel_requested`/`run_finished` and the view phase, one request per click, shown in the run inspector bar and the Inbox's running item | `cancelModel.ts` (pure), `useRunCancel.ts`, `RunCancel.tsx`; `cancelRun` in `api.ts` |
+| Tier, adapter and escalation reason of an attempt (F1.6b): read from `attempt_started` (schema 22), shown as text under the attempt heading, absent without tiers | `attemptTier.ts` (pure), `inspector/TierLine.tsx` |
+| Check before attempt 1 of a loop (F1.4c): read from `baseline_check` (schema 23), shown as text in the step's Summary, absent without the event | `baselineCheck.ts` (pure), `inspector/BaselineSection.tsx` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Recorded blast radius of an approval request (F3.9d T4, ADR-0078): read from `approval_requested` or `GET /approvals`, shown as text in the approval panel and the Inbox, never computed | `blastRadius.ts` (pure), `blastRadiusView.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
@@ -95,6 +97,8 @@ as implemented merely because the full spec describes it.
 ## Choose regression tests
 
 - Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/agentplane/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
+- Attempt tiers in the run inspector (F1.6b): `desktop/test/attempt-tier.test.tsx`; stories `Screens/InspectorAttemptTiers*`.
+- Check before attempt 1 (F1.4c): `desktop/test/baseline-check.test.tsx`; stories `Screens/InspectorBaseline*`.
 - Event reduction, replay and stream loss: `desktop/test/reducer.test.ts`;
   schema-10 `value_recorded` streams leave run views unchanged:
   `desktop/test/schema10.test.ts`.
@@ -107,7 +111,7 @@ as implemented merely because the full spec describes it.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.
 - Welcome screen, capability text, the shared row tone and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (Create button, template radio names and descriptions, one capability read, announcement language) in `desktop/test/setup-dom.test.tsx`.
 - Template picker, draft (only the `id` line changes), notices and EN/PL keys: `desktop/test/templates.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
-- Attempt compare model and view: `desktop/test/compare.test.tsx`.
+- Attempt compare model and view: `desktop/test/compare.test.tsx`; identifier break points: `desktop/test/breakable.test.tsx`.
 - Node detail (F2.7: facts, check scope, files and diff summary, activity and its bounds, attempt input, log cut marker, replay equality): `desktop/test/node-detail.test.tsx` (jsdom), `desktop/test/node-detail-model.test.ts`; fixture `test/fixtures/agent-progress.json` is recorded by `internal/runtime/desktop_progress_fixture_test.go`. Data tab states: `desktop/test/node-data.test.tsx` (jsdom); values stay out of `reducer.ts`.
 - Command palette (F2.5d: filtering, `>`/`#` scopes, Tab, active row, shortcuts, dialog/combobox markup, states): `desktop/test/palette.test.ts`, `desktop/test/palette-view.test.tsx`, DOM behaviour under jsdom in `desktop/test/palette-dom.test.tsx` (the file opts in with `// @vitest-environment jsdom`; jsdom has no `<dialog>` methods, so the test stubs them), stories `ui/palette.stories.tsx`.
 - API/list/preflight failures: `desktop/test/api.test.ts`,

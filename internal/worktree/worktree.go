@@ -2,13 +2,16 @@ package worktree
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"agentplane/internal/canonpath"
 	"agentplane/internal/gitstate"
 )
 
@@ -39,14 +42,15 @@ type Handle struct {
 	src       Source
 	runID     string
 	nodeRunID string
+	pointer   []byte // contents of the .git file Git wrote at creation
 }
 
 // Path returns the absolute canonical worktree directory.
 func (h *Handle) Path() string { return h.path }
 
-// NewManager creates (or validates) the worktree root. A new root is created
-// with mode 0700; an existing one must be a real directory, not a symlink, and
-// not accessible to group or others.
+// NewManager creates (or validates) the worktree root. It is private to the
+// current user: mode 0700, on Windows an equivalent access list. An existing
+// root must be just as private and a real directory, not a link.
 func NewManager(root string) (*Manager, error) {
 	if !filepath.IsAbs(root) || strings.ContainsAny(root, "\x00\n\r") {
 		return nil, fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
@@ -55,20 +59,20 @@ func NewManager(root string) (*Manager, error) {
 	if err := ensureRoot(root); err != nil {
 		return nil, err
 	}
-	real, err := filepath.EvalSymlinks(root)
+	real, err := canonpath.Resolve(root)
 	if err != nil {
 		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
 	return &Manager{root: real, live: map[*Handle]struct{}{}}, nil
 }
 
-// ensureRoot creates a missing root with mode 0700 and rejects a root that is
+// ensureRoot creates a missing root private to the user and rejects a root that is
 // not a private, real directory.
 func ensureRoot(root string) error {
 	info, err := os.Lstat(root)
 	switch {
 	case os.IsNotExist(err):
-		if err := os.MkdirAll(root, 0o700); err != nil {
+		if err := createRoot(root); err != nil {
 			return fail(CodeWorktreeRoot, "cannot create the worktree root", err)
 		}
 		if info, err = os.Lstat(root); err != nil {
@@ -77,13 +81,10 @@ func ensureRoot(root string) error {
 	case err != nil:
 		return fail(CodeWorktreeRoot, "cannot inspect the worktree root", err)
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink or file", nil)
+	if canonpath.IsLink(info.Mode()) || !info.IsDir() {
+		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink, junction or file", nil)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return fail(CodeWorktreeRoot, fmt.Sprintf("worktree root permissions %o expose it to other users; run chmod 700 on it", info.Mode().Perm()), nil)
-	}
-	return nil
+	return verifyPrivate(root, info)
 }
 
 // Root returns the canonical worktree root.
@@ -95,7 +96,10 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := m.validateCreate(src, runID, nodeRunID); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(m.root, "agentplane-"+runID+"-"+nodeRunID)
+	path := filepath.Join(m.root, directoryName(runID, nodeRunID))
+	if redirected(m.root) {
+		return nil, fail(CodeReplaced, "the worktree root directory was replaced and now leads somewhere else", nil)
+	}
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
@@ -105,7 +109,11 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if canon, err := gitstate.CanonicalWorkspace(ctx, path); err != nil || canon != path {
 		return nil, fail(CodeCreate, "the new worktree is not a usable Git worktree root", err)
 	}
-	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID}
+	pointer, err := readPointer(path)
+	if err != nil {
+		return nil, fail(CodeCreate, "cannot read the .git file of the new worktree", err)
+	}
+	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer}
 	m.mu.Lock()
 	m.live[h] = struct{}{}
 	m.mu.Unlock()
@@ -148,13 +156,19 @@ type SnapshotResult struct {
 
 // Snapshot records the worktree's current contents as a commit whose only
 // parent is the base commit and stores it at ref. Ignored files are excluded.
-// It never moves a branch and never touches the source index or working tree.
+// It never moves a branch. It refuses a worktree whose root or .git file was
+// replaced, because staging there would write the source index. It trusts the
+// worktree's Git metadata in the source's .git/worktrees: a process that made
+// the index there a link to the source index still redirects the staging.
 func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (SnapshotResult, error) {
 	if err := m.requireLive(h); err != nil {
 		return SnapshotResult{}, err
 	}
 	if err := validateRef(ref); err != nil {
 		return SnapshotResult{}, fail(CodeInvalidInput, err.Error(), nil)
+	}
+	if err := h.CheckDirectory("."); err != nil {
+		return SnapshotResult{}, err
 	}
 	opts := gitstate.RunOptions{Timeout: mutateTimeout}
 	if _, err := gitstate.Run(ctx, h.path, opts, "add", "--all"); err != nil {
@@ -166,6 +180,9 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	}
 	if hasGitlink(staged.Stdout) {
 		return SnapshotResult{}, fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
+	}
+	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
+		return SnapshotResult{}, err
 	}
 	tree, err := gitstate.Run(ctx, h.path, opts, "write-tree")
 	if err != nil {
@@ -183,6 +200,30 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 		return SnapshotResult{}, err
 	}
 	return SnapshotResult{Commit: commit, ChangedPaths: changed}, nil
+}
+
+// rejectFilesBehindLinks refuses staged files whose directory, below root, is a
+// link: they lie outside the worktree. Git never follows a symlinked directory,
+// but an agent can create a Windows junction, which Git may treat as a plain one.
+func rejectFilesBehindLinks(root string, stage []byte) error {
+	checked := map[string]bool{".": true}
+	for _, entry := range strings.Split(string(stage), "\x00") {
+		_, file, _ := strings.Cut(entry, "\t")
+		for dir := path.Dir(file); !checked[dir]; dir = path.Dir(dir) {
+			checked[dir] = true
+			info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(dir)))
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // removed since it was staged: not a link
+			}
+			if err != nil {
+				return fail(CodeSnapshot, "cannot inspect a directory of the unit's worktree", err)
+			}
+			if canonpath.IsLink(info.Mode()) {
+				return fail(CodeSnapshot, "the unit's worktree contains files behind a directory junction or symlink; remove the link before the unit can be integrated", nil)
+			}
+		}
+	}
+	return nil
 }
 
 // commitTree writes a commit object with the fixed identity and parents. It
@@ -225,11 +266,15 @@ func countChanged(ctx context.Context, dir, from, to string) (int, error) {
 
 // Remove deletes a worktree this manager created, including untracked and
 // ignored files inside it. It never accepts a path, so a graph-controlled
-// string can never select what is deleted. On failure the directory is left in
-// place and stays tracked, so the caller can report its path and retry.
+// string can never select what is deleted, and it refuses a path that now leads
+// somewhere else, such as the source checkout. On failure the directory is left
+// in place and stays tracked, so the caller can report its path and retry.
 func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.requireLive(h); err != nil {
 		return err
+	}
+	if redirected(h.path) {
+		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
 	}
 	if _, err := gitstate.Run(ctx, h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
 		return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", err)

@@ -31,6 +31,9 @@ func LoopFields() []fields.Field {
 	return []fields.Field{
 		{ID: "loop.max_attempts", Key: "max_attempts", Kind: fields.Int, Default: loopDefaultAttempts,
 			Min: fields.IntPtr(loopMinAttempts), Max: fields.IntPtr(loopMaxAttempts)},
+		{ID: "loop.baseline", Key: "baseline", Kind: fields.Group, Fields: []fields.Field{
+			{ID: "loop.baseline.require", Key: "require", Kind: fields.Enum, Required: true, Enum: []string{BaselineRequireRed}},
+		}},
 	}
 }
 

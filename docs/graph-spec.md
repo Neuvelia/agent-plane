@@ -1084,6 +1084,80 @@ edits keep them and it refuses to replace a whole loop that has them, but removi
 the loop (`clear_loop`) removes its tiers too. The Agent then names no adapter until
 `config.adapter` is set. See ADR-0066.
 
+#### Baseline (F1.4c)
+
+A loop with a `test_command` Gate may run that Gate once before attempt 1, to
+stop before any producer or model call when a correction loop cannot help:
+
+```yaml
+nodes:
+  fix:
+    type: agent
+    config: {adapter: codex, workspace: /repo, allowed_paths: [src/]}
+    inputs:
+      task: {type: string, required: true}
+    outputs:
+      raw_metadata: {type: json, required: true}
+    loop:
+      max_attempts: 3
+      baseline: {require: red}
+      gate:
+        inputs:
+          task: {type: string, required: true}   # exists before attempt 1
+          candidate: {type: json}                # optional: absent in the baseline
+        config:
+          check_id: tests
+          kind: test_command
+          command: go
+          args: [test, ./...]
+          cwd: /repo
+          env_allowlist: [PATH, HOME]
+          side_effects: none
+          input: task
+      bindings:
+        - {from: node.inputs.task, to: gate.inputs.task}
+        - {from: candidate.outputs.raw_metadata, to: gate.inputs.candidate}
+```
+
+- `require` is required and `red` is its only value. `baseline` on another Gate
+  kind, a null block and an unknown key are errors.
+- `test_command` always needs `input`, a required string or JSON Gate input, and a
+  loop always needs a candidate binding. So bind `input` from `node.inputs.PORT`
+  and bind the candidate to a second Gate input **without** `required`, as above. The
+  values only order the check; they never reach the command. A required Gate input
+  bound to a candidate output is `E_BASELINE_NEEDS_CANDIDATE`.
+- `golden_patch` is reserved for the golden proof of ADR-0067, which is not
+  implemented: `E_BASELINE_GOLDEN_UNSUPPORTED`.
+- The baseline is not an attempt and does not use `max_attempts` or a tier. The run
+  records one `baseline_check` event (event schema 23) without an attempt ID:
+
+  | Baseline | `classification` | Result |
+  | --- | --- | --- |
+  | exit other than 0, 126 or 127 | `red` | attempt 1 starts |
+  | exit 0 | `baseline_green` | node `failed`, `failure_kind: baseline_green`, exit 4 |
+  | exit 126 or 127, or the command cannot start (also a missing `cwd`) | `check_broken` | node `failed`, `failure_kind: check_broken`, exit 4 |
+
+  A timeout of the check, a signal or lost evidence is an operational error (failure
+  kind `executor`), never a classification; `node_finished` then carries
+  `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR`. A cancellation cancels the node. The
+  producer starts in none of these cases.
+- A check that runs a file the change adds must test for that file first and exit
+  with 1, for example `test -f new_test.sh || exit 1`; otherwise it exits with 127 and
+  is `check_broken`.
+- `timeout_seconds` bounds one producer attempt, so it does not bound the baseline.
+  The check has the same 10-minute bound as in the loop.
+- The baseline is a round of its own in the batch: attempt 1 of the node starts
+  after the current round of its batch. When a sibling fails in that round, the node is
+  cancelled without an attempt.
+- A `workspace_writes` check can leave files before attempt 1. They belong to the state
+  before that attempt, so its recorded diff does not show them. With
+  `isolation: worktree` the accepted unit is the whole worktree, so such files are
+  integrated with it unless Git ignores them. Let the check write to ignored paths or
+  outside the worktree to avoid that.
+
+A loop without `baseline` keeps its semantic hash, behavior and events. Like
+`tiers`, the visual editor keeps the block and cannot edit it. See ADR-0067.
+
 ### Explicit static units (F1.7)
 
 Optional top-level `units: [a, b, c, d]` enrolls an unordered set of existing
@@ -1195,9 +1269,35 @@ observes the source checkout before `run_started` and again before
 `run_finished` and emits `source_workspace_changed` (sorted, bounded paths, or
 `indeterminate: true` if the inspection could not complete); it is a diagnostic
 and never fails the run. Agent task text must not ask the agent to stage or
-commit, because the worktree index lives outside the sandbox's writable root. A
-command Gate's `cwd` and a changed-files Gate's `workspace` are both pointed at
-the node's worktree. Linux and macOS only.
+commit, because the worktree index lives outside the sandbox's writable root. Linux and macOS only.
+
+The embedded Gate's `cwd` (`command`, `test_command`) or `workspace`
+(`changed_files_scope`) is moved to the same directory of the node's worktree
+(#404, ADR-0024 amendment of 2026-12-22). Symlinks are resolved in the source
+first, so a tracked symlink to an absolute path of the source checkout leads to
+the worktree's own copy. The Gate's `command` and `args` are never rewritten: an
+absolute source path in them reaches the source checkout, not the candidate. To
+check a directory the Agent will create, commit a file in it first, or set `cwd`
+to a committed parent and enter the new directory from the command by a relative
+path (`cd newpkg && go test ./...` run by a shell).
+Preflight fails, naming the node and the key, when the
+directory is outside the repository, does not exist in the source checkout, or is
+not a directory of the base commit; an untracked or ignored directory, or one the
+Agent is expected to create, therefore cannot be a Gate directory.
+
+The mapped directories of an isolated Agent or Shell must stay real directories
+(#425, ADR-0024 amendment). Before every attempt, before the Gate and before the
+snapshot the runtime checks that neither the directory, a parent nor the worktree
+root was replaced with a symlink and that the worktree's `.git` file is unchanged.
+A replacement fails the node with `E_WORKSPACE_REPLACED`, naming the node and the
+key; it is not a red verdict and is not retried. Symlinks elsewhere in the
+worktree are allowed, and deleting the directory is an ordinary change. The check
+also runs after an attempt that failed by itself and then reports both errors; a
+timed-out attempt keeps `failure_kind: timeout`, and its retry is checked before
+it starts. The check is not confinement: a symlinked file inside the directory, an
+absolute path, a process left running, changed metadata in the source's
+`.git/worktrees/<id>` or a mount inside the worktree can still reach files outside
+the worktree.
 
 A Shell has no `workspace`, so its `cwd` decides (F3.1c, ADR-0041). An absolute
 `cwd` selects the Git worktree that contains it; a relative or absent `cwd`
