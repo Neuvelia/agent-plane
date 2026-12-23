@@ -64,6 +64,7 @@ func TestServeNeverReturnsSecretValues(t *testing.T) {
 		testenv.AssertNoSecretText(t, "API response", body, deliveryValue)
 	}
 	s.closeStdin()
+	<-s.exit // the run is closed: its process record is no longer changing
 	testenv.AssertNoSecretBytes(t, s.dir, deliveryValue)
 }
 
