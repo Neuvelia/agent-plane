@@ -30,12 +30,23 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			break
 		}
 		if m.nodes[id].State == run.NodeReady {
+			if m.logLost() {
+				break // the node stays unstarted; Run ends the run
+			}
 			m.transitionNode(id, run.NodeRunning)
 			m.emitPolicyEvaluated(id)
+		}
+		if m.logLost() {
+			m.endUnlogged(id)
+			continue
 		}
 		if m.isolation.nodes[id] && m.worktrees[id] == nil {
 			if e := m.prepareIsolated(ctx, id); e != nil {
 				m.endUnprepared(ctx, id, e)
+				continue
+			}
+			if m.logLost() { // workspace_prepared is not in the log
+				m.endUnlogged(id)
 				continue
 			}
 		}
@@ -64,6 +75,11 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			state.attempts[id] = aid
 			m.appendEvent(events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: state.startAttempt(id, l)})
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
+			if m.logLost() {
+				m.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: events.AttemptFinishedPayload{Outcome: "execution_error"}})
+				m.endUnlogged(id)
+				continue
+			}
 		}
 		request, resolved := m.workOf(id, state, redactor), m.resolved[id]
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]

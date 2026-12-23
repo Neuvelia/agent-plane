@@ -117,8 +117,8 @@ or downloads, no auto-update (the app makes no update request).
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
-agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
+agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
@@ -202,6 +202,26 @@ secret-reference values are masked. Each artifact keeps at most 64 MiB and a run
 at most 256 MiB; a cut is recorded as `truncated` with `omitted_bytes`. A failed
 write never changes the node's result: it is recorded as `failure: write_failed`
 and warned about on stderr. Artifacts are removed with their run by `runs prune`.
+
+`--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
+otherwise a usage error, exit 2) stores what a later resume of an interrupted run
+needs (F3.3, ADR-0070). `runs resume` itself does not exist yet. The run directory
+then also holds:
+
+- `values/<sha256>.json` (0600): the graph inputs and every accepted output,
+  complete and **not redacted**, so also `--redact-env` and secret-reference
+  values that a node printed. `node_finished.value_ref` names the files by hash; a
+  value never enters an event.
+- `resume.json` (0600): the launch settings, with local paths and variable names
+  and without secret values or credentials.
+
+Neither is exported, and `runs prune` removes both with their run. The option is
+independent of `--record-values`. Such a run starts no node and no further attempt
+once its event log cannot be written. `run` then exits 1 and the run ends failed
+with `E_EVENT_LOG_LOST`, unless every node had already succeeded; `serve` cancels
+the run, as it does for every run. If a value file cannot be
+written, the node's result is unchanged and a warning on stderr says that a resume
+may be refused.
 
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1. A closed stdout or stderr pipe also returns exit 1;

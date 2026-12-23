@@ -23,6 +23,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Launcher enforcement (F3.9a T6a): `launchPlans` derives each Shell node's enforced (`applied`) and recorded (audit) `shell`/`commands` rules in the policy preflight; `checkLaunchDelivery` fails an enforce run whose executor does not declare `LaunchEnforcer` or is not an `ObservedExecutor`; `invoke` hands `ExecutionObservation.Launch` to the executor; an enforced refusal (`LaunchViolation`) becomes `completedNode.blocked` in the worker and `recordPolicyBlocks` emits `policy_violation` (`blocked`) and the red `execution_policy` Check Result at the start of acceptance, then the node fails as `policy_blocked` (no retry: the producer error ends a loop before its Gate); an audit refusal is emitted at once as `recorded` and changes nothing | `policy_launch.go`, `policy_violation.go` |
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
+| Resumable runs (F3.3 T1, ADR-0070): `AcceptedValues` port, `value_ref`, and the stop after a persist error | `resumable.go`, called from `accept.go`, `batch.go` and `scheduler.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
@@ -63,6 +64,13 @@ The root `AGENTS.md` still applies. This file adds rules for
   on the consumer's node run, after its inputs resolve and before `node_ready`. Redact the whole text with the configured redactor before cutting,
   hash the redacted text, cut at a rune boundary and charge the per-run
   budget on the coordinator only.
+- `Options.AcceptedValues` is nil by default and requires `Persist`. When set, each
+  accepted output is stored before the succeeded transition and `node_finished`
+  carries `value_ref`; a value that cannot be stored has no entry and changes no
+  outcome. After a persist error (`logLost`) nothing new starts: a ready node stays
+  unstarted, a running node whose start or next attempt is not in the log fails
+  with `E_EVENT_LOG_LOST`, and running siblings finish. Any new path that starts
+  work needs that check after the event that announces it.
 - `Options.AttemptDiffs` is nil by default: no snapshot, Git call, file or
   `attempt_diff` event exists. When set, the session opens last in preflight (a
   failure is a `PreflightError` before `run_started`) and `Run` closes it on
@@ -132,6 +140,7 @@ Before changing a contract, read its feature spec and ADR:
 - Human decisions, workspace scope and observations: `human_test.go`,
   `workspace_test.go`, `changed_scope_integration_test.go`,
   `observation_test.go`, `progress_test.go`.
+- Resumable runs: `resumable_test.go` fails the log at every event in turn.
 - Recorded values: `values_test.go`, `values_loop_test.go`.
 - Worktree isolation: `isolation_test.go` (fake `WorkspaceManager` in
   `isolation_fake_test.go`) for preflight, scheduling, lifecycle, events,

@@ -41,6 +41,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store")
+	resumable := fs.Bool("resumable", false, "store what a later resume needs: complete, unredacted graph input and accepted output values and the launch settings")
 	policyModeText := policyModeFlag(fs)
 	var redactEnv inputFlags
 	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
@@ -81,6 +82,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	}
 	announceRecordDiffs(*recordDiffs, stderr)
 	announceKeepShellLogs(*keepShellLogs, stderr)
+	announceResumable(*resumable, stderr)
 	runStore := store.Store{Dir: *dir}
 	if err := runStore.Check(); err != nil {
 		return commandError("serve", "error", "internal", err, nil, false, stdout, stderr, exitInternal)
@@ -116,7 +118,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		WorkspaceCount:     countWorkspace,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode})
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -181,7 +183,10 @@ type serveRunOptions struct {
 	// keepShellLogs receives the warnings of lost Shell logs; nil means
 	// --keep-shell-logs is off (F3.5, ADR-0074).
 	keepShellLogs io.Writer
-	isolation     isolationFlags
+	// resumable receives the warnings of values that could not be stored; nil
+	// means --resumable is off (F3.3, ADR-0070).
+	resumable io.Writer
+	isolation isolationFlags
 	// agents is the adapter set serve was started with (ADR-0060): it runs the
 	// Agent nodes and supplies the Agent remedies.
 	agents serveAdapters
@@ -240,7 +245,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		if err := beginAgentStart(ctx, def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
 			return err
 		}
-		writer := runStore.NewWriter(graphBytes)
+		var writer persister = runStore.NewWriter(graphBytes)
 		runCtx, stop := context.WithCancel(ctx)
 		defer stop()
 		// The store write comes first and a client sees an event only after it is
@@ -254,6 +259,14 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			return persist(e)
 		}
 		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
+		if config.resumable != nil {
+			manifest, err := config.launchSettings(graphPath).manifest()
+			if err != nil {
+				return err
+			}
+			// sink reads writer when the first event arrives, so it gets this one.
+			writer = openResumable(runStore, resumableRun{graph: graphBytes, manifest: manifest, inputs: values}, &opts, config.resumable)
+		}
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		// Served runs evaluate a policy like `run` does, in the --policy-mode
