@@ -48,14 +48,22 @@ func parse(t *testing.T, document string) *graph.Definition {
 	return definition
 }
 
+// build decides the report with every Shell and Agent node writing in a Git
+// work tree, as if the graph ran inside a repository.
 func build(t *testing.T, document string, facts Facts, mechanisms Mechanisms) Report {
 	t.Helper()
-	report, err := Build(parse(t, document), facts, mechanisms)
+	definition := parse(t, document)
+	report, err := Build(definition, Machine{Facts: facts, Mechanisms: mechanisms, WorkTrees: ObserveWorkTrees(context.Background(), definition, everyDirectory{})})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return report
 }
+
+// everyDirectory is a WorkTreeProber that finds a Git work tree everywhere.
+type everyDirectory struct{}
+
+func (everyDirectory) WorkTreeRoot(context.Context, string) bool { return true }
 
 func find(t *testing.T, report Report, node, permission string) Permission {
 	t.Helper()
@@ -119,30 +127,44 @@ func TestEveryReportedStateIsInTheClosedVocabulary(t *testing.T) {
 	}
 }
 
+// The Shell decision table, per mode: a request nothing prevents is
+// unenforceable in enforce mode and, in audit mode, detected (writes in a Git
+// work tree), or unobserved (other writes, network). Criterion A15 and #399
+// make detection per node.
 func TestShellDecisionTable(t *testing.T) {
+	const audit, enforce = events.PolicyModeAudit, events.PolicyModeEnforce
+	git := Facts{GitEvidence: true}
 	cases := []struct {
 		name       string
+		mode       string
+		workTree   bool
 		facts      Facts
 		mechanisms Mechanisms
 		permission string
 		want       string
 	}{
-		{"shell is unenforceable without the launcher check", Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
-		{"commands are unenforceable without the launcher check", Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
-		{"shell is prevented by the launcher everywhere", Facts{}, Mechanisms{ShellLauncherChecks: true}, events.PolicyPermissionShell, events.PolicyStatePrevented},
-		{"commands are prevented by the launcher everywhere", Facts{}, Mechanisms{ShellLauncherChecks: true}, events.PolicyPermissionCommands, events.PolicyStatePrevented},
-		{"writes are detected where Git evidence works", Facts{GitEvidence: true, Landlock: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
-		{"writes are unobserved without Git evidence", Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
-		{"writes are prevented with Landlock and its helper", Facts{Landlock: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStatePrevented},
-		{"a Landlock fact without the helper prevents nothing", Facts{Landlock: true, GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
-		{"the helper without Landlock falls back to detection", Facts{GitEvidence: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
-		{"network is unenforceable without a mechanism", Facts{UserNamespaces: true}, Mechanisms{}, events.PolicyPermissionNetwork, events.PolicyStateUnenforceable},
-		{"network is prevented with namespaces and their helper", Facts{UserNamespaces: true}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStatePrevented},
-		{"network stays unenforceable where namespaces are restricted", Facts{}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnenforceable},
+		{"shell is unenforceable without the launcher check", audit, true, Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
+		{"commands are unenforceable without the launcher check", enforce, true, Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
+		{"shell is prevented by the launcher everywhere", audit, false, Facts{}, Mechanisms{ShellLauncherChecks: true}, events.PolicyPermissionShell, events.PolicyStatePrevented},
+		{"commands are prevented by the launcher everywhere", enforce, false, Facts{}, Mechanisms{ShellLauncherChecks: true}, events.PolicyPermissionCommands, events.PolicyStatePrevented},
+		{"audit: writes in a Git work tree are detected", audit, true, Facts{GitEvidence: true, Landlock: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
+		{"audit: writes outside a Git work tree are unobserved", audit, false, git, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
+		{"audit: writes are unobserved without Git evidence", audit, true, Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
+		{"enforce: detected writes are unenforceable", enforce, true, git, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
+		{"enforce: unobserved writes are unenforceable", enforce, false, Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
+		{"writes are prevented with Landlock and its helper", enforce, false, Facts{Landlock: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStatePrevented},
+		{"a Landlock fact without the helper prevents nothing", audit, true, Facts{Landlock: true, GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
+		{"the helper without Landlock falls back to detection", audit, true, git, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
+		{"audit: network is unobserved without a mechanism", audit, true, Facts{UserNamespaces: true}, Mechanisms{}, events.PolicyPermissionNetwork, events.PolicyStateUnobserved},
+		{"enforce: network is unenforceable without a mechanism", enforce, true, Facts{UserNamespaces: true}, Mechanisms{}, events.PolicyPermissionNetwork, events.PolicyStateUnenforceable},
+		{"network is prevented with namespaces and their helper", enforce, false, Facts{UserNamespaces: true}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStatePrevented},
+		{"enforce: network stays unenforceable where namespaces are restricted", enforce, false, Facts{}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnenforceable},
+		{"audit: network is unobserved where namespaces are restricted", audit, false, Facts{}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnobserved},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := (subject{nodeType: "shell", facts: tc.facts, mechanism: tc.mechanisms}).state(tc.permission); got != tc.want {
+			subj := subject{nodeType: "shell", mode: tc.mode, workTree: tc.workTree, facts: tc.facts, mechanism: tc.mechanisms}
+			if got := subj.state(tc.permission); got != tc.want {
 				t.Errorf("state = %s, want %s", got, tc.want)
 			}
 		})
@@ -153,24 +175,106 @@ func TestAgentDecisionTable(t *testing.T) {
 	cases := []struct {
 		name       string
 		worktree   bool
+		workTree   bool
 		facts      Facts
 		mechanisms Mechanisms
 		permission string
 		want       string
 	}{
-		{"isolated writes are contained with the integration refusal", true, Facts{}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionPathsWrite, events.PolicyStateContained},
-		{"isolated writes are unenforceable before the integration refusal", true, Facts{GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
-		{"shared-workspace writes are detected", false, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
-		{"shared-workspace writes without Git are unobserved", false, Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
-		{"shell is unenforceable", true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
-		{"commands are unenforceable", true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
+		{"isolated writes are contained with the integration refusal", true, true, Facts{}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionPathsWrite, events.PolicyStateContained},
+		{"isolated writes are unenforceable before the integration refusal", true, true, Facts{GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
+		{"shared-workspace writes are detected", false, true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
+		{"shared-workspace writes outside a Git work tree are unobserved", false, false, Facts{GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
+		{"shared-workspace writes without Git are unobserved", false, true, Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnobserved},
+		{"shell is unenforceable", true, true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionShell, events.PolicyStateUnenforceable},
+		{"commands are unenforceable", true, true, Facts{GitEvidence: true}, Mechanisms{AgentWorktreeIntegrationChecks: true}, events.PolicyPermissionCommands, events.PolicyStateUnenforceable},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := (subject{nodeType: "agent", worktree: tc.worktree, facts: tc.facts, mechanism: tc.mechanisms}).state(tc.permission); got != tc.want {
+			subj := subject{nodeType: "agent", worktree: tc.worktree, workTree: tc.workTree, facts: tc.facts, mechanism: tc.mechanisms}
+			if got := subj.state(tc.permission); got != tc.want {
 				t.Errorf("state = %s, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+// directories is a WorkTreeProber that finds a Git work tree only in the named
+// directories, and records what it was asked.
+type directories struct {
+	roots map[string]bool
+	asked *[]string
+}
+
+func (d directories) WorkTreeRoot(_ context.Context, dir string) bool {
+	*d.asked = append(*d.asked, dir)
+	return d.roots[dir]
+}
+
+const workTreeGraph = `schema_version: 0
+id: worktrees
+inputs: {}
+policy: {mode: audit}
+nodes:
+  inside:
+    type: shell
+    config: {command: ls, cwd: /repo, policy: {paths: {write: ["out/**"]}}}
+  outside:
+    type: shell
+    config: {command: ls, cwd: /tmp/plain, policy: {paths: {write: ["out/**"]}}}
+  isolated:
+    type: shell
+    config: {command: ls, cwd: /tmp/plain, isolation: worktree, policy: {paths: {write: ["out/**"]}}}
+    loop:
+      max_attempts: 1
+      gate:
+        inputs: {candidate: {type: string, required: true}}
+        config: {check_id: c, kind: test_command, input: candidate, command: /bin/true, side_effects: none}
+      bindings:
+        - {from: candidate.outputs.stdout, to: gate.inputs.candidate}
+    outputs: {stdout: {type: string, required: true}}
+  coder:
+    type: agent
+    config: {adapter: codex, workspace: /tmp/plain, task: t, policy: {paths: {write: ["src/**"]}}}
+  review:
+    type: human
+    config: {prompt: ok}
+edges: []
+outputs: {}
+`
+
+// Criterion A15 and #399: detected is decided per node from the directory it
+// writes in (Shell cwd, Agent workspace), so one graph holds a node inside and
+// a node outside a Git work tree. An isolated node writes in its own linked
+// worktree and is not asked about; Gate and Human nodes are never asked.
+func TestShellPathsWriteDetectionIsDecidedPerNode(t *testing.T) {
+	definition := parse(t, workTreeGraph)
+	var asked []string
+	machine := Machine{Facts: Facts{GitEvidence: true}, WorkTrees: ObserveWorkTrees(context.Background(), definition, directories{roots: map[string]bool{"/repo": true}, asked: &asked})}
+	report, err := Build(definition, machine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"inside": events.PolicyStateDetected, "outside": events.PolicyStateUnobserved, "isolated": events.PolicyStateDetected, "coder": events.PolicyStateUnobserved}
+	for node, state := range want {
+		if p := find(t, report, node, events.PolicyPermissionPathsWrite); p.State != state || p.Applied {
+			t.Errorf("%s paths_write = %+v, want %s and not applied", node, p, state)
+		}
+	}
+	if len(asked) != 3 {
+		t.Errorf("asked %v, want the cwd of inside and outside and the workspace of coder", asked)
+	}
+	enforce, err := BuildForRunner(definition, graph.PolicyModeEnforce, machine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range []string{"inside", "outside", "isolated"} {
+		if p := find(t, enforce, node, events.PolicyPermissionPathsWrite); p.State != events.PolicyStateUnenforceable || p.Applied {
+			t.Errorf("enforce %s paths_write = %+v, want unenforceable", node, p)
+		}
+	}
+	if faults := Admit(enforce).Faults; len(faults) != 4 {
+		t.Errorf("enforce faults = %+v, want policy_unenforceable for the three Shell nodes and the Agent", faults)
 	}
 }
 
@@ -198,8 +302,8 @@ func TestFailingProbeIsUnenforceable(t *testing.T) {
 	if p := find(t, report, "build", "network"); p.State != events.PolicyStateUnenforceable {
 		t.Errorf("network = %+v", p)
 	}
-	if p := find(t, report, "build", "paths_write"); p.State != events.PolicyStateUnobserved || p.Applied {
-		t.Errorf("paths_write = %+v", p)
+	if p := find(t, report, "build", "paths_write"); p.State != events.PolicyStateUnenforceable || p.Applied {
+		t.Errorf("paths_write = %+v, want unenforceable in enforce mode", p)
 	}
 	if ProbeFacts(context.Background(), nil) != (Facts{}) {
 		t.Error("a nil prober must yield no facts")

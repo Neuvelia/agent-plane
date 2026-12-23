@@ -17,6 +17,8 @@ export interface LoopDef {
   max_attempts?: number
   /** F1.6b: ordered tiers; they replace the node's `config.adapter`. Absent without a ladder. */
   tiers?: LoopTierDef[]
+  /** F1.4c: the check runs once before attempt 1. Kept by every edit, never edited, by the desktop. */
+  baseline?: { require: string; golden_patch?: string }
   gate: { inputs?: Record<string, PortDef>; config?: Record<string, unknown> }
   bindings: EdgeDef[]
 }

@@ -11,6 +11,7 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/domain/scope"
 )
 
 // PolicyOptions configures the policy stage of the run preflight (F3.9a T4,
@@ -26,6 +27,10 @@ type PolicyOptions struct {
 	Prober permissions.Prober
 	// Mechanisms names the enforcement this build implements.
 	Mechanisms permissions.Mechanisms
+	// WorkTrees tells which nodes write in a Git work tree, where a Shell
+	// node's paths.write is detected in audit mode (criterion A15). Nil
+	// observes nothing but isolated nodes: such writes are unobserved.
+	WorkTrees permissions.WorkTreeProber
 	// Paths resolves policy scope roots on the runner's filesystem. Nil
 	// records no root, and a node that declares paths.write then fails
 	// preflight because its root cannot be checked.
@@ -56,6 +61,11 @@ const (
 type policyPreparation struct {
 	report    *permissions.Report
 	evaluated map[string]events.PolicyEvaluatedPayload
+	// launch holds the launcher rules of each Shell node that has any (T6a).
+	launch map[string]LaunchRestrictions
+	// writes holds the paths.write rules of each Shell node whose writes the
+	// run detects over its scan window (T6b, criterion A15).
+	writes map[string]scope.Rules
 }
 
 // preflightPolicy evaluates the policy, probes the platform, decides each
@@ -70,8 +80,11 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	if !declared && plan.Empty() {
 		return policyPreparation{}, nil
 	}
-	facts := permissions.ProbeFacts(ctx, options.Prober)
-	report, err := permissions.BuildForRunner(definition, options.Mode, facts, options.Mechanisms)
+	machine := permissions.Machine{
+		Facts: permissions.ProbeFacts(ctx, options.Prober), Mechanisms: options.Mechanisms,
+		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees),
+	}
+	report, err := permissions.BuildForRunner(definition, options.Mode, machine)
 	if err != nil {
 		return policyPreparation{}, err
 	}
@@ -84,7 +97,15 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	if len(faults) > 0 {
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
-	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared)}, nil
+	launch, err := launchPlans(definition, report)
+	if err != nil {
+		return policyPreparation{}, err
+	}
+	writes, err := writePlans(definition, report)
+	if err != nil {
+		return policyPreparation{}, err
+	}
+	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared), launch: launch, writes: writes}, nil
 }
 
 // nodeScopeRoot is where a node's paths.write patterns are anchored, as

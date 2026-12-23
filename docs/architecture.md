@@ -247,6 +247,10 @@ A run's durable state is exactly its append-only event log
   modified.
 - `<run>/summary.json` is a rebuildable snapshot written at the terminal event so
   `List` does not parse every log. The log always wins.
+- `<run>/processes.jsonl` is the owned-process record (ADR-0083): which processes of
+  the run may still be alive if the runner dies. It is never run state, is not
+  exported, and is removed at the end of a run that left nothing behind. The store
+  can write and read it; no run creates one until F3.4 task O3 wires the executors.
 - Retention is explicit: `agentplane runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
@@ -348,9 +352,16 @@ count) and `policy_violation` (permission, closed reason, `blocked` or
 `execution_policy` and `secret_in_workspace`. Evidence of a `secret_in_workspace`
 result may carry an optional `secret_name` (the secret's name, never its value;
 rejected on every other kind). No payload can hold a secret
-value. The runtime does not emit `policy_evaluated` or `policy_violation` yet (F3.9); it does emit the
-`secret_in_workspace` Check Result, one per granted node run, as an audit fact that changes no outcome
-(F3.8 requirement 13, ADR-0029).
+value. The runtime emits `policy_evaluated` once per node run of a graph with a policy or secrets
+(F3.9a T4), and `policy_violation` for a Shell launch that the node's `shell`/`commands` policy refuses
+(F3.9a T6a): `blocked` in enforce mode, followed by a red `execution_policy` Check Result and failure kind
+`policy_blocked`, `recorded` in audit mode with the outcome unchanged. It also emits the
+`secret_in_workspace` Check Result, one per granted node run (F3.8 requirement 13, ADR-0029). Over the same
+scan window F3.9a T6b adds two policy facts: a red scan result is a `policy_violation` of permission `secrets`
+(the fifth value, valid on `policy_violation` only; ADR-0029 amendment), `recorded` in audit mode and `blocked`
+in enforce mode, where it fails every grant holder whose window saw the value (isolated nodes are attributed
+exactly); and in audit mode a Shell node whose cwd is a Git work tree root records its writes outside
+`paths.write` as an `out_of_scope_write` violation.
 
 ## Run provenance, test commands and abandoned executors (schema 15)
 
@@ -401,6 +412,10 @@ instead of failing on an unknown field.
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
   attempt of each later tier. Readers reject them below 22; a loop without tiers
   has none.
+- **`baseline_check` (F1.4c, schema 23, ADR-0067).** The classification (`red`,
+  `baseline_green`, `check_broken`), exit code, reason and bounded, redacted Check
+  Result of the one check run before attempt 1 of a loop with `loop.baseline`. It
+  names the node run and no attempt. Readers reject it below 23.
 
 ## Selected values (schema 16)
 

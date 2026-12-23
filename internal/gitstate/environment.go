@@ -6,6 +6,9 @@ import (
 	"runtime"
 )
 
+// windowsOS is the runtime.GOOS of Windows.
+const windowsOS = "windows"
+
 // Environment is the controlled environment for a Git child process. Nothing
 // is inherited. On Windows Git also needs SystemRoot, TEMP/TMP and its own
 // directory on PATH. The "no config here" values do not rely on Git for
@@ -27,7 +30,7 @@ func Environment(gitPath string) []string {
 	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
 		env = append(env, "HOME="+home)
 	}
-	if runtime.GOOS == goosWindows {
+	if runtime.GOOS == windowsOS {
 		path = "PATH=" + filepath.Dir(gitPath)
 		env = append(env, "SystemRoot="+os.Getenv("SystemRoot"), "TEMP="+os.Getenv("TEMP"), "TMP="+os.Getenv("TMP"))
 	}
@@ -41,7 +44,7 @@ func Environment(gitPath string) []string {
 // working directory (NUL/git/ignore, NUL/pre-commit), which a workspace could
 // populate. gitPath is absolute (gitlocate guarantees it).
 func noGitDir(gitPath string) string {
-	if runtime.GOOS == goosWindows {
+	if runtime.GOOS == windowsOS {
 		return gitPath
 	}
 	return os.DevNull

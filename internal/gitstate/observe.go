@@ -11,14 +11,12 @@ import (
 	"unicode/utf8"
 )
 
-const goosWindows = "windows"
-
 // ObservationArgs are the leading Git arguments for calls that observe a
 // workspace. Without core.longpaths Git for Windows leaves an untracked file
 // past MAX_PATH out of its listing and still exits 0, and Run discards the
 // warning. Nothing is written to any Git config; other systems get none.
 func ObservationArgs() []string {
-	if runtime.GOOS != goosWindows {
+	if runtime.GOOS != windowsOS {
 		return nil
 	}
 	return []string{"-c", "core.longpaths=true"}
@@ -29,7 +27,7 @@ func ObservationArgs() []string {
 // dropped, a backslash is a separator, and a device name opens the device on
 // some Windows versions (refused on all, for one verdict).
 func rewrittenByWin32(name string) bool {
-	if runtime.GOOS != goosWindows {
+	if runtime.GOOS != windowsOS {
 		return false
 	}
 	return strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") || strings.ContainsRune(name, '\\') || !filepath.IsLocal(name)
@@ -46,7 +44,7 @@ const rewrittenNameMessage = "the workspace holds a file or folder whose name Wi
 // reads the real names, ignored folders included, and enters neither .git nor
 // a symlink or junction. It does nothing on other systems.
 func CheckNames(ctx context.Context, root string) error {
-	if runtime.GOOS != goosWindows {
+	if runtime.GOOS != windowsOS {
 		return nil
 	}
 	return checkDirNames(ctx, root)

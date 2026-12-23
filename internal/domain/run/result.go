@@ -21,6 +21,16 @@ const (
 	FailureScheduler         FailureKind = "scheduler"
 	FailureTimeout           FailureKind = "timeout"
 	FailureShutdown          FailureKind = "shutdown"
+	// FailurePolicyBlocked: the node's execution policy blocked it in enforce
+	// mode (F3.9 requirement 16, Open question 4): a policy_violation with
+	// outcome blocked and a red execution_policy Check Result precede it. The
+	// run fails like any other failed run.
+	FailurePolicyBlocked FailureKind = "policy_blocked"
+	// FailureBaselineGreen and FailureCheckBroken end a loop before attempt 1:
+	// its check already passed, or could not run (F1.4c, ADR-0067). A
+	// baseline_check with the same classification precedes them.
+	FailureBaselineGreen FailureKind = FailureKind(events.BaselineGreen)
+	FailureCheckBroken   FailureKind = FailureKind(events.BaselineCheckBroken)
 )
 
 // Failure preserves the error cause or structured diagnostics within the

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"agentplane/internal/canonpath"
 )
 
 // CountReason says why a working-tree count is unknown. It is a closed set of
@@ -63,7 +65,7 @@ func CountWorkingTree(ctx context.Context, workspace string) (WorkingTreeCount, 
 	if !filepath.IsAbs(workspace) {
 		return WorkingTreeCount{}, &CountError{Reason: CountInvalid}
 	}
-	root, err := filepath.EvalSymlinks(workspace)
+	root, err := canonpath.Resolve(workspace)
 	if err != nil {
 		return WorkingTreeCount{}, &CountError{Reason: CountMissing, cause: err}
 	}
@@ -110,7 +112,7 @@ func requireWorktreeRoot(ctx context.Context, root string) error {
 		}
 		return err
 	}
-	top, evalErr := filepath.EvalSymlinks(strings.TrimSuffix(string(out), "\n"))
+	top, evalErr := canonpath.Resolve(strings.TrimSuffix(string(out), "\n"))
 	if evalErr != nil || top != root {
 		return &CountError{Reason: CountNotRepository, cause: evalErr}
 	}

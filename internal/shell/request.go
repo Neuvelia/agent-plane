@@ -30,6 +30,10 @@ type Request struct {
 	// requirement 12). The zero value restricts nothing; the command is still
 	// resolved once and started by its absolute path.
 	Launch LaunchPolicy
+	// Audit holds launcher restrictions this node run only records (audit
+	// mode): the process starts, and Audit.Record learns what Launch would
+	// have refused.
+	Audit LaunchAudit
 }
 
 // Run is ExecuteNodeAttempt with an explicit request: it adapts process output

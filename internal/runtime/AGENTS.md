@@ -11,6 +11,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Readiness, batch barriers, terminal states | `scheduler.go`, `state.go`, `result.go` |
 | Worker dispatch and ordered result acceptance | `batch.go`, `accept.go` |
 | Bounded attempts, Gate observations, accepted units | `loop.go`, `gate.go`, `unit.go` |
+| Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, codes for a check without one; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
 | Human approval and cancellation | `human.go` |
 | Workspace identity and changed-file baselines | `workspace.go`, `loop.go` |
 | Bounded progress, logs and redaction | `progress.go`, `log_redactor.go` |
@@ -19,11 +20,14 @@ The root `AGENTS.md` still applies. This file adds rules for
 | `SecretResolver` port (one method) for resolving a `secrets.Ref` to a `secrets.Value`, and the optional `SecretReceiver` executor capability | `secret_resolver.go`, `secret_receiver.go` |
 | Delivery (C4.4): `ExecutionObservation.SecretEnv` is read from `runMachine.grants` by `secretEnvFor` in `invoke`, only for the assigned node and only when the invoked node type equals the assigned one, so a loop's embedded Gate (same node ID, type `gate`) never receives values | `secret_grants.go` |
 | Workspace scan (C4.7b, F3.8 requirement 13): `WorkspaceScanner`/`ScanWindow` ports, one window per node run opened before the first attempt and scanned after the last, in the worker (`runMachine.scanned` wraps `cycle` in `batch.go`); the Check Result is built in the worker, emitted by `recordSecretScans` at the start of `acceptBatchResults` (so before `workspace_integrated`), carries no `attempt_id` and never changes node or run outcome until F3.9 hooks enforcement there. Paths are redacted before recording; `attemptWillRetry` mirrors the red-check retry rule of `accept.go`; both take "was this the last attempt" from `endsLoop` in `tiers.go`, the worker on a snapshot (`batchState.forecast`) | `secret_scan.go`, `secret_scan_check.go` |
+| Launcher enforcement (F3.9a T6a): `launchPlans` derives each Shell node's enforced (`applied`) and recorded (audit) `shell`/`commands` rules in the policy preflight; `checkLaunchDelivery` fails an enforce run whose executor does not declare `LaunchEnforcer` or is not an `ObservedExecutor`; `invoke` hands `ExecutionObservation.Launch` to the executor; an enforced refusal (`LaunchViolation`) becomes `completedNode.blocked` in the worker and `recordPolicyBlocks` emits `policy_violation` (`blocked`) and the red `execution_policy` Check Result at the start of acceptance, then the node fails as `policy_blocked` (no retry: the producer error ends a loop before its Gate); an audit refusal is emitted at once as `recorded` and changes nothing | `policy_launch.go`, `policy_violation.go` |
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
-| Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager, source repository from `cwd`, cwd and Gate directory mapping | `isolation_shell.go` |
+| Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
+| Check that the mapped directories of an isolated node were not replaced (#425), before each attempt, the Gate, the snapshot and the secret scan, through `Workspace.CheckDirectory` | `isolation_replaced.go`, called from `loop.go`, `isolation.go`, `secret_scan.go` |
+| Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager (also needed by an Agent whose Gate names a directory), source repository from `cwd` | `isolation_shell.go` |
 | Source checkout guard for isolated runs (`source_workspace_changed`) | `source_guard.go` |
 
 ## Preserve these contracts
@@ -41,6 +45,11 @@ The root `AGENTS.md` still applies. This file adds rules for
   need intervention. Enrolled units accept once and return detached values.
   Git-observed scope checks detect changes after execution; neither acceptance
   nor scope checking freezes or isolates files in a shared workspace.
+- A loop with `baseline` runs its Gate once before attempt 1, without an attempt,
+  a unit attempt or a tier. Only a red classification offers the node attempt 1. The
+  coordinator emits `baseline_check` before the node's terminal event; an operational
+  error has none but a code on `node_finished` (`E_BASELINE_CHECK_*`), a cancellation
+  neither. Files the check leaves stay: they precede the snapshots of attempt 1.
 - For a valid enrolled attempt, preserve the relative order `gate_check` ->
   `return_envelope` -> `attempt_finished`. Operational errors must not invent
   an envelope. Lifecycle facts accompany state transitions; bounded worker
@@ -72,11 +81,17 @@ The root `AGENTS.md` still applies. This file adds rules for
   batch's acceptance (`releaseIsolated` in `Run`), with a final sweep in
   `finish` before `run_finished` for the rest (plan: terminal states plus a
   sweep). Workers receive a deep-copied node whose Agent and Gate
-  workspace is the worktree (for a Shell, the producer and Gate directories
-  preflight mapped into it; a Shell directory must be part of the base commit); the graph and semantic version are never changed.
+  workspace is the worktree (a Shell `cwd` and the Gate directories of either
+  type are those preflight mapped into it: symlinks resolved first, part of the
+  base commit, never compared as path text); the graph and semantic version are never changed.
   A conflict fails the node as `needs_intervention` (outputs stay recorded,
   nothing is rerun); snapshot, integrate and create failures are `executor`
-  failures with fixed diagnostic codes and no raw Git text. Release uses a
+  failures with fixed diagnostic codes and no raw Git text. A replaced directory
+  is the `executor` failure `E_WORKSPACE_REPLACED`: never a verdict, never retried.
+  It also wraps an ordinary producer failure, but never replaces a cancellation,
+  timeout or abandonment.
+  Any new step that runs a process or Git in a worktree needs that check first.
+  Release uses a
   context detached from cancellation but bounded by `Options.CleanupTimeout`
   (default 30s; a timeout reports `cleanup_failed` / `remove_timeout`) and never
   changes run status. Isolated
@@ -113,6 +128,7 @@ Before changing a contract, read its feature spec and ADR:
   `events_test.go`.
 - Loops, Gates and units: `loop_test.go`, `gate_test.go`,
   `unit_integration_test.go`, `unit_registry_test.go`.
+- Check baseline: `check_baseline_test.go`, `check_baseline_isolation_test.go`.
 - Human decisions, workspace scope and observations: `human_test.go`,
   `workspace_test.go`, `changed_scope_integration_test.go`,
   `observation_test.go`, `progress_test.go`.
@@ -122,7 +138,9 @@ Before changing a contract, read its feature spec and ADR:
   retention and result; `isolation_git_test.go` composes `internal/worktree`
   over temporary repositories for source-untouched, scoped retry, determinism,
   conflict and scope-gate behavior; `isolation_shell_test.go` runs real Shell
-  units over the same composition.
+  units over the same composition; `isolation_gate_dir_test.go` covers the Gate
+  directories of isolated Agents; `isolation_replaced_test.go` directories replaced
+  during a run.
 
 Run `go test ./internal/runtime/...` before the repository gate. For changes
 to concurrency, cancellation or observer callbacks, also run

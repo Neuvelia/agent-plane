@@ -42,6 +42,11 @@ const (
 	PolicyPermissionNetwork    = "network"
 	PolicyPermissionShell      = "shell"
 	PolicyPermissionCommands   = "commands"
+	// PolicyPermissionSecrets names a node's secret grants in a
+	// policy_violation only (reason secret_in_workspace); policy_evaluated
+	// carries them in its secrets section, never as a permission (ADR-0029
+	// amendment, F3.9a T6b).
+	PolicyPermissionSecrets = "secrets"
 
 	PolicyStatePrevented     = "prevented"
 	PolicyStateContained     = "contained"
@@ -63,6 +68,7 @@ var (
 	policySecretName     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 	policySecretProvider = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	policySecretEnv      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	windowsDrivePath     = regexp.MustCompile(`^[A-Za-z]:\\[^/]*$`)
 )
 
 // PolicyPermission is one permission as requested and as decided for this machine.
@@ -160,13 +166,20 @@ func (p PolicyEvaluatedPayload) Validate() error {
 	default:
 		return fmt.Errorf("unknown scope root kind %q", p.ScopeRootKind)
 	}
-	if p.ScopeRoot != "" && !validLocalDirectory(p.ScopeRoot) {
+	if p.ScopeRoot != "" && !validScopeRoot(p.ScopeRoot) {
 		return errors.New("scope_root must be empty or a bounded absolute directory")
 	}
 	if err := p.validatePermissions(); err != nil {
 		return err
 	}
 	return p.validateSecrets()
+}
+
+// validScopeRoot accepts a bounded POSIX absolute path or Windows drive path. The
+// check is lexical, so a log written on Windows is readable on every OS. The
+// workspace_* paths deliberately stay POSIX-only (ADR-0085).
+func validScopeRoot(p string) bool {
+	return validLocalDirectory(p) || windowsDrivePath.MatchString(p) && boundedPathText(p)
 }
 
 func (p PolicyEvaluatedPayload) validatePermissions() error {
@@ -221,9 +234,14 @@ func (p PolicyEvaluatedPayload) validateSecrets() error {
 }
 
 // Validate checks vocabularies and that evidence is bounded, sorted and unique.
+// The fifth permission, secrets, is valid only here and only with reason
+// secret_in_workspace (ADR-0029 amendment).
 func (p PolicyViolationPayload) Validate() error {
-	if !validPolicyPermissionName(p.Permission) {
+	if !validPolicyPermissionName(p.Permission) && p.Permission != PolicyPermissionSecrets {
 		return fmt.Errorf("unknown policy permission %q", p.Permission)
+	}
+	if p.Permission == PolicyPermissionSecrets && p.Reason != PolicyReasonSecretInWorkspace {
+		return fmt.Errorf("permission %s requires reason %s", p.Permission, PolicyReasonSecretInWorkspace)
 	}
 	if !validPolicyReason(p.Reason) {
 		return fmt.Errorf("unknown policy violation reason %q", p.Reason)

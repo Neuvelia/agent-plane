@@ -35,7 +35,10 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 	if validation.HasErrors() {
 		return invalidGraphResult("graph permissions", def.ID, validation.Diagnostics, *jsonMode, stdout, stderr)
 	}
-	report, err := permissions.Build(def, permissions.ProbeFacts(ctx, hostprobe.Host{}), builtMechanisms())
+	report, err := permissions.Build(def, permissions.Machine{
+		Facts: permissions.ProbeFacts(ctx, hostprobe.Host{}), Mechanisms: builtMechanisms(),
+		WorkTrees: permissions.ObserveWorkTrees(ctx, def, gitWorkTrees{}),
+	})
 	if err != nil {
 		return commandError("graph permissions", "error", "graph", err, nil, *jsonMode, stdout, stderr, exitGraph)
 	}
@@ -52,12 +55,13 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 }
 
 // builtMechanisms is the one place that says which enforcement this build
-// enforces. None is enabled yet, so none is reported as available: T6 sets
-// ShellLauncherChecks together with policy_blocked, enabling the launcher check
-// T5 built (owner decisions D2=A of #376 and #407), T7 AgentWorktreeIntegrationChecks with the integration refusal (owner
-// decision 2026-12-22 on PR #401), F3.9b the kernel mechanisms.
+// enforces. ShellLauncherChecks is set because nodeExecutor hands the run's
+// launcher rules to the Shell launcher and a refused launch ends the node as
+// policy_blocked (F3.9a T6a; owner decisions D2=A of #376 and #407). T7 sets
+// AgentWorktreeIntegrationChecks with the integration refusal (owner decision
+// 2026-12-22 on PR #401), F3.9b the kernel mechanisms.
 func builtMechanisms() permissions.Mechanisms {
-	return permissions.Mechanisms{}
+	return permissions.Mechanisms{ShellLauncherChecks: true}
 }
 
 // policyModeFlag registers --policy-mode (F3.9 requirement 4): the runner's
@@ -82,7 +86,7 @@ func parsePolicyMode(text string) (graph.PolicyMode, error) {
 // resolution, the mechanisms this build implements, and where the permissions
 // report goes before run_started (nil: nowhere).
 func runPolicy(mode graph.PolicyMode, report func(permissions.Report) error) runtime.PolicyOptions {
-	return runtime.PolicyOptions{Mode: mode, Prober: hostprobe.Host{}, Mechanisms: builtMechanisms(), Paths: hostprobe.Roots{}, Report: report}
+	return runtime.PolicyOptions{Mode: mode, Prober: hostprobe.Host{}, Mechanisms: builtMechanisms(), WorkTrees: gitWorkTrees{}, Paths: hostprobe.Roots{}, Report: report}
 }
 
 // reportTo prints the permissions report as text, the consent surface `run`

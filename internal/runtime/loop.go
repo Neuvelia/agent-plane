@@ -137,11 +137,15 @@ func attemptInput(n graph.NodeDefinition, in map[string]graph.Value, f *run.Corr
 }
 
 //nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
-func (m *runMachine) cycle(ctx context.Context, e Executor, id string, n graph.NodeDefinition, in map[string]graph.Value, aid events.AttemptID, number int, f *run.CorrectionFeedback, baseline *gitstate.Baseline, carried DiffSnapshot, r *logRedactor) completedNode {
+func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in map[string]graph.Value, aid events.AttemptID, number int, f *run.CorrectionFeedback, baseline *gitstate.Baseline, carried DiffSnapshot) completedNode {
+	id, n, r := request.id, request.node, request.redactor
 	if n.Type == "human" {
 		return m.humanNode(ctx, id, n, in, r)
 	}
 	if err := ctx.Err(); err != nil {
+		return completedNode{id: id, attemptID: aid, err: err}
+	}
+	if err := request.isolated.check(ctx); err != nil {
 		return completedNode{id: id, attemptID: aid, err: err}
 	}
 	var baselineError error
@@ -158,7 +162,7 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, id string, n graph.N
 		}
 	}
 	work := m.produceWithDiff(ctx, n, carried, func() completedNode {
-		return m.invoke(ctx, e, id, n, in, aid, number, f, baseline, baselineError, r)
+		return request.isolated.checked(ctx, m.invoke(ctx, e, id, n, in, aid, number, f, baseline, baselineError, r))
 	})
 	work.baseline = baseline
 	if n.Loop == nil {
@@ -200,24 +204,36 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, id string, n graph.N
 		}
 	}
 	gate := m.invoke(ctx, e, id, n.Loop.GateNode(), bound, aid, 0, nil, baseline, baselineError, r)
-	valid := !gate.checkInvalid && gate.check != nil && gate.evidence == nil
-	if valid && gate.check.Verdict == "red" {
-		var v interface{ GateVerdict() string }
-		valid = errors.As(gate.err, &v) && v.GateVerdict() == "red" && len(gate.outputs) == 0 && !errors.Is(gate.err, context.Canceled) && !errors.Is(gate.err, context.DeadlineExceeded)
-	}
-	if valid && gate.check.Verdict == "green" {
-		valid = gate.err == nil && len(gate.outputs) == 0
-	}
-	if !valid {
-		work.err = gate.err
-		if work.err == nil || gate.check != nil || gate.checkInvalid {
-			work.err = errors.New("invalid or inconsistent embedded Gate observation")
-		}
+	if err := gateObservationError(gate); err != nil {
+		work.err = err
 		return work
 	}
 	work.check = gate.check
 	work.err = gate.err
 	return work
+}
+
+// gateObservationError is nil when the embedded Gate returned one check that
+// agrees with its error; otherwise it is the reason the call is no verdict.
+func gateObservationError(gate completedNode) error {
+	if gate.err != nil && gate.check == nil && !gate.checkInvalid {
+		return gate.err
+	}
+	valid := !gate.checkInvalid && gate.check != nil && gate.evidence == nil && len(gate.outputs) == 0
+	if !valid || !errorAgreesWith(gate.check.Verdict, gate.err) {
+		return errors.New("invalid or inconsistent embedded Gate observation")
+	}
+	return nil
+}
+
+// errorAgreesWith reports whether an embedded Gate that observed verdict may
+// have returned err: nothing for green, its typed red error for red.
+func errorAgreesWith(verdict events.CheckVerdict, err error) bool {
+	if verdict != events.CheckRed {
+		return err == nil
+	}
+	var typed interface{ GateVerdict() string }
+	return errors.As(err, &typed) && typed.GateVerdict() == string(events.CheckRed) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
 }
 
 // interventionError ends an exhausted loop. repeated says that the last tier

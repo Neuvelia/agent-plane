@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -58,6 +59,23 @@ func TestRunUsesControlledEnvironmentAndDisabledHooks(t *testing.T) {
 	requireNoGitDir(t, "core.hooksPath", strings.TrimSpace(string(res.Stdout)))
 	if _, err = Run(context.Background(), dir, RunOptions{}, "rev-parse", "--show-toplevel"); err != nil {
 		t.Fatalf("caller GIT_DIR leaked into the runner: %v", err)
+	}
+}
+
+// ADR-0082 section 3: on Windows Git handles paths over MAX_PATH whatever the
+// repository says; elsewhere the repository's value is left alone.
+func TestRunEnablesLongPathsOnWindowsOnly(t *testing.T) {
+	dir := runTestRepo(t)
+	if _, err := Run(context.Background(), dir, RunOptions{}, "config", "core.longpaths", "false"); err != nil {
+		t.Fatal(err)
+	}
+	want := "false"
+	if runtime.GOOS == "windows" {
+		want = "true"
+	}
+	res, err := Run(context.Background(), dir, RunOptions{}, "config", "--get", "core.longpaths")
+	if got := strings.TrimSpace(string(res.Stdout)); err != nil || got != want {
+		t.Fatalf("core.longpaths = %q, %v; want %q", got, err, want)
 	}
 }
 

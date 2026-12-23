@@ -23,7 +23,7 @@ import { useSetupCreate } from './setupCreate'
 import { Welcome } from './welcome'
 import { RecentRuns } from './sidebarRecent'
 
-// ADR-0081: a single return destination holds selection hints only. Leaving the
+// ADR-0084: a single return destination holds selection hints only. Leaving the
 // inspector discards it. Never retain file grants, approvals or streams here.
 type RunSource =
   | { name: 'inbox'; selection?: InboxSelection }

@@ -10,11 +10,18 @@ import (
 )
 
 // acceptBatchResults runs on the coordinator after worker results are sorted.
-// It returns only nodes eligible for another bounded attempt.
+// It returns only nodes eligible for another bounded attempt, the first one
+// after a red baseline included.
 func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *graph.Definition, results []completedNode, state *batchState) []string {
 	var retry []string
-	machine.recordSecretScans(results)
+	machine.recordPolicyBlocks(results)
+	machine.recordWorkspaceScans(results)
 	for _, work := range results {
+		// A workspace check blocks a node run whose process already ran: its
+		// outputs are never accepted (requirement 16).
+		if work.blocked != nil && work.err == nil {
+			work.err, work.outputs = errPolicyBlocked, nil
+		}
 		if work.baseline != nil {
 			state.baselines[work.id] = work.baseline
 		}
@@ -26,6 +33,12 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			work.err = ctx.Err()
 			work.shutdown = false
 		}
+		if work.loopBaseline != nil {
+			if machine.acceptBaseline(ctx, work) {
+				retry = append(retry, work.id)
+			}
+			continue
+		}
 		if definition.Nodes[work.id].Loop != nil {
 			outcome := "execution_error"
 			if work.err != nil && ctx.Err() != nil && (errors.Is(work.err, context.Canceled) || errors.Is(work.err, context.DeadlineExceeded)) {
@@ -36,7 +49,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			}
 			if work.check != nil && !work.checkInvalid {
 				machine.appendEvent(events.Event{Type: events.GateCheck, NodeID: work.id, NodeRunID: nodeResult.NodeRunID, AttemptID: work.attemptID, Payload: events.CloneGate(*work.check)})
-				if machine.units[work.id] != nil {
+				if machine.units[work.id] != nil && work.blocked == nil {
 					envelope, err := machine.units.envelope(work.id, work.attemptID, *work.check)
 					if err == nil {
 						err = machine.units.publish(envelope, *work.check, work.outputs)
@@ -63,6 +76,11 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				if work.check != nil && work.check.Verdict == "green" {
 					outcome = "accepted"
 				}
+			}
+			// A blocked attempt ends the loop at once: no retry, no acceptance
+			// (decision 2 of #414); its Gate check, if one ran, stays recorded.
+			if work.blocked != nil && outcome != "cancelled" {
+				outcome = "execution_error"
 			}
 			if work.evidence != nil {
 				machine.appendEvent(events.Event{Type: events.NodeEvidence, NodeID: work.id, NodeRunID: nodeResult.NodeRunID, AttemptID: work.attemptID, Payload: *work.evidence})
@@ -147,6 +165,9 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				if len(work.diagnostics) > 0 {
 					nodeResult.Failure.Kind = run.FailureOutputContract
 					nodeResult.Failure.Diagnostics = work.diagnostics
+				}
+				if work.blocked != nil {
+					nodeResult.Failure.Kind = run.FailurePolicyBlocked
 				}
 				machine.transitionNode(work.id, run.NodeFailed)
 			}
