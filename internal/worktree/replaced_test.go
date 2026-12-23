@@ -174,7 +174,9 @@ func TestRemoveNeverDeletesThroughAReplacedRoot(t *testing.T) {
 	if _, statErr := os.Stat(filepath.Join(b.Path(), "a.txt")); statErr != nil {
 		t.Fatalf("the other worktree was deleted: %v", statErr)
 	}
-	wantCode(t, err, CodeReplaced)
+	if refused := wantCode(t, err, CodeReplaced); refused.CleanupAdvice() == "" || refused.MountRefused() {
+		t.Fatalf("no advice against a forced removal: %v", err)
+	}
 }
 
 func TestRemoveKeepsFilesBehindLinksInsideTheWorktree(t *testing.T) {

@@ -101,8 +101,9 @@ The root `AGENTS.md` still applies. This file adds rules for
   Any new step that runs a process or Git in a worktree needs that check first.
   Release uses a
   context detached from cancellation but bounded by `Options.CleanupTimeout`
-  (default 30s; a timeout reports `cleanup_failed` / `remove_timeout`) and never
-  changes run status. Isolated
+  (default 30s; a timeout reports `cleanup_failed` / `remove_timeout`, a mount in
+  the worktree `mount_check_failed`; the manager's `CleanupAdvice`, also for a
+  replaced root, stays in the run result) and never changes run status. Isolated
   nodes get a synthetic, never-conflicting scheduling identity. Production
   `runtime` reaches Git only through `WorkspaceManager`; it must not import
   `internal/worktree`. The source guard (`captureSourceGuard` in preflight,
