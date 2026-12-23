@@ -1,6 +1,7 @@
 package agentctl
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 
@@ -32,9 +33,8 @@ type instance struct {
 func (b *builder) withinBounds() bool {
 	nodes, bytes, expands := 0, 0, false
 	for _, n := range b.source.nodes {
-		count := max(len(n.items), 1)
-		nodes += count
-		bytes += count * len(n.script)
+		nodes += max(len(n.items), 1)
+		bytes += splicedBytes(n)
 		expands = expands || n.foreach
 	}
 	b.expands = expands
@@ -49,48 +49,90 @@ func (b *builder) withinBounds() bool {
 	return false
 }
 
-// expand returns the instances of one node named id, or false after refusing an
-// id that is taken or too long. taken maps an id to what it names.
-func (b *builder) expand(n *sourceNode, id string, taken map[string]string) ([]instance, bool) {
-	if !b.take(taken, id, n.shown) {
-		return nil, false
+// splicedBytes is the script of every instance of n after the splice, without
+// building it.
+func splicedBytes(n *sourceNode) int {
+	if len(n.items) == 0 {
+		return len(n.script)
+	}
+	places, placeholders := 0, 0
+	for _, p := range scanPlaceholders(n.script) {
+		if p.body == itemBody {
+			places, placeholders = places+1, placeholders+p.end-p.start
+		}
+	}
+	total := 0
+	for _, item := range n.items {
+		total += len(n.script) - placeholders + places*len(item)
+	}
+	return total
+}
+
+// claimed is what holds one node id.
+type claimed struct {
+	what    string
+	foreach string // the foreach location, for the node of an item
+}
+
+// expand returns the instances of one node named id. A refused id still gets
+// its instance, so the script and the dependencies are judged too: a refusal
+// means no graph is written.
+func (b *builder) expand(n *sourceNode, id string, taken map[string]claimed) []instance {
+	if !n.foreach {
+		b.take(taken, id, claimed{what: n.shown})
+		return []instance{{id: id}}
 	}
 	if len(n.items) == 0 {
-		return []instance{{id: id}}, true
+		// The list is refused; a stand-in item lets the script be judged.
+		b.take(taken, id, claimed{what: n.shown})
+		return []instance{{id: id, position: 1, item: "x"}}
 	}
+	// The bare id stays reserved, though the graph holds no node of that name.
+	b.take(taken, id, claimed{what: n.shown})
 	instances := make([]instance, 0, len(n.items))
 	for i, item := range n.items {
-		position := "item #" + strconv.Itoa(i+1)
-		suffix, ok := sanitized(item)
-		itemID := id + "_" + suffix
-		switch {
-		case !ok:
-			b.report.refuse(n.at("foreach"), position+" has no ASCII letter or digit for a node id", "no feature")
-		case len(itemID) > maxIDLength:
-			b.report.refuse(n.at("foreach"), position+" gives a node id longer than "+strconv.Itoa(maxIDLength)+" characters", "no feature")
-		case b.take(taken, itemID, n.shown+" "+position):
-			instances = append(instances, instance{id: itemID, position: i + 1, item: item})
-			b.report.translate(n.at("foreach"), position, "node "+itemID)
-		}
+		instances = append(instances, b.expandItem(n, instance{id: id, position: i + 1, item: item}, taken))
 	}
 	if len(instances) > 1 {
 		b.report.warn(n.at("foreach"), independentItems)
 	}
-	return instances, len(instances) == len(n.items)
+	return instances
 }
 
-func (b *builder) take(taken map[string]string, id, what string) bool {
-	if other, dup := taken[id]; dup {
-		b.report.refuse(what, other+" and "+what+" give the same node id "+id, "")
-		return false
+// expandItem completes the node id of one item. at.id is the id of n.
+func (b *builder) expandItem(n *sourceNode, at instance, taken map[string]claimed) instance {
+	position := "item #" + strconv.Itoa(at.position)
+	suffix, ok := sanitized(at.item)
+	at.id += "_" + suffix
+	switch {
+	case !ok:
+		b.report.refuse(n.at("foreach"), position+" has no ASCII letter or digit for a node id", "no feature")
+	case len(at.id) > maxIDLength:
+		b.report.refuse(n.at("foreach"), position+" gives a node id longer than "+strconv.Itoa(maxIDLength)+" characters", "no feature")
+	default:
+		b.take(taken, at.id, claimed{what: n.shown + " " + position, foreach: n.at("foreach")})
+		b.report.translate(n.at("foreach"), position, "node "+at.id)
 	}
-	taken[id] = what
-	return true
+	if n.timeout != nil {
+		b.report.warn(n.at("timeout_s"), timeoutPerItem)
+	}
+	return at
 }
 
-// spliceItems replaces every {{ item }} that can only be read as the item
-// itself: unquoted or in double quotes, and not joined to a variable name or a
-// redirection. The other placeholders are then judged on the resulting script.
+// take refuses an id that is already held, naming both holders.
+func (b *builder) take(taken map[string]claimed, id string, by claimed) {
+	other, dup := taken[id]
+	if !dup {
+		taken[id] = by
+		return
+	}
+	location := cmp.Or(by.foreach, other.foreach, by.what)
+	b.report.refuse(location, other.what+" and "+by.what+" give the same node id "+id, "")
+}
+
+// spliceItems replaces every {{ item }} that unsafeSplice accepts, so the
+// shell reads the item as literal text. The other placeholders are then judged
+// on the resulting script.
 func (b *builder) spliceItems(w *nodeWiring) string {
 	script := w.source.script
 	if w.at.position == 0 {
@@ -102,8 +144,8 @@ func (b *builder) spliceItems(w *nodeWiring) string {
 		if p.body != itemBody {
 			continue
 		}
-		if reason := unsafeSplice(script, p); reason != "" {
-			b.refuseAt(w, script, p, "{{ item }} "+reason+" cannot be spliced safely; rewrite that line", "no feature")
+		if reason := unsafeSplice(script, p, w.at.item); reason != "" {
+			b.refuseAt(w, script, p, "{{ item }} "+reason+" cannot be spliced safely; put the whole word in double quotes or rewrite that line", "no feature")
 			continue
 		}
 		out.WriteString(script[copied:p.start])
@@ -113,35 +155,4 @@ func (b *builder) spliceItems(w *nodeWiring) string {
 	}
 	out.WriteString(script[copied:])
 	return out.String()
-}
-
-func unsafeSplice(script string, p placeholder) string {
-	switch {
-	case p.quoting == untracked:
-		return "in " + p.why
-	case afterVariable(script[:p.start]):
-		return "right after a variable"
-	case p.quoting == unquoted && beforeRedirection(script[p.end:]):
-		return "right before a redirection"
-	}
-	return ""
-}
-
-// afterVariable reports script text that would take the item as part of a
-// variable name. It reads back only over that name.
-func afterVariable(before string) bool {
-	i := len(before)
-	for i > 0 && nameByte(before[i-1]) {
-		i--
-	}
-	return i > 0 && before[i-1] == '$'
-}
-
-// beforeRedirection reports a < or > that would take a number in front of it as
-// a file descriptor. A line continuation does not separate the two.
-func beforeRedirection(after string) bool {
-	for strings.HasPrefix(after, "\\\n") {
-		after = after[2:]
-	}
-	return strings.HasPrefix(after, "<") || strings.HasPrefix(after, ">")
 }

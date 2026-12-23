@@ -106,37 +106,12 @@ func TestForeachRefusals(t *testing.T) {
 		{"[" + strings.Repeat("a, ", maxItems) + "a]", "more than 100 items"},
 	}
 	for _, c := range cases {
-		wantRefused(t, source("  n: {type: shell, run: \"echo {{ item }}\", foreach: "+c.foreach+"}\n"), locationOf(c.reason), c.reason)
+		wantRefused(t, source("  n: {type: shell, run: \"echo {{ item }}\", foreach: "+c.foreach+"}\n"), "n.foreach", c.reason)
 	}
-}
-
-// A collision is reported at both names, the others at the foreach.
-func locationOf(reason string) string {
-	if strings.HasPrefix(reason, "give the same") {
-		return "n item #2"
-	}
-	return "n.foreach"
 }
 
 func TestForeachItemsDoNotCollideWithOtherNodes(t *testing.T) {
-	wantRefused(t, source("  a: {type: shell, run: x, foreach: [b]}\n  a_b: {type: shell, run: x}\n"), "a_b", "a item #1 and a_b give the same node id a_b")
-}
-
-// An item is script text only where the shell can read it as nothing but
-// itself; every other position is refused.
-func TestItemPositions(t *testing.T) {
-	accepted := []string{"{{ item }}", "echo \"{{ item }}\"", "(echo {{ item }})", "echo pre-{{ item }}.txt > out", "echo \"$HOME/{{ item }}\"", "{{ item }}=1", "echo {{ item }} > f"}
-	refused := []string{
-		"echo '{{ item }}'", "# {{ item }}", "echo `{{ item }}`", "echo $(echo {{ item }})", "echo ${x:-{{ item }}}",
-		"(( {{ item }} ))", "cat <<E\n{{ item }}\nE", "echo \\{{ item }}", "echo ${{ item }}", "echo $a{{ item }}",
-		"echo $ab_1{{ item }}", "echo {{ item }}>f", "echo {{ item }}<f", "echo {{ item }}\\\n>f", "echo $'{{ item }}'",
-	}
-	for _, script := range accepted {
-		imported(t, "  n: {type: shell, foreach: [7], run: "+strconv.Quote(script)+"}\n")
-	}
-	for _, script := range refused {
-		wantRefused(t, source("  n: {type: shell, foreach: [7], run: "+strconv.Quote(script)+"}\n"), "n.run", "cannot be spliced safely")
-	}
+	wantRefused(t, source("  a: {type: shell, run: x, foreach: [b]}\n  a_b: {type: shell, run: x}\n"), "a.foreach", "a item #1 and a_b give the same node id a_b")
 }
 
 // The other placeholders are judged on the script with the item in it.

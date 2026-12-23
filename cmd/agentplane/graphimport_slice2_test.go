@@ -277,3 +277,26 @@ func FuzzImportedPromptSurvivesSerialization(f *testing.F) {
 		}
 	})
 }
+
+// Only the unused decision of a human node is a warning the mapping causes.
+func TestImportExpectsNoOtherUnusedOutput(t *testing.T) {
+	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"h": {Type: "human"}, "s": {Type: "shell"}}}
+	for id, want := range map[string]bool{"h": true, "s": false} {
+		d := graph.Diagnostic{Code: "W_DECLARED_OUTPUT_UNUSED", Location: graph.DiagnosticLocation{NodeID: id}}
+		if got := expectedWarning(d, definition); got != want {
+			t.Errorf("node %s: expected %v", id, got)
+		}
+	}
+}
+
+func TestImportNoticesEveryTextTheSerializationChanged(t *testing.T) {
+	build := func(key, value string) *graph.Definition {
+		config := graph.NodeConfig{"args": []any{"-c", "x"}, key: value}
+		return &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Config: config}}}
+	}
+	for _, key := range []string{"cwd", "prompt"} {
+		if sameTexts(build(key, "one"), build(key, "two")) || !sameTexts(build(key, "one"), build(key, "one")) {
+			t.Errorf("%s is not compared", key)
+		}
+	}
+}

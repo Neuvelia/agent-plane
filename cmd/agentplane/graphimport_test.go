@@ -40,7 +40,7 @@ func importJSONRun(t *testing.T, source string, flags ...string) (int, importDoc
 	return code, document, output
 }
 
-// importCorpus covers the mapping rows of this slice; @CWD@ is absolute.
+// importCorpus covers the mapping rows; @CWD@ is absolute.
 var importCorpus = map[string]string{
 	"shell":                                 "version: 1\nname: Release Build\nnodes:\n  build: {type: shell, run: make build}\n",
 	"strict, timeout, cwd and network true": "version: 1\nname: g\nnodes:\n  Build All: {type: shell, run: \"true\", strict: true, timeout_s: 30, cwd: @CWD@, network: true}\n",
@@ -140,7 +140,10 @@ func TestImportRefusesEveryUnsupportedConstructWithItsFeature(t *testing.T) {
 		{"{type: human, prompt: ok, foreach: [p]}", "a.foreach", "no feature"},
 		{"{type: human, blast_radius: high}", "a.blast_radius", "no feature"},
 		{"{type: human, when: \"yes\"}", "a.when", "no feature"},
-		{"{type: shell, run: x, cwd: sub/dir}", "a.cwd", ""},
+		{"{type: shell, run: x, cwd: sub/dir}", "a.cwd", "no feature"},
+		{"{type: shell, run: \"echo '{{ item }}'\", foreach: [p]}", "a.run", "no feature"},
+		{"{type: shell, run: \"echo {{ nodes.a.output.stdout }}\", foreach: [p]}", "a.run", "no feature"},
+		{"{type: shell, run: \"echo {{ nodes.h.output.stdout }}\"}\n  h: {type: human}", "a.run", "no feature"},
 		{"{type: agent}", "a.type", "F1.6b"},
 		{"{type: remote}", "a.type", "no feature"},
 		{"{type: shell, run: \"curl secret://token\"}", "a.run", "no import mapping"},
@@ -158,7 +161,7 @@ func TestImportRefusesEveryUnsupportedConstructWithItsFeature(t *testing.T) {
 		if _, err := os.Stat(output); !os.IsNotExist(err) {
 			t.Errorf("%s: output exists (%v)", c.node, err)
 		}
-		everything.WriteString("  n" + strconv.Itoa(i) + ": " + strings.ReplaceAll(c.node, "nodes.a.", "nodes.n0.") + "\n")
+		everything.WriteString("  n" + strconv.Itoa(i) + ": " + strings.ReplaceAll(c.node, "nodes.a.", "nodes.n"+strconv.Itoa(i)+".") + "\n")
 	}
 	_, report, _ := importJSONRun(t, importSource(t, everything.String()))
 	for i, c := range cases {

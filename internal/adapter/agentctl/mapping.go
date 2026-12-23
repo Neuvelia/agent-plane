@@ -133,25 +133,20 @@ func (b *builder) graphID() {
 	b.report.translate("name", "name", "id "+id)
 }
 
-// nodeIDs names every node first, so references resolve in any order.
+// nodeIDs names every node first, so references resolve in any order. A node
+// whose name gives no id is judged under its shown name.
 func (b *builder) nodeIDs() {
-	taken := map[string]string{}
+	taken := map[string]claimed{}
 	for _, n := range b.source.nodes {
 		b.byName[n.name] = n
 		id, ok := identifier(n.name, "n-")
 		if !ok {
 			b.report.refuse(n.shown, "the node name has no ASCII letter or digit", "")
-			b.ids[n.name] = ""
-			continue
-		}
-		instances, ok := b.expand(n, id, taken)
-		if !ok {
-			b.ids[n.name] = ""
-			continue
+			id = n.shown
 		}
 		b.ids[n.name] = id
-		b.nodes[n.name] = newNodes(n, instances)
-		if id != n.name {
+		b.nodes[n.name] = newNodes(n, b.expand(n, id, taken))
+		if ok && id != n.name {
 			b.report.translate(n.shown, "node name", "node id "+id)
 		}
 	}
@@ -182,6 +177,7 @@ type nodeWiring struct {
 func (b *builder) node(n *sourceNode, at instance) {
 	w := &nodeWiring{source: n, at: at, inputEnv: map[string]any{}, envNames: map[string]string{}, uses: map[string]bool{}}
 	if n.kind == kindHuman {
+		b.report.warn(n.at("type"), humanStops)
 		if n.radius != nil {
 			b.radius[at.id] = n.radius
 		}
@@ -264,7 +260,7 @@ func (b *builder) resolve(w *nodeWiring, p placeholder) string {
 	case p.quoting == untracked:
 		return refuse(p.why+" cannot be rewritten safely; rewrite that line so the placeholder is unquoted or in double quotes", "no feature")
 	case stdout != nil:
-		return b.useStdout(w, stdout[1])
+		return b.useStdout(w, p, stdout[1])
 	}
 	return b.useInput(w, input[1])
 }
@@ -277,24 +273,23 @@ func (b *builder) refuseAt(w *nodeWiring, script string, p placeholder, reason, 
 
 // stdoutSource returns the one node whose stdout name stands for, or false
 // after refusing it.
-func (b *builder) stdoutSource(w *nodeWiring, name string) (instance, bool) {
-	id, ok := b.ids[name]
+func (b *builder) stdoutSource(w *nodeWiring, p placeholder, name string) (instance, bool) {
+	_, ok := b.ids[name]
 	switch {
 	case !ok:
 		b.report.refuse(w.source.at("run"), "a placeholder names a node the source does not define", "")
-	case id == "": // the node name is already refused
 	case b.byName[name].kind == kindHuman:
-		b.report.refuse(w.source.at("run"), "a placeholder reads the stdout of a human node, which has none", "no feature")
+		b.refuseAt(w, w.script, p, "a placeholder reads the stdout of a human node, which has none", "no feature")
 	case b.byName[name].foreach:
-		b.report.refuse(w.source.at("run"), "a placeholder reads the stdout of a foreach node, which has one per item", "no feature")
+		b.refuseAt(w, w.script, p, "a placeholder reads the stdout of a foreach node, which has one per item", "no feature")
 	default:
 		return b.nodes[name][0], true
 	}
 	return instance{}, false
 }
 
-func (b *builder) useStdout(w *nodeWiring, name string) string {
-	from, ok := b.stdoutSource(w, name)
+func (b *builder) useStdout(w *nodeWiring, p placeholder, name string) string {
+	from, ok := b.stdoutSource(w, p, name)
 	if !ok {
 		return ""
 	}

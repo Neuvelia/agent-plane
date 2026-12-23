@@ -56,7 +56,7 @@ func readCwd(n *sourceNode, value *yaml.Node, report *Report) {
 func joinCwd(n *sourceNode, cwd string, report *Report) {
 	switch {
 	case n.workdir == "":
-		report.refuse(n.at("cwd"), "a relative cwd needs --workdir DIR", "")
+		report.refuse(n.at("cwd"), "a relative cwd needs --workdir DIR", "no feature")
 	case foreignCwd.MatchString(cwd) || filepath.VolumeName(cwd) != "":
 		report.refuse(n.at("cwd"), "a cwd with a drive, a leading \\ or ~, or a $ is not resolved against --workdir", "no feature")
 	case leavesLexically(cwd):

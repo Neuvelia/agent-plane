@@ -18,7 +18,7 @@ func (b *builder) order(w *nodeWiring, name string) {
 		b.report.refuse(w.source.at("depends_on"), "depends_on names a node the source does not define", "")
 		return
 	}
-	if id == "" || b.edgesFull {
+	if b.edgesFull {
 		return // already refused
 	}
 	if w.uses[name] {

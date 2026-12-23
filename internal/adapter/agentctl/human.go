@@ -51,6 +51,8 @@ func readBlastRadius(n *sourceNode, value *yaml.Node, report *Report) {
 	report.warn(n.at("blast_radius"), noRadiusUse)
 }
 
+const humanStops = "a rejection fails the run and skips every node that has not started, also one that does not wait for this approval; while the approval waits, such a node may not start"
+
 // humanNode is the schema v0 form of a human node (ADR-0017). It keeps the
 // default on_reject, so a rejection stops every node behind it.
 func humanNode(n *sourceNode) *graph.NodeDefinition {
