@@ -23,6 +23,7 @@ type placeholder struct {
 	start, end int
 	body       string // trimmed text between the braces; "" when not closed
 	quoting    quoting
+	quoteAt    int    // the opening " when quoting is doubleQuoted
 	why        string // why quoting is untracked
 }
 
@@ -55,6 +56,7 @@ type scanner struct {
 	stack  []frame
 	prev   byte // last byte that can decide whether # starts a comment
 	lost   string
+	quoted int    // the last " opened outside every construct but subshells
 	index  int    // open [ of an array subscript outside every frame
 	prefix string // set when the next placeholder follows a \ or a $
 	found  []placeholder
@@ -83,6 +85,9 @@ func (s *scanner) top() frame {
 
 // push enters a frame opened by the next width bytes.
 func (s *scanner) push(f frame, width int) {
+	if f == frameDouble && !slices.ContainsFunc(s.stack, func(open frame) bool { return open != frameGroup }) {
+		s.quoted = s.pos
+	}
 	s.stack = append(s.stack, f)
 	s.prev = s.script[s.pos+width-1]
 	s.pos += width
@@ -378,6 +383,7 @@ func (s *scanner) placeholder() {
 		found.end = s.pos + i + 4
 	}
 	found.quoting, found.why = s.state()
+	found.quoteAt = s.quoted
 	s.prefix = ""
 	s.found = append(s.found, found)
 	s.pos, s.prev = found.end, 'x'

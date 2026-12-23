@@ -1,7 +1,6 @@
 package agentctl
 
 import (
-	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -10,7 +9,6 @@ import (
 )
 
 const (
-	nextSlice    = "F0.1a, next slice"
 	maxTimeout   = 86400
 	secretScheme = "secret://"
 )
@@ -29,6 +27,12 @@ type sourceNode struct {
 	dependsOn   []string
 	timeout     *int
 	cwd         string
+	workdir     string // --workdir, for a relative cwd
+	joined      bool   // cwd was joined with workdir
+	foreach     bool
+	items       []string // the valid foreach items, as written
+	prompt      string
+	radius      any // blast_radius as written: 1-3 or L1-L3
 }
 
 // isControl reports characters that end a line in YAML or cannot be seen.
@@ -37,8 +41,9 @@ func isControl(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r 
 func (n *sourceNode) at(field string) string { return n.shown + "." + field }
 
 // readSource reads the strict source model. Everything it cannot represent is
-// refused in report; the model holds only what was understood.
-func readSource(root *yaml.Node, report *Report) sourceGraph {
+// refused in report; the model holds only what was understood. workdir resolves
+// a relative cwd and is empty without --workdir.
+func readSource(root *yaml.Node, workdir string, report *Report) sourceGraph {
 	var source sourceGraph
 	top, ok := entries(root)
 	if !ok {
@@ -56,7 +61,7 @@ func readSource(root *yaml.Node, report *Report) sourceGraph {
 	}
 	checkVersion(found["version"], report)
 	source.name = readName(found["name"], report)
-	source.nodes = readNodes(found["nodes"], report)
+	source.nodes = readNodes(found["nodes"], workdir, report)
 	return source
 }
 
@@ -90,7 +95,7 @@ func readName(node *yaml.Node, report *Report) string {
 	return ""
 }
 
-func readNodes(node *yaml.Node, report *Report) []*sourceNode {
+func readNodes(node *yaml.Node, workdir string, report *Report) []*sourceNode {
 	var items []entry
 	ok := node != nil
 	if ok {
@@ -102,7 +107,7 @@ func readNodes(node *yaml.Node, report *Report) []*sourceNode {
 	}
 	nodes := make([]*sourceNode, 0, len(items))
 	for i, item := range items {
-		n := &sourceNode{name: item.key, shown: shownName(item.key, "node", i+1)}
+		n := &sourceNode{name: item.key, shown: shownName(item.key, "node", i+1), workdir: workdir}
 		readNode(n, item.value, report)
 		nodes = append(nodes, n)
 	}
@@ -111,21 +116,44 @@ func readNodes(node *yaml.Node, report *Report) []*sourceNode {
 
 type keyReader func(n *sourceNode, value *yaml.Node, report *Report)
 
-// nodeKeys are the node keys of this slice and the named refusals of the rest.
+// nodeKeys are the node keys of the source format and the named refusals.
 var nodeKeys = map[string]keyReader{
 	"type":          func(*sourceNode, *yaml.Node, *Report) {}, // read first, by readNode
-	"run":           readRun,
-	"strict":        readStrict,
+	"run":           shellOnly("run", readRun),
+	"strict":        shellOnly("strict", readStrict),
 	"depends_on":    readDependsOn,
-	"timeout_s":     readTimeout,
-	"cwd":           readCwd,
-	"network":       readNetwork,
-	"workdir":       readWorkdir,
-	"foreach":       refuseForeach,
-	"prompt":        refuseKey("prompt", "prompt is not imported yet", nextSlice),
-	"blast_radius":  refuseKey("blast_radius", "blast_radius is not imported yet", nextSlice),
+	"timeout_s":     shellOnly("timeout_s", readTimeout),
+	"cwd":           shellOnly("cwd", readCwd),
+	"network":       shellOnly("network", readNetwork),
+	"workdir":       shellOnly("workdir", readWorkdir),
+	"foreach":       readForeach,
+	"prompt":        humanOnly("prompt", readPrompt),
+	"blast_radius":  humanOnly("blast_radius", readBlastRadius),
+	"when":          refuseKey("when", "a conditional node is not imported; the graph would always run it", "no feature"),
 	"run_always":    refuseKey("run_always", "schema v0 cannot run a node after a failure", "no feature"),
 	"expect_status": refuseKey("expect_status", "not translated automatically; rewrite it as a test_command loop", "F1.4b"),
+}
+
+// shellOnly refuses the key on a human node.
+func shellOnly(key string, read keyReader) keyReader {
+	return func(n *sourceNode, value *yaml.Node, report *Report) {
+		if n.kind == kindHuman {
+			report.refuse(n.at(key), key+" is not imported on a human node", "no feature")
+			return
+		}
+		read(n, value, report)
+	}
+}
+
+// humanOnly refuses the key on any other node.
+func humanOnly(key string, read keyReader) keyReader {
+	return func(n *sourceNode, value *yaml.Node, report *Report) {
+		if n.kind != kindHuman {
+			report.refuse(n.at(key), key+" is imported only on a human node", "no feature")
+			return
+		}
+		read(n, value, report)
+	}
 }
 
 func readNode(n *sourceNode, value *yaml.Node, report *Report) {
@@ -144,7 +172,7 @@ func readNode(n *sourceNode, value *yaml.Node, report *Report) {
 		}
 		read(n, item.value, report)
 	}
-	if n.kind == "shell" && n.script == "" {
+	if n.kind == kindShell && n.script == "" {
 		report.refuse(n.at("run"), "a shell node needs a nonempty run string", "")
 	}
 }
@@ -161,8 +189,12 @@ func checkText(n *sourceNode, item entry, position int, report *Report) {
 	}
 }
 
+const (
+	kindShell = "shell"
+	kindHuman = "human"
+)
+
 var typeRefusals = map[string][2]string{
-	"human":  {"human nodes are not imported yet", nextSlice},
 	"agent":  {"agent nodes are not imported", "F1.6b"},
 	"remote": {"remote nodes are not imported", "no feature"},
 }
@@ -173,7 +205,7 @@ func readType(n *sourceNode, items []entry, report *Report) {
 			continue
 		}
 		kind, _ := scalar(item.value, "!!str")
-		if kind == "shell" {
+		if kind == kindShell || kind == kindHuman {
 			n.kind = kind
 			return
 		}
@@ -248,20 +280,6 @@ func readTimeout(n *sourceNode, value *yaml.Node, report *Report) {
 	report.translate(n.at("timeout_s"), "timeout_s: "+strconv.Itoa(seconds), "timeout_seconds "+strconv.Itoa(seconds))
 }
 
-// readCwd accepts what the Shell node treats as absolute on this host.
-func readCwd(n *sourceNode, value *yaml.Node, report *Report) {
-	cwd, ok := scalar(value, "!!str")
-	switch {
-	case !ok || cwd == "" || strings.ContainsFunc(cwd, isControl):
-		report.refuse(n.at("cwd"), "cwd must be a nonempty string without control characters", "")
-	case !filepath.IsAbs(cwd):
-		report.refuse(n.at("cwd"), "a relative cwd needs --workdir", nextSlice)
-	default:
-		n.cwd = cwd
-		report.translate(n.at("cwd"), "cwd", "config.cwd, the same path")
-	}
-}
-
 func readNetwork(n *sourceNode, value *yaml.Node, report *Report) {
 	network, ok := boolean(value)
 	if !ok {
@@ -281,14 +299,6 @@ func readWorkdir(n *sourceNode, value *yaml.Node, report *Report) {
 		return
 	}
 	report.weaken(n.at("workdir"), "workdir: run")
-}
-
-func refuseForeach(n *sourceNode, value *yaml.Node, report *Report) {
-	if value.Kind == yaml.SequenceNode && !holds(value, "{{") {
-		report.refuse(n.at("foreach"), "a literal foreach is not expanded yet", nextSlice)
-		return
-	}
-	report.refuse(n.at("foreach"), "a dynamic foreach is not imported", "FX.1")
 }
 
 // refuseKey refuses the key named key, whatever its value.
