@@ -55,9 +55,12 @@ func announced(t *testing.T, child *crashChild, roles ...string) map[string]int 
 	for len(pids) < len(roles) {
 		line := child.next(t)
 		for _, role := range roles {
-			_, after, found := strings.Cut(line, role+"-pid=")
-			if pid, err := strconv.Atoi(strings.TrimSpace(after)); found && err == nil {
-				pids[role] = pid
+			// A whole field: "child-pid=" is also the end of "grandchild-pid=".
+			for _, field := range strings.Fields(line) {
+				after, found := strings.CutPrefix(field, role+"-pid=")
+				if pid, err := strconv.Atoi(after); found && err == nil {
+					pids[role] = pid
+				}
 			}
 		}
 	}
@@ -91,10 +94,25 @@ func await(t *testing.T, done <-chan struct{}, what string) {
 	}
 }
 
-// killGroupUnless ends what a failed test left behind of a group it started.
-func killGroupUnless(t *testing.T, pgid int, ended *bool) {
+// identityOf names a running process of the test.
+func identityOf(t *testing.T, pid int) proctree.Identity {
+	t.Helper()
+	process, err := proctree.ReadProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return process.Identity
+}
+
+// killGroupUnless ends what a failed test left behind of a group it started. It
+// signals only while member, read when the test started it, is still the same
+// process in that group: the number may otherwise name a stranger.
+func killGroupUnless(t *testing.T, member proctree.Identity, pgid int, ended *bool) {
 	t.Cleanup(func() {
-		if !*ended {
+		if *ended {
+			return
+		}
+		if process, err := proctree.ReadProcess(member.PID); err == nil && process.Identity == member && process.Group == pgid {
 			_ = syscall.Kill(-pgid, syscall.SIGKILL)
 		}
 	})
@@ -107,15 +125,15 @@ func TestTerminateAfterKillNineEndsAChildAndGrandchildThatIgnoreTERM(t *testing.
 	if err := syscall.Mkfifo(held, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	block := fmt.Sprintf("read x < '%s'\n", h.release)
+	block := blockOn(h.release) + "\n" // ends with the test binary at the latest
 	writeScript(t, filepath.Join(scripts, "grandchild"), "trap '' TERM\necho grandchild-pid=$$\n"+block)
 	writeScript(t, filepath.Join(scripts, "child"), fmt.Sprintf("trap '' TERM\necho child-pid=$$\n/bin/sh '%s' &\n%s", filepath.Join(scripts, "grandchild"), block))
-	writeScript(t, filepath.Join(scripts, "leader"), fmt.Sprintf("trap '' TERM\nexec 3>'%s'\necho leader-pid=$$\n/bin/sh '%s' &\nwait\n", held, filepath.Join(scripts, "child")))
+	writeScript(t, filepath.Join(scripts, "leader"), fmt.Sprintf("trap '' TERM\nexec 3<>'%s'\necho leader-pid=$$\n/bin/sh '%s' &\nwait\n", held, filepath.Join(scripts, "child")))
 	ended := endOfFile(t, held)
 	runner := startCrashChild(t, "TestCrashHelperProcess", "cli", false, "run", graphFile(t, scriptNode(filepath.Join(scripts, "leader"))), "--store-dir", dir, "--watch")
 	pids := announced(t, runner, "leader", "child", "grandchild")
 	gone := false
-	killGroupUnless(t, pids["leader"], &gone)
+	killGroupUnless(t, identityOf(t, pids["leader"]), pids["leader"], &gone)
 	id := onlyRunID(t, dir)
 	awaitRunning(t, dir, id, pids["leader"])
 	runner.kill()
@@ -241,7 +259,7 @@ func TestTerminateOfARunnerThatLostItsLogIsRefused(t *testing.T) {
 	writer := recordingWriter(store.Store{Dir: dir}, []byte("schema_version: 0\n"), nil)
 	t.Cleanup(func() { _ = writer.Close() })
 	storeEvent(t, writer, orphanRun, 1, events.RunStarted, events.RunStartedPayload{NodeCount: 1})
-	tree, err := proctree.StartRecorded(waitingChild(), nil, writer.Processes().Recorder(store.ProcessShell, "slow"))
+	tree, err := proctree.StartRecorded(waitingChild(t), nil, writer.Processes().Recorder(store.ProcessShell, "slow"))
 	if err != nil {
 		t.Fatal(err)
 	}

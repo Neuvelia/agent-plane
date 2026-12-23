@@ -42,15 +42,14 @@ func TestTerminateOnlyReportsAGroupWhoseLeaderIsGone(t *testing.T) {
 	becomeSubreaper(t)
 	dir, scripts, leaderHold, childHold := t.TempDir(), t.TempDir(), newHold(t), newHold(t)
 	script := filepath.Join(scripts, "leader")
-	writeScript(t, filepath.Join(scripts, "child"), fmt.Sprintf("echo child-pid=$$\nread x < '%s'\n", childHold.release))
-	writeScript(t, script, fmt.Sprintf("echo leader-pid=$$\n/bin/sh '%s' &\nread x < '%s'\n", filepath.Join(scripts, "child"), leaderHold.release))
+	writeScript(t, filepath.Join(scripts, "child"), fmt.Sprintf("echo child-pid=$$\n%s\n", blockOn(childHold.release)))
+	writeScript(t, script, fmt.Sprintf("echo leader-pid=$$\n/bin/sh '%s' &\n%s\n", filepath.Join(scripts, "child"), blockOn(leaderHold.release)))
 	runner := startCrashChild(t, "TestCrashHelperProcess", "cli", false, "run", graphFile(t, scriptNode(script)), "--store-dir", dir, "--watch")
 	pids := announced(t, runner, "leader", "child")
-	t.Cleanup(func() {
-		// The child holds the group, so its number is still ours.
-		_ = syscall.Kill(-pids["leader"], syscall.SIGKILL)
-		_, _ = syscall.Wait4(pids["child"], nil, 0, nil)
-	})
+	// The child is reaped last: registered first, so it runs after the kill.
+	t.Cleanup(func() { _, _ = syscall.Wait4(pids["child"], nil, 0, nil) })
+	gone := false
+	killGroupUnless(t, identityOf(t, pids["child"]), pids["leader"], &gone)
 	id := onlyRunID(t, dir)
 	awaitRunning(t, dir, id, pids["leader"])
 	runner.kill()

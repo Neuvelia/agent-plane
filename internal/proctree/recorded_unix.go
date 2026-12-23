@@ -21,10 +21,12 @@ import (
 // Without proof the call returns ErrProofLost and signals nothing more. A group
 // that survives the sequence yields *LeakError only while the proof holds.
 //
-// ctx interrupts: cancelled before the first signal, nothing is signalled and
-// ctx's error is returned; later it only shortens the grace. The group of this
-// process and that of its parent are refused. A signal that cannot be sent ends
-// the call with its error.
+// As for a node, an interrupt does not shorten the grace: ctx cancelled before
+// the first signal means that nothing is signalled and ctx's error is returned,
+// and later it changes nothing here. Only Policy.Escalate, the second
+// interrupt, skips the rest of the grace. The group of this process and that of
+// its parent are refused with ErrRefused. A signal that cannot be sent ends the
+// call with its error.
 func TerminateRecorded(ctx context.Context, leader Identity, p Policy) (Outcome, error) {
 	return terminateRecorded(ctx, leader, p, hostKernel())
 }
@@ -67,15 +69,15 @@ func commandGroups() ([]int, error) {
 
 func checkRecorded(pgid int, k kernel) error {
 	if err := checkGroup(pgid); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrRefused, err)
 	}
 	refused, err := k.refused()
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrRefused, err)
 	}
 	for _, group := range refused {
 		if pgid == group {
-			return fmt.Errorf("proctree: process group %d is that of this command or of its parent", pgid)
+			return fmt.Errorf("%w: %d is the group of this command or of its parent", ErrRefused, pgid)
 		}
 	}
 	return nil
@@ -91,7 +93,8 @@ func terminateRecorded(ctx context.Context, leader Identity, p Policy, k kernel)
 		pgid: leader.PID, kill: k.kill, onlyZombies: k.onlyZombies, noneListed: k.noneListed,
 		readProcess: k.read, watch: g.watch, permit: func() error { return g.permit(ctx) },
 	}}
-	out, err := t.terminate(ctx, p)
+	// Without ctx's cancellation: it must not end the grace.
+	out, err := t.terminate(context.WithoutCancel(ctx), p)
 	var leak *LeakError
 	if errors.As(err, &leak) && g.prove() != nil {
 		err = ErrProofLost // what is left may be another program's

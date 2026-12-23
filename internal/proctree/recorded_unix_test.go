@@ -15,7 +15,8 @@ import (
 )
 
 func init() {
-	// echo-deaf ignores SIGTERM and answers every line.
+	// echo-deaf ignores SIGTERM and answers every line until its input ends, which
+	// it does when the test binary ends.
 	extraModes["echo-deaf"] = func([]string) {
 		ignoreTERM()
 		fmt.Printf("ready %d\n", syscall.Getpid())
@@ -27,7 +28,7 @@ func ignoreTERM() { signal.Ignore(syscall.SIGTERM) }
 
 func echoLines() {
 	_, _ = io.Copy(os.Stdout, os.Stdin)
-	block()
+	os.Exit(0)
 }
 
 // startRecordedHelper starts a helper that leads its own group and returns it as

@@ -45,7 +45,8 @@ it and reaches Git only through `gitstate.Run`.
   further signal. `watch` makes the members of a listing witnesses only when the
   proof still holds after the listing. A group that survives is a `LeakError` only
   while the proof holds. A failed signal ends the call. The group of the command
-  and of its parent are refused. When in doubt, do not signal.
+  and of its parent are refused (`ErrRefused`). Cancelling ctx never shortens the
+  grace; only `Policy.Escalate` does. When in doubt, do not signal.
 - Tests of `TerminateRecorded` that could signal a stranger under a broken guard
   use the fake kernel; a real process in such a test is one the test started. Never
   pass the test's own group to the real kernel.

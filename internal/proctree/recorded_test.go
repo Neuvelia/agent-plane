@@ -211,23 +211,70 @@ func TestInterruptBeforeTheFirstSignalSendsNothing(t *testing.T) {
 	}
 }
 
-func TestInterruptOrSecondInterruptShortensTheGrace(t *testing.T) {
+// The group ends at the fifth listing after the request. An interrupt that ended
+// the grace would get the kill in first; the hour of grace never runs out.
+func TestAnInterruptAfterTheRequestLeavesTheGrace(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	f := newFakeKernel()
+	asked, listings := false, 0
+	f.onSignal[syscall.SIGTERM] = func(*fakeKernel) { asked = true; cancel() }
+	k := f.kernel()
+	k.members = func(pgid int) ([]Process, error) {
+		if asked {
+			if listings++; listings == 5 {
+				die(f)
+			}
+		}
+		return f.group(pgid), nil
+	}
+	out, err := terminateRecorded(ctx, recordedLeader, Policy{Grace: time.Hour}, k)
+	if err != nil || out.Method != MethodGraceful || !slices.Equal(f.sent, term) {
+		t.Fatalf("%+v sent %v err %v", out, f.sent, err)
+	}
+}
+
+func TestASecondInterruptSkipsTheRestOfTheGrace(t *testing.T) {
 	escalate := make(chan struct{})
-	for name, stop := range map[string]func(){"interrupt": cancel, "escalate": func() { close(escalate) }} {
-		f := newFakeKernel()
-		f.onSignal[syscall.SIGTERM] = func(*fakeKernel) { stop() }
-		f.onSignal[syscall.SIGKILL] = die
-		run := context.Background()
-		if name == "interrupt" {
-			run = ctx
+	f := newFakeKernel()
+	f.onSignal[syscall.SIGTERM] = func(*fakeKernel) { close(escalate) }
+	f.onSignal[syscall.SIGKILL] = die
+	// An hour of grace: only the escalation can end it within the test timeout.
+	out, err := f.terminate(context.Background(), Policy{Grace: time.Hour, Escalate: escalate})
+	if err != nil || out.Method != MethodForced || !slices.Equal(f.sent, both) {
+		t.Fatalf("%+v sent %v err %v", out, f.sent, err)
+	}
+}
+
+// The group is ours when the listing starts and a stranger's when it returns.
+func TestAListingThatReturnsAStrangerMakesNoWitness(t *testing.T) {
+	f := newFakeKernel()
+	k := f.kernel()
+	k.members = func(pgid int) ([]Process, error) {
+		f.stranger()
+		return f.group(pgid), nil
+	}
+	_, err := terminateRecorded(context.Background(), recordedLeader, forced, k)
+	if !errors.Is(err, ErrProofLost) || len(f.sent) != 0 {
+		t.Fatalf("sent %v, err %v", f.sent, err)
+	}
+}
+
+// A SIGKILL that fails ends the call with its error: it is no leak, which would
+// be recorded as done.
+func TestASIGKILLThatFailsIsNoLeak(t *testing.T) {
+	f := newFakeKernel()
+	k := f.kernel()
+	k.kill = func(pid int, sig syscall.Signal) error {
+		if sig == syscall.SIGKILL {
+			f.killErr = syscall.EPERM
 		}
-		// An hour of grace: only the interrupt can end it within the test timeout.
-		out, err := f.terminate(run, Policy{Grace: time.Hour, Escalate: escalate})
-		if err != nil || out.Method != MethodForced || !slices.Equal(f.sent, both) {
-			t.Fatalf("%s: %+v sent %v err %v", name, out, f.sent, err)
-		}
+		return f.kill(pid, sig)
+	}
+	_, err := terminateRecorded(context.Background(), recordedLeader, forced, k)
+	var leak *LeakError
+	if !errors.Is(err, fs.ErrPermission) || errors.As(err, &leak) || !slices.Equal(f.sent, both) {
+		t.Fatalf("sent %v, err %v", f.sent, err)
 	}
 }
 
@@ -235,14 +282,14 @@ func TestRecordedGroupsThatAreNeverSignalled(t *testing.T) {
 	for name, pgid := range map[string]int{"init": 1, "zero": 0, "own group": 50, "parent's group": 60} {
 		f := newFakeKernel()
 		f.put(member(pgid, 7, pgid))
-		if _, err := terminateRecorded(context.Background(), Identity{PID: pgid, Start: 7}, forced, f.kernel()); err == nil || len(f.sent) != 0 {
+		if _, err := terminateRecorded(context.Background(), Identity{PID: pgid, Start: 7}, forced, f.kernel()); !errors.Is(err, ErrRefused) || len(f.sent) != 0 {
 			t.Errorf("%s: sent %v, err %v", name, f.sent, err)
 		}
 	}
 	f := newFakeKernel()
 	k := f.kernel()
 	k.refused = func() ([]int, error) { return nil, errors.New("unreadable") }
-	if _, err := terminateRecorded(context.Background(), recordedLeader, forced, k); err == nil || len(f.sent) != 0 {
+	if _, err := terminateRecorded(context.Background(), recordedLeader, forced, k); !errors.Is(err, ErrRefused) || len(f.sent) != 0 {
 		t.Errorf("unreadable groups: sent %v, err %v", f.sent, err)
 	}
 }

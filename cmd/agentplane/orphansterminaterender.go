@@ -10,11 +10,12 @@ import (
 
 var outcomeExplanations = map[terminationOutcome]string{
 	outcomeGraceful:      "ended after the request",
-	outcomeForced:        "killed after the grace",
+	outcomeForced:        "did not end on the request and was killed",
 	outcomeAlreadyExited: "had no live member left",
 	outcomeLeaked:        "members survived the kill; run the command again later",
-	outcomeLeaderGone:    "ownership could no longer be proven, so nothing more was sent",
+	outcomeLeaderGone:    "ownership could no longer be proven, so no further signal was sent; it may already have been signalled and may still run",
 	outcomeUnverifiable:  "a signal could not be sent",
+	outcomeRefused:       "it is, or may be, the process group of this command or of its parent; nothing was sent",
 	outcomeNotAttempted:  "interrupted before anything was signalled",
 }
 

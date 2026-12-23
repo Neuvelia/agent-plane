@@ -124,6 +124,7 @@ func TestTerminateOutcomes(t *testing.T) {
 		"leaked":         {method: proctree.MethodForced, err: &proctree.LeakError{Leaked: 1}, code: exitInternal, outcome: "leaked", resolved: true},
 		"proof lost":     {err: proctree.ErrProofLost, code: exitInternal, outcome: "leader_gone"},
 		"not permitted":  {err: fmt.Errorf("signalling: %w", syscall.EPERM), code: exitInternal, outcome: "unverifiable"},
+		"refused":        {err: fmt.Errorf("%w: own group", proctree.ErrRefused), code: exitInternal, outcome: "refused"},
 		"interrupted":    {err: context.Canceled, code: exitInternal, outcome: "not_attempted"},
 	}
 	for name, tc := range cases {

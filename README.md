@@ -145,7 +145,10 @@ prove that nothing of a run is still running. A run stored by an earlier version
 nothing more and reports `leader_gone`. A group whose leader is already gone is only reported. It appends what it did to
 `processes.jsonl`; the event log is not changed and the run stays `interrupted`. Exit codes: 0 when every confirmed
 group is empty (also with nothing to do), 1 when one is not or the command refuses, 2 usage, 4 unknown run, 130
-interrupted. On Windows there is nothing to terminate: the Job Object ends the children with the runner.
+interrupted. Exit 0 speaks only of `confirmed` groups: entries that cannot be verified are listed and may still run.
+As for a run, a first Ctrl+C starts no further group and leaves the current one its full grace; a second one skips
+the rest of the grace. Known limit: a child that the recorded leader starts from its own SIGTERM handler right before
+it exits may not be seen; it is then reported `leader_gone` and keeps running, although SIGTERM was already sent. On Windows there is nothing to terminate: the Job Object ends the children with the runner.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory

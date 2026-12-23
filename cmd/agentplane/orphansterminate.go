@@ -26,6 +26,9 @@ const (
 	outcomeLeaderGone = terminationOutcome(orphans.LeaderGone)
 	// outcomeUnverifiable: a signal could not be sent (ADR-0083 decision 6).
 	outcomeUnverifiable = terminationOutcome(orphans.Unverifiable)
+	// outcomeRefused: the group is one that is never signalled, or that cannot
+	// be ruled out.
+	outcomeRefused terminationOutcome = "refused"
 	// outcomeNotAttempted: the command was interrupted before a signal.
 	outcomeNotAttempted terminationOutcome = "not_attempted"
 )
@@ -189,6 +192,8 @@ func outcomeOf(out proctree.Outcome, err error) terminationOutcome {
 		return outcomeLeaked
 	case errors.Is(err, proctree.ErrProofLost):
 		return outcomeLeaderGone
+	case errors.Is(err, proctree.ErrRefused):
+		return outcomeRefused
 	case errors.Is(err, context.Canceled):
 		return outcomeNotAttempted
 	}

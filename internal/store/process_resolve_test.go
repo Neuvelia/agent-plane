@@ -60,23 +60,37 @@ func outcomes(t *testing.T, s Store) []ProcessOutcome {
 	return got
 }
 
-func TestResolveAppendsALineAndTheLastOutcomeWins(t *testing.T) {
-	// The second record ends in a torn line: the resolved line must not join it.
-	for name, content := range map[string]string{"whole": resolvableRecord, "torn": resolvableRecord + `{"type":"ende`} {
-		s, path := resolvable(t, content)
-		locked := lockAndRead(t, s)
-		for _, outcome := range []ProcessOutcome{ProcessLeaked, ProcessForced} {
-			if err := locked.Resolve(1, outcome); err != nil {
-				t.Fatal(name, err)
-			}
+func TestResolveAppendsOneLineOfItsOwn(t *testing.T) {
+	const line = `{"type":"resolved","entry":1,"outcome":"forced"}` + "\n"
+	const torn = `{"type":"ende`
+	// After a torn line the resolved line must not join it.
+	for name, tc := range map[string]struct{ content, want string }{
+		"whole": {resolvableRecord, resolvableRecord + line},
+		"torn":  {resolvableRecord + torn, resolvableRecord + torn + "\n" + line},
+	} {
+		s, path := resolvable(t, tc.content)
+		if err := lockAndRead(t, s).Resolve(1, ProcessForced); err != nil {
+			t.Fatal(name, err)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != tc.want {
+			t.Fatalf("%s: %q %v, want %q", name, data, err, tc.want)
 		}
 		if got := outcomes(t, s); !slices.Equal(got, []ProcessOutcome{ProcessForced}) {
 			t.Fatalf("%s: outcomes %q", name, got)
 		}
-		data, err := os.ReadFile(path)
-		if err != nil || !bytes.HasPrefix(data, []byte(content)) {
-			t.Fatalf("%s: the file was not only appended to: %q %v", name, data, err)
+	}
+}
+
+func TestTheLastResolvedLineOfAnEntryWins(t *testing.T) {
+	s, _ := resolvable(t, resolvableRecord)
+	locked := lockAndRead(t, s)
+	for _, outcome := range []ProcessOutcome{ProcessLeaked, ProcessForced} {
+		if err := locked.Resolve(1, outcome); err != nil {
+			t.Fatal(err)
 		}
+	}
+	if got := outcomes(t, s); !slices.Equal(got, []ProcessOutcome{ProcessForced}) {
+		t.Fatalf("outcomes %q", got)
 	}
 }
 
