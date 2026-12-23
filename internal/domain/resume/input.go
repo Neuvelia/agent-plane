@@ -6,12 +6,13 @@ import (
 	"agentplane/internal/domain/graph"
 )
 
-// Facts is what the caller observed, read-only, outside the event log. The zero
-// value of every field is the refusing or the empty observation, so a fact
-// that was not gathered never lets a resume through.
+// Facts is what the caller observed, read-only, outside the event log. A lock,
+// manifest, workspace or integration ref that was not observed refuses the
+// resume. RunLimit is the exception: nil cannot be told from "no limit".
 type Facts struct {
-	// Locked reports that a live process holds the run lock.
-	Locked bool
+	// LockAcquired reports that the caller holds the run lock, so no other
+	// process writes the log.
+	LockAcquired bool
 	// Manifest reports that the run's launch manifest was read and is valid. A
 	// run started without --resumable has none.
 	Manifest bool
@@ -25,7 +26,8 @@ type Facts struct {
 	// ValueFiles holds the state of each value file by hash.
 	ValueFiles map[string]ValueFileState
 	// RunLimit is the recorded effective run limit: the shorter of the graph
-	// limit and the --run-timeout cap of the manifest. Nil means no limit.
+	// limit and the --run-timeout cap of the manifest. Nil means no limit; a caller that sets
+	// Manifest must set it whenever a limit was recorded.
 	RunLimit *time.Duration
 	// Workspace reports that the recorded workspace path still exists.
 	Workspace bool
@@ -49,6 +51,8 @@ const (
 // IntegrationRef is the observed state of the run-scoped integration ref of
 // isolated units (F3.1).
 type IntegrationRef struct {
+	// Observed reports that the ref was looked up, also when it does not exist.
+	Observed bool
 	// Tip is the commit the ref points to; empty when the ref does not exist.
 	Tip string
 	// TipParents are the parents of Tip in order.

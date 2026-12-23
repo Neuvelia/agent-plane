@@ -114,8 +114,9 @@ func goodFacts() Facts {
 		files[hashOf(name)] = ValueFileVerified
 	}
 	return Facts{
-		Manifest: true, Definition: chainGraph(), GraphVersion: testVersion,
+		LockAcquired: true, Manifest: true, Definition: chainGraph(), GraphVersion: testVersion,
 		GraphInputs: map[string]string{"goal": hashOf("goal")}, ValueFiles: files, Workspace: true,
+		Integration: IntegrationRef{Observed: true},
 	}
 }
 

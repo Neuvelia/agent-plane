@@ -14,9 +14,9 @@ import (
 func TestRunPreconditionsAreRefusedInOrder(t *testing.T) {
 	interrupted := newLog().start("a", "a1")
 	finished := newLog().add("", "", events.RunFinished, events.RunFinishedPayload{Status: string(run.RunSucceeded)})
-	facts := Facts{Locked: true} // every other precondition fails too
+	facts := Facts{} // every other precondition fails too
 	mustRefuse(t, finished, facts, Selection{}, CodeLocked)
-	facts.Locked = false
+	facts.LockAcquired = true
 	mustRefuse(t, finished, facts, Selection{}, CodeTerminal)
 	mustRefuse(t, interrupted, facts, Selection{}, CodeValuesMissing)
 	facts.Manifest = true
@@ -26,6 +26,8 @@ func TestRunPreconditionsAreRefusedInOrder(t *testing.T) {
 	facts.GraphInputs, facts.ValueFiles = goodFacts().GraphInputs, goodFacts().ValueFiles
 	mustRefuse(t, interrupted, facts, Selection{}, CodeWorkspaceMissing)
 	facts.Workspace = true
+	mustRefuse(t, interrupted, facts, Selection{}, CodeWorkspaceMissing)
+	facts.Integration.Observed = true
 	mustRefuse(t, interrupted, facts, Selection{}, CodeUncertainNodes)
 }
 
@@ -130,6 +132,12 @@ func TestFinishOnlyResumeIsRefusedForMissingPendingValuesOrWorkspace(t *testing.
 	mustRefuse(t, l, facts, Selection{}, CodeWorkspaceMissing)
 }
 
+func TestUnobservedIntegrationRefIsRefused(t *testing.T) {
+	facts := goodFacts()
+	facts.Integration = IntegrationRef{}
+	mustRefuse(t, newLog().succeed("a", "a1"), facts, Selection{}, CodeWorkspaceMissing)
+}
+
 func TestGraphOutputOfAKeptNodeIsNeeded(t *testing.T) {
 	l := newLog().succeed("a", "a1").succeed("b", "b1").succeed("c", "c1").succeed("d", "d1").succeed("review", "r1")
 	facts := goodFacts()
@@ -199,6 +207,7 @@ func TestIntegrationRefIsComparedWithTheKeptTip(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			facts := goodFacts()
 			facts.Integration = c.ref
+			facts.Integration.Observed = true
 			selection := Selection{Retry: []string{"b"}}
 			if c.refused {
 				mustRefuse(t, c.log, facts, selection, CodeWorkspaceMissing)
@@ -212,7 +221,7 @@ func TestIntegrationRefIsComparedWithTheKeptTip(t *testing.T) {
 }
 
 func TestRefusalIsFoundThroughWrapping(t *testing.T) {
-	_, err := Build(newLog().events, Facts{Locked: true}, Selection{})
+	_, err := Build(newLog().events, Facts{}, Selection{})
 	var refusal *Refusal
 	if !errors.As(errors.Join(errors.New("resume run"), err), &refusal) || refusal.Code != CodeLocked {
 		t.Fatalf("err = %v", err)

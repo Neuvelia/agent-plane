@@ -15,6 +15,9 @@ func checkWorkspace(h *history, classes map[string]class, facts Facts) (*Integra
 	if !facts.Workspace {
 		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the workspace of the run no longer exists"}
 	}
+	if !facts.Integration.Observed {
+		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the integration ref of the run could not be read"}
+	}
 	kept := h.keptTip(classes)
 	if facts.Integration.Tip == kept {
 		return nil, nil

@@ -53,9 +53,8 @@ type Decision struct {
 
 // Build plans the resume of the run recorded in log, which must be the run's
 // complete event list as the store decoded it (see the package precondition). It
-// returns a *Refusal when a
-// precondition fails, a *SelectionError when a flag does not apply, and an
-// error wrapping ErrInconsistentLog when the log cannot be trusted. The
+// returns a *Refusal when a precondition fails, a *SelectionError when a flag
+// does not apply, and an error wrapping ErrInconsistentLog when the log cannot be trusted. The
 // preconditions are checked in the order of F3.3 FR2, uncertain nodes last.
 func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	if err := checkRun(log, facts); err != nil {
@@ -93,7 +92,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 
 // checkRun checks the preconditions that need no classification.
 func checkRun(log []events.Event, facts Facts) error {
-	if facts.Locked {
+	if !facts.LockAcquired {
 		return &Refusal{Code: CodeLocked, Detail: "the run is still running in another process"}
 	}
 	if len(log) == 0 {
