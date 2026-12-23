@@ -128,3 +128,33 @@ func TestLoopbackEndpointIsNotScanned(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+func TestEndpointURLPartsAreScanned(t *testing.T) {
+	const value = "plain-secret-value"
+	for part, url := range map[string]string{
+		"the endpoint URL path": "http://model.test/" + value,
+		"the endpoint host":     "http://" + value + ".test/v1",
+	} {
+		r := newRig(t, remoteAddr, answer(200, goodResponse))
+		endpoint, err := NewEndpoint("e", url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.call.Endpoint, r.call.Secrets = endpoint, []secrets.ScanTarget{secretTarget(t, "api", value)}
+		assertRefusedSecret(t, r, EgressError{Code: CodeEgressSecret, Secret: "api", Part: part}, value)
+		// The lookup itself would send a host name.
+		if wantLookups := map[string]int{"the endpoint host": 0, "the endpoint URL path": 1}[part]; r.resolver.lookups != wantLookups {
+			t.Errorf("%s: lookups=%d", part, r.resolver.lookups)
+		}
+	}
+}
+
+// A number is in no plain part, so only the scan of the messages and the body
+// can find it.
+func TestMessagesAndBodyAreScannedToo(t *testing.T) {
+	r := newRig(t, remoteAddr, answer(200, goodResponse))
+	r.call.Input.Feedback = commandFeedback("boom")
+	r.call.Input.Feedback.CheckResult.DurationNS = 918273645546
+	r.call.Secrets = []secrets.ScanTarget{secretTarget(t, "pin", "918273645546")}
+	assertRefusedSecret(t, r, EgressError{Code: CodeEgressSecret, Secret: "pin", Part: "the request"}, "918273645546")
+}

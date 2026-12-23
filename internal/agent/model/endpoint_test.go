@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"agentplane/internal/agent"
 	"agentplane/internal/domain/secrets"
 )
 
@@ -43,6 +44,21 @@ func TestEndpointRefusalsNeverQuoteTheInput(t *testing.T) {
 	for _, name := range []string{"", "a=b", "http://x/" + marker, "-a", strings.Repeat("a", 65)} {
 		if _, err := NewEndpoint(name, "http://127.0.0.1"); err == nil || strings.Contains(err.Error(), marker) {
 			t.Errorf("name %q: err=%v", name, err)
+		}
+	}
+}
+
+func TestCallFormatsWithoutItsInput(t *testing.T) {
+	e, err := NewEndpoint("cloud", "https://example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := Call{Endpoint: e, Input: agent.AgentExecutionInput{Task: "task-marker", Workspace: "/workspace-marker"}}
+	for _, value := range []any{call, &call, []Call{call}, struct{ Call Call }{call}} {
+		for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%d"} {
+			if text := fmt.Sprintf(verb, value); strings.Contains(text, "marker") {
+				t.Errorf("%s of %T shows the input: %s", verb, value, text)
+			}
 		}
 	}
 }

@@ -143,3 +143,30 @@ func TestRequestBodyHoldsTheTwoMessagesAndNoOtherSetting(t *testing.T) {
 		t.Fatalf("request=%+v", seen)
 	}
 }
+
+var fileLine = regexp.MustCompile(`(?m)^=#=# BEGIN [0-9a-f]{32} file "(.*)"$`)
+
+// Every character class an allowed path may hold: what the prompt shows must be
+// what the applier accepts.
+func TestPathFromThePromptAppliesAsItIs(t *testing.T) {
+	for _, path := range []string{
+		"R&D/a&b.txt", "space in name.txt", "it's.txt", "a`b.txt", "p%20q#r.txt", "x=y+z,;.txt",
+		"$HOME!@^~.txt", "[a](b){c}.txt", "zaż/ółć.txt", "名前.txt", "smile\U0001F600.txt",
+		"line\u2028sep.txt", "para\u2029sep.txt", "nbsp\u00a0here.txt", "a === b.txt", "tail ===",
+		"=== EDIT x.txt", "-n.txt", ".hidden",
+	} {
+		root := tree(t, map[string]string{path: "old\n"})
+		p, err := buildPrompt(agent.AgentExecutionInput{Task: "t", Workspace: root, AllowedPaths: []string{path}})
+		if err != nil {
+			t.Fatalf("%q: %v", path, err)
+		}
+		shown := fileLine.FindStringSubmatch(p.user)
+		if shown == nil {
+			t.Fatalf("%q: no file line in %q", path, p.user)
+		}
+		result, err := Apply(root, []string{path}, edit(shown[1], "old\n", "new\n"))
+		if err != nil || len(result.Changed) != 1 || result.Changed[0] != path {
+			t.Errorf("%q shown as %q: changed=%v err=%v", path, shown[1], result.Changed, err)
+		}
+	}
+}

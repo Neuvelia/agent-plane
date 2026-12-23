@@ -62,6 +62,7 @@ func (s scanner) find(text []byte) (string, int, bool) {
 // scanned is what one request would send: the body bytes, the decoded strings a
 // provider reads from them, and the content before framing and JSON encoding.
 type scanned struct {
+	host    string
 	urlPath string
 	model   string
 	prompt  prompt
@@ -75,14 +76,20 @@ func (s scanner) check(out scanned) error {
 	var parts []part
 	for _, p := range out.prompt.parts {
 		if p.path != "" {
-			parts = append(parts, part{name: "a file path", lineless: true, texts: []string{p.path, quote(p.path)}})
+			parts = append(parts, part{name: "a file path", lineless: true, texts: []string{p.path}})
 		}
 	}
 	parts = append(parts, out.prompt.parts...)
 	parts = append(parts,
 		part{name: "the model name", lineless: true, texts: []string{out.model}},
+		part{name: "the endpoint host", lineless: true, texts: []string{out.host}},
 		part{name: "the endpoint URL path", lineless: true, texts: []string{out.urlPath}},
 		part{name: "the request", lineless: true, texts: []string{out.prompt.system, out.prompt.user, string(out.body)}})
+	return s.scan(parts)
+}
+
+// scan reports the first secret found, in the order of the parts.
+func (s scanner) scan(parts []part) error {
 	for _, p := range parts {
 		for _, text := range p.texts {
 			if name, offset, found := s.find([]byte(text)); found {

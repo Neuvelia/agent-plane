@@ -95,9 +95,9 @@ type attempt struct {
 
 // send posts r at most twice (ADR-0066 decision 6).
 func (c Client) send(ctx context.Context, to target, r request) ([]byte, error) {
-	client := c.httpClient(to)
-	defer client.CloseIdleConnections()
-	result := post(ctx, client, r)
+	transport := c.transport(to)
+	defer transport.CloseIdleConnections()
+	result := c.post(ctx, transport, r)
 	if result.failure != nil && result.failure.retryable() {
 		err := c.Pause(ctx, result.pause)
 		switch {
@@ -106,7 +106,7 @@ func (c Client) send(ctx context.Context, to target, r request) ([]byte, error) 
 		case err != nil:
 			return nil, result.failure
 		}
-		result = post(ctx, client, r)
+		result = c.post(ctx, transport, r)
 	}
 	if result.failure != nil {
 		return nil, result.failure
@@ -114,10 +114,10 @@ func (c Client) send(ctx context.Context, to target, r request) ([]byte, error) 
 	return result.body, nil
 }
 
-// httpClient uses no proxy, no cookies and no redirects, and connects only to
-// the classified addresses. TLS verification stays on.
-func (c Client) httpClient(to target) *http.Client {
-	transport := &http.Transport{
+// transport uses no proxy and no compression and connects only to the
+// classified addresses. TLS verification stays on.
+func (c Client) transport(to target) *http.Transport {
+	return &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			bounded, cancel := context.WithTimeout(ctx, min(c.Timeout, dialTimeout))
@@ -129,18 +129,18 @@ func (c Client) httpClient(to target) *http.Client {
 		MaxResponseHeaderBytes: maxResponseHeader,
 		TLSHandshakeTimeout:    dialTimeout,
 	}
-	return &http.Client{
-		Transport:     transport,
-		Timeout:       c.Timeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 }
 
-func post(ctx context.Context, client *http.Client, r request) attempt {
+// post makes one exchange, bounded by the client's timeout. It calls the
+// transport itself: no redirect is followed or even parsed, and no cookie
+// exists.
+func (c Client) post(ctx context.Context, transport http.RoundTripper, r request) attempt {
 	if ctx.Err() != nil {
 		return attempt{failure: callError(ctx, ClassCanceled)}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url, bytes.NewReader(r.body))
+	bounded, cancel := context.WithTimeout(ctx, c.Timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(bounded, http.MethodPost, r.url, bytes.NewReader(r.body))
 	if err != nil {
 		return attempt{failure: &CallError{Class: ClassConfig}}
 	}
@@ -148,7 +148,7 @@ func post(ctx context.Context, client *http.Client, r request) attempt {
 	if key := r.key.Reveal(); key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	response, err := client.Do(req)
+	response, err := transport.RoundTrip(req)
 	if err != nil {
 		return attempt{failure: transportError(ctx, err), pause: defaultRetryPause}
 	}

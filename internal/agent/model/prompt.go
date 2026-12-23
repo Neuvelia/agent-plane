@@ -3,9 +3,7 @@ package model
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -156,14 +154,10 @@ func writeSection(out *strings.Builder, boundary string, s section) {
 	fmt.Fprintf(out, "=#=# END %s\n", boundary)
 }
 
-// quote renders a path as a JSON string.
-func quote(path string) string {
-	b, err := json.Marshal(path)
-	if err != nil {
-		return strconv.Quote(path) // unreachable: a string always marshals
-	}
-	return string(b)
-}
+// quote puts a path between quotes, byte for byte, so that a model can copy it
+// into a block header. checkAllowedPath refuses quotes, backslashes and control
+// characters, so nothing needs an escape.
+func quote(path string) string { return `"` + path + `"` }
 
 // exampleStart and exampleEnd enclose the example reply in the instructions; a
 // test parses what lies between them.
@@ -172,24 +166,20 @@ const (
 	exampleEnd   = "END OF EXAMPLE\n"
 )
 
+// exampleReply shows the grammar, built from the constants the parser reads.
+const exampleReply = editHeader + "path/to/existing.txt" + headerSuffix + "\n" +
+	searchMarker + "\nexact existing line\n" + separator + "\nreplacement line\n" + replaceMarker + "\n" +
+	endMarker + "\n" +
+	fileHeader + "path/to/new.txt" + headerSuffix + "\nfirst line of the new file\n" + endMarker + "\n"
+
 func instructions(boundary string) string {
 	return `You edit files. Your whole reply is read by a parser and applied without review.
 
 Reply only with blocks. No prose, no code fences. Blank lines may stand between blocks. Use LF line endings.
 
-` + exampleStart + `=== EDIT path/to/existing.txt ===
-<<<<<<< SEARCH
-exact existing line
-=======
-replacement line
->>>>>>> REPLACE
-=== END ===
-=== FILE path/to/new.txt ===
-first line of the new file
-=== END ===
-` + exampleEnd + `
+` + exampleStart + exampleReply + exampleEnd + `
 Rules:
-- Name only paths of "file" sections below, exactly as written there. Context files are read only.
+- Name only paths of "file" sections below, exactly the text between the quotes. Context files are read only.
 - One block per path. EDIT changes an existing file. FILE creates a file marked MISSING and holds its full content.
 - An EDIT block holds one or more hunks. SEARCH is one or more whole lines copied exactly from the file, occurring exactly once in it. Hunks must not overlap. An empty replacement deletes the lines.
 - Lines that look like a marker or a block header cannot appear inside a block.

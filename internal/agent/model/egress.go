@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"time"
 )
 
 // Egress is the caller's consent for one call (F1.6b FR 15). The zero value
@@ -63,14 +64,26 @@ func classify(ctx context.Context, resolver Resolver, e Endpoint) (target, error
 // the request. TLS still verifies the certificate against the URL's host.
 func (t target) dial(ctx context.Context, dialer Dialer) (net.Conn, error) {
 	var failure error
-	for _, addr := range t.addrs {
-		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(addr.Unmap().String(), t.port))
+	for i, addr := range t.addrs {
+		share, cancel := shareOf(ctx, len(t.addrs)-i)
+		conn, err := dialer.DialContext(share, "tcp", net.JoinHostPort(addr.Unmap().String(), t.port))
+		cancel()
 		if err == nil {
 			return conn, nil
 		}
 		failure = err
 	}
 	return nil, failure
+}
+
+// shareOf gives one of the remaining addresses an equal part of the remaining
+// time, so that an address that never answers leaves time for the others.
+func shareOf(ctx context.Context, remaining int) (context.Context, context.CancelFunc) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, time.Until(deadline)/time.Duration(remaining))
 }
 
 // Code is a stable code of a refused egress.

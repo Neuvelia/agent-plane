@@ -62,26 +62,25 @@ func TestRetryAfterIsBounded(t *testing.T) {
 	}
 }
 
+// Only the first request is redirected, so that a client that follows gets its
+// reply at once; the pinned dialer brings it back to this server.
 func TestRedirectIsNotFollowed(t *testing.T) {
-	for _, status := range []int{301, 302, 303, 307, 308} {
-		var elsewhere atomic.Int32
-		other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
-		r := newRig(t, "127.0.0.1", func(w http.ResponseWriter, _ *http.Request, _ int) {
-			w.Header().Set("Location", other.URL+"/v1/chat/completions")
-			w.WriteHeader(status)
-		})
-		r.client.Dialer = nil // a followed redirect would reach the other server
-		endpoint, err := NewEndpoint("e", r.provider.server.URL)
-		if err != nil {
-			t.Fatal(err)
+	for _, location := range []string{"http://elsewhere.test/v1", "/other", "http://%zz"} {
+		for _, status := range []int{301, 302, 303, 307, 308} {
+			r := newRig(t, "127.0.0.1", func(w http.ResponseWriter, _ *http.Request, n int) {
+				if n == 1 {
+					w.Header().Set("Location", location)
+					w.WriteHeader(status)
+					return
+				}
+				_, _ = io.WriteString(w, goodResponse)
+			})
+			_, err := r.complete()
+			var call *CallError
+			if !errors.As(err, &call) || call.Class != ClassStatus || call.Status != status || len(r.provider.seen()) != 1 {
+				t.Errorf("%d %s: err=%v requests=%d", status, location, err, len(r.provider.seen()))
+			}
 		}
-		r.call.Endpoint = endpoint
-		_, err = r.complete()
-		var call *CallError
-		if !errors.As(err, &call) || call.Status != status || elsewhere.Load() != 0 || len(r.provider.seen()) != 1 {
-			t.Errorf("%d: err=%v elsewhere=%d", status, err, elsewhere.Load())
-		}
-		other.Close()
 	}
 }
 
@@ -190,5 +189,15 @@ func TestProxyFromTheEnvironmentIsIgnored(t *testing.T) {
 	seen := r.provider.seen()
 	if err != nil || len(seen) != 1 || seen[0].uri != "/v1/chat/completions" || seen[0].header.Get("Proxy-Authorization") != "" {
 		t.Fatalf("err=%v requests=%+v", err, seen)
+	}
+}
+
+func TestNoCompressionIsOffered(t *testing.T) {
+	r := newRig(t, "127.0.0.1", answer(200, goodResponse))
+	if _, err := r.complete(); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.provider.seen()[0].header.Get("Accept-Encoding"); got != "" {
+		t.Fatalf("Accept-Encoding = %q", got)
 	}
 }

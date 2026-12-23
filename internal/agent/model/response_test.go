@@ -81,6 +81,7 @@ func TestUsageIsOnlyWhatTheProviderReturned(t *testing.T) {
 		`,"usage":"many"`:                 "none",
 		`,"usage":{"total_tokens":9}`:     "none",
 		`,"usage":{"prompt_tokens":-1}`:   "none",
+		`,"usage":{"prompt_tokens":-0}`:   "none",
 		`,"usage":{"prompt_tokens":1.5}`:  "none",
 		`,"usage":{"prompt_tokens":1e3}`:  "none",
 		`,"usage":{"prompt_tokens":"12"}`: "none",

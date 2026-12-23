@@ -3,7 +3,9 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -24,8 +26,10 @@ type Client struct {
 	Timeout time.Duration
 }
 
-// Call is one chat completion. It is safe to format: the endpoint shows its name
-// and the key shows nothing.
+// Call is one chat completion. It formats as its endpoint name alone, because
+// its input holds the task and the workspace path. fmt calls no method for a
+// value in an unexported field, so a struct that holds a Call that way must not
+// be formatted.
 type Call struct {
 	Endpoint Endpoint
 	Model    string
@@ -38,6 +42,9 @@ type Call struct {
 	Input   agent.AgentExecutionInput
 }
 
+// Format implements fmt.Formatter so that no verb prints the input.
+func (c Call) Format(f fmt.State, _ rune) { _, _ = f.Write([]byte("Call(" + c.Endpoint.name + ")")) }
+
 // Complete sends one prompt and returns the reply for Apply. Errors are a
 // *CallError, *EgressError, *ReplyError (with the Completion's usage),
 // *PromptError, the *Rejection of a file no reply could edit, or a workspace
@@ -46,6 +53,9 @@ func (c Client) Complete(ctx context.Context, call Call) (Completion, error) {
 	c = c.withDefaults()
 	if !validModelName(call.Model) || !validKey(call.Key.Reveal()) {
 		return Completion{}, &CallError{Class: ClassConfig}
+	}
+	if err := checkHost(call); err != nil {
+		return Completion{}, err
 	}
 	to, err := c.permit(ctx, call)
 	if err != nil {
@@ -99,6 +109,23 @@ func (c Client) permit(ctx context.Context, call Call) (target, error) {
 	return to, nil
 }
 
+// checkHost scans a host name before it is looked up, because the lookup itself
+// sends it. An address literal or localhost asks no one.
+func checkHost(call Call) error {
+	if call.Endpoint.isZero() {
+		return nil // permit reports it
+	}
+	host := call.Endpoint.url().Hostname()
+	if _, err := netip.ParseAddr(host); err == nil || strings.EqualFold(host, "localhost") {
+		return nil
+	}
+	s, err := newScanner(call.Secrets, call.Key)
+	if err != nil {
+		return err
+	}
+	return s.scan([]part{{name: "the endpoint host", lineless: true, texts: []string{host}}})
+}
+
 type wireMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
@@ -129,7 +156,7 @@ func prepare(call Call, to target) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return body, s.check(scanned{urlPath: call.Endpoint.url().Path, model: call.Model, prompt: p, body: body})
+	return body, s.check(scanned{host: call.Endpoint.url().Host, urlPath: call.Endpoint.url().Path, model: call.Model, prompt: p, body: body})
 }
 
 // validKey accepts no key or visible ASCII, which a header can carry.

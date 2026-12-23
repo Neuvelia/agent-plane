@@ -164,11 +164,12 @@ func parseUsage(raw json.RawMessage, model *string) *agent.UsageMetadata {
 
 // tokenCount accepts a non-negative integer literal.
 func tokenCount(raw json.RawMessage) *int64 {
-	n, err := strconv.ParseInt(string(raw), 10, 64)
-	if err != nil || n < 0 || n > maxTokens {
+	n, err := strconv.ParseUint(string(raw), 10, 64) // refuses any sign, -0 too
+	if err != nil || n > maxTokens {
 		return nil
 	}
-	return &n
+	count := int64(n)
+	return &count
 }
 
 // costText accepts a non-negative number literal and keeps its spelling.

@@ -30,7 +30,7 @@ func TestCLIModelAdapterIsNotWired(t *testing.T) {
 	}
 	var out, errout bytes.Buffer
 	code := runCommand(context.Background(), []string{"run", path, "--json"}, &out, &errout)
-	if code == exitOK || strings.Contains(out.String(), `"type":"node_evidence"`) || strings.Contains(out.String(), `"type":"attempt_succeeded"`) {
+	if code == exitOK || !strings.Contains(out.String()+errout.String(), "is not registered in this runner") || strings.Contains(out.String(), `"type":"node_evidence"`) || strings.Contains(out.String(), `"type":"attempt_succeeded"`) {
 		t.Fatalf("code=%d %s%s", code, &out, &errout)
 	}
 }

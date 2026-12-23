@@ -3,7 +3,9 @@ package model
 import (
 	"context"
 	"errors"
+	"net"
 	"net/netip"
+	"sync"
 	"testing"
 	"time"
 )
@@ -131,5 +133,61 @@ func TestSlowResolverIsBoundedAndNotReportedAsCancellation(t *testing.T) {
 	var call *CallError
 	if !errors.As(err, &call) || call.Class != ClassResolve || errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err=%v", err)
+	}
+}
+
+// scriptedDialer answers by address and records the deadline of each dial.
+type scriptedDialer struct {
+	answer    func(ctx context.Context, address string) (net.Conn, error)
+	mu        sync.Mutex
+	deadlines []time.Time
+}
+
+func (d *scriptedDialer) DialContext(ctx context.Context, _, address string) (net.Conn, error) {
+	deadline, _ := ctx.Deadline()
+	d.mu.Lock()
+	d.deadlines = append(d.deadlines, deadline)
+	d.mu.Unlock()
+	return d.answer(ctx, address)
+}
+
+func twoAddresses() target {
+	return target{addrs: []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")}, port: "80"}
+}
+
+func TestEveryClassifiedAddressIsTried(t *testing.T) {
+	for name, first := range map[string]func(context.Context) error{
+		"refused": func(context.Context) error { return errors.New("refused") },
+		"silent":  func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
+	} {
+		client, server := net.Pipe()
+		dialer := &scriptedDialer{answer: func(ctx context.Context, address string) (net.Conn, error) {
+			if address == "192.0.2.1:80" {
+				return nil, first(ctx)
+			}
+			return client, ctx.Err()
+		}}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		conn, err := twoAddresses().dial(ctx, dialer)
+		if err != nil || conn != client {
+			t.Errorf("%s: err=%v", name, err)
+		}
+		cancel()
+		_, _ = client.Close(), server.Close()
+	}
+}
+
+func TestEveryDialHasTheDialBound(t *testing.T) {
+	dialer := &scriptedDialer{answer: func(context.Context, string) (net.Conn, error) { return nil, errors.New("refused") }}
+	r := newRig(t, "127.0.0.1", answer(200, goodResponse))
+	r.client.Dialer, r.client.Timeout = dialer, time.Hour
+	latest := time.Now().Add(time.Minute)
+	if _, err := r.complete(); err == nil || len(dialer.deadlines) != 2 {
+		t.Fatalf("err=%v dials=%d", err, len(dialer.deadlines))
+	}
+	for _, deadline := range dialer.deadlines {
+		if deadline.IsZero() || deadline.After(latest) {
+			t.Fatalf("dial deadline %v", deadline)
+		}
 	}
 }
