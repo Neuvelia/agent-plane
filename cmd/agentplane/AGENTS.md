@@ -13,6 +13,7 @@ graph semantics, scheduler transitions or event schemas.
 | Signal counting (1st interrupt, 2nd escalate, 3rd default), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
 | Command routing, `run` flags, preflight and exit codes | `cli.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
+| `graph import` (F0.1a, ADR-0069): report and errors on stderr, `--json` ones on stdout only with `--output`; exit 0, 1, 2 or 3 | `graphimport.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
 | `run --adapter` requires `--redact-env` for set Agent `environment_refs` (ADR-0058) | `agentenv.go` |
 | Human and watch rendering | `output.go` |
@@ -132,6 +133,8 @@ needs a feature spec and, where required by root policy, an ADR.
 - Routing, errors, JSON shape, redaction and typed inputs: `cli_test.go`,
   `inputs_test.go`, `integration_test.go`.
 - Shared diagnostics and API parity: `validation_test.go`,
+- `graph import` report streams, exit codes and determinism: `graphimport_test.go`;
+  running imported graphs: `graphimport_run_test.go`.
   `parity_corpus_test.go`.
 - Watch ordering, progress omission, broken pipes and cancellation:
   `output_test.go`, `progress_test.go`, `integration_test.go`.
