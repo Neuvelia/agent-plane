@@ -8,6 +8,7 @@ import (
 	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
+	"agentplane/internal/store"
 )
 
 // shellNodeType is the node type the composed executor hands secrets to.
@@ -18,17 +19,17 @@ const shellNodeType = "shell"
 // exactly as they were, and the composed node executor for everything else.
 // run and serve share it so both entry points deliver secrets alike. Every
 // process tree an executor owns is stopped by policy.
-func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string, policy proctree.Policy) runtime.Executor {
-	return selectAgentExecutor(def, agent.Executor{Remedy: remedy}, policy)
+func selectExecutor(def *graph.Definition, remedy func(agent.AdapterID) string, policy proctree.Policy, record processRecorders) runtime.Executor {
+	return selectAgentExecutor(def, agent.Executor{Remedy: remedy}, policy, record)
 }
 
 // selectAgentExecutor is selectExecutor with the Agent executor given whole,
 // so `serve` can hand it the adapters it registered at start.
-func selectAgentExecutor(def *graph.Definition, agents agent.Executor, policy proctree.Policy) runtime.Executor {
+func selectAgentExecutor(def *graph.Definition, agents agent.Executor, policy proctree.Policy, record processRecorders) runtime.Executor {
 	if needsNodeExecutor(def) {
-		return nodeExecutor{agents: agents, policy: policy}
+		return nodeExecutor{agents: agents, policy: policy, record: record}
 	}
-	return shell.Executor{Policy: policy}
+	return shell.Executor{Policy: policy, Recorder: record.nodes(store.ProcessShell)}
 }
 
 // needsNodeExecutor reports whether the graph needs the composed executor: a

@@ -15,7 +15,7 @@ it does not execute graphs or define event payloads.
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
-| Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `NewRecordingWriter`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
+| Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `Writer.RecordProcesses`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
 | Read-only run IDs, lock probe and status for the process reports (ADR-0083) | `process_scan.go` |
 | Resumable runs (F3.3 T1, ADR-0070): value files `values/<sha256>.json`, launch manifest `resume.json`, their readers | `value_file.go`: `KeepValue`, `ReadValue`; `manifest.go`: `NewResumableWriter`, `ReadManifest` |
 | Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
@@ -109,9 +109,11 @@ it does not execute graphs or define event payloads.
   version and run ID; the caller validates each setting like a flag. A new manifest
   field needs a new `ManifestVersion`, because the reader refuses unknown fields.
 - The owned-process record (ADR-0083) is a crash aid, never run state: derive no
-  status from it. Only `NewRecordingWriter` creates one, and no production code
-  calls it before F3.4 task O3, because a record without entries says that the run
-  started nothing. Rules:
+  status from it. Only `Writer.RecordProcesses` creates one. A record without
+  entries says that the run started nothing, so whoever switches it on passes it
+  every Shell, agent CLI and command Gate process of the run
+  (`cmd/agentplane/processrecord.go`); Git helpers are missing until F3.4 task O7.
+  Rules:
   - A line is written only under the run lock. `Writer.fail` ends the record
     (`incomplete`) before it releases the lock; after that `Close` takes the lock
     again, for at most about 2 s, and changes nothing if it does not get it or if

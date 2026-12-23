@@ -80,6 +80,8 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if err != nil {
 		return usageError("serve", err, false, stdout, stderr)
 	}
+	// Runs, retention and the start-up report write to stderr concurrently.
+	stderr = &lockedWriter{w: stderr}
 	announceRecordDiffs(*recordDiffs, stderr)
 	announceKeepShellLogs(*keepShellLogs, stderr)
 	announceResumable(*resumable, stderr)
@@ -118,7 +120,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		WorkspaceCount:     countWorkspace,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode})
+	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode, warnings: stderr})
 	if onServe != nil {
 		onServe(server)
 	}
@@ -200,6 +202,8 @@ type serveRunOptions struct {
 	// sidecar starts; a graph can raise it, never lower it (owner decision N3
 	// of #376). Served runs show no report: the desktop view is F3.9c.
 	policyMode graph.PolicyMode
+	// warnings is the server's stderr, safe for concurrent runs; nil discards.
+	warnings io.Writer
 }
 
 // runConcurrency is the bound one served run uses: the lower per-run value
@@ -281,7 +285,9 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		if config.keepShellLogs != nil {
 			opts.ShellLogs = newShellLogStore(runStore, config.keepShellLogs)
 		}
-		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy()), opts)
+		// Before the first event: sink reads writer then.
+		record := recordProcesses(writer, config.warnings)
+		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy(), record), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr
 		}
@@ -330,6 +336,6 @@ var onRetentionApplied func()
 // serveExecutor mirrors `run`: shell, gate and human graphs are served, and an
 // agent node runs with the adapters serve registered at start (ADR-0060). An
 // adapter serve was not started with fails with its serve remedy.
-func serveExecutor(def *graph.Definition, agents serveAdapters, policy proctree.Policy) runtime.Executor {
-	return selectAgentExecutor(def, agent.Executor{Adapters: agents.built, Remedy: agents.remedy}, policy)
+func serveExecutor(def *graph.Definition, agents serveAdapters, policy proctree.Policy, record processRecorders) runtime.Executor {
+	return selectAgentExecutor(def, agent.Executor{Adapters: agents.built, Remedy: agents.remedy}, policy, record)
 }

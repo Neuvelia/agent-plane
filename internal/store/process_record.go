@@ -77,26 +77,27 @@ func createProcessRecord(path string) (processRecordFile, error) {
 	return f, nil
 }
 
-// NewRecordingWriter is NewWriter with an owned-process record (Processes). Use
-// it only if every process of the run is passed to that record: a record without
-// entries says that the run started nothing. The record covers processes started
-// after the first Append returned, which creates the run directory, and before
-// Close; one started earlier makes it incomplete, one started later is ignored.
+// RecordProcesses switches the owned-process record (Processes) of this run on.
+// Call it before the first Append, and only if every process of the run is
+// passed to the record: a record without entries says that the run started
+// nothing. The record covers processes started after the first Append returned,
+// which creates the run directory, and before Close; one started earlier makes it
+// incomplete, one started later is ignored. It does nothing for a writer that
+// has already appended or was reopened, and on Windows.
 //
 // warnings receives at most one line per run, from any goroutine; nil discards it.
-func (s Store) NewRecordingWriter(graph []byte, warnings io.Writer) *Writer {
-	w := s.NewWriter(graph)
+func (w *Writer) RecordProcesses(warnings io.Writer) {
+	if !recordsProcesses || w.runDir != "" || w.reopened {
+		return
+	}
 	if warnings == nil {
 		warnings = io.Discard
 	}
-	if recordsProcesses {
-		w.processes = &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
-	}
-	return w
+	w.processes = &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
 }
 
-// Processes is the record of this writer's run; nil for a writer made by
-// NewWriter and on Windows.
+// Processes is the record of this writer's run; nil unless RecordProcesses
+// switched it on.
 func (w *Writer) Processes() *ProcessRecord { return w.processes }
 
 // create makes the file in dir, which becomes the run directory final, and

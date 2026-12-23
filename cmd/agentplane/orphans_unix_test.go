@@ -28,7 +28,7 @@ func waitingChild() *exec.Cmd {
 // A CLI run that lost its log keeps executing: it is not an orphan of anybody.
 func TestRunThatLostItsLogIsALiveRunnerNotOrphans(t *testing.T) {
 	dir := t.TempDir()
-	writer := store.Store{Dir: dir}.NewRecordingWriter([]byte("schema_version: 0\n"), nil)
+	writer := recordingWriter(store.Store{Dir: dir}, []byte("schema_version: 0\n"), nil)
 	t.Cleanup(func() { _ = writer.Close() })
 	storeEvent(t, writer, orphanRun, 1, events.RunStarted, events.RunStartedPayload{NodeCount: 1})
 	recorder := writer.Processes().Recorder(store.ProcessShell, "slow")
@@ -88,7 +88,7 @@ func TestOrphanStartWindowHelper(t *testing.T) {
 	if os.Getenv(crashHelperEnv) != "orphan-window" {
 		return
 	}
-	writer := store.Store{Dir: helperArgs()[0]}.NewRecordingWriter([]byte("schema_version: 0\n"), nil)
+	writer := recordingWriter(store.Store{Dir: helperArgs()[0]}, []byte("schema_version: 0\n"), nil)
 	storeEvent(t, writer, orphanRun, 1, events.RunStarted, events.RunStartedPayload{NodeCount: 1})
 	recorder := killBeforeStarted{writer.Processes().Recorder(store.ProcessShell, "slow")}
 	_, _ = proctree.StartRecorded(waitingChild(), nil, recorder)

@@ -19,7 +19,7 @@ it and reaches Git only through `gitstate.Run`.
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
 | Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `procfs_linux.go` (mounts, last process id), `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
 | `ListGroups`: `GroupMembers` for many groups from one reading of the process table (ADR-0083 reports) | `groups.go`, `readGroups` in `identity_linux.go`, `identity_darwin.go` |
-| `Recorder`, `RecordEntry`: what an owned-process record is told | `recorder.go` |
+| `Recorder`, `RecordEntry`, `Tracker` and `Tree.Settle`: what an owned-process record is told | `recorder.go`, `proctree.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
 | Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `terminate_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
@@ -54,6 +54,9 @@ it and reaches Git only through `gitstate.Run`.
   goroutine of the caller that had the proof and outside every lock of the Tree;
   other callers do not wait for it. Never call `Start*`, `Terminate` or `Empty`
   while holding a lock the recorder takes.
+- A `Tracker` gets `Tree.Empty` after a successful start, outside every lock.
+  `Settle` sends no signal and does nothing without one, so a caller without a
+  recorder pays no process-table read.
 - `Empty` sends no signal and answers false in doubt. Its proof (`proven`) is ESRCH
   for the group, a reused pid of the reaped leader, or on Linux the listing below.
 - `Terminate` needs the same proof before it reports `already_exited` or `graceful`

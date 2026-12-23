@@ -29,7 +29,7 @@ type recordedRun struct {
 func newRecordedRun(t *testing.T, s Store) *recordedRun {
 	t.Helper()
 	r := &recordedRun{t: t, store: s, stderr: &lockedBuffer{}}
-	r.Writer = s.NewRecordingWriter([]byte("schema_version: 0\n"), r.stderr)
+	r.Writer = recordingWriter(s, []byte("schema_version: 0\n"), r.stderr)
 	create := r.processes.ops.create
 	r.processes.ops.create = func(path string) (processRecordFile, error) {
 		file, err := create(path)

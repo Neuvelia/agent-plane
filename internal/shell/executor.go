@@ -24,6 +24,9 @@ type Executor struct {
 	// Policy tunes termination of a canceled node's process tree. The zero
 	// value selects proctree's defaults.
 	Policy proctree.Policy
+	// Recorder gives the owned-process record of the node nodeID starts
+	// (ADR-0083); nil records nothing.
+	Recorder func(nodeID string) proctree.Recorder
 
 	// terminate replaces tree termination in tests to make a leak deterministic.
 	terminate func(*proctree.Tree, context.Context, proctree.Policy) (proctree.Outcome, error)
@@ -137,7 +140,7 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	stdout := &logWriter{limit: e.limit(), stream: "stdout", observe: request.Observe}
 	stderr := &logWriter{limit: e.limit(), stream: "stderr", observe: request.Observe}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	tree, err := proctree.Start(cmd)
+	tree, err := proctree.StartRecorded(cmd, nil, e.recorderFor(nodeID))
 	if err != nil {
 		return result, &ExecutionError{NodeID: nodeID, Kind: FailureStart, Result: result, Cause: err}
 	}
@@ -148,6 +151,7 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	err = tree.Wait()
 	close(exited)
 	cancellation := <-stopped
+	tree.Settle() // a background child left in the group stays alone
 	result.EndedAt = time.Now()
 	result.Stdout, result.StdoutOmitted = stdout.retained()
 	result.Stderr, result.StderrOmitted = stderr.retained()
@@ -160,6 +164,13 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	}
 	failure.NodeID, failure.Result, failure.Termination = nodeID, result, cancellation.record()
 	return result, failure
+}
+
+func (e Executor) recorderFor(nodeID string) proctree.Recorder {
+	if e.Recorder == nil {
+		return nil
+	}
+	return e.Recorder(nodeID)
 }
 
 type cancellation struct {

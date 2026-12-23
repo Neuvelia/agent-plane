@@ -148,14 +148,24 @@ func openOperands(c config, in map[string]graph.Value) (left, right *os.File, er
 }
 
 func runDiff(ctx context.Context, cmd *exec.Cmd) (int, error) {
-	return runDiffTree(ctx, cmd, proctree.Policy{})
+	return runDiffTree(ctx, cmd, ownership{})
+}
+
+// ownership is how the process of one check is stopped and recorded.
+type ownership struct {
+	policy   proctree.Policy
+	recorder proctree.Recorder
+}
+
+func (e Executor) ownership() ownership {
+	return ownership{policy: e.Termination, recorder: e.recorder}
 }
 
 // runDiffTree separates lifecycle failures from the two valid comparison exits.
 // The process tree it starts never outlives the call: cancellation terminates
 // it, and a leader that exits on its own has its group swept.
-func runDiffTree(ctx context.Context, cmd *exec.Cmd, policy proctree.Policy) (int, error) {
-	waitErr, err := runOwned(ctx, cmd, policy, "diff")
+func runDiffTree(ctx context.Context, cmd *exec.Cmd, own ownership) (int, error) {
+	waitErr, err := runOwned(ctx, cmd, own, "diff")
 	if err != nil {
 		return 0, err
 	}
@@ -165,7 +175,7 @@ func runDiffTree(ctx context.Context, cmd *exec.Cmd, policy proctree.Policy) (in
 // runOwned runs cmd as an owned process tree with bounded evidence pipes and
 // returns the leader's wait error for the caller to classify. what names the
 // process in errors.
-func runOwned(ctx context.Context, cmd *exec.Cmd, policy proctree.Policy, what string) (waitErr, err error) {
+func runOwned(ctx context.Context, cmd *exec.Cmd, own ownership, what string) (waitErr, err error) {
 	// Own the pipes: exec.Cmd.Wait can otherwise hide copy errors behind exit 1.
 	targets := []io.Writer{cmd.Stdout, cmd.Stderr}
 	readers, writers, err := evidencePipes()
@@ -174,7 +184,7 @@ func runOwned(ctx context.Context, cmd *exec.Cmd, policy proctree.Policy, what s
 	}
 	defer closeAll(readers)
 	cmd.Stdout, cmd.Stderr = writers[0], writers[1]
-	tree, err := startOwned(ctx, cmd, what)
+	tree, err := startOwned(ctx, cmd, own.recorder, what)
 	closeAll(writers)
 	if err != nil {
 		return nil, err
@@ -187,7 +197,8 @@ func runOwned(ctx context.Context, cmd *exec.Cmd, policy proctree.Policy, what s
 		}
 		go func(r *os.File, w io.Writer) { defer r.Close(); _, e := io.Copy(w, r); drained <- e }(r, target)
 	}
-	waitErr, termErr := waitOwned(ctx, tree, policy)
+	waitErr, termErr := waitOwned(ctx, tree, own.policy)
+	tree.Settle()
 	drainErr := awaitDrain(readers, drained, what)
 	if termErr != nil {
 		return nil, fmt.Errorf("terminate %s process tree: %w", what, errors.Join(ctx.Err(), termErr))
@@ -222,11 +233,11 @@ func closeAll(files []*os.File) {
 	}
 }
 
-func startOwned(ctx context.Context, cmd *exec.Cmd, what string) (*proctree.Tree, error) {
+func startOwned(ctx context.Context, cmd *exec.Cmd, recorder proctree.Recorder, what string) (*proctree.Tree, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	tree, err := proctree.Start(cmd)
+	tree, err := proctree.StartRecorded(cmd, nil, recorder)
 	if err != nil {
 		return nil, notStartedError{error: fmt.Errorf("start %s: %w", what, err)}
 	}

@@ -23,7 +23,7 @@ func (e Executor) compareFiles(ctx context.Context, c config, left, right *os.Fi
 	cmd := e.diffCommand(c.Cwd, left, right)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	exit, err := runDiffTree(ctx, cmd, e.Termination)
+	exit, err := runDiffTree(ctx, cmd, e.ownership())
 	out, no := stdout.Finish()
 	errs, ne := stderr.Finish()
 	if err != nil {
