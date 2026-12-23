@@ -57,9 +57,36 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   paths. A rename appears as old-path removal and new-path addition.
   Reject unresolved index stages, submodules and unsupported filesystem
   entries. Hash a symlink's target text without following the final symlink.
+- On Windows `Run` passes `-c core.longpaths=true` on every call
+  (`fixedConfig`, ADR-0082): without it Git omits untracked files past
+  `MAX_PATH` and still exits 0. Callers do not repeat it and nothing is
+  written to config.
+  Git's own path limit stays: on Git 2.51.2.windows.1 an untracked relative
+  path of 4021 characters was listed, 4272 and 5025 were dropped with no error.
+- Git for Windows opens a folder `dot.` as `dot`, lists nothing below it and
+  exits 0, so on Windows `CheckNames` (`observe.go`) reads the real names:
+  every snapshot (`observeIndex`, Gate and adapter alike), the working-tree
+  count and attemptdiff's `Snapshot` do this. It covers wholly ignored folders,
+  except in the count, which never includes them, and enters neither `.git`
+  nor a symlink or junction. It also refuses a name that is not valid Unicode (a lone
+  UTF-16 surrogate), which Git cannot open either. A folder that is gone when
+  looked at again is skipped; any other error listing a folder, or telling
+  whether an entry is one, fails closed. Do not
+  replace it with a check of Git's listing.
+- On Windows the count's one `status` call also lists ignored entries
+  (`--ignored=matching`), and the name walk does not enter the folders an
+  ignore rule matches (`ignoredFolders`). Do
+  not skip a folder that only holds ignored files: Git may have missed a file
+  there. If that listing fails, a plain `status` is counted and the walk
+  enters every folder; the walk has its own
+  3 s bound and reports `timeout` beyond it.
 - `ConfinedPath` rejects absolute, empty, invalid UTF-8 and NUL paths, dot
   or parent segments, `.git` in any letter case, and symlink or non-directory
-  ancestors. Validate each listed path before inspection; do not replace
+  ancestors. On Windows it also rejects a component Win32 would rewrite
+  (trailing dot or space, reserved device name, a colon or a backslash; paths
+  that are not valid UTF-8 are refused on every system), also
+  for a path that is only in the index, so it is an inspection error, never
+  silently skipped or read as its sibling; these names are ordinary elsewhere. Validate each listed path before inspection; do not replace
   this with string prefix matching. These checks handle untrusted Git paths
   but do not make concurrent workspace writes safe or provide a filesystem
   sandbox.

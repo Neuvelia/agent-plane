@@ -4,6 +4,9 @@
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
 needs_decision:
+  - id: F1.6b-Q3
+    feature: F1.6b
+    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
@@ -16,6 +19,15 @@ needs_decision:
   - id: F3.3-Q11
     feature: F3.3
     text: "Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11)."
+  - id: F3.11-Q1
+    feature: F3.11
+    text: "Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1)."
+  - id: F3.11-Q2
+    feature: F3.11
+    text: "Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2)."
+  - id: F3.11-Q3
+    feature: F3.11
+    text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -495,6 +507,7 @@ features:
     decisions: ["ADR-0016"]
     divergences: []
     tasks: []
+    note: "Windows (#324, D3 = A): gitstate.Run przekazuje -c core.longpaths=true w każdym wywołaniu Git, więc nieśledzone pliki za MAX_PATH nie omijają już bramki; nazwa przepisywana przez Win32 (kropka lub spacja na końcu, nazwa urządzenia, dwukropek, backslash) albo niepoprawna jako Unicode, także nazwa folderu (nazwy czytane z systemu plików, bo Git nic w takim folderze nie listuje), to błąd inspekcji, nie wynik „w zakresie”. Na Git 2.51.2.windows.1 ścieżka względna 4021 znaków jest widziana, 4272 i 5025 są pomijane bez błędu. Testy: internal/gate/changed_files_test.go::TestChangedFilesScopeRedForOverlongPathOutOfScope, internal/gitstate/longpath_test.go, internal/gitstate/winnames_windows_test.go, internal/gate/changed_files_windows_test.go (tylko Windows)."
   - id: F2.1
     name: "Graph Canvas"
     kind: roadmap
@@ -916,7 +929,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). T4a gotowe: store.Reopen i Proceed (blokada runu, walidacja logu, usunięcie urwanej ostatniej linii dopiero po preconditions, writer przyjmujący najpierw run_resumed) i resume_count w runs list/show; runs resume jeszcze nie istnieje. Przed T4b otwarte pytania do właściciela F3.3-Q9 do Q11 oraz wymóg kompletnego logu: run z --resumable nie startuje node'a po błędzie zapisu zdarzeń (T1), a resume nie rusza, gdy pierwszy proces żyje (T4b, ADR-0083). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. Kryteria F3.3-AC1 i AC2 pozostają otwarte (T1, T4b-T9)."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); run_resumed nic jeszcze nie emituje. T1 gotowe: run i serve --resumable zapisują wejścia grafu i zaakceptowane wyjścia w values/SHA256.json oraz manifest resume.json (0600, poza eksportem, bez redakcji wartości), node_finished niesie value_ref, a po błędzie zapisu zdarzeń taki run nie startuje node'a ani próby. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). T4a gotowe: store.Reopen i Proceed (blokada runu, walidacja logu, usunięcie urwanej ostatniej linii dopiero po preconditions, writer przyjmujący najpierw run_resumed) i resume_count w runs list/show; runs resume jeszcze nie istnieje. Przed T4b otwarte pytania do właściciela F3.3-Q9 do Q11 oraz wymóg kompletnego logu: run z --resumable nie startuje node'a po błędzie zapisu zdarzeń (T1), a resume nie rusza, gdy pierwszy proces żyje (T4b, ADR-0083). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. Kryteria F3.3-AC1 i AC2 pozostają otwarte (T4b-T9)."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
@@ -1288,6 +1301,7 @@ features:
     phase: 3
     priority: P1
     status: in_progress
+    spec: docs/features/F3.11-local-diagnostics.md
     owner_package: runner-daemon
     depends_on: ["F3.2", "F3.4"]
     acceptance:
@@ -1295,10 +1309,10 @@ features:
         text: "Bundle nie zawiera repo contents ani sekretów domyślnie."
         status: open
         evidence: []
-        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego"
+        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON"
     out_of_scope:
       - "Remote support tooling później."
-    decisions: ["ADR-0025"]
+    decisions: ["ADR-0025", "ADR-0076"]
     divergences: []
     tasks: []
   - id: F4.1
@@ -3286,7 +3300,7 @@ features:
       - text: "Windows: katalog scratch nie ma prywatnych uprawnień wymaganych przez ADR-0026 (katalog 0700, pliki 0600) — os.MkdirTemp ignoruje 0700, a Chmod 0600 zmienia tylko atrybut tylko-do-odczytu; dostęp wynika z ACL dziedziczonych z katalogu TEMP. Przy domyślnym %TEMP% w profilu są to SYSTEM, Administratorzy i użytkownik; przy TMP/TEMP wskazującym katalog współdzielony kopie mogą być czytelne dla innych użytkowników."
         issue: 324
     tasks: [84, 324]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Linuksie i Windows TestDiffOverlongPathIsCountedNotListed (na macOS pomijany: PATH_MAX to 1024 bajty)."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Linuksie i Windows TestDiffOverlongPathIsCountedNotListed (na macOS pomijany: PATH_MAX to 1024 bajty). Plik za MAX_PATH w limicie zdarzenia jest listowany bez core.longpaths w repozytorium (TestDiffListsAPathOverMaxPath); na Windows nazwa przepisywana przez Win32 to E_DIFF_UNSUPPORTED_ENTRY (internal/adapter/attemptdiff/winnames_windows_test.go)."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
@@ -3636,7 +3650,8 @@ features:
       - id: F1.6b-AC3
         text: "Edycja poza allowed_paths lub nieparsowalna odpowiedź nie zapisuje pliku i daje red edit_out_of_scope / edit_format."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/apply_test.go::TestRejectedReplyLeavesTheTreeUntouched"
       - id: F1.6b-AC4
         text: "Zdalny endpoint bez data_egress: remote kończy preflight błędem; fake serwer nie dostaje żadnego żądania."
         status: open
@@ -3664,7 +3679,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived

@@ -405,7 +405,12 @@ instead of failing on an unknown field.
   is a subset of uncertain),
   and the optional `node_finished.value_ref` (output port to the SHA-256 of its
   private value file, never a value). Readers reject them below 21. Nothing
-  emits them yet: the resume entry point is a later F3.3 task. An uncertain node
+  emits `run_resumed` yet: the resume entry point is a later F3.3 task.
+  `value_ref` is emitted only by a run started with `--resumable` (T1), whose
+  directory also holds `values/<sha256>.json` (graph inputs and accepted outputs,
+  complete and not redacted) and the launch manifest `resume.json`, all 0600 and
+  never exported. Such a run starts no node and no attempt after a persist error,
+  so its log never lacks work that ran. An uncertain node
   without `--retry` adds no fact: resume refuses with
   `E_RESUME_UNCERTAIN_NODES` before any append and the run stays `interrupted`
   (ADR-0070, amendment 2026-12-22).

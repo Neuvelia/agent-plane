@@ -92,6 +92,11 @@ type Options struct {
 	// events at the first error; it is reported in RunResult.PersistError and the
 	// caller must treat the run as not durable (serve also cancels the run).
 	Persist func(events.Event) error
+	// AcceptedValues stores the outputs of accepted nodes for a later resume
+	// (F3.3, ADR-0070). Setting it makes the run resumable and requires Persist:
+	// node_finished then carries value_ref, and after a persist error the run
+	// starts no node and no further attempt. Nil, the default, does neither.
+	AcceptedValues AcceptedValues
 	// RecordValues emits one bounded, redacted value_recorded fact per supplied
 	// graph input and per accepted output port (ADR-0023). Off by default;
 	// LogRedactions apply and must be valid UTF-8 when it is on.
@@ -211,13 +216,17 @@ type runMachine struct {
 	// concurrency is the effective per-run bound recorded in run_started.
 	concurrency int
 	// shellLogs is Options.ShellLogs; nil keeps no Shell log artifact.
-	shellLogs   ShellLogs
-	nodeStarted map[string]time.Time
-	decisions   DecisionProvider
-	values      *valueRecorder
-	diffs       *diffRecorder
-	attemptIDs  IDGenerator
-	clock       trace.Clock
+	shellLogs ShellLogs
+	// acceptedValues is Options.AcceptedValues; valueRefs holds what it returned
+	// for each node about to succeed.
+	acceptedValues AcceptedValues
+	valueRefs      map[string]map[string]string
+	nodeStarted    map[string]time.Time
+	decisions      DecisionProvider
+	values         *valueRecorder
+	diffs          *diffRecorder
+	attemptIDs     IDGenerator
+	clock          trace.Clock
 	// ctx is the run context, including the run deadline. It is read only to
 	// derive the typed cancel cause for terminal reasons (ADR-0028).
 	ctx context.Context
@@ -328,6 +337,13 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 			return machine.snapshot(), nil
 		}
 
+		if machine.logLost() {
+			machine.result.Failure = &run.Failure{Kind: run.FailureScheduler, Err: errLogLost}
+			machine.skipUnstarted()
+			machine.finish(ctx, run.RunFailed)
+			return machine.snapshot(), nil
+		}
+
 		state := batchState{
 			attempts:  map[string]events.AttemptID{},
 			numbers:   map[string]int{},
@@ -411,6 +427,9 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		limits:      options.TimeLimits,
 		concurrency: effectiveConcurrency(options),
 		shellLogs:   options.ShellLogs,
+
+		acceptedValues: options.AcceptedValues,
+		valueRefs:      map[string]map[string]string{},
 	}
 	for _, id := range ids {
 		nodeRunID, err := options.IDs.NewNodeRunID()
@@ -491,7 +510,7 @@ func (m *runMachine) record(id, from, to string) {
 			}
 			if from == string(run.NodeRunning) {
 				duration := m.clock.Now().Sub(m.nodeStarted[id]).Milliseconds()
-				event.Type, event.Payload = events.NodeFinished, events.NodeFinishedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes, DurationMS: &duration}
+				event.Type, event.Payload = events.NodeFinished, events.NodeFinishedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes, DurationMS: &duration, ValueRef: m.valueRefs[id]}
 			} else {
 				event.Type, event.Payload = events.NodeTerminated, events.NodeTerminatedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes}
 			}

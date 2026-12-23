@@ -83,6 +83,7 @@ feature contract.
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
 | `F3.9d-blast-radius-v0.md` | Draft; ADR-0078 accepted (owner decisions 2026-12-18); consequence levels L1-L3 computed by the engine, shown in the approval panel and Inbox; depends on F3.9 for L3 inputs (#187) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
+| `F3.11-local-diagnostics.md` | Draft; ADR-0076 proposed; allowlisted local diagnostics file, no code yet |
 | `F3.1c-shell-workspace-isolation.md` | Implemented on Linux and macOS; ADR-0041 accepted; extends ADR-0024 to loop Shell producers in `units` (#189); AC10 open for Windows (#324) |
 | `F2.3b-json-field-selection.md` | Draft; ADR-0040 proposed (needs owner choice vs. future Code node; #185) |
 
@@ -95,7 +96,7 @@ feature contract.
 
 ## Later phases
 
-F3.6, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
+F3.6, F3.10 and all of F4-F6 have no spec yet. Their
 IDs and priorities are tracked in `docs/roadmap.md`; implementation specs are
 created when a feature becomes active.
 
