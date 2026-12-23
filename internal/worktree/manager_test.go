@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"agentplane/internal/gitstate"
+	"agentplane/internal/testenv"
 )
 
 const (
@@ -19,6 +20,7 @@ const (
 )
 
 func TestNewManagerRootPermissionsAndKind(t *testing.T) {
+	testenv.RequireUnixPermissions(t) // Windows: root_windows_test.go
 	dir := canonical(t, t.TempDir())
 	fresh := filepath.Join(dir, "a", "b", "root")
 	if _, err := NewManager(fresh); err != nil {
@@ -56,7 +58,7 @@ func TestCreateMakesDetachedLinkedWorktreeAtBase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Path() != filepath.Join(f.mgr.Root(), "agentplane-"+runID+"-"+nodeA) {
+	if h.Path() != filepath.Join(f.mgr.Root(), directoryName(runID, nodeA)) {
 		t.Fatalf("path derives only from validated ids: %s", h.Path())
 	}
 	if info, err := os.Lstat(filepath.Join(h.Path(), ".git")); err != nil || info.IsDir() {
@@ -99,7 +101,7 @@ func TestCreateDoesNotRunPostCheckoutHook(t *testing.T) {
 
 func TestCreateRefusesExistingAndSymlinkedTargets(t *testing.T) {
 	f := newFixture(t)
-	target := filepath.Join(f.mgr.Root(), "agentplane-"+runID+"-"+nodeA)
+	target := filepath.Join(f.mgr.Root(), directoryName(runID, nodeA))
 	if err := os.Mkdir(target, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +109,7 @@ func TestCreateRefusesExistingAndSymlinkedTargets(t *testing.T) {
 	wantCode(t, err, CodeCreate)
 
 	outside := t.TempDir()
-	link := filepath.Join(f.mgr.Root(), "agentplane-"+runID+"-"+nodeB)
+	link := filepath.Join(f.mgr.Root(), directoryName(runID, nodeB))
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}

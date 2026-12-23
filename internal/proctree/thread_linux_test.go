@@ -84,8 +84,8 @@ func TestTerminateKillsAProcessWhoseMainThreadExited(t *testing.T) {
 	// in cleanup: kill it through the tree's own handle (never a bare pid).
 	t.Cleanup(func() { _ = tree.cmd.Process.Kill() })
 	waitMainThreadExited(t, pid)
-	if n := countLiveGroup(tree.pgid); n != 1 {
-		t.Fatalf("countLiveGroup = %d; a process with a running thread is a live member", n)
+	if members, err := GroupMembers(tree.pgid); err != nil || len(members) != 1 || !members[0].Live {
+		t.Fatalf("members = %+v, %v; a process with a running thread is a live member", members, err)
 	}
 	out, err := tree.Terminate(context.Background(), Policy{Grace: 100 * time.Millisecond})
 	if err != nil {

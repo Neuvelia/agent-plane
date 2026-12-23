@@ -156,7 +156,8 @@ function InputsGroup({ chosen, loading, def, values, onChange }: { chosen: boole
 
 // Max concurrency is set per run (ADR-0064): a stepper from 1 to the engine's limit, starting at
 // the engine default, disabled while the capability report gives no usable value (a dash).
-// The Agent workspace has no per-run setting (#210): it is shown as the graph file declares it.
+// The Agent workspace is decided (#210): the graph file is the contract, no per-run override.
+// The switch is read-only and shows what the file declares.
 export function OptionsGroup({ def, capabilities, concurrency, locked, onStep }: { def: Definition | null; capabilities: CapabilityResult | 'loading' | null; concurrency: number | null; locked: boolean; onStep: (delta: 1 | -1) => void }) {
   const { t } = useI18n()
   const { agents, isolated } = agentWorkspace(def)

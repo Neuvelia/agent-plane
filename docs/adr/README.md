@@ -49,20 +49,21 @@ Phase 3:
 [ADR-0024 - Workspace isolation with Git worktrees and deterministic integration](0024-workspace-isolation-with-git-worktrees.md)
 (accepted; real-Codex sandbox spike passed; implemented by F3.1, with a real-Codex run recorded in
 `docs/validation/F3.1-real-codex-demo.md`).
-[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; proposed 2026-12-22; owner chose D2 = B on #324; amends the platform scope of ADR-0024).
+[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; accepted 2026-12-22 by the owner, W-T1 and W-T2a implemented; D2 = B on #324; amends the platform scope of ADR-0024).
 
 F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
 
 F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 D2):
 [ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
-amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278),
+amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278; amended 2026-12-22, #412),
 amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
 extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting);
-D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; not implemented): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
+D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1 and O2 implemented, nothing calls them yet, O3-O7 not): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
-[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
+[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414),
+[ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner).
 
 F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
@@ -102,7 +103,8 @@ Desktop presentation:
 [ADR-0048 - Welcome and setup as a four-step setup](0048-four-step-setup.md) (F2.11, F2.12; proposed 2026-11-27),
 [ADR-0049 - New run with a live preflight](0049-new-run-with-preflight.md) (F2.5e),
 [ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27),
-[ADR-0072 - Run inspector, revised: the run told as a story](0072-run-inspector-as-a-story.md) (F2.5g; proposed 2026-11-29; accepted 2026-12-19, D2; amended 2026-12-19, D1: timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView`, with the F2.7 check facts kept (2026-12-20); numbered 0051 before the merge with `main`; renumbered to 0072 to avoid a clash with another open PR).
+[ADR-0072 - Run inspector, revised: the run told as a story](0072-run-inspector-as-a-story.md) (F2.5g; proposed 2026-11-29; accepted 2026-12-19, D2; amended 2026-12-19, D1: timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView`, with the F2.7 check facts kept (2026-12-20); numbered 0051 before the merge with `main`; renumbered to 0072 to avoid a clash with another open PR),
+[ADR-0084 - Desktop navigation and disclosure](0084-desktop-navigation-and-disclosure.md) (F2.5j; proposed 2026-12-22; published as ADR-0081 in #406 and renumbered, because that number was taken).
 
 F1.2b: [ADR-0051 - Claude Code adapter: process permissions and evidence](0051-claude-code-process-permissions-and-evidence.md) (accepted 2026-11-27, pending spike),
 [ADR-0052 - Template safety rules admit the Claude Code adapter](0052-template-rules-admit-claude-code.md) (F2.12, F1.2b; accepted 2026-11-29),
@@ -138,4 +140,4 @@ Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the
 [ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),
 [ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205),
 [ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
-[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3 and 6 amended 2026-12-22, F3.3-Q8: an uncertain node without `--retry` refuses the resume).
+[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3, 4 and 6 amended 2026-12-22, F3.3-Q6 to Q8: a pending run cancel is finished `cancelled`, a resumable run stores its launch context, a run without `--resumable` and an uncertain node without `--retry` refuse the resume).

@@ -126,6 +126,9 @@ func admitAndResolveSecrets(ctx context.Context, definition *graph.Definition, e
 	if err != nil {
 		return policyPreparation{}, secretResolution{}, err
 	}
+	if err := checkLaunchDelivery(definition, policy.launch, executor); err != nil {
+		return policyPreparation{}, secretResolution{}, err
+	}
 	resolution, err := preflightSecrets(ctx, definition, executor, options, redactions)
 	if err != nil {
 		return policyPreparation{}, secretResolution{}, err
@@ -203,6 +206,8 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.diffs = prepared.diffs
 	machine.grants = prepared.grants
 	machine.policy = prepared.policy.evaluated
+	machine.launch = prepared.policy.launch
+	machine.writes = prepared.policy.writes
 	machine.scanner = options.WorkspaceScanner
 	machine.recordGraphInputs(prepared.graphInputs)
 	machine.cancelMu.Unlock()

@@ -33,6 +33,9 @@ func (s *session) setLoop(op Op) *Error {
 	if n.Loop != nil && n.Loop.Tiers != nil {
 		return loopError(op.Node, "replacing this loop would drop its tiers", "change the loop with the targeted loop operations, or edit tiers in the YAML text")
 	}
+	if n.Loop != nil && n.Loop.Baseline != nil {
+		return loopError(op.Node, "replacing this loop would drop its baseline", "change the loop with the targeted loop operations, or edit baseline in the YAML text")
+	}
 	if lo, hi := attemptBounds(); op.MaxAttempts != nil && (*op.MaxAttempts < lo || *op.MaxAttempts > hi) {
 		return loopError(op.Node, fmt.Sprintf("max_attempts must be from %d to %d", lo, hi), "")
 	}

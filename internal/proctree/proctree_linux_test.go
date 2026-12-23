@@ -59,22 +59,32 @@ func TestGroupOfOnlyZombiesIsEmpty(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = cmd.Wait() })
 	pgid := cmd.Process.Pid
-	// the exit is asynchronous: wait (bounded) until nothing in the group can run
-	deadline := time.Now().Add(10 * time.Second)
-	for countLiveGroup(pgid) != 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the child never became a zombie")
-		}
-		time.Sleep(5 * time.Millisecond)
+	if err := waitExited(pgid); err != nil {
+		t.Fatal(err)
 	}
 	if countGroup(pgid) != 1 || syscall.Kill(-pgid, 0) != nil {
 		t.Fatalf("fixture is not a zombie-only group: members=%d", countGroup(pgid))
 	}
-	tree := &Tree{done: make(chan struct{})} // the leader is not reaped, as from the tree's view
-	tree.pgid, tree.kill = pgid, syscall.Kill
-	if !tree.groupEmpty() {
-		t.Fatal("a group of only zombies must count as empty")
+	tree := unreapedTree(pgid)
+	// While other programs fork, a look may see no live member and yet lack proof.
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		state := tree.look()
+		if state == provenGone {
+			return
+		}
+		if state == maybeLive || time.Now().After(deadline) {
+			t.Fatalf("look = %v; a group of only zombies must count as empty", state)
+		}
 	}
+}
+
+// unreapedTree owns the group pgid, whose leader is not reaped as far as the tree
+// knows.
+func unreapedTree(pgid int) *Tree {
+	tree := &Tree{done: make(chan struct{})}
+	tree.pgid, tree.kill = pgid, syscall.Kill
+	tree.onlyZombies, tree.noneListed, tree.readProcess = onlyZombies, noneListed, ReadProcess
+	return tree
 }
 
 func TestGroupWithALiveMemberIsNotEmpty(t *testing.T) {
@@ -88,9 +98,7 @@ func TestGroupWithALiveMemberIsNotEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = stdin.Close(); _ = cmd.Wait() })
-	tree := &Tree{done: make(chan struct{})}
-	tree.pgid, tree.kill = cmd.Process.Pid, syscall.Kill
-	if tree.groupEmpty() {
+	if unreapedTree(cmd.Process.Pid).look() != maybeLive {
 		t.Fatal("a group with a running process must not count as empty")
 	}
 }

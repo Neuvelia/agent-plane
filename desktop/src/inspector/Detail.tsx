@@ -15,6 +15,8 @@ import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
 import { FullLog } from './FullLog'
+import { BaselineSection } from './BaselineSection'
+import { TierLine } from './TierLine'
 
 /** Lines of evidence output quoted as feedback; the full output is in the check card. */
 const FEEDBACK_LINES = 12
@@ -162,6 +164,7 @@ export function AttemptDetail({ run, step, attempt, kind, graph, onOpenSettings 
           {clock(a?.durationMs) ? ` · ${clock(a?.durationMs)}` : ''}
         </span>
       </div>
+      <TierLine attempt={attempt} />
       <Tabs tabs={tabs} value={view} onChange={setTab} label={t('ri.tabs')} />
       <div className="ri-panel" key={view}>
         {view === 'summary' && <AttemptSummary run={run} node={node} attempt={attempt} kind={kind} step={step} />}
@@ -197,6 +200,7 @@ export function LiveAttempt({ run, step, attempt, kind }: { run: RunView; step: 
           {t('ri.state.running')}
         </span>
       </div>
+      <TierLine attempt={attempt} />
       <Section n={1} title={t(previous ? 'ri.live.gotFeedback' : agent ? 'ri.live.gotTask' : 'ri.live.started')}>
         {previous?.check ? <FeedbackQuote check={previous.check} /> : <p className="ri-p small">{t(agent ? 'ri.live.taskNotRecorded' : 'ri.live.commandStarted')}</p>}
       </Section>
@@ -293,6 +297,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
                 </div>
               </Section>
             )}
+            <BaselineSection baseline={node.baseline} />
             {node.check && (
               <Section title={t('ri.check.said', { check: node.check.checkId })} testId="ri-check-sec">
                 <CheckCard check={node.check} />

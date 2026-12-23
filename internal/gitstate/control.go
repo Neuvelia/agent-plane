@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"agentplane/internal/canonpath"
 )
 
 // ControlPaths are the Git control locations of a worktree that snapshots
@@ -79,7 +81,7 @@ func gitDirs(ctx context.Context, root string) ([]string, error) {
 		if !filepath.IsAbs(line) {
 			line = filepath.Join(root, line)
 		}
-		dir, err := filepath.EvalSymlinks(line)
+		dir, err := canonpath.Resolve(line)
 		if err != nil {
 			return nil, err
 		}

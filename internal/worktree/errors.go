@@ -19,11 +19,13 @@ const (
 	CodeSubmodule    Code = "submodule"     // source contains a gitlink
 	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter driver
 	CodeWorktreeRoot Code = "worktree_root" // unsafe or unusable worktree root
+	CodePathTooLong  Code = "path_too_long" // a tracked path does not fit below the worktree root (Windows)
 	CodeCreate       Code = "worktree_create"
 	CodeSnapshot     Code = "snapshot"
 	CodeNestedRepo   Code = "nested_repository" // a unit's worktree contains a nested repository
 	CodeIntegrate    Code = "integrate"
 	CodeRemove       Code = "worktree_remove"
+	CodeReplaced     Code = "directory_replaced" // a worktree directory no longer leads to itself
 	CodeInvalidInput Code = "invalid_input"
 	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
 	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system
@@ -38,6 +40,10 @@ type Error struct {
 
 func (e *Error) Error() string { return "worktree: " + e.Message }
 func (e *Error) Unwrap() error { return e.cause }
+
+// DirectoryRefused reports whether the failure is about a directory the graph
+// names, which the runtime answers with its own suggestion.
+func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
 
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}

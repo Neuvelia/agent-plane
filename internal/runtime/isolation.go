@@ -38,7 +38,13 @@ type WorkspaceSource struct {
 }
 
 // Workspace is one isolated working directory created for a node run.
-type Workspace interface{ Path() string }
+type Workspace interface {
+	Path() string
+	// CheckDirectory fails when the directory at relative, a path preflight
+	// mapped, or the workspace itself was replaced and may lead elsewhere. A
+	// missing directory is not an error. The error is safe to show.
+	CheckDirectory(relative string) error
+}
 
 // WorkspaceSnapshot is the commit recorded for an accepted unit.
 type WorkspaceSnapshot struct {
@@ -78,8 +84,8 @@ type isolationPlan struct {
 	source  WorkspaceSource
 	nodes   map[string]bool
 	guard   sourceGuard
-	// shells holds the resolved directories of the isolated Shell nodes.
-	shells map[string]shellPlacement
+	// placements holds the resolved directories of every isolated node.
+	placements map[string]nodePlacement
 }
 
 func (p isolationPlan) active() bool { return len(p.nodes) > 0 }
@@ -100,12 +106,33 @@ func isolationRequested(n graph.NodeDefinition) (bool, error) {
 	return false, fmt.Errorf(`isolation must be "none" or "worktree", got %q`, fmt.Sprint(raw))
 }
 
+const (
+	isolationSuggestion = "set isolation only on a loop Agent or loop Shell listed in units, in a clean Git repository, with a workspace manager configured"
+	directorySuggestion = "use a directory of the source repository that is in the base commit: commit a file in it, or point the key at a parent directory that is already committed and reach the new directory from the command by a relative path"
+)
+
 func isolationFailure(d *graph.Definition, id, message string) error {
+	return isolationDiagnostic(d, id, message, isolationSuggestion)
+}
+
+// placementFailure reports err, which stopped preflight from finding where an
+// isolated node works. A refused directory gets its own suggestion: the node is
+// eligible for isolation, only the directory it names is not usable.
+func placementFailure(d *graph.Definition, id, step string, err error) error {
+	suggestion := isolationSuggestion
+	var refusal interface{ DirectoryRefused() bool }
+	if errors.As(err, &refusal) && refusal.DirectoryRefused() {
+		suggestion = directorySuggestion
+	}
+	return isolationDiagnostic(d, id, fmt.Sprintf("node %q: %s%v", id, step, err), suggestion)
+}
+
+func isolationDiagnostic(d *graph.Definition, id, message, suggestion string) error {
 	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: []graph.Diagnostic{{
 		Severity: graph.SeverityError, Code: "E_ISOLATION_PREFLIGHT", GraphID: d.ID,
 		Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".config.isolation"},
 		Message:    message,
-		Suggestion: "set isolation only on a loop Agent or loop Shell listed in units, in a clean Git repository, with a workspace manager configured",
+		Suggestion: suggestion,
 	}}}}
 }
 
@@ -144,10 +171,7 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if err != nil {
 		return plan, err
 	}
-	if err := checkIsolatedGateDirs(d, ids, plan.source.Root); err != nil {
-		return plan, err
-	}
-	if plan.shells, err = placeShells(ctx, d, ids, plan); err != nil {
+	if plan.placements, err = placeNodes(ctx, d, ids, plan); err != nil {
 		return plan, err
 	}
 	plan.guard = captureSourceGuard(ctx, plan.source.Root)
@@ -188,7 +212,7 @@ func resolveIsolationSource(ctx context.Context, d *graph.Definition, ids []stri
 	for _, id := range ids {
 		workspace, err := sourceWorkspace(ctx, d.Nodes[id], manager)
 		if err != nil {
-			return WorkspaceSource{}, isolationFailure(d, id, fmt.Sprintf("node %q: workspace isolation preflight failed: %v", id, err))
+			return WorkspaceSource{}, placementFailure(d, id, "workspace isolation preflight failed: ", err)
 		}
 		source, seen := resolved[workspace]
 		if !seen {
@@ -267,13 +291,10 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt events.AttemptID) bool {
 	state := m.worktrees[id]
 	fail := func(code, step string, err error) bool {
-		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-			m.transitionNode(id, run.NodeCancelled)
-			return false
-		}
-		m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: &isolationError{code: code, err: fmt.Errorf("%s for node %q: %w", step, id, err)}}
-		m.transitionNode(id, run.NodeFailed)
-		return false
+		return m.endUnintegrated(ctx, id, &isolationError{code: code, err: fmt.Errorf("%s for node %q: %w", step, id, err)})
+	}
+	if err := m.directoriesOf(id).check(ctx); err != nil {
+		return m.endUnintegrated(ctx, id, err)
 	}
 	runID := string(m.result.RunID)
 	unitRef, err := m.isolation.manager.UnitRef(runID, id)
@@ -304,6 +325,19 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 	m.tipRef, m.tipCommit = tipRef, result.TipCommit
 	m.appendEvent(events.Event{Type: events.WorkspaceIntegrated, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: attempt, Payload: integrated})
 	return true
+}
+
+// endUnintegrated ends an accepted node whose files could not be delivered:
+// cancelled when err is the run's own cancellation, an executor failure
+// otherwise. It returns false, the answer of integrateIsolated.
+func (m *runMachine) endUnintegrated(ctx context.Context, id string, err error) bool {
+	if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		m.transitionNode(id, run.NodeCancelled)
+		return false
+	}
+	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: err}
+	m.transitionNode(id, run.NodeFailed)
+	return false
 }
 
 // recordConflict reports a merge conflict as evidence and ends the node as

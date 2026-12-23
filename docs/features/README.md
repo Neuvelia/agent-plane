@@ -44,7 +44,7 @@ feature contract.
 | `F1.7-return-envelope-scoped-retry.md` | Implemented; ADR-0015 |
 | `F1.8-changed-files-scope-check.md` | Implemented; ADR-0016 |
 | `F1.4b-test-command-loop-check.md` | Implemented; ADR-0042 (accepted) |
-| `F1.4c-baseline-and-golden-preflight.md` | Draft; ADR-0067 accepted 2026-12-21; zero-attempt baseline and golden-patch classification of `test_command` checks (#204) |
+| `F1.4c-baseline-and-golden-preflight.md` | In progress; ADR-0067 accepted 2026-12-21, amended 2026-12-22; the zero-attempt baseline of `test_command` checks is implemented, the golden-patch proof is not (#204) |
 | `F1.6b-tiered-model-ladder.md` | In progress; ADR-0066 accepted 2026-12-21; loop tiers over the existing adapters are implemented (slice 1), the tool-less `model` adapter is not (#203) |
 
 ## Phase 2 - Local IDE and vertical slice
@@ -77,7 +77,7 @@ feature contract.
 | `F3.5-artifact-store-local.md` | Implemented; ADR-0074 accepted (owner, 2026-12-19); opt-in full Shell log as a run-directory artifact (#200); T1-T6 implemented, every criterion met (#369) |
 | `F3.7-export.md` | Implemented (`runs export` JSON/CSV, export schema v1; T1-T5, #326, #327); ADR-0075 accepted (owner, 2026-12-20, including its amendments); evidence source for F3.8-AC1 and F3.10-AC2 |
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
-| `F3.9-execution-policy-v0.md` | Draft; event types `policy_evaluated`/`policy_violation` (schema 14) exist but are not emitted; ADR-0029 accepted (shared with F3.8) |
+| `F3.9-execution-policy-v0.md` | In progress (F3.9a T1-T6 implemented): `policy_evaluated` and `policy_violation` (schema 14) are emitted; Shell `shell`/`commands` are enforced by the launcher, Shell writes are detected per node in audit, and a secret found in a workspace blocks the node in enforce; ADR-0029 accepted (shared with F3.8; amended 2026-12-22 for secret violations) |
 | `F3.3-resume-recovery.md` | Draft; ADR-0070 accepted 2026-12-21; resumable runs persist accepted values outside events (#207) |
 | `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |

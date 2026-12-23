@@ -114,7 +114,10 @@ type LoopDefinition struct {
 	MaxAttempts int
 	// Tiers is the optional adapter ladder of an Agent loop (F1.6b); nil means
 	// the node's config.adapter runs every attempt.
-	Tiers    []LoopTier
+	Tiers []LoopTier
+	// Baseline is the optional run of the Gate before attempt 1 (F1.4c); nil
+	// means the producer always starts.
+	Baseline *LoopBaseline
 	Gate     LoopGateDefinition
 	Bindings []LoopBinding
 }

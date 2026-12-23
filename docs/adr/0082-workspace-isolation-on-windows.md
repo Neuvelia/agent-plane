@@ -1,15 +1,17 @@
 # ADR-0082 - Workspace isolation (Git worktrees) on Windows
 
-**Status:** proposed. Owner decision D2 = B of [#324](https://github.com/Neuvelia/agent-plane/issues/324) is ticked
-("make worktree isolation work on Windows, a scope change of F3.1, recorded in an ADR"). Everything below that goes
-beyond that decision is a proposal for the owner to accept, change or reject.
+**Status:** accepted in full (owner, 2026-12-22, F3.1-Q10); implementation in progress (tasks W-T1..W-T6 in the F3.1 spec; W-T1 and W-T2a done; W-T2 was split in two). It
+details owner decision D2 = B of [#324](https://github.com/Neuvelia/agent-plane/issues/324) ("make worktree isolation
+work on Windows, a scope change of F3.1, recorded in an ADR"). Accepted with F3.1-Q10: the short default root with
+hashed directory names (section 3), the Windows-only line-endings rule (1a), no new event schema number (2a), the four
+new preflight codes including `case_collision` on macOS (5), and the W-T1..W-T6 split.
 **Date:** 2026-12-22
 **Amends:** [ADR-0024](0024-workspace-isolation-with-git-worktrees.md): the platform scope ("Linux and macOS only");
 on Windows, decision 7 (the effective `core.autocrlf` and `core.eol` are read from system and global config and passed
 with `-c`; the hooks path is not `/dev/null`) and decision 8 (default root leaf, directory names, ACL instead of mode
 `0700`, removal); on macOS, preflight (`case_collision`, section 5). The guarantees of ADR-0024 are unchanged.
 **Related:** ADR-0060 decision 9 (Agent adapters fail closed on Windows), F3.4a (Job Objects, merged), #393 (Git
-runner on Windows, F1.8, open), F3.1b, F3.1c (ADR-0041)
+runner on Windows, F1.8, merged), F3.1b, F3.1c (ADR-0041)
 **Feature:** F3.1
 
 ## Context
@@ -32,7 +34,7 @@ rather than keep it Linux/macOS only.
 
 ## Decision
 
-Proposed. ADR-0024's guarantees must hold on Windows without weakening: worktree under a runtime-owned root, refs as
+ADR-0024's guarantees must hold on Windows without weakening: worktree under a runtime-owned root, refs as
 the only delivery, no hooks, filter drivers refused, source checkout untouched (no write to any Git config, shared
 by linked worktrees), a worktree is not a sandbox.
 
@@ -58,7 +60,7 @@ controlled environment that is dropped, with two effects: a CRLF text file whose
 worktree is checked out with LF while Windows tools write CRLF, so the host snapshot would commit whole-file CRLF
 rewrites onto `refs/agentplane/...`.
 
-Proposed rule, on Windows only (Linux and macOS keep ignoring system and global config): preflight reads the effective
+Rule, on Windows only (Linux and macOS keep ignoring system and global config): preflight reads the effective
 `core.autocrlf` and `core.eol` once, with a separate read-only `git config` that includes the system and global
 scopes, and the runner passes them with `-c` on every Git invocation for that source (status, `worktree add`,
 snapshot, guard). Source and worktree then see the same conversion. Any other system or global key stays ignored. When
@@ -75,6 +77,7 @@ names and junctions. `filepath.EvalSymlinks` stays the implementation on Linux a
 enough, because since Go 1.23 it does not evaluate mount points and fails on a path through a junction.
 
 - Comparison is case-insensitive on Windows volumes (the per-directory case-sensitivity flag is honoured when set).
+  Implemented without case folding: Windows returns the case stored on disk, so canonical paths compare exactly.
 - UNC and `\\?\` paths are accepted only if they canonicalise to a local volume (see the volume rule in section 5).
 - A worktree root and a source on different drives are allowed.
 - Every confinement or walk check treats reparse points like symlinks: `os.Lstat` reports a junction as
@@ -86,7 +89,8 @@ enough, because since Go 1.23 it does not evaluate mount points and fails on a p
 
 Today every isolated node would fail on Windows even with a working worktree. `validLocalDirectory`
 (`internal/domain/events/workspace.go`) requires a leading `/` for `workspace_prepared.path` and `source_root`,
-`workspace_released.path` and the policy `scope_root`; `prepareIsolated` (`internal/runtime/isolation.go`) validates
+`workspace_released.path` (the policy `scope_root` accepts a drive path since
+[ADR-0085](0085-windows-scope-root-in-policy-events.md)); `prepareIsolated` (`internal/runtime/isolation.go`) validates
 the payload and fails the node with `E_WORKSPACE_CREATE`. `validateIntegrateInput` (`internal/worktree/integrate.go`)
 has the same check on `src.Root`.
 
@@ -96,13 +100,13 @@ canonicalises to a drive path first. The length, UTF-8 and control-character bou
 lexical and the same on every OS, so a log written on Windows can be read on Linux. `src.Root` is checked with
 `filepath.IsAbs`, as `validateCreate` already does.
 
-No event type or field changes, but the accepted values of a durable contract do. Whether that takes a new event
-schema number is an owner decision (F3.1-Q10). The decoder validates payloads, so an older binary refuses such a
-record either way:
+No event type or field changes, but the accepted values of a durable contract do. The event schema number does not
+change (owner, F3.1-Q10; the same as ADR-0085 for `scope_root`). The decoder validates payloads, so an older binary
+refuses such a record either way:
 
-- **Keep the current number (recommended).** Validation only accepts more than before, as in ADR-0074. An older binary
+- **Keep the current number (chosen).** Validation only accepts more than before, as in ADR-0074. An older binary
   reports a log holding a Windows path as corrupt; logs without one stay readable by it.
-- **Take the next number.** An older binary reports "unsupported schema" instead of "corrupt", but for every log the
+- **Take the next number (rejected).** An older binary reports "unsupported schema" instead of "corrupt", but for every log the
   new version writes, on every OS.
 
 ### 3. Long paths and the root
@@ -118,7 +122,7 @@ become `agentplane-<first 16 hex of sha256(runID + "/" + nodeRunID)>` (the `agen
 leftovers remain identifiable; a collision is still refused by `requireAbsent`; the full path stays in events). This
 applies on Windows only. Budget with a user name of length `u`: the ADR-0024 default
 (`...\AppData\Local\agentplane\worktrees\agentplane-<uuid>-<uuid>\`) takes 130 + `u` characters and leaves about
-129 - `u` for repository paths; the proposed root takes about 66 + `u` and leaves about 193 - `u`. Preflight refuses
+129 - `u` for repository paths; the new root takes about 66 + `u` and leaves about 193 - `u`. Preflight refuses
 a base tree whose longest tracked path does not fit (`path_too_long`).
 
 ### 4. Permissions, locking and removal
@@ -191,8 +195,8 @@ created (Developer Mode or an elevated process).
   inherit this ADR's platform rules; W-T4 lifts the F3.1c refusal `requireShellPlatform` on Windows.
 - ADR-0060 decision 9 stays: Agent adapters keep failing closed on Windows. This ADR does not enable them.
 - F3.1b-AC13, `F3.1b-downstream-file-visibility.md`, `F3.1c-shell-workspace-isolation.md` and ADR-0041 say Windows
-  "fails preflight with the existing platform message". No such message existed; F3.1c added its own refusal. Once accepted, this ADR supersedes
-  those Windows lines; they are amended in the first W-task pull request, not in the one that adds this ADR.
+  "fails preflight with the existing platform message". No such message existed; F3.1c added its own refusal. This ADR supersedes
+  those Windows lines; they were amended with W-T1.
 
 ## Alternatives considered
 
@@ -234,11 +238,11 @@ isolation mechanism to maintain on one platform.
 ## Compatibility and migration
 
 No graph or storage change, and no new event type or field; the new codes appear only in preflight errors. The accepted
-form of absolute paths in events widens (section 2a); existing logs stay valid. The event schema number (20 today) is
-open in F3.1-Q10, with a recommendation to keep it. Linux behaviour is unchanged. macOS behaviour changes in one case:
+form of absolute paths in events widens (section 2a); existing logs stay valid. The event schema number does
+not change. Linux behaviour is unchanged. macOS behaviour changes in one case:
 `case_collision` now refuses a base tree with case-only path differences when the worktree root is on a
 case-insensitive volume. The F3.1 spec already limits its "Windows" non-goal to tasks 1-5 and points to its "Windows"
-section; Windows stays unsupported until this ADR is accepted and the W-tasks land.
+section; Windows stays unsupported until the W-tasks land.
 
 ## Validation
 

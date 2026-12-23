@@ -116,8 +116,11 @@ func validWorkspaceRef(s string) bool {
 }
 
 func validLocalDirectory(p string) bool {
-	return p != "" && len(p) <= MaxWorkspaceLocalPath && utf8.ValidString(p) && strings.HasPrefix(p, "/") &&
-		!strings.ContainsAny(p, "\x00\r\n")
+	return strings.HasPrefix(p, "/") && boundedPathText(p)
+}
+
+func boundedPathText(p string) bool {
+	return len(p) <= MaxWorkspaceLocalPath && utf8.ValidString(p) && !strings.ContainsAny(p, "\x00\r\n")
 }
 
 func validRepositoryPath(p string) bool {

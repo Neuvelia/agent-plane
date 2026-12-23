@@ -25,6 +25,7 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
 agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
 agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
@@ -54,6 +55,8 @@ agentplane version
 - The spelling is `cancelled`.
 - An exhausted correction loop leaves the node `failed`, with failure kind
   `needs_intervention`.
+- A baseline that stops a loop before attempt 1 leaves the node `failed`, with
+  failure kind `baseline_green` or `check_broken` (ADR-0067).
 - `queued` does not exist until a feature adds queued runs through an ADR.
 
 ### 2.2 Derived statuses (computed by readers, never written as events)
@@ -84,7 +87,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **22**, ADR-0066), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **23**, ADR-0067), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -112,9 +115,10 @@ Readers accept every earlier schema and reject newer ones. The code
 | `workspace_prepared`, `workspace_integrated`, `workspace_conflict`, `workspace_released`, `source_workspace_changed` | 11 | F3.1 / ADR-0024 | none |
 | `attempt_diff` | 12 | F2.8b / ADR-0026 | none |
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
-| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `policy_violation` defined, not yet emitted) | none |
+| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
+| `baseline_check` | 23 | F1.4c / ADR-0067 | none |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -215,6 +219,19 @@ slice does) and, on the first attempt of each later tier, `escalation_reason`
 (`tier_exhausted` or `identical_evidence`). A loop without tiers emits none of
 them. A reader rejects them below schema 22, an unknown reason, and any of the
 last three without `tier`.
+
+Schema 23 (ADR-0067 decision 6, F1.4c) adds `baseline_check`: the one run of a
+`test_command` loop check before attempt 1, for a loop that declares
+`loop.baseline`. It names the node run and no attempt. Payload: `classification`
+(`red`, `baseline_green` or `check_broken`), `exit_code` and `check` (the
+version-1 Check Result), both absent only when the check could not start, and
+`reason`, present exactly when the classification stops the node. `baseline_green`
+and `check_broken` are also failure kinds of that node and its run. A reader
+rejects the type below schema 23, an unknown classification and an exit code that
+contradicts it. A baseline that gave no classification (check timeout, signal,
+unusable result) emits no `baseline_check`; the node fails as `executor` with
+`E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR` in
+`node_finished.diagnostic_codes`. The golden proof of ADR-0067 is not implemented and has no field.
 
 ## 4. Graph format (ADR-0033)
 

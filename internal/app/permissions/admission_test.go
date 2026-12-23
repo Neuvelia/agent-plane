@@ -42,7 +42,7 @@ func TestAdmitRefusesWhatEnforceCannotHonor(t *testing.T) {
 
 // Audit mode blocks nothing and admits every grant (requirement 11).
 func TestAdmitInAuditAdmitsEverything(t *testing.T) {
-	report, err := BuildForRunner(parse(t, reportGraph), graph.PolicyModeAudit, Facts{}, Mechanisms{})
+	report, err := BuildForRunner(parse(t, reportGraph), graph.PolicyModeAudit, Machine{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestAdmitInAuditAdmitsEverything(t *testing.T) {
 func TestBuildForRunnerTakesTheStrongerMode(t *testing.T) {
 	document := "schema_version: 0\nid: m\ninputs: {}\npolicy: {mode: audit}\nnodes: {}\nedges: []\noutputs: {}\n"
 	for runner, want := range map[graph.PolicyMode]string{"": "audit", graph.PolicyModeAudit: "audit", graph.PolicyModeEnforce: "enforce"} {
-		report, err := BuildForRunner(parse(t, document), runner, Facts{}, Mechanisms{})
+		report, err := BuildForRunner(parse(t, document), runner, Machine{})
 		if err != nil || report.Mode != want {
 			t.Errorf("runner %q: mode %q, err %v; want %q", runner, report.Mode, err, want)
 		}

@@ -146,7 +146,7 @@ button.ri-step:hover{background:var(--fill-4)}
 .ri-tag.warn{background:var(--warn-soft);color:var(--warn)}
 .ri-tag.brand{background:var(--brand-soft);color:var(--brand-text)}
 .ri-tag.mu{background:var(--fill-6);color:var(--muted)}
-.ri-p{margin:0;font-size:15px;line-height:1.6;color:var(--muted);max-width:62ch}
+.ri-p{margin:0;font-size:15px;line-height:1.6;color:var(--muted);max-width:62ch;overflow-wrap:anywhere}
 .ri-p.small{font-size:13px}
 .ri-skel{padding:14px;display:flex;flex-direction:column;gap:10px}
 .ri-sk{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--fill-6) 0%,var(--fill-8) 50%,var(--fill-6) 100%);background-size:200% 100%;animation:ri-shimmer 1.4s linear infinite}
