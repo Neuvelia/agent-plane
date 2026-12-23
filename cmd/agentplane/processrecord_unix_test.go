@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,24 +29,58 @@ const hangGuard = 60 * time.Second
 
 // hold keeps a node process running: the process writes its pid to one FIFO and
 // then reads another until the test releases it.
-type hold struct{ ready, release string }
+//
+// The test holds both FIFOs open for reading and writing, and the descriptors
+// are close-on-exec (os.OpenFile), so the test binary is the only writer of
+// release. However it ends, a timeout panic or a kill included, the process
+// reads end-of-file and exits.
+type hold struct {
+	ready, release string
+	announcements  *bufio.Reader
+	releaser       *os.File
+}
 
 func newHold(t *testing.T) hold {
 	t.Helper()
 	testenv.RequireExecutable(t, "/bin/sh")
 	dir := t.TempDir()
-	h := hold{ready: filepath.Join(dir, "ready"), release: filepath.Join(dir, "release")}
-	for _, path := range []string{h.ready, h.release} {
+	return newHoldAt(t, filepath.Join(dir, "ready"), filepath.Join(dir, "release"))
+}
+
+func newHoldAt(t *testing.T, ready, release string) hold {
+	t.Helper()
+	h := hold{ready: ready, release: release}
+	open := func(path string) *os.File {
 		if err := syscall.Mkfifo(path, 0o600); err != nil {
 			t.Fatal(err)
 		}
+		f, err := os.OpenFile(path, os.O_RDWR, 0) // does not block on a FIFO
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		return f
 	}
-	t.Cleanup(h.releaseIfHeld)
+	h.announcements, h.releaser = bufio.NewReader(open(ready)), open(release)
+	t.Cleanup(h.releaseIfHeld) // runs before the files are closed
 	return h
 }
 
+// blockOn is the shell code that waits for a line on the FIFO at path, or for
+// the end of its last writer. Opening it read-write first never blocks, so this
+// holds even if the test is already gone.
+func blockOn(path string) string {
+	return fmt.Sprintf("exec 8<>'%s' 9<'%s' 8>&-; read x <&9", path, path)
+}
+
+// announce is the shell code that writes the pid to the FIFO at path without
+// ever blocking.
+func announce(path string) string {
+	return fmt.Sprintf("echo $$ 1<>'%s'", path)
+}
+
 func (h hold) script() string {
-	return fmt.Sprintf("echo $$ > '%s'; read x < '%s'", h.ready, h.release)
+	return announce(h.ready) + "; " + blockOn(h.release)
 }
 
 // shell is the YAML config of a Shell node that is held.
@@ -59,11 +94,11 @@ func (h hold) await(t *testing.T, over <-chan struct{}) int {
 	t.Helper()
 	announced := make(chan string, 1)
 	go func() {
-		data, err := os.ReadFile(h.ready)
+		line, err := h.announcements.ReadString('\n')
 		if err != nil {
-			data = []byte(err.Error())
+			line = err.Error()
 		}
-		announced <- string(data)
+		announced <- line
 	}()
 	select {
 	case text := <-announced:
@@ -80,29 +115,19 @@ func (h hold) await(t *testing.T, over <-chan struct{}) int {
 	return 0
 }
 
+// open releases one held process. The line waits in the FIFO if the process has
+// not reached its read yet.
 func (h hold) open(t *testing.T) {
 	t.Helper()
-	opened := make(chan error, 1)
-	go func() { opened <- os.WriteFile(h.release, []byte("go\n"), 0o600) }()
-	select {
-	case err := <-opened:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(hangGuard):
-		t.Fatal("nobody reads the release FIFO")
+	if _, err := io.WriteString(h.releaser, "go\n"); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// releaseIfHeld frees a process that a failed test left waiting; without a
-// reader the open fails at once.
+// releaseIfHeld frees a process that a failed test left waiting. A process that
+// has not opened the FIFO yet reads end-of-file instead, once it is closed.
 func (h hold) releaseIfHeld() {
-	f, err := os.OpenFile(h.release, os.O_WRONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return
-	}
-	_, _ = io.WriteString(f, "go\n")
-	_ = f.Close()
+	_, _ = io.WriteString(h.releaser, "go\n")
 }
 
 // backgroundRun is a CLI run the test looks at while it executes.
@@ -304,7 +329,7 @@ func heldClaude(t *testing.T, dir string) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "claude")
 	script := "#!/bin/sh\ncase \"$*\" in\n *--version*) echo '2.1.332 (Claude Code)'; exit;;\n *--help*) echo '" + fakeClaudeHelp + "'; exit;;\nesac\ncat >/dev/null\n" +
-		`name=${PWD##*/}; echo $$ > "` + dir + `/ready.$name"; read x < "` + dir + `/release.$name"` + "\n" +
+		`name=${PWD##*/}; ` + announce(dir+"/ready.'$name'") + "; " + blockOn(dir+"/release.'$name'") + "\n" +
 		`printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"structured_output":{"summary":"done","artifacts":[]}}'` + "\n"
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
@@ -318,13 +343,7 @@ func heldAgent(t *testing.T, holds, node string) (graphPath, workspace string, h
 	t.Helper()
 	workspace = wsRepo(t, node)
 	name := filepath.Base(workspace)
-	h = hold{ready: filepath.Join(holds, "ready."+name), release: filepath.Join(holds, "release."+name)}
-	for _, path := range []string{h.ready, h.release} {
-		if err := syscall.Mkfifo(path, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Cleanup(h.releaseIfHeld)
+	h = newHoldAt(t, filepath.Join(holds, "ready."+name), filepath.Join(holds, "release."+name))
 	text := "schema_version: 0\nid: record-agent\ninputs: {}\nnodes:\n  " + node + ":\n    type: agent\n    config: {adapter: claude, workspace: " + quote(workspace) + ", task: edit}\n    outputs:\n      summary: {type: string}\nedges: []\noutputs: {}\n"
 	return graphFile(t, text), workspace, h
 }
@@ -458,7 +477,7 @@ func TestTimedOutNodeLeavesNoRecord(t *testing.T) {
 		dir, h := t.TempDir(), newHold(t)
 		started := filepath.Join(t.TempDir(), "started")
 		graph := "schema_version: 0\nid: record-timeout\ninputs: {}\nnodes:\n  held:\n    type: shell\n    config: {command: /bin/sh, args: [-c, " +
-			strconv.Quote(fmt.Sprintf(": > '%s'; read x < '%s'", started, h.release)) + "]}\nedges: []\noutputs: {}\n"
+			strconv.Quote(fmt.Sprintf(": > '%s'; ", started)+blockOn(h.release)) + "]}\nedges: []\noutputs: {}\n"
 		code, _, errOut := cli(t, "run", graphFile(t, graph), "--store-dir", dir, "--run-timeout", limit.String())
 		if code != exitRunTimeout {
 			t.Fatalf("code=%d %s", code, errOut)
@@ -491,7 +510,7 @@ func entryStates(t *testing.T, dir, id string) cliProcessSegment {
 // behind leader_gone: reported, never stopped.
 func TestBackgroundChildOfASucceededNodeKeepsItsEntry(t *testing.T) {
 	dir, h := t.TempDir(), newHold(t)
-	script := fmt.Sprintf("/bin/sh -c \"read x < '%s'\" >/dev/null 2>&1 &", h.release)
+	script := fmt.Sprintf("/bin/sh -c \"%s\" >/dev/null 2>&1 &", strings.ReplaceAll(blockOn(h.release), "$", "\\$"))
 	graph := "schema_version: 0\nid: record-background\ninputs: {}\nnodes:\n  spawn:\n    type: shell\n    config: {command: /bin/sh, args: [-c, " + strconv.Quote(script) + "]}\nedges: []\noutputs: {}\n"
 	code, _, errOut := cli(t, "run", graphFile(t, graph), "--store-dir", dir)
 	if code != exitOK {

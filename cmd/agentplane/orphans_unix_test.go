@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,9 +20,19 @@ import (
 	"agentplane/internal/store"
 )
 
-func waitingChild() *exec.Cmd {
-	cmd := exec.Command(os.Args[0], "-test.run=^TestCLIHelperProcess$", "--", "wait")
+// waitingChild runs until the test binary ends: the test holds the only write
+// end of its standard input, so however the test ends, the child reads
+// end-of-file and exits.
+func waitingChild(t *testing.T) *exec.Cmd {
+	t.Helper()
+	in, held, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = errors.Join(in.Close(), held.Close()) })
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCLIHelperProcess$", "--", "wait-stdin")
 	cmd.Env = append(os.Environ(), "AGENTPLANE_CLI_HELPER=1")
+	cmd.Stdin = in
 	return cmd
 }
 
@@ -32,7 +43,7 @@ func TestRunThatLostItsLogIsALiveRunnerNotOrphans(t *testing.T) {
 	t.Cleanup(func() { _ = writer.Close() })
 	storeEvent(t, writer, orphanRun, 1, events.RunStarted, events.RunStartedPayload{NodeCount: 1})
 	recorder := writer.Processes().Recorder(store.ProcessShell, "slow")
-	tree, err := proctree.StartRecorded(waitingChild(), nil, recorder)
+	tree, err := proctree.StartRecorded(waitingChild(t), nil, recorder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +102,9 @@ func TestOrphanStartWindowHelper(t *testing.T) {
 	writer := recordingWriter(store.Store{Dir: helperArgs()[0]}, []byte("schema_version: 0\n"), nil)
 	storeEvent(t, writer, orphanRun, 1, events.RunStarted, events.RunStartedPayload{NodeCount: 1})
 	recorder := killBeforeStarted{writer.Processes().Recorder(store.ProcessShell, "slow")}
-	_, _ = proctree.StartRecorded(waitingChild(), nil, recorder)
+	child := waitingChild(t)
+	child.Stdin = os.Stdin // held by the outer test: it must outlive this process
+	_, _ = proctree.StartRecorded(child, nil, recorder)
 	os.Exit(90) // not reached
 }
 
