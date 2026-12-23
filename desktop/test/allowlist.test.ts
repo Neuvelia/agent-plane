@@ -128,6 +128,13 @@ describe('renderer request bodies name a graph only by grant or text (ADR-0021, 
     }
   })
 
+  it('refuses a per-run agent workspace: the graph file is the contract [#210]', () => {
+    expect(isBodyAllowed('POST', '/runs', { graph_grant: 'g1', inputs: [] })).toBe(true)
+    for (const value of ['shared', 'worktree', null]) {
+      expect(isBodyAllowed('POST', '/runs', { graph_grant: 'g1', inputs: [], agent_workspace: value }), String(value)).toBe(false)
+    }
+  })
+
   it('refuses a body that is not a plain object', () => {
     for (const body of [undefined, null, 'graph_path', 7, ['graph_path']]) {
       expect(isBodyAllowed('POST', '/runs', body)).toBe(false)
