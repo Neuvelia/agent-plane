@@ -208,6 +208,9 @@ func (m *runMachine) observe(ctx context.Context, session scanSession, targets [
 // attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
 // check; whether the loop has an attempt left is the same decision (endsLoop).
 func attemptWillRetry(ctx context.Context, request nodeWork, work completedNode) bool {
+	if work.loopBaseline != nil {
+		return work.err == nil && ctx.Err() == nil // attempt 1 follows a red baseline
+	}
 	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
 		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
 }

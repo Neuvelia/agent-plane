@@ -1,6 +1,7 @@
 import { attemptInput, checkView, decode, num, str } from './eventPayloads'
 import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
 import { readAttemptTier, type AttemptTierView } from './attemptTier'
+import { readBaselineCheck, type BaselineCheckView } from './baselineCheck'
 import { readBlastRadius, type BlastRadiusView } from './blastRadius'
 import type { ApEvent } from './types'
 
@@ -157,6 +158,8 @@ export interface NodeView {
   attempts: Attempt[]
   /** The check of a standalone Gate node: its gate_check carries no attempt ID, so it has no Attempt. */
   check?: CheckView
+  /** The loop's check before attempt 1 (baseline_check, F1.4c); it is no attempt. Undefined: no baseline, or an older stream. */
+  baseline?: BaselineCheckView
   log: string
   /** Characters of the node log dropped from its head by the MAX_LOG_CHARS bound (F2.7 FR16). */
   logDroppedChars?: number
@@ -370,6 +373,9 @@ function apply(state: RunView, event: ApEvent): RunView {
         if (typeof p.duration_ms === 'number') n.durationMs = p.duration_ms
       }
       break
+    case 'baseline_check':
+      if (id) node(state, id).baseline = readBaselineCheck(p)
+      break
     case 'attempt_started':
       if (id && event.attempt_id) {
         const n = node(state, id)
@@ -495,6 +501,11 @@ function summarize(event: ApEvent): EventSummary | null {
     case 'gate_check':
       row.detail = str(p.verdict) || undefined
       if (p.verdict === 'red') row.kind = 'failed'
+      break
+    case 'baseline_check':
+      // F1.4c: the check before attempt 1. Every classification but red stops the node.
+      row.detail = str(p.classification) || undefined
+      if (p.classification !== 'red') row.kind = 'failed'
       break
     case 'attempt_started':
       row.detail = `attempt ${num(p.number)}/${num(p.max_attempts)}`

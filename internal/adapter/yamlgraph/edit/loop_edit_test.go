@@ -198,3 +198,20 @@ func TestLoopEditsKeepTiers(t *testing.T) {
 		t.Fatalf("error = %+v, want a refusal that names the tiers", e)
 	}
 }
+
+// F1.4c: no operation edits the baseline, so none may drop or rewrite it.
+func TestLoopEditsKeepBaseline(t *testing.T) {
+	const baseline = "      baseline: {require: red} # stop before spending attempts\n"
+	src := strings.Replace(loopGraph, "      max_attempts: 2\n", "      max_attempts: 2\n"+baseline, 1)
+	if src == loopGraph {
+		t.Fatal("the fixture has no max_attempts to follow")
+	}
+	out := mustApply(t, src, Op{Op: OpSetLoopAttempts, Node: "write", MaxAttempts: intPtr(5)}, Op{Op: OpSetLoopConfig, Node: "write", Path: []string{"expected"}, Value: raw("bad")})
+	if !strings.Contains(out, baseline) {
+		t.Fatalf("a targeted edit changed the baseline:\n%s", out)
+	}
+	replace := Op{Op: OpSetLoop, Node: "write", Gate: &LoopGate{Inputs: map[string]PortSpec{"doc": {Type: "json", Required: true}}, Config: raw(map[string]any{"check_id": "c"})}, Bindings: []LoopBinding{{From: "candidate.outputs.json", To: "gate.inputs.doc"}}}
+	if e := applyErr(t, src, replace); e.Code != CodeLoopInvalid || !strings.Contains(e.Message, "baseline") {
+		t.Fatalf("error = %+v, want a refusal that names the baseline", e)
+	}
+}

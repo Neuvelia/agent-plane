@@ -131,5 +131,5 @@ func TestLoopProducersAndGateKindsEqualTheValidator(t *testing.T) {
 
 func TestHumanAndLoopKeysArePinnedToTheSpec(t *testing.T) {
 	fieldstest.PinKeys(t, graph.HumanConfigFields(), "prompt", "context_inputs", "on_reject")
-	fieldstest.PinKeys(t, graph.LoopFields(), "max_attempts")
+	fieldstest.PinKeys(t, graph.LoopFields(), "max_attempts", "baseline")
 }

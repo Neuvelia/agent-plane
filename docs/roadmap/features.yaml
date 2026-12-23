@@ -3671,41 +3671,54 @@ features:
     parent: F1.4
     phase: 1
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: execution-core
     spec: docs/features/F1.4c-baseline-and-golden-preflight.md
     depends_on: ["F1.4b", "F1.6", "F3.1"]
     acceptance:
       - id: F1.4c-AC1
         text: "Zielony baseline kończy node jako baseline_green z exit 4 i zerem startów producenta."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_baseline_test.go::TestGreenBaselineFailsAgentLoopWithoutStartingTheProducer"
+          - "internal/runtime/check_baseline_test.go::TestGreenBaselineFailsShellLoopWithoutStartingTheProducer"
+          - "cmd/agentplane/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC2
         text: "Baseline z exit 127 kończy się check_broken bez startu producenta, z podpowiedzią w reason."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_baseline_test.go::TestBrokenBaselineStopsTheLoopWithAHint"
+          - "internal/gate/test_command_test.go::TestTestCommandNamesOnlyAStartFailureAsNotStarted"
+          - "cmd/agentplane/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC3
         text: "Czerwony baseline pozwala na attempt 1 i nie zużywa max_attempts."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_baseline_test.go::TestRedBaselineLetsEveryAttemptRun"
+          - "internal/runtime/check_baseline_test.go::TestRedBaselineDoesNotExtendTheBudget"
+          - "internal/runtime/check_baseline_isolation_test.go::TestIsolatedBaselineRunsInTheFreshWorktree"
+          - "cmd/agentplane/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC4
         text: "Golden patch daje przejście, check_unproven albo golden_broken; źródłowy workspace i index bez zmian, brak pozostałego worktree."
         status: open
         evidence: []
       - id: F1.4c-AC5
         text: "Bez baseline testy F1.4b przechodzą bez zmian, a semantic hash jest identyczny."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionChangesOnlyWithADeclaredBaseline"
+          - "internal/runtime/check_baseline_test.go::TestLoopWithoutBaselineRecordsNone"
       - id: F1.4c-AC6
         text: "Evidence baseline jest ograniczone i redagowane jak w F1.4b."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_baseline_test.go::TestBaselineEvidenceAndReasonAreBoundedAndRedacted"
     out_of_scope:
       - "Baseline dla innych rodzajów Gate, sukces typu already satisfied, wykrywanie flaky checków."
     decisions: ["ADR-0067"]
     divergences: []
     tasks: [204]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0067 accepted przez właściciela 2026-12-21 (PR #208)."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0067 accepted przez właściciela 2026-12-21 (PR #208). Baseline zaimplementowany 2026-12-22 (event schema 23, poprawka ADR-0067 z tego dnia); AC4 zostaje open: golden_patch jest odrzucany w walidacji kodem E_BASELINE_GOLDEN_UNSUPPORTED."
   - id: F3.9f
     name: "Fail-closed confinement for test_command checks"
     kind: derived

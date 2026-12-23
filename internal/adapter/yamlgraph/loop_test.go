@@ -233,3 +233,36 @@ func TestLoopTiersParsingRejectsMalformedLists(t *testing.T) {
 		})
 	}
 }
+
+// F1.4c: the block is parsed strictly, so no spelling of it is dropped silently.
+func TestLoopBaselineParsesStrictlyAndRoundTrips(t *testing.T) {
+	parse := func(baseline string) (*graph.Definition, error) {
+		return yamlgraph.Parse([]byte("schema_version: 0\nnodes:\n  work:\n    type: shell\n    loop:\n      baseline: " + baseline + "\n"))
+	}
+	for _, bad := range []string{"null", "red", "[]", "{require: red, extra: 1}", "{require: [red]}", "{require: red, golden_patch: null}", `{require: red, golden_patch: ""}`, "{require: red, golden_patch: 1}"} {
+		if _, err := parse(bad); err == nil {
+			t.Errorf("accepted baseline %s", bad)
+		}
+	}
+	for text, want := range map[string]graph.LoopBaseline{
+		"{require: red}":                        {Require: "red"},
+		"{}":                                    {}, // graph.Validate reports the missing require
+		"{require: red, golden_patch: /p.diff}": {Require: "red", GoldenPatch: "/p.diff"},
+	} {
+		d, err := parse(text)
+		if err != nil {
+			t.Fatalf("%s: %v", text, err)
+		}
+		encoded, err := yamlgraph.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := yamlgraph.Parse(encoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := again.Nodes["work"].Loop.Baseline; got == nil || *got != want {
+			t.Errorf("%s: round trip = %+v, want %+v", text, got, want)
+		}
+	}
+}

@@ -204,24 +204,36 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 		}
 	}
 	gate := m.invoke(ctx, e, id, n.Loop.GateNode(), bound, aid, 0, nil, baseline, baselineError, r)
-	valid := !gate.checkInvalid && gate.check != nil && gate.evidence == nil
-	if valid && gate.check.Verdict == "red" {
-		var v interface{ GateVerdict() string }
-		valid = errors.As(gate.err, &v) && v.GateVerdict() == "red" && len(gate.outputs) == 0 && !errors.Is(gate.err, context.Canceled) && !errors.Is(gate.err, context.DeadlineExceeded)
-	}
-	if valid && gate.check.Verdict == "green" {
-		valid = gate.err == nil && len(gate.outputs) == 0
-	}
-	if !valid {
-		work.err = gate.err
-		if work.err == nil || gate.check != nil || gate.checkInvalid {
-			work.err = errors.New("invalid or inconsistent embedded Gate observation")
-		}
+	if err := gateObservationError(gate); err != nil {
+		work.err = err
 		return work
 	}
 	work.check = gate.check
 	work.err = gate.err
 	return work
+}
+
+// gateObservationError is nil when the embedded Gate returned one check that
+// agrees with its error; otherwise it is the reason the call is no verdict.
+func gateObservationError(gate completedNode) error {
+	if gate.err != nil && gate.check == nil && !gate.checkInvalid {
+		return gate.err
+	}
+	valid := !gate.checkInvalid && gate.check != nil && gate.evidence == nil && len(gate.outputs) == 0
+	if !valid || !errorAgreesWith(gate.check.Verdict, gate.err) {
+		return errors.New("invalid or inconsistent embedded Gate observation")
+	}
+	return nil
+}
+
+// errorAgreesWith reports whether an embedded Gate that observed verdict may
+// have returned err: nothing for green, its typed red error for red.
+func errorAgreesWith(verdict events.CheckVerdict, err error) bool {
+	if verdict != events.CheckRed {
+		return err == nil
+	}
+	var typed interface{ GateVerdict() string }
+	return errors.As(err, &typed) && typed.GateVerdict() == string(events.CheckRed) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
 }
 
 // interventionError ends an exhausted loop. repeated says that the last tier

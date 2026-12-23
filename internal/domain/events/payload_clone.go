@@ -31,6 +31,8 @@ func cloneEvidencePayload(payload Payload) (Payload, bool) {
 		return CloneEnvelope(p), true
 	case GateCheckPayload:
 		return CloneGate(p), true
+	case BaselineCheckPayload:
+		return p.Clone(), true
 	case NodeEvidencePayload:
 		p.ChangedFiles = append([]ChangedFile{}, p.ChangedFiles...)
 		return p, true

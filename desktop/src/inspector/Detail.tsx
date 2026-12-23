@@ -15,6 +15,7 @@ import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
 import { FullLog } from './FullLog'
+import { BaselineSection } from './BaselineSection'
 import { TierLine } from './TierLine'
 
 /** Lines of evidence output quoted as feedback; the full output is in the check card. */
@@ -296,6 +297,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
                 </div>
               </Section>
             )}
+            <BaselineSection baseline={node.baseline} />
             {node.check && (
               <Section title={t('ri.check.said', { check: node.check.checkId })} testId="ri-check-sec">
                 <CheckCard check={node.check} />

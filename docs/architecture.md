@@ -412,6 +412,10 @@ instead of failing on an unknown field.
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
   attempt of each later tier. Readers reject them below 22; a loop without tiers
   has none.
+- **`baseline_check` (F1.4c, schema 23, ADR-0067).** The classification (`red`,
+  `baseline_green`, `check_broken`), exit code, reason and bounded, redacted Check
+  Result of the one check run before attempt 1 of a loop with `loop.baseline`. It
+  names the node run and no attempt. Readers reject it below 23.
 
 ## Selected values (schema 16)
 

@@ -312,6 +312,22 @@
       "kind": "int",
       "max": 10,
       "min": 1
+     },
+     {
+      "fields": [
+       {
+        "enum": [
+         "red"
+        ],
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true
+       }
+      ],
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group"
      }
     ],
     "gate": [

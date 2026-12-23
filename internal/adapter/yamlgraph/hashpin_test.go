@@ -69,3 +69,24 @@ func TestSemanticVersionUnchangedWhenLoopTiersAbsent(t *testing.T) {
 		t.Fatalf("version = %s, want %s", got, want)
 	}
 }
+
+// roadmap: F1.4c-AC5
+func TestSemanticVersionChangesOnlyWithADeclaredBaseline(t *testing.T) {
+	version := func(d *graph.Definition) string {
+		t.Helper()
+		got, err := yamlgraph.SemanticVersion(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	const pinned = "sha256-v0:7a152c021caf2a43c5d89aceca9b472ac5f9c11c2a84178274d5c6c244ebf695"
+	if got := version(pinnedLoopDefinition()); got != pinned {
+		t.Fatalf("version without baseline = %s, want %s", got, pinned)
+	}
+	declared := pinnedLoopDefinition()
+	declared.Nodes["work"].Loop.Baseline = &graph.LoopBaseline{Require: graph.BaselineRequireRed}
+	if version(declared) == pinned {
+		t.Fatal("a declared baseline does not change the semantic version")
+	}
+}

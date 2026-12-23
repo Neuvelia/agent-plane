@@ -54,9 +54,9 @@ type ExecutionObservation struct {
 	Progress           func(events.Type, events.Payload)
 	Check              func(events.GateCheckPayload)
 	NewCheckCapture    func() *CheckCapture
-	// LoopGate is set only when the executor runs a loop's embedded Gate: an
-	// attempt is open (AttemptID set) and the call is not the producer
-	// (AttemptNumber 0). Kinds that may run only there, such as test_command
+	// LoopGate is set only when the executor runs a loop's embedded Gate: for an
+	// open attempt (AttemptID set) or for the loop's baseline before attempt 1
+	// (F1.4c, no AttemptID). Kinds that may run only there, such as test_command
 	// (ADR-0042), refuse every other call.
 	LoopGate bool
 	// SecretEnv holds the resolved secrets of this node run (F3.8). It is empty
@@ -172,6 +172,9 @@ type completedNode struct {
 	checkInvalid bool
 	diagnostics  []graph.Diagnostic
 	diff         *attemptDiffResult
+	// loopBaseline is set on the result of a loop's check baseline (F1.4c), for
+	// which no attempt was started.
+	loopBaseline *baselineOutcome
 	err          error
 	// timedOut: the node deadline ended this attempt while the run was live.
 	// shutdown: the executor ignored cancellation and was abandoned.
@@ -332,6 +335,7 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 			baselines: map[string]*gitstate.Baseline{},
 			diffs:     map[string]DiffSnapshot{},
 			ladders:   map[string]*tierLadder{},
+			baselined: map[string]bool{},
 		}
 		for len(batch) > 0 {
 			results := machine.runBatchWorkers(ctx, executor, batch, &state, redactionTemplate)
@@ -713,6 +717,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	var evidence *events.NodeEvidencePayload
 	var check *events.GateCheckPayload
 	checkInvalid := false
+	loopGate := node.Type == nodeTypeGate && m.definition.Nodes[id].Loop != nil
 	runCtx := ctx
 	ctx, settleDeadline, stopDeadline := m.withNodeDeadline(runCtx, id, node, attemptID)
 	defer stopDeadline()
@@ -771,7 +776,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 			if closed {
 				return
 			}
-			if check != nil || p.Validate() != nil || p.CheckID != node.Config["check_id"] || string(p.Kind) != node.Config["kind"] || (attemptID != "" && !checkScopeMatches(node, p)) {
+			if check != nil || p.Validate() != nil || p.CheckID != node.Config["check_id"] || string(p.Kind) != node.Config["kind"] || ((attemptID != "" || loopGate) && !checkScopeMatches(node, p)) {
 				checkInvalid = true
 				return
 			}
@@ -791,7 +796,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 		}
 		if hasObserved {
 			call(func() execOutcome {
-				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: attemptID != "" && attemptNumber == 0, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation)})
+				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation)})
 				return execOutcome{outputs: o, evidence: ev, err: e}
 			})
 		} else {
