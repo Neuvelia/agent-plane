@@ -45,12 +45,12 @@ type RecordedNode struct {
 	startedAt time.Time
 }
 
-// Check verifies that plan was built from log and definition and returns what
-// executing it needs from the log. A plan that is stale, edited or made for
-// another run is an error: executing it could run accepted or uncertain work
-// again. The flag choices and the value, workspace and time facts of Build are
-// not repeated.
-func Check(log []events.Event, definition *graph.Definition, plan Plan) (Recorded, error) {
+// Check verifies that plan was built from log, definition and the run limit
+// (nil for none) and returns what executing it needs from the log. A plan that
+// is stale, edited or made for another run is an error: executing it could run
+// accepted or uncertain work again, or past its limit. The flag choices and the
+// value and workspace facts of Build are not repeated.
+func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *time.Duration) (Recorded, error) {
 	if len(log) == 0 || definition == nil {
 		return Recorded{}, fmt.Errorf("%w: no events", ErrInconsistentLog)
 	}
@@ -67,19 +67,22 @@ func Check(log []events.Event, definition *graph.Definition, plan Plan) (Recorde
 	for id, node := range h.nodes {
 		classes[id] = node.class(definition.Nodes[id].Type)
 	}
-	if err := matchPlan(plan, newPlan(h, classes)); err != nil {
+	want := newPlan(h, classes)
+	want.applyRunLimit(limit)
+	if err := matchPlan(plan, want); err != nil {
 		return Recorded{}, fmt.Errorf("the plan does not belong to the log: %w", err)
 	}
 	return record(log, h), nil
 }
 
-// matchPlan compares the classification and the finish of plan with want, what
-// the log alone gives.
+// matchPlan compares the classification, the times and the finish of plan with
+// want, what the log and the run limit give.
 func matchPlan(plan, want Plan) error {
-	if !slices.Equal(plan.Kept, want.Kept) || !slices.Equal(plan.Pending, want.Pending) ||
-		!slices.Equal(plan.Uncertain, want.Uncertain) || !slices.Equal(plan.Waiting, want.Waiting) ||
-		!slices.Equal(plan.Settled, want.Settled) {
+	if !sameClasses(plan, want) {
 		return errors.New("the node classes differ")
+	}
+	if plan.Elapsed != want.Elapsed || !sameDuration(plan.Remaining, want.Remaining) {
+		return errors.New("the elapsed or remaining run time differs")
 	}
 	if !finishAllowed(plan, want) {
 		return errors.New("the way the run finishes differs")
@@ -94,15 +97,25 @@ func matchPlan(plan, want Plan) error {
 	return nil
 }
 
+func sameClasses(a, b Plan) bool {
+	return slices.Equal(a.Kept, b.Kept) && slices.Equal(a.Pending, b.Pending) &&
+		slices.Equal(a.Uncertain, b.Uncertain) && slices.Equal(a.Waiting, b.Waiting) &&
+		slices.Equal(a.Settled, b.Settled)
+}
+
+func sameDuration(a, b *time.Duration) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 // finishAllowed reports whether the plan may end the run this way: as the log
-// says, or, when the log does not decide, by a used-up run limit or by graph
-// outputs that no node is left to produce.
+// and the run limit say, or, when they do not decide, by graph outputs that no
+// node is left to produce.
 func finishAllowed(plan, want Plan) bool {
 	if want.Finish.Ends() || !plan.Finish.Ends() {
 		return plan.Finish == want.Finish
-	}
-	if plan.Finish == finishCancelled(run.CancelRunTimeout) {
-		return true
 	}
 	allKept := len(want.Pending)+len(want.Uncertain)+len(want.Waiting)+len(want.Settled) == 0
 	return allKept && plan.Finish.State() == run.RunFailed && len(plan.Finish.UnrecordedOutputs()) > 0

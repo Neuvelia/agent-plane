@@ -43,7 +43,7 @@ func (s *synthetic) add(node string, kind events.Type, payload events.Payload) *
 	if node != "" {
 		e.NodeRunID = events.NodeRunID("run-of-" + node)
 	}
-	if kind == events.AttemptStarted || kind == events.GateCheck {
+	if kind == events.AttemptStarted || kind == events.GateCheck || kind == events.AttemptFinished {
 		e.AttemptID = events.AttemptID("attempt-of-" + node)
 	}
 	if err := e.Validate(); err != nil {
@@ -104,7 +104,7 @@ func finishResume(t *testing.T, definition *graph.Definition, log []events.Event
 	appended := &failingLog{}
 	options := baseOptions(appended, &valueShelf{})
 	if limit != nil {
-		options.TimeLimits.RunTimeoutCap = time.Hour
+		options.TimeLimits.RunTimeoutCap = *limit
 	}
 	result, err := runtime.Resume(context.Background(), definition, runtime.Resumption{Log: log, Plan: plan}, nil, options)
 	if err != nil {

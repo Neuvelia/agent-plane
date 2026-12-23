@@ -422,8 +422,10 @@ instead of failing on an unknown field.
   `Run`. It takes the recorded log, the `resume.Plan` and the typed values from
   its caller and does no store I/O. It restores what a live run holds in memory
   from the log (node states and outputs, blast-radius facts, per-run budgets),
-  never executes a kept node and arms the remaining run limit. It refuses
-  isolated graphs (T6) and waiting nodes (T5).
+  never executes a kept node and arms the remaining run limit, which
+  `resume.Check` ties to the limit of its options. It refuses isolated graphs
+  (T6) and waiting nodes (T5). Its caller appends through
+  `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first

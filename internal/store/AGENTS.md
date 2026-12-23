@@ -11,7 +11,7 @@ it does not execute graphs or define event payloads.
 | JSONL writer, directory layout, permissions and fsync | `store.go`: `Writer`, `Append`, `open`, `Close` |
 | Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `read_log.go`: `readableLog`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
-| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer` |
+| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer`; `reopen_deferred.go`: `DeferredWriter`, which proceeds on the first event |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
@@ -69,7 +69,11 @@ it does not execute graphs or define event payloads.
   manifest the reopened writer also keeps values (`KeepValue`), so a resumed run
   can be resumed again; the manifest and input values are not rewritten.
   A reopened writer has no owned-process record: `processes.jsonl` stays as it
-  is until F3.4 task O6 continues it (ADR-0083 decision 7).
+  is until F3.4 task O6 continues it (ADR-0083 decision 7). `Proceed` looks for
+  the manifest before it truncates and fails when the answer is not yes or no.
+  A caller that may still refuse after choosing its writer uses
+  `DeferredWriter`: nothing changes before the first event, `KeepValue` is an
+  error until then, and `Close` without an event leaves the log as it was.
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and
   `serve` default to `.agentplane/runs`, and the server stores every run.
   `Check` probes writability before execution. The writer latches the first

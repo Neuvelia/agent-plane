@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"time"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
@@ -44,8 +43,7 @@ func TestResumeWaitingAndIsolatedRunsAreRefused(t *testing.T) {
 	} {
 		facts := test.run.facts()
 		if test.finish {
-			used := time.Duration(0)
-			facts.RunLimit = &used
+			test.run.log = cancelRecorded(newSynthetic(t, isolated)).log
 		}
 		appended := &failingLog{}
 		_, err := runtime.Resume(context.Background(), test.run.definition, test.run.resumption(t, facts, resume.Selection{Retry: test.retry}), &scripted{}, baseOptions(appended, test.run.values))

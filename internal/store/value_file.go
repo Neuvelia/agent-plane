@@ -129,7 +129,8 @@ func valueFrom(kind graph.ValueType, text string) (graph.Value, error) {
 // The file is synced and in place when it returns, so a value_ref event written
 // afterwards never names a file that a crash can lose. Only the writer of a
 // resumable run keeps values: one made by NewResumableWriter, after its first
-// Append returned without error, or one that reopened a run with a manifest. It may run beside Append but not beside another KeepValue.
+// Append returned without error, or one that reopened a run with a manifest. It
+// may run beside Append but not beside another KeepValue.
 func (w *Writer) KeepValue(value graph.Value) (string, error) {
 	if w.launch == nil || w.runDir == "" {
 		return "", errNotResumable

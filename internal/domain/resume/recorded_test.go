@@ -13,7 +13,7 @@ import (
 func TestCheckReturnsWhatTheLogHoldsAboutEachNode(t *testing.T) {
 	l := newLog().succeed("a", "a1").start("d", "d1").wait(3*time.Second).add("d", "d1", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 3}).attempt("t1")
 	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"d"}})
-	recorded, err := Check(l.events, chainGraph(), plan)
+	recorded, err := Check(l.events, chainGraph(), plan, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestCheckReturnsWhatTheLogHoldsAboutEachNode(t *testing.T) {
 func TestCheckForgetsTheAbandonedNodeRunOfARetriedNode(t *testing.T) {
 	l := newLog().start("a", "a1").add("a", "a1", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 3}).attempt("t1").resumed().start("a", "a2")
 	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"a"}})
-	recorded, err := Check(l.events, chainGraph(), plan)
+	recorded, err := Check(l.events, chainGraph(), plan, nil)
 	if a := recorded.Nodes["a"]; err != nil || a.NodeRunID != "a2" || a.OpenAttempt != "" {
 		t.Fatalf("a = %+v, %v", a, err)
 	}
@@ -66,10 +66,45 @@ func TestCheckRefusesAPlanThatIsNotTheOneOfTheLog(t *testing.T) {
 	for name, change := range cases {
 		plan := good
 		log := change(&plan)
-		if _, err := Check(log, chainGraph(), plan); err == nil {
+		if _, err := Check(log, chainGraph(), plan, nil); err == nil {
 			t.Errorf("%s was accepted", name)
 		} else if name == "no events" && !errors.Is(err, ErrInconsistentLog) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestCheckHoldsThePlanToTheRunLimit(t *testing.T) {
+	l := newLog().start("a", "a1").wait(3*time.Second).add("a", "a1", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 3}).attempt("t1")
+	limit, short, other := time.Hour, time.Second, 2*time.Hour
+	plan := func(limit *time.Duration) Plan {
+		facts := goodFacts()
+		facts.RunLimit = limit
+		return mustBuild(t, l, facts, Selection{Retry: []string{"a"}})
+	}
+	for name, limit := range map[string]*time.Duration{"no limit": nil, "time left": &limit, "used up": &short} {
+		if _, err := Check(l.events, chainGraph(), plan(limit), limit); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	invented := plan(&limit)
+	invented.Finish, invented.Retried = finishCancelled(run.CancelRunTimeout), []string{}
+	edited, later := plan(&limit), plan(&limit)
+	*edited.Remaining += time.Minute
+	later.Elapsed -= time.Second
+	for name, refused := range map[string]struct {
+		plan  Plan
+		limit *time.Duration
+	}{
+		"another limit":            {plan(&limit), &other},
+		"a missing limit":          {plan(nil), &limit},
+		"an unexpected limit":      {plan(&limit), nil},
+		"an edited remaining":      {edited, &limit},
+		"an edited elapsed":        {later, &limit},
+		"a timeout with time left": {invented, &limit},
+	} {
+		if _, err := Check(l.events, chainGraph(), refused.plan, refused.limit); err == nil {
+			t.Errorf("%s was accepted", name)
 		}
 	}
 }

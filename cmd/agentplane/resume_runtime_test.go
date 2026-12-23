@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -103,6 +104,17 @@ func cutLog(t *testing.T, s store.Store, runID string, kind events.Type, node st
 // resumeStored does what the command of T4b-2 will do: lock, read, plan, append.
 func resumeStored(t *testing.T, s store.Store, runID string, retry ...string) run.Result {
 	t.Helper()
+	result, err := attemptResume(t, s, runID, agentruntime.Options{}, nil, retry...)
+	if err = errors.Join(err, result.PersistError); err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+// attemptResume is resumeStored with options of its own and with disturb run
+// between the plan and the resume; it returns what Resume returned.
+func attemptResume(t *testing.T, s store.Store, runID string, options agentruntime.Options, disturb func(), retry ...string) (run.Result, error) {
+	t.Helper()
 	reopening, err := s.Reopen(runID)
 	if err != nil {
 		t.Fatal(err)
@@ -121,16 +133,18 @@ func resumeStored(t *testing.T, s store.Store, runID string, retry ...string) ru
 		t.Fatal(err)
 	}
 	resumption := storedResumption(t, s, manifest, definition, reopening.Record.Events, retry)
-	writer, err := reopening.Proceed()
-	if err != nil {
-		t.Fatal(err)
+	writer := reopening.DeferredWriter()
+	if disturb != nil {
+		disturb()
 	}
-	options := agentruntime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: 2, Persist: writer.Append, AcceptedValues: writer}
+	options.GraphVersion, options.Clock, options.IDs, options.MaxConcurrency = yamlgraph.Marshal, system.Clock{}, system.IDs{}, 2
+	options.Persist, options.AcceptedValues = writer.Append, writer
 	result, err := agentruntime.Resume(context.Background(), definition, resumption, shell.Executor{}, options)
-	if err = errors.Join(err, result.PersistError, writer.Close()); err != nil {
-		t.Fatal(err)
+	// A writer that failed returns its latched error again from Close.
+	if cerr := writer.Close(); err == nil && result.PersistError == nil {
+		err = cerr
 	}
-	return result
+	return result, err
 }
 
 func storedResumption(t *testing.T, s store.Store, manifest store.Manifest, definition *graph.Definition, log []events.Event, retry []string) agentruntime.Resumption {
@@ -265,5 +279,62 @@ func TestResumedRuntimeRunThatOnlyFinishesStartsNoProcess(t *testing.T) {
 	requireStoreMatches(t, s, runID, result, 1)
 	if got := counts(t, work); !reflect.DeepEqual(got, map[string]int{"a": 1, "b": 1, "c": 1, "d": 1}) {
 		t.Fatalf("executions = %v", got)
+	}
+}
+
+// tear appends an unfinished line to the log, as a crash during a write leaves,
+// and returns the log as it was before and after.
+func tear(t *testing.T, s store.Store, runID string) (whole, torn []byte) {
+	t.Helper()
+	path := filepath.Join(s.Dir, runID, "events.jsonl")
+	whole, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	torn = append(slices.Clone(whole), `{"schema_ver`...)
+	if err := os.WriteFile(path, torn, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return whole, torn
+}
+
+// A resume the runtime refuses, and one that cannot proceed, change nothing:
+// the torn line stays and the run lock is free. A successful one removes it.
+func TestResumeChangesNothingBeforeRunResumed(t *testing.T) {
+	s, work, runID := resumableStored(t, "", 0)
+	cutLog(t, s, runID, events.NodeStarted, "b")
+	_, torn := tear(t, s, runID)
+	before := counts(t, work)
+	path := filepath.Join(s.Dir, runID, "events.jsonl")
+
+	options := agentruntime.Options{LogRedactions: []string{"\xff"}, RecordValues: true}
+	if _, err := attemptResume(t, s, runID, options, nil, "b"); err == nil {
+		t.Fatal("the preflight accepted invalid redactions")
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(after, torn) {
+		t.Fatalf("a refusal changed the log: %v", err)
+	}
+
+	changed := append(slices.Clone(torn), 'x')
+	disturb := func() {
+		if err := os.WriteFile(path, changed, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := attemptResume(t, s, runID, agentruntime.Options{}, disturb, "b")
+	after, rerr := os.ReadFile(path)
+	if err != nil || result.PersistError == nil || rerr != nil || !bytes.Equal(after, changed) || !reflect.DeepEqual(counts(t, work), before) {
+		t.Fatalf("a failed proceed: %v, %v, %v, ran %v", err, result.PersistError, rerr, counts(t, work))
+	}
+
+	if err := os.WriteFile(path, torn, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// resumeStored takes the run lock again, so this also shows it was released.
+	requireStoreMatches(t, s, runID, resumeStored(t, s, runID, "b"), 1)
+	after, err = os.ReadFile(path)
+	if err != nil || bytes.Contains(after, []byte(`{"schema_ver{`)) || !bytes.HasSuffix(after, []byte("\n")) {
+		t.Fatalf("the torn line is still there: %v", err)
 	}
 }

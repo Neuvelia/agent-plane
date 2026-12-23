@@ -100,7 +100,7 @@ func checkResumption(ctx context.Context, definition *graph.Definition, r Resump
 	if err != nil {
 		return resumedRun{}, err
 	}
-	recorded, err := resume.Check(r.Log, definition, r.Plan)
+	recorded, err := resume.Check(r.Log, definition, r.Plan, runLimit(definition, options))
 	if err != nil {
 		return resumedRun{}, fmt.Errorf("resume: %w", err)
 	}
@@ -128,14 +128,21 @@ func checkResumeSupported(definition *graph.Definition, plan resume.Plan) error 
 	return nil
 }
 
+// runLimit is the run limit of options as the planner takes it: nil for none.
+func runLimit(definition *graph.Definition, options Options) *time.Duration {
+	limit, limited := options.TimeLimits.runTimeout(definition)
+	if !limited {
+		return nil
+	}
+	return &limit
+}
+
 // execute runs the remaining nodes.
 func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result, error) {
-	limit, err := r.deadline()
-	if err != nil {
-		return run.Result{}, err
-	}
-	// A node can end unsuccessfully without a failed node or a run cancel only in
-	// a log that lost events; running its siblings would guess.
+	limit := r.deadline()
+	// A node can end unsuccessfully without a failed node or a run cancel when
+	// the log lost events, or when the run context was cancelled without a typed
+	// cause, which records no cancel_requested. Running its siblings would guess.
 	if len(r.Plan.Settled) > 0 {
 		return run.Result{}, errors.New("resume: a node was skipped or cancelled without a recorded cause")
 	}
@@ -160,20 +167,13 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	return s.execute(runCtx, limit), nil
 }
 
-// deadline is what is left of the run limit. A plan that starts nodes has time
-// left, never more than the limit.
-func (r resumedRun) deadline() (runDeadline, error) {
-	limit, limited := r.options.TimeLimits.runTimeout(r.definition)
-	remaining := r.Plan.Remaining
-	switch {
-	case remaining == nil && !limited:
-		return 0, nil
-	case remaining == nil:
-		return 0, errors.New("resume: the run has a time limit and the plan has no remaining time")
-	case *remaining <= 0 || (limited && *remaining > limit):
-		return 0, fmt.Errorf("resume: remaining run time %s is outside the run limit", time.Duration(*remaining))
+// deadline is what is left of the run limit, none without a limit. resume.Check
+// has tied it to the limit, and a plan that starts nodes has some left.
+func (r resumedRun) deadline() runDeadline {
+	if r.Plan.Remaining == nil {
+		return 0
 	}
-	return runDeadline(*remaining), nil
+	return runDeadline(*r.Plan.Remaining)
 }
 
 // checkOutputValues checks the restored outputs: only declared ports of kept
@@ -248,12 +248,40 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 	m.recordResumed(r.Plan)
 	m.configure(r.definition, r.options, prepared)
 	m.chargeRecorded(r.Log)
+	m.recordGraphInputs(r.unrecordedInputs(prepared.graphInputs))
 	m.cancelMu.Unlock()
 	dependencies, err := m.enroll(ctx, r.definition, prepared)
 	if err != nil {
 		return schedule{}, err
 	}
 	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil
+}
+
+// unrecordedInputs picks the graph inputs whose value_recorded the log lacks
+// because it ended before them. A live run records them directly after
+// run_started, so a log with any other fact of the run has them all, or was
+// written without recording values.
+func (r resumedRun) unrecordedInputs(bound map[string]graph.Value) map[string]graph.Value {
+	recorded := map[string]bool{}
+	for _, e := range r.Log[1:] {
+		switch p := e.Payload.(type) {
+		case events.ValueRecordedPayload:
+			if e.NodeID != "" {
+				return nil
+			}
+			recorded[p.Port] = true
+		case events.RunResumedPayload:
+		default:
+			return nil
+		}
+	}
+	missing := map[string]graph.Value{}
+	for name, value := range bound {
+		if !recorded[events.GraphInputPortPrefix+name] {
+			missing[name] = value
+		}
+	}
+	return missing
 }
 
 // machine builds the run's machine with the ended nodes restored from the log.
@@ -271,8 +299,9 @@ func (r resumedRun) machine(ctx context.Context) (*runMachine, error) {
 		m.restoreSettled(settled.NodeID, r.recorded.Nodes[settled.NodeID])
 	}
 	for _, e := range r.Log {
-		// Only accepted node runs count: an abandoned node run of a retried node
-		// must not lower the blast radius of what the new one does not record.
+		// Only accepted node runs are read. What an abandoned node run of a
+		// retried node recorded is not inherited, so what it changed or violated
+		// does not raise a later approval level (known limit, F3.3-Q14).
 		if node := m.nodes[e.NodeID]; node != nil && node.State == run.NodeSucceeded && node.NodeRunID == e.NodeRunID {
 			m.facts.observe(e)
 		}

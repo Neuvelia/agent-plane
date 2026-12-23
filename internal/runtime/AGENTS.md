@@ -75,7 +75,8 @@ The root `AGENTS.md` still applies. This file adds rules for
 - `Resume` appends nothing until `resume.Check` accepts the log and plan, and
   `run_resumed` is its first event. Kept nodes are never executed. What a live run
   builds up from events must be restored in `resume.go`: node states and outputs,
-  the blast-radius facts of accepted node runs and the per-run budgets. A new
+  the blast-radius facts of accepted node runs (not of abandoned ones, F3.3-Q14),
+  the per-run budgets and the graph inputs' `value_recorded` a cut log lacks. A new
   piece of run state that later nodes read needs a restore there and a test.
 - `Options.AttemptDiffs` is nil by default: no snapshot, Git call, file or
   `attempt_diff` event exists. When set, the session opens last in preflight (a

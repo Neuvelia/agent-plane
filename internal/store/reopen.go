@@ -193,6 +193,12 @@ func (r *Reopening) Proceed() (*Writer, error) {
 	if r.lock == nil {
 		return nil, errors.New("reopened run is already closed")
 	}
+	// Asked before the first write: an unreadable answer must not cost the torn
+	// line or silently stop the run from keeping its values.
+	resumable, err := r.hasManifest()
+	if err != nil {
+		return nil, errors.Join(err, r.Close())
+	}
 	f, err := r.openForAppend()
 	if err != nil {
 		return nil, errors.Join(err, r.Close())
@@ -207,12 +213,27 @@ func (r *Reopening) Proceed() (*Writer, error) {
 		reopened: true, resumesBefore: summary.ResumeCount,
 	}
 	r.lock = nil
-	if _, err := os.Lstat(filepath.Join(r.dir, manifestFile)); err == nil {
+	if resumable {
 		// A resumable run stays one: its values are kept for a later resume. The
 		// manifest and input values are on disk and are not written again.
 		w.launch = &launchRecord{kept: map[string]bool{}}
 	}
 	return w, nil
+}
+
+func (r *Reopening) hasManifest() (bool, error) {
+	stat := r.store.statManifest
+	if stat == nil {
+		stat = os.Lstat
+	}
+	_, err := stat(filepath.Join(r.dir, manifestFile))
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, os.ErrNotExist):
+		return false, nil
+	}
+	return false, fmt.Errorf("stat launch manifest: %w", err)
 }
 
 func (r *Reopening) openForAppend() (*os.File, error) {
@@ -294,13 +315,21 @@ func (w *Writer) checkResumed(e events.Event) error {
 		return errors.New("append to a closed reopened run")
 	case w.summary.FinishedAt != nil:
 		return errors.New("append after run_finished")
-	case string(e.RunID) != w.summary.RunID:
-		return fmt.Errorf("event of run %q appended to run %s", e.RunID, w.summary.RunID)
-	case e.Sequence <= w.summary.LastSequence:
-		return fmt.Errorf("event sequence %d does not follow %d", e.Sequence, w.summary.LastSequence)
-	case w.summary.ResumeCount == w.resumesBefore && e.Type != events.RunResumed:
+	}
+	return checkContinues(w.summary, w.summary.ResumeCount > w.resumesBefore, e)
+}
+
+// checkContinues holds e to the log summary describes; resumed reports that the
+// log already has the run_resumed of this process.
+func checkContinues(summary Summary, resumed bool, e events.Event) error {
+	switch {
+	case string(e.RunID) != summary.RunID:
+		return fmt.Errorf("event of run %q appended to run %s", e.RunID, summary.RunID)
+	case e.Sequence <= summary.LastSequence:
+		return fmt.Errorf("event sequence %d does not follow %d", e.Sequence, summary.LastSequence)
+	case !resumed && e.Type != events.RunResumed:
 		return fmt.Errorf("first event of a resumed run is %q, not run_resumed", e.Type)
-	case w.summary.ResumeCount > w.resumesBefore && e.Type == events.RunResumed:
+	case resumed && e.Type == events.RunResumed:
 		return errors.New("a resumed run has one run_resumed")
 	}
 	return nil

@@ -26,10 +26,9 @@ func approvalRadius(t *testing.T, all []events.Event) *events.BlastRadius {
 	return nil
 }
 
-// The blast radius of an approval asked after a resume is that of the live run:
-// the recorded evidence of kept nodes counts.
-func TestResumeKeepsTheFactsBehindTheBlastRadius(t *testing.T) {
-	definition := &graph.Definition{
+// radiusGraph is a Shell node followed by the human node that approves it.
+func radiusGraph() *graph.Definition {
+	return &graph.Definition{
 		ID: "radius", Inputs: map[string]graph.InputDefinition{}, Outputs: map[string]graph.OutputDefinition{},
 		Edges: []graph.EdgeDefinition{{From: "work.outputs.value", To: "ok.inputs.value"}},
 		Nodes: map[string]graph.NodeDefinition{
@@ -37,6 +36,12 @@ func TestResumeKeepsTheFactsBehindTheBlastRadius(t *testing.T) {
 			"ok":   {Type: "human", Config: graph.NodeConfig{"prompt": "ok?"}, Inputs: map[string]graph.PortDefinition{"value": {Type: graph.ValueTypeString, Required: true}}, Outputs: map[string]graph.PortDefinition{"decision": {Type: graph.ValueTypeString}}},
 		},
 	}
+}
+
+// The blast radius of an approval asked after a resume is that of the live run:
+// the recorded evidence of kept nodes counts.
+func TestResumeKeepsTheFactsBehindTheBlastRadius(t *testing.T) {
+	definition := radiusGraph()
 	executor := composition{hook: func(context.Context, string, graph.NodeDefinition, map[string]graph.Value, runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 		return map[string]graph.Value{"value": graph.NewStringValue("done")},
 			&events.NodeEvidencePayload{AdapterID: "fake", AdapterVersion: "1", ChangedFiles: []events.ChangedFile{{Path: "main.go", Provenance: "observed"}}}, nil
