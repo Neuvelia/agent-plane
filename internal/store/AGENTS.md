@@ -9,7 +9,7 @@ it does not execute graphs or define event payloads.
 | Concern | Start here |
 | --- | --- |
 | JSONL writer, directory layout, permissions and fsync | `store.go`: `Writer`, `Append`, `open`, `Close` |
-| Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `store.go`: `ValidRunID` |
+| Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `read_log.go`: `readableLog`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
 | Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer` |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
@@ -48,6 +48,9 @@ it does not execute graphs or define event payloads.
   log size; otherwise the log decides and the snapshot is rewritten best effort
   (never while the run lock is held, never as a listing error). The log is the
   only authority. There is no store-wide index.
+- `Read` fixes the end of the complete lines before it reads them
+  (`readableLog`): those never change, while a resume replaces a torn final line.
+  Never read the log on past that end.
 - `Reopen` takes the run lock (bounded retries, never waiting for a live
   writer), reads and validates the whole log and writes nothing to it; it may
   create only a missing `run.lock` in an existing run. It does not use `Read`,
@@ -149,7 +152,8 @@ the root policy.
   `cmd/agentplane/export_process_record_test.go`.
 - Artifact listing states and lookup by id: `artifact_list_test.go`.
 - Reopen, refusals, torn tail, reopened writer and resume count:
-  `reopen_test.go`, `cmd/agentplane/runs_resume_count_test.go`.
+  `reopen_test.go`, `cmd/agentplane/runs_resume_count_test.go`. A resume during a
+  read: `read_log_test.go`.
 - Artifact layout, caps, dedupe, read states, symlink refusal and prune with
   artifacts: `artifact_test.go`; a Windows junction in place of `artifacts/`:
   `artifact_windows_test.go`.

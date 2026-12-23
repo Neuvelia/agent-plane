@@ -29,7 +29,11 @@ func (s Store) Read(runID string) (Record, error) {
 	}
 	defer files.log.Close()
 	rec := Record{Graph: files.graph, Summary: Summary{RunID: runID, Status: StatusInterrupted}}
-	finished, err := scanLog(&rec, files.log, files.live)
+	log, err := files.snapshotLog()
+	if err != nil {
+		return Record{}, err
+	}
+	finished, err := scanLog(&rec, log, files.live)
 	if err != nil {
 		return Record{}, err
 	}
@@ -54,6 +58,7 @@ func (s Store) Read(runID string) (Record, error) {
 // runFiles is what Read needs from a run directory: the graph snapshot, the
 // open log, and whether a live writer still holds the run lock.
 type runFiles struct {
+	dir   string
 	graph []byte
 	log   *os.File
 	live  bool
@@ -61,8 +66,8 @@ type runFiles struct {
 
 // openRunFiles opens both files, then probes the lock, then lets the caller
 // read: a run that is visible has its lock held by the writer, and the writer
-// releases it only after its final sync, so "not held" guarantees the log read
-// afterwards is complete.
+// releases it only after its final sync, so "not held" means that this writer's
+// log is complete. Another one may still reopen the run, see snapshotLog.
 func openRunFiles(dir string) (runFiles, error) {
 	graph, graphErr := os.ReadFile(filepath.Join(dir, graphFile))
 	var f *os.File
@@ -70,8 +75,8 @@ func openRunFiles(dir string) (runFiles, error) {
 	if graphErr == nil {
 		f, logErr = os.Open(filepath.Join(dir, eventsFile))
 	}
-	live, err := runLockHeld(filepath.Join(dir, lockFile))
-	if err != nil && !errors.Is(err, ErrLockUnsupported) {
+	live, err := runIsLive(dir)
+	if err != nil {
 		return runFiles{}, closeAfter(f, err)
 	}
 	switch {
@@ -83,7 +88,31 @@ func openRunFiles(dir string) (runFiles, error) {
 	case logErr != nil:
 		return runFiles{}, fmt.Errorf("read event log: %w", logErr)
 	}
-	return runFiles{graph: graph, log: f, live: live}, nil
+	return runFiles{dir: dir, graph: graph, log: f, live: live}, nil
+}
+
+// snapshotLog fixes what Read reads of the log. A run that was not live may have
+// been reopened before that, so the lock is probed once more: a log that already
+// holds events of a running resume is not reported as interrupted.
+func (r *runFiles) snapshotLog() (io.Reader, error) {
+	info, err := r.log.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat event log: %w", err)
+	}
+	log, err := readableLog(r.log, info.Size())
+	if err != nil || r.live {
+		return log, err
+	}
+	r.live, err = runIsLive(r.dir)
+	return log, err
+}
+
+func runIsLive(dir string) (bool, error) {
+	live, err := runLockHeld(filepath.Join(dir, lockFile))
+	if errors.Is(err, ErrLockUnsupported) {
+		return false, nil
+	}
+	return live, err
 }
 
 // scanLog appends every event of the log to rec and reports whether a
