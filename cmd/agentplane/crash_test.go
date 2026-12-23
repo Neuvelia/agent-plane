@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -126,7 +127,9 @@ type crashChild struct {
 
 // startCrashChild re-executes this test binary as the named helper test and
 // returns the child's chosen output stream as lines (closed at EOF). The child
-// is killed and reaped when the test ends.
+// is killed and reaped when the test ends. Its standard input is a pipe whose
+// write end only the test holds: a process the child starts with that input
+// reads end-of-file when the test ends, however it ends, and not before.
 func startCrashChild(t *testing.T, helperTest, mode string, onStderr bool, args ...string) *crashChild {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^" + helperTest + "$", "--"}, args...)...)
@@ -141,6 +144,12 @@ func startCrashChild(t *testing.T, helperTest, mode string, onStderr bool, args 
 	if err != nil {
 		t.Fatal(err)
 	}
+	in, held, err := os.Pipe() // not StdinPipe: Wait would close it
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stdin = in
+	t.Cleanup(func() { _ = errors.Join(in.Close(), held.Close()) })
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
