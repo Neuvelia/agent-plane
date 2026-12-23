@@ -26,6 +26,7 @@ the CLI, local run store, loopback API and desktop client.
 | `run_resumed`, `node_finished.value_ref` (schema 21, ADR-0070) | `resume.go` |
 | `attempt_started` tier, adapter, model and escalation reason (schema 22, ADR-0066) | `attempttier.go` |
 | `baseline_check`, its closed classifications and the exit-code table (schema 23, ADR-0067) | `baseline.go` |
+| `policy_violation` permission `secrets` and reason `scan_unobserved`, their pairings and the schema check (schema 24, ADR-0086) | `policy_secrets.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts
@@ -36,7 +37,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 23 (`SchemaBaselineCheck`). JSON readers accept schemas 1 through 23
+- New events use `SchemaVersion` 24 (`SchemaPolicySecrets`, ADR-0086). JSON readers accept schemas 1 through 24
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct
