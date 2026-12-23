@@ -4,6 +4,9 @@
 **Date:** 2026-12-22
 **Amended:** 2026-12-22 by the owner (option A): a `runner` line may carry pid 1. Decision 6 below was edited to say
 so and records what it replaces.
+**Amended:** 2026-12-23 by the owner (#454, three points of O5 confirmed as proposed): `leaked` does not settle an
+entry (decision 4), a shifted time namespace reads `unverifiable` (decision 3), exit 130 after an interrupt
+(decision 5).
 **Features:** F3.4 (#190), durable criterion D3
 **Extends:** [ADR-0027](0027-durable-run-state.md) (one more non-authoritative file in the run directory) and
 [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md) (termination of a process group this process did
@@ -131,6 +134,10 @@ documented interfaces and `golang.org/x/sys/unix` v0.28.0, which is already a de
 a Mac**. Task O1 must prove it in the macOS job of `ci.yml`. A platform or host where any value cannot be read
 gives `unverifiable`.
 
+*Amendment 2026-12-23 (owner):* on Linux this includes a time namespace with a shifted boot clock, which moves the
+start times a reader sees. A runner there records no host and a reader there compares nothing, so everything is
+`unverifiable` and nothing is signalled. The record format does not change.
+
 A namespace inode number can be reused within one boot, but only after every process of the old namespace is gone. A
 match on a reused number therefore hides no orphan. It yields `gone`, or `leader_gone` for a stranger's group, which
 is never signalled; a false `confirmed` would also need the same pid with the same start tick.
@@ -173,6 +180,11 @@ of scope, as in ADR-0010 and F3.4.
 
 Reading never signals anything and never writes.
 
+*Amendment 2026-12-23 (owner):* wherever this ADR speaks of a `resolved` entry as finished, `leaked` is excepted. A
+process that survived SIGKILL is classified like an entry without `resolved`: it stays in the reports, counts for
+resume (decision 7), keeps the file from being removed, and can be terminated again. A later `resolved` line
+replaces the outcome.
+
 - **`agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]`** (new) reports the runner's state, whether the
   record is complete, and every entry that is not ended, resolved or `gone`, for one run or for every run in the
   store. While the run lock is held it says only that the run is running. If the lock is free and the runner is
@@ -204,6 +216,7 @@ required; there is no "terminate everything".
    its number was not reused. Without that proof stop, and report `leader_gone`.
 5. Append `resolved` with `graceful`, `forced`, `already_exited` or `leaked`. Exit 0 when every confirmed group is
    empty, 1 when one is not, 2 for a usage error.
+   *Amendment 2026-12-23 (owner):* after an interrupt the exit code is 130, also when the current group was emptied.
 
 Between the last check and the signal, a gap of microseconds remains in which the group would have to empty, be
 reaped and have its number reused. The live path has the same gap today (`internal/proctree/proctree_unix.go:73-81`). It is accepted.

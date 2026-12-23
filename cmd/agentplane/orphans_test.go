@@ -129,7 +129,8 @@ func orphanStore(t *testing.T) string {
 	return dir
 }
 
-// storeBytes maps every path of the store to its mode, time and content.
+// storeBytes maps every path of the store to its mode, time and content. Of run.lock it
+// takes the size only: Windows refuses to read a file while it is locked.
 func storeBytes(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
@@ -144,7 +145,11 @@ func storeBytes(t *testing.T, dir string) map[string]string {
 			return err
 		}
 		files[path] = fmt.Sprintf("%v %v", info.Mode(), info.ModTime())
-		if !entry.IsDir() {
+		switch {
+		case entry.IsDir():
+		case entry.Name() == "run.lock":
+			files[path] += fmt.Sprintf(" %d bytes", info.Size())
+		default:
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return err
