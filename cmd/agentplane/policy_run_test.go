@@ -111,20 +111,25 @@ func TestRunEnforceShellPathsWriteNeverStartsProcess(t *testing.T) {
 
 // Acceptance map row 16 on the CLI: a policy graph with an echoed secret keeps
 // the value out of stdout, stderr (including the report) and the store, in
-// audit and in enforce mode.
+// audit and in enforce mode. The node's cwd is not a Git work tree, so its scan
+// window stays unread: enforce blocks it after it ran (scan_unobserved, owner
+// decision 1 = A on #448) and audit only records that.
 //
-// roadmap: F3.9-AC11
+// roadmap: F3.9-AC11, F3.9-AC12
 func TestRunWithPolicyHoldsNoSecretValue(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/base64")
 	t.Setenv(deliveryEnvName, deliveryValue)
 	node := strings.Replace(leakNode, "secret_env: {GH_TOKEN: tok}}", "secret_env: {GH_TOKEN: tok}, policy: {network: on}}", 1)
 	path := writeGraph(t, secretGraphText(node))
-	for _, mode := range []string{"audit", "enforce"} {
+	for mode, wantExit := range map[string]int{"audit": exitOK, "enforce": exitRun} {
 		for _, extra := range [][]string{nil, {"--json"}} {
 			store := t.TempDir()
 			code, stdout, stderr := invoke(t, context.Background(), append([]string{"run", path, "--store-dir", store, "--policy-mode", mode}, extra...)...)
-			if code != exitOK || !strings.Contains(stdout+stderr, "tok") {
+			if code != wantExit || !strings.Contains(stdout+stderr, "tok") || !strings.Contains(stdout+stderr, "scan_unobserved") {
 				t.Fatalf("%s %v: exit=%d stdout=%q stderr=%q", mode, extra, code, stdout, stderr)
+			}
+			if mode == "enforce" && !strings.Contains(stdout+stderr, "root of a Git work tree") {
+				t.Fatalf("enforce %v: the failure does not say how to make the workspace observable: stdout=%q stderr=%q", extra, stdout, stderr)
 			}
 			testenv.AssertNoSecretText(t, "stdout", stdout, deliveryValue)
 			testenv.AssertNoSecretText(t, "stderr", stderr, deliveryValue)
