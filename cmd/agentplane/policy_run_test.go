@@ -115,7 +115,7 @@ func TestRunEnforceShellPathsWriteNeverStartsProcess(t *testing.T) {
 // window stays unread: enforce blocks it after it ran (scan_unobserved, owner
 // decision 1 = A on #448) and audit only records that.
 //
-// roadmap: F3.9-AC11
+// roadmap: F3.9-AC11, F3.9-AC12
 func TestRunWithPolicyHoldsNoSecretValue(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/base64")
 	t.Setenv(deliveryEnvName, deliveryValue)
@@ -127,6 +127,9 @@ func TestRunWithPolicyHoldsNoSecretValue(t *testing.T) {
 			code, stdout, stderr := invoke(t, context.Background(), append([]string{"run", path, "--store-dir", store, "--policy-mode", mode}, extra...)...)
 			if code != wantExit || !strings.Contains(stdout+stderr, "tok") || !strings.Contains(stdout+stderr, "scan_unobserved") {
 				t.Fatalf("%s %v: exit=%d stdout=%q stderr=%q", mode, extra, code, stdout, stderr)
+			}
+			if mode == "enforce" && !strings.Contains(stdout+stderr, "root of a Git work tree") {
+				t.Fatalf("enforce %v: the failure does not say how to make the workspace observable: stdout=%q stderr=%q", extra, stdout, stderr)
 			}
 			testenv.AssertNoSecretText(t, "stdout", stdout, deliveryValue)
 			testenv.AssertNoSecretText(t, "stderr", stderr, deliveryValue)

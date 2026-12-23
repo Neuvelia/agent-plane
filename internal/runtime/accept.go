@@ -20,7 +20,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 		// A workspace check blocks a node run whose process already ran: its
 		// outputs are never accepted (requirement 16).
 		if work.blocked != nil && work.err == nil {
-			work.err, work.outputs = errPolicyBlocked, nil
+			work.err, work.outputs = work.blocked.cause(), nil
 		}
 		if work.baseline != nil {
 			state.baselines[work.id] = work.baseline

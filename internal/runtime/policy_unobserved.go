@@ -1,6 +1,10 @@
 package runtime
 
-import "agentplane/internal/domain/events"
+import (
+	"fmt"
+
+	"agentplane/internal/domain/events"
+)
 
 // A scan window that could not be read (F3.9a follow-up, owner decision 1 = A
 // on #448, ADR-0086). The F3.8 secret_in_workspace check stays green with
@@ -10,6 +14,21 @@ import "agentplane/internal/domain/events"
 // a detected paths.write and could not be read is blocked, because nothing
 // shows that it kept its secret or its writes in bounds. In audit mode the gap
 // is recorded and the node's outcome is unchanged.
+
+// errScanUnobservedBlocked is the cause of a node run blocked because its
+// window could not be read. Like a preflight refusal under requirement 10 it
+// names what would make the node enforceable. The text is fixed: it holds no
+// path, command or value.
+var errScanUnobservedBlocked = fmt.Errorf("%w: its workspace could not be observed (scan_unobserved); "+
+	"run the node with its cwd at the root of a Git work tree that has a commit, or with isolation: worktree, or in audit mode", errPolicyBlocked)
+
+// cause is the error a block gives a node run whose process ran without one.
+func (b policyBlock) cause() error {
+	if b.violation.Reason == events.PolicyReasonScanUnobserved {
+		return errScanUnobservedBlocked
+	}
+	return errPolicyBlocked
+}
 
 // observedPermissions names the policy_violation permissions a window is
 // opened for, in the order their violations are recorded: secrets for a node

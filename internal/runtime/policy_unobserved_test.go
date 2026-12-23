@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"agentplane/internal/domain/events"
@@ -74,6 +75,7 @@ func TestEnforceUnobservedScanBlocksNode(t *testing.T) {
 			if len(got.result.Nodes[0].Outputs) != 0 {
 				t.Fatal("a blocked node has accepted outputs")
 			}
+			requireActionableUnobservedCause(t, got.result.Failure)
 		})
 	}
 	t.Run("clean window", func(t *testing.T) {
@@ -119,6 +121,21 @@ func TestAuditRecordsUnobservedScan(t *testing.T) {
 	}
 }
 
+// requireActionableUnobservedCause asserts that the failure names the block
+// and what would make the window observable, as a preflight refusal names what
+// would make a permission enforceable (requirement 10).
+func requireActionableUnobservedCause(t *testing.T, failure *run.Failure) {
+	t.Helper()
+	if failure == nil || failure.Err == nil {
+		t.Fatal("a blocked node has no failure cause")
+	}
+	for _, want := range []string{"execution policy blocked", "scan_unobserved", "root of a Git work tree", "isolation: worktree", "audit mode"} {
+		if !strings.Contains(failure.Err.Error(), want) {
+			t.Errorf("failure %q does not name %q", failure.Err, want)
+		}
+	}
+}
+
 func equalViolation(got, want events.PolicyViolationPayload) bool {
 	return got.Permission == want.Permission && got.Reason == want.Reason && got.Outcome == want.Outcome &&
 		slices.Equal(got.Evidence, want.Evidence) && got.Omitted == want.Omitted
@@ -159,5 +176,37 @@ func TestUnobservedScanLeavesGraphWithoutPolicyOrSecretsUntouched(t *testing.T) 
 	}
 	if got.result.State != run.RunSucceeded {
 		t.Fatalf("run = %s, want succeeded", got.result.State)
+	}
+}
+
+// Requirement 16 for the unobserved block: it goes through the T6 path. A loop
+// whose first attempt its Gate accepts is blocked after that attempt, with
+// budget left: no retry, the attempt closes as execution_error, no output is
+// accepted, and the sibling without a grant runs once and succeeds.
+//
+// roadmap: F3.9-AC12
+func TestUnobservedBlockedLoopNodeIsNotRetriedAndLeavesSiblings(t *testing.T) {
+	def := workspaceGraph(t, "{mode: enforce, defaults: {network: on}}", "  a_sibling:\n    type: shell\n    config: {command: /bin/true}\n")
+	def.Nodes["b_loop"] = loopingShellNode(3)
+	exec := &recordingExecutor{greenAfter: 1}
+	got := runWorkspace(t, def, exec, unreadableWindow(), nil)
+	requireBlocked(t, got.result, got.events, "b_loop", events.PolicyPermissionSecrets, events.PolicyReasonScanUnobserved)
+	if attempts := nodeEvents(got.events, "b_loop", events.AttemptStarted); len(attempts) != 1 {
+		t.Fatalf("attempts = %d, want 1: a blocked node is not retried", len(attempts))
+	}
+	finished := nodeEvents(got.events, "b_loop", events.AttemptFinished)
+	if outcome := finished[0].Payload.(events.AttemptFinishedPayload).Outcome; outcome != "execution_error" {
+		t.Fatalf("attempt outcome = %s, want execution_error", outcome)
+	}
+	for _, node := range got.result.Nodes {
+		if node.NodeID == "b_loop" && len(node.Outputs) != 0 {
+			t.Fatal("a blocked loop node has accepted outputs")
+		}
+		if node.NodeID == "a_sibling" && node.State != run.NodeSucceeded {
+			t.Fatalf("sibling = %s, want succeeded", node.State)
+		}
+	}
+	if calls := exec.callsFor("a_sibling", "shell"); len(calls) != 1 {
+		t.Fatalf("sibling ran %d times, want once", len(calls))
 	}
 }

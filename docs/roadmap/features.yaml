@@ -1258,9 +1258,10 @@ features:
           - "internal/runtime/policy_unobserved_test.go::TestAuditRecordsUnobservedScan"
           - "internal/runtime/policy_unobserved_test.go::TestUnobservedScanEvidenceHoldsNoSecretValue"
           - "internal/runtime/policy_unobserved_test.go::TestUnobservedScanLeavesGraphWithoutPolicyOrSecretsUntouched"
+          - "internal/runtime/policy_unobserved_test.go::TestUnobservedBlockedLoopNodeIsNotRetriedAndLeavesSiblings"
           - "cmd/agentplane/policy_run_test.go::TestRunWithPolicyHoldsNoSecretValue"
         issue: 448
-        note: "Owner decision 1 = A on #448 (ADR-0086). The unreadable window is simulated with a fake scan port (no Git evidence at Begin or Scan, a failing scanner, no scanner); a clean window blocks nothing. In audit a granted node records a secrets violation and a write-only Shell node whose paths.write is detected records a paths_write violation, both scan_unobserved with empty evidence, before node_finished. On the CLI an enforce run of a granted node outside a Git work tree now ends policy_blocked (exit 4). Known limit: the coordinator's safety net (scan_not_completed) records only the green check."
+        note: "Owner decision 1 = A on #448 (ADR-0086). The unreadable window is simulated with a fake scan port (no Git evidence at Begin or Scan, a failing scanner, no scanner); a clean window blocks nothing. In audit a granted node records a secrets violation and a write-only Shell node whose paths.write is detected records a paths_write violation, both scan_unobserved with empty evidence, before node_finished. On the CLI an enforce run of a granted node outside a Git work tree now ends policy_blocked (exit 4), and the failure names scan_unobserved and what makes the window observable (a work tree root with a commit, isolation: worktree, or audit mode). A blocked loop is not retried and its sibling is untouched. Known limit: the coordinator's safety net (scan_not_completed) records only the green check."
       - id: F3.9-AC13
         text: "A18: event schema 24: policy_violation accepts the permission value secrets and the reason scan_unobserved only from schema 24; a log stamped 14 to 23 that holds either is rejected, and the store reads a schema 24 fixture."
         status: met
