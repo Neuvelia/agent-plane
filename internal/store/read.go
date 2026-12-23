@@ -159,6 +159,9 @@ func (s *Summary) observe(e events.Event) (terminal bool) {
 		s.FinishedAt = &finishedAt
 		terminal = true
 	}
+	if e.Type == events.RunResumed {
+		s.ResumeCount++
+	}
 	s.LastSequence = e.Sequence
 	if s.MinSchema == 0 || e.SchemaVersion < s.MinSchema {
 		s.MinSchema = e.SchemaVersion
