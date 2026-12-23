@@ -4,6 +4,7 @@ package gitstate
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -73,7 +74,8 @@ func TestRecordedGitThatExitsNonZeroSettlesItsEntry(t *testing.T) {
 	useGit(t, script)
 	var c calls
 	_, err := Run(context.Background(), t.TempDir(), RunOptions{Recorder: &c}, "merge-tree")
-	if exit, ok := err.(*RunError); !ok || exit.Class != RunExit || exit.ExitCode != 3 {
+	var exit *RunError
+	if !errors.As(err, &exit) || exit.Class != RunExit || exit.ExitCode != 3 {
 		t.Fatalf("err %v", err)
 	}
 	c.require(t, "starting", "started", "ended", "settled")
@@ -107,7 +109,8 @@ func TestRecordedGitThatCannotStartEndsItsEntryWithoutAStart(t *testing.T) {
 	useGit(t, garbage)
 	var c calls
 	_, err := Run(context.Background(), t.TempDir(), RunOptions{Recorder: &c}, "write-tree")
-	if start, ok := err.(*RunError); !ok || start.Class != RunStart {
+	var start *RunError
+	if !errors.As(err, &start) || start.Class != RunStart {
 		t.Fatalf("err %v", err)
 	}
 	c.require(t, "starting", "ended")
