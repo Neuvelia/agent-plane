@@ -223,11 +223,11 @@ func TestFinishPrecedence(t *testing.T) {
 		limit *time.Duration
 		want  Finish
 	}{
-		"cancel over failure, recorded after it":  {log: failed().cancelRun(events.ReasonUserCancel), want: finishCancelled(run.CancelUserCancel)},
-		"cancel over failure, recorded before it": {log: newLog().start("c", "c1").cancelRun(events.ReasonInterrupt).fail("c", "c1"), want: finishCancelled(run.CancelInterrupt)},
-		"failure over a used-up limit":            {log: failed(), limit: &used, want: finishFailed()},
-		"recorded timeout over failure":           {log: failed().cancelRun(events.ReasonRunTimeout), limit: &used, want: finishCancelled(run.CancelRunTimeout)},
-		"cancel over a used-up limit":             {log: newLog().cancelRun(events.ReasonUserCancel), limit: &used, want: finishCancelled(run.CancelUserCancel)},
+		"failure over a cancel recorded after it":  {log: failed().cancelRun(events.ReasonUserCancel), want: finishFailed()},
+		"failure over a cancel recorded before it": {log: newLog().start("c", "c1").cancelRun(events.ReasonInterrupt).fail("c", "c1"), want: finishFailed()},
+		"failure over a recorded run timeout":      {log: failed().cancelRun(events.ReasonRunTimeout), limit: &used, want: finishFailed()},
+		"failure over a used-up limit":             {log: failed(), limit: &used, want: finishFailed()},
+		"cancel over a used-up limit":              {log: newLog().cancelRun(events.ReasonUserCancel), limit: &used, want: finishCancelled(run.CancelUserCancel)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

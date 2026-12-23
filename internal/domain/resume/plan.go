@@ -18,7 +18,7 @@ const nodeTypeHuman = "human"
 // Uncertain. Lists are sorted by node ID and never nil.
 type Plan struct {
 	// Finish says whether the resume only ends the run and starts no node, and
-	// how: a run cancel was pending, a node had failed, or the run limit is used
+	// how: a node had failed, a run cancel was pending, or the run limit is used
 	// up. Retried and Decisions are then empty and ResetIntegration is nil.
 	Finish    Finish
 	Kept      []string
@@ -143,7 +143,7 @@ func newPlan(h *history, classes map[string]class) Plan {
 }
 
 // applyRunLimit records what is left of the run limit and turns a used-up limit
-// into a finish. A recorded cancel or a failed node keeps its own finish.
+// into a finish. A failed node or a recorded cancel keeps its own finish.
 func (p *Plan) applyRunLimit(limit *time.Duration) {
 	if limit == nil {
 		return

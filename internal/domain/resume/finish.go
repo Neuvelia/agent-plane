@@ -28,16 +28,17 @@ func (f Finish) State() run.State { return f.state }
 // run.RunCancelled.
 func (f Finish) CancelReason() run.CancelReason { return f.reason }
 
-// finishOf is what the log alone says about ending the run. A recorded run
-// cancel wins over a failed node (F3.3 FR3); the run limit is applied later.
+// finishOf is what the log alone says about ending the run. A failed node wins
+// over a recorded run cancel, as in the live scheduler (F3.3 FR3); the run limit
+// is applied later.
 func (h *history) finishOf() Finish {
-	if h.cancel != "" {
-		return finishCancelled(h.cancel)
-	}
 	for _, node := range h.nodes {
 		if node.terminal == run.NodeFailed {
 			return finishFailed()
 		}
+	}
+	if h.cancel != "" {
+		return finishCancelled(h.cancel)
 	}
 	return Finish{}
 }

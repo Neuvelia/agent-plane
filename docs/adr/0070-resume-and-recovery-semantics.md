@@ -13,7 +13,7 @@ finished `cancelled` by resume (decision 3); a resumable run also stores its gra
 (decision 4); every run started without `--resumable` is refused (decision 4, Consequences, Compatibility).
 **Amendment (2026-12-23, F3.3-Q9 = a, Q10 = a, Q11 = a):** a run whose log holds a failed node is only finished
 `failed` (decision 3); a resume that only finishes the run checks no value, workspace or integration ref and leaves the
-ref as it is (decisions 4 and 5). Q10 confirms that `--approve` / `--reject` decide a waiting node only.
+ref as it is (decisions 4 and 5). Q9 narrows the Q6 amendment to logs without a failed node. Q10 confirms that `--approve` / `--reject` decide a waiting node only.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -53,7 +53,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
      cancel**: resume appends `run_resumed`, finishes the run `cancelled` with
      the recorded reason and starts or retries no node (amendment 2026-12-22,
      F3.3-Q6 = a; this case was not decided before). The refusal of a run
-     without `--resumable` (decision 4) comes first.
+     without `--resumable` (decision 4) comes first. Since 2026-12-23 this holds
+     for a log without a failed node (F3.3-Q9 below).
 
    There is no `recovery: replay` declaration in v1.
 
@@ -66,14 +67,15 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 
    *Amendment 2026-12-23 (F3.3-Q9 = a):* if the log already holds a failed
    node, resume only finishes the run `failed`: it starts no node and needs no
-   `--retry`. Uncertain and waiting nodes end `cancelled` (`sibling_failed`),
-   pending nodes `skipped`, as the live scheduler does. A pending run cancel
-   still wins over the failed node (the F3.3-Q6 amendment above), although a
-   live run would end `failed`; a failed node wins over a used-up run limit, as
-   in a live run. This replaces "Failed and skipped nodes are unchanged" as the
-   whole rule for a failed node: its state is still unchanged, but no other node
-   runs after it. Reason: a live run is fail-fast, so planning the remaining
-   nodes would run work that the uninterrupted run would never have run.
+   `--retry`. Pending nodes end `skipped`; uncertain and waiting nodes end
+   `cancelled`, with the recorded cancel reason if there is one and otherwise
+   `sibling_failed`. A failed node wins over a recorded run cancel and over a
+   used-up run limit, as in the live scheduler; this narrows the F3.3-Q6
+   amendment above to logs without a failed node. It also replaces "Failed and
+   skipped nodes are unchanged" as the whole rule for a failed node: its state
+   is still unchanged, but no other node runs after it. Reason: a live run is
+   fail-fast, so planning the remaining nodes would run work that the
+   uninterrupted run would never have run.
 
    *Amendment 2026-12-23 (F3.3-Q10 = a):* `--approve` / `--reject` decide only
    a waiting node. For a pending human node, or an uncertain one named in
