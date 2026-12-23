@@ -210,6 +210,20 @@ export function withTiers(events: ApEvent[], tiers: { tier: number; adapter: str
 export const fixIssueTiers = withTiers(fixIssueFailed, [{ tier: 1, adapter: 'codex' }, { tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 export const fixIssueTiersRunning = withTiers(fixIssueRunning, [{ tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 
+/** F1.4c: the recorded loop with a baseline_check before attempt 1 (the recording has no `loop.baseline`). A stopping one ends the run there. */
+export function withBaseline(events: ApEvent[], payload: Record<string, unknown>): ApEvent[] {
+  const at = events.findIndex((e) => e.type === 'attempt_started')
+  const first = events[at]!
+  const check: ApEvent = { ...first, type: 'baseline_check', attempt_id: undefined, payload }
+  const stops = payload.classification !== 'red'
+  const after = stops ? events.slice(at).filter((e) => !e.attempt_id) : events.slice(at)
+  const failure_kind = payload.classification
+  const ending = after.map((e) => (stops && 'failure_kind' in e.payload ? { ...e, payload: { ...e.payload, failure_kind, diagnostic_codes: [] } } : e))
+  return [...events.slice(0, at), check, ...ending].map((e, i) => ({ ...e, sequence: i + 1 }))
+}
+export const fixIssueBaselineRed = withBaseline(fixIssueFailed, { classification: 'red', exit_code: 1 })
+export const fixIssueBaselineBroken = withBaseline(fixIssueFailed, { classification: 'check_broken', exit_code: 127, reason: 'check exited 127: sh: t.sh: not found; a check that runs a file the change adds must test for it first' })
+
 // ADR-0079: a Shell step cancelled through the loopback cancel route, cut at three moments.
 export const cancelRecorded = cancelled as unknown as ApEvent[]
 const cancelAt = cancelRecorded.findIndex((e) => e.type === 'cancel_requested')
