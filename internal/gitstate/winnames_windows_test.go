@@ -96,7 +96,7 @@ var hiddenByGit = []struct{ name, path, sibling string }{
 	{name: "empty sibling", path: "dot./evil.txt", sibling: "dot"},
 	{name: "nested folder", path: "a/dot./evil.txt"},
 	{name: "deeper file", path: "dot./sub/evil.txt"},
-	{name: "inside an ignored folder", path: "ign/dot./evil.txt"},
+	{name: "beside ignored files only", path: "logs/dot./evil.txt"},
 	// A lone UTF-16 surrogate: Git reads it as U+FFFD and cannot open the folder.
 	{name: "folder name that is not Unicode", path: "x\xed\xa0\x80/evil.txt"},
 }
@@ -107,7 +107,8 @@ func TestObservationFailsForFilesBelowARewrittenFolder(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			dir := anyRepo(t)
-			write(t, dir, ".gitignore", "ign/\n")
+			write(t, dir, ".gitignore", "*.log\n")
+			write(t, dir, "logs/a.log", "ignored")
 			if tc.sibling != "" {
 				if err := os.Mkdir(filepath.Join(dir, tc.sibling), 0o700); err != nil {
 					t.Fatal(err)
@@ -130,6 +131,28 @@ func TestObservationFailsForFilesBelowARewrittenFolder(t *testing.T) {
 				t.Errorf("count error = %v, want %s", err, CountFailed)
 			}
 		})
+	}
+}
+
+// Issue #324 (F1.8, F2.5e): the Gate's snapshot covers ignored files, so it
+// refuses the folder; the count never includes them, so it stays known.
+func TestRewrittenFolderInsideAnIgnoredFolder(t *testing.T) {
+	ctx := context.Background()
+	dir := anyRepo(t)
+	write(t, dir, ".gitignore", "ign/\n")
+	baseline, err := Capture(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeVerbatim(t, dir, "ign/dot./evil.txt", "new")
+	if got, err := Changed(ctx, baseline); err == nil {
+		t.Errorf("Changed reported %q instead of an inspection error", got)
+	}
+	if _, err := SnapshotNow(ctx, dir); err == nil {
+		t.Error("SnapshotNow accepted the folder")
+	}
+	if got, err := CountWorkingTree(ctx, dir); err != nil || got != (WorkingTreeCount{Untracked: 1}) {
+		t.Errorf("count = %+v, %v", got, err)
 	}
 }
 

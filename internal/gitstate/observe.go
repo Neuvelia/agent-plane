@@ -47,10 +47,16 @@ func CheckNames(ctx context.Context, root string) error {
 	if runtime.GOOS != windowsOS {
 		return nil
 	}
-	return checkDirNames(ctx, root)
+	return nameWalk{}.check(ctx, root)
 }
 
-func checkDirNames(ctx context.Context, dir string) error {
+// nameWalk reads the names below a folder, except inside the folders in skip
+// (full paths). The names of skipped folders are still checked.
+type nameWalk struct {
+	skip map[string]bool
+}
+
+func (w nameWalk) check(ctx context.Context, dir string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -59,7 +65,7 @@ func checkDirNames(ctx context.Context, dir string) error {
 		return fail("git", "cannot list a workspace folder", err)
 	}
 	for _, entry := range entries {
-		if err := checkEntryName(ctx, dir, entry); err != nil {
+		if err := w.checkEntry(ctx, dir, entry); err != nil {
 			return err
 		}
 	}
@@ -82,7 +88,7 @@ func listDir(dir string) ([]fs.DirEntry, error) {
 	return nil, err
 }
 
-func checkEntryName(ctx context.Context, dir string, entry fs.DirEntry) error {
+func (w nameWalk) checkEntry(ctx context.Context, dir string, entry fs.DirEntry) error {
 	name := entry.Name()
 	if strings.EqualFold(name, ".git") {
 		return nil
@@ -91,10 +97,10 @@ func checkEntryName(ctx context.Context, dir string, entry fs.DirEntry) error {
 		return fail("git", rewrittenNameMessage, nil)
 	}
 	full := filepath.Join(dir, name)
-	if !isRealDir(full, entry.Type()) {
+	if w.skip[full] || !isRealDir(full, entry.Type()) {
 		return nil
 	}
-	return checkDirNames(ctx, full)
+	return w.check(ctx, full)
 }
 
 // isRealDir reports a folder that is not a link. Windows reports a junction as

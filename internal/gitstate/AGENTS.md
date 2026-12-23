@@ -67,16 +67,17 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 - Git for Windows opens a folder `dot.` as `dot`, lists nothing below it and
   exits 0, so on Windows `CheckNames` (`observe.go`) reads the real names:
   every snapshot (`observeIndex`, Gate and adapter alike), the working-tree
-  count and attemptdiff's `Snapshot` call it. It covers wholly ignored folders
-  in all of them, so their verdicts agree, and enters neither `.git` nor a
-  symlink or junction. It also refuses a name that is not valid Unicode (a lone
+  count and attemptdiff's `Snapshot` do this. It covers wholly ignored folders,
+  except in the count, which never includes them, and enters neither `.git`
+  nor a symlink or junction. It also refuses a name that is not valid Unicode (a lone
   UTF-16 surrogate), which Git cannot open either. A folder that is gone when
   looked at again is skipped; any other listing error fails closed. Do not
   replace it with a check of Git's listing.
-- So on Windows the time of a working-tree count also depends on ignored files,
-  which `git status` skips: the walk has its own 3 s bound and reports
-  `timeout` beyond it (walk alone on 200,000 ignored files in 20,000 folders,
-  other jobs running: 2.2 to 4.2 s).
+- On Windows the count first asks Git for the folders an ignore rule matches
+  (`ignoredFolders`, `status --ignored=matching`) and does not enter them. Do
+  not skip a folder that only holds ignored files: Git may have missed a file
+  there. If that listing fails, the walk enters every folder; it has its own
+  3 s bound and reports `timeout` beyond it.
 - `ConfinedPath` rejects absolute, empty, invalid UTF-8 and NUL paths, dot
   or parent segments, `.git` in any letter case, and symlink or non-directory
   ancestors. On Windows it also rejects a component Win32 would rewrite
