@@ -8,7 +8,9 @@ import (
 
 // Facts is what the caller observed, read-only, outside the event log. A lock,
 // manifest, workspace or integration ref that was not observed refuses the
-// resume. RunLimit is the exception: nil cannot be told from "no limit".
+// resume; a resume that only finishes the run needs neither the workspace nor
+// the ref, nor any value. RunLimit is the exception: nil cannot be told from "no
+// limit".
 type Facts struct {
 	// LockAcquired reports that the caller holds the run lock, so no other
 	// process writes the log.

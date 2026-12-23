@@ -53,13 +53,32 @@ func recordedValues(sources []graph.ValueSource, kept []string, h *history, grap
 	return values
 }
 
-// consumers lists the nodes the resume may run. Uncertain nodes count unless the
-// resume only finishes the run, so one refusal names every value that a later
-// --retry would need too.
-func consumers(plan Plan) []string {
-	nodes := slices.Concat(plan.Pending, plan.Waiting)
-	if plan.Finish == "" {
-		nodes = append(nodes, plan.Uncertain...)
+// applyUnrecordedOutputs finishes as failed a run whose every node is kept and
+// that has a graph output without a recorded value: no resume can produce it
+// (F3.3-Q12). Any other finish comes first. An entry whose file is missing or
+// corrupt is recorded and left to checkValues.
+func (p *Plan) applyUnrecordedOutputs(h *history, bindings *graph.BindingPlan) error {
+	if p.Finish.Ends() || len(p.Kept) != len(h.nodes) {
+		return nil
 	}
-	return nodes
+	sources, err := bindings.ReadSources(nil) // the graph outputs only
+	if err != nil {
+		return err
+	}
+	var unrecorded []AffectedValue
+	for _, value := range recordedValues(sources, p.Kept, h, nil) {
+		if value.SHA256 == "" {
+			unrecorded = append(unrecorded, value)
+		}
+	}
+	if len(unrecorded) > 0 {
+		p.Finish = finishUnrecorded(unrecorded)
+	}
+	return nil
+}
+
+// consumers lists the nodes the resume may run. Uncertain nodes count, so one
+// refusal names every value that a later --retry would need too.
+func consumers(plan Plan) []string {
+	return slices.Concat(plan.Pending, plan.Waiting, plan.Uncertain)
 }

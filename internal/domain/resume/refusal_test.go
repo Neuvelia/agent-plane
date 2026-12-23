@@ -113,23 +113,9 @@ func TestFinishOnlyResumeNeedsNoValuesOfUncertainNodes(t *testing.T) {
 	l := newLog().succeed("a", "a1").start("b", "b1").cancelRun(events.ReasonUserCancel)
 	facts := goodFacts()
 	delete(facts.ValueFiles, hashOf("a")) // read only by the uncertain b
-	if plan := mustBuild(t, l, facts, Selection{}); plan.Finish != run.CancelUserCancel {
+	if plan := mustBuild(t, l, facts, Selection{}); plan.Finish != finishCancelled(run.CancelUserCancel) {
 		t.Fatalf("plan = %+v", plan)
 	}
-}
-
-// F3.3-Q11 is open; this pins the fail-closed behaviour until it is decided.
-func TestFinishOnlyResumeIsRefusedForMissingPendingValuesOrWorkspace(t *testing.T) {
-	l := newLog().succeed("a", "a1").cancelRun(events.ReasonUserCancel)
-	facts := goodFacts()
-	delete(facts.ValueFiles, hashOf("a")) // read by the pending b
-	refusal := mustRefuse(t, l, facts, Selection{}, CodeValuesMissing)
-	if want := []AffectedValue{{NodeID: "a", Port: "out", SHA256: hashOf("a")}}; !reflect.DeepEqual(refusal.Values, want) {
-		t.Fatalf("values = %+v, want %+v", refusal.Values, want)
-	}
-	facts = goodFacts()
-	facts.Workspace = false
-	mustRefuse(t, l, facts, Selection{}, CodeWorkspaceMissing)
 }
 
 func TestUnobservedIntegrationRefIsRefused(t *testing.T) {
