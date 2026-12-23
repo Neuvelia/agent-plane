@@ -176,6 +176,7 @@ type outputDTO struct {
 type loopDTO struct {
 	MaxAttempts int              `yaml:"max_attempts,omitempty"`
 	Tiers       []loopTierDTO    `yaml:"tiers,omitempty"`
+	Baseline    *loopBaselineDTO `yaml:"baseline,omitempty"`
 	Gate        loopGateDTO      `yaml:"gate"`
 	Bindings    []loopBindingDTO `yaml:"bindings"`
 }
@@ -184,6 +185,11 @@ type loopTierDTO struct {
 	Adapter  string           `yaml:"adapter"`
 	Attempts int              `yaml:"attempts"`
 	Config   graph.NodeConfig `yaml:"config,omitempty"`
+}
+
+type loopBaselineDTO struct {
+	Require     string `yaml:"require"`
+	GoldenPatch string `yaml:"golden_patch,omitempty"`
 }
 
 type loopGateDTO struct {
@@ -260,6 +266,7 @@ func (d nodeDTO) toDomain() graph.NodeDefinition {
 		node.Loop = &graph.LoopDefinition{
 			MaxAttempts: d.Loop.MaxAttempts,
 			Tiers:       mapSlice(d.Loop.Tiers, func(v loopTierDTO) graph.LoopTier { return graph.LoopTier(v) }),
+			Baseline:    (*graph.LoopBaseline)(d.Loop.Baseline),
 			Gate:        graph.LoopGateDefinition{Inputs: mapValues(d.Loop.Gate.Inputs, portToDomain), Config: d.Loop.Gate.Config},
 			Bindings:    mapSlice(d.Loop.Bindings, func(v loopBindingDTO) graph.LoopBinding { return graph.LoopBinding(v) }),
 		}
@@ -308,6 +315,7 @@ func nodeToDTO(n graph.NodeDefinition) nodeDTO {
 		node.Loop = &loopDTO{
 			MaxAttempts: n.Loop.MaxAttempts,
 			Tiers:       mapSlice(n.Loop.Tiers, func(v graph.LoopTier) loopTierDTO { return loopTierDTO(v) }),
+			Baseline:    (*loopBaselineDTO)(n.Loop.Baseline),
 			Gate:        loopGateDTO{Inputs: mapValues(n.Loop.Gate.Inputs, portToDTO), Config: n.Loop.Gate.Config},
 			Bindings:    mapSlice(n.Loop.Bindings, func(v graph.LoopBinding) loopBindingDTO { return loopBindingDTO(v) }),
 		}
@@ -332,6 +340,7 @@ var domainTypeNames = strings.NewReplacer(
 	"yamlgraph.limitsDTO", "graph.LimitsDefinition",
 	"yamlgraph.loopDTO", "graph.LoopDefinition",
 	"yamlgraph.loopTierDTO", "graph.LoopTier",
+	"yamlgraph.loopBaselineDTO", "graph.LoopBaseline",
 	"yamlgraph.loopGateDTO", "graph.LoopGateDefinition",
 	"yamlgraph.loopBindingDTO", "graph.LoopBinding",
 )

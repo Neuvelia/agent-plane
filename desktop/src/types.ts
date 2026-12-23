@@ -1,10 +1,11 @@
-// Wire shapes of the AgentPlane event stream (event schema 15; older schemas are
+// Wire shapes of the AgentPlane event stream (event schema 23; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
 // value_recorded events (ADR-0023), schema 11 workspace isolation facts
 // (ADR-0024) and schema 12 opt-in attempt_diff events (ADR-0026), which the
-// human gate panel shows for the attempt being approved (F2.10).
+// human gate panel shows for the attempt being approved (F2.10). Schema 23 adds
+// baseline_check (ADR-0067), which the event log lists with its classification.
 export interface ApEvent {
   event_schema_version: number
   type: string

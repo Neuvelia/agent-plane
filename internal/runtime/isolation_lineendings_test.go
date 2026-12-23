@@ -2,11 +2,14 @@ package runtime_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/gitstate"
 	"agentplane/internal/runtime"
@@ -38,4 +41,45 @@ func TestIsolationLineEndingsReachIsolatedNodesOnly(t *testing.T) {
 	if isolated != "input" || shared != "" {
 		t.Fatalf("isolated node saw %q, shared node saw %q", isolated, shared)
 	}
+}
+
+// lineEndingRunner records the core.autocrlf that Git sees in every execution.
+type lineEndingRunner struct {
+	shellRunner
+	dir  string
+	seen *[]string
+}
+
+func (e lineEndingRunner) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	result, _ := gitstate.Run(ctx, e.dir, gitstate.RunOptions{}, "config", "--get", "core.autocrlf")
+	*e.seen = append(*e.seen, n.Type+"="+strings.TrimSpace(string(result.Stdout)))
+	return e.shellRunner.ExecuteNodeObserved(ctx, id, n, in, o)
+}
+
+func TestIsolationLineEndingsReachTheCheckBaseline(t *testing.T) {
+	requirePOSIXShell(t)
+	settings, err := gitstate.NewLineEndings("input", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, manager := isoRepo(t), newGitWorkspaces(t)
+	var seen []string // one node, so executions never overlap
+	runner := lineEndingRunner{shellRunner: shellRunner{agents: compose(newLoopAdapter())}, dir: t.TempDir(), seen: &seen}
+	result := runBaselined(t, context.Background(), isolatedBaseline(src, "test -f made.txt"), runner, gitOptions(withLineEndings{manager, settings}, ""))
+	requireSucceeded(t, result)
+	if want := []string{"gate=input", "shell=input", "gate=input"}; !slices.Equal(seen, want) {
+		t.Fatalf("executions saw %v, want %v", seen, want)
+	}
+}
+
+// withLineEndings reports settings as if preflight had read them.
+type withLineEndings struct {
+	*gitWorkspaces
+	settings gitstate.LineEndings
+}
+
+func (w withLineEndings) Preflight(ctx context.Context, source string) (runtime.WorkspaceSource, error) {
+	result, err := w.gitWorkspaces.Preflight(ctx, source)
+	result.LineEndings = w.settings
+	return result, err
 }

@@ -11,6 +11,7 @@ durable contract.
 | --- | --- | --- |
 | `internal/domain/graph` | Graph definition types, semantic validation, bindings, value types and graph versioning | `definition.go`, `validation.go`, `bindings.go` |
 | `internal/domain/events` | Typed event payloads, schema compatibility, ordering and delivery | `event.go`, `delivery.go` |
+| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison and the typed `E_RESUME_*` refusals; not wired yet | `plan.go`, `history.go`, `refusal.go` |
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
 | `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
@@ -64,6 +65,7 @@ packages only):
 | `adapter/envsecrets` | `domain/secrets` |
 | `adapter/secretscan` | `domain/secrets` |
 | `domain/run` | `domain/events`, `domain/graph` |
+| `domain/resume` | `domain/events`, `domain/graph`, `domain/run` |
 | `adapter/yamlgraph` | `domain/graph` |
 | `adapter/yamlgraph/edit` | `adapter/yamlgraph`, `domain/graph`, `fields` |
 | `adapter/system`, `app/trace` | `domain/events` |

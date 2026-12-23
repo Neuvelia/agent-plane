@@ -356,8 +356,12 @@ value. The runtime emits `policy_evaluated` once per node run of a graph with a 
 (F3.9a T4), and `policy_violation` for a Shell launch that the node's `shell`/`commands` policy refuses
 (F3.9a T6a): `blocked` in enforce mode, followed by a red `execution_policy` Check Result and failure kind
 `policy_blocked`, `recorded` in audit mode with the outcome unchanged. It also emits the
-`secret_in_workspace` Check Result, one per granted node run, as an audit fact that changes no outcome
-(F3.8 requirement 13, ADR-0029).
+`secret_in_workspace` Check Result, one per granted node run (F3.8 requirement 13, ADR-0029). Over the same
+scan window F3.9a T6b adds two policy facts: a red scan result is a `policy_violation` of permission `secrets`
+(the fifth value, valid on `policy_violation` only; ADR-0029 amendment), `recorded` in audit mode and `blocked`
+in enforce mode, where it fails every grant holder whose window saw the value (isolated nodes are attributed
+exactly); and in audit mode a Shell node whose cwd is a Git work tree root records its writes outside
+`paths.write` as an `out_of_scope_write` violation.
 
 ## Run provenance, test commands and abandoned executors (schema 15)
 
@@ -408,6 +412,10 @@ instead of failing on an unknown field.
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
   attempt of each later tier. Readers reject them below 22; a loop without tiers
   has none.
+- **`baseline_check` (F1.4c, schema 23, ADR-0067).** The classification (`red`,
+  `baseline_green`, `check_broken`), exit code, reason and bounded, redacted Check
+  Result of the one check run before attempt 1 of a loop with `loop.baseline`. It
+  names the node run and no attempt. Readers reject it below 23.
 
 ## Selected values (schema 16)
 

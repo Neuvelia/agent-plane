@@ -141,6 +141,9 @@ func checkLoop(loop *yaml.Node) error {
 	if err := checkTiers(field(loop, "tiers")); err != nil {
 		return err
 	}
+	if err := checkBaseline(field(loop, "baseline")); err != nil {
+		return err
+	}
 	budget := field(loop, "max_attempts")
 	if budget == nil {
 		return nil
@@ -166,6 +169,23 @@ func checkTiers(tiers *yaml.Node) error {
 		if attempts == nil || attempts.Kind != yaml.ScalarNode || attempts.ShortTag() != "!!int" {
 			return fmt.Errorf("parse graph definition: loop tiers[%d].attempts must be an integer from 1 to 10", i)
 		}
+	}
+	return nil
+}
+
+// checkBaseline rejects the spellings the typed decode would turn into an
+// absent value: a null block would run no baseline, and a null or empty
+// golden_patch would be dropped without a word (F1.4c).
+func checkBaseline(baseline *yaml.Node) error {
+	if baseline == nil {
+		return nil
+	}
+	if baseline.Kind != yaml.MappingNode {
+		return errors.New("parse graph definition: loop baseline must be a mapping with require: red")
+	}
+	patch := field(baseline, "golden_patch")
+	if patch != nil && (patch.Kind != yaml.ScalarNode || patch.ShortTag() != "!!str" || patch.Value == "") {
+		return errors.New("parse graph definition: loop baseline golden_patch must be a nonempty string")
 	}
 	return nil
 }

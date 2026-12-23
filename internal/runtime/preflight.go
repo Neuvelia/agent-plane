@@ -207,6 +207,7 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.grants = prepared.grants
 	machine.policy = prepared.policy.evaluated
 	machine.launch = prepared.policy.launch
+	machine.writes = prepared.policy.writes
 	machine.scanner = options.WorkspaceScanner
 	machine.recordGraphInputs(prepared.graphInputs)
 	machine.cancelMu.Unlock()

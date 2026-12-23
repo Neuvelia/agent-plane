@@ -83,6 +83,8 @@ const en: Record<string, FieldText> = {
   'human.config.context_inputs.item': { label: 'Input', help: 'A declared string input.' },
   'human.config.on_reject': { label: 'On reject', help: 'fail (default) fails the node and the run. continue lets the run go on and publishes the decision "rejected" as a graph output; bind the decision output to a graph output only, never to a node input.' },
   'loop.max_attempts': { label: 'Max attempts', help: 'How many times the node may produce a candidate before the loop gives up (1 to 10).' },
+  'loop.baseline': { label: 'Baseline', help: 'Runs the check once before the first attempt and stops the node when it already passes or cannot run.' },
+  'loop.baseline.require': { label: 'Required baseline result', help: 'red: the check must fail before any change.' },
 }
 
 const pl: Record<string, FieldText> = {
@@ -155,6 +157,8 @@ const pl: Record<string, FieldText> = {
   'human.config.context_inputs.item': { label: 'Wejście', help: 'Zadeklarowane wejście tekstowe.' },
   'human.config.on_reject': { label: 'Po odrzuceniu', help: 'fail (domyślnie) kończy węzeł i przebieg błędem. continue pozwala przebiegowi iść dalej i publikuje decyzję "rejected" jako wyjście grafu; połącz wyjście decision tylko z wyjściem grafu, nigdy z wejściem węzła.' },
   'loop.max_attempts': { label: 'Maks. liczba prób', help: 'Ile razy węzeł może wytworzyć kandydata, zanim pętla się podda (od 1 do 10).' },
+  'loop.baseline': { label: 'Sprawdzenie wstępne', help: 'Uruchamia sprawdzenie raz przed pierwszą próbą i zatrzymuje węzeł, gdy już przechodzi albo nie da się go uruchomić.' },
+  'loop.baseline.require': { label: 'Wymagany wynik wstępny', help: 'red: sprawdzenie musi się nie udać przed jakąkolwiek zmianą.' },
 }
 
 export const fieldCatalogues: Record<Locale, Record<string, FieldText>> = { en, pl }

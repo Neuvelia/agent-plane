@@ -63,7 +63,8 @@ node state, retry and event emission.
   read-only: exit 0 green, any other exit red with bounded redacted evidence
   and the exit code; start failure, signal death, cancellation, timeout
   (`Executor.TestBound`, default 10 min) and a bad cwd are errors, never
-  verdicts. It is valid only as a loop's embedded Gate (graph validation in
+  verdicts. An error for a command that never ran (start failure, bad cwd) reports
+  `CheckStartFailure`, which the loop baseline classifies (F1.4c). It is valid only as a loop's embedded Gate (graph validation in
   `cmd/agentplane/validation.go` rejects it standalone). `side_effects` is a
   required, unenforced declaration echoed in the Check Result reason. Command,
   args, cwd and environment are literal (empty env plus allowlist/explicit

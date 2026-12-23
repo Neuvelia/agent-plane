@@ -52,9 +52,16 @@ type loopTierDTO struct {
 	Config   map[string]any `json:"config,omitempty"`
 }
 
+// loopBaselineDTO is the loop's check run before attempt 1 (F1.4c).
+type loopBaselineDTO struct {
+	Require     string `json:"require"`
+	GoldenPatch string `json:"golden_patch,omitempty"`
+}
+
 type loopDTO struct {
 	MaxAttempts int              `json:"max_attempts,omitempty"`
 	Tiers       []loopTierDTO    `json:"tiers,omitempty"`
+	Baseline    *loopBaselineDTO `json:"baseline,omitempty"`
 	Gate        loopGateDTO      `json:"gate"`
 	Bindings    []loopBindingDTO `json:"bindings"`
 }
@@ -122,7 +129,7 @@ func toDefinitionDTO(d *graph.Definition) *definitionDTO {
 	for id, n := range d.Nodes {
 		node := nodeDTO{Type: n.Type, Inputs: ports(n.Inputs), Config: safeMap(n.Config), Outputs: ports(n.Outputs), TimeoutSeconds: n.TimeoutSeconds}
 		if n.Loop != nil {
-			l := &loopDTO{MaxAttempts: n.Loop.MaxAttempts, Gate: loopGateDTO{Inputs: ports(n.Loop.Gate.Inputs), Config: safeMap(n.Loop.Gate.Config)}, Bindings: []loopBindingDTO{}}
+			l := &loopDTO{MaxAttempts: n.Loop.MaxAttempts, Gate: loopGateDTO{Inputs: ports(n.Loop.Gate.Inputs), Config: safeMap(n.Loop.Gate.Config)}, Bindings: []loopBindingDTO{}, Baseline: (*loopBaselineDTO)(n.Loop.Baseline)}
 			for _, tier := range n.Loop.Tiers {
 				l.Tiers = append(l.Tiers, loopTierDTO{Adapter: tier.Adapter, Attempts: tier.Attempts, Config: safeMap(tier.Config)})
 			}

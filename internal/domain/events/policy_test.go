@@ -358,3 +358,32 @@ func TestWorkspacePathsStillRequireAPosixRoot(t *testing.T) {
 		}
 	}
 }
+
+// The fifth permission value, secrets, names a secret_in_workspace violation
+// (ADR-0029 amendment, F3.9a T6b). It is additive within schema 14: it is valid
+// only on policy_violation, only with that reason, and never a policy_evaluated
+// permission, which carries secrets in its own section.
+func TestSecretsPermissionNamesOnlyASecretInWorkspaceViolation(t *testing.T) {
+	violation := PolicyViolationPayload{Permission: PolicyPermissionSecrets, Reason: PolicyReasonSecretInWorkspace, Outcome: PolicyOutcomeBlocked, Evidence: []string{".env", "leak.txt"}}
+	event := policyEvent(SchemaPolicy, PolicyViolation, violation)
+	data, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Event
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("a secrets violation must decode at schema %d: %v", SchemaPolicy, err)
+	}
+	if !reflect.DeepEqual(decoded.Payload, violation) {
+		t.Fatalf("round trip = %#v", decoded.Payload)
+	}
+	violation.Reason = PolicyReasonOutOfScopeWrite
+	if violation.Validate() == nil {
+		t.Error("permission secrets accepted a reason other than secret_in_workspace")
+	}
+	evaluated := evaluatedPayload()
+	evaluated.Permissions[3] = PolicyPermission{Name: PolicyPermissionSecrets, Value: []string{}, State: PolicyStateDetected} // sorted, four
+	if evaluated.Validate() == nil {
+		t.Error("policy_evaluated accepted secrets as a permission")
+	}
+}

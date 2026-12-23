@@ -17,6 +17,7 @@ type batchState struct {
 	baselines map[string]*gitstate.Baseline
 	diffs     map[string]DiffSnapshot // previous attempt's after snapshot
 	ladders   map[string]*tierLadder  // only nodes whose loop declares tiers
+	baselined map[string]bool         // nodes whose check baseline has started
 }
 
 func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) []completedNode {
@@ -38,6 +39,15 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 				continue
 			}
 		}
+		if state.takeBaseline(id, m.definition.Nodes[id].Loop) {
+			request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+			nodeCtx := m.gitContext(ctx, request)
+			go func() {
+				completed <- m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) })
+			}()
+			started++
+			continue
+		}
 		if l := m.definition.Nodes[id].Loop; l != nil {
 			aid, e := m.attemptIDs.NewAttemptID()
 			if e != nil {
@@ -56,14 +66,9 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.appendEvent(events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: state.startAttempt(id, l)})
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
 		}
-		nodeCtx, node, isolated := ctx, state.attemptNode(id, m.definition.Nodes[id]), m.directoriesOf(id)
-		if path := isolated.root(); path != "" {
-			node = isolated.placement.apply(node, path)
-			nodeCtx = gitstate.WithLineEndings(ctx, m.isolation.source.LineEndings)
-		}
-		resolved := m.resolved[id]
+		request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+		nodeCtx := m.gitContext(ctx, request)
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
-		request := nodeWork{id: id, node: node, redactor: redactor, isolated: isolated}
 		if loop := m.definition.Nodes[id].Loop; loop != nil {
 			request.endsLoop = state.forecast(id, loop)
 		}
@@ -80,4 +85,23 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
 	return results
+}
+
+// workOf describes the node a worker runs next: the current tier's view of it,
+// moved into its worktree when it is isolated.
+func (m *runMachine) workOf(id string, state *batchState, redactor *logRedactor) nodeWork {
+	node, isolated := state.attemptNode(id, m.definition.Nodes[id]), m.directoriesOf(id)
+	if path := isolated.root(); path != "" {
+		node = isolated.placement.apply(node, path)
+	}
+	return nodeWork{id: id, node: node, redactor: redactor, isolated: isolated}
+}
+
+// gitContext gives the Git calls made for an isolated node the line endings of
+// its source (ADR-0082 section 1a); a node in the shared checkout gets none.
+func (m *runMachine) gitContext(ctx context.Context, request nodeWork) context.Context {
+	if request.isolated.root() == "" {
+		return ctx
+	}
+	return gitstate.WithLineEndings(ctx, m.isolation.source.LineEndings)
 }

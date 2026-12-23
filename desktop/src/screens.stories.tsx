@@ -6,7 +6,7 @@ import { nodeView, reduceAll } from './reducer'
 import { overflowing } from './storybook/overflow'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
-import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -124,6 +124,23 @@ export const InspectorRevisedRunning: S = {
 export const InspectorRevisedRunningLight: S = { ...inspectorOf(fixIssueLive, 'light'), play: InspectorRevisedRunning.play }
 export const InspectorRevisedFirstAttempt: S = { ...inspectorOf(fixIssue), play: openAttempt(1) }
 export const InspectorRevisedAttemptLog: S = { ...inspectorOf(fixIssue), play: openAttempt(3, 'tab-log') }
+// F1.6b: the same run on a tier ladder; attempt 3 (or the live attempt 2) moved to the second tier.
+export const InspectorAttemptTiers: S = {
+  ...inspectorOf(recorded(fixIssueTiers, 'failed', fixIssueGraph, fixIssueYaml)),
+  play: async ({ canvasElement }) => void (await untilSelector(canvasElement, '[data-testid="ri-tier"]')),
+}
+export const InspectorAttemptTiersRunning: S = {
+  ...inspectorOf(recorded(fixIssueTiersRunning, 'running', fixIssueGraph, fixIssueYaml, 'open')),
+  play: async ({ canvasElement }) => void (await untilSelector(canvasElement, '[data-live="true"] [data-testid="ri-tier"]')),
+}
+// F1.4c: the check before attempt 1, as it stopped the step and as it let the loop run.
+const openImplement: S['play'] = async ({ canvasElement }) => {
+  const row = await untilSelector(canvasElement, '[data-testid="ri-step-implement"] > button')
+  ;(row as HTMLButtonElement).click()
+  await untilSelector(canvasElement, '[data-testid="ri-baseline"]')
+}
+export const InspectorBaselineBroken: S = { ...inspectorOf(recorded(fixIssueBaselineBroken, 'failed', fixIssueGraph, fixIssueYaml)), play: openImplement }
+export const InspectorBaselineRed: S = { ...inspectorOf(recorded(fixIssueBaselineRed, 'failed', fixIssueGraph, fixIssueYaml)), play: openImplement }
 // F3.5: the full Shell log of a stored run, one stdout log available and one stderr log deleted (missing).
 const fullLogId = (n: string) => `sha256-${n.repeat(64)}`
 const fullLogOf = (over: Partial<RunArtifact>): RunArtifact => ({
