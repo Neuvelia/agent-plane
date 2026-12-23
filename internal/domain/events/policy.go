@@ -42,6 +42,11 @@ const (
 	PolicyPermissionNetwork    = "network"
 	PolicyPermissionShell      = "shell"
 	PolicyPermissionCommands   = "commands"
+	// PolicyPermissionSecrets names a node's secret grants in a
+	// policy_violation only (reason secret_in_workspace); policy_evaluated
+	// carries them in its secrets section, never as a permission (ADR-0029
+	// amendment, F3.9a T6b).
+	PolicyPermissionSecrets = "secrets"
 
 	PolicyStatePrevented     = "prevented"
 	PolicyStateContained     = "contained"
@@ -229,9 +234,14 @@ func (p PolicyEvaluatedPayload) validateSecrets() error {
 }
 
 // Validate checks vocabularies and that evidence is bounded, sorted and unique.
+// The fifth permission, secrets, is valid only here and only with reason
+// secret_in_workspace (ADR-0029 amendment).
 func (p PolicyViolationPayload) Validate() error {
-	if !validPolicyPermissionName(p.Permission) {
+	if !validPolicyPermissionName(p.Permission) && p.Permission != PolicyPermissionSecrets {
 		return fmt.Errorf("unknown policy permission %q", p.Permission)
+	}
+	if p.Permission == PolicyPermissionSecrets && p.Reason != PolicyReasonSecretInWorkspace {
+		return fmt.Errorf("permission %s requires reason %s", p.Permission, PolicyReasonSecretInWorkspace)
 	}
 	if !validPolicyReason(p.Reason) {
 		return fmt.Errorf("unknown policy violation reason %q", p.Reason)

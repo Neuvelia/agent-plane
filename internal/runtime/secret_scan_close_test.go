@@ -44,7 +44,7 @@ func secretScanReasons(emitted *[]events.Event) []string {
 // then did not schedule: the open window must become an unobserved result.
 func TestOpenScanWindowOfFinishedNodeIsRecordedUnobserved(t *testing.T) {
 	m, emitted := scanTestMachine()
-	m.scans.store("a", scanSession{window: noopWindow{}})
+	m.scans.store("a", scanSession{window: noopWindow{}, secrets: true})
 	m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
 	if got := secretScanReasons(emitted); len(got) != 1 || got[0] != "secret_scan_unobserved" {
 		t.Fatalf("reasons = %v, want one secret_scan_unobserved", got)
@@ -66,9 +66,23 @@ func TestOpenScanWindowOfRetriedNodeStaysOpen(t *testing.T) {
 	}
 }
 
-func TestOpenScanWindowIsDroppedSilentlyOnCancellation(t *testing.T) {
+// A window opened only to detect writes (F3.9a T6b) belongs to a node without
+// a grant, which never gets a secret_in_workspace result.
+func TestOpenWriteOnlyWindowIsClosedWithoutASecretResult(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.scans.store("a", scanSession{window: noopWindow{}})
+	m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
+	if got := secretScanReasons(emitted); len(got) != 0 {
+		t.Fatalf("reasons = %v, want none for a node without a grant", got)
+	}
+	if _, open := m.scans.lookup("a"); open {
+		t.Error("the window must be closed")
+	}
+}
+
+func TestOpenScanWindowIsDroppedSilentlyOnCancellation(t *testing.T) {
+	m, emitted := scanTestMachine()
+	m.scans.store("a", scanSession{window: noopWindow{}, secrets: true})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	m.closeUnscannedWindows(ctx, []completedNode{{id: "a"}}, nil)
@@ -83,7 +97,15 @@ func TestFinishScanWithoutWindowIsUnobservedNotAPanic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check := m.finishScan(context.Background(), m.scans.take("missing"), nil, redactor)
+	target, err := secrets.NewScanTarget("tok", secrets.NewValue("value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan := m.finishScan(context.Background(), m.scans.take("missing"), scanPlan{targets: []secrets.ScanTarget{target}, writes: true}, redactor)
+	if scan.secret == nil || len(scan.strayWrites) != 0 {
+		t.Fatalf("scan = %+v, want a secret result and no stray writes without a window", scan)
+	}
+	check := *scan.secret
 	if check.Reason != "secret_scan_unobserved" || check.Verdict != events.CheckGreen {
 		t.Fatalf("check = %s/%s, want green secret_scan_unobserved", check.Verdict, check.Reason)
 	}

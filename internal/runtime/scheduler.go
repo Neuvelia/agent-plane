@@ -4,6 +4,7 @@ import (
 	"agentplane/internal/app/trace"
 	"agentplane/internal/domain/blastradius"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/domain/scope"
 	"agentplane/internal/domain/secrets"
 	"context"
 	"errors"
@@ -176,12 +177,13 @@ type completedNode struct {
 	// shutdown: the executor ignored cancellation and was abandoned.
 	timedOut bool
 	shutdown bool
-	// scan is the node run's secret_in_workspace Check Result, set by the worker
-	// after the final attempt and emitted by the coordinator.
-	scan *events.GateCheckPayload
+	// scan is what the node run's scan window found, set by the worker after
+	// the final attempt and recorded by the coordinator.
+	scan *workspaceScan
 	// blocked is set by the worker when the node's policy refused its launch
-	// in enforce mode; the coordinator records it and fails the node as
-	// policy_blocked.
+	// in enforce mode, or by the coordinator when an enforce-mode run finds a
+	// secret in the node's workspace (F3.9a T6b); the coordinator records it
+	// and fails the node as policy_blocked.
 	blocked *policyBlock
 }
 
@@ -233,7 +235,11 @@ type runMachine struct {
 	// launch holds the launcher rules of each Shell node that has any; read
 	// only by launchFor.
 	launch map[string]LaunchRestrictions
-	// scanner and scans serve the workspace scan of granted nodes (secret_scan.go).
+	// writes holds the paths.write rules of each Shell node whose writes the
+	// run detects (audit mode, state detected); read only by writeRulesFor.
+	writes map[string]scope.Rules
+	// scanner and scans serve the workspace scan of granted nodes and of nodes
+	// in writes (secret_scan.go).
 	scanner WorkspaceScanner
 	scans   scanBook
 	// resultRedactor masks the copies snapshot returns; nil without redactions.
