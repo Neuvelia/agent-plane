@@ -1,5 +1,6 @@
 import { attemptInput, checkView, decode, num, str } from './eventPayloads'
 import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, type Activity, type ProgressOmitted } from './activity'
+import { readAttemptTier, type AttemptTierView } from './attemptTier'
 import { readBlastRadius, type BlastRadiusView } from './blastRadius'
 import type { ApEvent } from './types'
 
@@ -104,6 +105,8 @@ export interface Attempt {
    * not recorded: recording was off, the stream predates schema 12, or the node is not a loop Agent.
    */
   diff?: AttemptDiffView
+  /** Tier, adapter and escalation reason from attempt_started (F1.6b, schema 22); undefined: the loop has no tiers or the stream is older. */
+  tier?: AttemptTierView
 }
 
 /** One changed file of an attempt. Without `patch`, `omittedReason` says why (binary, too_large, ignored, budget, unreadable). */
@@ -370,7 +373,7 @@ function apply(state: RunView, event: ApEvent): RunView {
     case 'attempt_started':
       if (id && event.attempt_id) {
         const n = node(state, id)
-        n.attempts.push({ id: event.attempt_id, number: num(p.number), max: num(p.max_attempts), log: '', startedAt: event.timestamp })
+        n.attempts.push({ id: event.attempt_id, number: num(p.number), max: num(p.max_attempts), log: '', startedAt: event.timestamp, tier: readAttemptTier(p) })
       }
       break
     case 'attempt_finished':
