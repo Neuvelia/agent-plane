@@ -206,6 +206,9 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 - **F3.3-Q9** (F3.3): Before T4b: when the log of an interrupted run already holds a failed node, should resume only finish the run as failed, like a fail-fast live run? Today the planner requires --retry for uncertain nodes and then plans the remaining nodes (docs/features/F3.3-resume-recovery.md, question 9).
 - **F3.3-Q10** (F3.3): Before T4b: may --approve/--reject at resume decide a pending human node, or an uncertain one named in --retry, in advance? Today only a waiting node is accepted (docs/features/F3.3-resume-recovery.md, question 10).
 - **F3.3-Q11** (F3.3): Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11).
+- **F3.11-Q1** (F3.11): Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1).
+- **F3.11-Q2** (F3.11): Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2).
+- **F3.11-Q3** (F3.11): Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3).
 
 ## Open criteria
 

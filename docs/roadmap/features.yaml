@@ -16,6 +16,15 @@ needs_decision:
   - id: F3.3-Q11
     feature: F3.3
     text: "Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11)."
+  - id: F3.11-Q1
+    feature: F3.11
+    text: "Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1)."
+  - id: F3.11-Q2
+    feature: F3.11
+    text: "Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2)."
+  - id: F3.11-Q3
+    feature: F3.11
+    text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
