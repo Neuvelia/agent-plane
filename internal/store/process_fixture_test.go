@@ -111,6 +111,7 @@ func (r *recordedRun) requireNoFile() {
 // path of the store.
 func (r *recordedRun) requireOneWarning(reason string) {
 	r.t.Helper()
+	r.processes.awaitNotice()
 	text := r.stderr.String()
 	if strings.Count(text, "\n") != 1 || !strings.HasSuffix(text, "\n") || !strings.Contains(text, reason) || !strings.Contains(text, "is incomplete") {
 		r.t.Fatalf("want one line with %q, got %q", reason, text)

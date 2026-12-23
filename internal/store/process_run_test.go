@@ -69,7 +69,7 @@ outputs: {}
 	if err != nil || result.State != run.RunSucceeded || result.PersistError != nil {
 		t.Fatalf("state %v, persist %v, err %v", result.State, result.PersistError, err)
 	}
-	r := &recordedRun{t: t, store: s, stderr: stderr}
+	r := &recordedRun{Writer: writer, t: t, store: s, stderr: stderr}
 	r.requireOneWarning(string(writeFailed))
 	// Every group was seen empty, so even a record that stopped early is removed.
 	if _, err := os.Lstat(filepath.Join(s.Dir, string(result.RunID), processesFile)); !errors.Is(err, os.ErrNotExist) {

@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -136,19 +135,26 @@ func (r *backgroundRun) wait(t *testing.T) {
 }
 
 // awaitRunning returns the entries once the one of pid has its started line,
-// which the runner may write after the child already spoke. It yields instead of
-// sleeping.
+// which the runner may write after the child already spoke. The record is a file
+// another process writes, so there is nothing to block on: it is read again on a
+// ticker.
 func awaitRunning(t *testing.T, dir, id string, pid int) []store.ProcessEntry {
 	t.Helper()
-	for deadline := time.Now().Add(hangGuard); ; runtime.Gosched() {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	guard := time.After(hangGuard)
+	for {
 		segments, err := store.Store{Dir: dir}.ReadProcesses(id)
 		if err == nil && len(segments) == 1 && slices.ContainsFunc(segments[0].Entries, func(e store.ProcessEntry) bool {
 			return e.Identity != nil && e.Identity.PID == pid
 		}) {
 			return segments[0].Entries
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no started line for pid %d: %+v %v", pid, segments, err)
+		select {
+		case <-ticker.C:
+		case <-guard:
+			data, readErr := os.ReadFile(filepath.Join(dir, id, "processes.jsonl"))
+			t.Fatalf("no started line for pid %d: %v; file %q %v", pid, err, data, readErr)
 		}
 	}
 }
@@ -429,31 +435,41 @@ func TestFailedNodesAndCommandsThatCannotStartLeaveNoRecord(t *testing.T) {
 	}
 }
 
-func TestCancelledAndTimedOutNodesLeaveNoRecord(t *testing.T) {
-	for name, tc := range map[string]struct {
-		flags  []string
-		cancel bool
-		code   int
-	}{
-		"cancelled": {cancel: true, code: exitInterrupted},
-		"timed out": {flags: []string{"--run-timeout", "3s"}, code: exitRunTimeout},
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir, h := t.TempDir(), newHold(t)
-			run := startRun(t, append([]string{"run", graphFile(t, recordedShellGraph(h)), "--store-dir", dir}, tc.flags...)...)
-			pid := h.await(t, run.done)
-			id := onlyRunID(t, dir)
-			if tc.cancel {
-				requireEntries(t, awaitRunning(t, dir, id, pid), "shell first ended", "shell held running")
-				run.cancel()
-			}
-			run.wait(t)
-			if run.code != tc.code {
-				t.Fatalf("code=%d %s", run.code, run.errOut)
-			}
-			requireNoRecord(t, dir, id)
-		})
+func TestCancelledNodeLeavesNoRecord(t *testing.T) {
+	dir, h := t.TempDir(), newHold(t)
+	run := startRun(t, "run", graphFile(t, recordedShellGraph(h)), "--store-dir", dir)
+	pid := h.await(t, run.done)
+	id := onlyRunID(t, dir)
+	requireEntries(t, awaitRunning(t, dir, id, pid), "shell first ended", "shell held running")
+	run.cancel()
+	run.wait(t)
+	if run.code != exitInterrupted {
+		t.Fatalf("code=%d %s", run.code, run.errOut)
 	}
+	requireNoRecord(t, dir, id)
+}
+
+// A deadline cannot be fired on demand and no flag shortens an authored second,
+// so a limit that ran out before the node started proves nothing and is retried
+// with a longer one.
+func TestTimedOutNodeLeavesNoRecord(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
+	for limit := time.Second; limit <= hangGuard; limit *= 4 {
+		dir, h := t.TempDir(), newHold(t)
+		started := filepath.Join(t.TempDir(), "started")
+		graph := "schema_version: 0\nid: record-timeout\ninputs: {}\nnodes:\n  held:\n    type: shell\n    config: {command: /bin/sh, args: [-c, " +
+			strconv.Quote(fmt.Sprintf(": > '%s'; read x < '%s'", started, h.release)) + "]}\nedges: []\noutputs: {}\n"
+		code, _, errOut := cli(t, "run", graphFile(t, graph), "--store-dir", dir, "--run-timeout", limit.String())
+		if code != exitRunTimeout {
+			t.Fatalf("code=%d %s", code, errOut)
+		}
+		if _, err := os.Stat(started); err != nil {
+			continue
+		}
+		requireNoRecord(t, dir, onlyRunID(t, dir))
+		return
+	}
+	t.Fatal("the node never started within the limit")
 }
 
 // entryStates is the one segment `runs orphans --json` reports.
@@ -514,28 +530,118 @@ func TestKillNineOfTheRunnerLeavesAConfirmedRecordedProcess(t *testing.T) {
 	h.open(t) // the orphan is alive: it reads the release and ends
 }
 
-// failingLog makes the event log of a run fail at its first node start.
-type failingLog struct{ *store.Writer }
+// failingLog makes the event log of a run fail at its first event of type at. closed,
+// when set, is closed after the writer.
+type failingLog struct {
+	*store.Writer
+	at     events.Type
+	closed chan struct{}
+}
+
+func (f failingLog) Close() error {
+	err := f.Writer.Close()
+	if f.closed != nil {
+		close(f.closed)
+	}
+	return err
+}
 
 func (f failingLog) Append(e events.Event) error {
-	if e.Type == events.NodeStarted {
+	if e.Type == f.at {
 		return f.Writer.Append(events.Event{}) // it cannot be encoded
 	}
 	return f.Writer.Append(e)
 }
 
-func TestRecordThatStopsPrintsOneLineAndEveryNodeStillRuns(t *testing.T) {
-	testenv.RequireExecutable(t, "/bin/sh")
+// failLogAt makes the log of every run the test starts fail at an event of type at.
+func failLogAt(t *testing.T, at events.Type, closed chan struct{}) {
+	t.Helper()
 	old := openPersister
-	openPersister = func(s store.Store, graph []byte) persister { return failingLog{s.NewWriter(graph)} }
+	openPersister = func(s store.Store, graph []byte) persister {
+		return failingLog{Writer: s.NewWriter(graph), at: at, closed: closed}
+	}
 	t.Cleanup(func() { openPersister = old })
-	marker := filepath.Join(t.TempDir(), "ran")
-	graph := "schema_version: 0\nid: record-stops\ninputs: {}\nnodes:\n  work:\n    type: shell\n    config: {command: /bin/sh, args: [-c, " + strconv.Quote("echo ran > '"+marker+"'") + "]}\nedges: []\noutputs: {}\n"
-	code, _, errOut := cli(t, "run", graphFile(t, graph), "--store-dir", t.TempDir())
+}
+
+// chainGraph is a -> b -> c; each node leaves a file named after it in dir.
+func chainGraph(t *testing.T, dir string) string {
+	t.Helper()
+	testenv.RequireExecutable(t, "/bin/sh")
+	mark := func(node string) string {
+		return "{command: /bin/sh, args: [-c, " + strconv.Quote("printf x; : > '"+filepath.Join(dir, node)+"'") + "]}"
+	}
+	return graphFile(t, `schema_version: 0
+id: record-chain
+inputs: {}
+nodes:
+  a: {type: shell, config: `+mark("a")+`, outputs: {stdout: {type: string}}}
+  b: {type: shell, inputs: {from: {type: string, required: true}}, config: `+mark("b")+`, outputs: {stdout: {type: string}}}
+  c: {type: shell, inputs: {from: {type: string, required: true}}, config: `+mark("c")+`}
+edges:
+  - {from: a.outputs.stdout, to: b.inputs.from}
+  - {from: b.outputs.stdout, to: c.inputs.from}
+outputs: {}
+`)
+}
+
+func requireAllRan(t *testing.T, dir string) {
+	t.Helper()
+	for _, node := range []string{"a", "b", "c"} {
+		if _, err := os.Stat(filepath.Join(dir, node)); err != nil {
+			t.Fatalf("node %s did not run: %v", node, err)
+		}
+	}
+}
+
+func TestRecordThatStopsPrintsOneLineAndEveryNodeStillRuns(t *testing.T) {
+	failLogAt(t, events.NodeStarted, nil)
+	dir := t.TempDir()
+	code, _, errOut := cli(t, "run", chainGraph(t, dir), "--store-dir", t.TempDir())
 	if code != exitInternal || strings.Count(errOut, "warning: the process record") != 1 || !strings.Contains(errOut, "log_failed") {
 		t.Fatalf("code=%d %s", code, errOut)
 	}
-	if _, err := os.Stat(marker); err != nil {
-		t.Fatal("the node did not run", err)
+	requireAllRan(t, dir)
+}
+
+// stuckWriter is a stderr that nobody reads until release is closed.
+type stuckWriter struct{ release chan struct{} }
+
+func (w stuckWriter) Write(p []byte) (int, error) {
+	<-w.release
+	return len(p), nil
+}
+
+func TestBlockedStderrNeverHoldsARunWhoseRecordStops(t *testing.T) {
+	failLogAt(t, events.NodeStarted, nil)
+	dir, stderr := t.TempDir(), stuckWriter{release: make(chan struct{})}
+	args := []string{"run", chainGraph(t, dir), "--store-dir", t.TempDir(), "--json"}
+	done := make(chan int, 1)
+	go func() { done <- runCommand(context.Background(), args, io.Discard, stderr) }()
+	t.Cleanup(func() { close(stderr.release) })
+	select {
+	case code := <-done:
+		if code != exitInternal {
+			t.Fatalf("code=%d", code)
+		}
+	case <-time.After(hangGuard):
+		t.Fatal("the run waits for its stderr")
+	}
+	requireAllRan(t, dir)
+}
+
+func TestServedRunWhoseRecordStopsSaysSoOnServeStderr(t *testing.T) {
+	closed := make(chan struct{})
+	failLogAt(t, events.NodeFinished, closed) // serve cancels a run whose log failed
+	s := startServe(t)
+	postRun(t, s, chainGraph(t, t.TempDir()))
+	select {
+	case <-closed: // the writer waited for its line
+	case <-time.After(hangGuard):
+		t.Fatal("the served run did not end")
+	}
+	s.closeStdin()
+	<-s.exit
+	if got := s.stderr.String(); strings.Count(got, "warning: the process record") != 1 || !strings.Contains(got, "log_failed") {
+		t.Fatalf("stderr %q", got)
 	}
 }

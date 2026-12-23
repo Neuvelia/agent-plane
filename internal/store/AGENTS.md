@@ -121,6 +121,11 @@ it does not execute graphs or define event payloads.
   - Recording never fails a run and never returns an error. It stops for good at
     the first failed write, a failed log or 3 MiB of entries, and prints at most one
     line per run. That line carries no path: only the reason and the system error.
+  - A stderr that nobody reads must never hold a run. The line is written by one
+    goroutine per record, started by `notify`; `Writer.Close` waits `noticeWait`
+    for it, without `mu` and without the run lock, then gives up. A blocked write
+    can outlive `Close` and ends with the process. Never write `warnings` on the
+    caller's goroutine.
   - `closed` is written only after this writer's own `runner` line and, if recording
     stopped, its `incomplete` line; otherwise it would describe another runner or
     hide the gap.

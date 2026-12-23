@@ -135,8 +135,8 @@ API (ADR-0060); `agentplane adapters --json` lists the adapter table as names on
 (ADR-0083). It only reports: it signals nothing and changes no file. Every stored run (`run
 --store-dir` and `serve`) records the processes of its Shell nodes, agent CLIs and command Gates.
 The record does not hold the Git helpers of worktree isolation (F3.4 task O7) or a descendant that
-left its process group, and there is none without a store or on Windows, so no report means that
-nothing of a run is still running. A run stored by an earlier version reads "no process record".
+left its process group, and there is none without a store or on Windows, so an empty report does not
+prove that nothing of a run is still running. A run stored by an earlier version reads "no process record".
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory

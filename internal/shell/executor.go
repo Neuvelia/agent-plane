@@ -151,8 +151,8 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	err = tree.Wait()
 	close(exited)
 	cancellation := <-stopped
-	tree.Settle() // a background child left in the group stays alone
 	result.EndedAt = time.Now()
+	tree.Settle() // a background child left in the group stays alone
 	result.Stdout, result.StdoutOmitted = stdout.retained()
 	result.Stderr, result.StderrOmitted = stderr.retained()
 	if cmd.ProcessState != nil {

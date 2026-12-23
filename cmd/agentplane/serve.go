@@ -250,7 +250,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		if err := beginAgentStart(ctx, def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
 			return err
 		}
-		var writer persister = runStore.NewWriter(graphBytes)
+		writer := openPersister(runStore, graphBytes)
 		runCtx, stop := context.WithCancel(ctx)
 		defer stop()
 		// The store write comes first and a client sees an event only after it is
