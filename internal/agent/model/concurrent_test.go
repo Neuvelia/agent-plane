@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -202,5 +203,57 @@ func TestConcurrentlyCreatedFileIsKept(t *testing.T) {
 		if got := snapshot(t, root); len(got) != 1 || read(t, root, "new") != "theirs\n" {
 			t.Fatalf("%s: tree = %v", when, got)
 		}
+	}
+}
+
+// Without links the path is looked at again before the rename.
+func TestFileAppearingWhereLinksFailIsKept(t *testing.T) {
+	root := t.TempDir()
+	d := osDisk()
+	d.link = func(_, to string) error {
+		return errors.Join(os.WriteFile(to, []byte("theirs\n"), 0o644), errors.ErrUnsupported)
+	}
+	_, err := applyOn(d, root, []string{"new"}, create("new", "ours\n"))
+	if !errors.Is(err, errChanged) {
+		t.Fatalf("error = %v", err)
+	}
+	if got := snapshot(t, root); len(got) != 1 || read(t, root, "new") != "theirs\n" {
+		t.Fatalf("tree = %v", got)
+	}
+}
+
+func TestModeChangedSinceTheReadIsKept(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no Unix permission bits")
+	}
+	root := tree(t, map[string]string{"a": "old\n"})
+	d := osDisk()
+	linkStep := d.link
+	d.link = func(from, to string) error {
+		return errors.Join(linkStep(from, to), os.Chmod(from, 0o600))
+	}
+	_, err := applyOn(d, root, []string{"a"}, edit("a", "old\n", "new\n"))
+	if !errors.Is(err, errChanged) || read(t, root, "a") != "old\n" {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestRollbackKeepsADirectoryThatReplacedTheCreatedOne(t *testing.T) {
+	root := tree(t, map[string]string{"z": "old\n"})
+	d := osDisk()
+	rename := d.rename
+	d.rename = func(from, to string) error {
+		if filepath.Base(to) != "z" {
+			return rename(from, to)
+		}
+		made := filepath.Join(root, "n")
+		return errors.Join(errInjected, os.Rename(made, made+".moved"), os.Mkdir(made, 0o755))
+	}
+	_, err := applyOn(d, root, []string{"n/file", "z"}, create("n/file", "ours\n")+edit("z", "old\n", "new\n"))
+	if !errors.Is(err, errInjected) {
+		t.Fatal(err)
+	}
+	if _, ok := snapshot(t, root)["n"]; !ok {
+		t.Fatalf("their directory is gone: %v", err)
 	}
 }

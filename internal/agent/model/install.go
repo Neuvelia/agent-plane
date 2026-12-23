@@ -48,6 +48,8 @@ func (t *transaction) unchanged(c change) error {
 		return errChanged
 	case !c.before.exists:
 		return nil
+	case info.Mode().Perm() != c.before.mode:
+		return errChanged
 	}
 	return t.holds(c.path, c.before.data)
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 )
 
@@ -14,13 +15,8 @@ import (
 func (t *transaction) abort(cause error) error {
 	failures := []error{cause}
 	for i, f := range t.files {
-		if i >= t.installed {
-			t.discard(f.next)
-			t.discard(f.backup)
-			continue
-		}
-		if err := t.undo(f); err != nil {
-			failures = append(failures, leftChanged(f, err))
+		if err := t.settle(f, i < t.installed); err != nil {
+			failures = append(failures, err)
 		}
 	}
 	for _, dir := range slices.Backward(t.dirs) {
@@ -30,6 +26,25 @@ func (t *transaction) abort(cause error) error {
 		failures = append(failures, fmt.Errorf("could not remove %q: %w", l.path, l.err))
 	}
 	return errors.Join(failures...)
+}
+
+// settle undoes one file and removes its temporary files. A backup goes only
+// when the target is known not to hold the file this call staged.
+func (t *transaction) settle(f staged, installed bool) error {
+	switch {
+	case installed:
+		defer t.discardPresent(f.next)
+		if err := t.undo(f); err != nil {
+			return keptAs(f, fmt.Errorf("workspace left changed at %q: %w", f.change.path, err))
+		}
+	case f.unsure != nil:
+		t.discardPresent(f.next)
+		return keptAs(f, fmt.Errorf("workspace may be left changed at %q: %w", f.change.path, f.unsure))
+	default:
+		t.discard(f.next)
+		t.discard(f.backup)
+	}
+	return nil
 }
 
 // undo restores or removes one installed file, only while the path still leads,
@@ -51,12 +66,13 @@ func (t *transaction) undo(f staged) error {
 	return t.disk.rename(f.backup, f.target)
 }
 
-func leftChanged(f staged, err error) error {
-	err = fmt.Errorf("workspace left changed at %q: %w", f.change.path, err)
-	if f.backup != "" {
-		err = fmt.Errorf("%w; the original stays in %q beside it", err, f.backup)
+// keptAs adds the name of the backup. It does not say where that now is: its
+// directory may have moved.
+func keptAs(f staged, err error) error {
+	if f.backup == "" {
+		return err
 	}
-	return err
+	return fmt.Errorf("%w; the original was kept as %q", err, filepath.Base(f.backup))
 }
 
 func (t *transaction) removeDir(dir madeDir) {

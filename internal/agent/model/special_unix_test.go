@@ -15,7 +15,7 @@ func TestNamedPipeIsNotAFile(t *testing.T) {
 		t.Skipf("named pipes cannot be created here: %v", err)
 	}
 	_, err := Apply(root, []string{"pipe"}, edit("pipe", "x\n", "y\n"))
-	if got := rejected(t, err); got.Kind != KindOutOfScope || got.Reason != reasonNotRegular {
+	if got := rejected(t, err); got.Kind != KindOutOfScope || got.Reason != reasonNotRegular || !got.FromWorkspace() {
 		t.Fatal(got)
 	}
 }
