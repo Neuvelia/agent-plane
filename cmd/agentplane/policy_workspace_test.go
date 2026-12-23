@@ -171,9 +171,16 @@ func TestRunEnforceSecretInWorkspaceBlocksNode(t *testing.T) {
 // neighbour's leak in the source checkout before it writes made.txt.
 func isolatedReaderNode(source string) string {
 	wait := `i=0; while [ ! -f "$0/leak.txt" ] && [ $i -lt 1000 ]; do sleep 0.01; i=$((i+1)); done; echo x > made.txt`
+	return isolatedGrantedNode(source, wait)
+}
+
+// isolatedGrantedNode is a loop Shell unit iso with isolation: worktree that
+// holds the secret, runs script with source as $0 and is accepted by its Gate
+// when the script wrote made.txt.
+func isolatedGrantedNode(source, script string) string {
 	return `  iso:
     type: shell
-    config: {command: /bin/sh, args: ["-c", ` + quote(wait) + `, ` + quote(source) + `], isolation: worktree, secret_env: {GH_TOKEN: tok}}
+    config: {command: /bin/sh, args: ["-c", ` + quote(script) + `, ` + quote(source) + `], isolation: worktree, secret_env: {GH_TOKEN: tok}}
     outputs: {stdout: {type: string, required: true}, exit_code: {type: number, required: true}}
     loop:
       max_attempts: 1
@@ -233,4 +240,47 @@ func TestEnforceSecretInWorkspaceAttributesIsolatedNodeExactly(t *testing.T) {
 		t.Fatalf("nodes = %+v, want leaker policy_blocked and iso succeeded", states)
 	}
 	testenv.AssertNoSecretText(t, "stdout", out.String(), deliveryValue)
+}
+
+// Requirement 16 for an isolated unit: an enforce-mode secret block in the
+// node's own worktree accepts no output, publishes no Return Envelope and
+// integrates nothing, although the node's Gate accepted the attempt; the
+// source checkout stays clean.
+//
+// roadmap: F3.9-AC9
+func TestEnforceSecretBlockedIsolatedUnitIsNotIntegrated(t *testing.T) {
+	f := newShellIsolationFixture(t)
+	t.Setenv(deliveryEnvName, deliveryValue)
+	node := isolatedGrantedNode(f.source, `printf %s "$GH_TOKEN" > leak.txt; echo x > made.txt`)
+	text := "schema_version: 0\nid: isolated-leak\nunits: [iso]\nsecrets:\n  tok: {secret_ref: env/" + deliveryEnvName + "}\npolicy: {mode: enforce, defaults: {network: on}}\ninputs: {}\nnodes:\n" +
+		node + "edges: []\noutputs: {}\n"
+	graphPath := filepath.Join(t.TempDir(), "graph.yaml")
+	if err := os.WriteFile(graphPath, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command(f.binary, "run", graphPath, "--worktree-root", f.root, "--json")
+	command.Dir = f.source
+	var out, errOut bytes.Buffer
+	command.Stdout, command.Stderr = &out, &errOut
+	var exitErr *exec.ExitError
+	if err := command.Run(); !errors.As(err, &exitErr) || exitErr.ExitCode() != exitRun {
+		t.Fatalf("run err = %v, want exit %d\n%s\n%s", err, exitRun, &out, &errOut)
+	}
+	document := runDocument(t, out.String())
+	if got := nodeViolations(document, "iso"); len(got) != 1 || got[0].Outcome != events.PolicyOutcomeBlocked || !slices.Equal(got[0].Evidence, []string{"leak.txt"}) {
+		t.Fatalf("iso violations = %+v, want one blocked naming leak.txt", got)
+	}
+	if document.Failure == nil || document.Failure.Kind != run.FailurePolicyBlocked {
+		t.Fatalf("failure = %+v, want policy_blocked", document.Failure)
+	}
+	for _, e := range *document.Events {
+		if e.NodeID == "iso" && (e.Type == events.WorkspaceIntegrated || e.Type == events.ReturnEnvelope) {
+			t.Fatalf("a blocked unit recorded %s", e.Type)
+		}
+	}
+	if status := isolationGit(t, f.source, "status", "--porcelain"); status != "" {
+		t.Fatalf("source checkout changed: %s", status)
+	}
+	testenv.AssertNoSecretText(t, "stdout", out.String(), deliveryValue)
+	testenv.AssertNoSecretText(t, "stderr", errOut.String(), deliveryValue)
 }
