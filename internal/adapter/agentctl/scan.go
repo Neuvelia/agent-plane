@@ -55,6 +55,7 @@ type scanner struct {
 	stack  []frame
 	prev   byte // last byte that can decide whether # starts a comment
 	lost   string
+	index  int    // open [ of an array subscript outside every frame
 	prefix string // set when the next placeholder follows a \ or a $
 	found  []placeholder
 }
@@ -261,6 +262,7 @@ func (s *scanner) unquotedByte() {
 		s.closeParen()
 	default:
 		s.checkCase()
+		s.subscript(c)
 		s.advance(1)
 	}
 }
@@ -308,11 +310,30 @@ func (s *scanner) closeParen() {
 	}
 }
 
-// hash starts a comment. A # inside parentheses, or right after one or a |, may
-// be literal instead: in a [[ =~ ]] expression, an extended glob or (( )).
+// subscript counts the brackets of name[...], where bash allows blanks. The
+// name may be a glob instead, which closes its bracket as well.
+func (s *scanner) subscript(c byte) {
+	if len(s.stack) > 0 {
+		return
+	}
+	switch {
+	case c == '[' && (s.index > 0 || nameByte(s.prev)):
+		s.index++
+	case c == ']' && s.index > 0:
+		s.index--
+	}
+}
+
+func nameByte(c byte) bool {
+	return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+}
+
+// hash starts a comment. A # inside parentheses or a subscript, or right after
+// a ) or |, may be literal instead: in a [[ =~ ]] expression, an extended glob,
+// (( )) or name[ ].
 func (s *scanner) hash() {
-	if len(s.stack) > 0 || s.prev != 0 && strings.IndexByte("(|)", s.prev) >= 0 {
-		s.lost = "text after a # inside or right after parentheses or a |"
+	if len(s.stack) > 0 || s.index > 0 || s.prev == '|' || s.prev == ')' {
+		s.lost = "text after a # inside parentheses or a subscript, or right after a ) or | (write a literal one as \\#, or move the comment)"
 	}
 	s.push(frameComment, 1)
 }

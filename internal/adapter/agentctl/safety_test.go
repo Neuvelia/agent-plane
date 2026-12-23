@@ -37,8 +37,17 @@ func TestScannerRefusesWhereShellsReadTheQuotesOtherwise(t *testing.T) {
 		"[[ $l == @(a #|b) ]]; m='\n{{ x }}'":                        untracked,
 		"[[ $l == +(a)#* ]]; m='\n{{ x }}'":                          untracked,
 		"[[ $l =~ (a) ]] # it's\necho {{ x }}":                       unquoted,
+		`[[ $l =~ ^(\#|$) ]]; echo {{ x }}`:                          unquoted,
 		"[[ $l =~ (a|b)c# ]]; echo {{ x }}":                          unquoted,
 		"(true) # it's\necho {{ x }}":                                unquoted,
+		// in an array subscript too
+		"m[a #b]='\n{{ x }}'":            untracked,
+		"m[$(echo ]) #b]='\n{{ x }}'":    untracked,
+		"m[']' #b]='\n{{ x }}'":          untracked,
+		"m[n[1] #b]='\n{{ x }}'":         untracked,
+		"m[1]=a # it's\necho {{ x }}":    unquoted,
+		"[ -n a ] # it's\necho {{ x }}":  unquoted,
+		"ls a[bc]* # it's\necho {{ x }}": unquoted,
 		// so a real comment there is not told apart, and is refused too
 		"(( 1 ))#it's\necho '{{ x }}'":              untracked,
 		"(( 1 ))#it's\necho {{ x }}":                untracked,

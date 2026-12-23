@@ -198,21 +198,25 @@ func importJSON(report agentctl.Report, path string) importDocument {
 	}
 }
 
+func warningText(w agentctl.Warning) string {
+	label := "warning: "
+	if w.Expected {
+		label = "warning (expected): "
+	}
+	where := strings.TrimSpace(w.Code + " " + w.Location)
+	if where != "" {
+		where += ": "
+	}
+	return label + where + w.Message + "\n"
+}
+
 func importText(report agentctl.Report, code int, allowWeaker bool) string {
 	var b strings.Builder
 	for _, t := range report.Translations {
 		fmt.Fprintf(&b, "translated: %s: %s -> %s\n", t.Location, t.Source, t.Target)
 	}
 	for _, w := range report.Warnings {
-		where := strings.TrimSpace(w.Code + " " + w.Location)
-		if where != "" {
-			where += ": "
-		}
-		label := "warning"
-		if w.Expected {
-			label = "warning (expected)"
-		}
-		fmt.Fprintf(&b, "%s: %s%s\n", label, where, w.Message)
+		b.WriteString(warningText(w))
 	}
 	for _, u := range report.Unsupported {
 		fmt.Fprintf(&b, "unsupported: %s: %s", u.Location, u.Reason)
