@@ -15,6 +15,7 @@ durable contract.
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
 | `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
+| `internal/adapter/agentctl` | F0.1a translation of agentctl YAML v1 into domain graph types: strict source parser, placeholder quote scanner and import report; reads and writes text only (ADR-0069) | `mapping.go`, `scan.go`, `source.go` |
 | `internal/adapter/envsecrets` | The `env` secret provider: reads the runner environment behind `runtime.SecretResolver`; imported only by `cmd/agentplane` (F3.8) | `provider.go` |
 | `internal/adapter/secretscan` | File-only scan of named workspace files for granted secret values (F3.8 requirement 13): never follows symlinks, bounded, reports paths and secret names only; unix only; imported only by `cmd/agentplane`, which joins it with `internal/gitstate` in `secretscan.go` (C4.7b) | `scan_unix.go`, `confine_unix.go` |
 | `internal/adapter/yamlgraph` | YAML parsing of graph definitions into the domain types | `yamlgraph.go`, `dto.go` |
@@ -33,6 +34,7 @@ durable contract.
 | `internal/agent/grok` | Installed Grok Build CLI (`grok -p`, `stream-json`, `--json-schema`) process, argv/env, workspace and ancestor configuration check, tool allowlist check, Git evidence and progress translation; file tools only, no shell in v1 (ADR-0055) | `adapter.go` |
 | `internal/agent/copilot` | Installed GitHub Copilot CLI (`copilot -p`, `--output-format json`) process, argv allow/deny flags with the built-in GitHub MCP server off, workspace and ancestor configuration check, tool-kind allowlist, Git evidence and progress translation; file tools only, no shell in v1 (ADR-0056) | `adapter.go` |
 | `internal/agent/opencode` | Installed OpenCode (`opencode run --format json --model PROVIDER/MODEL`) process, argv/env, private `OPENCODE_CONFIG` file, workspace and ancestor configuration check, tool allowlist, Git evidence, step-based result and progress translation; file tools only, no Shell in v1 (ADR-0057) | `adapter.go` |
+| `internal/agent/model` | Deterministic part of the future tool-less `model` adapter: parse an edit reply, plan new contents, write them inside exact allowed files (F1.6b, ADR-0066); nothing calls it yet | `apply.go`, `parse.go`, `plan.go` |
 | `internal/agent/cliproc` | Shared CLI process launch and failure mapping (`RunDiagnosed`), private HOME/config directory, bounded capture buffer, strict JSON check, the Git evidence port (`Workspaces`, `GitEvidence`, `WorkspaceRelative`), Git guard handling, capability detection (`Detector`), the stdin prompt layout (`BuildPrompt`), the `{summary, artifacts}` result contract (`ResultContract`) and the termination-record copy (`WithTermination`) used by the CLI adapters; each adapter keeps only the port aliases and `evidence()`, binding its error prefix, in `git.go`, its detection data (version regex, required flags, help argv, messages) in `detect.go`, and its prompt trailer and result messages in `prompt.go`/`result.go` (#273) | `run.go`, `process_owned.go`, `diagnose.go`, `privatedir.go`, `buffer.go`, `json.go`, `evidence.go`, `guard.go`, `detect.go`, `prompt.go`, `result.go`, `termination.go` |
 | `internal/shell` | Shell node process execution and configuration; `Request`/`Run` carry the granted `secret_env` values and require a grant for every configured variable (F3.8) | `executor.go`, `request.go`, `secret_env.go` |
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
@@ -43,7 +45,7 @@ durable contract.
 | `internal/capability` | F2.11 read-only capability report: Git, agent adapters and agent CLIs, with bounded probes (ADR-0025) | `capability.go` |
 | `internal/adapter/attemptdiff` | F2.8b content-aware workspace snapshots and snapshot comparison into bounded, redacted `attempt_diff` payloads (behind `runtime.AttemptDiffer`, composed by the CLI) | `snapshot.go`, `compare.go`, `scratch.go` |
 | `internal/worktree` | F3.1 linked worktrees: preflight, create, snapshot, `merge-tree` integration, removal (behind `runtime.WorkspaceManager`, composed by the CLI) | `preflight.go`, `worktree.go`, `integrate.go` |
-| `internal/store` | Local append-only JSONL run history, run lock, summary snapshot, retention and prune, owned-process record (ADR-0083, not wired yet) (uses `golang.org/x/sys` for file locks) | `store.go`, `read.go`, `list.go`, `snapshot.go`, `prune.go`, `lock*.go`, `format.go`, `process_*.go` |
+| `internal/store` | Local append-only JSONL run history, run lock, summary snapshot, retention and prune, owned-process record (ADR-0083, not wired yet), value files and launch manifest of `--resumable` runs (F3.3 T1) (uses `golang.org/x/sys` for file locks) | `store.go`, `read.go`, `list.go`, `snapshot.go`, `prune.go`, `lock*.go`, `format.go`, `process_*.go`, `value_file.go`, `manifest.go` |
 | `internal/api` | Authenticated loopback API: runs, approvals, the graph editor routes (`/graphs/validate`, `/graphs/grants`, `/graphs/open`, `/graphs/stat`, `/graphs/edit`, `/graphs/save`) and the capability report | `server.go`, `docs.go`, `capabilities.go`, `hub.go` |
 | `internal/version` | Build and runtime version metadata | `version.go` |
 | `cmd/agentplane` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `signals.go`, `cli.go`, `serve.go` |
@@ -62,6 +64,7 @@ packages only):
 | `domain/blastradius` | `domain/events`, `domain/scope` |
 | `domain/secrets` | none |
 | `domain/scope` | `domain/events` |
+| `adapter/agentctl` | `domain/graph` |
 | `adapter/envsecrets` | `domain/secrets` |
 | `adapter/secretscan` | `domain/secrets` |
 | `domain/run` | `domain/events`, `domain/graph` |

@@ -183,6 +183,8 @@ type Writer struct {
 	resumesBefore int
 	// processes is the owned-process record (ADR-0083); nil without one.
 	processes *ProcessRecord
+	// launch is the launch context of a resumable run (F3.3); nil without one.
+	launch *launchRecord
 }
 
 // logFile is the part of *os.File the writer needs; a seam for fault injection.
@@ -293,18 +295,29 @@ func (w *Writer) open(first events.Event) error {
 		if f != nil {
 			err = errors.Join(err, f.Close())
 		}
-		if build != dir {
-			err = errors.Join(err, os.RemoveAll(build))
-		}
-		return err
+		return errors.Join(err, w.discardCreation(build, dir))
 	}
 	w.file = f
 	return nil
 }
 
+// discardCreation cleans up after a failed creation. A directory that already has
+// its final name stays, but keeps no private file of a resumable run.
+func (w *Writer) discardCreation(build, dir string) error {
+	if build == dir {
+		return w.launch.discard(dir)
+	}
+	_, err := os.Lstat(build)
+	if errors.Is(err, os.ErrNotExist) { // already renamed to dir
+		return w.launch.discard(dir)
+	}
+	return os.RemoveAll(build)
+}
+
 // populate fills a run directory that no reader can list yet: the lock first, so
 // that nothing is ever visible without a holder, then the process record (which
-// cannot fail the creation), graph.yaml and the log.
+// cannot fail the creation), graph.yaml, the launch context of a resumable run
+// and the log.
 func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 	lock, err := acquireRunLock(filepath.Join(dir, lockFile), true)
 	if err != nil {
@@ -314,6 +327,9 @@ func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 	w.processes.create(dir, w.runDir)
 	if err := fs.WriteFileSync(filepath.Join(dir, graphFile), w.graph); err != nil {
 		return nil, fmt.Errorf("write graph snapshot: %w", err)
+	}
+	if err := w.launch.write(fs, dir, id); err != nil {
+		return nil, err
 	}
 	f, err := fs.CreateLog(filepath.Join(dir, eventsFile))
 	if err != nil {

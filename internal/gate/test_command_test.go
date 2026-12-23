@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -156,8 +157,10 @@ func TestTestCommandTimeoutAndStartFailureAreErrorsNotVerdicts(t *testing.T) {
 		t.Fatalf("start failure must not be a verdict: p=%+v err=%v", p, err)
 	}
 	gone := testCommandNode(t, "pass")
-	gone.Config["cwd"] = gone.Config["cwd"].(string) + "/missing-dir"
-	if _, err = runTestCommand(t, Executor{}, gone, loopGate); err == nil || errors.As(err, &red) {
+	gone.Config["cwd"] = filepath.Join(gone.Config["cwd"].(string), "missing-dir")
+	_, err = runTestCommand(t, Executor{}, gone, loopGate)
+	var notStarted interface{ CheckStartFailure() (missingCwd bool) }
+	if errors.As(err, &red) || !errors.As(err, &notStarted) || !notStarted.CheckStartFailure() {
 		t.Fatalf("a missing cwd is an operational error: %v", err)
 	}
 }
@@ -228,7 +231,7 @@ func TestTestCommandRefusesToRunAsAStandaloneGate(t *testing.T) {
 
 // roadmap: F1.4c-AC2
 func TestTestCommandNamesOnlyAStartFailureAsNotStarted(t *testing.T) {
-	missing := t.TempDir() + "/missing"
+	missing := filepath.Join(t.TempDir(), "missing")
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	for name, tc := range map[string]struct {

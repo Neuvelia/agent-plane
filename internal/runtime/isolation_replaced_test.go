@@ -210,7 +210,7 @@ func TestIsolatedReplacedRootIsNotDeletedThrough(t *testing.T) {
 	node := isolatedShell(filepath.Join(src, "sub", "dir"), replacement("root", src)+"true"+accept, 1)
 	result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), runtime.RetainNever)
 	requireReplacedFailure(t, result, "config.cwd", 1)
-	released := eventsOf(result, events.WorkspaceReleased)[0].Payload.(events.WorkspaceReleasedPayload)
+	released := firstEvent(t, result, events.WorkspaceReleased).Payload.(events.WorkspaceReleasedPayload)
 	if released.Reason != events.ReleaseCleanupError || released.CleanupError != "remove_failed" {
 		t.Fatalf("released %+v", released)
 	}

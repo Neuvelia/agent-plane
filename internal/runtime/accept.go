@@ -192,6 +192,11 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			nodeResult.Outputs = ports
 			nodeResult.AcceptedAttemptID = u.accepted
 		}
+		if machine.isolation.nodes[work.id] && machine.logLost() {
+			// A resume can undo at most one integration its log does not show (FR6).
+			machine.endUnlogged(ctx, work.id)
+			continue
+		}
 		if machine.isolation.nodes[work.id] && !machine.integrateIsolated(ctx, work.id, nodeResult.AcceptedAttemptID) {
 			continue
 		}
@@ -203,6 +208,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			acceptedAttempt = nodeResult.AcceptedAttemptID // matches AcceptedProvenance
 		}
 		machine.recordAcceptedOutputs(work.id, acceptedAttempt)
+		machine.keepAcceptedOutputs(work.id)
 		machine.transitionNode(work.id, run.NodeSucceeded)
 	}
 	machine.closeUnscannedWindows(ctx, results, retry)

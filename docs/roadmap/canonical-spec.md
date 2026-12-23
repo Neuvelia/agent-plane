@@ -25,6 +25,7 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
 agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
 agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
@@ -210,7 +211,8 @@ terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
 and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
 append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner
 decision F3.3-Q8 = a). A resume that only finishes the run (a pending run
-cancel, a failed node, a used-up run limit) starts no node, needs no `--retry`,
+cancel, a failed node, a used-up run limit, a graph output without a `value_ref`
+entry after every node succeeded) starts no node, needs no `--retry`,
 checks no value, workspace or integration ref and never moves the ref (ADR-0070,
 amendment 2026-12-23, F3.3-Q9 and Q11 = a). Such a resume finishes the run
 `failed` for a failed node, else `cancelled` for a recorded run cancel, else

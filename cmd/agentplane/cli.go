@@ -41,11 +41,8 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		}
 		return exitOK
 	}
-	if len(args) >= 2 && args[0] == "graph" && args[1] == "validate" {
-		return validateCommand(args[2:], stdout, stderr)
-	}
-	if len(args) >= 2 && args[0] == "graph" && args[1] == "permissions" {
-		return permissionsCommand(ctx, args[2:], stdout, stderr)
+	if code, ok := graphCommand(ctx, args, stdout, stderr); ok {
+		return code
 	}
 	if code, ok := firstWordCommand(ctx, args, stdout, stderr); ok {
 		return code
@@ -62,10 +59,26 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if wantsJSON(args) {
 		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
+	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitUsage
+}
+
+// graphCommand runs the `graph` subcommands.
+func graphCommand(ctx context.Context, args []string, stdout, stderr io.Writer) (int, bool) {
+	if len(args) < 2 || args[0] != "graph" {
+		return 0, false
+	}
+	switch rest := args[2:]; args[1] {
+	case "validate":
+		return validateCommand(rest, stdout, stderr), true
+	case "permissions":
+		return permissionsCommand(ctx, rest, stdout, stderr), true
+	case "import":
+		return graphImportCommand(rest, stdout, stderr), true
+	}
+	return 0, false
 }
 
 // firstWordCommand runs the commands that their first word alone selects.
@@ -164,6 +177,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)")
+	resumable := fs.Bool("resumable", false, "store what a later resume needs: complete, unredacted graph input and accepted output values and the launch settings (requires --store-dir)")
 	policyModeText := policyModeFlag(fs)
 	var isolation isolationFlags
 	isolation.register(fs)
@@ -185,6 +199,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if *keepShellLogs && *storeDir == "" {
 		return usageError("run", errKeepShellLogsWithoutStore, *jsonMode, stdout, stderr)
+	}
+	if *resumable && *storeDir == "" {
+		return usageError("run", errResumableWithoutStore, *jsonMode, stdout, stderr)
 	}
 	policyMode, err := parsePolicyMode(*policyModeText)
 	if err != nil {
@@ -259,6 +276,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	configureAttemptDiffs(*recordDiffs, def, &opts)
 	announceRecordDiffs(*recordDiffs, stderr)
 	announceKeepShellLogs(*keepShellLogs, stderr)
+	announceResumable(*resumable, stderr)
 	var writer persister
 	if *storeDir != "" {
 		runStore := store.Store{Dir: *storeDir}
@@ -268,7 +286,15 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 		if graphHoldsSecret(def, graphBytes, redactions) {
 			return commandError("run", "error", "graph", errGraphHoldsSecret, nil, *jsonMode, stdout, stderr, exitGraph)
 		}
-		writer = openPersister(runStore, graphBytes)
+		if *resumable {
+			manifest, err := launchSettings{graphPath: path, redactEnv: redactEnv, term: term, adapters: adapterChoice.manifest(), isolation: isolation, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: *keepShellLogs, policyMode: policyMode}.manifest()
+			if err != nil {
+				return commandError("run", "error", "internal", err, nil, *jsonMode, stdout, stderr, exitInternal)
+			}
+			writer = openResumable(runStore, resumableRun{graph: graphBytes, manifest: manifest, inputs: values}, &opts, &lockedWriter{w: stderr})
+		} else {
+			writer = openPersister(runStore, graphBytes)
+		}
 		opts.Persist = writer.Append
 		if *keepShellLogs {
 			opts.ShellLogs = newShellLogStore(runStore, &lockedWriter{w: stderr})
