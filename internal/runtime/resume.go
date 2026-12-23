@@ -39,6 +39,9 @@ const (
 	// ResumeWaiting means a human node waits for a decision and the plan does not
 	// only finish the run (F3.3 T5).
 	ResumeWaiting ResumeLimit = "waiting_nodes"
+	// ResumeDecided means the plan carries a decision given in advance
+	// (F3.3-Q10), which nothing would apply yet (F3.3 T5).
+	ResumeDecided ResumeLimit = "decided_nodes"
 )
 
 // ResumeUnsupportedError reports a run that this build cannot resume yet.
@@ -51,8 +54,11 @@ type ResumeUnsupportedError struct {
 
 func (e *ResumeUnsupportedError) Error() string {
 	what := "isolation: worktree nodes"
-	if e.Limit == ResumeWaiting {
+	switch e.Limit {
+	case ResumeWaiting:
 		what = "waiting human nodes"
+	case ResumeDecided:
+		what = "decisions given in advance"
 	}
 	return fmt.Sprintf("resuming a run with %s is not supported yet: %s", what, strings.Join(e.Nodes, ", "))
 }
@@ -124,6 +130,13 @@ func checkResumeSupported(definition *graph.Definition, plan resume.Plan) error 
 	}
 	if !plan.Finish.Ends() && len(plan.Waiting) > 0 {
 		return &ResumeUnsupportedError{Limit: ResumeWaiting, Nodes: slices.Clone(plan.Waiting)}
+	}
+	if len(plan.Decisions) > 0 { // empty when the plan only finishes the run
+		nodes := make([]string, len(plan.Decisions))
+		for i, decision := range plan.Decisions {
+			nodes[i] = decision.NodeID
+		}
+		return &ResumeUnsupportedError{Limit: ResumeDecided, Nodes: nodes}
 	}
 	return nil
 }

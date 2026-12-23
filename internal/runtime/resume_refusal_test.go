@@ -25,19 +25,23 @@ func TestResumeWaitingAndIsolatedRunsAreRefused(t *testing.T) {
 	}
 	i := slices.IndexFunc(log.accepted, func(e events.Event) bool { return e.Type == events.ApprovalRequested })
 	waiting := crashed{definition: human, inputs: jobInput(), log: log.accepted[:i+1], values: values}
+	i = slices.IndexFunc(log.accepted, func(e events.Event) bool { return e.Type == events.NodeStarted && e.NodeID == "c" })
+	notAsked := crashed{definition: human, inputs: jobInput(), log: log.accepted[:i+1], values: values}
 
 	isolated := shellUnits(map[string]graph.NodeDefinition{"b": isolatedShell(t.TempDir(), "true", 1)})
 	withWorktree := crashed{definition: isolated, values: &valueShelf{}}
 	withWorktree.log = newSynthetic(t, isolated).log
 
 	for name, test := range map[string]struct {
-		run    crashed
-		retry  []string
-		limit  runtime.ResumeLimit
-		nodes  []string
-		finish bool
+		run     crashed
+		retry   []string
+		approve []string
+		limit   runtime.ResumeLimit
+		nodes   []string
+		finish  bool
 	}{
 		"waiting":            {run: waiting, retry: []string{"a"}, limit: runtime.ResumeWaiting, nodes: []string{"c"}},
+		"decided":            {run: notAsked, retry: []string{"a", "c"}, approve: []string{"c"}, limit: runtime.ResumeDecided, nodes: []string{"c"}},
 		"isolated":           {run: withWorktree, limit: runtime.ResumeIsolated, nodes: []string{"b"}},
 		"isolated, finishes": {run: withWorktree, limit: runtime.ResumeIsolated, nodes: []string{"b"}, finish: true},
 	} {
@@ -46,7 +50,7 @@ func TestResumeWaitingAndIsolatedRunsAreRefused(t *testing.T) {
 			test.run.log = cancelRecorded(newSynthetic(t, isolated)).log
 		}
 		appended := &failingLog{}
-		_, err := runtime.Resume(context.Background(), test.run.definition, test.run.resumption(t, facts, resume.Selection{Retry: test.retry}), &scripted{}, baseOptions(appended, test.run.values))
+		_, err := runtime.Resume(context.Background(), test.run.definition, test.run.resumption(t, facts, resume.Selection{Retry: test.retry, Approve: test.approve}), &scripted{}, baseOptions(appended, test.run.values))
 		var unsupported *runtime.ResumeUnsupportedError
 		if !errors.As(err, &unsupported) || unsupported.Limit != test.limit || !slices.Equal(unsupported.Nodes, test.nodes) || len(appended.accepted) != 0 {
 			t.Errorf("%s: %v, appended %d", name, err, len(appended.accepted))
