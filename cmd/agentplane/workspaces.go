@@ -146,6 +146,10 @@ func (g *gitWorkspaces) manager() (*worktree.Manager, error) {
 	return g.mgr, nil
 }
 
+// The runtime asks for NodeWorkspaces only if the manager has it: without this a
+// changed signature would silently record nothing.
+var _ runtime.NodeWorkspaces = (*gitWorkspaces)(nil)
+
 // nodeWorkspaces is gitWorkspaces working for one node: its Create and
 // Integrate record their Git processes as that node's (ADR-0083).
 type nodeWorkspaces struct {

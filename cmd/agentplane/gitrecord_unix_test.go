@@ -158,3 +158,23 @@ func TestServedIsolatedRunRecordsItsGitHelpers(t *testing.T) {
 	<-s.exit
 	requireNoRecord(t, s.dir, id)
 }
+
+func TestResumableIsolatedRunRecordsItsGitHelpers(t *testing.T) {
+	f := newShellIsolationFixture(t)
+	dir, h := t.TempDir(), newHold(t)
+	holdGit(t, "merge-tree", "", h)
+	graph := isolatedGraph(t, f, []string{"a"}, map[string]string{"a": "echo x >made.txt"})
+	run := startRun(t, "run", graph, "--store-dir", dir, "--worktree-root", f.root, "--resumable")
+	pid := h.await(t, run.done)
+	id := onlyRunID(t, dir)
+	entries := awaitRunning(t, dir, id, pid)
+	if got := kindsOf(entries, store.ProcessGit); !slices.Equal(got, slices.Repeat([]string{"a"}, 6)) {
+		t.Fatalf("git entries of %q", got)
+	}
+	h.open(t)
+	run.wait(t)
+	if run.code != exitOK {
+		t.Fatalf("code=%d %s", run.code, run.errOut)
+	}
+	requireNoRecord(t, dir, id)
+}

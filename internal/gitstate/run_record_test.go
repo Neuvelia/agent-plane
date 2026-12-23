@@ -9,7 +9,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -129,4 +132,45 @@ func TestGitThatIsNeverStartedIsNotAnnounced(t *testing.T) {
 		t.Fatal("a cancelled call ran")
 	}
 	c.require(t)
+}
+
+// shellGit substitutes a git that runs body.
+func shellGit(t *testing.T, body string) {
+	t.Helper()
+	testenv.RequireExecutable(t, "/bin/sh")
+	script := filepath.Join(t.TempDir(), "git")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	useGit(t, script)
+}
+
+func TestRecordedGitOverItsOutputLimitSettlesItsEntry(t *testing.T) {
+	shellGit(t, "printf 'more than four bytes'")
+	var c calls
+	_, err := Run(context.Background(), t.TempDir(), RunOptions{StdoutLimit: 4, Recorder: &c}, "write-tree")
+	var limit *RunError
+	if !errors.As(err, &limit) || limit.Class != RunOutputLimit {
+		t.Fatalf("err %v", err)
+	}
+	c.require(t, "starting", "started", "ended", "settled")
+}
+
+// A helper that Git leaves in its group is swept before the entry ends.
+func TestRecordedGitThatLeavesAHelperSettlesItsEntryOnceTheHelperIsGone(t *testing.T) {
+	shellGit(t, "/bin/sleep 60 >/dev/null 2>&1 &\necho $!")
+	var c calls
+	result, err := Run(context.Background(), t.TempDir(), RunOptions{Recorder: &c}, "add")
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper, err := strconv.Atoi(strings.TrimSpace(string(result.Stdout)))
+	if err != nil {
+		t.Fatalf("fake git reported %q", result.Stdout)
+	}
+	if alive(helper) {
+		t.Cleanup(func() { _ = syscall.Kill(helper, syscall.SIGKILL) })
+		t.Errorf("helper %d outlived Run", helper)
+	}
+	c.require(t, "starting", "started", "ended", "settled")
 }
