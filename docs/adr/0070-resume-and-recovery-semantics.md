@@ -14,6 +14,9 @@ finished `cancelled` by resume (decision 3); a resumable run also stores its gra
 **Amendment (2026-12-23, F3.3-Q9 = a, Q10 = a, Q11 = a):** a run whose log holds a failed node is only finished
 `failed` (decision 3); a resume that only finishes the run checks no value, workspace or integration ref and leaves the
 ref as it is (decisions 4 and 5). Q9 narrows the Q6 amendment to logs without a failed node. Q10 confirms that `--approve` / `--reject` decide a waiting node only.
+**Amendment (2026-12-23, F3.3-Q12 and the worktree of an uncertain unit):** a run whose nodes all succeeded and that
+has a graph output without a recorded value is finished `failed` (decision 3); a finishing resume keeps or removes an
+uncertain unit's worktree by the recorded retention setting (decision 5).
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -82,6 +85,18 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    a waiting node. For a pending human node, or an uncertain one named in
    `--retry`, they are a usage error. Reason: only a request the operator could
    have seen is decided. No behaviour changes.
+
+   *Amendment 2026-12-23 (F3.3-Q12):* if every node succeeded and a graph output
+   reads a port with no `value_ref` entry, resume only finishes the run
+   `failed` with failure kind `graph_output`, after a recorded cancel and a
+   used-up run limit. A recorded entry whose file is missing or corrupt still
+   refuses the resume, and so does a log with an unfinished node. The log cannot
+   tell why an entry is absent: the node never produced the port (a live run
+   ends `failed`/`graph_output`), or the value file could not be written (a live
+   run would have ended `succeeded`). The operator is told only that the output
+   has no recorded value. This replaces the refusal of decision 4 for this case.
+   Reason: the value cannot be recovered either way, so the run could never
+   leave `interrupted`.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
@@ -98,7 +113,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 
    *Amendment 2026-12-23 (F3.3-Q11 = a):* this replaces "missing or corrupt
    values refuse resume" for a resume that only finishes the run (a pending run
-   cancel, a failed node, a used-up run limit). Such a resume is exempt from the
+   cancel, a failed node, a used-up run limit, and since F3.3-Q12 a graph
+   output without a recorded value). Such a resume is exempt from the
    value, workspace and integration-ref checks, because it starts no node and
    reads none of them. Every other precondition stays. Reason: a run whose
    values or workspace are lost could otherwise never leave `interrupted`, and
@@ -111,6 +127,14 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    reset it. An uncertain unit that reached the ref before the crash therefore
    stays on it, and the difference from the kept tip is reported. Reason: this
    resume builds nothing on the ref, and leaving it loses nothing.
+
+   *Amendment 2026-12-23 (worktree of an uncertain unit):* in a resume that only
+   finishes the run, the unit's worktree is treated like that of a cancelled node
+   in a live run: the recorded `--retain-worktrees` setting decides (`failed`,
+   the default, and `always` keep it, `never` removes it). It is never
+   integrated. "Discarded" above applies to the worktree of a unit that
+   `--retry` runs again. Reason: such a resume cancels the node, and a cancelled
+   node's files are kept by default for the operator to inspect.
 6. **Events:** `run_resumed` is appended first, with the runtime version and the
    node lists. This is an additive schema bump.
 

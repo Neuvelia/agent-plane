@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 )
 
@@ -259,15 +260,127 @@ func TestFinishPrecedence(t *testing.T) {
 	}
 }
 
-// F3.3-Q12 is open; this pins today's refusal of a log whose live run could only
-// fail on its graph outputs.
-func TestSucceededNodeWithoutAGraphOutputValueIsRefused(t *testing.T) {
-	l := newLog().succeed("a", "a1").succeed("b", "b1").start("c", "c1").
-		add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)}).
-		succeed("d", "d1").succeed("review", "r1")
-	refusal := mustRefuse(t, l, goodFacts(), Selection{}, CodeValuesMissing)
-	if want := []AffectedValue{{NodeID: "c", Port: "out"}}; !reflect.DeepEqual(refusal.Values, want) {
-		t.Fatalf("values = %+v", refusal.Values)
+// succeededWithout is a log in which every node succeeded, as a live run records
+// it before it resolves the graph outputs; the named nodes have no value_ref.
+func succeededWithout(unrecorded ...string) *logBuilder {
+	l := newLog()
+	for _, id := range []string{"a", "b", "c", "d", "review"} {
+		if !slices.Contains(unrecorded, id) {
+			l.succeed(id, id+"1")
+			continue
+		}
+		l.start(id, id+"1").add(id, id+"1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
+	}
+	return l
+}
+
+func TestUnrecordedGraphOutputFinishesTheRun(t *testing.T) {
+	fromC, fromReview := AffectedValue{NodeID: "c", Port: "out"}, AffectedValue{NodeID: "review", Port: "decision"}
+	cases := map[string]struct {
+		log  *logBuilder
+		want []AffectedValue
+	}{
+		"one output":      {succeededWithout("c"), []AffectedValue{fromC}},
+		"several outputs": {succeededWithout("review", "c"), []AffectedValue{fromC, fromReview}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			facts := goodFacts()
+			facts.Workspace, facts.ValueFiles = false, nil
+			facts.Integration = IntegrationRef{Observed: true, Tip: mergeB}
+			plan := mustBuild(t, c.log, facts, Selection{})
+			if plan.Finish.State() != run.RunFailed || plan.Finish.CancelReason() != "" || !reflect.DeepEqual(plan.Finish.UnrecordedOutputs(), c.want) {
+				t.Fatalf("finish = %+v outputs %+v", plan.Finish, plan.Finish.UnrecordedOutputs())
+			}
+			if plan.ResetIntegration != nil || plan.Untouched == nil {
+				t.Fatalf("plan = %+v", plan)
+			}
+		})
+	}
+}
+
+func TestRecordedGraphOutputWithABadFileIsStillRefused(t *testing.T) {
+	cases := map[string]struct {
+		state ValueFileState
+		code  Code
+	}{
+		"missing": {ValueFileMissing, CodeValuesMissing},
+		"corrupt": {ValueFileCorrupt, CodeValueCorrupt},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			facts := goodFacts()
+			facts.ValueFiles = allValues(c.state)
+			mustRefuse(t, succeededWithout(), facts, Selection{}, c.code)
+		})
+	}
+}
+
+func TestUnrecordedGraphOutputDoesNotFinishAnUnfinishedRun(t *testing.T) {
+	keptC := func() *logBuilder {
+		return newLog().start("c", "c1").add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
+	}
+	waiting := newLog().succeed("a", "a1").succeed("b", "b1").
+		start("c", "c1").add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)}).
+		succeed("d", "d1").start("review", "r1").ask("review", "r1")
+	cases := map[string]*logBuilder{
+		"pending node":   keptC(),
+		"uncertain node": keptC().start("a", "a1"),
+		"waiting node":   waiting,
+		"skipped node":   keptC().add("a", "a1", events.NodeTerminated, events.NodeTerminatedPayload{Status: string(run.NodeSkipped)}),
+	}
+	for name, l := range cases {
+		t.Run(name, func(t *testing.T) {
+			refusal := mustRefuse(t, l, goodFacts(), Selection{}, CodeValuesMissing)
+			if !slices.Contains(refusal.Values, AffectedValue{NodeID: "c", Port: "out"}) {
+				t.Fatalf("values = %+v", refusal.Values)
+			}
+		})
+	}
+}
+
+func TestOtherFinishCausesComeBeforeUnrecordedGraphOutputs(t *testing.T) {
+	used := time.Duration(0)
+	cases := map[string]struct {
+		log   *logBuilder
+		limit *time.Duration
+		want  Finish
+	}{
+		"failed node": {
+			log:  newLog().start("c", "c1").add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)}).start("a", "a1").fail("a", "a1"),
+			want: finishFailed(),
+		},
+		"recorded cancel": {log: succeededWithout("c").cancelRun(events.ReasonUserCancel), want: finishCancelled(run.CancelUserCancel)},
+		"used-up limit":   {log: succeededWithout("c"), limit: &used, want: finishCancelled(run.CancelRunTimeout)},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			facts := goodFacts()
+			facts.RunLimit = c.limit
+			if plan := mustBuild(t, c.log, facts, Selection{}); plan.Finish != c.want {
+				t.Fatalf("finish = %+v, want %+v", plan.Finish, c.want)
+			}
+		})
+	}
+}
+
+func TestRunWithoutAnUnrecordedGraphOutputDoesNotFinish(t *testing.T) {
+	noOutputs := goodFacts()
+	noOutputs.Definition.Outputs = map[string]graph.OutputDefinition{}
+	cases := map[string]struct {
+		log   *logBuilder
+		facts Facts
+	}{
+		"graph without outputs": {succeededWithout("c", "review"), noOutputs},
+		"port no output reads":  {succeededWithout("a", "b", "d"), goodFacts()},
+		"every output recorded": {succeededWithout(), goodFacts()},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if plan := mustBuild(t, c.log, c.facts, Selection{}); plan.Finish.Ends() {
+				t.Fatalf("finish = %+v", plan.Finish)
+			}
+		})
 	}
 }
 

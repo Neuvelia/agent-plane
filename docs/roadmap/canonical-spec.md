@@ -214,7 +214,9 @@ cancel, a failed node, a used-up run limit) starts no node, needs no `--retry`,
 checks no value, workspace or integration ref and never moves the ref (ADR-0070,
 amendment 2026-12-23, F3.3-Q9 and Q11 = a). Such a resume finishes the run
 `failed` for a failed node, else `cancelled` for a recorded run cancel, else
-`cancelled`/`run_timeout` for a used-up run limit.
+`cancelled`/`run_timeout` for a used-up run limit, else `failed`/`graph_output`
+when every node succeeded and a graph output has no `value_ref` entry
+(F3.3-Q12).
 
 Schema 22 (ADR-0066 decision 7, F1.6b) adds four optional fields to
 `attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),

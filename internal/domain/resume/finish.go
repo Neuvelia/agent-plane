@@ -1,14 +1,21 @@
 package resume
 
-import "agentplane/internal/domain/run"
+import (
+	"slices"
+
+	"agentplane/internal/domain/run"
+)
 
 // Finish says how a resume that starts no node ends the run. The zero value
 // means the resume does not finish the run that way: it executes the plan. A
-// failed finish has no cancel reason and a cancelled one always has one; no
-// other combination can be built.
+// failed finish has no cancel reason and a cancelled one always has one; only a
+// failed finish can name unrecorded graph outputs. No other combination can be
+// built.
 type Finish struct {
 	state  run.State
 	reason run.CancelReason
+	// outputs is a pointer so that Finish stays comparable.
+	outputs *[]AffectedValue
 }
 
 func finishCancelled(reason run.CancelReason) Finish {
@@ -16,6 +23,23 @@ func finishCancelled(reason run.CancelReason) Finish {
 }
 
 func finishFailed() Finish { return Finish{state: run.RunFailed} }
+
+// finishUnrecorded takes the graph-output sources without a recorded value,
+// at least one.
+func finishUnrecorded(outputs []AffectedValue) Finish {
+	return Finish{state: run.RunFailed, outputs: &outputs}
+}
+
+// UnrecordedOutputs lists, sorted by node and port, the sources that graph
+// outputs read and that have no recorded value. It is set only when that is why
+// the run finishes; the failure kind is then run.FailureGraphOutput. The log
+// does not say why a value was not recorded.
+func (f Finish) UnrecordedOutputs() []AffectedValue {
+	if f.outputs == nil {
+		return nil
+	}
+	return slices.Clone(*f.outputs)
+}
 
 // Ends reports that the resume only finishes the run.
 func (f Finish) Ends() bool { return f.state != "" }
