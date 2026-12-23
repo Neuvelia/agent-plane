@@ -203,9 +203,6 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 ## Open decisions (`needs_decision`)
 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
-- **F3.3-Q9** (F3.3): Before T4b: when the log of an interrupted run already holds a failed node, should resume only finish the run as failed, like a fail-fast live run? Today the planner requires --retry for uncertain nodes and then plans the remaining nodes (docs/features/F3.3-resume-recovery.md, question 9).
-- **F3.3-Q10** (F3.3): Before T4b: may --approve/--reject at resume decide a pending human node, or an uncertain one named in --retry, in advance? Today only a waiting node is accepted (docs/features/F3.3-resume-recovery.md, question 10).
-- **F3.3-Q11** (F3.3): Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11).
 
 ## Open criteria
 

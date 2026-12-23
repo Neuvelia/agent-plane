@@ -53,13 +53,8 @@ func recordedValues(sources []graph.ValueSource, kept []string, h *history, grap
 	return values
 }
 
-// consumers lists the nodes the resume may run. Uncertain nodes count unless the
-// resume only finishes the run, so one refusal names every value that a later
-// --retry would need too.
+// consumers lists the nodes the resume may run. Uncertain nodes count, so one
+// refusal names every value that a later --retry would need too.
 func consumers(plan Plan) []string {
-	nodes := slices.Concat(plan.Pending, plan.Waiting)
-	if plan.Finish == "" {
-		nodes = append(nodes, plan.Uncertain...)
-	}
-	return nodes
+	return slices.Concat(plan.Pending, plan.Waiting, plan.Uncertain)
 }

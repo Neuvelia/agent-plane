@@ -12,5 +12,6 @@
 //
 // Under that precondition, work whose recorded side effects are uncertain is
 // planned to run only when the operator names it with --retry, and work recorded
-// as accepted is never planned to run.
+// as accepted is never planned to run. A plan whose Finish ends the run starts no
+// node at all, reads no value or workspace and moves no ref.
 package resume

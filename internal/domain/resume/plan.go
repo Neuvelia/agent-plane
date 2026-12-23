@@ -17,10 +17,10 @@ const nodeTypeHuman = "human"
 // Kept, Pending, Uncertain, Waiting and Settled; Retried is a subset of
 // Uncertain. Lists are sorted by node ID and never nil.
 type Plan struct {
-	// Finish is set when the resume only ends the run as cancelled with this
-	// reason and starts no node: a run cancel was pending, or the run limit is
-	// used up. Retried and Decisions are then empty.
-	Finish    run.CancelReason
+	// Finish says whether the resume only ends the run and starts no node, and
+	// how: a run cancel was pending, a node had failed, or the run limit is used
+	// up. Retried and Decisions are then empty and ResetIntegration is nil.
+	Finish    Finish
 	Kept      []string
 	Pending   []string
 	Uncertain []string
@@ -37,6 +37,9 @@ type Plan struct {
 	// ResetIntegration is set when an uncertain unit reached the integration
 	// ref; it is applied after run_resumed and before any node starts.
 	ResetIntegration *IntegrationReset
+	// Untouched is set only when Finish ends the run and the integration ref was
+	// not seen at the kept tip; the caller reports it and leaves the ref alone.
+	Untouched *UntouchedIntegration
 }
 
 // SettledNode is a node that ended failed, skipped or cancelled.
@@ -55,7 +58,9 @@ type Decision struct {
 // complete event list as the store decoded it (see the package precondition). It
 // returns a *Refusal when a precondition fails, a *SelectionError when a flag
 // does not apply, and an error wrapping ErrInconsistentLog when the log cannot be trusted. The
-// preconditions are checked in the order of F3.3 FR2, uncertain nodes last.
+// preconditions are checked in the order of F3.3 FR2, uncertain nodes last. A
+// plan that only finishes the run skips the value, workspace, integration ref
+// and uncertain-node checks: it starts no node.
 func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	if err := checkRun(log, facts); err != nil {
 		return Plan{}, err
@@ -78,14 +83,15 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	plan := newPlan(h, classes)
 	plan.applyRunLimit(facts.RunLimit)
+	if plan.Finish.Ends() {
+		plan.Untouched = untouchedIntegration(h, classes, facts.Integration)
+		return plan, nil
+	}
 	if err := checkValues(plan, h, bindings, facts); err != nil {
 		return Plan{}, err
 	}
 	if plan.ResetIntegration, err = checkWorkspace(h, classes, facts); err != nil {
 		return Plan{}, err
-	}
-	if plan.Finish != "" {
-		return plan, nil
 	}
 	return applySelection(plan, chosen)
 }
@@ -113,7 +119,7 @@ func checkRun(log []events.Event, facts Facts) error {
 }
 
 func newPlan(h *history, classes map[string]class) Plan {
-	plan := Plan{Finish: h.cancel, Kept: []string{}, Pending: []string{}, Uncertain: []string{}, Retried: []string{}, Waiting: []string{}, Settled: []SettledNode{}, Decisions: []Decision{}, Elapsed: h.elapsed}
+	plan := Plan{Finish: h.finishOf(), Kept: []string{}, Pending: []string{}, Uncertain: []string{}, Retried: []string{}, Waiting: []string{}, Settled: []SettledNode{}, Decisions: []Decision{}, Elapsed: h.elapsed}
 	ids := make([]string, 0, len(classes))
 	for id := range classes {
 		ids = append(ids, id)
@@ -137,15 +143,15 @@ func newPlan(h *history, classes map[string]class) Plan {
 }
 
 // applyRunLimit records what is left of the run limit and turns a used-up limit
-// into a finish. A recorded cancel came first, so it keeps its reason.
+// into a finish. A recorded cancel or a failed node keeps its own finish.
 func (p *Plan) applyRunLimit(limit *time.Duration) {
 	if limit == nil {
 		return
 	}
 	remaining := max(*limit, 0) - p.Elapsed
 	p.Remaining = &remaining
-	if remaining <= 0 && p.Finish == "" {
-		p.Finish = run.CancelRunTimeout
+	if remaining <= 0 && !p.Finish.Ends() {
+		p.Finish = finishCancelled(run.CancelRunTimeout)
 	}
 }
 

@@ -209,7 +209,10 @@ log written before 21 decodes without them. No writer emits them yet. The
 terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
 and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
 append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner
-decision F3.3-Q8 = a).
+decision F3.3-Q8 = a). A resume that only finishes the run (a pending run
+cancel, a failed node, a used-up run limit) starts no node, needs no `--retry`,
+checks no value, workspace or integration ref and never moves the ref (ADR-0070,
+amendment 2026-12-23, F3.3-Q9 and Q11 = a).
 
 Schema 22 (ADR-0066 decision 7, F1.6b) adds four optional fields to
 `attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),
