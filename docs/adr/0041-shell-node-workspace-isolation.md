@@ -1,6 +1,6 @@
 # ADR-0041 - Workspace isolation for Shell nodes
 
-**Status:** accepted (owner, 2026-12-22, #189 D1 = A: extend ADR-0024 to loop Shell units, option B below)
+**Status:** accepted (owner, 2026-12-22, #189 D1 = A: extend ADR-0024 to loop Shell units, option B below); amended 2026-12-22 (replaced directories, #425)
 **Date:** 2026-11-26
 **Feature:** F3.1c (`docs/features/F3.1c-shell-workspace-isolation.md`); extends ADR-0024 (Agent scope) and amends ADR-0015 (`units` accepts loop Shell nodes)
 **Closes:** issue #189 (owner decision Q17: a gap until an ADR decides; decided by D1 = A)
@@ -57,6 +57,10 @@ The text above left these points open; each takes the narrower reading and can b
   first, so a tracked symlink that names the source checkout by absolute path maps to its real place in the worktree
   instead of leading back to the source.
 - **Embedded Gate.** A Gate `workspace` or `cwd` of an isolated Shell loop follows the same rule.
+- **Replaced directory (amendment, #425 D1 = A).** A Shell attempt or a Gate command can replace the mapped `cwd`, a
+  parent or the worktree root with a symlink to the source, where the next attempt would run. Every mapped directory is
+  therefore checked before each attempt, before the Gate and before the snapshot; a replacement is an operational error
+  that names the node and the key and is not retried. Details and limits: ADR-0024, amendment of the same date.
 - **Secret scan.** A Shell with `secret_env` is scanned (F3.8) over its whole worktree, not only its `cwd`: every
   file Git does not ignore is integrated, wherever it is. Ignored files are scanned too, although they are not
   integrated and are deleted with the worktree under the default retention.
@@ -101,8 +105,8 @@ Out of scope: F3.9 and later.
 
 ### Negative / trade-offs
 
-- Windows: worktree isolation is Linux and macOS only (F3.1). F3.1c inherits this; the Windows test posture
-  matches F3.1.
+- Windows: F3.1c follows the platform rules of F3.1. Worktree isolation is Linux and macOS only until ADR-0082
+  (accepted 2026-12-22, supersedes the earlier wording here) is implemented.
 - Users must understand two caveats: not a sandbox, and standalone consumers do not see integrated files.
 
 ## Compatibility and migration

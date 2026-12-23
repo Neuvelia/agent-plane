@@ -138,9 +138,12 @@ type ScanGap struct {
 
 // ScanReport is the outcome of one scan: findings sorted by path then secret
 // name, gaps sorted by reason, and the number of paths whose content was
-// examined. It holds no secret value.
+// examined. Changed lists, sorted, the workspace-relative paths the window saw
+// change; the execution policy checks them against a node's paths.write (F3.9a
+// T6b). It holds no secret value.
 type ScanReport struct {
 	Findings []ScanFinding
 	Gaps     []ScanGap
 	Examined uint64
+	Changed  []string
 }

@@ -191,6 +191,11 @@ func (e Event) Validate() error {
 		if err := p.Validate(); err != nil {
 			return err
 		}
+	case BaselineCheckPayload:
+		payloadType = BaselineCheck
+		if err := validateBaselineCheck(e, p); err != nil {
+			return err
+		}
 	case TextDeltaPayload:
 		payloadType = TextDelta
 	case ToolCallPayload:

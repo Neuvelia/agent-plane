@@ -7,6 +7,7 @@
 //   - a missing required story (screen states of F2.5a 6c, every primitive),
 //   - any request that is not served by the static Storybook itself,
 //   - a page error or console error, or a play function that fails or never finishes,
+//   - an identifier whose break points (<wbr>) put spaces into an accessible name (#232),
 //   - an axe-core accessibility violation (reduced motion; the screens-welcome stories also once with motion on),
 //   - a broken profile menu interaction (keyboard, focus, theme switch, motion).
 // AP_STORIES_THEMES=dark,light limits the themes (default: both).
@@ -30,14 +31,14 @@ const WELCOME_SETTLE_MS = 4000
 const REQUIRED = [
   'screens--return-to-queue', 'screens--return-to-history', 'screens--return-to-approvals',
   'ui-primitives--pills', 'ui-primitives--buttons', 'ui-primitives--card-with-header', 'ui-primitives--segmented', 'ui-primitives--segmented-disabled', 'ui-primitives--kpis', 'ui-primitives--fields',
-  'ui-data--outcomes', 'ui-data--events', 'ui-data--timeline', 'ui-data--yaml',
+  'ui-data--outcomes', 'ui-data--events', 'ui-data--events-narrow-long-identifiers', 'ui-data--events-wide-long-identifiers', 'ui-data--timeline', 'ui-data--yaml',
   'ui-shell--sidebar-with-deferred-entries', 'ui-shell--sidebar-recent-runs', 'ui-shell--sidebar-recent-unavailable', 'ui-shell--sidebar-no-runs', 'ui-shell--rail', 'ui-shell--global-bar-connected', 'ui-shell--global-bar-lost', 'ui-shell--global-bar-with-search', 'ui-shell--breadcrumbs',
   'screens-command-palette--open', 'screens-command-palette--keyboard-navigation', 'screens-command-palette--filtered', 'screens-command-palette--actions-only', 'screens-command-palette--run-ids', 'screens-command-palette--nothing-matches', 'screens-command-palette--runs-loading', 'screens-command-palette--runs-unavailable',
   'ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-menu-language', 'ui-shell--profile-menu-appearance', 'ui-shell--profile-menu-appearance-light', 'ui-shell--profile-menu-open-light',
   'ui-shell--profile-row-named', 'ui-shell--profile-menu-named', 'ui-shell--profile-menu-named-light', 'ui-shell--profile-menu-long-name',
   'ui-shell--keyboard-shortcuts', 'ui-shell--about-tarmind', 'ui-shell--about-engine-unreachable', 'ui-shell--about-tarmind-light',
   'screens--runs-list-empty', 'screens--runs-list-busy', 'screens--inbox-empty', 'screens--inbox-no-runs', 'screens--inbox-busy', 'screens--inbox-needs-attention', 'screens--inbox-failed-selected', 'screens--inbox-retries-used-up', 'screens--inbox-interrupted-selected', 'screens--inbox-running-selected', 'screens--inbox-filter-stopped', 'screens--inbox-filter-empty', 'screens--inbox-decided', 'screens--inbox-decided-here', 'screens--inbox-run-not-found', 'screens--inbox-stays-on-shown-item', 'screens--inbox-keyboard-focus', 'screens--inbox-decision-error', 'screens--inbox-connection-lost',
-  'screens--inspector-running', 'screens--inspector-waiting-for-human', 'screens--inspector-failed-after-retries', 'screens--inspector-succeeded', 'screens--inspector-yaml-view', 'screens--inspector-split-view', 'screens--inspector-first-attempt', 'screens--inspector-compare-shell-attempts', 'screens--inspector-compare-agent-scope', 'screens--inspector-compare-scope-indeterminate','screens--inspector-connection-lost', 'screens--inspector-run-not-found', 'screens--inspector-revised-failed', 'screens--inspector-revised-failed-light', 'screens--inspector-revised-running', 'screens--inspector-revised-running-light',
+  'screens--inspector-running', 'screens--inspector-waiting-for-human', 'screens--inspector-failed-after-retries', 'screens--inspector-succeeded', 'screens--inspector-yaml-view', 'screens--inspector-split-view', 'screens--inspector-first-attempt', 'screens--inspector-compare-shell-attempts', 'screens--inspector-compare-agent-scope', 'screens--inspector-compare-scope-indeterminate', 'screens--compare-narrow-long-identifiers', 'screens--inspector-connection-lost', 'screens--inspector-run-not-found', 'screens--inspector-revised-failed', 'screens--inspector-revised-failed-light', 'screens--inspector-revised-running', 'screens--inspector-revised-running-light', 'screens--inspector-attempt-tiers', 'screens--inspector-attempt-tiers-running', 'screens--inspector-baseline-broken', 'screens--inspector-baseline-red',
   'screens--approvals-empty', 'screens--approvals-one-pending', 'screens--approvals-many-pending', 'screens--approvals-decision-error',
   'screens-settings--language', 'screens-settings--profile-name-set', 'screens-settings--recording-on', 'screens-settings--recording-missing-variable', 'screens-settings--recording-save-fails', 'screens-settings--recording-saved', 'screens-settings--recording-save-throws', 'screens-settings--recording-invalid-name', 'screens-settings--recording-unsaved-draft-kept', 'screens-settings--recording-load-fails', 'screens-settings--recording-details-open', 'screens-settings--jump-to-engine', 'screens-settings--engine-checking', 'screens-settings--engine-disconnected', 'screens-settings--agents-codex-available', 'screens-settings--agents-codex-not-configured', 'screens-settings--agents-codex-found-on-path', 'screens-settings--agents-codex-missing', 'screens-settings--agents-codex-unsupported-version', 'screens-settings--agents-detection-error', 'screens-settings--agents-rechecking', 'screens-settings--agents-request-failed', 'screens-settings--agents-engine-disconnected', 'screens-settings--about', 'screens-settings--about-engine-disconnected',
   // F2.5i Default max concurrency: every state of the field and its notices.
@@ -159,6 +160,7 @@ async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS)
   const painted = await page.evaluate(() => document.documentElement.dataset.theme)
   const wanted = /theme:light/.test(globals) || /-light$/.test(id) ? 'light' : 'dark'
   if (painted !== wanted) fail(`theme ${painted} painted, ${wanted} expected`)
+  await checkBreakPoints(page, fail)
   await page.addScriptTag({ content: axeSource })
   // The Storybook a11y addon runs its own axe on render; wait for it to finish.
   let result
@@ -173,6 +175,21 @@ async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS)
   }
   if (!result) return fail('axe never became available')
   for (const v of result.violations) fail(`axe ${v.id}: ${v.help} (${v.nodes.length} nodes) e.g. ${v.nodes[0].html.slice(0, 160)} -> ${(v.nodes[0].any[0] || v.nodes[0].all[0] || {}).message}`)
+}
+
+/** No accessible name may hold a space where the text only has a <wbr>. Playwright's own snapshot hides such spaces, so this asks the browser. */
+async function checkBreakPoints(page, fail) {
+  const gaps = await page.evaluate(() => {
+    const word = (node, pattern) => pattern.exec(node?.textContent ?? '')?.[0] ?? ''
+    return [...new Set([...document.querySelectorAll('#storybook-root wbr')].map((w) => `${word(w.previousSibling, /\S+$/)} ${word(w.nextSibling, /^\S+/)}`))]
+  })
+  if (gaps.length === 0) return
+  const cdp = await page.context().newCDPSession(page)
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+  await cdp.detach()
+  const names = nodes.map((n) => String(n.name?.value ?? ''))
+  const spoken = gaps.filter((g) => names.some((n) => n.includes(g)))
+  if (spoken.length) fail(`a break point is a space in an accessible name: ${spoken.slice(0, 3).map((g) => JSON.stringify(g)).join(', ')}`)
 }
 
 /**

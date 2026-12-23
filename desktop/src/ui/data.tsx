@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { MAX_TIMELINE_COLUMNS } from '../insight'
+import { Breakable } from './breakable'
 import type { Tone } from './primitives'
 
 export { MAX_TIMELINE_COLUMNS }
@@ -57,8 +58,8 @@ export function EventLog({ rows, limit = 200, emptyLabel, label = 'events' }: { 
         <li key={r.sequence} className={r.tone ? `ev-${r.tone}` : ''}>
           <span className="mu mono">{String(r.sequence).padStart(3, '0')}</span>
           <span className="mu mono">{r.time}</span>
-          <span className="mono">{r.type}</span>
-          <span className="mono mu">{[r.node, r.detail].filter(Boolean).join(' · ')}</span>
+          <span className="mono"><Breakable text={r.type} /></span>
+          <span className="mono mu"><Breakable text={[r.node, r.detail].filter(Boolean).join(' · ')} /></span>
         </li>
       ))}
     </ol>

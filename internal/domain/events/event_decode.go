@@ -94,6 +94,8 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		} else {
 			payload = GateCheckPayload{}
 		}
+	case BaselineCheck:
+		payload = BaselineCheckPayload{}
 	case TextDelta:
 		payload = TextDeltaPayload{}
 	case ToolCallStarted, ToolCallFinished:
@@ -234,6 +236,11 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		}
 		payload = p
 	case GateCheckPayload:
+		if err := decodePayload(wire.Payload, &p); err != nil {
+			return err
+		}
+		payload = p
+	case BaselineCheckPayload:
 		if err := decodePayload(wire.Payload, &p); err != nil {
 			return err
 		}

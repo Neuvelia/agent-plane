@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 
+	"agentplane/internal/canonpath"
 	"agentplane/internal/gitstate"
 )
 
@@ -27,7 +28,7 @@ func Repository(ctx context.Context, cwd string) (string, error) {
 			return "", fail(CodeWorkspace, "cannot read the runner's working directory", err)
 		}
 	}
-	resolved, err := filepath.EvalSymlinks(dir)
+	resolved, err := canonpath.Resolve(dir)
 	if err != nil {
 		return "", fail(CodeDirectory, what+" is not an existing directory", err)
 	}
@@ -35,7 +36,7 @@ func Repository(ctx context.Context, cwd string) (string, error) {
 	if err != nil {
 		return "", fail(CodeWorkspace, what+" is not inside a non-bare Git worktree", err)
 	}
-	root, err := filepath.EvalSymlinks(strings.TrimSuffix(string(top.Stdout), "\n"))
+	root, err := canonpath.Resolve(strings.TrimSuffix(string(top.Stdout), "\n"))
 	if err != nil {
 		return "", fail(CodeWorkspace, "cannot resolve the root of the source repository", err)
 	}
@@ -54,9 +55,9 @@ func Directory(ctx context.Context, src Source, cwd string) (string, error) {
 		// where the operating system ends up.
 		path = src.Root + string(filepath.Separator) + cwd
 	}
-	resolved, err := filepath.EvalSymlinks(path)
+	resolved, err := canonpath.Resolve(path)
 	if err != nil {
-		return "", fail(CodeDirectory, "the directory does not exist in the source repository", err)
+		return "", fail(CodeDirectory, "the directory does not exist in the source repository; it must exist in the base commit, before the run starts", err)
 	}
 	if !within(src.Root, resolved) {
 		return "", fail(CodeDirectory, "the directory is outside the source repository", nil)

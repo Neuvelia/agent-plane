@@ -49,20 +49,21 @@ Phase 3:
 [ADR-0024 - Workspace isolation with Git worktrees and deterministic integration](0024-workspace-isolation-with-git-worktrees.md)
 (accepted; real-Codex sandbox spike passed; implemented by F3.1, with a real-Codex run recorded in
 `docs/validation/F3.1-real-codex-demo.md`).
-[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; proposed 2026-12-22; owner chose D2 = B on #324; amends the platform scope of ADR-0024).
+[ADR-0082 - Workspace isolation (Git worktrees) on Windows](0082-workspace-isolation-on-windows.md) (F3.1; accepted 2026-12-22 by the owner, W-T1 and W-T2a implemented; D2 = B on #324; amends the platform scope of ADR-0024).
 
 F3.2 durable run state (accepted 2026-11-26):
 [ADR-0027 - Durable run state on an append-only JSONL log](0027-durable-run-state.md).
 
 F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 D2):
 [ADR-0028 - Cancel and timeout reasons, cross-platform process ownership](0028-cancel-timeout-reasons-and-process-ownership.md),
-amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278),
+amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278; amended 2026-12-22, #412),
 amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
 extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting);
 D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1 and O2 implemented, nothing calls them yet, O3-O7 not): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
-[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md).
+[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414),
+[ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner).
 
 F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).

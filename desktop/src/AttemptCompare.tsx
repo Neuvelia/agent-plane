@@ -6,6 +6,7 @@ import { useI18n } from './i18n/context'
 import type { MessageKey } from './i18n'
 import type { NodeView, RunView } from './reducer'
 import { OutcomePill, VerdictPill } from './status'
+import { Breakable } from './ui/breakable'
 import { Button, Field, Pill } from './ui/primitives'
 
 // F2.8a: two attempts of one node side by side, from recorded events only.
@@ -34,7 +35,7 @@ function Files({ side, other }: { side: CompareSide; other: CompareSide }) {
       <ul>
         {side.files.map((f: FileRow) => (
           <li key={f.path} data-testid="changed-file">
-            <span className="mono">{f.path}</span>
+            <span className="mono"><Breakable text={f.path} /></span>
             {f.isNew && (
               <Pill tone="w" small testId="badge-new">
                 {t('compare.newFile', { n: other.attempt.number })}
@@ -63,8 +64,8 @@ function Scope({ side }: { side: CompareSide }) {
       <span>{t('compare.scopeOutside', { count: s.paths.length + s.omitted })}</span>
       <ul>
         {s.paths.map((p) => (
-          <li key={p} className="mono">
-            {p}
+          <li key={p}>
+            <span className="mono"><Breakable text={p} /></span>
           </li>
         ))}
       </ul>
@@ -112,7 +113,7 @@ function DiffRow({ row }: { row: FileDiffRow }) {
   return (
     <div className="stack" data-testid="cmp-diff-row">
       <div>
-        <span className="mono">{row.path}</span>
+        <span className="mono"><Breakable text={row.path} /></span>
         {row.notIn.map((n) => (
           <Pill key={n} tone="w" small testId="badge-new">
             {t('compare.newFile', { n })}
@@ -202,7 +203,7 @@ export function AttemptCompare({ run, node, kind, from, to, onChange }: { run: R
   const unknown = t('compare.unknown')
   const notChecked = <span className="mu">{t('compare.notChecked')}</span>
   const verdict = (s: CompareSide) => (s.check ? <VerdictPill verdict={s.check.verdict} /> : notChecked)
-  const reason = (s: CompareSide) => (s.check ? <span data-testid="cmp-reason">{s.check.reason}</span> : notChecked)
+  const reason = (s: CompareSide) => (s.check ? <span data-testid="cmp-reason"><Breakable text={s.check.reason} /></span> : notChecked)
   const evidence = (s: CompareSide) => (s.check ? s.check.evidence.length ? <EvidenceList check={s.check} /> : <span className="mu">{t('compare.noEvidence')}</span> : notChecked)
   const feedbackCell = (s: CompareSide) => (s.feedbackFrom === undefined ? t('compare.feedbackNone') : s.feedbackFrom === 0 ? t('compare.feedbackMissingShort') : t('compare.feedbackFrom', { n: s.feedbackFrom }))
   const duration = (v?: number) => (v === undefined ? <span className="mu">{unknown}</span> : <span className="mono">{t('compare.ms', { v })}</span>)
@@ -282,11 +283,11 @@ export function AttemptCompare({ run, node, kind, from, to, onChange }: { run: R
             {t('compare.previousAttempt')}: {feedback.fromNumber ?? unknown}
           </div>
           <div className="mono" data-testid="cmp-previous-check">
-            {t('compare.previousCheck')}: {feedback.previousCheckId}
+            {t('compare.previousCheck')}: <Breakable text={feedback.previousCheckId} />
           </div>
           {feedback.check ? (
             <>
-              <div data-testid="cmp-feedback-reason">{feedback.check.reason}</div>
+              <div data-testid="cmp-feedback-reason"><Breakable text={feedback.check.reason} /></div>
               <EvidenceList check={feedback.check} />
             </>
           ) : (

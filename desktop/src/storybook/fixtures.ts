@@ -90,6 +90,24 @@ export const agentScopeIndeterminate: ApEvent[] = agentScopeRetry.map((e) =>
     : e,
 )
 
+// The recorded retry with long identifiers in its reasons, evidence and paths (#232); one has no separator at all.
+const longPath = 'src/internal/very_long_package_name/changed_files_scope_test.go'
+const unbroken = 'x'.repeat(90)
+const longIdentifiers: Partial<Record<string, (p: Record<string, unknown>) => Record<string, unknown>>> = {
+  gate_check: (p) => ({
+    ...p,
+    check_id: 'changed_files_scope_check',
+    reason: p.verdict === 'red' ? 'changed_files_outside_scope' : `json_predicate_${unbroken}`,
+    evidence: [longPath, unbroken].map((path) => ({ kind: 'changed_files_scope', source: 'json_predicate', path, reference: { kind: 'diff', state: 'unavailable', reason: 'git_inspection_failed' } })),
+  }),
+  node_evidence: (p) => ({ ...p, changed_files: [longPath, unbroken].map((path) => ({ path, provenance: 'observed' })) }),
+  attempt_input: (p) => (p.previous_check_id ? { ...p, previous_check_id: 'changed_files_scope_check' } : p),
+}
+export const agentScopeLongIdentifiers: ApEvent[] = agentScopeRetry.map((e) => {
+  const lengthen = longIdentifiers[e.type]
+  return lengthen ? { ...e, payload: lengthen(e.payload) } : e
+})
+
 // The summary GET /runs/{id} returns for demo-vertical.yaml, ports and bindings included (F2.7 FR10).
 const port = (name: string, type: string) => ({ name, type, required: true })
 export const demoGraph: GraphSummary = {
@@ -183,6 +201,28 @@ export function asRun(events: ApEvent[], runId: string): ApEvent[] {
 
 /** The same run while attempt 2 works on the feedback of attempt 1 (up to attempt 2's attempt_input). */
 export const fixIssueRunning = until(fixIssueFailed, (e) => e.type === 'attempt_input' && e.sequence > 10)
+
+/** F1.6b: a recorded stream with the tier facts of a ladder set on its attempts, one entry per attempt in order (the recording has no `loop.tiers`). */
+export function withTiers(events: ApEvent[], tiers: { tier: number; adapter: string; escalation_reason?: string }[]): ApEvent[] {
+  let next = 0
+  return events.map((e) => (e.type === 'attempt_started' ? { ...e, payload: { ...e.payload, ...tiers[next++] } } : e))
+}
+export const fixIssueTiers = withTiers(fixIssueFailed, [{ tier: 1, adapter: 'codex' }, { tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
+export const fixIssueTiersRunning = withTiers(fixIssueRunning, [{ tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
+
+/** F1.4c: the recorded loop with a baseline_check before attempt 1 (the recording has no `loop.baseline`). A stopping one ends the run there. */
+export function withBaseline(events: ApEvent[], payload: Record<string, unknown>): ApEvent[] {
+  const at = events.findIndex((e) => e.type === 'attempt_started')
+  const first = events[at]!
+  const check: ApEvent = { ...first, type: 'baseline_check', attempt_id: undefined, payload }
+  const stops = payload.classification !== 'red'
+  const after = stops ? events.slice(at).filter((e) => !e.attempt_id) : events.slice(at)
+  const failure_kind = payload.classification
+  const ending = after.map((e) => (stops && 'failure_kind' in e.payload ? { ...e, payload: { ...e.payload, failure_kind, diagnostic_codes: [] } } : e))
+  return [...events.slice(0, at), check, ...ending].map((e, i) => ({ ...e, sequence: i + 1 }))
+}
+export const fixIssueBaselineRed = withBaseline(fixIssueFailed, { classification: 'red', exit_code: 1 })
+export const fixIssueBaselineBroken = withBaseline(fixIssueFailed, { classification: 'check_broken', exit_code: 127, reason: 'check exited 127: sh: t.sh: not found; a check that runs a file the change adds must test for it first' })
 
 // ADR-0079: a Shell step cancelled through the loopback cancel route, cut at three moments.
 export const cancelRecorded = cancelled as unknown as ApEvent[]

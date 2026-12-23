@@ -14,8 +14,9 @@ sandbox.
 | --- | --- |
 | Source/root validation, base commit, Git version, dirty-tracked, submodule and filter-driver rejection | `preflight.go` |
 | Root directory, `Create`, `Snapshot`, `Remove`, handle ownership | `worktree.go` |
+| Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
-| Source repository and base-commit directory of a Shell `cwd` (F3.1c) | `directory.go` |
+| Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
@@ -39,10 +40,24 @@ sandbox.
   symlinks are resolved in the source. Do not relax it to a lexical check: a
   tracked symlink with an absolute target would lead a worktree back to the
   source checkout.
+- `CheckDirectory` proves that a mapped directory is still the worktree's own.
+  `Snapshot` checks the root and the `.git` file first, because `git add --all` in
+  a replaced root writes the source index; `Remove` and `Create` refuse a
+  redirected path. Check before any new Git command that runs in a worktree. A
+  missing directory is not a replacement. A process still running can defeat the
+  check. It does not see changed metadata in the source's `.git/worktrees/<id>`
+  or a mount inside the worktree, which `Remove` deletes through.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
-  real, non-group/other-accessible directory.
+  real, non-group/other-accessible directory. On Windows the mode is an owner
+  and an access list instead (`root_windows.go`), the directory name is a hash
+  of the same IDs (`names.go`), and Preflight refuses a base tree whose longest
+  path does not fit `MAX_PATH` below the root.
+- Resolve paths with `canonpath.Resolve`, never `filepath.EvalSymlinks`, which
+  fails on a Windows junction. Compare only canonical paths, and treat every
+  `canonpath.IsLink` entry as a symlink. `Preflight` refuses a network share:
+  it can name a local directory, so containment could not be checked.
 - Refs are written only under `refs/agentplane/<run>/` and only through
   `UnitRef`/`IntegratedRef`. A unit ref is a sanitized prefix plus a hash of the
   raw node ID (a ref path component is limited to 255 bytes; enrolled node IDs
@@ -67,8 +82,11 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Preflight rejections and read-only behavior: `preflight_test.go`.
 - Root permissions, create, hooks, hostile IDs, snapshot, removal and the
   `gitstate` linked-worktree check: `manager_test.go`.
+- Replaced directories, roots and `.git` files: `replaced_test.go`.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
-- Shell `cwd` mapping, symlink and traversal refusals: `directory_test.go`.
+- Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
+- Windows owner, access list and path limit: `root_windows_test.go`, `names_test.go`.
+- Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
 - Runner environment, limits and error classes: `internal/gitstate/run_test.go`.
 

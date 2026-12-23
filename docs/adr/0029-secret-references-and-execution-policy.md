@@ -147,7 +147,8 @@ The runtime scans a granted node's changed files once, after its last attempt, a
 Known gaps that F3.9 must close before enforcing: in a shared workspace the scan attributes neighbours' changes
 (two granted nodes in one repository may both get a red result), so enforce mode must settle attribution before
 blocking a node; and the red `reason` (`secret_found_in_workspace`) differs from the schema 14 fixture
-(`secret_in_workspace_violation`) and is to be unified with the F3.9 policy reasons.
+(`secret_in_workspace_violation`) and is to be unified with the F3.9 policy reasons. Both gaps are settled by the
+amendment "Secret violations and their attribution" at the end of this record.
 
 ### Secrets must not reach an Agent over data edges
 
@@ -159,3 +160,39 @@ per (source, Agent) pair on the shortest path; shell, gate, human and agent node
 validation rule only: no event, schema or runtime contract changes, and no new ADR. Remaining, non-edge channels
 are the shared workspace (a Shell node writes a file an Agent reads; detected after the fact by the workspace scan,
 not prevented) and the approval context of a human node (redacted, not rejected).
+
+## Amendment (accepted, 2026-12-22): secret violations and their attribution (F3.9a T6b)
+
+**Decided by:** the owner, #414 decisions 3 = A and 4 = A; the `secrets` permission value is the change the F3.9 spec
+("Secret violations") assigned to this amendment.
+
+**Why.** Decision 9 blocks a node on a violation, and the F3.9 spec lists a `secret_in_workspace` hit as one. The
+schema 14 vocabulary had no permission that names it, the workspace scan (C4.7b above) left attribution in a shared
+workspace and its Check Result reason open, and enforce mode needs both settled before it blocks anything.
+
+**Change.**
+
+1. `policy_violation.permission` gains a fifth value, `secrets`, valid only with `reason: secret_in_workspace`. It is
+   additive within event schema 14: no field or type changes, validation only accepts more than before, and no log
+   written before this amendment holds it. `policy_evaluated` keeps exactly four permissions and carries secret
+   assignments in its `secrets` section, never as a permission.
+2. A red `secret_in_workspace` Check Result of a node run with a `policy_evaluated` record is also a
+   `policy_violation` (`secrets`, `secret_in_workspace`, evidence: the redacted paths). Audit mode records it
+   (`outcome: recorded`) and leaves the node's outcome unchanged. Enforce mode blocks the node (`outcome: blocked`,
+   a red `execution_policy` Check Result, failure kind `policy_blocked`): its outputs are not accepted, its unit is
+   not integrated, and the attempt that the scan followed closes as `execution_error` with no retry.
+3. Attribution stays as F3.8 built it (decision 3 = A): the scan window sees every change in the node's workspace, so
+   in a shared workspace every grant holder whose window saw the value is blocked, including one that did not write
+   it (fail closed). A node with `isolation: worktree` has a window over its own worktree only and is attributed
+   exactly. Narrowing shared-workspace attribution (per-node baselines) needs its own decision.
+4. The Check Result keeps the reason the runtime emits, `secret_found_in_workspace` (decision 4 = A); the schema 14
+   store fixture is aligned to it. `secret_in_workspace` stays the policy reason. Stored runs need no change.
+
+**Consequences.**
+
+- An enforce run can fail a node that only shared a repository with the node that leaked; the failure names the
+  paths, so the fix is to isolate the nodes or to move the writer to its own workspace.
+- A graph with secrets and no `policy` (audit) now records a `policy_violation` next to a red scan result; it already
+  emitted `policy_evaluated` since F3.9a T4.
+- Older binaries that read a log holding `permission: secrets` report it as an invalid event, as for any value they
+  do not know; no such log could be written before.

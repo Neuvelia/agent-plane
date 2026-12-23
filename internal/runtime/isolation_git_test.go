@@ -34,6 +34,8 @@ type gitHandle struct{ h *worktree.Handle }
 
 func (g gitHandle) Path() string { return g.h.Path() }
 
+func (g gitHandle) CheckDirectory(relative string) error { return g.h.CheckDirectory(relative) }
+
 func (g *gitWorkspaces) Preflight(ctx context.Context, source string) (runtime.WorkspaceSource, error) {
 	src, err := worktree.Preflight(ctx, source, g.root)
 	if err != nil {

@@ -339,6 +339,9 @@ func TestShellIsolationRefusesDirectoriesItCannotMap(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			requireShellPreflightFailure(t, tc.d, newGitWorkspaces(t), tc.mention)
+			if tc.name != "outside any repository" {
+				requireDirectorySuggestion(t, tc.d)
+			}
 		})
 	}
 }

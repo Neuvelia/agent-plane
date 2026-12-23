@@ -31,7 +31,7 @@ func TestWorkerForecastsTheCoordinatorsRetryDecision(t *testing.T) {
 			state := &batchState{numbers: map[string]int{}, ladders: map[string]*tierLadder{}}
 			for i, path := range test.evidence {
 				state.startAttempt("work", loop)
-				request := scanRequest{endsLoop: state.forecast("work", loop)}
+				request := nodeWork{endsLoop: state.forecast("work", loop)}
 				work := completedNode{check: redWithPath(path)}
 				worker := attemptWillRetry(context.Background(), request, work)
 				if again := attemptWillRetry(context.Background(), request, work); again != worker {

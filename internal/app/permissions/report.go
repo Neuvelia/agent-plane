@@ -59,13 +59,13 @@ type Report struct {
 // Build computes the report of a definition that Validate accepted, in the
 // mode the graph declares. It lists every node in ID order and holds no secret
 // value.
-func Build(definition *graph.Definition, facts Facts, mechanisms Mechanisms) (Report, error) {
-	return BuildForRunner(definition, graph.PolicyModeAudit, facts, mechanisms)
+func Build(definition *graph.Definition, machine Machine) (Report, error) {
+	return BuildForRunner(definition, graph.PolicyModeAudit, machine)
 }
 
 // BuildForRunner is Build in the effective mode of a run: the stronger of the
 // mode the runner chose and the mode the graph declares (requirement 4).
-func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, facts Facts, mechanisms Mechanisms) (Report, error) {
+func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, machine Machine) (Report, error) {
 	policy, err := graph.ReadGraphPolicy(definition.Policy)
 	if err != nil {
 		return Report{}, fmt.Errorf("read graph policy: %w", err)
@@ -79,7 +79,7 @@ func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, facts
 	sort.Strings(ids)
 	report := Report{Version: ReportVersion, Mode: mode, Nodes: make([]NodeReport, 0, len(ids))}
 	for _, id := range ids {
-		node, err := nodeReport(definition, id, mode, facts, mechanisms)
+		node, err := nodeReport(definition, id, mode, machine)
 		if err != nil {
 			return Report{}, err
 		}
@@ -89,7 +89,7 @@ func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, facts
 	return report, nil
 }
 
-func nodeReport(definition *graph.Definition, id, mode string, facts Facts, mechanisms Mechanisms) (NodeReport, error) {
+func nodeReport(definition *graph.Definition, id, mode string, machine Machine) (NodeReport, error) {
 	node := definition.Nodes[id]
 	report := NodeReport{ID: id, Type: node.Type, Permissions: []Permission{}}
 	if node.Type != "shell" && node.Type != "agent" {
@@ -99,7 +99,10 @@ func nodeReport(definition *graph.Definition, id, mode string, facts Facts, mech
 	if err != nil {
 		return NodeReport{}, fmt.Errorf("read policy of node %q: %w", id, err)
 	}
-	subj := subject{nodeType: node.Type, worktree: node.Config["isolation"] == "worktree", facts: facts, mechanism: mechanisms}
+	subj := subject{
+		nodeType: node.Type, mode: mode, worktree: node.Config["isolation"] == "worktree", workTree: machine.WorkTrees[id],
+		facts: machine.Facts, mechanism: machine.Mechanisms,
+	}
 	for _, request := range requests(effective) {
 		state := subj.state(request.name)
 		report.Permissions = append(report.Permissions, Permission{

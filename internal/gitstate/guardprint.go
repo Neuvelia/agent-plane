@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"agentplane/internal/canonpath"
 )
 
 // Guard budget: the Git files the guard hashes are small in practice (config,
@@ -148,7 +150,7 @@ func (w gitDirWalk) visit(path string, entry fs.DirEntry, err error) error {
 	if err := w.f.entry(w.prefix+rel, path); err != nil {
 		return err
 	}
-	if entry.Type()&fs.ModeSymlink != 0 {
+	if canonpath.IsLink(entry.Type()) {
 		return w.f.walkResolved(path, w.prefix+rel)
 	}
 	return nil
@@ -249,7 +251,7 @@ func (f *fingerprinter) tree(path, key string) error {
 // directory, following symlinked directories inside it too. A symlink loop
 // exhausts the guard budget and fails closed.
 func (f *fingerprinter) walkResolved(path, key string) error {
-	resolved, err := filepath.EvalSymlinks(path)
+	resolved, err := canonpath.Resolve(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -274,7 +276,7 @@ func (f *fingerprinter) walkResolved(path, key string) error {
 		if err := f.entry(sub, file); err != nil {
 			return err
 		}
-		if entry.Type()&fs.ModeSymlink != 0 {
+		if canonpath.IsLink(entry.Type()) {
 			return f.walkResolved(file, sub)
 		}
 		return nil
@@ -300,7 +302,7 @@ func (f *fingerprinter) entry(key, path string) error {
 	}
 	digest := sha256.New()
 	switch {
-	case info.Mode()&fs.ModeSymlink != 0:
+	case canonpath.IsLink(info.Mode()):
 		err = f.symlink(digest, path)
 	case info.Mode().IsRegular():
 		err = f.content(digest, path, info.Size())

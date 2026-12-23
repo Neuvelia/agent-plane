@@ -17,6 +17,7 @@ type batchState struct {
 	baselines map[string]*gitstate.Baseline
 	diffs     map[string]DiffSnapshot // previous attempt's after snapshot
 	ladders   map[string]*tierLadder  // only nodes whose loop declares tiers
+	baselined map[string]bool         // nodes whose check baseline has started
 }
 
 func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) []completedNode {
@@ -38,6 +39,14 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 				continue
 			}
 		}
+		if state.takeBaseline(id, m.definition.Nodes[id].Loop) {
+			request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+			go func() {
+				completed <- m.scanned(ctx, request, func() completedNode { return m.runBaseline(ctx, executor, request, resolved) })
+			}()
+			started++
+			continue
+		}
 		if l := m.definition.Nodes[id].Loop; l != nil {
 			aid, e := m.attemptIDs.NewAttemptID()
 			if e != nil {
@@ -56,19 +65,14 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.appendEvent(events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: state.startAttempt(id, l)})
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
 		}
-		node, worktree := state.attemptNode(id, m.definition.Nodes[id]), ""
-		if w := m.worktrees[id]; w != nil {
-			node, worktree = m.isolation.effectiveNode(id, node, w.path), w.path
-		}
-		resolved := m.resolved[id]
+		request, resolved := m.workOf(id, state, redactor), m.resolved[id]
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
-		request := scanRequest{id: id, node: node, redactor: redactor, worktree: worktree}
 		if loop := m.definition.Nodes[id].Loop; loop != nil {
 			request.endsLoop = state.forecast(id, loop)
 		}
 		go func(id string) {
 			completed <- m.scanned(ctx, request, func() completedNode {
-				return m.cycle(ctx, executor, id, node, resolved, aid, number, feedback, baseline, carried, redactor)
+				return m.cycle(ctx, executor, request, resolved, aid, number, feedback, baseline, carried)
 			})
 		}(id)
 		started++
@@ -79,4 +83,14 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
 	return results
+}
+
+// workOf describes the node a worker runs next: the current tier's view of it,
+// moved into its worktree when it is isolated.
+func (m *runMachine) workOf(id string, state *batchState, redactor *logRedactor) nodeWork {
+	node, isolated := state.attemptNode(id, m.definition.Nodes[id]), m.directoriesOf(id)
+	if path := isolated.root(); path != "" {
+		node = isolated.placement.apply(node, path)
+	}
+	return nodeWork{id: id, node: node, redactor: redactor, isolated: isolated}
 }

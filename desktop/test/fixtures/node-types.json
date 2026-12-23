@@ -152,6 +152,22 @@
      "default": 3,
      "min": 1,
      "max": 10
+    },
+    {
+     "id": "loop.baseline",
+     "key": "baseline",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "loop.baseline.require",
+       "key": "require",
+       "kind": "enum",
+       "required": true,
+       "enum": [
+        "red"
+       ]
+      }
+     ]
     }
    ],
    "gate": [
@@ -840,6 +856,22 @@
      "default": 3,
      "min": 1,
      "max": 10
+    },
+    {
+     "id": "loop.baseline",
+     "key": "baseline",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "loop.baseline.require",
+       "key": "require",
+       "kind": "enum",
+       "required": true,
+       "enum": [
+        "red"
+       ]
+      }
+     ]
     }
    ],
    "gate": [
