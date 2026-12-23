@@ -65,7 +65,9 @@ it does not execute graphs or define event payloads.
   only once), then only this run's events with rising sequences (gaps stay
   valid) up to `run_finished`; `Proceed` refuses a log that changed; a refused
   event writes nothing and latches. `Summary.ResumeCount` counts `run_resumed`;
-  `RuntimeVersion` stays the version that started the run.
+  `RuntimeVersion` stays the version that started the run. For a run with a
+  manifest the reopened writer also keeps values (`KeepValue`), so a resumed run
+  can be resumed again; the manifest and input values are not rewritten.
   A reopened writer has no owned-process record: `processes.jsonl` stays as it
   is until F3.4 task O6 continues it (ADR-0083 decision 7).
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and

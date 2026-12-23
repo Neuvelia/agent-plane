@@ -207,6 +207,11 @@ func (r *Reopening) Proceed() (*Writer, error) {
 		reopened: true, resumesBefore: summary.ResumeCount,
 	}
 	r.lock = nil
+	if _, err := os.Lstat(filepath.Join(r.dir, manifestFile)); err == nil {
+		// A resumable run stays one: its values are kept for a later resume. The
+		// manifest and input values are on disk and are not written again.
+		w.launch = &launchRecord{kept: map[string]bool{}}
+	}
 	return w, nil
 }
 

@@ -8,7 +8,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Concern | Start here |
 | --- | --- |
 | Run setup and graph/input preflight | `preflight.go`, then `scheduler.go` |
-| Readiness, batch barriers, terminal states | `scheduler.go`, `state.go`, `result.go` |
+| Readiness, batch barriers, terminal states | `schedule.go` (the run loop), `scheduler.go`, `state.go`, `result.go` |
 | Worker dispatch and ordered result acceptance | `batch.go`, `accept.go` |
 | Bounded attempts, Gate observations, accepted units | `loop.go`, `gate.go`, `unit.go` |
 | Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, codes for a check without one; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
@@ -24,6 +24,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Resumable runs (F3.3 T1, ADR-0070): `AcceptedValues` port, `value_ref`, and the stop after a persist error | `resumable.go`, called from `accept.go`, `batch.go` and `scheduler.go` |
+| Resume entry (F3.3 T4b-1): `Resume` and `Resumption`, restoring a run's state from its log, the refusals `ResumeUnsupportedError`; a finishing plan in `resume_finish.go`. No command calls it yet | `resume.go`, `resume_finish.go`; the loop shared with `Run` in `schedule.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
@@ -71,6 +72,11 @@ The root `AGENTS.md` still applies. This file adds rules for
   unstarted, a running node whose start or next attempt is not in the log fails
   with `E_EVENT_LOG_LOST`, and running siblings finish. Any new path that starts
   work needs that check after the event that announces it.
+- `Resume` appends nothing until `resume.Check` accepts the log and plan, and
+  `run_resumed` is its first event. Kept nodes are never executed. What a live run
+  builds up from events must be restored in `resume.go`: node states and outputs,
+  the blast-radius facts of accepted node runs and the per-run budgets. A new
+  piece of run state that later nodes read needs a restore there and a test.
 - `Options.AttemptDiffs` is nil by default: no snapshot, Git call, file or
   `attempt_diff` event exists. When set, the session opens last in preflight (a
   failure is a `PreflightError` before `run_started`) and `Run` closes it on

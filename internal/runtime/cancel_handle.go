@@ -86,25 +86,36 @@ func (h *CancelHandle) RequestUserCancel() (CancelOutcome, error) {
 	return m.requestUserCancel()
 }
 
+// runDeadline is the time the run may still take; zero means no limit.
+type runDeadline time.Duration
+
+// authoredDeadline is the limit of a new run.
+func authoredDeadline(definition *graph.Definition, options Options) runDeadline {
+	limit, limited := options.TimeLimits.runTimeout(definition)
+	if !limited {
+		return 0
+	}
+	return runDeadline(limit)
+}
+
 // runContext derives the run context that a run deadline or a cancel handle
 // cancels with a typed cause. Without either the caller's context is used
 // unchanged and the returned cancel does nothing.
-func runContext(ctx context.Context, definition *graph.Definition, options Options) (context.Context, context.CancelCauseFunc) {
-	if _, limited := options.TimeLimits.runTimeout(definition); !limited && options.CancelHandle == nil {
+func runContext(ctx context.Context, limit runDeadline, handle *CancelHandle) (context.Context, context.CancelCauseFunc) {
+	if limit == 0 && handle == nil {
 		return ctx, func(error) {}
 	}
 	return context.WithCancelCause(ctx)
 }
 
-// armRunDeadline starts the run deadline (F3.4), which cancels the run with
-// the typed cause run_timeout. It starts after run_started so it measures the
+// arm starts the run deadline (F3.4), which cancels the run with the typed cause
+// run_timeout. It starts after run_started or run_resumed so it measures the
 // run, not preflight. The returned stop releases the timer.
-func armRunDeadline(definition *graph.Definition, options Options, cancelRun context.CancelCauseFunc) func() {
-	limit, limited := options.TimeLimits.runTimeout(definition)
-	if !limited {
+func (limit runDeadline) arm(cancelRun context.CancelCauseFunc) func() {
+	if limit == 0 {
 		return func() {}
 	}
-	timer := time.AfterFunc(limit, func() {
+	timer := time.AfterFunc(time.Duration(limit), func() {
 		cancelRun(run.CancelCause{Reason: run.CancelRunTimeout})
 	})
 	return func() { timer.Stop() }
