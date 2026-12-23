@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
@@ -414,6 +415,29 @@ func TestBaselineOpensOneSecretScanWindowForTheNodeRun(t *testing.T) {
 			result := runBaselined(t, context.Background(), d, shellRunner{agents: compose(newLoopAdapter())}, options)
 			if begins, scans := scanner.counts(); begins != 1 || scans != 1 || countEvents(result, events.AttemptStarted) != wantAttempts {
 				t.Fatalf("begins %d, scans %d, attempts %d, failure %+v", begins, scans, countEvents(result, events.AttemptStarted), result.Failure)
+			}
+		})
+	}
+}
+
+// A workspace check that blocks the node wins over the baseline's own reason, as
+// it does for an attempt (F3.9 requirement 16).
+func TestSecretFoundAfterABaselineThatStopsBlocksTheNode(t *testing.T) {
+	for _, script := range []string{"exit 0", "exit 127"} {
+		t.Run(script, func(t *testing.T) {
+			d := workspaceGraph(t, "{mode: enforce, defaults: {network: on}}", grantedNode("a"))
+			loop := isolatedShell(t.TempDir(), "true"+accept, 1)
+			loop.Config["secret_env"] = d.Nodes["a"].Config["secret_env"]
+			delete(loop.Config, "isolation")
+			d.Nodes["a"] = baselined(loop, t.TempDir(), script)
+			var sink []events.Event
+			options := deliveryOptions(tokenResolver{}, &sink)
+			options.WorkspaceScanner = &fakeScanner{report: leakReport("leak.txt")}
+			options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, Paths: absoluteRoots{}}
+			result := runBaselined(t, context.Background(), feedTask(d, "a"), shellRunner{agents: compose(newLoopAdapter())}, options)
+			requireBlocked(t, result, sink, "a", events.PolicyPermissionSecrets, events.PolicyReasonSecretInWorkspace)
+			if checks, attempts := countEvents(result, events.BaselineCheck), countEvents(result, events.AttemptStarted); checks != 1 || attempts != 0 {
+				t.Fatalf("baseline_check %d, attempts %d", checks, attempts)
 			}
 		})
 	}

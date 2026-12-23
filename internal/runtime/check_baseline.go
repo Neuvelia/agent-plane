@@ -209,6 +209,8 @@ func (m *runMachine) acceptBaseline(ctx context.Context, work completedNode) boo
 func baselineFailureKind(work completedNode) run.FailureKind {
 	var stop *baselineStop
 	switch {
+	case work.blocked != nil: // a workspace check wins, as for an attempt
+		return run.FailurePolicyBlocked
 	case errors.As(work.err, &stop):
 		return stop.kind
 	case work.shutdown:
