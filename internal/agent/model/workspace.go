@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +13,8 @@ import (
 type workspace struct {
 	root    string
 	allowed map[string]bool
+	// looked, when set by a test, runs between the look at a file and its open.
+	looked func(path string)
 }
 
 // openWorkspace checks the caller's input. Its errors are operational: they are
@@ -31,15 +32,38 @@ func openWorkspace(dir string, allowed []string) (workspace, error) {
 	}
 	w := workspace{root: root, allowed: map[string]bool{}}
 	for i, path := range allowed {
-		if err := checkAllowedPath(path); err != nil {
+		if err := w.checkEntry(path); err != nil {
 			return workspace{}, fmt.Errorf("allowed_paths[%d]: %w", i, err)
-		}
-		if w.isDirectory(path) {
-			return workspace{}, fmt.Errorf("allowed_paths[%d]: names a directory, not a file", i)
 		}
 		w.allowed[path] = true
 	}
 	return w, nil
+}
+
+// checkEntry accepts one authored path that names a file, existing or not.
+func (w workspace) checkEntry(path string) error {
+	if err := checkAllowedPath(path); err != nil {
+		return err
+	}
+	if w.isDirectory(path) {
+		return errors.New("names a directory, not a file")
+	}
+	return nil
+}
+
+// read returns the state of one file under the path and link rules of Apply,
+// with its content bounded as readBounded bounds it. A reason says why the path
+// may not be used; a file that does not exist is not an error.
+func (w workspace) read(path string) (fileState, string, error) {
+	info, reason, err := w.locate(path)
+	if err != nil || reason != "" || info == nil {
+		return fileState{}, reason, err
+	}
+	data, err := w.readLocated(path, info)
+	if err != nil {
+		return fileState{}, "", fmt.Errorf("read %q: %w", path, err)
+	}
+	return fileState{exists: true, data: data, mode: info.Mode().Perm()}, "", nil
 }
 
 func (w workspace) abs(path string) string {
@@ -134,7 +158,7 @@ func lookup(dir, name string) (fs.FileInfo, string, error) {
 		exact = exact || entry.Name() == name
 		folded = folded || strings.EqualFold(entry.Name(), name)
 	}
-	info, err := os.Lstat(filepath.Join(dir, name))
+	info, err := lstatPinned(filepath.Join(dir, name))
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && !folded:
 		return nil, "", nil
@@ -152,6 +176,7 @@ func lookup(dir, name string) (fs.FileInfo, string, error) {
 // any content is judged, so a forbidden path wins over a bad hunk.
 func (w workspace) inspect(blocks []block) ([]fileState, *Rejection, error) {
 	states := make([]fileState, len(blocks))
+	seen := make([]fs.FileInfo, len(blocks))
 	for i, b := range blocks {
 		info, reason, err := w.locate(b.path)
 		if err != nil {
@@ -161,28 +186,18 @@ func (w workspace) inspect(blocks []block) ([]fileState, *Rejection, error) {
 			return nil, &Rejection{Kind: KindOutOfScope, Reason: reason, Block: i + 1, Line: b.line, Path: b.path}, nil
 		}
 		if info != nil {
-			states[i] = fileState{exists: true, mode: info.Mode().Perm()}
+			seen[i], states[i] = info, fileState{exists: true, mode: info.Mode().Perm()}
 		}
 	}
 	for i, b := range blocks {
 		if !states[i].exists || b.create {
 			continue
 		}
-		data, err := readBounded(w.abs(b.path))
+		data, err := w.readLocated(b.path, seen[i])
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %q: %w", b.path, err)
 		}
 		states[i].data = data
 	}
 	return states, nil, nil
-}
-
-// readBounded reads at most one byte past MaxFileBytes, enough to see excess.
-func readBounded(name string) (data []byte, err error) {
-	file, err := os.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	return io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
 }

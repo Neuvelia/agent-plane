@@ -6,7 +6,7 @@ schema_version: 1
 needs_decision:
   - id: F1.6b-Q3
     feature: F1.6b
-    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
+    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link, or an existing empty file, which no reply can edit)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
@@ -3677,19 +3677,23 @@ features:
       - id: F1.6b-AC4
         text: "Zdalny endpoint bez data_egress: remote kończy preflight błędem; fake serwer nie dostaje żadnego żądania."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
       - id: F1.6b-AC5
         text: "Sekret w plikach scope przy zdalnym endpoincie zatrzymuje node przed żądaniem; wartość nie trafia do eventów."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/scan_test.go::TestSecretInOutgoingContentStopsBeforeAnyRequest"
       - id: F1.6b-AC6
         text: "Usage od providera jest zapisane per attempt; brak usage nie jest zapisany jako zero."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/response_test.go::TestUsageIsOnlyWhatTheProviderReturned"
       - id: F1.6b-AC7
         text: "URL z poświadczeniami, klucz API, prompt i treść plików nie występują w eventach ani summary.json."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
       - id: F1.6b-AC8
         text: "Grafy bez loop.tiers zachowują semantic hash i zachowanie F1.6."
         status: met
@@ -3701,7 +3705,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku. Slice 3 (2026-12-23): prompt, kontrola egressu (zgoda i skan sekretów) i klient HTTP w internal/agent/model, nadal niepodpięte (żaden graf, flaga ani komenda nie wywoła żądania); dowody AC4-AC7 to tylko część biblioteczna, więc kryteria zostają open do czasu podpięcia."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
