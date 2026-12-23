@@ -184,11 +184,16 @@ type eventScope struct {
 // gate_check -> node_finished (criterion A13).
 func (m *runMachine) recordPolicyBlocks(results []completedNode) {
 	for _, work := range results {
-		if work.blocked == nil {
-			continue
+		if work.blocked != nil {
+			m.emitPolicyBlock(work.id, work.attemptID, *work.blocked)
 		}
-		nodeRunID := m.nodes[work.id].NodeRunID
-		m.appendEvent(events.Event{Type: events.PolicyViolation, NodeID: work.id, NodeRunID: nodeRunID, AttemptID: work.attemptID, Payload: work.blocked.violation})
-		m.appendEvent(events.Event{Type: events.GateCheck, NodeID: work.id, NodeRunID: nodeRunID, Payload: events.CloneGate(work.blocked.check)})
 	}
+}
+
+// emitPolicyBlock records a block: its policy_violation (with the attempt, when
+// one is named) and then its node-run scoped red execution_policy Check Result.
+func (m *runMachine) emitPolicyBlock(id string, attemptID events.AttemptID, block policyBlock) {
+	nodeRunID := m.nodes[id].NodeRunID
+	m.appendEvent(events.Event{Type: events.PolicyViolation, NodeID: id, NodeRunID: nodeRunID, AttemptID: attemptID, Payload: block.violation})
+	m.appendEvent(events.Event{Type: events.GateCheck, NodeID: id, NodeRunID: nodeRunID, Payload: events.CloneGate(block.check)})
 }

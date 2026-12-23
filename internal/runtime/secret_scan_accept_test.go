@@ -20,7 +20,7 @@ func TestAcceptBatchResultsClosesWindowOfFinishedNode(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.nodes["a"].State = run.NodeRunning
 	m.nodeStarted = map[string]time.Time{"a": {}}
-	m.scans.store("a", scanSession{window: noopWindow{}})
+	m.scans.store("a", scanSession{window: noopWindow{}, secrets: true})
 	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell"}}}
 	retry := m.acceptBatchResults(context.Background(), definition, []completedNode{{id: "a", err: errors.New("boom")}}, &batchState{})
 	if len(retry) != 0 {
