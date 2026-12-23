@@ -37,6 +37,9 @@ func orphansCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 
 func runOrphans(ctx context.Context, reporter processReporter, request orphansRequest, stdout, stderr io.Writer) int {
 	reports, code, err := orphanReports(ctx, reporter, request.runID)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return interruptedCommand(orphansName, ctxErr, request.jsonMode, stdout, stderr)
+	}
 	if err != nil {
 		kind := "internal"
 		if code == exitRun {
@@ -47,7 +50,7 @@ func runOrphans(ctx context.Context, reporter processReporter, request orphansRe
 	if request.jsonMode {
 		return writeJSON(stdout, stderr, cliDocument{Command: orphansName, Status: "ok", Diagnostics: nonNilDiagnostics(nil), ProcessReports: &reports}, exitOK)
 	}
-	if err := renderProcessReports(stdout, reports); err != nil {
+	if err := renderProcessReports(stdout, request.runID, reports); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitOK
@@ -55,7 +58,12 @@ func runOrphans(ctx context.Context, reporter processReporter, request orphansRe
 
 // orphanReports returns the exit code that goes with its error.
 func orphanReports(ctx context.Context, reporter processReporter, runID string) ([]cliProcessReport, int, error) {
-	if reporter.goos == "windows" {
+	if reporter.goos == windowsGOOS {
+		if runID != "" {
+			if err := reporter.store.CheckRun(runID); err != nil {
+				return nil, exitRun, err
+			}
+		}
 		return []cliProcessReport{{RunID: runID, State: processesJobObject}}, exitOK, nil
 	}
 	ids := []string{runID}
@@ -76,15 +84,23 @@ func orphanReports(ctx context.Context, reporter processReporter, runID string) 
 			reports = append(reports, report)
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, exitInterrupted, err
-	}
 	return reports, exitOK, nil
 }
 
-func renderProcessReports(w io.Writer, reports []cliProcessReport) error {
+// interruptedCommand ends a command whose context was cancelled.
+func interruptedCommand(name string, err error, jsonMode bool, stdout, stderr io.Writer) int {
+	return commandError(name, "cancelled", "interrupted", err, nil, jsonMode, stdout, stderr, exitInterrupted)
+}
+
+// renderProcessReports writes the reports of the run asked for, or of the store
+// when runID is empty.
+func renderProcessReports(w io.Writer, runID string, reports []cliProcessReport) error {
 	if len(reports) == 0 {
-		_, err := fmt.Fprintln(w, "Nothing to report: no process record was found, and no run reads as running or interrupted.")
+		text := "Nothing to report: no process record was found, and no run reads as running or interrupted."
+		if runID != "" {
+			text = "Nothing to report for run " + runID + ": it has no process record and does not read as running or interrupted."
+		}
+		_, err := fmt.Fprintln(w, text)
 		return err
 	}
 	for _, report := range reports {
@@ -97,9 +113,10 @@ func renderProcessReports(w io.Writer, reports []cliProcessReport) error {
 
 // showProcessReport is the report `runs show` adds, or nil when there is
 // nothing to say about the run.
-func showProcessReport(runStore store.Store, summary store.Summary) *cliProcessReport {
+// A cancelled report is not an answer: the caller checks ctx.
+func showProcessReport(ctx context.Context, runStore store.Store, summary store.Summary) *cliProcessReport {
 	status := func() string { return summary.Status }
-	report, ok := newProcessReporter(runStore).report(context.Background(), summary.RunID, status)
+	report, ok := newProcessReporter(runStore).report(ctx, summary.RunID, status)
 	if !ok {
 		return nil
 	}

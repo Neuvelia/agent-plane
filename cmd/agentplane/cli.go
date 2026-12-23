@@ -51,7 +51,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return code
 	}
 	if len(args) >= 2 && args[0] == "runs" && (args[1] == "list" || args[1] == "show") {
-		return runsCommand(args[1], args[2:], stdout, stderr)
+		return runsCommand(ctx, args[1], args[2:], stdout, stderr)
 	}
 	if len(args) >= 2 && args[0] == "runs" && args[1] == "orphans" {
 		return orphansCommand(ctx, args[2:], stdout, stderr)

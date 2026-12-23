@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -25,21 +26,29 @@ func (hostProcesses) Process(pid int) (orphans.Process, error) {
 	return observed(process), err
 }
 
-func (hostProcesses) GroupMembers(pgid int) ([]orphans.Process, error) {
-	listed, err := proctree.GroupMembers(pgid)
-	members := make([]orphans.Process, 0, len(listed))
-	for _, process := range listed {
-		members = append(members, observed(process))
+func (hostProcesses) Groups(ctx context.Context, pgids []int) (map[int]orphans.Group, error) {
+	listed, err := proctree.ListGroups(ctx, pgids)
+	groups := make(map[int]orphans.Group, len(listed))
+	for pgid, group := range listed {
+		members := make([]orphans.Process, 0, len(group.Members))
+		for _, process := range group.Members {
+			members = append(members, observed(process))
+		}
+		groups[pgid] = orphans.Group{Members: members, Err: group.Err}
 	}
-	return members, err
+	return groups, err
 }
 
 func observed(p proctree.Process) orphans.Process {
 	return orphans.Process{Identity: orphans.Identity(p.Identity), Group: p.Group, Live: p.Live}
 }
 
-// linuxGOOS names the one platform whose group listing can prove a death.
-const linuxGOOS = "linux"
+// The platforms the reports treat differently: only linuxGOOS lists groups well
+// enough to prove a death, and windowsGOOS writes no record.
+const (
+	linuxGOOS   = "linux"
+	windowsGOOS = "windows"
+)
 
 // hostListing is what a group listing without a live member proves on goos.
 // Only Linux promises it (proctree.GroupMembers).

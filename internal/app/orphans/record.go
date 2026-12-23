@@ -54,6 +54,13 @@ type Runner struct {
 	StartTime *uint64
 }
 
+// Group is the listing of one process group.
+type Group struct {
+	Members []Process
+	// Err says that the group cannot be read.
+	Err error
+}
+
 // Entry is one recorded process.
 type Entry struct {
 	Number uint64

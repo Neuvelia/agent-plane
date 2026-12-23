@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -36,8 +37,12 @@ func (f fakeTable) Process(id int) (Process, error) {
 	return Process{}, fmt.Errorf("process %d: %w", id, ErrNoProcess)
 }
 
-func (f fakeTable) GroupMembers(pgid int) ([]Process, error) {
-	return f.groups[pgid], f.groupErr
+func (f fakeTable) Groups(_ context.Context, pgids []int) (map[int]Group, error) {
+	answers := map[int]Group{}
+	for _, pgid := range pgids {
+		answers[pgid] = Group{Members: f.groups[pgid], Err: f.groupErr}
+	}
+	return answers, nil
 }
 
 func process(id int, startTime uint64, group int, live bool) Process {
@@ -211,5 +216,87 @@ func TestTallyCountsOrphansUnprovenAndIncompleteRuns(t *testing.T) {
 	tally.Add([]SegmentReport{{Runner: RunnerAlive, ThisBoot: true, Entries: entries(Confirmed)}})
 	if want := (Tally{Confirmed: 1, Unproven: 2, Incomplete: 1}); tally != want {
 		t.Fatalf("%+v, want %+v", tally, want)
+	}
+}
+
+// scriptedTable answers each leader read and each listing from a script, and
+// repeats its last step.
+type scriptedTable struct {
+	fakeTable
+	leaders  []error // nil: the recorded leader is there
+	listings [][]Process
+	listed   *[][]int
+	reads    *int
+}
+
+// Process answers for the runner outside the script.
+func (s scriptedTable) Process(id int) (Process, error) {
+	if id == pid {
+		return Process{}, ErrNoProcess
+	}
+	err := s.leaders[min(*s.reads, len(s.leaders)-1)]
+	*s.reads++
+	if err != nil {
+		return Process{}, err
+	}
+	return process(id, start, id, true), nil
+}
+
+func (s scriptedTable) Groups(_ context.Context, pgids []int) (map[int]Group, error) {
+	members := s.listings[min(len(*s.listed), len(s.listings)-1)]
+	*s.listed = append(*s.listed, pgids)
+	answers := map[int]Group{}
+	for _, pgid := range pgids {
+		answers[pgid] = Group{Members: members}
+	}
+	return answers, nil
+}
+
+// A leader that exits between the two readings must not be confirmed by the
+// child that is left in its group.
+func TestConfirmedNeedsTheLeaderInTheListingItself(t *testing.T) {
+	const id = pid + 100
+	leader, child := process(id, start, id, true), process(id+1, start+1, id, true)
+	cases := map[string]struct {
+		leaders  []error
+		listings [][]Process
+		want     EntryState
+	}{
+		"exited in between": {[]error{nil, ErrNoProcess}, [][]Process{{child}}, LeaderGone},
+		"appears on retry":  {[]error{nil}, [][]Process{{child}, {leader, child}}, Confirmed},
+		"never listed":      {[]error{nil}, [][]Process{{child}}, Unverifiable},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			table := scriptedTable{fakeTable: machine(), leaders: tc.leaders, listings: tc.listings, listed: new([][]int), reads: new(int)}
+			s := Segment{Runner: recordedRunner(), Entries: []Entry{{Number: 1, Identity: &Identity{PID: id, Start: start}}}}
+			reports, err := Classifier{Table: table, Listing: ListingProvesDeath, Version: version}.Classify(context.Background(), []Segment{s})
+			if err != nil || reports[0].Entries[0].State != tc.want {
+				t.Fatalf("%+v %v, want %s", reports, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestProcessGroupsAreListedOnceForAllEntries(t *testing.T) {
+	table := scriptedTable{fakeTable: machine(), leaders: []error{ErrNoProcess}, listings: [][]Process{nil}, listed: new([][]int), reads: new(int)}
+	entry := func(id int) Entry { return Entry{Identity: &Identity{PID: id, Start: start}} }
+	segments := []Segment{
+		{Runner: recordedRunner(), Entries: []Entry{entry(200), entry(201), {Settled: true, Identity: &Identity{PID: 202}}, {}}},
+		{Runner: recordedRunner(), Entries: []Entry{entry(203)}},
+	}
+	if _, err := (Classifier{Table: table, Version: version}).Classify(context.Background(), segments); err != nil {
+		t.Fatal(err)
+	}
+	if want := [][]int{{200, 201, 203}}; !reflect.DeepEqual(*table.listed, want) {
+		t.Fatalf("listings %v, want %v", *table.listed, want)
+	}
+}
+
+func TestAnUnreadableHostProvesNoBoot(t *testing.T) {
+	table := machine()
+	table.hostErr = errors.New("unreadable") // the value beside an error is not used
+	if classify(t, table, ListingProvesDeath, Segment{Runner: recordedRunner()}).ThisBoot {
+		t.Fatal("a segment cannot be of this boot when the boot is unknown")
 	}
 }

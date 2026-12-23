@@ -78,7 +78,7 @@ func (p processReporter) report(ctx context.Context, runID string, status func()
 	case locked:
 		report.State = processesRunning
 		return report, true
-	case p.goos == "windows":
+	case p.goos == windowsGOOS:
 		report.State = processesJobObject
 		return report, status() == store.StatusInterrupted
 	}

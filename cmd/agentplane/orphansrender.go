@@ -13,7 +13,7 @@ const jobObjectText = "On Windows the Job Object ends a runner's child processes
 // entryExplanations says what each listed state means. "gone" entries are not
 // listed.
 var entryExplanations = map[orphans.EntryState]string{
-	orphans.Confirmed:    "the process is alive and leads its group",
+	orphans.Confirmed:    "the recorded process group still has a live member and belongs to this run",
 	orphans.LeaderGone:   "the leader is gone and its group number has live members, which may be another program's",
 	orphans.OtherBoot:    "recorded under another boot identity (a reboot, or a store from another machine)",
 	orphans.Unidentified: "a process may have been started and cannot be identified",

@@ -33,3 +33,9 @@ type Process struct {
 	// Live is false only when no thread can run any more (ADR-0059).
 	Live bool
 }
+
+// Group is the answer about one process group: what GroupMembers returns for it.
+type Group struct {
+	Members []Process
+	Err     error
+}

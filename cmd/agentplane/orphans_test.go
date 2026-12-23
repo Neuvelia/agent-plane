@@ -33,12 +33,16 @@ func (scriptedProcesses) Process(pid int) (orphans.Process, error) {
 	return orphans.Process{}, orphans.ErrNoProcess
 }
 
-func (p scriptedProcesses) GroupMembers(pgid int) ([]orphans.Process, error) {
-	if pgid == 200 {
-		leader, err := p.Process(200)
-		return []orphans.Process{leader}, err
+func (p scriptedProcesses) Groups(_ context.Context, pgids []int) (map[int]orphans.Group, error) {
+	groups := map[int]orphans.Group{}
+	for _, pgid := range pgids {
+		groups[pgid] = orphans.Group{}
+		if pgid == 200 {
+			leader, err := p.Process(200)
+			groups[pgid] = orphans.Group{Members: []orphans.Process{leader}, Err: err}
+		}
 	}
-	return nil, nil
+	return groups, nil
 }
 
 func scriptedReporter(dir, goos string) processReporter {
@@ -320,5 +324,98 @@ func TestReportsSayOnlyRunningWhileTheLockIsHeld(t *testing.T) {
 	reportOrphansOnServeStart(context.Background(), scriptedReporter(dir, "linux"), &stderr)
 	if stderr.String() != "" {
 		t.Fatalf("%q", stderr.String())
+	}
+}
+
+// Two segments: the first is incomplete and its only live entry resolved, the
+// last is complete. Neither fact may be read from the last segment alone.
+func TestResolvedEntriesAreNotListedAndAnyIncompleteSegmentCounts(t *testing.T) {
+	dir := t.TempDir()
+	storedRunWithout(t, dir, orphanRun, false)
+	lines := append(orphanLines("boot-now"), `{"type":"resolved","entry":1,"outcome":"forced"}`,
+		`{"type":"runner","version":1,"boot_id":"boot-now","pid_namespace":3,"pid":11,"start_time":1}`)
+	writeRecord(t, dir, orphanRun, lines...)
+
+	reporter := scriptedReporter(dir, "linux")
+	report, ok := reporter.report(context.Background(), orphanRun, func() string { return store.StatusInterrupted })
+	if !ok || len(report.Segments) != 2 || *report.Complete || !report.Segments[1].Complete {
+		t.Fatalf("%+v", report)
+	}
+	for _, e := range report.Segments[0].Entries {
+		if e.Number == 1 {
+			t.Fatalf("a resolved entry is listed: %+v", e)
+		}
+	}
+}
+
+// A lock that cannot be probed is not a free lock.
+func TestLockThatCannotBeProbedIsNotReadAsFree(t *testing.T) {
+	dir := t.TempDir()
+	storedRunWithout(t, dir, orphanRun, false)
+	writeRecord(t, dir, orphanRun, orphanLines("boot-now")...)
+	lock := filepath.Join(dir, orphanRun, "run.lock")
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := runScripted(t, scriptedReporter(dir, "linux"), orphansRequest{})
+	if code != exitOK || !strings.Contains(out, "the process record cannot be used: probe the lock") || strings.Contains(out, "confirmed") {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+	var stderr bytes.Buffer
+	reportOrphansOnServeStart(context.Background(), scriptedReporter(dir, "linux"), &stderr)
+	if stderr.String() != "" {
+		t.Fatalf("%q", stderr.String())
+	}
+}
+
+func TestNothingToReportForOneRunSpeaksOfThatRunOnly(t *testing.T) {
+	dir := orphanStore(t)
+	code, out, _ := runScripted(t, scriptedReporter(dir, "linux"), orphansRequest{runID: cleanRun})
+	want := "Nothing to report for run " + cleanRun + ": it has no process record and does not read as running or interrupted.\n"
+	if code != exitOK || out != want {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+}
+
+func TestRunsOrphansOnWindowsStillRefusesABadRunID(t *testing.T) {
+	dir := orphanStore(t)
+	for _, id := range []string{"nope", "00000000-0000-4000-8000-0000000000ff"} {
+		code, out, errOut := runScripted(t, scriptedReporter(dir, "windows"), orphansRequest{runID: id})
+		if code != exitRun || out != "" || errOut == "" {
+			t.Fatalf("%s: code=%d out=%q err=%q", id, code, out, errOut)
+		}
+	}
+	code, out, _ := runScripted(t, scriptedReporter(dir, "windows"), orphansRequest{runID: orphanRun})
+	if code != exitOK || out != jobObjectText+"\n" {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+}
+
+func TestCancelledReportsEndAsInterrupted(t *testing.T) {
+	dir := orphanStore(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, args := range [][]string{
+		{"runs", "show", orphanRun}, {"runs", "show", orphanRun, "--json"},
+		{"runs", "orphans", orphanRun}, {"runs", "orphans", "--json"},
+	} {
+		code, out, errOut := invoke(t, ctx, append(args, "--store-dir", dir)...)
+		both := out + errOut
+		if code != exitInterrupted || !strings.Contains(both, "context canceled") || strings.Contains(both, "unreadable") || strings.Contains(both, "cannot be used") {
+			t.Fatalf("%v: code=%d out=%q err=%q", args, code, out, errOut)
+		}
+	}
+}
+
+func TestOnlyLinuxGroupListingsProveADeath(t *testing.T) {
+	for goos, want := range map[string]orphans.Listing{
+		"linux": orphans.ListingProvesDeath, "darwin": orphans.ListingMayMissMembers, "freebsd": orphans.ListingMayMissMembers,
+	} {
+		if got := hostListing(goos); got != want {
+			t.Errorf("%s: %v, want %v", goos, got, want)
+		}
 	}
 }
