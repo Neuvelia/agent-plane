@@ -265,7 +265,7 @@ func TestShellIsolationMapsProducerAndGateDirectoriesIntoTheWorktree(t *testing.
 			node := withTestCommand(isolatedShell(cwd, `pwd -P >where.txt`+accept, 1), cwd, `test "$(cat where.txt)" = "$(pwd -P)"`)
 			result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), "")
 			iso := requireSucceeded(t, result)
-			path := eventsOf(result, events.WorkspacePrepared)[0].Payload.(events.WorkspacePreparedPayload).Path
+			path := firstEvent(t, result, events.WorkspacePrepared).Payload.(events.WorkspacePreparedPayload).Path
 			if got := isoGit(t, src, "show", iso.IntegratedRef+":sub/dir/where.txt"); got != filepath.Join(path, "sub", "dir") {
 				t.Fatalf("the command ran in %q, want sub/dir of %q", got, path)
 			}
@@ -446,7 +446,7 @@ func TestShellIsolationScansTheWholeWorktreeForGrantedSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireSucceeded(t, result)
-	path := eventsOf(result, events.WorkspacePrepared)[0].Payload.(events.WorkspacePreparedPayload).Path
+	path := firstEvent(t, result, events.WorkspacePrepared).Payload.(events.WorkspacePreparedPayload).Path
 	if fmt.Sprint(scanner.beginRoots) != fmt.Sprint([]string{path}) {
 		t.Fatalf("scanned %v, want the worktree root %s", scanner.beginRoots, path)
 	}
