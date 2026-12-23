@@ -23,6 +23,10 @@ sandbox.
 
 ## Preserve these contracts
 
+- A Git command that changes something runs with `Source.mutating()`, so that a
+  stored run records its process (ADR-0083); a read-only one never does. Add a
+  new command to the table of `record_unix_test.go`. `Source.Recorder` is set by
+  the caller per unit; this package knows no node and no record.
 - Start Git only through `gitstate.Run`. Never add a second way to run it, never
   forward the caller's environment, and never put Git's stderr in an error,
   event or terminal message; it is repository-controlled text.
@@ -87,6 +91,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Windows owner, access list and path limit: `root_windows_test.go`, `names_test.go`.
 - Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.
+- Which Git commands of a unit are recorded: `record_unix_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.
 - Runner environment, limits and error classes: `internal/gitstate/run_test.go`.
 

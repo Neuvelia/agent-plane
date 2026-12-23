@@ -12,8 +12,10 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
+	"agentplane/internal/store"
 	"agentplane/internal/worktree"
 )
 
@@ -78,6 +80,9 @@ func usesIsolation(def *graph.Definition) bool {
 // source passed preflight, so a rejected run leaves nothing on disk.
 type gitWorkspaces struct {
 	root string
+	// record is set once, before the run, by processRecorders.isolation; the
+	// zero value records no Git process.
+	record processRecorders
 
 	mu  sync.Mutex
 	mgr *worktree.Manager
@@ -141,16 +146,42 @@ func (g *gitWorkspaces) manager() (*worktree.Manager, error) {
 	return g.mgr, nil
 }
 
-func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, runID, nodeRunID string) (runtime.Workspace, error) {
-	m, err := g.manager()
+// nodeWorkspaces is gitWorkspaces working for one node: its Create and
+// Integrate record their Git processes as that node's (ADR-0083).
+type nodeWorkspaces struct {
+	*gitWorkspaces
+	recorder proctree.Recorder
+}
+
+// ForNode implements runtime.NodeWorkspaces.
+func (g *gitWorkspaces) ForNode(nodeID string) runtime.WorkspaceManager {
+	return nodeWorkspaces{gitWorkspaces: g, recorder: g.record.of(store.ProcessGit, nodeID)}
+}
+
+func (n nodeWorkspaces) source(s runtime.WorkspaceSource) worktree.Source {
+	return worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA, Recorder: n.recorder}
+}
+
+func (n nodeWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, runID, nodeRunID string) (runtime.Workspace, error) {
+	m, err := n.manager()
 	if err != nil {
 		return nil, err
 	}
-	h, err := m.Create(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, runID, nodeRunID)
+	h, err := m.Create(ctx, n.source(s), runID, nodeRunID)
 	if err != nil {
 		return nil, err
 	}
 	return gitWorkspace{h}, nil
+}
+
+// Create and Integrate without a node record nothing; the runtime calls ForNode.
+func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, runID, nodeRunID string) (runtime.Workspace, error) {
+	return nodeWorkspaces{gitWorkspaces: g}.Create(ctx, s, runID, nodeRunID)
+}
+
+// Integrate implements runtime.WorkspaceManager.
+func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
+	return nodeWorkspaces{gitWorkspaces: g}.Integrate(ctx, s, tipRef, unitCommit)
 }
 
 func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref string) (runtime.WorkspaceSnapshot, error) {
@@ -166,12 +197,12 @@ func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref s
 	return runtime.WorkspaceSnapshot{Commit: res.Commit, ChangedPaths: res.ChangedPaths}, err
 }
 
-func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
-	m, err := g.manager()
+func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
+	m, err := n.manager()
 	if err != nil {
 		return runtime.WorkspaceIntegration{}, err
 	}
-	res, err := m.Integrate(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, tipRef, unitCommit)
+	res, err := m.Integrate(ctx, n.source(s), tipRef, unitCommit)
 	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
 }
 

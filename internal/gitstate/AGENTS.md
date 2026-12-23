@@ -45,7 +45,9 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   Git runs as a process tree owned through `internal/proctree`: when the
   bound or the caller's context ends first the whole tree is terminated, and
   descendants a finished Git left in its group are swept, so no Git helper
-  outlives `Run`. The `RunError` classes are unchanged; a tree that cannot be
+  outlives `Run`. A caller of a command that changes something may pass
+  `RunOptions.Recorder` (ADR-0083); it changes no result, and nil starts Git
+  without one (`run_record_test.go`). The `RunError` classes are unchanged; a tree that cannot be
   emptied is joined into the cause. An unexported `resolveGit` is a test seam.
   Errors are `*RunError` with a class and exit code, never Git's stderr. File hashing reads workspace contents separately; these Git
   subprocess limits are not a global bound on files, memory or inspection

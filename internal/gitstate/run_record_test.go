@@ -1,0 +1,129 @@
+//go:build darwin || linux
+
+package gitstate
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"agentplane/internal/proctree"
+	"agentplane/internal/testenv"
+)
+
+// calls is a recorder that notes what it was told, in order.
+type calls struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (c *calls) note(call string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.list = append(c.list, call)
+}
+
+func (c *calls) Starting() proctree.RecordEntry { c.note("starting"); return c }
+func (c *calls) Started(proctree.Identity)      { c.note("started") }
+func (c *calls) Ended()                         { c.note("ended") }
+
+func (c *calls) Track(empty func() bool) func() {
+	return func() {
+		if empty() {
+			c.note("settled")
+		}
+	}
+}
+
+func (c *calls) require(t *testing.T, want ...string) {
+	t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !slices.Equal(c.list, want) {
+		t.Fatalf("recorder was told %q, want %q", c.list, want)
+	}
+}
+
+func requireClass(t *testing.T, err *RunError, want RunClass) {
+	t.Helper()
+	if err.Class != want {
+		t.Fatalf("class %q, want %q", err.Class, want)
+	}
+}
+
+// useGit substitutes the git executable for one test.
+func useGit(t *testing.T, path string) {
+	t.Helper()
+	previous := resolveGit
+	resolveGit = func() (string, error) { return path, nil }
+	t.Cleanup(func() { resolveGit = previous })
+}
+
+func TestRecordedGitThatExitsNonZeroSettlesItsEntry(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
+	script := filepath.Join(t.TempDir(), "git")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 3\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	useGit(t, script)
+	var c calls
+	_, err := Run(context.Background(), t.TempDir(), RunOptions{Recorder: &c}, "merge-tree")
+	if exit, ok := err.(*RunError); !ok || exit.Class != RunExit || exit.ExitCode != 3 {
+		t.Fatalf("err %v", err)
+	}
+	c.require(t, "starting", "started", "ended", "settled")
+}
+
+func TestRecordedGitThatTimesOutSettlesItsEntry(t *testing.T) {
+	fifo := fakeGit(t)
+	var c calls
+	done := runFake(context.Background(), RunOptions{Timeout: 500 * time.Millisecond, Recorder: &c})
+	readPID(t, fifo)
+	requireClass(t, awaitRun(t, done), RunTimeout)
+	c.require(t, "starting", "started", "ended", "settled")
+}
+
+func TestRecordedGitThatIsCancelledSettlesItsEntry(t *testing.T) {
+	fifo := fakeGit(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var c calls
+	done := runFake(ctx, RunOptions{Recorder: &c})
+	readPID(t, fifo)
+	cancel()
+	requireClass(t, awaitRun(t, done), RunCancelled)
+	c.require(t, "starting", "started", "ended", "settled")
+}
+
+func TestRecordedGitThatCannotStartEndsItsEntryWithoutAStart(t *testing.T) {
+	garbage := filepath.Join(t.TempDir(), "git")
+	if err := os.WriteFile(garbage, []byte{0, 1, 2}, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	useGit(t, garbage)
+	var c calls
+	_, err := Run(context.Background(), t.TempDir(), RunOptions{Recorder: &c}, "write-tree")
+	if start, ok := err.(*RunError); !ok || start.Class != RunStart {
+		t.Fatalf("err %v", err)
+	}
+	c.require(t, "starting", "ended")
+}
+
+func TestGitThatIsNeverStartedIsNotAnnounced(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	useGit(t, sh)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var c calls
+	if _, err := Run(ctx, t.TempDir(), RunOptions{Recorder: &c}, "add"); err == nil {
+		t.Fatal("a cancelled call ran")
+	}
+	c.require(t)
+}

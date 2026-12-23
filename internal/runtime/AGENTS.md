@@ -104,6 +104,9 @@ The root `AGENTS.md` still applies. This file adds rules for
   (default 30s; a timeout reports `cleanup_failed` / `remove_timeout`) and never
   changes run status. Isolated
   nodes get a synthetic, never-conflicting scheduling identity. Production
+  A manager that needs the node of its `Create` and `Integrate` calls also
+  implements `NodeWorkspaces` (ADR-0083); call those two through
+  `isolationPlan.managerFor`.
   `runtime` reaches Git only through `WorkspaceManager`; it must not import
   `internal/worktree`. The source guard (`captureSourceGuard` in preflight,
   `reportSourceChanges` in `finish`, both in `source_guard.go`) uses `gitstate` directly, is bounded,

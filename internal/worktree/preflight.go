@@ -13,6 +13,7 @@ import (
 
 	"agentplane/internal/canonpath"
 	"agentplane/internal/gitstate"
+	"agentplane/internal/proctree"
 )
 
 const (
@@ -28,6 +29,17 @@ const (
 type Source struct {
 	Root    string // canonical absolute path of the source worktree root
 	BaseSHA string // full commit id of HEAD at preflight time
+	// Recorder is told about the Git processes that change something for the
+	// unit this value is passed for (ADR-0083). The caller sets it per unit;
+	// Preflight leaves it nil, which records nothing. A Handle keeps the one of
+	// its Create for Snapshot and Remove.
+	Recorder proctree.Recorder
+}
+
+// mutating are the options of a Git command that changes something: every such
+// command is run with them, and only such a command, so that it is recorded.
+func (s Source) mutating() gitstate.RunOptions {
+	return gitstate.RunOptions{Timeout: mutateTimeout, Recorder: s.Recorder}
 }
 
 var gitVersionPattern = regexp.MustCompile(`git version (\d+)\.(\d+)`)
