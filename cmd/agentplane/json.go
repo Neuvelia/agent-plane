@@ -83,6 +83,7 @@ type cliDocument struct {
 	Prune         *cliPrune           `json:"prune,omitempty"`
 	Permissions   *permissions.Report `json:"permissions,omitempty"`
 	Truncated     bool                `json:"truncated,omitempty"`
+	ResumeCount   int                 `json:"resume_count,omitempty"`
 	Failure       *cliFailure         `json:"failure"`
 	Error         *cliError           `json:"error"`
 }
