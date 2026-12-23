@@ -180,7 +180,7 @@ func TestResumeRunDeadlineSumsSegments(t *testing.T) {
 	}
 }
 
-func TestClockMovingBackwardsNeverExtendsTheLimit(t *testing.T) {
+func TestSegmentEndingBeforeItStartedCountsAsZero(t *testing.T) {
 	l := newLog().wait(8*time.Second).add("a", "a1", events.NodeReady, events.NodeReadyPayload{}).resumed().wait(-time.Hour).add("b", "b1", events.NodeReady, events.NodeReadyPayload{})
 	if plan := mustBuild(t, l, goodFacts(), Selection{}); plan.Elapsed != 9*time.Second {
 		t.Fatalf("elapsed = %v", plan.Elapsed)

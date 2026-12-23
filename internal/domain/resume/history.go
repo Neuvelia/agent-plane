@@ -94,8 +94,10 @@ func (h *history) observe(e events.Event) error {
 	return node.observe(e)
 }
 
-// closeSegment adds the current process segment to elapsed. A clock that moved
-// backwards counts as no time, so it can never extend the run limit.
+// closeSegment adds the current process segment to elapsed. A segment that
+// ends before it started counts as zero, never as negative time. A clock that
+// steps back within a segment still makes the sum too small, so the run may then
+// get more than its limit: elapsed is a lower bound (F3.3 FR2).
 func (h *history) closeSegment() {
 	segment := max(h.segmentEnd.Sub(h.segmentStart), 0)
 	h.elapsed += min(segment, math.MaxInt64-h.elapsed)

@@ -52,7 +52,8 @@ type Decision struct {
 }
 
 // Build plans the resume of the run recorded in log, which must be the run's
-// complete event list as the store decoded it. It returns a *Refusal when a
+// complete event list as the store decoded it (see the package precondition). It
+// returns a *Refusal when a
 // precondition fails, a *SelectionError when a flag does not apply, and an
 // error wrapping ErrInconsistentLog when the log cannot be trusted. The
 // preconditions are checked in the order of F3.3 FR2, uncertain nodes last.

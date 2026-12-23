@@ -7,6 +7,15 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
+  - id: F3.3-Q9
+    feature: F3.3
+    text: "Before T4b: when the log of an interrupted run already holds a failed node, should resume only finish the run as failed, like a fail-fast live run? Today the planner requires --retry for uncertain nodes and then plans the remaining nodes (docs/features/F3.3-resume-recovery.md, question 9)."
+  - id: F3.3-Q10
+    feature: F3.3
+    text: "Before T4b: may --approve/--reject at resume decide a pending human node, or an uncertain one named in --retry, in advance? Today only a waiting node is accepted (docs/features/F3.3-resume-recovery.md, question 10)."
+  - id: F3.3-Q11
+    feature: F3.3
+    text: "Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11)."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -907,7 +916,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. Kryteria pozostają otwarte (T1, T4-T9)."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). Przed T4b otwarte pytania do właściciela F3.3-Q9 do Q11 oraz wymóg kompletnego logu: run z --resumable nie startuje node'a po błędzie zapisu zdarzeń (T1), a resume nie rusza, gdy pierwszy proces żyje (T4b, ADR-0083). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. Kryteria pozostają otwarte (T1, T4-T9)."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
