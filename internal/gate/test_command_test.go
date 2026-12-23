@@ -158,7 +158,9 @@ func TestTestCommandTimeoutAndStartFailureAreErrorsNotVerdicts(t *testing.T) {
 	}
 	gone := testCommandNode(t, "pass")
 	gone.Config["cwd"] = filepath.Join(gone.Config["cwd"].(string), "missing-dir")
-	if _, err = runTestCommand(t, Executor{}, gone, loopGate); err == nil || errors.As(err, &red) {
+	_, err = runTestCommand(t, Executor{}, gone, loopGate)
+	var notStarted interface{ CheckStartFailure() (missingCwd bool) }
+	if errors.As(err, &red) || !errors.As(err, &notStarted) || !notStarted.CheckStartFailure() {
 		t.Fatalf("a missing cwd is an operational error: %v", err)
 	}
 }
