@@ -53,7 +53,8 @@ wasted runs explainable.
 
 ## Amendment 2026-12-22 - clarifications from the baseline implementation
 
-Where the decisions were silent, the fail-closed answer was taken.
+Where the decisions were silent, the fail-closed answer was taken; item 6 follows what
+FR6 already accepted.
 
 1. **Input binding.** `test_command` requires `input`, and a loop requires a
    candidate binding (F1.4b, F1.6). A Gate with a baseline therefore binds `input`
@@ -84,8 +85,9 @@ Where the decisions were silent, the fail-closed answer was taken.
    worktree alike, as spec FR6 accepts and as the loop's own check already may. They
    are part of the state before attempt 1: that attempt's diff and Git evidence do not
    claim them. Under `isolation: worktree` the integrated unit is the whole
-   worktree, so files that Git does not ignore are delivered with the unit; ignored
-   files are not.
+   worktree, so files that Git does not ignore are delivered with the unit; files
+   that are ignored at integration time, after any `.gitignore` edit by the producer,
+   are not.
 7. **Golden patch.** Until decision 4 is implemented, `golden_patch` is refused by
    validation with `E_BASELINE_GOLDEN_UNSUPPORTED`. It is never ignored.
 
