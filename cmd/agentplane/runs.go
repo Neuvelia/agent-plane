@@ -38,7 +38,7 @@ func runsCommand(sub string, args []string, stdout, stderr io.Writer) int {
 			return writeJSON(stdout, stderr, cliDocument{Command: name, Status: "ok", Diagnostics: nonNilDiagnostics(nil), Runs: &runs}, exitOK)
 		}
 		for _, r := range runs {
-			if _, err := fmt.Fprintf(stdout, "%s  %s  %-11s %s  %d events%s\n", r.RunID, r.StartedAt.Format("2006-01-02T15:04:05Z"), r.Status, r.GraphID, r.EventCount, sourceSuffix(r)); err != nil {
+			if _, err := fmt.Fprintf(stdout, "%s  %s  %-11s %s  %d events%s%s\n", r.RunID, r.StartedAt.Format("2006-01-02T15:04:05Z"), r.Status, r.GraphID, r.EventCount, sourceSuffix(r), resumeSuffix(r.ResumeCount)); err != nil {
 				return presentationError(err, stderr)
 			}
 		}
@@ -51,7 +51,7 @@ func runsCommand(sub string, args []string, stdout, stderr io.Writer) int {
 	if *jsonMode {
 		evs := record.Events
 		artifacts := listArtifacts(runStore, runID, evs)
-		return writeJSON(stdout, stderr, cliDocument{Command: name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Artifacts: &artifacts, Truncated: record.Summary.Truncated}, exitOK)
+		return writeJSON(stdout, stderr, cliDocument{Command: name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Artifacts: &artifacts, Truncated: record.Summary.Truncated, ResumeCount: record.Summary.ResumeCount}, exitOK)
 	}
 	renderer := newEventRenderer(stdout, stderr, false)
 	for _, event := range record.Events {
@@ -59,7 +59,7 @@ func runsCommand(sub string, args []string, stdout, stderr io.Writer) int {
 			return presentationError(err, stderr)
 		}
 	}
-	if err := renderArtifacts(stdout, listArtifacts(runStore, runID, record.Events)); err != nil {
+	if err := renderShowFooter(stdout, record.Summary.ResumeCount, listArtifacts(runStore, runID, record.Events)); err != nil {
 		return presentationError(err, stderr)
 	}
 	if record.Summary.Truncated {
@@ -86,4 +86,24 @@ func sourceSuffix(r store.Summary) string {
 		return "  " + r.RepoBranch
 	}
 	return ""
+}
+
+// resumeSuffix renders how often a stored run was resumed; it is empty for a
+// run that never was, so its line reads as before.
+func resumeSuffix(count int) string {
+	if count == 0 {
+		return ""
+	}
+	return fmt.Sprintf("  resumed %dx", count)
+}
+
+// renderShowFooter prints what "runs show" adds after the events: the resume
+// count, when the run has one, and the artifacts.
+func renderShowFooter(w io.Writer, resumes int, artifacts []cliArtifact) error {
+	if resumes > 0 {
+		if _, err := fmt.Fprintf(w, "resume count: %d\n", resumes); err != nil {
+			return err
+		}
+	}
+	return renderArtifacts(w, artifacts)
 }
