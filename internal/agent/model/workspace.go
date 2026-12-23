@@ -31,15 +31,38 @@ func openWorkspace(dir string, allowed []string) (workspace, error) {
 	}
 	w := workspace{root: root, allowed: map[string]bool{}}
 	for i, path := range allowed {
-		if err := checkAllowedPath(path); err != nil {
+		if err := w.checkEntry(path); err != nil {
 			return workspace{}, fmt.Errorf("allowed_paths[%d]: %w", i, err)
-		}
-		if w.isDirectory(path) {
-			return workspace{}, fmt.Errorf("allowed_paths[%d]: names a directory, not a file", i)
 		}
 		w.allowed[path] = true
 	}
 	return w, nil
+}
+
+// checkEntry accepts one authored path that names a file, existing or not.
+func (w workspace) checkEntry(path string) error {
+	if err := checkAllowedPath(path); err != nil {
+		return err
+	}
+	if w.isDirectory(path) {
+		return errors.New("names a directory, not a file")
+	}
+	return nil
+}
+
+// read returns the state of one file under the path and link rules of Apply,
+// with its content bounded as readBounded bounds it. A reason says why the path
+// may not be used; a file that does not exist is not an error.
+func (w workspace) read(path string) (fileState, string, error) {
+	info, reason, err := w.locate(path)
+	if err != nil || reason != "" || info == nil {
+		return fileState{}, reason, err
+	}
+	data, err := readBounded(w.abs(path))
+	if err != nil {
+		return fileState{}, "", fmt.Errorf("read %q: %w", path, err)
+	}
+	return fileState{exists: true, data: data, mode: info.Mode().Perm()}, "", nil
 }
 
 func (w workspace) abs(path string) string {
