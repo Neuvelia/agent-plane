@@ -250,8 +250,9 @@ A run's durable state is exactly its append-only event log
 - `<run>/processes.jsonl` is the owned-process record (ADR-0083): which processes of
   the run may still be alive if the runner dies. It is never run state, is not
   exported, and is removed at the end of a run that left nothing behind. Every stored
-  run of `run` and `serve` writes it for Shell nodes, agent CLIs and command Gates
-  (not on Windows, and not yet for the Git helpers of worktree isolation).
+  run of `run` and `serve` writes it for Shell nodes, agent CLIs, command Gates and
+  the Git commands of worktree isolation that change something (not on Windows; not
+  for read-only Git or the Git commands of `--record-diffs`).
   `runs orphans`, `runs show` and a start-up line of `serve` report what a record
   says about the machine; they signal nothing and change no file. The one
   exception is the explicit `runs orphans RUN_ID --terminate`: under the run lock
