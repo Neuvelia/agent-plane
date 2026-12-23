@@ -495,7 +495,7 @@ features:
     decisions: ["ADR-0016"]
     divergences: []
     tasks: []
-    note: "Windows (#324, D3 = A): obserwujące wywołania Git dostają -c core.longpaths=true, więc nieśledzone pliki za MAX_PATH nie omijają już bramki; nazwa przepisywana przez Win32 (kropka lub spacja na końcu, nazwa urządzenia, dwukropek, backslash) albo niepoprawna jako Unicode, także nazwa folderu (nazwy czytane z systemu plików, bo Git nic w takim folderze nie listuje), to błąd inspekcji, nie wynik „w zakresie”. Na Git 2.51.2.windows.1 ścieżka względna 4021 znaków jest widziana, 4272 i 5025 są pomijane bez błędu. Testy: internal/gate/changed_files_test.go::TestChangedFilesScopeRedForOverlongPathOutOfScope, internal/gitstate/longpath_test.go, internal/gitstate/winnames_windows_test.go, internal/gate/changed_files_windows_test.go (tylko Windows)."
+    note: "Windows (#324, D3 = A): gitstate.Run przekazuje -c core.longpaths=true w każdym wywołaniu Git, więc nieśledzone pliki za MAX_PATH nie omijają już bramki; nazwa przepisywana przez Win32 (kropka lub spacja na końcu, nazwa urządzenia, dwukropek, backslash) albo niepoprawna jako Unicode, także nazwa folderu (nazwy czytane z systemu plików, bo Git nic w takim folderze nie listuje), to błąd inspekcji, nie wynik „w zakresie”. Na Git 2.51.2.windows.1 ścieżka względna 4021 znaków jest widziana, 4272 i 5025 są pomijane bez błędu. Testy: internal/gate/changed_files_test.go::TestChangedFilesScopeRedForOverlongPathOutOfScope, internal/gitstate/longpath_test.go, internal/gitstate/winnames_windows_test.go, internal/gate/changed_files_windows_test.go (tylko Windows)."
   - id: F2.1
     name: "Graph Canvas"
     kind: roadmap

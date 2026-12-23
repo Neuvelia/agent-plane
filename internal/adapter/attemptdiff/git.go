@@ -26,7 +26,7 @@ func (r *Recorder) run(ctx context.Context, root string, limit int, args ...stri
 	if !allowed(args) {
 		return nil, fail(events.DiffGitFailed, "git subcommand is not allowed", nil)
 	}
-	res, err := r.runner(ctx, root, gitstate.RunOptions{Timeout: gitTimeout, StdoutLimit: limit}, append(gitstate.ObservationArgs(), args...)...)
+	res, err := r.runner(ctx, root, gitstate.RunOptions{Timeout: gitTimeout, StdoutLimit: limit}, args...)
 	if err != nil {
 		return nil, classifyGit(err)
 	}

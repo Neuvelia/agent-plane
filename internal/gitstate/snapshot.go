@@ -58,7 +58,7 @@ func fail(_ string, message string, cause error) error {
 }
 
 func git(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	result, err := Run(ctx, dir, RunOptions{}, append(ObservationArgs(), args...)...)
+	result, err := Run(ctx, dir, RunOptions{}, args...)
 	if err != nil {
 		var runErr *RunError
 		if errors.As(err, &runErr) && runErr.Class == RunOutputLimit {

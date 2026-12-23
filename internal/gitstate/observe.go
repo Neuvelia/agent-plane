@@ -11,17 +11,6 @@ import (
 	"unicode/utf8"
 )
 
-// ObservationArgs are the leading Git arguments for calls that observe a
-// workspace. Without core.longpaths Git for Windows leaves an untracked file
-// past MAX_PATH out of its listing and still exits 0, and Run discards the
-// warning. Nothing is written to any Git config; other systems get none.
-func ObservationArgs() []string {
-	if runtime.GOOS != windowsOS {
-		return nil
-	}
-	return []string{"-c", "core.longpaths=true"}
-}
-
 // rewrittenByWin32 reports a path component that a plain Win32 path may resolve
 // to something else than the file Git listed: a trailing dot or space is
 // dropped, a backslash is a separator, and a device name opens the device on
@@ -97,7 +86,14 @@ func (w nameWalk) checkEntry(ctx context.Context, dir string, entry fs.DirEntry)
 		return fail("git", rewrittenNameMessage, nil)
 	}
 	full := filepath.Join(dir, name)
-	if w.skip[full] || !isRealDir(full, entry.Type()) {
+	if w.skip[full] {
+		return nil
+	}
+	enter, err := isRealDir(full, entry.Type())
+	if err != nil {
+		return fail("git", "cannot inspect a workspace entry", err)
+	}
+	if !enter {
 		return nil
 	}
 	return w.check(ctx, full)
@@ -105,16 +101,24 @@ func (w nameWalk) checkEntry(ctx context.Context, dir string, entry fs.DirEntry)
 
 // isRealDir reports a folder that is not a link. Windows reports a junction as
 // irregular, as it does some placeholder folders; only the first has a target.
-func isRealDir(full string, mode fs.FileMode) bool {
+// An entry that is still there but cannot be told apart is an error, because it
+// may be a folder whose names would go unread.
+func isRealDir(full string, mode fs.FileMode) (bool, error) {
 	if mode&fs.ModeSymlink != 0 {
-		return false
+		return false, nil
 	}
 	if mode&fs.ModeIrregular == 0 {
-		return mode.IsDir()
+		return mode.IsDir(), nil
 	}
 	if _, err := os.Readlink(full); err == nil {
-		return false
+		return false, nil
 	}
 	info, err := os.Stat(full)
-	return err == nil && info.IsDir()
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return info.IsDir(), nil
 }

@@ -85,9 +85,8 @@ func TestOnlyAllowlistedGitSubcommands(t *testing.T) {
 	if len(got.Files) != 2 || len(rr.seen) == 0 {
 		t.Fatalf("files=%v seen=%v", paths(got), rr.seen)
 	}
-	prefix := strings.Join(gitstate.ObservationArgs(), " ")
 	for _, call := range rr.seen {
-		sub := strings.Fields(strings.TrimPrefix(call, prefix))[0]
+		sub := strings.Fields(call)[0]
 		if sub != "ls-files" && sub != "cat-file" && sub != "rev-parse" {
 			t.Errorf("forbidden git call %q", call)
 		}

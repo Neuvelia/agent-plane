@@ -22,8 +22,8 @@ never changes an execution outcome.
 
 - Start Git only through `gitstate.Run`, only for `ls-files`, `cat-file blob <id>`
   and (via `gitstate`) `rev-parse`. Never `diff`, `status`, `add`, `stash` or
-  anything that writes; `Recorder.run` refuses other subcommands. It prefixes
-  `gitstate.ObservationArgs()` after that check (Windows long paths). Never include
+  anything that writes; `Recorder.run` refuses other subcommands.
+  `gitstate.Run` itself handles Windows long paths. Never include
   Git stderr, absolute paths or repository text in an error.
 - Never write into the repository or `.git`. Before-content that Git cannot
   return (dirty, eol/filter divergence, untracked) goes to scratch; `Close`

@@ -79,24 +79,45 @@ func CountWorkingTree(ctx context.Context, workspace string) (WorkingTreeCount, 
 	if err := rejectFilterDrivers(ctx, root); err != nil {
 		return WorkingTreeCount{}, err
 	}
-	if err := checkCountNames(ctx, root); err != nil {
-		return WorkingTreeCount{}, err
-	}
-	out, err := countRun(ctx, root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty")
+	out, err := observeStatus(ctx, root)
 	if err != nil {
 		return WorkingTreeCount{}, err
 	}
 	return parseStatus(out), nil
 }
 
+// observeStatus returns the status listing to count. On Windows it also checks
+// the names in the tree, using the ignored folders of the same listing. If the
+// longer listing with ignored entries fails (it may exceed the output bound),
+// the plain one is counted and the check enters every folder.
+func observeStatus(ctx context.Context, root string) ([]byte, error) {
+	if runtime.GOOS != windowsOS {
+		return countStatus(ctx, root)
+	}
+	out, err := countStatus(ctx, root, listIgnored)
+	if err != nil {
+		out, err = countStatus(ctx, root)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return out, checkCountNames(ctx, root, ignoredFolders(root, out))
+}
+
+// listIgnored adds ignored entries to a status listing. It leaves out a folder
+// that merely holds ignored files only: Git may have missed a file there.
+const listIgnored = "--ignored=matching"
+
+func countStatus(ctx context.Context, root string, extra ...string) ([]byte, error) {
+	args := []string{"status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty"}
+	return countRun(ctx, root, append(args, extra...)...)
+}
+
 // checkCountNames makes the count unknown, never too low, when the tree holds a
 // name Git cannot observe (see CheckNames), under the same bound as one Git
-// call. It does not enter wholly ignored folders: nothing in them is counted.
-func checkCountNames(ctx context.Context, root string) error {
-	if runtime.GOOS != windowsOS {
-		return nil
-	}
-	walk := nameWalk{skip: ignoredFolders(ctx, root)}
+// call. It does not enter the ignored folders: nothing in them is counted.
+func checkCountNames(ctx context.Context, root string, ignored map[string]bool) error {
+	walk := nameWalk{skip: ignored}
 	ctx, cancel := context.WithTimeout(ctx, countTimeout)
 	defer cancel()
 	err := walk.check(ctx, root)
@@ -109,17 +130,11 @@ func checkCountNames(ctx context.Context, root string) error {
 	return &CountError{Reason: CountFailed, cause: err}
 }
 
-// ignoredFolders returns the full paths of the folders an ignore rule matches.
-// --ignored=matching leaves out a folder that merely holds ignored files only:
-// Git may have missed a file there. Without a listing nothing is skipped, which
-// costs time and never accuracy.
-func ignoredFolders(ctx context.Context, root string) map[string]bool {
-	out, err := countRun(ctx, root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=dirty")
-	if err != nil {
-		return nil
-	}
+// ignoredFolders returns the full paths of the ignored folders in a status
+// listing made with listIgnored; any other listing has none.
+func ignoredFolders(root string, status []byte) map[string]bool {
 	folders := map[string]bool{}
-	for _, entry := range strings.Split(string(out), "\x00") {
+	for _, entry := range strings.Split(string(status), "\x00") {
 		path, ignored := strings.CutPrefix(entry, countIgnored+" ")
 		if folder, isFolder := strings.CutSuffix(path, "/"); ignored && isFolder {
 			folders[filepath.Join(root, filepath.FromSlash(folder))] = true
@@ -161,7 +176,7 @@ func rejectFilterDrivers(ctx context.Context, root string) error {
 }
 
 func countRun(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	result, err := Run(ctx, dir, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, append(ObservationArgs(), args...)...)
+	result, err := Run(ctx, dir, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, args...)
 	if err == nil {
 		return result.Stdout, nil
 	}
