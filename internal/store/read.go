@@ -28,13 +28,21 @@ func (s Store) Read(runID string) (Record, error) {
 		return Record{}, err
 	}
 	defer files.log.Close()
-	rec := Record{Graph: files.graph, Summary: Summary{RunID: runID, Status: StatusInterrupted}}
-	finished, err := scanLog(&rec, files.log, files.live)
+	return files.record(runID)
+}
+
+func (r runFiles) record(runID string) (Record, error) {
+	rec := Record{Graph: r.graph, Summary: Summary{RunID: runID, Status: StatusInterrupted}}
+	log, live, err := r.snapshotLog()
+	if err != nil {
+		return Record{}, err
+	}
+	finished, err := scanLog(&rec, log, live)
 	if err != nil {
 		return Record{}, err
 	}
 	if len(rec.Events) == 0 {
-		if files.live {
+		if live {
 			return Record{}, ErrRunStarting
 		}
 		// Nothing readable was ever recorded: not a run that can be shown.
@@ -42,7 +50,7 @@ func (s Store) Read(runID string) (Record, error) {
 	}
 	rec.Summary.EventCount = len(rec.Events)
 	if !finished {
-		if files.live {
+		if live {
 			rec.Summary.Status = StatusRunning
 		} else {
 			rec.Summary.InterruptedAtSequence = rec.Summary.LastSequence
@@ -54,15 +62,27 @@ func (s Store) Read(runID string) (Record, error) {
 // runFiles is what Read needs from a run directory: the graph snapshot, the
 // open log, and whether a live writer still holds the run lock.
 type runFiles struct {
+	dir   string
 	graph []byte
-	log   *os.File
+	log   readableFile
 	live  bool
 }
 
+// readableFile has no Read on purpose: the log is read only through readableLog.
+type readableFile interface {
+	io.ReaderAt
+	io.Closer
+	Stat() (os.FileInfo, error)
+}
+
+// snapshotAttempts bounds how often a read starts again because a whole resume
+// came and went meanwhile.
+const snapshotAttempts = 3
+
 // openRunFiles opens both files, then probes the lock, then lets the caller
 // read: a run that is visible has its lock held by the writer, and the writer
-// releases it only after its final sync, so "not held" guarantees the log read
-// afterwards is complete.
+// releases it only after its final sync, so "not held" means that this writer's
+// log is complete. Another one may still reopen the run, see snapshotLog.
 func openRunFiles(dir string) (runFiles, error) {
 	graph, graphErr := os.ReadFile(filepath.Join(dir, graphFile))
 	var f *os.File
@@ -70,8 +90,8 @@ func openRunFiles(dir string) (runFiles, error) {
 	if graphErr == nil {
 		f, logErr = os.Open(filepath.Join(dir, eventsFile))
 	}
-	live, err := runLockHeld(filepath.Join(dir, lockFile))
-	if err != nil && !errors.Is(err, ErrLockUnsupported) {
+	live, err := runIsLive(dir)
+	if err != nil {
 		return runFiles{}, closeAfter(f, err)
 	}
 	switch {
@@ -83,7 +103,44 @@ func openRunFiles(dir string) (runFiles, error) {
 	case logErr != nil:
 		return runFiles{}, fmt.Errorf("read event log: %w", logErr)
 	}
-	return runFiles{graph: graph, log: f, live: live}, nil
+	return runFiles{dir: dir, graph: graph, log: f, live: live}, nil
+}
+
+// snapshotLog fixes what Read reads of the log and reports whether the run is
+// live. A run that was not live may have been reopened since, so the lock is
+// probed again after the size is taken, and a log that a finished resume changed
+// meanwhile is taken anew: neither may be reported as interrupted.
+func (r runFiles) snapshotLog() (log io.Reader, live bool, err error) {
+	size, err := r.logSize()
+	for attempt := 1; err == nil; attempt++ {
+		if log, err = readableLog(r.log, size); err != nil || r.live {
+			return log, r.live, err
+		}
+		if live, err = runIsLive(r.dir); err != nil || live {
+			return log, live, err
+		}
+		before := size
+		if size, err = r.logSize(); err == nil && (size == before || attempt == snapshotAttempts) {
+			return log, false, nil
+		}
+	}
+	return nil, false, err
+}
+
+func (r runFiles) logSize() (int64, error) {
+	info, err := r.log.Stat()
+	if err != nil {
+		return 0, fmt.Errorf("stat event log: %w", err)
+	}
+	return info.Size(), nil
+}
+
+func runIsLive(dir string) (bool, error) {
+	live, err := runLockHeld(filepath.Join(dir, lockFile))
+	if errors.Is(err, ErrLockUnsupported) {
+		return false, nil
+	}
+	return live, err
 }
 
 // scanLog appends every event of the log to rec and reports whether a
