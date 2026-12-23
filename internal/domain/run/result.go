@@ -132,6 +132,10 @@ type RetainedWorkspace struct {
 	NodeID string
 	Path   string
 	Reason string
+	// CleanupAdvice says why the worktree was not removed and how to do it by
+	// hand. It is set only when deleting by force could destroy other files: a
+	// mount was found or could not be ruled out, or the root was replaced.
+	CleanupAdvice string
 }
 
 // PreflightError reports definition or graph-input diagnostics before any

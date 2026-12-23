@@ -60,9 +60,10 @@ type cliIsolatedUnit struct {
 }
 
 type cliRetained struct {
-	NodeID string `json:"node_id"`
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
+	NodeID        string `json:"node_id"`
+	Path          string `json:"path"`
+	Reason        string `json:"reason"`
+	CleanupAdvice string `json:"cleanup_advice,omitempty"`
 }
 
 type cliDocument struct {
@@ -152,7 +153,7 @@ func isolationForJSON(iso *run.IsolationResult) *cliIsolation {
 		out.Units = append(out.Units, cliIsolatedUnit{NodeID: u.NodeID, Ref: u.Ref, Commit: u.Commit, Integrated: u.Integrated})
 	}
 	for _, r := range iso.Retained {
-		out.Retained = append(out.Retained, cliRetained{NodeID: r.NodeID, Path: r.Path, Reason: r.Reason})
+		out.Retained = append(out.Retained, cliRetained{NodeID: r.NodeID, Path: r.Path, Reason: r.Reason, CleanupAdvice: r.CleanupAdvice})
 	}
 	return out
 }
