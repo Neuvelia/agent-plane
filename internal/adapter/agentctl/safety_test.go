@@ -3,6 +3,7 @@ package agentctl
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -25,14 +26,29 @@ func TestScannerRefusesWhereShellsReadTheQuotesOtherwise(t *testing.T) {
 		`printf '%s|' $'\' '{{ x }}'`: untracked,
 		`echo $'\'' {{ x }}`:          untracked,
 		`echo $'a\\' {{ x }}`:         unquoted,
-		// # after (( )) starts a comment
-		"(( 1 ))#it's\necho '{{ x }}'":      untracked,
-		"(( 1 ))#it's\necho {{ x }}":        unquoted,
-		"((true)#'\n)\necho '{{ x }}'":      untracked,
-		"(( 1 #'\n))\necho '{{ x }}'":       untracked,
-		"(( 1 #'\n))\necho {{ x }}":         untracked,
-		`(( (1) > 0 )) && echo {{ x }}`:     unquoted,
-		`(( ((1)) > 0 )) && echo "{{ x }}"`: doubleQuoted,
+		// in a [[ =~ ]] or an extended glob # is literal where a comment could start
+		"if [[ $l =~ ^(#|$) ]]; then exit 0; fi; m='\nv: {{ x }}\n'": untracked,
+		"[[ $l =~ (^|#) ]]; m='\n{{ x }}'":                           untracked,
+		"[[ $l =~ a|# ]]; m='\n{{ x }}'":                             untracked,
+		"[[ $l =~ (a)#$ ]]; m='\n{{ x }}'":                           untracked,
+		"[[ $l =~ ( #|a) ]]; m='\n{{ x }}'":                          untracked,
+		"[[ $l =~ =( #|a) ]]; m='\n{{ x }}'":                         untracked,
+		"[[ $l == @(a|#|b) ]]; m='\n{{ x }}'":                        untracked,
+		"[[ $l == @(a #|b) ]]; m='\n{{ x }}'":                        untracked,
+		"[[ $l == +(a)#* ]]; m='\n{{ x }}'":                          untracked,
+		"[[ $l =~ (a) ]] # it's\necho {{ x }}":                       unquoted,
+		"[[ $l =~ (a|b)c# ]]; echo {{ x }}":                          unquoted,
+		"(true) # it's\necho {{ x }}":                                unquoted,
+		// so a real comment there is not told apart, and is refused too
+		"(( 1 ))#it's\necho '{{ x }}'":              untracked,
+		"(( 1 ))#it's\necho {{ x }}":                untracked,
+		"(( 1 )) #it's\necho {{ x }}":               unquoted,
+		"(\n  # a comment\n  true\n)\necho {{ x }}": untracked,
+		"((true)#'\n)\necho '{{ x }}'":              untracked,
+		"(( 1 #'\n))\necho '{{ x }}'":               untracked,
+		"(( 1 #'\n))\necho {{ x }}":                 untracked,
+		`(( (1) > 0 )) && echo {{ x }}`:             unquoted,
+		`(( ((1)) > 0 )) && echo "{{ x }}"`:         doubleQuoted,
 	}
 	for script, want := range cases {
 		found := scanPlaceholders(script)
@@ -48,7 +64,7 @@ func TestReportDoesNotPromiseThatAValueCannotBeExecuted(t *testing.T) {
 	for _, w := range report.Warnings {
 		if strings.Contains(w.Message, "evaluates its argument again") {
 			again = append(again, w.Location)
-			for _, construct := range []string{"eval", "sh -c", "-eq", "(( ))", "array subscript"} {
+			for _, construct := range []string{"eval", "trap", "sh -c", "-eq", "(( ))", "array subscript"} {
 				if !strings.Contains(w.Message, construct) {
 					t.Errorf("the warning does not name %s: %q", construct, w.Message)
 				}
@@ -65,10 +81,45 @@ func TestReportDoesNotPromiseThatAValueCannotBeExecuted(t *testing.T) {
 	}
 }
 
+// warningsWith returns the locations of the warnings whose message holds text.
+func warningsWith(report Report, text string) []string {
+	var locations []string
+	for _, w := range report.Warnings {
+		if strings.Contains(w.Message, text) {
+			locations = append(locations, w.Location)
+		}
+	}
+	return locations
+}
+
+func TestReportSaysAnUnquotedValueIsNowOneWord(t *testing.T) {
+	_, report := Import(source("  a: {type: shell, run: \"for f in {{ inputs.k }}; do echo $f; done\"}\n  b: {type: shell, run: \"echo \\\"{{ inputs.k }}\\\"\"}\n  c: {type: shell, run: x}\n"))
+	for _, lost := range []string{"split", "file name", "brace", "pattern", "regular expression", "empty value"} {
+		if got := warningsWith(report, lost); !slices.Equal(got, []string{"a.run"}) {
+			t.Errorf("warnings naming %q at %q, want one for a.run", lost, got)
+		}
+	}
+}
+
+func TestReportSaysStdoutKeepsItsTrailingNewline(t *testing.T) {
+	_, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, run: x}\n  c: {type: shell, depends_on: [a, b], run: \"[ -d {{ nodes.a.output.stdout }} ] && echo \\\"{{ nodes.a.output.stdout }} {{ nodes.b.output.stdout }}\\\"\"}\n  d: {type: shell, run: \"echo {{ inputs.k }}\"}\n"))
+	for _, of := range []string{"stdout of a ", "stdout of b "} {
+		if got := warningsWith(report, of+"keeps its trailing newline"); !slices.Equal(got, []string{"c.run"}) {
+			t.Errorf("%q: warnings at %q, want one for c.run", of, got)
+		}
+	}
+	if got := warningsWith(report, "trailing newline"); len(got) != 2 {
+		t.Errorf("trailing newline warnings at %q", got)
+	}
+}
+
 func TestReportNamesEveryDecisionWithoutAPlaceholder(t *testing.T) {
-	_, report := Import(source("  a: {type: shell, run: \"  x\"}\n  b: {type: shell, run: x, depends_on: [a]}\n  c: {type: shell, run: \"echo {{ nodes.a.output.stdout }}\"}\n"))
+	_, report := Import(source("  a: {type: shell, run: \"  x\"}\n  b: {type: shell, run: x, depends_on: [a], timeout_s: 30, cwd: " + strconv.Quote(t.TempDir()) + ", network: true}\n  c: {type: shell, run: \"echo {{ nodes.a.output.stdout }}\"}\n"))
 	for _, want := range []Translation{
 		{Location: "a.run", Source: "leading blank space", Target: "removed"},
+		{Location: "b.timeout_s", Source: "timeout_s: 30", Target: "timeout_seconds 30"},
+		{Location: "b.cwd", Source: "cwd", Target: "config.cwd, the same path"},
+		{Location: "b.network", Source: "network: true", Target: "nothing: the graph does not restrict the network"},
 		{Location: "b.depends_on", Source: "depends_on a", Target: "edge a.outputs.exit_code to input after_a"},
 	} {
 		if !slices.Contains(report.Translations, want) {

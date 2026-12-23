@@ -129,10 +129,17 @@ func renderImport(definition *graph.Definition, report *agentctl.Report) ([]byte
 		if d.Severity == graph.SeverityError {
 			return nil, fmt.Errorf("importer defect: the graph is invalid: %s: %s", d.Code, d.Message)
 		}
-		report.Warnings = append(report.Warnings, agentctl.Warning{Code: d.Code, Location: d.Location.Path, Message: d.Message})
+		report.Warnings = append(report.Warnings, agentctl.Warning{
+			Code: d.Code, Location: d.Location.Path, Message: d.Message, Expected: expectedWarning(d, parsed),
+		})
 	}
 	report.Sort()
 	return data, nil
+}
+
+func expectedWarning(d graph.Diagnostic, definition *graph.Definition) bool {
+	edge := d.Location.EdgeIndex
+	return d.Code == "W_EDGE_INPUT_UNUSED" && edge != nil && agentctl.IsOrderingInput(definition.Edges[*edge])
 }
 
 func sameScripts(built, parsed *graph.Definition) bool {
@@ -201,7 +208,11 @@ func importText(report agentctl.Report, code int, allowWeaker bool) string {
 		if where != "" {
 			where += ": "
 		}
-		fmt.Fprintf(&b, "warning: %s%s\n", where, w.Message)
+		label := "warning"
+		if w.Expected {
+			label = "warning (expected)"
+		}
+		fmt.Fprintf(&b, "%s: %s%s\n", label, where, w.Message)
 	}
 	for _, u := range report.Unsupported {
 		fmt.Fprintf(&b, "unsupported: %s: %s", u.Location, u.Reason)

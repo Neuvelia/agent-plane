@@ -87,6 +87,26 @@ func TestImportedCorpusValidatesAndWarningsMatchTheReport(t *testing.T) {
 	}
 }
 
+// The unused after_X input is the price of an ordering-only dependency
+// (ADR-0069, decision 3), so the report tells it from an unforeseen warning.
+func TestImportMarksTheUnusedOrderingInputAsExpected(t *testing.T) {
+	source := importFixture(t, "ordering only")
+	code, report, _ := importJSONRun(t, source)
+	var expected []string
+	for _, w := range report.Warnings {
+		if w.Expected {
+			expected = append(expected, w.Code)
+		}
+	}
+	if code != exitOK || !slices.Equal(expected, []string{"W_EDGE_INPUT_UNUSED"}) {
+		t.Fatalf("code %d, expected warnings %q in %#v", code, expected, report.Warnings)
+	}
+	_, _, text := cli(t, "graph", "import", "--from", "agentctl-v1", source)
+	if !strings.Contains(text, "warning (expected): W_EDGE_INPUT_UNUSED") || !strings.Contains(text, "warning: a shell node") {
+		t.Fatalf("text report %q", text)
+	}
+}
+
 func TestImportMapsNodeConfiguration(t *testing.T) {
 	cwd := t.TempDir()
 	source := importSource(t, strings.ReplaceAll(importCorpus["strict, timeout, cwd and network true"], "@CWD@", strconv.Quote(cwd)))

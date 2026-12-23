@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"agentplane/internal/domain/graph"
 )
 
 // Translation is one decision the importer took: what the source says and what
@@ -15,10 +17,18 @@ type Translation struct {
 }
 
 // Warning does not block an import. Code is set for graph validator warnings.
+// Expected marks one that the mapping itself causes (ADR-0069, decision 3).
 type Warning struct {
 	Code     string `json:"code,omitempty"`
 	Location string `json:"location,omitempty"`
 	Message  string `json:"message"`
+	Expected bool   `json:"expected,omitempty"`
+}
+
+// IsOrderingInput reports whether an edge ends at the input that only orders
+// two nodes. No script reads it, so the validator warns that it is unused.
+func IsOrderingInput(edge graph.EdgeDefinition) bool {
+	return strings.Contains(string(edge.To), ".inputs."+orderingPrefix)
 }
 
 // Unsupported is a construct the importer refuses, with the feature that would

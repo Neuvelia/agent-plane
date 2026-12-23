@@ -245,6 +245,7 @@ func readTimeout(n *sourceNode, value *yaml.Node, report *Report) {
 		return
 	}
 	n.timeout = &seconds
+	report.translate(n.at("timeout_s"), "timeout_s: "+strconv.Itoa(seconds), "timeout_seconds "+strconv.Itoa(seconds))
 }
 
 // readCwd accepts what the Shell node treats as absolute on this host.
@@ -257,6 +258,7 @@ func readCwd(n *sourceNode, value *yaml.Node, report *Report) {
 		report.refuse(n.at("cwd"), "a relative cwd needs --workdir", nextSlice)
 	default:
 		n.cwd = cwd
+		report.translate(n.at("cwd"), "cwd", "config.cwd, the same path")
 	}
 }
 
@@ -268,7 +270,9 @@ func readNetwork(n *sourceNode, value *yaml.Node, report *Report) {
 	}
 	if !network {
 		report.weaken(n.at("network"), "network: false")
+		return
 	}
+	report.translate(n.at("network"), "network: true", "nothing: the graph does not restrict the network")
 }
 
 func readWorkdir(n *sourceNode, value *yaml.Node, report *Report) {

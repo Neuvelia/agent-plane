@@ -308,10 +308,11 @@ func (s *scanner) closeParen() {
 	}
 }
 
-// hash starts a comment. Inside (( )) bash and sh disagree on whether it does.
+// hash starts a comment. A # inside parentheses, or right after one or a |, may
+// be literal instead: in a [[ =~ ]] expression, an extended glob or (( )).
 func (s *scanner) hash() {
-	if slices.Contains(s.stack, frameArith) {
-		s.lost = "text after a # inside (( ))"
+	if len(s.stack) > 0 || s.prev != 0 && strings.IndexByte("(|)", s.prev) >= 0 {
+		s.lost = "text after a # inside or right after parentheses or a |"
 	}
 	s.push(frameComment, 1)
 }

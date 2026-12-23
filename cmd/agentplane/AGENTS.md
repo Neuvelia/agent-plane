@@ -133,9 +133,9 @@ needs a feature spec and, where required by root policy, an ADR.
 - Routing, errors, JSON shape, redaction and typed inputs: `cli_test.go`,
   `inputs_test.go`, `integration_test.go`.
 - Shared diagnostics and API parity: `validation_test.go`,
+  `parity_corpus_test.go`.
 - `graph import` report streams, exit codes and determinism: `graphimport_test.go`;
   running imported graphs: `graphimport_run_test.go`.
-  `parity_corpus_test.go`.
 - Watch ordering, progress omission, broken pipes and cancellation:
   `output_test.go`, `progress_test.go`, `integration_test.go`.
 - Store opt-in, replay, secrets and failure precedence: `store_test.go`.

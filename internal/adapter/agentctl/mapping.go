@@ -24,8 +24,7 @@ var (
 )
 
 const (
-	emptyEnvironment = "a shell node starts with an empty environment; a script that needs PATH, HOME or another variable must add it to env_allowlist"
-	evaluatedAgain   = "a command that evaluates its argument again (eval, sh -c, ssh, let, (( )), [[ x -eq y ]], an array subscript) can still execute the value; review this script"
+	orderingPrefix = "after_"
 	// The report names at most maxCycles cycles with maxCycleIDs ids each.
 	maxCycles, maxCycleIDs = 20, 10
 )
@@ -168,6 +167,7 @@ func (b *builder) rewrite(w *nodeWiring) string {
 		replacement := "${" + variable + "}"
 		if p.quoting == unquoted {
 			replacement = `"` + replacement + `"`
+			b.report.warn(w.source.at("run"), oneWord)
 		}
 		out.WriteString(script[copied:p.start])
 		out.WriteString(replacement)
@@ -226,6 +226,7 @@ func (b *builder) useStdout(w *nodeWiring, name string) string {
 		w.uses[name] = true
 		b.connect(w, edgeSpec{from: name, output: "stdout", input: port, valueType: graph.ValueTypeString})
 		w.inputEnv[port] = variable
+		b.report.warn(w.source.at("run"), trailingNewline(id))
 		if !slices.Contains(w.source.dependsOn, name) {
 			b.report.warn(w.source.at("run"), "the script reads "+id+" without depends_on; the edge adds the dependency")
 		}
@@ -286,8 +287,8 @@ func (b *builder) order(w *nodeWiring, name string) {
 		b.report.translate(w.source.at("depends_on"), "depends_on "+id, "the stdout edge from "+id)
 		return
 	}
-	b.connect(w, edgeSpec{from: name, output: "exit_code", input: "after_" + id, valueType: graph.ValueTypeNumber})
-	b.report.translate(w.source.at("depends_on"), "depends_on "+id, "edge "+id+".outputs.exit_code to input after_"+id)
+	b.connect(w, edgeSpec{from: name, output: "exit_code", input: orderingPrefix + id, valueType: graph.ValueTypeNumber})
+	b.report.translate(w.source.at("depends_on"), "depends_on "+id, "edge "+id+".outputs.exit_code to input "+orderingPrefix+id)
 }
 
 type edgeSpec struct {
