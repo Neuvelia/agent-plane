@@ -138,6 +138,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	pruned := make(chan error, 1)
 	go func() {
 		err := pruneOnServeStart(serveCtx, runStore, stderr)
+		reportOrphansOnServeStart(serveCtx, newProcessReporter(runStore), stderr)
 		if onRetentionApplied != nil {
 			onRetentionApplied()
 		}
@@ -321,7 +322,8 @@ func serveCapabilityDetector(bins adapterBins, table adapterTable, maxConcurrenc
 // polling HTTP; it is nil in production.
 var onServe func(*api.Server)
 
-// onRetentionApplied lets tests wait for the start-up retention pass, which runs
+// onRetentionApplied lets tests wait for the start-up background step (retention,
+// then the process record check), which runs
 // in the background and is cancelled by a shutdown, without sleeping.
 var onRetentionApplied func()
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,7 +13,7 @@ import (
 const defaultStoreDir = ".agentplane/runs"
 
 // runsCommand reads the local run store (ADR-0019). It never executes a graph.
-func runsCommand(sub string, args []string, stdout, stderr io.Writer) int {
+func runsCommand(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	name := "runs " + sub
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -28,39 +29,69 @@ func runsCommand(sub string, args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError(name, err, *jsonMode || wantsJSON(args), stdout, stderr)
 	}
-	runStore := store.Store{Dir: *dir}
+	request := runsRequest{name: name, store: store.Store{Dir: *dir}, jsonMode: *jsonMode}
 	if sub == "list" {
-		runs, err := runStore.List()
-		if err != nil {
-			return commandError(name, "error", "internal", err, nil, *jsonMode, stdout, stderr, exitInternal)
-		}
-		if *jsonMode {
-			return writeJSON(stdout, stderr, cliDocument{Command: name, Status: "ok", Diagnostics: nonNilDiagnostics(nil), Runs: &runs}, exitOK)
-		}
-		for _, r := range runs {
-			if _, err := fmt.Fprintf(stdout, "%s  %s  %-11s %s  %d events%s%s\n", r.RunID, r.StartedAt.Format("2006-01-02T15:04:05Z"), r.Status, r.GraphID, r.EventCount, sourceSuffix(r), resumeSuffix(r.ResumeCount)); err != nil {
-				return presentationError(err, stderr)
-			}
-		}
-		return exitOK
+		return listRuns(request, stdout, stderr)
 	}
-	record, err := runStore.Read(runID)
+	return showRun(ctx, request, runID, stdout, stderr)
+}
+
+// runsRequest is the parsed command line of `runs list` or `runs show`.
+type runsRequest struct {
+	name     string
+	store    store.Store
+	jsonMode bool
+}
+
+func listRuns(request runsRequest, stdout, stderr io.Writer) int {
+	runs, err := request.store.List()
 	if err != nil {
-		return commandError(name, "error", "input", err, nil, *jsonMode, stdout, stderr, exitRun)
+		return commandError(request.name, "error", "internal", err, nil, request.jsonMode, stdout, stderr, exitInternal)
 	}
-	if *jsonMode {
-		evs := record.Events
-		artifacts := listArtifacts(runStore, runID, evs)
-		return writeJSON(stdout, stderr, cliDocument{Command: name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Artifacts: &artifacts, Truncated: record.Summary.Truncated, ResumeCount: record.Summary.ResumeCount}, exitOK)
+	if request.jsonMode {
+		return writeJSON(stdout, stderr, cliDocument{Command: request.name, Status: "ok", Diagnostics: nonNilDiagnostics(nil), Runs: &runs}, exitOK)
 	}
+	for _, r := range runs {
+		if _, err := fmt.Fprintf(stdout, "%s  %s  %-11s %s  %d events%s%s\n", r.RunID, r.StartedAt.Format("2006-01-02T15:04:05Z"), r.Status, r.GraphID, r.EventCount, sourceSuffix(r), resumeSuffix(r.ResumeCount)); err != nil {
+			return presentationError(err, stderr)
+		}
+	}
+	return exitOK
+}
+
+func showRun(ctx context.Context, request runsRequest, runID string, stdout, stderr io.Writer) int {
+	record, err := request.store.Read(runID)
+	if err != nil {
+		return commandError(request.name, "error", "input", err, nil, request.jsonMode, stdout, stderr, exitRun)
+	}
+	processes := showProcessReport(ctx, request.store, record.Summary)
+	if err := ctx.Err(); err != nil {
+		return interruptedCommand(request.name, err, request.jsonMode, stdout, stderr)
+	}
+	if !request.jsonMode {
+		return renderStoredRun(request.store, record, processes, stdout, stderr)
+	}
+	evs := record.Events
+	artifacts := listArtifacts(request.store, runID, evs)
+	return writeJSON(stdout, stderr, cliDocument{Command: request.name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Artifacts: &artifacts, Processes: processes, Truncated: record.Summary.Truncated, ResumeCount: record.Summary.ResumeCount}, exitOK)
+}
+
+// renderStoredRun replays a stored run for a person; the process report and the
+// truncation warning go to stderr.
+func renderStoredRun(runStore store.Store, record store.Record, processes *cliProcessReport, stdout, stderr io.Writer) int {
 	renderer := newEventRenderer(stdout, stderr, false)
 	for _, event := range record.Events {
 		if err := renderer.Event(event); err != nil {
 			return presentationError(err, stderr)
 		}
 	}
-	if err := renderShowFooter(stdout, record.Summary.ResumeCount, listArtifacts(runStore, runID, record.Events)); err != nil {
+	if err := renderShowFooter(stdout, record.Summary.ResumeCount, listArtifacts(runStore, record.Summary.RunID, record.Events)); err != nil {
 		return presentationError(err, stderr)
+	}
+	if processes != nil {
+		if err := renderProcessReport(stderr, *processes); err != nil {
+			return presentationError(err, stderr)
+		}
 	}
 	if record.Summary.Truncated {
 		if _, err := fmt.Fprintln(stderr, "warning: event log ends with an incomplete line"); err != nil {

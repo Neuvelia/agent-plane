@@ -251,6 +251,8 @@ A run's durable state is exactly its append-only event log
   the run may still be alive if the runner dies. It is never run state, is not
   exported, and is removed at the end of a run that left nothing behind. The store
   can write and read it; no run creates one until F3.4 task O3 wires the executors.
+  `runs orphans`, `runs show` and a start-up line of `serve` report what a record
+  says about the machine; they signal nothing and change no file.
 - Retention is explicit: `agentplane runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
