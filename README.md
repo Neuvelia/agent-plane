@@ -124,6 +124,7 @@ agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
 agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
+agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
 agentplane version
 ```
@@ -132,11 +133,19 @@ agentplane version
 API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
 
 `runs orphans` reports the processes a stored run may have left behind after its runner died
-(ADR-0083). It only reports: it signals nothing and changes no file. Every stored run (`run
+(ADR-0083). Without `--terminate` it only reports: it signals nothing and changes no file. Every stored run (`run
 --store-dir` and `serve`) records the processes of its Shell nodes, agent CLIs and command Gates.
 The record does not hold the Git helpers of worktree isolation (F3.4 task O7) or a descendant that
 left its process group, and there is none without a store or on Windows, so an empty report does not
 prove that nothing of a run is still running. A run stored by an earlier version reads "no process record".
+
+`runs orphans RUN_ID --terminate` stops the `confirmed` process groups of one run whose runner is gone: SIGTERM,
+`--cancel-grace` (default 5s), SIGKILL (Linux and macOS). It refuses with `run_locked` while the run is in use and with
+`runner_alive` while a runner of it exists. Before every signal it proves the group again; without proof it sends
+nothing more and reports `leader_gone`. A group whose leader is already gone is only reported. It appends what it did to
+`processes.jsonl`; the event log is not changed and the run stays `interrupted`. Exit codes: 0 when every confirmed
+group is empty (also with nothing to do), 1 when one is not or the command refuses, 2 usage, 4 unknown run, 130
+interrupted. On Windows there is nothing to terminate: the Job Object ends the children with the runner.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory

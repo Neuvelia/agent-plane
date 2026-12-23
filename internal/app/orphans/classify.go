@@ -80,8 +80,9 @@ type EntryReport struct {
 	Kind   Kind
 	NodeID string
 	State  EntryState
-	// PID is 0 for an entry without an identity.
-	PID int
+	// PID and Start are 0 for an entry without an identity.
+	PID   int
+	Start uint64
 }
 
 // host is one reading of the current host.
@@ -204,7 +205,7 @@ func (c Classifier) list(ctx context.Context, pgids []int) map[int]Group {
 func (c Classifier) entry(ctx context.Context, here reading, s Segment, e Entry, groups map[int]Group) EntryReport {
 	report := EntryReport{Number: e.Number, Kind: e.Kind, NodeID: e.NodeID}
 	if e.Identity != nil {
-		report.PID = e.Identity.PID
+		report.PID, report.Start = e.Identity.PID, e.Identity.Start
 	}
 	state, ok := c.recorded(here, s, e)
 	if !ok {

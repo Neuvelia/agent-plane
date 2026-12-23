@@ -20,14 +20,17 @@ it and reaches Git only through `gitstate.Run`.
 | Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `procfs_linux.go` (mounts, last process id), `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
 | `ListGroups`: `GroupMembers` for many groups from one reading of the process table (ADR-0083 reports) | `groups.go`, `readGroups` in `identity_linux.go`, `identity_darwin.go` |
 | `Recorder`, `RecordEntry`, `Tracker` and `Tree.Settle`: what an owned-process record is told | `recorder.go`, `proctree.go` |
+| `TerminateRecorded`: stop a group a runner recorded, with proof before every signal (ADR-0083 decision 5) | `recorded_unix.go`, `recorded.go` (`ErrProofLost`), `recorded_other.go` |
+| Refusal of a shifted time namespace by `ReadHost` | `timens_linux.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `terminate_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `proctree_windows_test.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `terminate_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `recorded_test.go` (fake kernel), `recorded_unix_test.go`, `timens_linux_test.go`, `proctree_windows_test.go` |
 
 ## Preserve these contracts
 
 - Only a tree this package created is signalled: the group id of the leader it
-  started. Never look a process up by PID or name. Once the group is known to be
+  started. Never look a process up by PID or name. The one exception is
+  `TerminateRecorded`: a recorded group proven by ADR-0083 decisions 3 and 5. Once the group is known to be
   empty it is never signalled again, which guards group-id reuse. After the leader is reaped, a live process
   with the leader's pid is a stranger and the group is treated as gone. `signal`
   repeats that check itself, after any listing; a microsecond window between it and
@@ -35,6 +38,17 @@ it and reaches Git only through `gitstate.Run`.
 - `Start` keeps a caller's `SysProcAttr` and merges `Setpgid`. A `Prepare` hook
   runs before proctree sets its fields, so the hook cannot overwrite them. A
   preset `Pgid` is rejected.
+- `TerminateRecorded` uses the sequence of `Terminate` through two hooks of
+  `owner` that are nil for a tree of our own. `permit` runs right before every
+  signal: the recorded leader (pid, start time, leads its group) or a witness
+  (pid, start time, still in the group) must match, else `ErrProofLost` and no
+  further signal. `watch` makes the members of a listing witnesses only when the
+  proof still holds after the listing. A group that survives is a `LeakError` only
+  while the proof holds. A failed signal ends the call. The group of the command
+  and of its parent are refused. When in doubt, do not signal.
+- Tests of `TerminateRecorded` that could signal a stranger under a broken guard
+  use the fake kernel; a real process in such a test is one the test started. Never
+  pass the test's own group to the real kernel.
 - A start failure is returned unchanged (`*exec.Error`) so callers keep their
   start classification.
 - `Terminate` is idempotent and safe on a nil `Tree`; its context only shortens
@@ -89,6 +103,8 @@ it and reaches Git only through `gitstate.Run`.
 - `ListGroups` must answer no more than `GroupMembers` would: its two scans and
   two readings of the last process id are shared by all asked groups, and a group
   they do not settle is asked again alone.
+- `ReadHost` fails in a time namespace with a boot time offset: `/proc` shows
+  every start time shifted there.
 - Reading an identity reports "cannot be read" as an error, never as a guess or
   as `ErrNoProcess`: that needs ESRCH from the kernel. Reading signals nothing
   and gives no right to signal.

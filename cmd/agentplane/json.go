@@ -86,10 +86,12 @@ type cliDocument struct {
 	// ProcessReports the answer of `runs orphans` (ADR-0083).
 	Processes      *cliProcessReport   `json:"processes,omitempty"`
 	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
-	Truncated      bool                `json:"truncated,omitempty"`
-	ResumeCount    int                 `json:"resume_count,omitempty"`
-	Failure        *cliFailure         `json:"failure"`
-	Error          *cliError           `json:"error"`
+	// Termination is the answer of `runs orphans --terminate`.
+	Termination *cliTermination `json:"termination,omitempty"`
+	Truncated   bool            `json:"truncated,omitempty"`
+	ResumeCount int             `json:"resume_count,omitempty"`
+	Failure     *cliFailure     `json:"failure"`
+	Error       *cliError       `json:"error"`
 }
 
 func nonNilDiagnostics(diagnostics []graph.Diagnostic) []graph.Diagnostic {

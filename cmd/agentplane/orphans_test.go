@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -20,7 +21,8 @@ import (
 )
 
 // scriptedProcesses is a machine on which the runner (pid 10) is gone and only
-// pid 200 is alive, leading its own group.
+// pids 200 and 201 are alive, each leading its own group. Pid 66 exists but
+// cannot be read.
 type scriptedProcesses struct{}
 
 func (scriptedProcesses) Host() (orphans.Host, error) {
@@ -28,8 +30,11 @@ func (scriptedProcesses) Host() (orphans.Host, error) {
 }
 
 func (scriptedProcesses) Process(pid int) (orphans.Process, error) {
-	if pid == 200 {
-		return orphans.Process{Identity: orphans.Identity{PID: 200, Start: 2}, Group: 200, Live: true}, nil
+	switch pid {
+	case 200, 201:
+		return orphans.Process{Identity: orphans.Identity{PID: pid, Start: 2}, Group: pid, Live: true}, nil
+	case 66:
+		return orphans.Process{}, errors.New("unreadable")
 	}
 	return orphans.Process{}, orphans.ErrNoProcess
 }
@@ -38,8 +43,8 @@ func (p scriptedProcesses) Groups(_ context.Context, pgids []int) (map[int]orpha
 	groups := map[int]orphans.Group{}
 	for _, pgid := range pgids {
 		groups[pgid] = orphans.Group{}
-		if pgid == 200 {
-			leader, err := p.Process(200)
+		if pgid == 200 || pgid == 201 {
+			leader, err := p.Process(pgid)
 			groups[pgid] = orphans.Group{Members: []orphans.Process{leader}, Err: err}
 		}
 	}
@@ -222,11 +227,15 @@ func TestRunsOrphansUsageAndUnknownRun(t *testing.T) {
 		code int
 		want string
 	}{
-		"unknown run":    {[]string{orphanRun, "--store-dir", dir}, exitRun, "no such run"},
-		"invalid run ID": {[]string{"nope", "--store-dir", dir}, exitRun, "invalid run ID"},
-		"terminate":      {[]string{orphanRun, "--terminate", "--store-dir", dir}, exitUsage, "terminate"},
-		"two run IDs":    {[]string{orphanRun, cleanRun}, exitUsage, "positional"},
-		"empty store":    {[]string{"--store-dir", filepath.Join(dir, "none")}, exitOK, onThisPlatform("Nothing to report", jobObjectText)},
+		"unknown run":             {[]string{orphanRun, "--store-dir", dir}, exitRun, "no such run"},
+		"invalid run ID":          {[]string{"nope", "--store-dir", dir}, exitRun, "invalid run ID"},
+		"terminate without a run": {[]string{"--terminate", "--store-dir", dir}, exitUsage, "requires a run ID"},
+		"grace without terminate": {[]string{orphanRun, "--cancel-grace", "1s"}, exitUsage, "needs --terminate"},
+		"zero grace":              {[]string{orphanRun, "--terminate", "--cancel-grace", "0s"}, exitUsage, "--cancel-grace"},
+		"terminate unknown run":   {[]string{orphanRun, "--terminate", "--store-dir", dir}, exitRun, "no such run"},
+		"terminate invalid ID":    {[]string{"nope", "--terminate", "--store-dir", dir}, exitRun, "invalid run ID"},
+		"two run IDs":             {[]string{orphanRun, cleanRun}, exitUsage, "positional"},
+		"empty store":             {[]string{"--store-dir", filepath.Join(dir, "none")}, exitOK, onThisPlatform("Nothing to report", jobObjectText)},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

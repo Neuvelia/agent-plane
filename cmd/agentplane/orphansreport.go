@@ -118,13 +118,17 @@ func recordedProcesses(report cliProcessReport, segments []orphans.SegmentReport
 		out := cliProcessSegment{Runner: segment.Runner, RunnerPID: segment.RunnerPID, Complete: segment.Complete, Entries: []cliProcessEntry{}}
 		for _, e := range segment.Entries {
 			if e.State != orphans.Gone {
-				out.Entries = append(out.Entries, cliProcessEntry(e))
+				out.Entries = append(out.Entries, processEntry(e))
 			}
 		}
 		report.Segments = append(report.Segments, out)
 	}
 	report.Complete = &complete
 	return report
+}
+
+func processEntry(e orphans.EntryReport) cliProcessEntry {
+	return cliProcessEntry{Number: e.Number, Kind: e.Kind, NodeID: e.NodeID, State: e.State, PID: e.PID}
 }
 
 // recordSegments maps the stored form to what is classified (R5).
@@ -138,7 +142,9 @@ func recordSegments(stored []store.ProcessSegment) []orphans.Segment {
 		for _, e := range s.Entries {
 			segment.Entries = append(segment.Entries, orphans.Entry{
 				Number: e.Number, Kind: orphans.Kind(e.Kind), NodeID: e.NodeID, Identity: (*orphans.Identity)(e.Identity),
-				Settled: e.Ended || e.Resolved != "",
+				// A leaked group was not stopped: it stays classified, so that
+				// reports name it and it can be terminated again.
+				Settled: e.Ended || (e.Resolved != "" && e.Resolved != store.ProcessLeaked),
 			})
 		}
 		segments = append(segments, segment)

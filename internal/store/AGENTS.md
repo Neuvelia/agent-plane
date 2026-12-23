@@ -17,6 +17,7 @@ it does not execute graphs or define event payloads.
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
 | Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `Writer.RecordProcesses`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
 | Read-only run IDs, lock probe and status for the process reports (ADR-0083) | `process_scan.go` |
+| The record held under the run lock for `runs orphans --terminate`: `LockProcessRecord`, `Segments`, `Resolve` (ADR-0083 decision 5) | `process_resolve.go` |
 | Resumable runs (F3.3 T1, ADR-0070): value files `values/<sha256>.json`, launch manifest `resume.json`, their readers | `value_file.go`: `KeepValue`, `ReadValue`; `manifest.go`: `NewResumableWriter`, `ReadManifest` |
 | Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
 | Served-run persistence and client-visible failure handling | `cmd/agentplane/serve.go`, `internal/api/server.go` |
@@ -138,6 +139,10 @@ it does not execute graphs or define event payloads.
   - The reader treats the file as hostile: no symlink or FIFO, at most 4 MiB, a
     started pid from 2 and a runner pid from 1, both at most 32 bits. A line it
     cannot use makes the segment incomplete and is never an error.
+  - A later command writes only `resolved` lines, through `LockedRecord`: under
+    the run lock (never `Reopen`, which refuses finished runs), only to the file it
+    read, on a line of its own, within 4 MiB. `leaked` does not settle an entry,
+    and the last `resolved` line of an entry wins.
   - Windows writes no file; `Processes` is nil there, and nil is valid.
 
 The active contract is `docs/features/F2.9-run-store.md` and
@@ -167,7 +172,8 @@ the root policy.
   `process_close_test.go` (run lock, removal, `closed`, prune), `process_read_test.go`
   (untrusted input), `process_windows_test.go`; every write of the fixture in
   `process_fixture_test.go` fails the test if the run lock is free. Export:
-  `cmd/agentplane/export_process_record_test.go`.
+  `cmd/agentplane/export_process_record_test.go`. Locked record and `resolved`
+  lines: `process_resolve_test.go`.
 - Value files (types, corruption, links, modes) and manifest (round trip, refusals,
   creation order, prune): `value_file_test.go`, `manifest_test.go`.
 - Artifact listing states and lookup by id: `artifact_list_test.go`.
