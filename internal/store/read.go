@@ -28,17 +28,21 @@ func (s Store) Read(runID string) (Record, error) {
 		return Record{}, err
 	}
 	defer files.log.Close()
-	rec := Record{Graph: files.graph, Summary: Summary{RunID: runID, Status: StatusInterrupted}}
-	log, err := files.snapshotLog()
+	return files.record(runID)
+}
+
+func (r runFiles) record(runID string) (Record, error) {
+	rec := Record{Graph: r.graph, Summary: Summary{RunID: runID, Status: StatusInterrupted}}
+	log, live, err := r.snapshotLog()
 	if err != nil {
 		return Record{}, err
 	}
-	finished, err := scanLog(&rec, log, files.live)
+	finished, err := scanLog(&rec, log, live)
 	if err != nil {
 		return Record{}, err
 	}
 	if len(rec.Events) == 0 {
-		if files.live {
+		if live {
 			return Record{}, ErrRunStarting
 		}
 		// Nothing readable was ever recorded: not a run that can be shown.
@@ -46,7 +50,7 @@ func (s Store) Read(runID string) (Record, error) {
 	}
 	rec.Summary.EventCount = len(rec.Events)
 	if !finished {
-		if files.live {
+		if live {
 			rec.Summary.Status = StatusRunning
 		} else {
 			rec.Summary.InterruptedAtSequence = rec.Summary.LastSequence
@@ -60,9 +64,20 @@ func (s Store) Read(runID string) (Record, error) {
 type runFiles struct {
 	dir   string
 	graph []byte
-	log   *os.File
+	log   readableFile
 	live  bool
 }
+
+// readableFile has no Read on purpose: the log is read only through readableLog.
+type readableFile interface {
+	io.ReaderAt
+	io.Closer
+	Stat() (os.FileInfo, error)
+}
+
+// snapshotAttempts bounds how often a read starts again because a whole resume
+// came and went meanwhile.
+const snapshotAttempts = 3
 
 // openRunFiles opens both files, then probes the lock, then lets the caller
 // read: a run that is visible has its lock held by the writer, and the writer
@@ -91,20 +106,33 @@ func openRunFiles(dir string) (runFiles, error) {
 	return runFiles{dir: dir, graph: graph, log: f, live: live}, nil
 }
 
-// snapshotLog fixes what Read reads of the log. A run that was not live may have
-// been reopened before that, so the lock is probed once more: a log that already
-// holds events of a running resume is not reported as interrupted.
-func (r *runFiles) snapshotLog() (io.Reader, error) {
+// snapshotLog fixes what Read reads of the log and reports whether the run is
+// live. A run that was not live may have been reopened since, so the lock is
+// probed again after the size is taken, and a log that a finished resume changed
+// meanwhile is taken anew: neither may be reported as interrupted.
+func (r runFiles) snapshotLog() (log io.Reader, live bool, err error) {
+	size, err := r.logSize()
+	for attempt := 1; err == nil; attempt++ {
+		if log, err = readableLog(r.log, size); err != nil || r.live {
+			return log, r.live, err
+		}
+		if live, err = runIsLive(r.dir); err != nil || live {
+			return log, live, err
+		}
+		before := size
+		if size, err = r.logSize(); err == nil && (size == before || attempt == snapshotAttempts) {
+			return log, false, nil
+		}
+	}
+	return nil, false, err
+}
+
+func (r runFiles) logSize() (int64, error) {
 	info, err := r.log.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("stat event log: %w", err)
+		return 0, fmt.Errorf("stat event log: %w", err)
 	}
-	log, err := readableLog(r.log, info.Size())
-	if err != nil || r.live {
-		return log, err
-	}
-	r.live, err = runIsLive(r.dir)
-	return log, err
+	return info.Size(), nil
 }
 
 func runIsLive(dir string) (bool, error) {

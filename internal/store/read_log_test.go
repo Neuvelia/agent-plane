@@ -3,104 +3,130 @@ package store
 import (
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"agentplane/internal/domain/events"
 )
 
 const tornLine = `{"event_schema_version":22,"type":"node_rea`
 
-// interleavedLog runs change right before its read number at.
+// interleavedLog runs each change right before the access with its number.
 type interleavedLog struct {
 	*os.File
-	reads, at int
-	change    func()
+	accesses int
+	changes  map[int]func()
+}
+
+func (l *interleavedLog) step() {
+	l.accesses++
+	if change := l.changes[l.accesses]; change != nil {
+		change()
+	}
 }
 
 func (l *interleavedLog) ReadAt(p []byte, off int64) (int, error) {
-	l.reads++
-	if l.reads == l.at {
-		l.change()
-	}
+	l.step()
 	return l.File.ReadAt(p, off)
 }
 
-// resumeRun removes the torn line and appends run_resumed in its place.
-func resumeRun(t *testing.T, s Store) {
+func (l *interleavedLog) Stat() (os.FileInfo, error) {
+	l.step()
+	return l.File.Stat()
+}
+
+// resumeRun removes the torn line and finishes the run. The new lines reach
+// past the torn one, so a reader that kept its place would land inside them.
+func resumeRun(t *testing.T, s Store, torn int) {
 	t.Helper()
-	r, err := s.Reopen(runA)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w, err := r.Proceed()
-	if err != nil {
-		t.Fatal(err)
-	}
-	appendAll(t, w, resumed(runA, 3))
+	w := proceed(t, s)
+	first := resumed(runA, 3)
+	payload := first.Payload.(events.RunResumedPayload)
+	payload.Kept = []string{strings.Repeat("k", torn+logChunk)}
+	first.Payload = payload
+	appendAll(t, w, first, finished(runA, 4, "succeeded", reopenAt))
 	closeWriter(t, w)
 }
 
-// scanDuringResume reads the log of an interrupted run with a torn line while a
-// resume happens before read number at. done is false when there was no such read.
-func scanDuringResume(t *testing.T, torn string, at int) (rec Record, done bool) {
+// readDuringResume reads an interrupted run with a torn line while it is resumed
+// and finished before access number at. done is false when there was no such access.
+func readDuringResume(t *testing.T, torn string, at int) (rec Record, done bool) {
 	t.Helper()
 	s, path := interrupted(t)
 	appendBytes(t, path, torn)
-	f, err := os.Open(path)
+	files, err := openRunFiles(filepath.Dir(path))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		t.Fatal(err)
+	defer files.log.Close()
+	log := &interleavedLog{File: files.log.(*os.File), changes: map[int]func(){at: func() { resumeRun(t, s, len(torn)) }}}
+	files.log = log
+	if rec, err = files.record(runA); err != nil {
+		t.Fatalf("resume before access %d: %v", at, err)
 	}
-	log := &interleavedLog{File: f, at: at, change: func() { resumeRun(t, s) }}
-	reader, err := readableLog(log, info.Size())
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec.Summary.RunID = runA
-	if _, err := scanLog(&rec, reader, false); err != nil {
-		t.Fatalf("resume before read %d: %v", at, err)
-	}
-	return rec, log.reads >= at
+	return rec, log.accesses >= at
 }
 
-func TestAResumeDuringAReadIsNotCorruption(t *testing.T) {
+// A read sees the run either before the resume or after its end.
+func TestAResumeDuringAReadIsSeenWholeOrNotAtAll(t *testing.T) {
 	for name, torn := range map[string]string{
 		"short": tornLine,
 		// longer than a chunk, so the end is found in several reads
 		"long": tornLine + strings.Repeat("x", 3*logChunk),
 	} {
 		t.Run(name, func(t *testing.T) {
-			at := 1
-			for ; ; at++ {
-				rec, done := scanDuringResume(t, torn, at)
+			seen := map[string]int{}
+			for at := 1; ; at++ {
+				rec, done := readDuringResume(t, torn, at)
 				if !done {
 					break
 				}
-				if got := len(rec.Events); got != 2 && (got != 3 || rec.Summary.ResumeCount != 1) {
-					t.Errorf("resume before read %d: %d events, %d resumes", at, got, rec.Summary.ResumeCount)
+				got := rec.Summary
+				seen[got.Status]++
+				before := got.Status == StatusInterrupted && got.EventCount == 2 && got.InterruptedAtSequence == 2 && got.Truncated
+				after := got.Status == "succeeded" && got.EventCount == 4 && got.ResumeCount == 1 && !got.Truncated
+				if !before && !after {
+					t.Errorf("resume before access %d: %+v", at, got)
 				}
 			}
-			if at < 3 {
-				t.Fatalf("only %d reads were interleaved", at-1)
+			if seen[StatusInterrupted] == 0 || seen["succeeded"] == 0 {
+				t.Errorf("statuses seen: %v", seen)
 			}
 		})
+	}
+}
+
+// The resume appends before the size is taken and is over before the lock is
+// probed again, so neither probe sees it.
+func TestARunThatFinishesDuringAReadIsNotInterrupted(t *testing.T) {
+	s, path := interrupted(t)
+	files, err := openRunFiles(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer files.log.Close()
+	var w *Writer
+	files.log = &interleavedLog{File: files.log.(*os.File), changes: map[int]func(){
+		1: func() { w = proceed(t, s); appendAll(t, w, resumed(runA, 3)) },
+		2: func() { appendAll(t, w, finished(runA, 4, "succeeded", reopenAt)); closeWriter(t, w) },
+	}}
+	if rec, err := files.record(runA); err != nil || rec.Summary.Status != "succeeded" || rec.Summary.EventCount != 4 {
+		t.Fatalf("%+v: %v", rec.Summary, err)
 	}
 }
 
 func TestARunReopenedAfterTheFirstProbeIsRunning(t *testing.T) {
 	s, path := interrupted(t)
 	appendBytes(t, path, tornLine)
-	files, err := openRunFiles(strings.TrimSuffix(path, eventsFile))
+	files, err := openRunFiles(filepath.Dir(path))
 	if err != nil || files.live {
 		t.Fatalf("live %v: %v", files.live, err)
 	}
 	defer files.log.Close()
 	appendAll(t, proceed(t, s), resumed(runA, 3))
-	if _, err := files.snapshotLog(); err != nil || !files.live {
-		t.Fatalf("live %v: %v", files.live, err)
+	if rec, err := files.record(runA); err != nil || rec.Summary.Status != StatusRunning || rec.Summary.EventCount != 3 {
+		t.Fatalf("%+v: %v", rec.Summary, err)
 	}
 }
 
