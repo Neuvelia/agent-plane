@@ -28,6 +28,14 @@ const (
 type Source struct {
 	Root    string // canonical absolute path of the source worktree root
 	BaseSHA string // full commit id of HEAD at preflight time
+	// LineEndings are the user's effective settings, read once so that source and
+	// worktrees see the same conversion. Empty except on Windows.
+	LineEndings gitstate.LineEndings
+}
+
+// context makes every Git call under ctx use the source's line endings.
+func (s Source) context(ctx context.Context) context.Context {
+	return gitstate.WithLineEndings(ctx, s.LineEndings)
 }
 
 var gitVersionPattern = regexp.MustCompile(`git version (\d+)\.(\d+)`)
@@ -68,6 +76,11 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	if err != nil {
 		return Source{}, err
 	}
+	lineEndings, err := gitstate.EffectiveLineEndings(ctx, root)
+	if err != nil {
+		return Source{}, fail(CodeWorkspace, "cannot read your Git line-ending settings; check core.autocrlf and core.eol with git config --show-origin", err)
+	}
+	ctx = gitstate.WithLineEndings(ctx, lineEndings)
 	if err := rejectSubmodules(ctx, root); err != nil {
 		return Source{}, err
 	}
@@ -88,7 +101,7 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
 		return Source{}, err
 	}
-	return Source{Root: root, BaseSHA: sha}, nil
+	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
 }
 
 // rejectLongPaths applies the path limit of the platform, if it has one.

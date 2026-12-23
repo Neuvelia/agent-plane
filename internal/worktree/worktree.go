@@ -96,6 +96,7 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := m.validateCreate(src, runID, nodeRunID); err != nil {
 		return nil, err
 	}
+	ctx = src.context(ctx)
 	path := filepath.Join(m.root, directoryName(runID, nodeRunID))
 	if redirected(m.root) {
 		return nil, fail(CodeReplaced, "the worktree root directory was replaced and now leads somewhere else", nil)
@@ -170,6 +171,7 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err := h.CheckDirectory("."); err != nil {
 		return SnapshotResult{}, err
 	}
+	ctx = h.src.context(ctx)
 	opts := gitstate.RunOptions{Timeout: mutateTimeout}
 	if _, err := gitstate.Run(ctx, h.path, opts, "add", "--all"); err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not stage the worktree contents", err)
@@ -276,7 +278,7 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if redirected(h.path) {
 		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
+	if _, err := gitstate.Run(h.src.context(ctx), h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
 		return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", err)
 	}
 	m.mu.Lock()

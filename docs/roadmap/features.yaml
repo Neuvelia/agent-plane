@@ -868,7 +868,7 @@ features:
         adr: ADR-0024
       - text: "Izolacja Shell tylko dla producentów z pętlą w `units` (F3.1c); samodzielne Shell, Gate i Human bez izolacji."
         adr: ADR-0041
-      - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (gotowe: W-T1 i W-T2a, czyli ścieżki kanoniczne oraz katalog główny z ACL i limitem ścieżek)."
+      - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (gotowe: W-T1 i W-T2, czyli ścieżki kanoniczne, katalog główny z ACL i limitem ścieżek oraz końce linii)."
         issue: 324
       - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i mount wewnątrz worktree."
         adr: ADR-0024

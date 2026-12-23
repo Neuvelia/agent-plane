@@ -52,8 +52,9 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		}
 		if state.takeBaseline(id, m.definition.Nodes[id].Loop) {
 			request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+			nodeCtx := m.gitContext(ctx, request)
 			go func() {
-				completed <- m.scanned(ctx, request, func() completedNode { return m.runBaseline(ctx, executor, request, resolved) })
+				completed <- m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) })
 			}()
 			started++
 			continue
@@ -82,13 +83,14 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			}
 		}
 		request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+		nodeCtx := m.gitContext(ctx, request)
 		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
 		if loop := m.definition.Nodes[id].Loop; loop != nil {
 			request.endsLoop = state.forecast(id, loop)
 		}
 		go func(id string) {
-			completed <- m.scanned(ctx, request, func() completedNode {
-				return m.cycle(ctx, executor, request, resolved, aid, number, feedback, baseline, carried)
+			completed <- m.scanned(nodeCtx, request, func() completedNode {
+				return m.cycle(nodeCtx, executor, request, resolved, aid, number, feedback, baseline, carried)
 			})
 		}(id)
 		started++
@@ -109,4 +111,13 @@ func (m *runMachine) workOf(id string, state *batchState, redactor *logRedactor)
 		node = isolated.placement.apply(node, path)
 	}
 	return nodeWork{id: id, node: node, redactor: redactor, isolated: isolated}
+}
+
+// gitContext gives the Git calls made for an isolated node the line endings of
+// its source (ADR-0082 section 1a); a node in the shared checkout gets none.
+func (m *runMachine) gitContext(ctx context.Context, request nodeWork) context.Context {
+	if request.isolated.root() == "" {
+		return ctx
+	}
+	return gitstate.WithLineEndings(ctx, m.isolation.source.LineEndings)
 }
