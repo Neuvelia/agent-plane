@@ -64,6 +64,9 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 	if options.MaxConcurrency < 0 {
 		return runPreparation{}, fmt.Errorf("max concurrency must not be negative: %d", options.MaxConcurrency)
 	}
+	if options.AcceptedValues != nil && options.Persist == nil {
+		return runPreparation{}, errors.New("runtime options: AcceptedValues requires Persist")
+	}
 	limit := effectiveConcurrency(options)
 	redactions := append([]string(nil), options.LogRedactions...)
 	redactionTemplate, err := preflightRedactions(executor, options, redactions)

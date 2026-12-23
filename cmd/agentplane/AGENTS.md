@@ -87,6 +87,10 @@ graph semantics, scheduler transitions or event schemas.
   `.agentplane/runs` by default. A CLI persistence failure still presents
   the run result but exits 1; a served-run storage failure cancels the run
   and stops forwarding events to clients.
+- `--resumable` (F3.3 T1, `resumable.go`) is composed here for `run` and `serve`:
+  the store writer with the launch manifest, and the runtime's `AcceptedValues`.
+  A new launch flag that changes how a run executes belongs in `launchSettings`,
+  or a resume would silently drop it.
 - Keep `serve` bound to loopback with the one-line JSON port/token handshake
   on stdout; do not log or put the token in a URL. The API package owns
   request authentication, route checks, replay and decisions. This package

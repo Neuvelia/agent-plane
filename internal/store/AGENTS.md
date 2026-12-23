@@ -16,6 +16,7 @@ it does not execute graphs or define event payloads.
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
 | Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `NewRecordingWriter`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
+| Resumable runs (F3.3 T1, ADR-0070): value files `values/<sha256>.json`, launch manifest `resume.json`, their readers | `value_file.go`: `KeepValue`, `ReadValue`; `manifest.go`: `NewResumableWriter`, `ReadManifest` |
 | Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
 | Served-run persistence and client-visible failure handling | `cmd/agentplane/serve.go`, `internal/api/server.go` |
 | Event schema, retention and sequence assignment | `internal/events/AGENTS.md`, `internal/events/emitter.go` |
@@ -94,6 +95,15 @@ it does not execute graphs or define event payloads.
   `*Artifacts` per run: its budget is per value. A stream is closed by `Finish`
   or `Abort`; `Abort` after `Finish` is a no-op; prune and `directoryBytes` already cover
   the subdirectory, so there is no second retention path.
+- Value files and the manifest exist only for a writer made by
+  `NewResumableWriter`. Graph inputs, then the manifest that names them, are
+  written with the run directory before the log, so a run without its manifest
+  never stores an event. Values are complete and **not redacted**: never list,
+  export, serve or log them. `KeepValue` returns only after sync and rename, so a
+  `value_ref` never names a file a crash can lose. `ReadValue` verifies the hash
+  and reports missing or corrupt; it never repairs. `ReadManifest` checks form,
+  version and run ID; the caller validates each setting like a flag. A new manifest
+  field needs a new `ManifestVersion`, because the reader refuses unknown fields.
 - The owned-process record (ADR-0083) is a crash aid, never run state: derive no
   status from it. Only `NewRecordingWriter` creates one, and no production code
   calls it before F3.4 task O3, because a record without entries says that the run
@@ -147,6 +157,8 @@ the root policy.
   (untrusted input), `process_windows_test.go`; every write of the fixture in
   `process_fixture_test.go` fails the test if the run lock is free. Export:
   `cmd/agentplane/export_process_record_test.go`.
+- Value files (types, corruption, links, modes) and manifest (round trip, refusals,
+  creation order, prune): `value_file_test.go`, `manifest_test.go`.
 - Artifact listing states and lookup by id: `artifact_list_test.go`.
 - Reopen, refusals, torn tail, reopened writer and resume count:
   `reopen_test.go`, `cmd/agentplane/runs_resume_count_test.go`.

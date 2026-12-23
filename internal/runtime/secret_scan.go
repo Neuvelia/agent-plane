@@ -228,14 +228,16 @@ func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {
 // scan_not_completed). A cancelled run records nothing, like the worker.
 func (m *runMachine) closeUnscannedWindows(ctx context.Context, results []completedNode, retry []string) {
 	for _, work := range results {
-		if slices.Contains(retry, work.id) {
-			continue
+		if !slices.Contains(retry, work.id) {
+			m.closeUnscannedWindow(ctx, work.id)
 		}
-		if _, open := m.scans.lookup(work.id); !open {
-			continue
-		}
-		if session := m.scans.take(work.id); ctx.Err() == nil && session.secrets {
-			m.emitSecretScan(work.id, unobservedCheck(scanObservation{}, "scan_not_completed"))
-		}
+	}
+}
+
+// closeUnscannedWindow does that for one node the coordinator has ended; it does
+// nothing without an open window.
+func (m *runMachine) closeUnscannedWindow(ctx context.Context, id string) {
+	if session := m.scans.take(id); ctx.Err() == nil && session.secrets {
+		m.emitSecretScan(id, unobservedCheck(scanObservation{}, "scan_not_completed"))
 	}
 }
