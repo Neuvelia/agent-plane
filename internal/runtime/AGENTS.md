@@ -11,7 +11,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Readiness, batch barriers, terminal states | `scheduler.go`, `state.go`, `result.go` |
 | Worker dispatch and ordered result acceptance | `batch.go`, `accept.go` |
 | Bounded attempts, Gate observations, accepted units | `loop.go`, `gate.go`, `unit.go` |
-| Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, residue check in a worktree; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
+| Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, codes for a check without one; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
 | Human approval and cancellation | `human.go` |
 | Workspace identity and changed-file baselines | `workspace.go`, `loop.go` |
 | Bounded progress, logs and redaction | `progress.go`, `log_redactor.go` |
@@ -48,8 +48,8 @@ The root `AGENTS.md` still applies. This file adds rules for
 - A loop with `baseline` runs its Gate once before attempt 1, without an attempt,
   a unit attempt or a tier. Only a red classification offers the node attempt 1. The
   coordinator emits `baseline_check` before the node's terminal event; an operational
-  error or cancellation has none. In an isolated node a red baseline that changed a
-  file Git does not ignore ends the node (`E_BASELINE_RESIDUE`).
+  error has none but a code on `node_finished` (`E_BASELINE_CHECK_*`), a cancellation
+  neither. Files the check leaves stay: they precede the snapshots of attempt 1.
 - For a valid enrolled attempt, preserve the relative order `gate_check` ->
   `return_envelope` -> `attempt_finished`. Operational errors must not invent
   an envelope. Lifecycle facts accompany state transitions; bounded worker

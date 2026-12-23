@@ -227,7 +227,10 @@ version-1 Check Result), both absent only when the check could not start, and
 `reason`, present exactly when the classification stops the node. `baseline_green`
 and `check_broken` are also failure kinds of that node and its run. A reader
 rejects the type below schema 23, an unknown classification and an exit code that
-contradicts it. The golden proof of ADR-0067 is not implemented and has no field.
+contradicts it. A baseline that gave no classification (check timeout, signal,
+unusable result) emits no `baseline_check`; the node fails as `executor` with
+`E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR` in
+`node_finished.diagnostic_codes`. The golden proof of ADR-0067 is not implemented and has no field.
 
 ## 4. Graph format (ADR-0033)
 

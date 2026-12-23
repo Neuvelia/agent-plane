@@ -24,6 +24,15 @@ const (
 	exitCommandNotFound = 127
 )
 
+// Diagnostic codes on node_finished of a node whose baseline gave no
+// classification, so no baseline_check exists: the check exceeded its own time
+// limit, was ended by a signal, or failed in another way.
+const (
+	CodeBaselineTimeout = "E_BASELINE_CHECK_TIMEOUT"
+	CodeBaselineSignal  = "E_BASELINE_CHECK_SIGNAL"
+	CodeBaselineError   = "E_BASELINE_CHECK_ERROR"
+)
+
 // BaselineClassification says what a baseline proved, from a closed set.
 type BaselineClassification string
 

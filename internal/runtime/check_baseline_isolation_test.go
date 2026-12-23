@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
@@ -39,35 +40,49 @@ func TestIsolatedBaselineRunsInTheFreshWorktree(t *testing.T) {
 	}
 }
 
-// The integrated unit is the whole worktree, so files a baseline leaves would
-// be delivered as the producer's change.
-func TestIsolatedBaselineResidueStopsTheNode(t *testing.T) {
-	for name, script := range map[string]string{
-		"new file":             "echo x >residue.txt; exit 1",
-		"changed tracked file": "echo x >>tracked.txt; exit 1",
-	} {
-		t.Run(name, func(t *testing.T) {
-			src := isoRepo(t)
-			isoWrite(t, src, "tracked.txt", "base\n")
-			isoGit(t, src, "add", ".")
-			isoGit(t, src, "commit", "-qm", "tracked")
-			result := runIsolatedBaseline(t, isolatedBaseline(src, script))
-			requireStopped(t, result, "a", run.FailureExecutor)
-			finished := result.Events[indexOfEvent(result, events.NodeFinished, "a")].Payload.(events.NodeFinishedPayload)
-			if err := result.Failure.Err.Error(); !slices.Contains(finished.DiagnosticCodes, "E_BASELINE_RESIDUE") || !strings.Contains(err, ".txt") {
-				t.Fatalf("codes %v, error %s", finished.DiagnosticCodes, err)
-			}
-			if p := onlyBaseline(t, result); p.Classification != events.BaselineRed {
-				t.Fatalf("classification = %s", p.Classification)
-			}
-			if len(result.Isolation.Units) != 0 || result.Isolation.IntegratedRef != "" {
-				t.Fatalf("a stopped unit was integrated: %+v", result.Isolation)
-			}
-		})
+// Files a red baseline leaves are the starting point of attempt 1 (spec FR6):
+// integration delivers the whole worktree, but the attempt's diff does not claim
+// them, because it is taken after the baseline.
+func TestIsolatedBaselineResidueIsIntegratedButNotAttributedToTheAttempt(t *testing.T) {
+	src := isoRepo(t)
+	before := sourceFingerprint(t, src)
+	a, _ := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, _ int) bool {
+		if isoRead(t, in.Workspace, "residue.txt") != "x\n" {
+			t.Error("attempt 1 does not see the file the baseline left")
+		}
+		isoWrite(t, in.Workspace, "made.txt", "made\n")
+		return true
+	})
+	d := unitGraph(src, []string{"a"}, "a")
+	node := baselined(d.Nodes["a"], src, "test -f made.txt || { echo x >residue.txt; echo changed >>a.txt; exit 1; }")
+	node.Loop.Gate.Config["side_effects"] = "workspace_writes"
+	delete(node.Config, "task")
+	d.Nodes["a"] = node
+	options := gitOptions(newGitWorkspaces(t), "")
+	options.AttemptDiffs = realDiffer{}
+	result := runBaselined(t, context.Background(), feedTask(d, "a"), compose(a), options)
+	iso := requireSucceeded(t, result)
+	if p := onlyBaseline(t, result); p.Classification != events.BaselineRed || !strings.Contains(p.Check.Reason, "workspace_writes") {
+		t.Fatalf("baseline = %+v", p)
+	}
+	if changed := isoGit(t, src, "diff", "--name-only", iso.BaseSHA, iso.IntegratedRef); changed != "a.txt\nmade.txt\nresidue.txt" {
+		t.Fatalf("integrated changes:\n%s", changed)
+	}
+	var claimed []string
+	for _, e := range eventsOf(result, events.AttemptDiff) {
+		if path := e.Payload.(events.AttemptDiffPayload).Path; path != "" {
+			claimed = append(claimed, path)
+		}
+	}
+	if !slices.Equal(claimed, []string{"made.txt"}) {
+		t.Fatalf("the attempt's diff claims %v, want only made.txt", claimed)
+	}
+	if after := sourceFingerprint(t, src); after != before {
+		t.Fatalf("the source checkout changed:\n%s\n---\n%s", before, after)
 	}
 }
 
-func TestIsolatedBaselineMayWriteIgnoredFiles(t *testing.T) {
+func TestIsolatedBaselineIgnoredFilesAreNotIntegrated(t *testing.T) {
 	src := isoRepo(t)
 	isoWrite(t, src, ".gitignore", "cache/\n")
 	isoGit(t, src, "add", ".")

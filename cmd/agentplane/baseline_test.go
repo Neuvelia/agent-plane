@@ -64,6 +64,7 @@ func TestCLIBaselineExitCodeAndRunsShow(t *testing.T) {
 	}{
 		{"green", "exit 0", "baseline_green", "", exitRun, []string{"fix baseline baseline_green (check already passes before any change)"}},
 		{"broken", "echo 'sh: t.sh: not found' >&2; exit 127", "check_broken", "", exitRun, []string{"fix baseline check_broken (check exited 127: sh: t.sh: not found; a check that runs a file the change adds must test for it first)", "exit=127"}},
+		{"signal", "kill -KILL $$", "executor", "", exitRun, []string{"E_BASELINE_CHECK_SIGNAL: the check before attempt 1 was ended by a signal"}},
 		{"red", "test -f done", "", "x\n", exitOK, []string{"fix baseline red\n", "exit=1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -93,7 +94,9 @@ func TestCLIBaselineExitCodeAndRunsShow(t *testing.T) {
 					t.Errorf("runs show lacks %q:\n%s", want, output)
 				}
 			}
-			requireStoredBaseline(t, store, doc.RunID)
+			if tc.kind != "executor" { // a signal gives no classification
+				requireStoredBaseline(t, store, doc.RunID)
+			}
 		})
 	}
 }
@@ -111,5 +114,17 @@ func requireStoredBaseline(t *testing.T, store, runID string) {
 	}
 	if n := bytes.Count(log, []byte(`"type":"`+string(events.BaselineCheck)+`"`)); n != 1 {
 		t.Fatalf("%d stored baseline_check events, want one", n)
+	}
+}
+
+func TestEveryBaselineErrorCodeIsExplained(t *testing.T) {
+	for _, code := range []string{events.CodeBaselineTimeout, events.CodeBaselineSignal, events.CodeBaselineError} {
+		var stdout, stderr bytes.Buffer
+		if err := newEventRenderer(&stdout, &stderr, false).nodeFinished("fix", events.NodeFinishedPayload{Status: "failed", FailureKind: "executor", DiagnosticCodes: []string{code}}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(stderr.String(), "  "+code+": the check before attempt 1 ") {
+			t.Errorf("%s is shown as %q", code, &stderr)
+		}
 	}
 }

@@ -5,15 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/gate"
+	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
+	"agentplane/internal/testenv"
 )
 
 // F1.4c, ADR-0067: the check baseline of a loop.
@@ -137,8 +143,8 @@ func TestBrokenBaselineStopsTheLoopWithAHint(t *testing.T) {
 	}{
 		{"exit 127", present, "/bin/sh", "echo first >&2; echo 'sh: x: not found' >&2; exit 127", "check exited 127: sh: x: not found; " + baselineHint, 127},
 		{"exit 126 without stderr", present, "/bin/sh", "exit 126", "check exited 126; " + baselineHint, 126},
-		{"missing executable", present, missing, "", "check could not start; " + baselineHint, -1},
-		{"missing cwd", missing, "/bin/sh", "exit 1", "check could not start; " + baselineHint, -1},
+		{"missing executable", present, missing, "", "check could not start: its command is missing or cannot be executed; " + baselineHint, -1},
+		{"missing cwd", missing, "/bin/sh", "exit 1", "check could not start: its working directory is missing or not a directory; " + baselineHint, -1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newLoopAdapter()
@@ -149,6 +155,9 @@ func TestBrokenBaselineStopsTheLoopWithAHint(t *testing.T) {
 			p := onlyBaseline(t, result)
 			if len(a.calls) != 0 || p.Classification != events.BaselineCheckBroken || p.Reason != tc.reason {
 				t.Fatalf("producer starts %d, payload %+v", len(a.calls), p)
+			}
+			if shown := result.Failure.Err.Error(); shown != tc.reason {
+				t.Fatalf("failure text %q, want the reason without a path or OS error", shown)
 			}
 			if tc.exit < 0 && (p.Check != nil || p.ExitCode != nil) || tc.exit >= 0 && (p.Check == nil || *p.ExitCode != tc.exit) {
 				t.Fatalf("payload %+v, want exit %d", p, tc.exit)
@@ -218,13 +227,92 @@ func TestRedBaselineKeepsTheTierLadder(t *testing.T) {
 	onlyBaseline(t, result)
 }
 
-// A signal is no classification (spec FR5): nothing is known about the check.
-func TestSignalledBaselineIsAnOperationalError(t *testing.T) {
+// gateWith runs embedded Gates through executor, and producers as e does.
+func gateWith(e composition, executor gate.Executor) composition {
+	base := e
+	e.hook = func(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+		if n.Type == "gate" {
+			return executor.ExecuteNodeObserved(ctx, id, n, in, o)
+		}
+		return base.ExecuteNodeObserved(ctx, id, n, in, o)
+	}
+	return e
+}
+
+// A timeout or a signal is no classification (spec FR5): nothing is known about
+// the check. The terminal event still says what happened.
+func TestBaselineWithoutAnExitStatusLeavesACodeInTheTrace(t *testing.T) {
+	for _, tc := range []struct{ name, script, code string }{
+		{"signal", "kill -KILL $$", events.CodeBaselineSignal},
+		{"timeout", "exec sleep 600", events.CodeBaselineTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newLoopAdapter()
+			executor := gate.Executor{}
+			if tc.code == events.CodeBaselineTimeout {
+				executor.TestBound = 50 * time.Millisecond
+			}
+			result := runBaselined(t, context.Background(), agentBaseline(t.TempDir(), tc.script, 3), gateWith(compose(a), executor), loopOptions())
+			requireStopped(t, result, "work", run.FailureExecutor)
+			if len(a.calls) != 0 || countEvents(result, events.BaselineCheck) != 0 {
+				t.Fatalf("producer starts %d, baseline events %d", len(a.calls), countEvents(result, events.BaselineCheck))
+			}
+			finished := result.Events[indexOfEvent(result, events.NodeFinished, "work")].Payload.(events.NodeFinishedPayload)
+			if !slices.Equal(finished.DiagnosticCodes, []string{tc.code}) {
+				t.Fatalf("codes = %v, want %s", finished.DiagnosticCodes, tc.code)
+			}
+		})
+	}
+}
+
+// The run deadline is not the check's own limit: the node is cancelled.
+func TestRunDeadlineDuringTheBaselineCancelsTheNode(t *testing.T) {
 	a := newLoopAdapter()
-	result := runBaselined(t, context.Background(), agentBaseline(t.TempDir(), "kill -KILL $$", 3), compose(a), loopOptions())
-	requireStopped(t, result, "work", run.FailureExecutor)
-	if len(a.calls) != 0 || countEvents(result, events.BaselineCheck) != 0 {
-		t.Fatalf("producer starts %d, baseline events %d", len(a.calls), countEvents(result, events.BaselineCheck))
+	d := agentBaseline(t.TempDir(), "exec sleep 600", 3)
+	seconds := 1
+	d.Limits = &graph.LimitsDefinition{RunTimeoutSeconds: &seconds}
+	options := loopOptions()
+	options.TimeLimits = runtime.TimeLimits{SecondUnit: 50 * time.Millisecond}
+	result := runBaselined(t, context.Background(), d, compose(a), options)
+	requireCancelledBaseline(t, result, a)
+	if finished := eventsOf(result, events.RunFinished)[0].Payload.(events.RunFinishedPayload); finished.Reason != "run_timeout" {
+		t.Fatalf("run reason = %q, want run_timeout", finished.Reason)
+	}
+}
+
+func requireCancelledBaseline(t *testing.T, result run.Result, a *loopAdapter) {
+	t.Helper()
+	if node := nodeResult(result, "work"); result.State != run.RunCancelled || node.State != run.NodeCancelled || node.Failure != nil {
+		t.Fatalf("run %s, node %+v", result.State, node)
+	}
+	if len(a.calls) != 0 || countEvents(result, events.BaselineCheck)+countEvents(result, events.AttemptStarted) != 0 {
+		t.Fatal("a cancelled baseline started the producer or recorded a classification or an attempt")
+	}
+}
+
+// A check that ignores TERM and INT is killed; it cannot outlive the run.
+func TestCancellationKillsABaselineThatTrapsSignals(t *testing.T) {
+	testenv.RequireExecutable(t, "/usr/bin/mkfifo")
+	started := filepath.Join(t.TempDir(), "started")
+	if out, err := exec.Command("/usr/bin/mkfifo", started).CombinedOutput(); err != nil {
+		t.Fatalf("mkfifo: %v %s", err, out)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	pid := make(chan string, 1)
+	go func() {
+		line, _ := os.ReadFile(started) // blocks until the check wrote its PID after the trap
+		pid <- strings.TrimSpace(string(line))
+		cancel()
+	}()
+	a := newLoopAdapter()
+	script := fmt.Sprintf("trap '' TERM INT; echo $$ >'%s'; while :; do sleep 600; done", started)
+	executor := gate.Executor{Termination: proctree.Policy{Grace: 50 * time.Millisecond}}
+	result := runBaselined(t, ctx, agentBaseline(t.TempDir(), script, 3), gateWith(compose(a), executor), loopOptions())
+	requireCancelledBaseline(t, result, a)
+	leader := <-pid
+	if err := exec.Command("/bin/sh", "-c", `kill -0 "$1"`, "sh", leader).Run(); leader == "" || err == nil {
+		t.Fatalf("check process %q is still alive after the run", leader)
 	}
 }
 
@@ -242,12 +330,7 @@ func TestCancellationDuringTheBaselineCancelsTheNode(t *testing.T) {
 		return nil, nil, ctx.Err()
 	}
 	result := runBaselined(t, ctx, agentBaseline(t.TempDir(), "exit 1", 3), e, loopOptions())
-	if result.State != run.RunCancelled || nodeResult(result, "work").State != run.NodeCancelled {
-		t.Fatalf("run %s, node %s", result.State, nodeResult(result, "work").State)
-	}
-	if countEvents(result, events.BaselineCheck) != 0 || countEvents(result, events.AttemptStarted) != 0 {
-		t.Fatal("a cancelled baseline recorded a classification or an attempt")
-	}
+	requireCancelledBaseline(t, result, a)
 }
 
 // roadmap: F1.4c-AC6

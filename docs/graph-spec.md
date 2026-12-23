@@ -1138,7 +1138,8 @@ nodes:
   | exit 126 or 127, or the command cannot start (also a missing `cwd`) | `check_broken` | node `failed`, `failure_kind: check_broken`, exit 4 |
 
   A timeout of the check, a signal or lost evidence is an operational error (failure
-  kind `executor`), never a classification. A cancellation cancels the node. The
+  kind `executor`), never a classification; `node_finished` then carries
+  `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR`. A cancellation cancels the node. The
   producer starts in none of these cases.
 - A check that runs a file the change adds must test for that file first and exit
   with 1, for example `test -f new_test.sh || exit 1`; otherwise it exits with 127 and
@@ -1148,12 +1149,11 @@ nodes:
 - The baseline is a round of its own in the batch: attempt 1 of the node starts
   after the current round of its batch. When a sibling fails in that round, the node is
   cancelled without an attempt.
-- A `workspace_writes` check can leave files in a shared workspace before attempt 1.
-  With `isolation: worktree` everything Git does not ignore in the worktree would be
-  integrated as the producer's change. The runtime therefore compares the worktree before
-  and after a red baseline and fails the node with `E_BASELINE_RESIDUE` when the check
-  changed, added or removed such a file, whatever it declares. Let the check write only
-  to ignored paths or outside the worktree.
+- A `workspace_writes` check can leave files before attempt 1. They belong to the state
+  before that attempt, so its recorded diff does not show them. With
+  `isolation: worktree` the accepted unit is the whole worktree, so such files are
+  integrated with it unless Git ignores them. Let the check write to ignored paths or
+  outside the worktree to avoid that.
 
 A loop without `baseline` keeps its semantic hash, behavior and events. Like
 `tiers`, the visual editor keeps the block and cannot edit it. See ADR-0067.

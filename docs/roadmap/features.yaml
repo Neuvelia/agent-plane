@@ -3651,7 +3651,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/check_baseline_test.go::TestBrokenBaselineStopsTheLoopWithAHint"
-          - "internal/gate/test_command_test.go::TestTestCommandMarksOnlyAStartFailureAsNotStarted"
+          - "internal/gate/test_command_test.go::TestTestCommandNamesOnlyAStartFailureAsNotStarted"
           - "cmd/agentplane/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC3
         text: "Czerwony baseline pozwala na attempt 1 i nie zużywa max_attempts."

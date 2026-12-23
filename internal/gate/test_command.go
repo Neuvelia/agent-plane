@@ -132,7 +132,7 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	var p events.GateCheckPayload
 	info, err := os.Stat(c.Cwd)
 	if err != nil || !info.IsDir() {
-		return p, notStartedError{errors.New("test_command cwd must be an existing directory")}
+		return p, notStartedError{error: errors.New("test_command cwd must be an existing directory"), missingCwd: true}
 	}
 	capture := o.NewCheckCapture
 	if capture == nil {
@@ -183,5 +183,16 @@ func testExit(waitErr error) (int, error) {
 	if errors.As(waitErr, &exit) && exit.ExitCode() > 0 {
 		return exit.ExitCode(), nil
 	}
-	return 0, fmt.Errorf("test command did not report an exit status: %w", waitErr)
+	err := fmt.Errorf("test command did not report an exit status: %w", waitErr)
+	if exit != nil {
+		return 0, signalledError{err} // a leader that ended without an exit status
+	}
+	return 0, err
 }
+
+// signalledError reports a test command that a signal ended. A loop's baseline
+// names it in the trace (F1.4c).
+type signalledError struct{ error }
+
+func (e signalledError) Unwrap() error      { return e.error }
+func (signalledError) CheckSignalled() bool { return true }

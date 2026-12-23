@@ -5,8 +5,10 @@
 **Accepted:** by the owner on 2026-12-21 (PR #208), together with the F1.4c spec decisions: a green
 baseline stays a failure in v1 (alternative B rejected); exit 126/127 inside the loop becomes `check_broken`
 only through a follow-up amendment of ADR-0042 (alternative C), not in F1.4c.
-**Amendment (2026-12-22, implementation of the baseline part):** clarifies what decisions 1, 2, 3 and 6 left
-unstated, see "Amendment 2026-12-22" below. It changes no accepted decision. Decision 4 is not implemented.
+**Amendment (2026-12-22, implementation of the baseline part; revised in review 2026-12-23):** clarifies what
+decisions 1, 2, 3 and 6 left unstated, see "Amendment 2026-12-22" below. These are implementation
+clarifications, not owner decisions, and none contradicts an accepted decision. An earlier draft of item 6 did
+(it made files left by the baseline a failure); it was withdrawn. Decision 4 is not implemented.
 **Feature:** F1.4c (issue #204)
 **Extends:** ADR-0042 (test_command), ADR-0014 (loop); relies on ADR-0015 (acceptance only from a producer)
 
@@ -63,23 +65,27 @@ Where the decisions were silent, the fail-closed answer was taken.
    only when the check could not start) and `reason` (present exactly when the
    classification stops the node). It names the node run and has no attempt ID. A
    golden result has no field yet: it needs its own schema bump.
-3. **Start failure** includes a missing or non-directory `cwd`. The event carries a
-   fixed text; the raw cause stays in the local run failure. The quoted last stderr
-   line comes from redacted evidence, is at most 256 bytes and is left out when
-   stderr was cut, because evidence keeps the start of the stream.
+3. **Start failure** includes a missing or non-directory `cwd`. The reason is one of two
+   fixed texts, one for the working directory and one for the command, each with the
+   hint. Neither it nor the run failure shows a path or an OS error. For exit 126/127
+   the quoted last stderr line comes from redacted evidence, is at most 256 bytes and
+   is left out when stderr was cut, because evidence keeps the start of the stream.
 4. **Order.** The baseline is a round of its own in the node's batch: attempt 1
    starts after that round. A sibling failure in it cancels the node before attempt
    1, as it cancels a retry. The secret scan window of the node run opens before the
    baseline.
 5. **Deadlines.** `timeout_seconds` bounds one producer attempt and does not apply.
    The bound of `test_command` does (10 minutes). Its timeout, a signal and an
-   inconsistent observation are `executor` failures without a `baseline_check`.
-6. **Residue under isolation.** The integrated unit is the whole worktree, so files
-   left by the baseline would be delivered as the producer's change. The runtime
-   compares the worktree before and after a red baseline. Any difference that Git does
-   not ignore, or a comparison that fails, ends the node with failure kind `executor`
-   and code `E_BASELINE_RESIDUE`, whatever `side_effects` declares. In a shared
-   workspace residue stays documented and allowed, as in "Consequences".
+   unusable observation are `executor` failures without a `baseline_check`. The
+   node's `node_finished` then carries `E_BASELINE_CHECK_TIMEOUT`,
+   `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR`, so the trace says why. The run
+   deadline cancels the node.
+6. **Files the baseline leaves** stay, in a shared workspace and in an isolated
+   worktree alike, as spec FR6 accepts and as the loop's own check already may. They
+   are part of the state before attempt 1: that attempt's diff and Git evidence do not
+   claim them. Under `isolation: worktree` the integrated unit is the whole
+   worktree, so files that Git does not ignore are delivered with the unit; ignored
+   files are not.
 7. **Golden patch.** Until decision 4 is implemented, `golden_patch` is refused by
    validation with `E_BASELINE_GOLDEN_UNSUPPORTED`. It is never ignored.
 

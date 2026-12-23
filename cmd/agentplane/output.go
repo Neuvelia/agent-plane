@@ -203,14 +203,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 		if err := r.flushNode(event.NodeID); err != nil {
 			return err
 		}
-		payload := event.Payload.(events.NodeFinishedPayload)
-		if payload.DurationMS != nil {
-			_, err := fmt.Fprintf(r.stderr, "%s %s %dms\n", event.NodeID, r.terminalText(event.NodeID, payload.Status, payload.Reason), *payload.DurationMS)
-			return err
-		} else {
-			_, err := fmt.Fprintf(r.stderr, "%s %s\n", event.NodeID, r.terminalText(event.NodeID, payload.Status, payload.Reason))
-			return err
-		}
+		return r.nodeFinished(event.NodeID, event.Payload.(events.NodeFinishedPayload))
 	case events.NodeTerminated:
 		if err := r.flushNode(event.NodeID); err != nil {
 			return err
@@ -225,6 +218,33 @@ func (r *eventRenderer) Event(event events.Event) error {
 		payload := event.Payload.(events.RunFinishedPayload)
 		_, err := fmt.Fprintf(r.stderr, "Run %s\n", withReason(payload.Status, payload.Reason))
 		return err
+	}
+	return nil
+}
+
+// baselineErrors explains the codes of a baseline that has no baseline_check.
+var baselineErrors = map[string]string{
+	events.CodeBaselineTimeout: "the check before attempt 1 exceeded its time limit",
+	events.CodeBaselineSignal:  "the check before attempt 1 was ended by a signal",
+	events.CodeBaselineError:   "the check before attempt 1 gave no usable result",
+}
+
+func (r *eventRenderer) nodeFinished(node string, p events.NodeFinishedPayload) error {
+	text := r.terminalText(node, p.Status, p.Reason)
+	if p.DurationMS != nil {
+		text = fmt.Sprintf("%s %dms", text, *p.DurationMS)
+	}
+	if _, err := fmt.Fprintf(r.stderr, "%s %s\n", node, text); err != nil {
+		return err
+	}
+	for _, code := range p.DiagnosticCodes {
+		explanation, ok := baselineErrors[code]
+		if !ok {
+			continue
+		}
+		if _, err := fmt.Fprintf(r.stderr, "  %s: %s\n", code, explanation); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -11,7 +11,6 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
-	"agentplane/internal/gitstate"
 )
 
 // The check baseline (F1.4c, ADR-0067) runs a loop's Gate once before attempt 1.
@@ -20,9 +19,6 @@ import (
 // it. It is not the F1.8 changed-files baseline (gitstate.Baseline).
 
 const (
-	// codeBaselineResidue marks an isolated node whose baseline left files that
-	// would be integrated as the producer's change.
-	codeBaselineResidue = "E_BASELINE_RESIDUE"
 	// maxStderrLine bounds the stderr line quoted in a check_broken reason.
 	maxStderrLine = 256
 	brokenHint    = "a check that runs a file the change adds must test for it first"
@@ -33,19 +29,37 @@ const (
 type baselineOutcome struct{ fact *events.BaselineCheckPayload }
 
 // baselineStop ends a node whose baseline shows that no attempt can help.
+// It has no cause: a start failure's own error would show a path or OS text.
 type baselineStop struct {
 	kind   run.FailureKind
 	reason string
-	cause  error
 }
 
-func (e *baselineStop) Error() string {
-	if e.cause == nil {
-		return e.reason
-	}
-	return e.reason + ": " + e.cause.Error()
+func (e *baselineStop) Error() string { return e.reason }
+
+// baselineError is a baseline without a classification. Its code goes into
+// node_finished, because no baseline_check says what happened.
+type baselineError struct {
+	code string
+	err  error
 }
-func (e *baselineStop) Unwrap() error { return e.cause }
+
+func (e *baselineError) Error() string          { return "check before attempt 1: " + e.err.Error() }
+func (e *baselineError) Unwrap() error          { return e.err }
+func (e *baselineError) DiagnosticCode() string { return e.code }
+
+// operationalBaseline names why the Gate gave no classification: its own time
+// limit, a signal, or anything else (lost evidence, inconsistent observation).
+func operationalBaseline(err error) *baselineError {
+	var signal interface{ CheckSignalled() bool }
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return &baselineError{code: events.CodeBaselineTimeout, err: err}
+	case errors.As(err, &signal) && signal.CheckSignalled():
+		return &baselineError{code: events.CodeBaselineSignal, err: err}
+	}
+	return &baselineError{code: events.CodeBaselineError, err: err}
+}
 
 // takeBaseline reports, once per node, that its baseline must run now.
 func (s *batchState) takeBaseline(id string, loop *graph.LoopDefinition) bool {
@@ -57,11 +71,11 @@ func (s *batchState) takeBaseline(id string, loop *graph.LoopDefinition) bool {
 }
 
 // runBaseline runs the embedded Gate with the producer's own inputs. The result
-// has no error only for a red baseline after which attempt 1 may start.
+// has no error only for a red baseline. Files the check leaves stay where they
+// are, isolated or not (spec FR6): attempt 1 starts from them.
 func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWork, in map[string]graph.Value) completedNode {
 	work := completedNode{id: request.id, loopBaseline: &baselineOutcome{}}
-	before, err := worktreeSnapshot(ctx, request.isolated)
-	if err != nil {
+	if err := request.isolated.check(ctx); err != nil {
 		work.err = err
 		return work
 	}
@@ -77,9 +91,6 @@ func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWo
 		return work
 	}
 	work.loopBaseline.fact, work.err = classifyBaseline(gate)
-	if work.err == nil {
-		work.err = requireNoResidue(ctx, request.isolated, before)
-	}
 	return work
 }
 
@@ -100,14 +111,14 @@ func baselineInputs(loop *graph.LoopDefinition, in map[string]graph.Value) (map[
 
 // classifyBaseline maps the Gate's result to its fact. The error is nil only for
 // red, a *baselineStop for a classification that stops the node, and the Gate's
-// own operational error, without a fact, for a timeout, a signal or an
+// operational error with a code, without a fact, for a timeout, a signal or an
 // inconsistent observation.
 func classifyBaseline(gate completedNode) (*events.BaselineCheckPayload, error) {
-	if gate.check == nil && !gate.checkInvalid && checkNotStarted(gate.err) {
-		return stoppedBaseline(events.BaselineCheckPayload{Classification: events.BaselineCheckBroken, Reason: "check could not start; " + brokenHint}, gate.err)
+	if reason := startFailureReason(gate); reason != "" {
+		return stoppedBaseline(events.BaselineCheckPayload{Classification: events.BaselineCheckBroken, Reason: reason})
 	}
 	if err := gateObservationError(gate); err != nil {
-		return nil, err
+		return nil, operationalBaseline(err)
 	}
 	evidence := gate.check.Evidence[0] // a valid test_command check has exactly one, with an exit code
 	fact := events.BaselineCheckPayload{Classification: events.ClassifyBaseline(*evidence.ExitCode), ExitCode: evidence.ExitCode, Check: gate.check}
@@ -119,15 +130,15 @@ func classifyBaseline(gate completedNode) (*events.BaselineCheckPayload, error) 
 	case events.BaselineGreen:
 		fact.Reason = "check already passes before any change"
 	}
-	return stoppedBaseline(fact, nil)
+	return stoppedBaseline(fact)
 }
 
-func stoppedBaseline(fact events.BaselineCheckPayload, cause error) (*events.BaselineCheckPayload, error) {
+func stoppedBaseline(fact events.BaselineCheckPayload) (*events.BaselineCheckPayload, error) {
 	recorded, err := validBaseline(fact)
 	if err != nil {
 		return nil, err
 	}
-	return recorded, &baselineStop{kind: run.FailureKind(fact.Classification), reason: fact.Reason, cause: cause}
+	return recorded, &baselineStop{kind: run.FailureKind(fact.Classification), reason: fact.Reason}
 }
 
 func validBaseline(fact events.BaselineCheckPayload) (*events.BaselineCheckPayload, error) {
@@ -137,10 +148,17 @@ func validBaseline(fact events.BaselineCheckPayload) (*events.BaselineCheckPaylo
 	return &fact, nil
 }
 
-// checkNotStarted asks the Gate adapter's error whether the command never ran.
-func checkNotStarted(err error) bool {
-	var start interface{ CheckNotStarted() bool }
-	return errors.As(err, &start) && start.CheckNotStarted()
+// startFailureReason is the fixed text for a check that never ran, or "" when it
+// did. The Gate adapter's error says which part of the command was unusable.
+func startFailureReason(gate completedNode) string {
+	var start interface{ CheckStartFailure() (missingCwd bool) }
+	switch {
+	case gate.check != nil || gate.checkInvalid || !errors.As(gate.err, &start):
+		return ""
+	case start.CheckStartFailure():
+		return "check could not start: its working directory is missing or not a directory; " + brokenHint
+	}
+	return "check could not start: its command is missing or cannot be executed; " + brokenHint
 }
 
 func brokenReason(evidence events.GateEvidence) string {
@@ -167,43 +185,6 @@ func lastLine(output []byte) string {
 		return line
 	}
 	return strings.ToValidUTF8(line[:maxStderrLine], "")
-}
-
-// worktreeSnapshot observes the files of an isolated node that Git does not
-// ignore; nil for a node in a shared workspace.
-func worktreeSnapshot(ctx context.Context, d isolatedDirectories) (gitstate.Snapshot, error) {
-	if d.workspace == nil {
-		return nil, ctx.Err()
-	}
-	if err := d.check(ctx); err != nil {
-		return nil, err
-	}
-	snapshot, err := gitstate.SnapshotNow(ctx, d.root())
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	if err != nil {
-		return nil, &isolationError{code: codeBaselineResidue, err: fmt.Errorf("node %q: cannot tell which files the baseline check changes in the isolated worktree: %w", d.id, err)}
-	}
-	return snapshot, nil
-}
-
-// requireNoResidue fails an isolated node whose baseline changed files that Git
-// does not ignore: the accepted unit is the whole worktree, so they would be
-// integrated as the producer's change. A shared workspace has no such step.
-func requireNoResidue(ctx context.Context, d isolatedDirectories, before gitstate.Snapshot) error {
-	if d.workspace == nil {
-		return nil
-	}
-	after, err := worktreeSnapshot(ctx, d)
-	if err != nil {
-		return err
-	}
-	changed := gitstate.ChangedSnapshots(before, after)
-	if len(changed) == 0 {
-		return nil
-	}
-	return &isolationError{code: codeBaselineResidue, err: fmt.Errorf("node %q: the baseline check changed %d file(s) in the isolated worktree, first %q, which would be integrated as the producer's change; let the check write only to ignored paths or outside the worktree", d.id, len(changed), changed[0])}
 }
 
 // acceptBaseline records a baseline and reports whether the node gets attempt
