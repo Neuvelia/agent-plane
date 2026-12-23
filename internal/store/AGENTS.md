@@ -11,6 +11,7 @@ it does not execute graphs or define event payloads.
 | JSONL writer, directory layout, permissions and fsync | `store.go`: `Writer`, `Append`, `open`, `Close` |
 | Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
+| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer` |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
@@ -47,8 +48,22 @@ it does not execute graphs or define event payloads.
   the run, describes a complete finished log and its `log_bytes` equals the
   log size; otherwise the log decides and the snapshot is rewritten best effort
   (never while the run lock is held, never as a listing error). The log is the
-  only authority. There is no store-wide index, retention policy or recovery of
-  interrupted runs in this slice.
+  only authority. There is no store-wide index.
+- `Reopen` takes the run lock (bounded retries, never waiting for a live
+  writer), reads and validates the whole log and writes nothing to it; it may
+  create only a missing `run.lock` in an existing run. It does not use `Read`,
+  which would report the run it locks as live. Refusals are typed:
+  `ErrRunNotFound`, `ErrRunLocked`, `ErrRunTerminal`, `ErrCorruptLog`,
+  `*UnsupportedSchemaError`, `*FormatError`; the store knows no CLI codes.
+  `Close` leaves the log byte-identical. `Proceed` alone removes the torn tail
+  (every byte after the last newline, through a non-append handle because of
+  Windows), syncs and returns a `Writer` that accepts `run_resumed` first (and
+  only once), then only this run's events with rising sequences (gaps stay
+  valid) up to `run_finished`; `Proceed` refuses a log that changed; a refused
+  event writes nothing and latches. `Summary.ResumeCount` counts `run_resumed`;
+  `RuntimeVersion` stays the version that started the run.
+  A reopened writer has no owned-process record: `processes.jsonl` stays as it
+  is until F3.4 task O6 continues it (ADR-0083 decision 7).
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and
   `serve` default to `.agentplane/runs`, and the server stores every run.
   `Check` probes writability before execution. The writer latches the first
@@ -134,6 +149,8 @@ the root policy.
   `process_fixture_test.go` fails the test if the run lock is free. Export:
   `cmd/agentplane/export_process_record_test.go`.
 - Artifact listing states and lookup by id: `artifact_list_test.go`.
+- Reopen, refusals, torn tail, reopened writer and resume count:
+  `reopen_test.go`, `cmd/agentplane/runs_resume_count_test.go`.
 - Artifact layout, caps, dedupe, read states, symlink refusal and prune with
   artifacts: `artifact_test.go`; a Windows junction in place of `artifacts/`:
   `artifact_windows_test.go`.

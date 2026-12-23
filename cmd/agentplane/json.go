@@ -87,6 +87,7 @@ type cliDocument struct {
 	Processes      *cliProcessReport   `json:"processes,omitempty"`
 	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
 	Truncated      bool                `json:"truncated,omitempty"`
+	ResumeCount    int                 `json:"resume_count,omitempty"`
 	Failure        *cliFailure         `json:"failure"`
 	Error          *cliError           `json:"error"`
 }
