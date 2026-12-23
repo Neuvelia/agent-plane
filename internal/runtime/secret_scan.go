@@ -176,7 +176,9 @@ func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSessio
 
 // finishScan reads the window once and derives both results from that one
 // observation: the secret check of a granted node and the stray writes of a
-// node whose writes the run detects.
+// node whose writes the run detects. A window that could not be read gives a
+// green secret_scan_unobserved check, no stray writes, and the permissions it
+// leaves unobserved.
 func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan scanPlan, redactor *logRedactor) workspaceScan {
 	observation := m.observe(ctx, session, plan.targets)
 	var scan workspaceScan
@@ -186,6 +188,9 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan s
 	}
 	if plan.writes && observation.err == nil {
 		scan.strayWrites = strayWrites(observation.report.Changed, plan.rules, pathRedactor(redactor))
+	}
+	if observation.err != nil {
+		scan.unobserved = plan.observedPermissions()
 	}
 	return scan
 }
