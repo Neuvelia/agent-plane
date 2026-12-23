@@ -44,7 +44,8 @@ func (h *history) finishOf() Finish {
 }
 
 // UntouchedIntegration is the integration ref that a resume which only finishes
-// the run leaves as it is although it was not seen at the kept tip. Such a
+// the run leaves as it is although it was not seen at the kept tip. An unread ref
+// counts only when the log shows isolation. Such a
 // resume never moves or deletes the ref (F3.3 FR6).
 type UntouchedIntegration struct {
 	// Observed reports that the ref was read. Tip means nothing otherwise.
@@ -57,10 +58,14 @@ type UntouchedIntegration struct {
 }
 
 // untouchedIntegration returns what a finishing resume has to report about the
-// ref, or nil when the ref was read and is at the kept tip.
+// ref, or nil when the ref was read and is at the kept tip, and when it was not
+// read for a run whose log shows no isolated unit.
 func untouchedIntegration(h *history, classes map[string]class, ref IntegrationRef) *UntouchedIntegration {
 	kept := h.keptTip(classes)
 	if !ref.Observed {
+		if !h.isolated {
+			return nil
+		}
 		return &UntouchedIntegration{KeptTip: kept}
 	}
 	if ref.Tip == kept {

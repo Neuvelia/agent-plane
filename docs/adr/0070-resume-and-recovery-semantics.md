@@ -67,9 +67,10 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 
    *Amendment 2026-12-23 (F3.3-Q9 = a):* if the log already holds a failed
    node, resume only finishes the run `failed`: it starts no node and needs no
-   `--retry`. Pending nodes end `skipped`; uncertain and waiting nodes end
-   `cancelled`, with the recorded cancel reason if there is one and otherwise
-   `sibling_failed`. A failed node wins over a recorded run cancel and over a
+   `--retry`. Pending nodes end `skipped`, as in the live scheduler. Uncertain
+   and waiting nodes had started and their own result is unknown: this
+   amendment decides that they end `cancelled`, with the recorded cancel reason
+   if there is one and otherwise `sibling_failed`. A failed node wins over a recorded run cancel and over a
    used-up run limit, as in the live scheduler; this narrows the F3.3-Q6
    amendment above to logs without a failed node. It also replaces "Failed and
    skipped nodes are unchanged" as the whole rule for a failed node: its state

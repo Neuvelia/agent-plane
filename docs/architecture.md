@@ -406,7 +406,9 @@ instead of failing on an unknown field.
   emits them yet: the resume entry point is a later F3.3 task. An uncertain node
   without `--retry` adds no fact: resume refuses with
   `E_RESUME_UNCERTAIN_NODES` before any append and the run stays `interrupted`
-  (ADR-0070, amendment 2026-12-22).
+  (ADR-0070, amendment 2026-12-22). The exception is a resume that only finishes
+  the run (a failed node, a recorded run cancel or a used-up run limit): it
+  starts no node and needs no `--retry` (amendment 2026-12-23).
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first

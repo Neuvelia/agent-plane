@@ -63,7 +63,7 @@ func TestFinishingResumeChecksNoValuesWorkspaceOrRef(t *testing.T) {
 		"corrupt values":      {change: func(f *Facts) { f.ValueFiles = allValues(ValueFileCorrupt) }},
 		"missing workspace":   {change: func(f *Facts) { f.Workspace = false }},
 		"unobserved ref": {
-			change:    func(f *Facts) { f.Integration = IntegrationRef{} },
+			change:    func(f *Facts) { f.Integration = IntegrationRef{Tip: mergeB} },
 			untouched: &UntouchedIntegration{KeptTip: mergeA},
 		},
 		"unexplained ref": {
@@ -90,6 +90,25 @@ func TestFinishingResumeChecksNoValuesWorkspaceOrRef(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestFinishingResumeOfARunWithoutIsolationIgnoresAnUnreadRef(t *testing.T) {
+	facts := goodFacts()
+	facts.Workspace, facts.Integration = false, IntegrationRef{}
+	plan := mustBuild(t, newLog().start("a", "a1").cancelRun(events.ReasonUserCancel), facts, Selection{})
+	if !plan.Finish.Ends() || plan.Untouched != nil {
+		t.Fatalf("plan = %+v untouched %+v", plan, plan.Untouched)
+	}
+}
+
+func TestFinishingResumeReportsARefThatShouldNotExist(t *testing.T) {
+	facts := goodFacts()
+	facts.Integration = IntegrationRef{Observed: true, Tip: mergeB}
+	plan := mustBuild(t, newLog().prepare("b", "b1").cancelRun(events.ReasonUserCancel), facts, Selection{})
+	want := &UntouchedIntegration{Observed: true, Tip: mergeB}
+	if !reflect.DeepEqual(plan.Untouched, want) {
+		t.Fatalf("untouched = %+v, want %+v", plan.Untouched, want)
 	}
 }
 
@@ -237,6 +256,18 @@ func TestFinishPrecedence(t *testing.T) {
 				t.Fatalf("finish = %+v, want %+v", plan.Finish, c.want)
 			}
 		})
+	}
+}
+
+// F3.3-Q12 is open; this pins today's refusal of a log whose live run could only
+// fail on its graph outputs.
+func TestSucceededNodeWithoutAGraphOutputValueIsRefused(t *testing.T) {
+	l := newLog().succeed("a", "a1").succeed("b", "b1").start("c", "c1").
+		add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)}).
+		succeed("d", "d1").succeed("review", "r1")
+	refusal := mustRefuse(t, l, goodFacts(), Selection{}, CodeValuesMissing)
+	if want := []AffectedValue{{NodeID: "c", Port: "out"}}; !reflect.DeepEqual(refusal.Values, want) {
+		t.Fatalf("values = %+v", refusal.Values)
 	}
 }
 

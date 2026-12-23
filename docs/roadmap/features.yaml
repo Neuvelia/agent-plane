@@ -7,6 +7,9 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
+  - id: F3.3-Q12
+    feature: F3.3
+    text: "Before T4b: a live run that fails only on graph outputs has no failed node, so resume of its interrupted log is refused with E_RESUME_VALUES_MISSING every time (unless a cancel is recorded or the run limit is used up) and the run is never pruned. Should resume finish it as failed instead (docs/features/F3.3-resume-recovery.md, open point 4)?"
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"

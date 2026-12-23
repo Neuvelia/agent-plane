@@ -44,6 +44,9 @@ type history struct {
 	cancel       run.CancelReason
 	integrations []integration
 	baseSHA      string
+	// isolated reports that the log holds a workspace_prepared, so the run may
+	// have an integration ref.
+	isolated     bool
 	elapsed      time.Duration
 	segmentStart time.Time
 	segmentEnd   time.Time
@@ -106,6 +109,7 @@ func (h *history) closeSegment() {
 func (h *history) observeWorkspace(e events.Event) {
 	switch p := e.Payload.(type) {
 	case events.WorkspacePreparedPayload:
+		h.isolated = true
 		if h.baseSHA == "" {
 			h.baseSHA = p.BaseSHA
 		}

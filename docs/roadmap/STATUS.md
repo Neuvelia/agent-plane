@@ -203,6 +203,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 ## Open decisions (`needs_decision`)
 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
+- **F3.3-Q12** (F3.3): Before T4b: a live run that fails only on graph outputs has no failed node, so resume of its interrupted log is refused with E_RESUME_VALUES_MISSING every time (unless a cancel is recorded or the run limit is used up) and the run is never pruned. Should resume finish it as failed instead (docs/features/F3.3-resume-recovery.md, open point 4)?
 
 ## Open criteria
 
