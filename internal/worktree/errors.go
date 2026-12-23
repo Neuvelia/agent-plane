@@ -26,6 +26,8 @@ const (
 	CodeIntegrate    Code = "integrate"
 	CodeRemove       Code = "worktree_remove"
 	CodeReplaced     Code = "directory_replaced" // a worktree directory no longer leads to itself
+	CodeMounted      Code = "mounted"            // something is mounted inside the worktree
+	CodeMountTable   Code = "mount_table"        // the list of mounts cannot be read
 	CodeInvalidInput Code = "invalid_input"
 	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
 	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system
@@ -44,6 +46,20 @@ func (e *Error) Unwrap() error { return e.cause }
 // DirectoryRefused reports whether the failure is about a directory the graph
 // names, which the runtime answers with its own suggestion.
 func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
+
+// CleanupAdvice returns what the user must know before removing by hand a
+// worktree that Remove kept because of a mount, because mounts could not be ruled
+// out or because its root was replaced, and "" for every other failure.
+func (e *Error) CleanupAdvice() string {
+	if e.MountRefused() || e.Code == CodeReplaced {
+		return e.Message
+	}
+	return ""
+}
+
+// MountRefused reports whether the failure is about a mount inside the worktree
+// or a list of mounts that cannot be read.
+func (e *Error) MountRefused() bool { return e.Code == CodeMounted || e.Code == CodeMountTable }
 
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}
