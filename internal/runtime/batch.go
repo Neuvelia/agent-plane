@@ -37,7 +37,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.emitPolicyEvaluated(id)
 		}
 		if m.logLost() {
-			m.endUnlogged(id)
+			m.endUnlogged(ctx, id)
 			continue
 		}
 		if m.isolation.nodes[id] && m.worktrees[id] == nil {
@@ -46,7 +46,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 				continue
 			}
 			if m.logLost() { // workspace_prepared is not in the log
-				m.endUnlogged(id)
+				m.endUnlogged(ctx, id)
 				continue
 			}
 		}
@@ -77,7 +77,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
 			if m.logLost() {
 				m.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: events.AttemptFinishedPayload{Outcome: "execution_error"}})
-				m.endUnlogged(id)
+				m.endUnlogged(ctx, id)
 				continue
 			}
 		}

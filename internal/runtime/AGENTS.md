@@ -140,7 +140,8 @@ Before changing a contract, read its feature spec and ADR:
 - Human decisions, workspace scope and observations: `human_test.go`,
   `workspace_test.go`, `changed_scope_integration_test.go`,
   `observation_test.go`, `progress_test.go`.
-- Resumable runs: `resumable_test.go` fails the log at every event in turn.
+- Resumable runs: `resumable_test.go` fails the log at every event in turn;
+  `resumable_scan_test.go` does so for a loop with an open scan window.
 - Recorded values: `values_test.go`, `values_loop_test.go`.
 - Worktree isolation: `isolation_test.go` (fake `WorkspaceManager` in
   `isolation_fake_test.go`) for preflight, scheduling, lifecycle, events,

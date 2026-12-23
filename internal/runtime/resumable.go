@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"context"
+
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 )
@@ -33,10 +35,12 @@ func (m *runMachine) logLost() bool {
 }
 
 // endUnlogged fails a running node before a step that the log would not show: its
-// start, its baseline, its next attempt or the integration of its worktree.
-func (m *runMachine) endUnlogged(id string) {
+// start, its baseline, its next attempt or the integration of its worktree. A
+// scan window that earlier attempts left open is closed as not completed.
+func (m *runMachine) endUnlogged(ctx context.Context, id string) {
 	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureScheduler, Err: errLogLost}
 	m.transitionNode(id, run.NodeFailed)
+	m.closeUnscannedWindow(ctx, id)
 }
 
 // keepAcceptedOutputs stores the outputs of a node before its succeeded

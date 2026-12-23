@@ -194,7 +194,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 		}
 		if machine.isolation.nodes[work.id] && machine.logLost() {
 			// A resume can undo at most one integration its log does not show (FR6).
-			machine.endUnlogged(work.id)
+			machine.endUnlogged(ctx, work.id)
 			continue
 		}
 		if machine.isolation.nodes[work.id] && !machine.integrateIsolated(ctx, work.id, nodeResult.AcceptedAttemptID) {
