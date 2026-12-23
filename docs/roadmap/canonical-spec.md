@@ -25,6 +25,7 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
 agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
 agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)

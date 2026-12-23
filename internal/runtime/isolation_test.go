@@ -280,6 +280,17 @@ func eventsOf(result run.Result, kind events.Type) []events.Event {
 	return out
 }
 
+// firstEvent returns the first event of kind. It fails the test, instead of
+// panicking, when the run emitted none.
+func firstEvent(t *testing.T, result run.Result, kind events.Type) events.Event {
+	t.Helper()
+	found := eventsOf(result, kind)
+	if len(found) == 0 {
+		t.Fatalf("no %s event among %d; state=%s failure=%+v", kind, len(result.Events), result.State, result.Failure)
+	}
+	return found[0]
+}
+
 func indexOfEvent(result run.Result, kind events.Type, node string) int {
 	for i, e := range result.Events {
 		if e.Type == kind && e.NodeID == node {
@@ -396,8 +407,8 @@ func TestIsolationEventOrder(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("order: got %v, want %v", got, want)
 	}
-	integrated := eventsOf(result, events.WorkspaceIntegrated)[0]
-	finished := eventsOf(result, events.AttemptFinished)[0]
+	integrated := firstEvent(t, result, events.WorkspaceIntegrated)
+	finished := firstEvent(t, result, events.AttemptFinished)
 	payload := integrated.Payload.(events.WorkspaceIntegratedPayload)
 	if integrated.AttemptID != finished.AttemptID || integrated.AttemptID != nodeResult(result, "work").AcceptedAttemptID {
 		t.Fatalf("workspace_integrated must carry the accepted attempt: %+v", integrated)
@@ -724,7 +735,7 @@ func TestIsolationResultReportsRefsCommitsAndRetainedPaths(t *testing.T) {
 		t.Fatalf("err=%v isolation=%v", err, result.Isolation)
 	}
 	got := *result.Isolation
-	tip := eventsOf(result, events.WorkspaceIntegrated)[0].Payload.(events.WorkspaceIntegratedPayload).IntegratedCommit
+	tip := firstEvent(t, result, events.WorkspaceIntegrated).Payload.(events.WorkspaceIntegratedPayload).IntegratedCommit
 	want := run.IsolationResult{
 		BaseSHA: fakeBaseSHA, IntegratedRef: "refs/agentplane/fake/integrated", IntegratedCommit: tip,
 		Units: []run.IsolatedUnit{

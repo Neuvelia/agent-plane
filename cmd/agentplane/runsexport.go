@@ -58,7 +58,7 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	}
-	if err := writeFileAtomic(output, doc); err != nil {
+	if err := writeFileAtomic(output, "export", doc); err != nil {
 		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
 	return exitOK
@@ -217,10 +217,10 @@ func insideDirectory(path string, dirInfo os.FileInfo) bool {
 // writeFileAtomic writes data to a temporary file next to path and renames it
 // into place, so a failure leaves neither a partial file nor a stray temporary.
 // os.CreateTemp creates the file with mode 0600, like the store files.
-func writeFileAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".agentplane-export-*.tmp")
+func writeFileAtomic(path, what string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".agentplane-"+what+"-*.tmp")
 	if err != nil {
-		return fmt.Errorf("write export: %w", err)
+		return fmt.Errorf("write %s: %w", what, err)
 	}
 	name := tmp.Name()
 	err = writeAndClose(tmp, data)
@@ -228,7 +228,7 @@ func writeFileAtomic(path string, data []byte) error {
 		err = os.Rename(name, path)
 	}
 	if err != nil {
-		return errors.Join(fmt.Errorf("write export %q: %w", path, err), removeIfPresent(name))
+		return errors.Join(fmt.Errorf("write %s %q: %w", what, path, err), removeIfPresent(name))
 	}
 	return nil
 }
