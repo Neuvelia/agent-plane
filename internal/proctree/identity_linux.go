@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -100,6 +99,58 @@ func groupMembers(root string, pgid int) ([]Process, error) {
 	return nil, fmt.Errorf("listing process group %d: new processes kept starting", pgid)
 }
 
+// readGroups is scanGroupTwice for many groups at once. The argument there
+// speaks of one group but uses only that no process id was allocated between
+// before the first scan and after the second. Both scans and both readings of
+// the last id are shared here, so it holds for every group of the listing: an
+// unchanged id makes each list without a live member a proof.
+func readGroups(wanted map[int]bool) (groupListing, error) { return readGroupsUnder(procRoot, wanted) }
+
+func readGroupsUnder(root string, wanted map[int]bool) (groupListing, error) {
+	if err := errors.Join(checkOwnProc(root), checkNothingHidden(root)); err != nil {
+		return groupListing{}, err
+	}
+	before, err := lastPID(root)
+	if err != nil {
+		return groupListing{}, err
+	}
+	first, err := processesByGroup(root, wanted)
+	if err != nil {
+		return groupListing{}, err
+	}
+	second, err := processesByGroup(root, wanted)
+	if err != nil {
+		return groupListing{}, err
+	}
+	after, err := lastPID(root)
+	if err != nil {
+		return groupListing{}, err
+	}
+	for pgid, members := range first {
+		if anyLive(members) {
+			second[pgid] = members
+		}
+	}
+	return groupListing{members: second, final: after == before}, nil
+}
+
+// processesByGroup is groupProcesses for every wanted group in one scan.
+func processesByGroup(root string, wanted map[int]bool) (map[int][]Process, error) {
+	entries, err := scanStats(root, func(pgrp int) bool { return wanted[pgrp] })
+	if err != nil {
+		return nil, err
+	}
+	groups := map[int][]Process{}
+	for _, entry := range entries {
+		member, err := entry.process()
+		if err != nil {
+			return nil, err
+		}
+		groups[member.Group] = append(groups[member.Group], member)
+	}
+	return groups, nil
+}
+
 // checkListable refuses a /proc that may lack a member of the group.
 func checkListable(root string, pgid int) error {
 	return errors.Join(checkGroup(pgid), checkOwnProc(root), checkNothingHidden(root))
@@ -125,10 +176,6 @@ func scanGroupTwice(root string, pgid int) ([]Process, error) {
 		return members, err
 	}
 	return groupProcesses(root, pgid)
-}
-
-func anyLive(members []Process) bool {
-	return slices.ContainsFunc(members, func(p Process) bool { return p.Live })
 }
 
 func groupProcesses(root string, pgid int) ([]Process, error) {
@@ -198,6 +245,11 @@ func vanished(err error) bool {
 // valid even with an error, which says that root or some process could not be
 // read and members may therefore be missing.
 func groupStats(root string, pgid int) ([]procEntry, error) {
+	return scanStats(root, func(pgrp int) bool { return pgrp == pgid })
+}
+
+// scanStats is groupStats for the groups keep accepts.
+func scanStats(root string, keep func(pgrp int) bool) ([]procEntry, error) {
 	names, err := os.ReadDir(root)
 	if err != nil {
 		return nil, err
@@ -216,11 +268,11 @@ func groupStats(root string, pgid int) ([]procEntry, error) {
 			}
 			continue
 		}
-		switch statGroup(entry.stat) {
-		case pgid:
-			members = append(members, entry)
-		case unknownGroup:
+		switch pgrp := statGroup(entry.stat); {
+		case pgrp == unknownGroup:
 			unreadable = fmt.Errorf("%s/stat: no process group", entry.dir)
+		case keep(pgrp):
+			members = append(members, entry)
 		}
 	}
 	return members, unreadable

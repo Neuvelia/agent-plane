@@ -82,10 +82,14 @@ type cliDocument struct {
 	Runs          *[]store.Summary    `json:"runs,omitempty"`
 	Prune         *cliPrune           `json:"prune,omitempty"`
 	Permissions   *permissions.Report `json:"permissions,omitempty"`
-	Truncated     bool                `json:"truncated,omitempty"`
-	ResumeCount   int                 `json:"resume_count,omitempty"`
-	Failure       *cliFailure         `json:"failure"`
-	Error         *cliError           `json:"error"`
+	// Processes is what `runs show` knows about the run's processes, and
+	// ProcessReports the answer of `runs orphans` (ADR-0083).
+	Processes      *cliProcessReport   `json:"processes,omitempty"`
+	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
+	Truncated      bool                `json:"truncated,omitempty"`
+	ResumeCount    int                 `json:"resume_count,omitempty"`
+	Failure        *cliFailure         `json:"failure"`
+	Error          *cliError           `json:"error"`
 }
 
 func nonNilDiagnostics(diagnostics []graph.Diagnostic) []graph.Diagnostic {

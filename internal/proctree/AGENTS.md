@@ -18,6 +18,7 @@ it and reaches Git only through `gitstate.Run`.
 | Unix process group, request, grace, force, verify | `proctree_unix.go` |
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
 | Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `procfs_linux.go` (mounts, last process id), `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
+| `ListGroups`: `GroupMembers` for many groups from one reading of the process table (ADR-0083 reports) | `groups.go`, `readGroups` in `identity_linux.go`, `identity_darwin.go` |
 | `Recorder`, `RecordEntry`: what an owned-process record is told | `recorder.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
@@ -82,6 +83,9 @@ it and reaches Git only through `gitstate.Run`.
   with an unchanged last process id (`/proc/loadavg`) around both; the argument is
   at `scanGroupTwice`. It gives up (error, `Empty` false) while other programs
   keep forking. On macOS such a list is not proof, and `Empty` does not use it.
+- `ListGroups` must answer no more than `GroupMembers` would: its two scans and
+  two readings of the last process id are shared by all asked groups, and a group
+  they do not settle is asked again alone.
 - Reading an identity reports "cannot be read" as an error, never as a guess or
   as `ErrNoProcess`: that needs ESRCH from the kernel. Reading signals nothing
   and gives no right to signal.
