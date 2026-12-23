@@ -3810,8 +3810,9 @@ features:
     acceptance:
       - id: F0.1a-AC1
         text: "Syntetyczny korpus pokrywający tabelę mapowania importuje się bez błędów graph validate; ostrzeżenia zgadzają się z raportem."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportedCorpusValidatesAndWarningsMatchTheReport"
       - id: F0.1a-AC2
         text: "Dwie niezależne gałęzie shell zasilające trzeci node przez stdout dają po imporcie ten sam wynik co plik referencyjny i działają równolegle."
         status: met
@@ -3832,6 +3833,7 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/graphimport_test.go::TestImportIsDeterministic"
+          - "cmd/agentplane/graphimport_slice2_test.go::TestImportOfForeachAndHumanMatchesTheGoldenGraph"
       - id: F0.1a-AC6
         text: "Stdout upstream z $(touch pwned) trafia downstream jako dane; plik pwned nie powstaje."
         status: met
@@ -3842,7 +3844,7 @@ features:
     decisions: ["ADR-0069"]
     divergences: []
     tasks: [206]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208)."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). Wycinki 1 i 2 zaimplementowane, AC1-AC6 spełnione; import prawdziwych grafów z sekcji Validation ADR-0069 nie został wykonany."
   - id: F3.9d
     name: "Blast radius v0"
     kind: derived

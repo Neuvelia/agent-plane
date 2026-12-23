@@ -149,7 +149,8 @@ stored segments, supplies the process table and prints.
 - Shared diagnostics and API parity: `validation_test.go`,
   `parity_corpus_test.go`.
 - `graph import` report streams, exit codes and determinism: `graphimport_test.go`;
-  running imported graphs: `graphimport_run_test.go`.
+  running imported graphs: `graphimport_run_test.go`; `foreach`, human nodes
+  and `--workdir`: `graphimport_slice2_test.go` (golden graph in `testdata/agentctl`).
 - Watch ordering, progress omission, broken pipes and cancellation:
   `output_test.go`, `progress_test.go`, `integration_test.go`.
 - Store opt-in, replay, secrets and failure precedence: `store_test.go`.

@@ -20,7 +20,7 @@ func refusals(report Report) []string {
 
 func wantRefused(t *testing.T, data []byte, location, reason string) {
 	t.Helper()
-	definition, report := Import(data)
+	definition, report := Import(data, Options{})
 	found := slices.ContainsFunc(report.Unsupported, func(u Unsupported) bool {
 		return u.Location == location && strings.Contains(u.Reason, reason)
 	})
@@ -98,7 +98,7 @@ func TestSourceStructureIsStrict(t *testing.T) {
 
 func TestTimeoutBounds(t *testing.T) {
 	for seconds, accepted := range map[int]bool{0: false, 1: true, 86400: true, 86401: false} {
-		definition, report := Import(source("  a: {type: shell, run: x, timeout_s: " + strconv.Itoa(seconds) + "}\n"))
+		definition, report := Import(source("  a: {type: shell, run: x, timeout_s: "+strconv.Itoa(seconds)+"}\n"), Options{})
 		if (definition != nil) != accepted {
 			t.Errorf("timeout_s %d: accepted %v, want %v (%q)", seconds, definition != nil, accepted, refusals(report))
 		}
@@ -107,7 +107,7 @@ func TestTimeoutBounds(t *testing.T) {
 
 func TestMessagesDoNotEchoSourceValues(t *testing.T) {
 	long := strings.Repeat("s3cr3t", 40)
-	_, report := Import([]byte("version: 1\nname: g\n" + long + ": 1\nnodes:\n  " + long + ": {type: " + long + ", run: \"{{ " + long + " }}\", " + long + ": 1}\n"))
+	_, report := Import([]byte("version: 1\nname: g\n"+long+": 1\nnodes:\n  "+long+": {type: "+long+", run: \"{{ "+long+" }}\", "+long+": 1}\n"), Options{})
 	for _, entry := range refusals(report) {
 		if strings.Contains(entry, "s3cr3ts3cr3t") {
 			t.Errorf("echoed source text: %q", entry)
@@ -123,7 +123,7 @@ func TestLineNumberCountsTrimmedBlankLines(t *testing.T) {
 }
 
 func TestRepeatedPlaceholdersGiveOneEdgeAndOneBinding(t *testing.T) {
-	definition, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, depends_on: [a], run: \"echo {{ nodes.a.output.stdout }} {{nodes.a.output.stdout}} {{ inputs.k }} {{ inputs.k }}\"}\n"))
+	definition, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, depends_on: [a], run: \"echo {{ nodes.a.output.stdout }} {{nodes.a.output.stdout}} {{ inputs.k }} {{ inputs.k }}\"}\n"), Options{})
 	if definition == nil || len(definition.Edges) != 1 || len(definition.GraphInputBindings) != 1 || len(definition.Nodes["b"].Inputs) != 2 {
 		t.Fatalf("definition %#v, refusals %q", definition, refusals(report))
 	}

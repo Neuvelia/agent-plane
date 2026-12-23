@@ -48,6 +48,9 @@ var importCorpus = map[string]string{
 	"ordering only":                         "version: 1\nname: g\nnodes:\n  a: {type: shell, run: \"true\"}\n  b: {type: shell, run: \"true\", depends_on: [a]}\n",
 	"leading blank space":                   "version: 1\nname: g\nnodes:\n  a: {type: shell, run: \"\\n\\t echo x\\n\"}\n",
 	"weakened":                              "version: 1\nname: g\nnodes:\n  a: {type: shell, run: \"true\", network: false, workdir: run}\n",
+	"relative cwd":                          "version: 1\nname: g\nnodes:\n  a: {type: shell, run: \"true\", cwd: sub/dir}\n",
+	"foreach and fan-in":                    "version: 1\nname: g\nnodes:\n  a: {type: shell, run: \"echo {{ item }}\", foreach: [x, z]}\n  b: {type: shell, run: \"true\", depends_on: [a]}\n",
+	"human":                                 "version: 1\nname: g\nnodes:\n  a: {type: shell, run: \"true\"}\n  ok: {type: human, prompt: \"Ship it?\", blast_radius: L2, depends_on: [a]}\n  b: {type: shell, run: \"true\", depends_on: [ok]}\n  last: {type: human, blast_radius: 3, depends_on: [b]}\n",
 }
 
 func importFixture(t *testing.T, name string) string {
@@ -59,7 +62,7 @@ func importFixture(t *testing.T, name string) string {
 // roadmap: F0.1a-AC1
 func TestImportedCorpusValidatesAndWarningsMatchTheReport(t *testing.T) {
 	for name := range importCorpus {
-		code, report, output := importJSONRun(t, importFixture(t, name), "--allow-weaker")
+		code, report, output := importJSONRun(t, importFixture(t, name), "--allow-weaker", "--workdir", t.TempDir())
 		if code != exitOK || report.GraphPath != output || len(report.Unsupported) != 0 {
 			t.Fatalf("%s: code %d report %#v", name, code, report)
 		}
@@ -131,12 +134,13 @@ func TestImportRefusesEveryUnsupportedConstructWithItsFeature(t *testing.T) {
 	cases := []struct{ node, location, feature string }{
 		{"{type: shell, run: x, run_always: true}", "a.run_always", "no feature"},
 		{"{type: shell, run: x, expect_status: OK}", "a.expect_status", "F1.4b"},
-		{"{type: shell, run: x, foreach: [p, q]}", "a.foreach", "F0.1a, next slice"},
+		{"{type: shell, run: x, foreach: [1.5]}", "a.foreach", "no feature"},
 		{"{type: shell, run: x, foreach: \"{{ inputs.list }}\"}", "a.foreach", "FX.1"},
-		{"{type: shell, run: \"echo {{ item }}\"}", "a.run", "F0.1a, next slice"},
-		{"{type: human, prompt: ok}", "a.type", "F0.1a, next slice"},
-		{"{type: human, blast_radius: high}", "a.blast_radius", "F0.1a, next slice"},
-		{"{type: shell, run: x, cwd: sub/dir}", "a.cwd", "F0.1a, next slice"},
+		{"{type: shell, run: \"echo {{ item }}\"}", "a.run", "no feature"},
+		{"{type: human, prompt: ok, foreach: [p]}", "a.foreach", "no feature"},
+		{"{type: human, blast_radius: high}", "a.blast_radius", "no feature"},
+		{"{type: human, when: \"yes\"}", "a.when", "no feature"},
+		{"{type: shell, run: x, cwd: sub/dir}", "a.cwd", ""},
 		{"{type: agent}", "a.type", "F1.6b"},
 		{"{type: remote}", "a.type", "no feature"},
 		{"{type: shell, run: \"curl secret://token\"}", "a.run", "no import mapping"},
@@ -250,6 +254,7 @@ func TestImportOutputModesAndExitCodes(t *testing.T) {
 		{"--from", "agentctl-v1"},
 		{"--from", "agentctl-v1", source, source},
 		{"--from", "agentctl-v1", source, "--workdir", "x"},
+		{"--from", "agentctl-v1", source, "--workdir", ""},
 		{"--from", "agentctl-v1", source, "--output", source},
 	} {
 		if code, out, _ := cli(t, append([]string{"graph", "import"}, args...)...); code != exitUsage || out != "" {
@@ -324,7 +329,7 @@ func FuzzImportedScriptSurvivesSerialization(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, script string) {
 		data := []byte("version: 1\nname: g\nnodes:\n  a:\n    type: shell\n    run: " + strconv.QuoteToASCII(script) + "\n")
-		definition, report := agentctl.Import(data)
+		definition, report := agentctl.Import(data, agentctl.Options{})
 		if definition == nil {
 			return
 		}
