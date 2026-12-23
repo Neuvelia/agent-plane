@@ -90,7 +90,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 9/11 | #184, #187, #330, #331, #376, #399, #407, #414 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
-| F3.11 | Local Diagnostics | P1 | in_progress | 0/1 |  |
+| [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | in_progress | 0/1 |  |
 
 ## Phase 4 - Connected Control Plane (v0.5)
 
@@ -206,6 +206,9 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 - **F3.3-Q9** (F3.3): Before T4b: when the log of an interrupted run already holds a failed node, should resume only finish the run as failed, like a fail-fast live run? Today the planner requires --retry for uncertain nodes and then plans the remaining nodes (docs/features/F3.3-resume-recovery.md, question 9).
 - **F3.3-Q10** (F3.3): Before T4b: may --approve/--reject at resume decide a pending human node, or an uncertain one named in --retry, in advance? Today only a waiting node is accepted (docs/features/F3.3-resume-recovery.md, question 10).
 - **F3.3-Q11** (F3.3): Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11).
+- **F3.11-Q1** (F3.11): Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1).
+- **F3.11-Q2** (F3.11): Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2).
+- **F3.11-Q3** (F3.11): Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3).
 
 ## Open criteria
 
@@ -218,7 +221,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu, którego ta kompilacja nie umie zablokować; samo blokowanie zapisu wymaga T5-T7 i F3.9b. |
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
-| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego |
+| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2b-AC15 | Ręczny test z prawdziwym CLI: token z claude setup-token, ANTHROPIC_API_KEY nieustawiony, graf z docs/validation/F2.14-desktop-agents.md z environment_refs [CLAUDE_CODE_OAUTH_TOKEN] kończy się sukcesem, a token nie występuje w store ani w workspace. |  | Nie wykonany: wymaga konta Claude i prawdziwego CLI na komputerze właściciela (#382). Odczyt statyczny pakietu 2.1.355 (addendum w docs/validation/F1.2b-claude-code-spike.md) nie zastępuje uruchomienia. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
