@@ -91,6 +91,24 @@ func (c *Collector) PersistError() error {
 	return c.persistErr
 }
 
+// Continue makes the collector go on after the events an earlier process of the
+// same run recorded: numbering follows the last of them and their progress
+// counts against the retention bounds. It must be called before the first
+// Append. The earlier events are not part of Snapshot.
+func (c *Collector) Continue(recorded []events.Event) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, e := range recorded {
+		c.sequence = max(c.sequence, e.Sequence)
+		if !events.IsProgress(e.Type) {
+			continue
+		}
+		encoded, _ := json.Marshal(e)
+		c.retainedBytes += len(encoded)
+		c.retainedItems++
+	}
+}
+
 // record must be called with c.mu held for an event that was just retained.
 func (c *Collector) record(e events.Event) {
 	if c.persist == nil || c.persistErr != nil {

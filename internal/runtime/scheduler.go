@@ -268,8 +268,6 @@ type runMachine struct {
 // Run executes one validated graph in memory. A non-nil error means preflight
 // failed and no run started. Runtime failures are represented in RunResult.
 // Callers must not mutate definition or inputs while Run is active.
-//
-//nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
 func Run(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (run.Result, error) {
 	prepared, err := preflightRun(ctx, definition, inputs, executor, options)
 	if err != nil {
@@ -281,126 +279,20 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 	}
 	// The run deadline and a cancel handle cancel a derived run context with a
 	// typed cause. The emitter keeps the caller's context (live delivery).
-	runCtx, cancelRun := runContext(ctx, definition, options)
+	limit := authoredDeadline(definition, options)
+	runCtx, cancelRun := runContext(ctx, limit, options.CancelHandle)
 	defer cancelRun(nil)
 	prepared.runCtx, prepared.cancelRun = runCtx, cancelRun
 	machine, dependencies, err := initializeRun(ctx, definition, options, prepared)
 	if err != nil {
 		return run.Result{}, err
 	}
-	defer armRunDeadline(definition, options, cancelRun)()
-	ctx = runCtx
-	defer context.AfterFunc(ctx, machine.requestRunCancel)()
-	plan := prepared.plan
-	graphInputs := prepared.graphInputs
-	redactionTemplate := prepared.redactionTemplate
-	limit := prepared.limit
-	if limit > len(machine.ids) {
-		limit = len(machine.ids)
-	}
-
-	for {
-		if ctx.Err() != nil {
-			machine.cancelUnstarted()
-			machine.finish(ctx, run.RunCancelled)
-			return machine.snapshot(), nil
-		}
-		failures := machine.promoteReady(ctx, plan, graphInputs, dependencies)
-		if len(failures) > 0 {
-			machine.result.Failure = failures[0]
-			machine.skipUnstarted()
-			machine.finish(ctx, run.RunFailed)
-			return machine.snapshot(), nil
-		}
-		if ctx.Err() != nil {
-			machine.cancelUnstarted()
-			machine.finish(ctx, run.RunCancelled)
-			return machine.snapshot(), nil
-		}
-
-		batch := machine.nextBatch(limit)
-		if len(batch) == 0 {
-			if machine.allSucceeded() {
-				outputs, resolution := plan.ResolveGraphOutputs(machine.outputs)
-				if !resolution.Valid() {
-					machine.result.Failure = &run.Failure{Kind: run.FailureGraphOutput, Diagnostics: resolution.Diagnostics}
-					machine.finish(ctx, run.RunFailed)
-				} else {
-					machine.result.Outputs = sortedPortValues(outputs)
-					machine.finish(ctx, run.RunSucceeded)
-				}
-			} else {
-				machine.result.Failure = &run.Failure{Kind: run.FailureScheduler, Err: errors.New("no runnable nodes remain in validated graph")}
-				machine.skipUnstarted()
-				machine.finish(ctx, run.RunFailed)
-			}
-			return machine.snapshot(), nil
-		}
-
-		if machine.logLost() {
-			machine.result.Failure = &run.Failure{Kind: run.FailureScheduler, Err: errLogLost}
-			machine.skipUnstarted()
-			machine.finish(ctx, run.RunFailed)
-			return machine.snapshot(), nil
-		}
-
-		state := batchState{
-			attempts:  map[string]events.AttemptID{},
-			numbers:   map[string]int{},
-			feedbacks: map[string]*run.CorrectionFeedback{},
-			baselines: map[string]*gitstate.Baseline{},
-			diffs:     map[string]DiffSnapshot{},
-			ladders:   map[string]*tierLadder{},
-			baselined: map[string]bool{},
-		}
-		for len(batch) > 0 {
-			results := machine.runBatchWorkers(ctx, executor, batch, &state, redactionTemplate)
-			retry := machine.acceptBatchResults(ctx, definition, results, &state)
-			machine.releaseIsolated(ctx)
-			failed := false
-			for _, id := range machine.ids {
-				if machine.nodes[id].State == run.NodeFailed {
-					failed = true
-				}
-			}
-			if failed || ctx.Err() != nil {
-				for _, id := range retry {
-					machine.transitionNode(id, run.NodeCancelled)
-				}
-				break
-			}
-			batch = retry
-		}
-		for _, id := range machine.ids {
-			if machine.nodes[id].State == run.NodeRunning {
-				machine.transitionNode(id, run.NodeCancelled)
-			}
-		}
-		for _, id := range machine.ids {
-			if node := machine.nodes[id]; node.State == run.NodeFailed {
-				machine.result.Failure = node.Failure
-				break
-			}
-		}
-		if machine.result.Failure != nil {
-			machine.skipUnstarted()
-			machine.finish(ctx, run.RunFailed)
-			return machine.snapshot(), nil
-		}
-		if ctx.Err() != nil {
-			machine.cancelUnstarted()
-			machine.finish(ctx, run.RunCancelled)
-			return machine.snapshot(), nil
-		}
-	}
+	s := schedule{machine: machine, executor: executor, definition: definition, prepared: prepared, dependencies: dependencies}
+	return s.execute(runCtx, limit), nil
 }
 
 func newRunMachine(ctx context.Context, definition *graph.Definition, options Options) (*runMachine, error) {
-	live, persist := options.LiveEvents, options.Persist
-	if options.GraphVersion == nil || options.Clock == nil || options.IDs == nil {
-		return nil, errors.New("runtime options: GraphVersion, Clock and IDs are required")
-	}
-	version, err := graph.SemanticVersion(definition, options.GraphVersion)
+	version, err := runVersion(definition, options)
 	if err != nil {
 		return nil, err
 	}
@@ -408,6 +300,20 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 	if err != nil {
 		return nil, err
 	}
+	return buildRunMachine(ctx, definition, options, run.Result{GraphID: definition.ID, GraphVersion: version, RunID: runID, State: run.RunRunning})
+}
+
+// runVersion checks the options every run needs and returns the graph version.
+func runVersion(definition *graph.Definition, options Options) (string, error) {
+	if options.GraphVersion == nil || options.Clock == nil || options.IDs == nil {
+		return "", errors.New("runtime options: GraphVersion, Clock and IDs are required")
+	}
+	return graph.SemanticVersion(definition, options.GraphVersion)
+}
+
+// buildRunMachine makes the machine of the identified run with every node
+// pending under a new node-run ID.
+func buildRunMachine(ctx context.Context, definition *graph.Definition, options Options, identity run.Result) (*runMachine, error) {
 	ids := make([]string, 0, len(definition.Nodes))
 	for id := range definition.Nodes {
 		ids = append(ids, id)
@@ -419,7 +325,7 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		nodes:       make(map[string]*run.NodeResult, len(ids)),
 		resolved:    make(map[string]map[string]graph.Value, len(ids)),
 		outputs:     make(map[string]map[string]graph.Value, len(ids)),
-		result:      run.Result{GraphID: definition.ID, GraphVersion: version, RunID: runID, State: run.RunRunning},
+		result:      identity,
 		nodeStarted: make(map[string]time.Time, len(ids)),
 		attemptIDs:  options.IDs,
 		clock:       options.Clock,
@@ -438,8 +344,8 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		}
 		m.nodes[id] = &run.NodeResult{NodeID: id, NodeRunID: nodeRunID, State: run.NodePending}
 	}
-	m.emitter = trace.NewCollectorWithLiveEvents(ctx, options.Clock, runID, definition.ID, version, live)
-	m.emitter.SetPersist(persist)
+	m.emitter = trace.NewCollectorWithLiveEvents(ctx, options.Clock, identity.RunID, definition.ID, identity.GraphVersion, options.LiveEvents)
+	m.emitter.SetPersist(options.Persist)
 	if options.RunMetadata != nil {
 		m.metadata = collectMetadata(ctx, options.RunMetadata)
 	}

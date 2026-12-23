@@ -376,3 +376,19 @@ func TestCollectorDeliversOnlyPersistedEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestContinuedCollectorFollowsTheRecordedEvents(t *testing.T) {
+	progress := events.Event{Type: events.LogChunk, Sequence: 7, Payload: events.LogChunkPayload{Stream: events.Stdout, Data: []byte("x")}}
+	c := NewCollector(system.Clock{}, "run", "graph", "v")
+	c.Continue([]events.Event{{Type: events.RunStarted, Sequence: 1}, progress})
+	e, err := c.Append(events.Event{Type: events.RunResumed, Payload: events.RunResumedPayload{RuntimeVersion: "v", Kept: []string{}, Pending: []string{}, Uncertain: []string{}, Retried: []string{}, Waiting: []string{}}})
+	if err != nil || e.Sequence != 8 {
+		t.Fatalf("sequence %d, %v", e.Sequence, err)
+	}
+	if c.retainedItems != 1 || c.retainedBytes == 0 {
+		t.Errorf("earlier progress is not counted: %d items, %d bytes", c.retainedItems, c.retainedBytes)
+	}
+	if got := c.Snapshot(); len(got) != 1 {
+		t.Errorf("snapshot holds %d events", len(got))
+	}
+}
