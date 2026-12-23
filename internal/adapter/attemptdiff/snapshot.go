@@ -99,6 +99,9 @@ func (r *Recorder) Snapshot(ctx context.Context, workspace string) (Snapshot, er
 		return Snapshot{}, err
 	}
 	snap := Snapshot{root: root, entries: map[string]entry{}}
+	if err := snap.checkNames(ctx); err != nil {
+		return Snapshot{}, err
+	}
 	for _, path := range slices.Sorted(maps.Keys(index)) {
 		if err := r.observe(ctx, &snap, path, index[path]); err != nil {
 			return Snapshot{}, err
@@ -119,6 +122,19 @@ func (s *Snapshot) note(code string) {
 	if s.diag == "" {
 		s.diag = code
 	}
+}
+
+// checkNames notes names Git's listing may hide (Windows); only a cancelled or
+// timed out walk fails the capture.
+func (s *Snapshot) checkNames(ctx context.Context) error {
+	err := gitstate.CheckNames(ctx, s.root)
+	if ctx.Err() != nil {
+		return classifyGit(ctx.Err())
+	}
+	if err != nil {
+		s.note(events.DiffUnsupportedEntry)
+	}
+	return nil
 }
 
 func (r *Recorder) observe(ctx context.Context, snap *Snapshot, path string, tracked indexEntry) error {
