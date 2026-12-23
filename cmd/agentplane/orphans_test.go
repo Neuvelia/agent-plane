@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -131,7 +132,9 @@ func storeBytes(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		info, err := entry.Info()
+		// Not entry.Info: Windows answers it from the parent directory's index,
+		// whose times lag behind the file.
+		info, err := os.Lstat(path)
 		if err != nil {
 			return err
 		}
@@ -203,6 +206,15 @@ func TestRunsOrphansJSONShape(t *testing.T) {
 	}
 }
 
+// onThisPlatform picks what the real CLI prints: Windows answers with the Job
+// Object sentence instead of reading records.
+func onThisPlatform(records, windows string) string {
+	if runtime.GOOS == windowsGOOS {
+		return windows
+	}
+	return records
+}
+
 func TestRunsOrphansUsageAndUnknownRun(t *testing.T) {
 	dir := t.TempDir()
 	cases := map[string]struct {
@@ -214,7 +226,7 @@ func TestRunsOrphansUsageAndUnknownRun(t *testing.T) {
 		"invalid run ID": {[]string{"nope", "--store-dir", dir}, exitRun, "invalid run ID"},
 		"terminate":      {[]string{orphanRun, "--terminate", "--store-dir", dir}, exitUsage, "terminate"},
 		"two run IDs":    {[]string{orphanRun, cleanRun}, exitUsage, "positional"},
-		"empty store":    {[]string{"--store-dir", filepath.Join(dir, "none")}, exitOK, "Nothing to report"},
+		"empty store":    {[]string{"--store-dir", filepath.Join(dir, "none")}, exitOK, onThisPlatform("Nothing to report", jobObjectText)},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -243,7 +255,8 @@ func TestRunsOrphansOnWindowsNamesTheJobObject(t *testing.T) {
 
 func TestRunsShowAddsProcessesOnlyWhenThereIsSomethingToSay(t *testing.T) {
 	dir := orphanStore(t)
-	for run, want := range map[string]processReportState{orphanRun: processesRecorded, cleanRun: ""} {
+	interrupted := processReportState(onThisPlatform(string(processesRecorded), string(processesJobObject)))
+	for run, want := range map[string]processReportState{orphanRun: interrupted, cleanRun: ""} {
 		code, out, errOut := cli(t, "runs", "show", run, "--store-dir", dir, "--json")
 		var doc map[string]json.RawMessage
 		if err := json.Unmarshal([]byte(out), &doc); err != nil || code != exitOK {
@@ -256,11 +269,12 @@ func TestRunsShowAddsProcessesOnlyWhenThereIsSomethingToSay(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if present != (want != "") || (present && report.RunID != run) {
+		if present != (want != "") || report.State != want || (present && report.RunID != run) {
 			t.Fatalf("%s: processes %s", run, raw)
 		}
 		code, out, errOut = cli(t, "runs", "show", run, "--store-dir", dir)
-		if code != exitOK || strings.Contains(out, "processes of run") || strings.Contains(errOut, "processes of run "+run) != present {
+		said := onThisPlatform("processes of run "+run, jobObjectText)
+		if code != exitOK || strings.Contains(out, "processes of run") || strings.Contains(out, jobObjectText) || strings.Contains(errOut, said) != present {
 			t.Fatalf("%s: code=%d out=%q err=%q", run, code, out, errOut)
 		}
 	}
