@@ -1,0 +1,85 @@
+package resume
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// Code identifies why a run cannot be resumed.
+type Code string
+
+// Refusal codes (F3.3 FR2). Every one leaves the event log unchanged.
+const (
+	CodeLocked           Code = "E_RESUME_LOCKED"
+	CodeTerminal         Code = "E_RESUME_TERMINAL"
+	CodeGraphChanged     Code = "E_RESUME_GRAPH_CHANGED"
+	CodeValuesMissing    Code = "E_RESUME_VALUES_MISSING"
+	CodeValueCorrupt     Code = "E_RESUME_VALUE_CORRUPT"
+	CodeWorkspaceMissing Code = "E_RESUME_WORKSPACE_MISSING"
+	CodeUncertainNodes   Code = "E_RESUME_UNCERTAIN_NODES"
+)
+
+// ErrInconsistentLog reports a log whose events contradict each other or the
+// graph. It is not a refusal code: such a log is corrupt, and no
+// classification derived from it could be trusted.
+var ErrInconsistentLog = errors.New("inconsistent event log")
+
+// AffectedValue names a value that cannot be rehydrated: an output port of
+// NodeID, or the graph input Port when NodeID is empty.
+type AffectedValue struct {
+	NodeID string
+	Port   string
+	// SHA256 is the expected hash of the value file; empty when none is recorded.
+	SHA256 string
+}
+
+func (v AffectedValue) String() string {
+	name := v.NodeID + ".outputs." + v.Port
+	if v.NodeID == "" {
+		name = "inputs." + v.Port
+	}
+	if v.SHA256 == "" {
+		return name
+	}
+	return name + " (sha256 " + v.SHA256 + ")"
+}
+
+// Refusal is a typed answer that the run cannot be resumed now. Only the fields
+// that belong to Code are set.
+type Refusal struct {
+	Code Code
+	// Detail says what failed; it holds graph identifiers and hashes only.
+	Detail string
+	// Nodes lists every uncertain node without --retry, sorted.
+	Nodes []string
+	// Values lists every missing or corrupt value, sorted by node and port.
+	Values []AffectedValue
+	// RecordedGraph and CurrentGraph are the two hashes of a changed graph.
+	RecordedGraph string
+	CurrentGraph  string
+}
+
+func (r *Refusal) Error() string { return string(r.Code) + ": " + r.Detail }
+
+func refuseGraphChanged(recorded, current string) *Refusal {
+	return &Refusal{
+		Code: CodeGraphChanged, RecordedGraph: recorded, CurrentGraph: current,
+		Detail: fmt.Sprintf("the graph file no longer matches the run: recorded %q, now %q; restore the recorded graph to resume", recorded, current),
+	}
+}
+
+func refuseUncertain(nodes []string) *Refusal {
+	return &Refusal{
+		Code: CodeUncertainNodes, Nodes: nodes,
+		Detail: "nodes started without a recorded end and may have had side effects: " + strings.Join(nodes, ", ") + "; pass --retry for each to run it again",
+	}
+}
+
+func refuseValues(code Code, what string, values []AffectedValue) *Refusal {
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, value.String())
+	}
+	return &Refusal{Code: code, Values: values, Detail: what + ": " + strings.Join(names, ", ")}
+}
