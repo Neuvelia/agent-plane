@@ -174,6 +174,15 @@ func (n nodeWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, r
 	return gitWorkspace{h}, nil
 }
 
+func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
+	m, err := n.manager()
+	if err != nil {
+		return runtime.WorkspaceIntegration{}, err
+	}
+	res, err := m.Integrate(ctx, n.source(s), tipRef, unitCommit)
+	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
+}
+
 // Create and Integrate without a node record nothing; the runtime calls ForNode.
 func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, runID, nodeRunID string) (runtime.Workspace, error) {
 	return nodeWorkspaces{gitWorkspaces: g}.Create(ctx, s, runID, nodeRunID)
@@ -195,15 +204,6 @@ func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref s
 	}
 	res, err := m.Snapshot(ctx, gw.handle, ref)
 	return runtime.WorkspaceSnapshot{Commit: res.Commit, ChangedPaths: res.ChangedPaths}, err
-}
-
-func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
-	m, err := n.manager()
-	if err != nil {
-		return runtime.WorkspaceIntegration{}, err
-	}
-	res, err := m.Integrate(ctx, n.source(s), tipRef, unitCommit)
-	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
 }
 
 func (g *gitWorkspaces) Remove(ctx context.Context, w runtime.Workspace) error {
