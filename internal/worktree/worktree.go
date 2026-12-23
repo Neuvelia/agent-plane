@@ -30,6 +30,8 @@ var identityArgs = []string{"-c", "user.name=" + commitIdentity, "-c", "user.ema
 // removes only handles it created itself.
 type Manager struct {
 	root string // canonical, mode 0700, outside any source repository
+	// mountPoints lists what is mounted now; tests replace it.
+	mountPoints func() ([]string, error)
 
 	mu   sync.Mutex
 	live map[*Handle]struct{}
@@ -43,6 +45,7 @@ type Handle struct {
 	runID     string
 	nodeRunID string
 	pointer   []byte // contents of the .git file Git wrote at creation
+	metadata  string // canonical .git/worktrees/<id> that file named, in the source
 }
 
 // Path returns the absolute canonical worktree directory.
@@ -63,7 +66,7 @@ func NewManager(root string) (*Manager, error) {
 	if err != nil {
 		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
-	return &Manager{root: real, live: map[*Handle]struct{}{}}, nil
+	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}}, nil
 }
 
 // ensureRoot creates a missing root private to the user and rejects a root that is
@@ -113,7 +116,11 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err != nil {
 		return nil, fail(CodeCreate, "cannot read the .git file of the new worktree", err)
 	}
-	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer}
+	metadata, err := metadataDir(path, pointer)
+	if err != nil {
+		return nil, fail(CodeCreate, "cannot find the Git directory of the new worktree", err)
+	}
+	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer, metadata: metadata}
 	m.mu.Lock()
 	m.live[h] = struct{}{}
 	m.mu.Unlock()
@@ -262,27 +269,6 @@ func countChanged(ctx context.Context, dir, from, to string) (int, error) {
 		}
 	}
 	return n, nil
-}
-
-// Remove deletes a worktree this manager created, including untracked and
-// ignored files inside it. It never accepts a path, so a graph-controlled
-// string can never select what is deleted, and it refuses a path that now leads
-// somewhere else, such as the source checkout. On failure the directory is left
-// in place and stays tracked, so the caller can report its path and retry.
-func (m *Manager) Remove(ctx context.Context, h *Handle) error {
-	if err := m.requireLive(h); err != nil {
-		return err
-	}
-	if redirected(h.path) {
-		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
-	}
-	if _, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), "worktree", "remove", "--force", h.path); err != nil {
-		return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", err)
-	}
-	m.mu.Lock()
-	delete(m.live, h)
-	m.mu.Unlock()
-	return nil
 }
 
 func (m *Manager) requireLive(h *Handle) error {

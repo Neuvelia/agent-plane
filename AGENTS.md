@@ -120,6 +120,18 @@ the `env` provider for Shell nodes: per-node environment delivery, redaction of
 resolved values and an after-the-fact workspace scan. It is not a sandbox, does not
 protect a value from the process it is granted to, and leaves Agent `secret_env`, the
 keychain provider and policy enforcement to later work (F3.9).
+F3.9a (event schema 24, ADR-0086) adds the execution policy: `run` and `serve`
+take `--policy-mode audit|enforce`, `run` prints the permissions report in preflight
+(`serve` shows none) and each Shell/Agent node run of a graph with a policy records `policy_evaluated`. The Shell launcher resolves
+a command once through the runner's PATH and refuses `shell: off` and a command
+outside the `commands` allowlist; in enforce mode a refusal is a `policy_violation`
+with the red `execution_policy` Check Result and failure kind `policy_blocked`,
+in audit mode it is only recorded. Audit mode detects Shell `paths.write` when the
+node's cwd is the root of a Git work tree and records out-of-scope writes. A
+secret found in the workspace (`secret_in_workspace`) or a scan window that cannot
+be read (`scan_unobserved`) blocks the node in enforce mode. There is no Landlock
+or namespace confinement (F3.9b), the Agent integration refusal is pending (T7),
+and the Windows tests have not been run.
 Read the
 active feature spec before changing execution contracts; do not treat the roadmap as an executable spec.
 

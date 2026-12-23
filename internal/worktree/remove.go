@@ -1,0 +1,56 @@
+package worktree
+
+import (
+	"context"
+	"errors"
+
+	"agentplane/internal/gitstate"
+)
+
+// Remove deletes a worktree this manager created, including untracked and
+// ignored files inside it. It never accepts a path, so a graph-controlled
+// string can never select what is deleted, and it refuses a path that now leads
+// somewhere else, such as the source checkout, and a worktree with a mount in
+// it. On failure the directory is left in place and stays tracked, so the caller
+// can report its path and retry.
+//
+// Mounts are checked twice. The first check comes before anything touches the
+// directory: a dead FUSE or network mount over it fails like a replaced root, or
+// blocks. The second one stands directly before Git, to keep the race short.
+func (m *Manager) Remove(ctx context.Context, h *Handle) error {
+	if err := m.requireLive(h); err != nil {
+		return err
+	}
+	if err := m.refuseMounts(h); err != nil {
+		return err
+	}
+	if redirected(h.path) {
+		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted. Inspect it yourself, and do not delete it with git worktree remove --force: that can delete the files it leads to", nil)
+	}
+	if err := m.refuseMounts(h); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), "worktree", "remove", "--force", h.path); err != nil {
+		return m.removeFailure(h, err)
+	}
+	m.mu.Lock()
+	delete(m.live, h)
+	m.mu.Unlock()
+	return nil
+}
+
+// removeFailure describes a failed Git removal. A mount that appeared after the
+// check makes Git fail with a busy directory; the general advice to delete by
+// force would then finish off the files behind it. The same holds when a mount
+// can no longer be ruled out.
+func (m *Manager) removeFailure(h *Handle, cause error) error {
+	const lost = "; files behind a mount may already be deleted. "
+	inside, err := m.mountsIn(h)
+	if err != nil {
+		return fail(CodeMountTable, "git could not remove the worktree, and it is unknown whether something was mounted inside it meanwhile, because "+unlistedReason(err)+lost+unlistedAdvice+leftoverAdvice, errors.Join(cause, err))
+	}
+	if len(inside) > 0 {
+		return fail(CodeMounted, "git could not remove the worktree, and something was mounted inside it or its Git directory meanwhile, at "+nameMounts(inside)+lost+unmountAdvice+leftoverAdvice, cause)
+	}
+	return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", cause)
+}
