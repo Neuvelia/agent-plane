@@ -92,7 +92,11 @@ func TestRunsResumeFromAnotherDirectory(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
 	parent := t.TempDir()
 	workspace := filepath.Join(parent, "workspace")
-	if err := os.Mkdir(workspace, 0o700); err != nil {
+	// The workspace is a link: only PWD keeps its name, which the run recorded.
+	if err := os.Mkdir(workspace+"-real", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(workspace+"-real", workspace); err != nil {
 		t.Fatal(err)
 	}
 	path := graphFile(t, `schema_version: 0

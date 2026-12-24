@@ -168,7 +168,8 @@ that to `recordProcesses`.
 `runs resume` appends nothing before every precondition passed, and treats the
 manifest as untrusted: a new launch setting needs its check in `restoreLaunch`.
 It changes the process working directory to the recorded workspace, so resolve
-every path of the command line before that. Whatever it prints that did not pass
+every path of the command line before that. A path the manifest names is read
+only as a regular file (`readGraphFile`). Whatever it prints that did not pass
 the runtime's redactor (file names in refusals and warnings, Git messages, a
 finishing resume's output) goes through `secretMask`.
 

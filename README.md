@@ -141,7 +141,8 @@ takes the launch settings of the first process (workspace directory, adapters, `
 must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
 the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. Not yet resumable: graphs with
 `isolation: worktree`, waiting human nodes and decisions given with `--approve` / `--reject`, and, without a terminal,
-any graph with a human node.
+a run in which a human node has yet to ask. A secret that was changed since the first process is not noticed: its old
+value can reach the log and the command's output.
 
 `runs orphans` reports the processes a stored run may have left behind after its runner died
 (ADR-0083). Without `--terminate` it only reports: it signals nothing and changes no file. Every stored run (`run
