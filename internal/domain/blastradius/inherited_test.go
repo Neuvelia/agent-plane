@@ -1,0 +1,75 @@
+package blastradius
+
+import (
+	"slices"
+	"testing"
+)
+
+// tableNodes is every combination of the facts the FR1 table reads.
+func tableNodes() []Node {
+	evidence := func(paths ...string) *Evidence {
+		e := &Evidence{}
+		for _, path := range paths {
+			e.ChangedFiles = append(e.ChangedFiles, ChangedFile{Path: path, Provenance: ProvenanceObserved})
+		}
+		return e
+	}
+	nodes := []Node{{ID: "n"}}
+	for _, kind := range []Kind{KindAgent, KindShell, KindHuman, KindReadOnlyGate, KindCommandGate} {
+		nodes = append(nodes, Node{ID: "n", Kind: kind})
+	}
+	vary := func(apply ...func(*Node)) {
+		grown := []Node{}
+		for _, node := range nodes {
+			for _, change := range apply {
+				copied := node
+				change(&copied)
+				grown = append(grown, copied)
+			}
+		}
+		nodes = grown
+	}
+	vary(func(*Node) {}, func(n *Node) { n.Isolation = IsolationWorktree })
+	vary(func(*Node) {}, func(n *Node) { n.AllowedPaths = []string{"src/"} })
+	vary(func(*Node) {}, func(n *Node) { n.Evidence = evidence() }, func(n *Node) { n.Evidence = evidence("src/a.go") }, func(n *Node) { n.Evidence = evidence("out.go") })
+	vary(func(*Node) {}, func(n *Node) { n.ScopeCheck = &ScopeCheck{AllowedPaths: []string{"src/"}, Ran: true} }, func(n *Node) { n.ScopeCheck = &ScopeCheck{} })
+	vary(func(*Node) {}, func(n *Node) { n.Permissions = &Permissions{} }, func(n *Node) { n.SecretEnv = []string{"token"} })
+	return nodes
+}
+
+func inheritances() []Inherited {
+	return []Inherited{
+		{}, {ChangedFiles: []string{"src/a.go"}}, {ChangedFiles: []string{"out.go"}},
+		{OutOfScope: true}, {OutOfScope: true, OutOfScopePaths: []string{"out.go"}},
+	}
+}
+
+// Inherited facts only raise the level and never stand in for a fact the node
+// lacks (F3.3-Q14).
+func TestInheritedFactsNeverLowerTheLevel(t *testing.T) {
+	for _, node := range tableNodes() {
+		without := Compute([]Node{node})
+		for _, inherited := range inheritances() {
+			node.Inherited = &inherited
+			with := Compute([]Node{node})
+			if with.Level < without.Level {
+				t.Fatalf("level fell from %s to %s for %+v with %+v", without.Level, with.Level, node, inherited)
+			}
+			for _, reason := range without.Reasons {
+				if reason.Code != CodeReadOnly && !slices.Contains(with.Reasons, reason) {
+					t.Fatalf("reason %+v disappeared for %+v with %+v", reason, node, inherited)
+				}
+			}
+		}
+	}
+}
+
+func TestInheritedChangeOutsideTheScopeIsAViolation(t *testing.T) {
+	node := Node{ID: "n", Kind: KindAgent, AllowedPaths: []string{"src/"}, Evidence: &Evidence{}, Permissions: &Permissions{}}
+	node.Inherited = &Inherited{ChangedFiles: []string{"out.go"}, OutOfScope: true, OutOfScopePaths: []string{"out.go"}}
+	got := Compute([]Node{node})
+	want := []Reason{{Code: CodeScopeViolation, NodeID: "n", Path: "out.go"}}
+	if got.Level != L3 || !slices.Equal(got.Reasons, want) {
+		t.Fatalf("result = %+v, want L3 %+v", got, want)
+	}
+}

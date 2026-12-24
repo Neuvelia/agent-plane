@@ -75,4 +75,17 @@ type Node struct {
 	SecretEnv       []string
 	EnvironmentRefs []string
 	Permissions     *Permissions
+	Inherited       *Inherited
+}
+
+// Inherited is what abandoned node runs of the node recorded (F3.3-Q14). It is
+// read beside the node's own facts and never in their place, so it can only
+// raise the level.
+type Inherited struct {
+	// ChangedFiles are the observed changed paths.
+	ChangedFiles []string
+	// OutOfScope reports a recorded change outside the scope; OutOfScopePaths
+	// names those that were recorded.
+	OutOfScope      bool
+	OutOfScopePaths []string
 }
