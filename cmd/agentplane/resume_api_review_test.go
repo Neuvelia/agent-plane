@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"agentplane/internal/adapter/yamlgraph"
 	"agentplane/internal/agent"
 	"agentplane/internal/api"
 	"agentplane/internal/domain/graph"
@@ -103,7 +105,38 @@ func TestServedSettingsKeepTheModeOfServe(t *testing.T) {
 	host := &serveHost{config: serveRunOptions{policyMode: graph.PolicyModeEnforce}}
 	launch := restoredLaunch{policyMode: graph.PolicyModeAudit, manifest: store.Manifest{GraphPath: filepath.Join(t.TempDir(), "g.yaml")}}
 	host.settle(&launch, nil)
-	if launch.policyMode != graph.PolicyModeEnforce || host.weakened {
-		t.Fatalf("mode %q weakened=%v", launch.policyMode, host.weakened)
+	if launch.policyMode != graph.PolicyModeEnforce || host.recorded != graph.PolicyModeAudit {
+		t.Fatalf("mode %q recorded %q", launch.policyMode, host.recorded)
+	}
+}
+
+// Lines are read where the parser puts them, not where a key of the file does.
+func TestUnparsedGraphNamesNoLineFromTheContent(t *testing.T) {
+	for name, text := range map[string]string{
+		"key with a newline": "schema_version: 0\n\"x\\nline 4111222233334444:\": 1\n",
+		"anchor":             "id: *line4111222233334444\n",
+	} {
+		_, err := yamlgraph.Parse([]byte(text))
+		if err == nil {
+			t.Fatalf("%s parsed", name)
+		}
+		if message := unparsedGraph("g.yaml", err).Error(); strings.Contains(message, "4111222233334444") {
+			t.Fatalf("%s: %s", name, message)
+		}
+	}
+	_, err := yamlgraph.Parse([]byte("schema_version: 0\nunknown: 1\n"))
+	if lines := yamlgraph.ErrorLines(err); !slices.Equal(lines, []string{"2"}) {
+		t.Fatalf("%v of %v", lines, err)
+	}
+}
+
+// An unknown manifest field is refused without its name.
+func TestResumeNamesNoUnknownManifestField(t *testing.T) {
+	s, _, id := cutRun(t)
+	editManifest(t, s, id, func(m map[string]any) { m["field-from-the-file-51"] = true })
+	_, plain, errout := resumeCLI(t, s, id, "--retry", "b")
+	answer := postResume(t, serveStore(t, s), id, `{"retry":["b"]}`)
+	if shown := plain + errout + answer.body; !strings.Contains(shown, "unknown field") || strings.Contains(shown, "field-from-the-file-51") {
+		t.Fatalf("%s", shown)
 	}
 }

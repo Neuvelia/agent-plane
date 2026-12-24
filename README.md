@@ -149,7 +149,9 @@ value can reach the log and the command's output.
 `POST /runs/{id}/resume` of the loopback API is the same resume (`{"approve":[],"reject":[],"retry":[]}`; `202` with the
 run ID and warnings, `409` with the `E_RESUME_*` code otherwise). `serve` resumes only a run whose recorded workspace is
 the directory it works in, runs Agent nodes only with the adapters it was started with (same binary and option) in
-registered repositories, and never widens its own policy mode, concurrency or redactions. A human node that the body
+registered repositories, and never widens its own policy mode, concurrency or redactions. A run recorded as `audit`
+and resumed once by an enforcing `serve` has `enforce` in its log: unless the graph enforces, `runs resume` refuses it
+afterwards and only this route resumes it, in enforce mode. A human node that the body
 does not decide waits for `POST /runs/{id}/decisions/{nodeRun}`.
 
 `runs orphans` reports the processes a stored run may have left behind after its runner died

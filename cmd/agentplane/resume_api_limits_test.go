@@ -142,7 +142,8 @@ func TestResumeAPIKeepsTheEnforceModeOfTheLog(t *testing.T) {
 	before := len(recordedOf(t, s, id, events.PolicyEvaluated))
 	server := serveStore(t, s)
 	answer := postResume(t, server, id, `{"retry":["v"]}`)
-	if answer.status != http.StatusAccepted || !hasWarning(answer.Warnings, policyModeWeakerWarning) {
+	if answer.status != http.StatusAccepted || !hasWarning(answer.Warnings, policyModeWeakerWarning) ||
+		!strings.Contains(answer.body, "records enforce mode, its launch manifest a weaker one") {
 		t.Fatalf("%d %s", answer.status, answer.body)
 	}
 	awaitServedEnd(t, server, id)
@@ -264,4 +265,23 @@ func TestServedResumeIsNotOfferedOnWindows(t *testing.T) {
 	if !errors.As(err, &refusal) || refusal.Status != http.StatusConflict || refusal.Code != resumeRefusedCode || !strings.Contains(refusal.Message, "Windows") {
 		t.Fatalf("%v", err)
 	}
+}
+
+// An unedited manifest of an enforcing graph says audit, and nothing is wrong.
+func TestResumeAPIDoesNotWarnForAnEnforcingGraph(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	dir := t.TempDir()
+	doc := strings.Replace(enforcedDoc, "inputs: {}\n", "inputs: {}\npolicy: {mode: enforce}\n", 1)
+	if code, _, errout := cli(t, "run", graphFile(t, doc), "--store-dir", dir, "--resumable"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	s := store.Store{Dir: dir}
+	id, _ := onlyRun(t, dir)
+	cutLog(t, s, id, events.NodeStarted, "v")
+	server := serveStore(t, s)
+	answer := postResume(t, server, id, `{"retry":["v"]}`)
+	if answer.status != http.StatusAccepted || hasWarning(answer.Warnings, policyModeWeakerWarning) {
+		t.Fatalf("%d %s", answer.status, answer.body)
+	}
+	awaitServedEnd(t, server, id)
 }

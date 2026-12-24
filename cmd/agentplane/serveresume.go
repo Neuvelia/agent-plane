@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"agentplane/internal/api"
+	"agentplane/internal/app/permissions"
 	"agentplane/internal/canonpath"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
@@ -147,8 +149,8 @@ func (s serveResumer) append(writer *store.DeferredWriter, e events.Event) error
 }
 
 // release takes the run out of the hub if nothing was appended and then
-// releases its lock, in that order: the next resume of the run starts only when
-// this one holds no entry.
+// releases its lock. A failed first append releases the lock earlier, in the
+// store; the hub never restores a withdrawn entry, so that order is harmless.
 func (s serveResumer) release(resumed *api.ResumedRun, writer io.Closer) error {
 	resumed.Withdraw()
 	err := writer.Close()
@@ -182,21 +184,24 @@ type serveHost struct {
 	dir string
 	// elsewhere reports a recorded workspace that exists and is another one.
 	elsewhere bool
-	// weakened reports a manifest whose policy mode is weaker than one the log
-	// records.
-	weakened bool
+	// recorded is the policy mode of the manifest, before settle.
+	recorded graph.PolicyMode
 }
 
-// policyModeWeakerWarning is the warning of such a manifest: the command
-// refuses the run, `serve` resumes it under the recorded mode.
+// policyModeWeakerWarning says that the log records a stronger policy mode
+// than the run's manifest and graph give. The command refuses such a run,
+// `serve` resumes it under the recorded mode.
 const policyModeWeakerWarning = "manifest_policy_mode_weaker"
 
+// warnings compares as the command does, the graph's own mode included. The
+// manifest may be as the run wrote it: an earlier resume by an enforcing `serve`
+// records enforce too.
 func (h *serveHost) warnings(loaded loadedResume) []api.ResumeWarning {
-	if !h.weakened {
+	if !errors.Is(permissions.CheckResumedMode(loaded.log, loaded.graph.def, h.recorded), permissions.ErrWeakerPolicy) {
 		return nil
 	}
-	return []api.ResumeWarning{{Code: policyModeWeakerWarning, PIDs: []int{}, Text: "the launch manifest of run " + runIDOf(loaded) +
-		" has a weaker policy mode than its event log records, so the manifest was changed or is not the run's; the run is resumed in enforce mode"}}
+	return []api.ResumeWarning{{Code: policyModeWeakerWarning, PIDs: []int{}, Text: "the event log of run " + runIDOf(loaded) +
+		" records enforce mode, its launch manifest a weaker one; the run is resumed in enforce mode"}}
 }
 
 // settle keeps the recorded run timeout, record and keep flags and isolation.
@@ -206,7 +211,7 @@ func (h *serveHost) warnings(loaded loadedResume) []api.ResumeWarning {
 func (h *serveHost) settle(launch *restoredLaunch, log []events.Event) {
 	term := h.config.term
 	term.runTimeout = launch.manifest.RunTimeout
-	h.weakened = strictestMode(log, launch.policyMode, graph.PolicyModeAudit) != graph.EffectiveMode(launch.policyMode, graph.PolicyModeAudit)
+	h.recorded = launch.policyMode
 	launch.term = term
 	launch.policyMode = strictestMode(log, launch.policyMode, h.config.policyMode)
 	launch.redactions = slices.Concat(launch.redactions, h.config.redactions)

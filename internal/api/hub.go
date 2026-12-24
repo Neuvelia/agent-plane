@@ -55,6 +55,10 @@ type LiveRun struct {
 	// cancel stops the run with the cause user_cancel (ADR-0079); nil when the
 	// StartFunc offers no cancel.
 	cancel *runtime.CancelHandle
+	// prior is the entry this one took the place of; withdrawn marks an open
+	// that appended nothing. Both are guarded by Hub.mu.
+	prior     *LiveRun
+	withdrawn bool
 }
 
 // Finished reports whether the run reached run_finished or failed to persist.
@@ -151,8 +155,6 @@ type Slot struct {
 	Started chan struct{}
 	once    sync.Once
 	runID   string
-	// replaced is the entry open took the place of, for discard.
-	replaced *LiveRun
 }
 
 // NewSlot chains an optional downstream sink (the run store) before the hub so
@@ -185,7 +187,7 @@ func (s *Slot) register(runID string, prior []events.Event) {
 	s.live = &LiveRun{id: runID, events: append([]events.Event{}, prior...), changed: make(chan struct{}), cancel: s.cancel}
 	s.hub.mu.Lock()
 	defer s.hub.mu.Unlock()
-	s.replaced = s.hub.runs[runID]
+	s.live.prior = s.hub.runs[runID]
 	s.hub.runs[runID] = s.live
 }
 
@@ -196,7 +198,8 @@ func (s *Slot) open(prior []events.Event) { s.register(string(prior[0].RunID), p
 
 // discard takes back an open whose run appended nothing: streams that followed
 // it end after the recorded log, and the hub is as it was. An entry that is no
-// longer this slot's is left alone.
+// longer this slot's is left alone, and a withdrawn entry is never put back,
+// whatever order two resumes of a run end in.
 func (s *Slot) discard() {
 	select {
 	case <-s.Started:
@@ -206,16 +209,28 @@ func (s *Slot) discard() {
 	if s.live == nil {
 		return
 	}
-	s.hub.mu.Lock()
-	switch {
-	case s.hub.runs[s.live.id] != s.live:
-	case s.replaced == nil:
-		delete(s.hub.runs, s.live.id)
-	default:
-		s.hub.runs[s.live.id] = s.replaced
-	}
-	s.hub.mu.Unlock()
+	s.hub.withdraw(s.live)
 	s.live.end()
+}
+
+// withdraw replaces entry, if it is the current one, by the latest entry
+// before it that was not withdrawn itself.
+func (h *Hub) withdraw(entry *LiveRun) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry.withdrawn = true
+	if h.runs[entry.id] != entry {
+		return
+	}
+	prior := entry.prior
+	for prior != nil && prior.withdrawn {
+		prior = prior.prior
+	}
+	if prior == nil {
+		delete(h.runs, entry.id)
+		return
+	}
+	h.runs[entry.id] = prior
 }
 
 // Fail marks the run as stopped by a persistence failure. Streams end with an

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 
 	"go.yaml.in/yaml/v3"
@@ -41,6 +42,32 @@ func (e *UnsupportedSchemaVersionError) Error() string {
 
 func (*UnsupportedSchemaVersionError) Unwrap() error {
 	return ErrUnsupportedSchemaVersion
+}
+
+// parserLine is the line number at the start of a message of the YAML parser.
+var parserLine = regexp.MustCompile(`^(?:yaml: )?line (\d+):`)
+
+// ErrorLines are the lines the YAML parser names in an error of Parse, for a
+// caller that must not show the message. Only the start of each parser message
+// is read, never what it quotes from the file.
+func ErrorLines(err error) []string {
+	var messages []string
+	var types *yaml.TypeError
+	if errors.As(err, &types) {
+		messages = types.Errors
+	} else {
+		for errors.Unwrap(err) != nil {
+			err = errors.Unwrap(err)
+		}
+		messages = []string{err.Error()}
+	}
+	var lines []string
+	for _, message := range messages {
+		if match := parserLine.FindStringSubmatch(message); match != nil {
+			lines = append(lines, match[1])
+		}
+	}
+	return lines
 }
 
 // Parse decodes one YAML graph definition. It performs structural decoding

@@ -336,3 +336,51 @@ func TestApprovalsOfTwoRunsWithOneNodeRunIDStayApart(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// A first append that fails releases the run lock before the resume withdraws,
+// so the next one can open over it and end later. Neither entry comes back.
+func TestAWithdrawnEntryIsNeverRestored(t *testing.T) {
+	hub := NewHub()
+	first, second := hub.NewSlot(nil), hub.NewSlot(nil)
+	first.open(recordedLog())
+	second.open(recordedLog())
+	first.discard()
+	second.discard()
+	if _, listed := hub.Live(runID); listed {
+		t.Fatal("a withdrawn entry was restored")
+	}
+}
+
+// A cancel that reaches an entry just withdrawn says that nothing runs.
+func TestCancelOfAWithdrawnResume(t *testing.T) {
+	slot := NewHub().NewSlot(nil)
+	slot.open(recordedLog())
+	live := slot.live
+	slot.discard()
+	answer := httptest.NewRecorder()
+	writeLiveFinished(context.Background(), answer, live)
+	if answer.Code != http.StatusConflict || !strings.Contains(answer.Body.String(), codeRunNotActive) {
+		t.Fatalf("%d %q", answer.Code, answer.Body.String())
+	}
+}
+
+// A new wait keeps what was decided for another run under the same node run ID.
+func TestANewWaitKeepsTheDecisionOfAnotherRun(t *testing.T) {
+	hub := NewHub()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	ask := func(id events.RunID) {
+		go func() { _, _ = hub.Decide(ctx, run.ApprovalRequest{RunID: id, NodeID: "ask", NodeRunID: "n"}) }()
+		if err := hub.WaitPending(ctx, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask("first")
+	if _, _, err := hub.Submit("first", "n", true, "kept"); err != nil {
+		t.Fatal(err)
+	}
+	ask("second")
+	if record, already, err := hub.Submit("first", "n", false, ""); err != nil || !already || record.Comment != "kept" {
+		t.Fatalf("%+v %v %v", record, already, err)
+	}
+}
