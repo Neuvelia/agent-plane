@@ -70,7 +70,7 @@ type ProcessFacts struct {
 type WarningCode string
 
 // The warnings of a resume, in the order a plan lists them: those about
-// processes, then the one about secrets.
+// processes, the one about secrets, then those about retried nodes.
 const (
 	WarnUnverifiableRunner  WarningCode = "unverifiable_runner"
 	WarnLeaderGone          WarningCode = "leader_gone"
@@ -81,10 +81,13 @@ const (
 	WarnRecordUnreadable    WarningCode = "record_unreadable"
 	WarnRecordNotKept       WarningCode = "record_not_kept"
 	WarnSecretsNotCompared  WarningCode = "secrets_not_compared"
+	WarnLeftoversRestored   WarningCode = "leftovers_restored"
+	WarnLeftoversIncomplete WarningCode = "leftovers_incomplete"
 )
 
 // Warning is one finding that does not stop a resume. Text names the finding and
-// the remaining risk for the operator; it holds the run ID and process ids only.
+// the remaining risk for the operator; it holds the run ID, process ids, node
+// IDs and, quoted and not redacted, workspace paths.
 type Warning struct {
 	Code WarningCode
 	// PIDs are the processes the finding is about, sorted; never nil.

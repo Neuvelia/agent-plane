@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -28,8 +27,9 @@ type RetryLeftover struct {
 	Paths []string
 	// AllowedPaths is the recorded scope of the check.
 	AllowedPaths []string
-	// Complete is false when paths were omitted or redacted, so that Paths does
-	// not name all of them.
+	// Complete is false when the caller has to look at every change outside
+	// AllowedPaths too: this is the newest abandoned node run of the node with a
+	// red check, and its record omitted or redacted paths.
 	Complete bool
 }
 
@@ -40,6 +40,9 @@ type LeftoverState struct {
 	Observed bool
 	// Paths are those that still differ from the baseline commit.
 	Paths []string
+	// Committed are the looked-at paths that HEAD holds differently from the
+	// baseline commit, so a commit keeps that change.
+	Committed []string
 }
 
 // LeftoverPath is one path that still differs and the node that changed it.
@@ -54,28 +57,50 @@ var ErrLeftoversNotObserved = errors.New("resume: what an abandoned node run lef
 
 // RetryLeftovers lists what the caller has to look at in Git before Build: one
 // entry per node in retry and abandoned node run whose last recorded
-// changed_files_scope check is red, sorted by node and node run. A warn-mode
-// finding is green and needs no entry. An isolated node has none, because its
-// worktree is discarded, and neither has a log that only lets the run finish (a
-// failed node or a run cancel). Unknown names in retry are ignored: Build
-// refuses them.
+// changed_files_scope check is red, sorted by node and node run. A path is only
+// in the entry of the newest such node run that names it: an earlier one was
+// compared when its retry was accepted, and the workspace cannot equal two
+// baselines at once. A warn-mode finding is green and needs no entry. An
+// isolated node has none, because its worktree is discarded, and neither has a
+// log that only lets the run finish (a failed node or a run cancel). Unknown
+// names in retry are ignored: Build refuses them.
 func RetryLeftovers(log []events.Event, definition *graph.Definition, retry []string) ([]RetryLeftover, error) {
 	if len(log) == 0 || definition == nil {
 		return nil, fmt.Errorf("%w: no events", ErrInconsistentLog)
 	}
-	entries := []RetryLeftover{}
 	if logEndsRun(log) {
-		return entries, nil
+		return []RetryLeftover{}, nil
 	}
-	for key, check := range lastScopeChecks(log, sharedRetries(definition, retry)) {
-		if check.Verdict == events.CheckRed && check.ChangedFiles != nil {
-			entries = append(entries, leftoverOf(key, check))
-		}
-	}
+	entries := newestPerPath(redChecks(log, sharedRetries(definition, retry)))
 	slices.SortFunc(entries, func(a, b RetryLeftover) int {
 		return cmp.Or(cmp.Compare(a.NodeID, b.NodeID), cmp.Compare(a.NodeRunID, b.NodeRunID))
 	})
 	return entries, nil
+}
+
+// newestPerPath makes the entries of checks, which are ordered newest first.
+func newestPerPath(checks []redCheck) []RetryLeftover {
+	entries := []RetryLeftover{}
+	named := map[string]map[string]bool{} // by node ID
+	for _, check := range checks {
+		entry := leftoverOf(check.key, check.payload)
+		seen := named[entry.NodeID]
+		if seen == nil {
+			seen = map[string]bool{}
+			named[entry.NodeID] = seen
+		} else {
+			entry.Complete = true
+			entry.Paths = slices.DeleteFunc(entry.Paths, func(path string) bool { return seen[path] })
+			if len(entry.Paths) == 0 {
+				continue
+			}
+		}
+		for _, path := range entry.Paths {
+			seen[path] = true
+		}
+		entries = append(entries, entry)
+	}
+	return entries
 }
 
 // logEndsRun reports that the recorded events alone make a resume only finish
@@ -116,16 +141,31 @@ type nodeRunKey struct {
 	nodeRunID events.NodeRunID
 }
 
-// lastScopeChecks maps every node run of nodes to its last scope check: an
-// earlier red one that a later attempt turned green counts no more.
-func lastScopeChecks(log []events.Event, nodes map[string]bool) map[nodeRunKey]events.GateCheckPayload {
-	checks := map[nodeRunKey]events.GateCheckPayload{}
-	for _, e := range log {
+// redCheck is the last scope check of one node run, when it is red.
+type redCheck struct {
+	key     nodeRunKey
+	at      int // position in the log
+	payload events.GateCheckPayload
+}
+
+// redChecks returns the red last scope checks of the node runs of nodes, newest
+// first: an earlier red one that a later attempt turned green counts no more.
+func redChecks(log []events.Event, nodes map[string]bool) []redCheck {
+	last := map[nodeRunKey]redCheck{}
+	for at, e := range log {
 		check, ok := e.Payload.(events.GateCheckPayload)
 		if ok && check.Kind == events.CheckChangedFilesScope && nodes[e.NodeID] {
-			checks[nodeRunKey{e.NodeID, e.NodeRunID}] = check
+			key := nodeRunKey{e.NodeID, e.NodeRunID}
+			last[key] = redCheck{key: key, at: at, payload: check}
 		}
 	}
+	checks := []redCheck{}
+	for _, check := range last {
+		if check.payload.Verdict == events.CheckRed && check.payload.ChangedFiles != nil {
+			checks = append(checks, check)
+		}
+	}
+	slices.SortFunc(checks, func(a, b redCheck) int { return cmp.Compare(b.at, a.at) })
 	return checks
 }
 
@@ -154,59 +194,4 @@ func looksRedacted(path string) bool {
 
 func isPlainPathByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.IndexByte("._-/ ", b) >= 0
-}
-
-// checkLeftovers refuses a retry while what an abandoned node run changed
-// outside its scope still differs from its baseline.
-func checkLeftovers(log []events.Event, facts Facts, retried []string) error {
-	entries, err := RetryLeftovers(log, facts.Definition, retried)
-	if err != nil {
-		return err
-	}
-	baselines, incomplete := map[string][]string{}, false
-	for _, entry := range entries {
-		baselines[entry.NodeID] = append(baselines[entry.NodeID], entry.BaselineHead)
-		incomplete = incomplete || !entry.Complete
-	}
-	paths := []LeftoverPath{}
-	for _, id := range slices.Sorted(maps.Keys(baselines)) {
-		state := facts.Leftovers[id]
-		if !state.Observed {
-			return fmt.Errorf("%w: node %q", ErrLeftoversNotObserved, id)
-		}
-		for _, path := range slices.Compact(slices.Sorted(slices.Values(state.Paths))) {
-			paths = append(paths, LeftoverPath{NodeID: id, Path: path})
-		}
-	}
-	if len(paths) == 0 {
-		return nil
-	}
-	return refuseScopeViolation(paths, baselines, incomplete)
-}
-
-// maxNamedLeftovers bounds the paths a refusal text names; Refusal.Paths holds
-// all of them.
-const maxNamedLeftovers = 20
-
-func refuseScopeViolation(paths []LeftoverPath, baselines map[string][]string, incomplete bool) *Refusal {
-	named := []string{}
-	for _, path := range paths[:min(len(paths), maxNamedLeftovers)] {
-		named = append(named, fmt.Sprintf("%s: %q", path.NodeID, path.Path))
-	}
-	if rest := len(paths) - len(named); rest > 0 {
-		named = append(named, fmt.Sprintf("and %d more", rest))
-	}
-	commits := []string{}
-	for _, id := range slices.Sorted(maps.Keys(baselines)) {
-		if slices.ContainsFunc(paths, func(p LeftoverPath) bool { return p.NodeID == id }) {
-			heads := slices.Compact(slices.Sorted(slices.Values(baselines[id])))
-			commits = append(commits, fmt.Sprintf("%s of node %s", strings.Join(heads, " or "), id))
-		}
-	}
-	detail := "files were changed outside the allowed paths by the interrupted node run and still differ: " + strings.Join(named, ", ") +
-		"; restore them to the baseline commit (" + strings.Join(commits, ", ") + "), then repeat the command"
-	if incomplete {
-		detail += ". The record does not name every such path, so this lists every change outside the allowed paths and may include one of your own"
-	}
-	return &Refusal{Code: CodeScopeViolation, Paths: paths, Detail: detail}
 }
