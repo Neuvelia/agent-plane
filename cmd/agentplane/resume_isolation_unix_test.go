@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -251,6 +252,13 @@ func TestResumeAfterAKillAtEveryStepOfAnIsolatedRun(t *testing.T) {
 func (f isolatedRun) requireResumedLike(t *testing.T, want string) {
 	t.Helper()
 	id, document := f.resumeToEnd(t)
+	record, err := f.store().Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(record.Events, func(e events.Event) bool { return e.Type == events.SourceWorkspaceChanged }) {
+		t.Fatal("an untouched source was reported as changed")
+	}
 	if got := f.tree(t, id); got != want {
 		t.Fatalf("tree %s, the uninterrupted run made %s (%+v)", got, want, document)
 	}
@@ -276,7 +284,32 @@ func TestResumeResetsRefAheadOfKeptTip(t *testing.T) {
 			step := afterIntegrate.at(unit + 1)
 			crash(t, &step, f.runArgs()...)
 			f.requireResumedLike(t, want)
+			requireRecordedGit(t, f.store(), onlyRunID(t, f.dir), node)
 		})
+	}
+}
+
+// requireRecordedGit requires the resume to have recorded Git helpers of node,
+// as a live run does (ADR-0083), and all of them to be over.
+func requireRecordedGit(t *testing.T, s store.Store, id, node string) {
+	t.Helper()
+	segments, err := s.ReadProcesses(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resumed := segments[len(segments)-1]
+	recorded := 0
+	for _, entry := range resumed.Entries {
+		if !entry.Settled() {
+			t.Fatalf("a process of the resume is not over: %+v", entry)
+		}
+		if entry.Kind == store.ProcessGit && entry.NodeID == node {
+			recorded++
+		}
+	}
+	// The reset, then the removal of the abandoned worktree, then the new one.
+	if recorded < 3 {
+		t.Fatalf("%d recorded Git processes of node %s", recorded, node)
 	}
 }
 

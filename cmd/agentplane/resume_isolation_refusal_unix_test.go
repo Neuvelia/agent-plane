@@ -266,3 +266,30 @@ func TestResumeRefusesALockedUnitRef(t *testing.T) {
 	writeText(t, filepath.Join(f.source, ".git", filepath.FromSlash(unit)+".lock"), "")
 	f.requireUntouched(t, id, ".lock")
 }
+
+// Isolated Agent nodes take the same way as Shell nodes: their workspace is the
+// source repository, their adapter is restored and both units run concurrently.
+func TestResumeOfIsolatedAgentNodes(t *testing.T) {
+	f := newIsolationFixture(t, false)
+	dir := t.TempDir()
+	crash(t, &afterIntegrate, f.args("--resumable", "--store-dir", dir, "--max-concurrency", "2")...)
+	s, id := store.Store{Dir: dir}, onlyRunID(t, dir)
+	code, document, errout := resumeJSON(t, s, id)
+	if document.Error == nil || document.Error.Code != resume.CodeUncertainNodes {
+		t.Fatalf("code=%d %+v %s", code, document.Error, errout)
+	}
+	var retry []string
+	for _, node := range document.Error.Nodes {
+		retry = append(retry, "--retry", node)
+	}
+	if code, document, errout = resumeJSON(t, s, id, retry...); code != exitOK {
+		t.Fatalf("code=%d %+v %s", code, document.Error, errout)
+	}
+	files := isolationGit(t, f.source, "ls-tree", "-r", "--name-only", "refs/agentplane/"+id+"/integrated")
+	if files != "a.txt\nb.txt\nbase.txt" {
+		t.Fatalf("integrated files %q", files)
+	}
+	if merges := strings.Fields(isolationGit(t, f.source, "rev-list", "--first-parent", "HEAD..refs/agentplane/"+id+"/integrated")); len(merges) != 2 {
+		t.Fatalf("%d integrations", len(merges))
+	}
+}
