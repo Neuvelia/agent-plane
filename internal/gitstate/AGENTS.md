@@ -28,8 +28,14 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   cannot read is an error, never "clean". The config and the recorded paths are
   untrusted: it runs no filter driver (also one with an empty name), fetches
   nothing (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), ignores
-  replacement refs, and lets `core.fileMode`/`core.symlinks` relax type only,
-  never content.
+  replacement refs, and lets `core.fileMode`/`core.symlinks` relax the mode
+  bit and link type. Content is compared as Git would store it: attributes and
+  line-ending settings of the repository can hide a byte difference.
+- `ObserveRetryLeftovers` compares each path with one baseline. Nodes can share
+  a workspace, so an entry's baseline can come from another node's check; the
+  order of `resume.RetryLeftovers` matters, because a later widening entry
+  skips what an earlier one covers. Which paths are accepted work is decided in
+  `domain/resume`, not here.
 - Require an absolute workspace that resolves to the exact root of an
   initialized, non-bare Git worktree with a committed HEAD. `git()` delegates
   to the exported `Run`, the only way this repository starts Git: it calls

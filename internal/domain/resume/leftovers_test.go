@@ -102,7 +102,7 @@ func TestPlanRefusesARetryWhileLeftoversDiffer(t *testing.T) {
 	facts := goodFacts()
 	facts.Leftovers = map[string]LeftoverState{"a": {Observed: true, Paths: []string{"z\n.go", "out.go", "out.go"}}}
 	refusal := mustRefuse(t, interruptedOutOfScope(), facts, Selection{Retry: []string{"a"}}, CodeScopeViolation)
-	if want := []LeftoverPath{{"a", "out.go"}, {"a", "z\n.go"}}; !reflect.DeepEqual(refusal.Paths, want) {
+	if want := []LeftoverPath{{NodeID: "a", Path: "out.go"}, {NodeID: "a", Path: "z\n.go"}}; !reflect.DeepEqual(refusal.Paths, want) {
 		t.Fatalf("paths = %+v", refusal.Paths)
 	}
 	for _, part := range []string{"node a, baseline commit " + baseHead + `: "out.go", "z\n.go"`, "interrupted node run", "outside the allowed paths", baseHead, "repeat the command"} {

@@ -110,10 +110,18 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    leave `interrupted`.
    *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
    starts with a new baseline, so `--retry` is refused
-   (`E_RESUME_SCOPE_VIOLATION`) while a path that an abandoned node run's last,
-   red `changed_files_scope` check names still differs, in the index or in the
-   working tree, from that check's baseline commit. A path is compared with the
-   baseline of the newest such node run that names it. The changed files and
+   (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,
+   red `changed_files_scope` checks cover still differs, in the index or in the
+   working tree, from the baseline commit. Nodes that share a workspace share
+   `HEAD`, so a path is compared with the baseline of the oldest abandoned red
+   check of any of them that covers it (names it, or has an incomplete record
+   and the path is outside the scope): a later baseline can already hold the
+   forbidden change. The check of a node that is not retried does not count for
+   a path that a node run accepted after it may have changed; those of every
+   retried node count, so one path never gets two baselines. No baseline holds the uncommitted
+   accepted work of other nodes, so an unnamed path they may have changed is not
+   checked, and a named one refuses without a restore command; the operator
+   decides (no content snapshot is kept). The changed files and
    out-of-scope findings of abandoned node runs are also inherited by the blast
    radius, beside the facts of the accepted run, so they only raise the level.
    Reason: a retry could otherwise turn a red check green with the forbidden
@@ -124,7 +132,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    the operator's own in a listed file has to be set aside, and one that the run
    overwrote can count as clean (a warning says so); when the record is
    incomplete every unignored change outside the scope counts, and ignored files
-   it does not name are not checked (a warning says so); a commit that holds the
+   it does not name are not checked (a warning says so); content is compared as
+   Git would store it, so attributes can hide a byte difference; a commit that holds the
    change stays; a missing baseline commit cannot be overridden; results without
    a baseline commit (`secret_in_workspace`, `policy_violation`) refuse nothing.
 4. **Values are persisted separately from events.** Runs started with
@@ -179,7 +188,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    changed between the two processes is not a refusal. A resume that starts
    nodes in a run with redactions or graph secrets warns. Nothing is stored to
    compare values with. Accepted trade-off: an old value that a node printed
-   into a value file is no longer redacted and can reach the local log. The case
+   into a value file is no longer redacted and can reach the local log and the
+   output of the command (stdout, `--json`). The case
    needs a crash, a rotation and such a print; detecting it would need a private
    key file per run.
 

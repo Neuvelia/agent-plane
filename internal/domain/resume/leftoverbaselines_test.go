@@ -30,14 +30,15 @@ func (l *logBuilder) omitted() *logBuilder {
 	return l
 }
 
-// The workspace cannot equal two baselines at once, so a path is compared with
-// that of the newest abandoned node run that names it.
-func TestRetryLeftoversNameAPathOnceForItsNewestNodeRun(t *testing.T) {
-	l := newLog().start("a", "a1").scopeCheck("a", "a1", events.CheckRed, "both.go", "old.go").omitted().
-		resumed().start("a", "a2").scopeCheck("a", "a2", events.CheckRed, "both.go").at(laterHead)
-	newest := entry("a", "a2", "both.go")
-	newest.BaselineHead = laterHead
-	want := []RetryLeftover{entry("a", "a1", "old.go"), newest}
+// The workspace cannot equal two baselines at once, and a later one can already
+// hold the forbidden change, so a path is compared with that of the oldest
+// abandoned node run that covers it.
+func TestRetryLeftoversNameAPathOnceForItsOldestNodeRun(t *testing.T) {
+	l := newLog().start("a", "a1").scopeCheck("a", "a1", events.CheckRed, "both.go", "old.go").
+		resumed().start("a", "a2").scopeCheck("a", "a2", events.CheckRed, "both.go", "new.go").at(laterHead)
+	later := entry("a", "a2", "new.go")
+	later.BaselineHead = laterHead
+	want := []RetryLeftover{entry("a", "a1", "both.go", "old.go"), later}
 	if got := leftovers(t, l, chainGraph(), "a"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("entries = %+v, want %+v", got, want)
 	}
@@ -47,7 +48,20 @@ func TestRetryLeftoversDropAnEntryWithNothingLeftToCheck(t *testing.T) {
 	l := newLog().start("a", "a1").scopeCheck("a", "a1", events.CheckRed, "out.go").
 		resumed().start("a", "a2").scopeCheck("a", "a2", events.CheckRed, "out.go").at(laterHead)
 	got := leftovers(t, l, chainGraph(), "a")
-	if len(got) != 1 || got[0].NodeRunID != "a2" {
+	if len(got) != 1 || got[0].NodeRunID != "a1" || got[0].BaselineHead != baseHead {
+		t.Fatalf("entries = %+v", got)
+	}
+}
+
+// An incomplete record covers every path outside the scope, so a later node run
+// adds names to it (an ignored file is only found by name) and no entry.
+func TestRetryLeftoversGiveAnIncompleteEntryThePathsOfLaterOnes(t *testing.T) {
+	l := newLog().start("a", "a1").scopeCheck("a", "a1", events.CheckRed, "first.go").
+		resumed().start("a", "a2").scopeCheck("a", "a2", events.CheckRed, "second.go").omitted().
+		resumed().start("a", "a3").scopeCheck("a", "a3", events.CheckRed, "first.go", "ignored.env").at(laterHead).omitted()
+	got := leftovers(t, l, chainGraph(), "a")
+	if len(got) != 2 || !got[0].Complete || got[1].Complete || got[1].BaselineHead != baseHead ||
+		!reflect.DeepEqual(got[1].Paths, []string{"ignored.env", "second.go"}) {
 		t.Fatalf("entries = %+v", got)
 	}
 }
@@ -102,5 +116,16 @@ func TestPlanWarnsAfterARestoredScopeCheck(t *testing.T) {
 	}
 	if !strings.Contains(warnings[0].Text, `HEAD still differs from the baseline commit in "out.go"`) || !strings.Contains(warnings[1].Text, "ignored files") {
 		t.Fatalf("warnings = %+v", warnings)
+	}
+}
+
+// Every recorded path can be redacted: the warning says that none can be named.
+func TestRestoredWarningWithoutAPathSaysSo(t *testing.T) {
+	l := newLog().start("a", "a1").scopeCheck("a", "a1", events.CheckRed).omitted()
+	facts := goodFacts()
+	facts.Leftovers = map[string]LeftoverState{"a": {Observed: true}}
+	text := mustBuild(t, l, facts, Selection{Retry: []string{"a"}}).Warnings[0].Text
+	if !strings.Contains(text, "(node a: no path could be named)") {
+		t.Fatalf("text = %q", text)
 	}
 }
