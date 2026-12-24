@@ -187,3 +187,92 @@ func TestRunsResumeOfARunStartedByServe(t *testing.T) {
 		t.Fatalf("code=%d %s %s", code, out, errout)
 	}
 }
+
+// sharedCodex writes shared/@NAME@ for the task "base". For the other task it
+// writes src/a.go and, on its first run only, overwrites the file of "base".
+const sharedCodex = `#!/bin/sh
+case "$*" in
+ *--version*) echo 'codex-cli 0.163.0-alpha.10.2';exit;;
+ *--help*) echo '--no-daemon --ask-for-approval --sandbox --ignore-user-config --ephemeral --json --color --cd --output-schema --output-last-message';exit;;
+esac
+while [ $# -gt 0 ];do case "$1" in --cd) shift;work=$1;; --output-last-message) shift;result=$1;; esac;shift;done
+cd "$work" || exit 1
+mkdir -p src shared
+if grep -q TASK-BASE; then
+ printf accepted >'shared/@NAME@'
+else
+ printf allowed >src/a.go
+ [ -e "$0.ran" ] || printf forbidden >'shared/@NAME@'
+ : >"$0.ran"
+fi
+printf '{"summary":"candidate","artifacts":[]}' >"$result"
+`
+
+// sharedCrash is a resumable run of the accepted node base and then of work in
+// one workspace, cut after the red scope check of work.
+func sharedCrash(t *testing.T, name string, extra ...string) (store.Store, string) {
+	t.Helper()
+	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
+	workspace, dir := t.TempDir(), t.TempDir()
+	isolationGit(t, workspace, "init", "-q")
+	isolationGit(t, workspace, "commit", "--allow-empty", "-qm", "base")
+	binary := filepath.Join(t.TempDir(), "codex")
+	if err := os.WriteFile(binary, []byte(strings.ReplaceAll(sharedCodex, "@NAME@", name)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	node := func(id, task, allowed, inputs string) string {
+		return fmt.Sprintf(`  %[1]s:
+    type: agent
+    config: {adapter: codex, workspace: %[2]q, task: %[3]s, allowed_paths: [%[4]q]}
+%[5]s    outputs: {summary: {type: string, required: true}}
+    loop:
+      max_attempts: 1
+      gate:
+        inputs: {candidate: {type: string, required: true}}
+        config: {check_id: scope, kind: changed_files_scope, input: candidate, mode: deny, workspace: %[2]q, allowed_paths: [%[4]q]}
+      bindings:
+        - {from: candidate.outputs.summary, to: gate.inputs.candidate}
+`, id, workspace, task, allowed, inputs)
+	}
+	path := graphFile(t, "schema_version: 0\nid: shared-scope\nunits: [base, work]\ninputs: {}\nnodes:\n"+
+		node("base", "TASK-BASE", "shared/**", "")+node("work", "edit", "src/**", "    inputs: {in: {type: string, required: true}}\n")+
+		"edges: [{from: base.outputs.summary, to: work.inputs.in}]\noutputs: {}\n")
+	args := append([]string{"run", path, "--store-dir", dir, "--resumable", "--adapter", "codex", "--codex-bin", binary}, extra...)
+	if code, _, errout := cli(t, args...); code != exitRun {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	s := store.Store{Dir: dir}
+	id, _ := onlyRun(t, dir)
+	cutLog(t, s, id, events.GateCheck, "work")
+	return s, id
+}
+
+// A path that holds the accepted work of another node is refused with that node
+// named and without a command that would destroy the work.
+func TestRunsResumeNamesTheAcceptedNodeOfAPath(t *testing.T) {
+	// The value is set to a part of the file name only after the run: a name
+	// that was redacted in the log is not a recorded one.
+	const secret = "shared-secret-5d20"
+	t.Setenv("AP_SHARED_SECRET", "the-value-of-the-first-process")
+	s, id := sharedCrash(t, "held-"+secret+".go", "--redact-env", "AP_SHARED_SECRET")
+	t.Setenv("AP_SHARED_SECRET", secret)
+	args := []string{"--retry", "work"}
+	code, out, errout := resumeCLI(t, s, id, args...)
+	jsonCode, document, jsonErrout := resumeJSON(t, s, id, args...)
+	if code != exitRun || jsonCode != exitRun || document.Error == nil || document.Error.Code != resume.CodeScopeViolation {
+		t.Fatalf("code=%d,%d %q %+v", code, jsonCode, errout, document.Error)
+	}
+	want := []cliPath{{NodeID: "work", Path: "shared/held-***.go", AcceptedBy: "base"}}
+	if !slices.Equal(document.Error.Paths, want) {
+		t.Fatalf("paths = %+v", document.Error.Paths)
+	}
+	for _, text := range []string{errout, document.Error.Message} {
+		if !strings.Contains(text, `"shared/held-***.go"`) || !strings.Contains(text, "may hold accepted work of node base") ||
+			strings.Contains(text, "git --literal-pathspecs") {
+			t.Fatalf("%q", text)
+		}
+	}
+	if strings.Contains(out+errout+jsonErrout+fmt.Sprintf("%+v%s", document, document.Error.Message), secret) {
+		t.Fatalf("a mode shows the value: %q %q %+v", out, errout, document)
+	}
+}

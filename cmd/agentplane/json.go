@@ -36,6 +36,9 @@ type cliValue struct {
 type cliPath struct {
 	NodeID string `json:"node_id"`
 	Path   string `json:"path"`
+	// AcceptedBy names, comma separated, the accepted nodes whose work the path
+	// may hold; absent when there is none.
+	AcceptedBy string `json:"accepted_by,omitempty"`
 }
 
 // cliWarning is one thing `runs resume` tells the operator besides the result.

@@ -148,7 +148,7 @@ func (r resumeRequest) failureOf(err error) runFailure {
 func (r resumeRequest) refusalFailure(refusal *resume.Refusal) runFailure {
 	problem := &cliError{Kind: resumeErrorKind, Code: refusal.Code, Nodes: refusal.Nodes, PIDs: refusal.PIDs}
 	for _, path := range refusal.Paths {
-		problem.Paths = append(problem.Paths, cliPath{NodeID: path.NodeID, Path: terminalSafe(path.Path)})
+		problem.Paths = append(problem.Paths, cliPath{NodeID: path.NodeID, Path: terminalSafe(path.Path), AcceptedBy: path.AcceptedBy})
 	}
 	for _, value := range refusal.Values {
 		problem.Values = append(problem.Values, cliValue{NodeID: value.NodeID, Port: value.Port, SHA256: value.SHA256})
