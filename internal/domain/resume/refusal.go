@@ -78,11 +78,14 @@ func refuseGraphChanged(recorded, current string) *Refusal {
 	}
 }
 
-func refuseUncertain(nodes []string) *Refusal {
-	return &Refusal{
-		Code: CodeUncertainNodes, Nodes: nodes,
-		Detail: "nodes started without a recorded end and may have had side effects: " + strings.Join(nodes, ", ") + "; pass --retry for each to run it again",
+func refuseUncertain(nodes []string, decided map[string]string) *Refusal {
+	detail := "nodes started without a recorded end and may have had side effects: " + strings.Join(nodes, ", ") + "; pass --retry for each to run it again"
+	for _, id := range nodes {
+		if decision, ok := decided[id]; ok {
+			detail += fmt.Sprintf("; node %q was already decided (%s) and asks again when retried", id, decision)
+		}
 	}
+	return &Refusal{Code: CodeUncertainNodes, Nodes: nodes, Detail: detail}
 }
 
 func refuseValues(code Code, what string, values []AffectedValue) *Refusal {

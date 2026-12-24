@@ -68,7 +68,7 @@ func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *t
 	}
 	classes := make(map[string]class, len(h.nodes))
 	for id, node := range h.nodes {
-		classes[id] = node.class(definition.Nodes[id].Type)
+		classes[id] = node.class()
 	}
 	want := newPlan(h, classes)
 	want.applyRunLimit(limit)
