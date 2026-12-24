@@ -96,8 +96,8 @@ func readResumedGraph(ctx context.Context, launch restoredLaunch, recorded strin
 // configured secrets.
 func (g resumedGraph) checkSecrets(launch restoredLaunch) error {
 	if len(launch.adapters.ids) > 0 {
-		if err := requireRedactedAgentEnvironment(g.def, launch.manifest.RedactEnv, os.LookupEnv); err != nil {
-			return &resumeUsageError{err}
+		if err := requireRedactedAgentEnvironment(g.def, launch.redactNames, os.LookupEnv); err != nil {
+			return &resumeUsageError{err: err, code: agentEnvironmentNotRedactedCode}
 		}
 	}
 	if graphHoldsSecret(g.def, g.bytes, launch.redactions) {
@@ -206,7 +206,8 @@ func (l loadedResume) startChecks() error {
 		return nil // the planner refuses the changed graph
 	}
 	if len(l.launch.unsetRedact) > 0 {
-		return &resumeUsageError{fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])}
+		err := fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])
+		return &resumeUsageError{err: err, code: redactionUnsetCode}
 	}
 	if err := permissions.CheckResumedMode(l.log, l.graph.def, l.launch.policyMode); err != nil {
 		return refused(err)

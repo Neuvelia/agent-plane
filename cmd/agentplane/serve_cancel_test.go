@@ -47,28 +47,6 @@ outputs: {}
 `)
 }
 
-// awaitServedEnd waits until the hub holds the run's end.
-func awaitServedEnd(t *testing.T, s *servedAPI, id string) {
-	t.Helper()
-	live, ok := s.hub.Live(id)
-	if !ok {
-		t.Fatalf("run %s is not live", id)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	for {
-		_, done, changed := live.From(0)
-		if done {
-			return
-		}
-		select {
-		case <-changed:
-		case <-ctx.Done():
-			t.Fatal("the cancelled run did not end")
-		}
-	}
-}
-
 // A served run cancelled through POST /runs/{id}/cancel ends cancelled with
 // reason user_cancel; its stored log holds cancel_requested{api} before
 // process_terminated, the node terminal and run_finished (F3.4 D6), and the

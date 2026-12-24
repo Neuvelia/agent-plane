@@ -81,6 +81,16 @@ func (r *LiveRun) fail(msg string) {
 	close(old)
 }
 
+// end closes the streams of a run that will get no further event.
+func (r *LiveRun) end() {
+	r.mu.Lock()
+	r.done = true
+	old := r.changed
+	r.changed = make(chan struct{})
+	r.mu.Unlock()
+	close(old)
+}
+
 func (r *LiveRun) append(e events.Event) {
 	r.mu.Lock()
 	r.events = append(r.events, e)
@@ -130,7 +140,8 @@ func NewHub() *Hub {
 }
 
 // Slot is a run that has been requested but whose ID is not known until its
-// first event. Sink is the runtime.Options.Persist hook.
+// first event. Sink is the runtime.Options.Persist hook. A resumed run is known
+// before that: open gives it the events it already has.
 type Slot struct {
 	hub     *Hub
 	next    func(events.Event) error
@@ -139,6 +150,8 @@ type Slot struct {
 	Started chan struct{}
 	once    sync.Once
 	runID   string
+	// replaced is the entry open took the place of, for discard.
+	replaced *LiveRun
 }
 
 // NewSlot chains an optional downstream sink (the run store) before the hub so
@@ -157,14 +170,48 @@ func (s *Slot) Sink(e events.Event) error {
 	}
 	s.once.Do(func() {
 		s.runID = string(e.RunID)
-		s.live = &LiveRun{id: s.runID, changed: make(chan struct{}), cancel: s.cancel}
-		s.hub.mu.Lock()
-		s.hub.runs[s.runID] = s.live
-		s.hub.mu.Unlock()
+		if s.live == nil {
+			s.register(s.runID, nil)
+		}
 		close(s.Started)
 	})
 	s.live.append(e)
 	return err
+}
+
+// register makes the run visible under runID with the events it already has.
+func (s *Slot) register(runID string, prior []events.Event) {
+	s.live = &LiveRun{id: runID, events: append([]events.Event{}, prior...), changed: make(chan struct{}), cancel: s.cancel}
+	s.hub.mu.Lock()
+	defer s.hub.mu.Unlock()
+	s.replaced = s.hub.runs[runID]
+	s.hub.runs[runID] = s.live
+}
+
+// open registers an interrupted run before anything is appended to it, so that
+// no stream can see a new event of it without the hub serving the whole log.
+// prior is the recorded log and is not empty.
+func (s *Slot) open(prior []events.Event) { s.register(string(prior[0].RunID), prior) }
+
+// discard takes back an open whose run appended nothing: streams that followed
+// it end after the recorded log, and the hub is as it was.
+func (s *Slot) discard() {
+	select {
+	case <-s.Started:
+		return
+	default:
+	}
+	if s.live == nil {
+		return
+	}
+	s.hub.mu.Lock()
+	if s.replaced == nil {
+		delete(s.hub.runs, s.live.id)
+	} else {
+		s.hub.runs[s.live.id] = s.replaced
+	}
+	s.hub.mu.Unlock()
+	s.live.end()
 }
 
 // Fail marks the run as stopped by a persistence failure. Streams end with an
@@ -218,6 +265,9 @@ func (h *Hub) Pending() []PendingApproval {
 func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision, error) {
 	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...), BlastRadius: req.BlastRadius.Clone()}}
 	h.mu.Lock()
+	// A node run that waits has no decision: one this server took before the
+	// run was interrupted, and whose record was lost, must not answer it.
+	delete(h.decided, req.NodeRunID)
 	h.pending[req.NodeRunID] = p
 	old := h.registered
 	h.registered = make(chan struct{})

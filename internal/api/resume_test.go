@@ -1,0 +1,204 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/run"
+	"agentplane/internal/runtime"
+)
+
+// F3.3 FR8: what the server does around a ResumeFunc. The route against the
+// command is tested in cmd/agentplane.
+
+func recordedLog() []events.Event {
+	return []events.Event{
+		{Type: events.RunStarted, RunID: runID, Sequence: 1, Payload: events.RunStartedPayload{NodeCount: 1}},
+		{Type: events.NodeStarted, RunID: runID, Sequence: 2, NodeID: "a", Payload: events.NodeStartedPayload{}},
+	}
+}
+
+func resumeServer(t *testing.T, resume ResumeFunc) (*Server, *httptest.Server) {
+	t.Helper()
+	s, ts := newServer(t, nil)
+	s.Resume = resume
+	return s, ts
+}
+
+func postResume(t *testing.T, ts *httptest.Server, body string) (int, string) {
+	t.Helper()
+	response, text := do(t, ts, "POST", "/runs/"+runID+"/resume", body, true)
+	return response.StatusCode, text
+}
+
+// A resumed run is live under its ID with its whole log before it appends, and
+// streams opened then follow it.
+func TestResumedRunServesItsRecordedLog(t *testing.T) {
+	proceed := make(chan struct{})
+	s, ts := resumeServer(t, func(_ context.Context, request ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
+		if request.RunID != runID || strings.Join(request.Retry, ",") != "a" || request.Cancel == nil {
+			return errors.New("wrong request")
+		}
+		resumed.Open(recordedLog(), []ResumeWarning{{Code: "no_record", PIDs: []int{}, Text: "t"}})
+		if err := resumed.Sink(events.Event{Type: events.RunResumed, RunID: runID, Sequence: 3, Payload: events.RunResumedPayload{RuntimeVersion: "v", Kept: []string{}, Pending: []string{}, Uncertain: []string{}, Retried: []string{}, Waiting: []string{}}}); err != nil {
+			return err
+		}
+		<-proceed
+		return resumed.Sink(events.Event{Type: events.RunFinished, RunID: runID, Sequence: 4, Payload: events.RunFinishedPayload{Status: "succeeded"}})
+	})
+	status, body := postResume(t, ts, `{"retry":["a"]}`)
+	if status != http.StatusAccepted || !strings.Contains(body, `"run_id":"`+runID+`"`) || !strings.Contains(body, `"warnings":[{"code":"no_record","pids":[],"text":"t"}]`) {
+		t.Fatalf("%d %s", status, body)
+	}
+	if status, body := postResume(t, ts, `{}`); status != http.StatusConflict || !strings.Contains(body, codeResumeLocked) {
+		t.Fatalf("%d %s", status, body)
+	}
+	live, _ := s.Hub.Live(runID)
+	batch, done, _ := live.From(0)
+	if len(batch) != 3 || done {
+		t.Fatalf("%d events, done %v", len(batch), done)
+	}
+	close(proceed)
+	_, stream := do(t, ts, "GET", "/runs/"+runID+"/events", "", true)
+	if strings.Count(stream, "id: ") != 4 || !strings.Contains(stream, "id: 1\n") || !strings.Contains(stream, "event: end") {
+		t.Fatalf("%q", stream)
+	}
+}
+
+// A resume that appends nothing leaves the hub as it was and ends the streams
+// that followed it after the recorded log.
+func TestResumeThatAppendsNothingLeavesTheHub(t *testing.T) {
+	var followed *LiveRun
+	s, ts := resumeServer(t, nil)
+	s.Resume = func(_ context.Context, _ ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
+		resumed.Open(recordedLog(), nil)
+		followed, _ = s.Hub.Live(runID)
+		return &StartError{Status: http.StatusConflict, Code: "E_RESUME_ORPHAN_ALIVE", Message: "m", PIDs: []int{7},
+			Nodes: []string{"a"}, Values: []RefusedValue{{Port: "p"}}, Paths: []RefusedPath{{NodeID: "a", Path: "x"}}}
+	}
+	status, body := postResume(t, ts, `{}`)
+	want := `{"error":{"code":"E_RESUME_ORPHAN_ALIVE","message":"m"},"nodes":["a"],"pids":[7],"values":[{"port":"p"}],"paths":[{"node_id":"a","path":"x"}]}`
+	if status != http.StatusConflict || strings.TrimSpace(body) != want {
+		t.Fatalf("%d %s", status, body)
+	}
+	if _, ok := s.Hub.Live(runID); ok {
+		t.Fatal("the run stayed in the hub")
+	}
+	if batch, done, _ := followed.From(0); len(batch) != 2 || !done {
+		t.Fatalf("%d events, done %v", len(batch), done)
+	}
+}
+
+// The entry of a run this server itself executed comes back.
+func TestResumeThatAppendsNothingKeepsTheEarlierRun(t *testing.T) {
+	s, ts := resumeServer(t, func(_ context.Context, _ ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
+		resumed.Open(recordedLog(), nil)
+		return &StorageError{Err: errors.New("disk full")}
+	})
+	slot := s.Hub.NewSlot(nil)
+	if err := slot.Sink(events.Event{Type: events.RunStarted, RunID: runID}); err != nil {
+		t.Fatal(err)
+	}
+	slot.Fail(errors.New("lost"))
+	earlier, _ := s.Hub.Live(runID)
+	if status, body := postResume(t, ts, `{}`); status != http.StatusInternalServerError {
+		t.Fatalf("%d %s", status, body)
+	}
+	if now, _ := s.Hub.Live(runID); now != earlier {
+		t.Fatal("the earlier run was replaced")
+	}
+}
+
+func TestResumeIsRefusedWhileDrainingOrWithoutAResumer(t *testing.T) {
+	s, ts := resumeServer(t, nil)
+	if status, body := postResume(t, ts, `{}`); status != http.StatusServiceUnavailable {
+		t.Fatalf("%d %s", status, body)
+	}
+	s.Resume = func(context.Context, ResumeRequest, *ResumedRun, runtime.DecisionProvider) error {
+		t.Error("a resume was started while draining")
+		return nil
+	}
+	s.mu.Lock()
+	s.draining = true
+	s.mu.Unlock()
+	if status, body := postResume(t, ts, `{}`); status != http.StatusServiceUnavailable || !strings.Contains(body, "shutting_down") {
+		t.Fatalf("%d %s", status, body)
+	}
+}
+
+// A client that leaves before the resume began abandons it.
+func TestResumeAbandonedByItsClientDoesNotBegin(t *testing.T) {
+	entered, began := make(chan struct{}), make(chan error, 1)
+	_, ts := resumeServer(t, func(ctx context.Context, _ ResumeRequest, _ *ResumedRun, _ runtime.DecisionProvider) error {
+		close(entered)
+		<-ctx.Done()
+		err := BeginRun(ctx)
+		began <- err
+		return err
+	})
+	ctx, leave := context.WithCancel(context.Background())
+	request, _ := http.NewRequestWithContext(ctx, "POST", ts.URL+"/runs/"+runID+"/resume", strings.NewReader(`{}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	go func() {
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			_ = response.Body.Close()
+		}
+	}()
+	select {
+	case <-entered:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the resume did not start")
+	}
+	leave()
+	select {
+	case err := <-began:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("BeginRun = %v", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the resume was not abandoned")
+	}
+}
+
+// A decision this server took before the run was interrupted does not answer
+// the new wait of the same node run.
+func TestANewWaitForgetsTheEarlierDecision(t *testing.T) {
+	hub := NewHub()
+	ask := func() (context.CancelFunc, chan run.Decision) {
+		ctx, cancel := context.WithCancel(context.Background())
+		decided := make(chan run.Decision, 1)
+		go func() {
+			d, err := hub.Decide(ctx, run.ApprovalRequest{RunID: runID, NodeID: "ask", NodeRunID: "n"})
+			if err == nil {
+				decided <- d
+			}
+		}()
+		wait, done := context.WithTimeout(context.Background(), 30*time.Second)
+		defer done()
+		if err := hub.WaitPending(wait, 1); err != nil {
+			t.Fatal(err)
+		}
+		return cancel, decided
+	}
+	cancel, first := ask()
+	defer cancel()
+	if _, _, err := hub.Submit(runID, "n", false, "old"); err != nil {
+		t.Fatal(err)
+	}
+	<-first
+	again, second := ask()
+	defer again()
+	record, already, err := hub.Submit(runID, "n", true, "new")
+	if err != nil || already || record.Comment != "new" {
+		t.Fatalf("%+v %v %v", record, already, err)
+	}
+	if d := <-second; !d.Approve {
+		t.Fatal("the old decision answered")
+	}
+}

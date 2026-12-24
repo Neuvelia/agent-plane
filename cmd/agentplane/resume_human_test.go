@@ -196,3 +196,13 @@ func TestResumedHumanNodeInExportAndShow(t *testing.T) {
 		t.Errorf("code=%d %s %s", code, out, errout)
 	}
 }
+
+// recordedOf returns the events of one type.
+func recordedOf(t *testing.T, s store.Store, id string, kind events.Type) []events.Event {
+	t.Helper()
+	record, err := s.Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.DeleteFunc(record.Events, func(e events.Event) bool { return e.Type != kind })
+}
