@@ -110,12 +110,17 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    leave `interrupted`.
    *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
    starts with a new baseline, so `--retry` is refused
-   (`E_RESUME_SCOPE_VIOLATION`) while a path that an abandoned node run's last,
-   red `changed_files_scope` check names still differs, in the index or in the
-   working tree, from the baseline commit. A path is compared with the baseline
-   of the oldest such node run that covers it (names it, or has an incomplete
-   record and the path is outside the scope), because a later baseline can
-   already hold the forbidden change. The changed files and
+   (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,
+   red `changed_files_scope` checks cover still differs, in the index or in the
+   working tree, from the baseline commit. Nodes that share a workspace share
+   `HEAD`, so a path is compared with the baseline of the oldest abandoned red
+   check of any of them that covers it (names it, or has an incomplete record
+   and the path is outside the scope): a later baseline can already hold the
+   forbidden change. Another node's check does not count for a path that a node
+   run accepted after it may have changed. No baseline holds the uncommitted
+   accepted work of other nodes, so an unnamed path they may have changed is not
+   checked, and a named one refuses without a restore command; the operator
+   decides (no content snapshot is kept). The changed files and
    out-of-scope findings of abandoned node runs are also inherited by the blast
    radius, beside the facts of the accepted run, so they only raise the level.
    Reason: a retry could otherwise turn a red check green with the forbidden

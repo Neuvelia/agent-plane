@@ -13,8 +13,8 @@ import (
 
 // ObserveRetryLeftovers asks Git about the entries of resume.RetryLeftovers, in
 // the workspace each node's scope check used, and returns resume.Facts.Leftovers.
-// A path that an entry of a node names is compared with that entry's baseline
-// only, not with the baseline of an entry that looks outside the scope. A node
+// Each path is compared with one baseline: that of the entry of the node naming
+// it, else that of its first entry, in the given order, that widens to it. A node
 // of which any entry could not be observed is absent, and the error says why.
 // resume.Build fails with resume.ErrLeftoversNotObserved only when it needs such
 // a node, so the caller reports this error then and drops it otherwise.
@@ -22,14 +22,20 @@ func ObserveRetryLeftovers(ctx context.Context, definition *graph.Definition, le
 	states := map[string]resume.LeftoverState{}
 	failed := map[string]error{}
 	named := namedPaths(leftovers)
+	widened := map[string][]resume.RetryLeftover{} // earlier widening entries, by node
 	for _, entry := range leftovers {
 		observed, err := observeEntry(ctx, definition, entry)
 		if err != nil {
 			failed[entry.NodeID] = fmt.Errorf("node %q: %w", entry.NodeID, err)
 			continue
 		}
+		earlier := widened[entry.NodeID]
 		others := func(path string) bool {
-			return named[entry.NodeID][path] && !slices.Contains(entry.Paths, path)
+			return !slices.Contains(entry.Paths, path) && (named[entry.NodeID][path] ||
+				slices.ContainsFunc(earlier, func(e resume.RetryLeftover) bool { return e.Widens(path) }))
+		}
+		if !entry.Complete {
+			widened[entry.NodeID] = append(earlier, entry)
 		}
 		state := states[entry.NodeID]
 		states[entry.NodeID] = resume.LeftoverState{

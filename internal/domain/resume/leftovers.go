@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -15,21 +16,23 @@ import (
 // A retried node run starts with a new baseline, so what an abandoned one wrote
 // outside its scope would be in no check of the new run (F3.3-Q14).
 
-// RetryLeftover is what the caller has to look at in Git for one abandoned node
-// run of a node that --retry names: its last recorded changed_files_scope check,
-// which was red.
+// RetryLeftover is what the caller has to look at in Git with one baseline for a
+// node that --retry names.
 type RetryLeftover struct {
-	NodeID    string
+	// NodeID is the retried node.
+	NodeID string
+	// NodeRunID is the abandoned node run whose check gives the baseline; it can
+	// be one of another node that shares the workspace.
 	NodeRunID events.NodeRunID
 	// BaselineHead is the commit the paths are compared with.
 	BaselineHead string
-	// Paths are the recorded paths outside the scope, sorted; never nil.
+	// Paths are the recorded paths compared with this baseline, sorted; never nil.
 	Paths []string
-	// AllowedPaths is the recorded scope of the check.
+	// AllowedPaths bounds the widening, and is read only when Complete is false.
 	AllowedPaths []string
 	// Complete is false when the caller has to look at every change outside
-	// AllowedPaths too: this is the oldest abandoned node run of the node whose
-	// record omitted or redacted paths.
+	// AllowedPaths too, except what an earlier entry of the node looks at that
+	// way: the record of the check omitted or redacted paths.
 	Complete bool
 }
 
@@ -49,66 +52,105 @@ type LeftoverState struct {
 type LeftoverPath struct {
 	NodeID string
 	Path   string
+	// AcceptedBy names the accepted nodes, comma separated, that changed or
+	// were allowed to change the path; empty when there is none.
+	AcceptedBy string
 }
 
 // ErrLeftoversNotObserved reports that Build was given no Git observation for a
 // retried node that needs one. The caller reports why it could not observe.
 var ErrLeftoversNotObserved = errors.New("resume: what an abandoned node run left in the workspace was not observed")
 
-// RetryLeftovers lists what the caller has to look at in Git before Build: the
-// abandoned node runs of the nodes in retry whose last recorded
-// changed_files_scope check is red, sorted by node and node run. Each path is in
-// one entry, that of the oldest such node run that covers it: it names the path,
-// or its record is incomplete and the path is outside the scope. A later
-// baseline can already hold the forbidden change (the node run committed it),
-// while the oldest one is the state before any abandoned node run touched the
-// path: an accepted retry had made it equal to that. The first incomplete entry
-// of a node therefore takes the paths of every later one, which is then dropped.
-// A warn-mode finding is green and needs no entry. An isolated node has none,
-// because its worktree is discarded, and neither has a log that only lets the
-// run finish (a failed node or a run cancel). Unknown names in retry are
-// ignored: Build refuses them.
+// RetryLeftovers lists what the caller has to look at in Git before Build for
+// the nodes in retry, by node and, within a node, oldest check first. A node has
+// entries only for the paths that its own red changed_files_scope checks cover:
+// they name the path, or their record is incomplete and the path is outside the
+// scope. Nodes that share a workspace share HEAD, so each such path is compared
+// with the baseline of the oldest abandoned node run of any of them whose last
+// check is red and covers it. A later baseline can already hold the forbidden
+// change (a node run committed it), while the oldest is the state before any
+// recorded out-of-scope change of the path. A check of another node is too old
+// for a path that a node run accepted after it may have changed. A warn-mode
+// finding is green and needs no entry. An isolated node has none, because its
+// worktree is discarded, and neither has a log that only lets the run finish (a
+// failed node or a run cancel). Unknown names in retry are ignored: Build
+// refuses them.
 func RetryLeftovers(log []events.Event, definition *graph.Definition, retry []string) ([]RetryLeftover, error) {
 	if len(log) == 0 || definition == nil {
 		return nil, fmt.Errorf("%w: no events", ErrInconsistentLog)
 	}
+	entries := []RetryLeftover{}
 	if logEndsRun(log) {
-		return []RetryLeftover{}, nil
+		return entries, nil
 	}
-	entries := oldestPerPath(redChecks(log, sharedRetries(definition, retry)))
-	slices.SortFunc(entries, func(a, b RetryLeftover) int {
-		return cmp.Or(cmp.Compare(a.NodeID, b.NodeID), cmp.Compare(a.NodeRunID, b.NodeRunID))
-	})
+	accepted := acceptedWrites(log, definition)
+	for _, id := range slices.Sorted(maps.Keys(sharedRetries(definition, retry))) {
+		workspace := workspaceOf(definition.Nodes[id])
+		checks := redChecks(log, sharingNodes(definition, workspace))
+		entries = append(entries, entriesOf(id, checks, accepted[workspace])...)
+	}
 	return entries, nil
 }
 
-// oldestPerPath makes the entries of checks, which are ordered oldest first.
-func oldestPerPath(checks []redCheck) []RetryLeftover {
+// entriesOf makes the entries of the retried node from the red checks of its
+// workspace, which are ordered oldest first.
+func entriesOf(nodeID string, checks []redCheck, accepted []acceptedRun) []RetryLeftover {
+	found := make([]RetryLeftover, len(checks))
+	for i, check := range checks {
+		found[i] = leftoverOf(check.key, check.payload)
+	}
+	// own is the node's first incomplete check, or -1.
+	own := slices.IndexFunc(found, func(e RetryLeftover) bool { return e.NodeID == nodeID && !e.Complete })
+	assigned := assignPaths(nodeID, checks, found, accepted, own)
 	entries := []RetryLeftover{}
-	named := map[nodePath]bool{}
-	wide := map[string]int{} // by node ID, the index of its incomplete entry
-	for _, check := range checks {
-		entry := leftoverOf(check.key, check.payload)
-		entry.Paths = slices.DeleteFunc(entry.Paths, func(path string) bool { return named[nodePath{entry.NodeID, path}] })
-		for _, path := range entry.Paths {
-			named[nodePath{entry.NodeID, path}] = true
-		}
-		if i, ok := wide[entry.NodeID]; ok {
-			entries[i].Paths = append(entries[i].Paths, entry.Paths...)
-			slices.Sort(entries[i].Paths)
+	for i, entry := range found {
+		widens := !entry.Complete && own >= 0 && i <= own
+		if len(assigned[i]) == 0 && !widens {
 			continue
 		}
-		if !entry.Complete {
-			wide[entry.NodeID] = len(entries)
-		} else if len(entry.Paths) == 0 {
-			continue
+		if widens {
+			// Outside its own scope and that of the retried node.
+			entry.AllowedPaths = slices.Concat(entry.AllowedPaths, found[own].AllowedPaths)
 		}
+		entry.NodeID, entry.Paths, entry.Complete = nodeID, assigned[i], !widens
+		if entry.Paths == nil {
+			entry.Paths = []string{}
+		}
+		slices.Sort(entry.Paths)
 		entries = append(entries, entry)
 	}
 	return entries
 }
 
-type nodePath struct{ nodeID, path string }
+// assignPaths gives every path that the node's own checks cover to the oldest
+// check that can give its baseline, by the index of that check.
+func assignPaths(nodeID string, checks []redCheck, found []RetryLeftover, accepted []acceptedRun, own int) map[int][]string {
+	paths := map[string]bool{}
+	for _, entry := range found {
+		for _, path := range entry.Paths {
+			if entry.NodeID == nodeID || own >= 0 && !allows(found[own].AllowedPaths, path) {
+				paths[path] = true
+			}
+		}
+	}
+	assigned := map[int][]string{}
+	for path := range paths {
+		i := baselineCheck(nodeID, path, checks, found, lastAccepted(accepted, path))
+		assigned[i] = append(assigned[i], path)
+	}
+	return assigned
+}
+
+// baselineCheck is the index of the oldest check that covers path and is one of
+// the node's own or newer than since. One of the node's own covers the path.
+func baselineCheck(nodeID, path string, checks []redCheck, found []RetryLeftover, since int) int {
+	for i, entry := range found {
+		if covers(entry, path) && (entry.NodeID == nodeID || checks[i].at > since) {
+			return i
+		}
+	}
+	return 0
+}
 
 // logEndsRun reports that the recorded events alone make a resume only finish
 // the run.
