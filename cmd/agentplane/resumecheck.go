@@ -87,6 +87,8 @@ func (c resumeCheck) plan(ctx context.Context, loaded loadedResume, processes re
 	if err != nil {
 		return plannedResume{}, precedence(loaded.log, processes, err)
 	}
+	observeIntegration(ctx, loaded, &facts)
+	observeWorktrees(ctx, loaded, &facts)
 	planned, err := planResume(c.store, loaded.log, facts, c.selection)
 	if !onlyFinishes(loaded.log, facts, planned.plan, err) {
 		if problem := loaded.startChecks(); problem != nil {
@@ -94,7 +96,7 @@ func (c resumeCheck) plan(ctx context.Context, loaded loadedResume, processes re
 		}
 	}
 	if err != nil {
-		return planned, loaded.plannerFailure(ctx, isolatedRefusal(loaded, err), unobserved)
+		return planned, loaded.plannerFailure(ctx, err, unobserved)
 	}
 	planned.plan.Warnings = loaded.maskedWarnings(ctx, planned.plan.Warnings)
 	return planned, nil

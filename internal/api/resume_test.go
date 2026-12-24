@@ -384,3 +384,33 @@ func TestANewWaitKeepsTheDecisionOfAnotherRun(t *testing.T) {
 		t.Fatalf("%+v %v %v", record, already, err)
 	}
 }
+
+// A resume that appended and then started no node is not live, says why to its
+// streams and does not keep the log it replaced once it appended.
+func TestResumeThatStoppedAfterItsFirstEvent(t *testing.T) {
+	var earlier *LiveRun
+	s, ts := resumeServer(t, func(_ context.Context, _ ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
+		resumed.Open(recordedLog(), nil)
+		if err := resumed.Sink(events.Event{Type: events.NodeStarted, RunID: runID, Sequence: 3, NodeID: "a", Payload: events.NodeStartedPayload{}}); err != nil {
+			return err
+		}
+		return &StoppedError{Message: "the ref could not be reset"}
+	})
+	slot := s.Hub.NewSlot(nil)
+	slot.open(recordedLog())
+	earlier, _ = s.Hub.Live(runID)
+	earlier.end()
+	if status, body := postResume(t, ts, `{}`); status != http.StatusAccepted {
+		t.Fatalf("%d %s", status, body)
+	}
+	_, stream := do(t, ts, "GET", "/runs/"+runID+"/events", "", true)
+	live, _ := s.Hub.Live(runID)
+	if !strings.Contains(stream, "event: error") || !strings.Contains(stream, `"code":"resume_stopped"`) || !live.Finished() {
+		t.Fatalf("%q", stream)
+	}
+	s.Hub.mu.Lock()
+	defer s.Hub.mu.Unlock()
+	if live == earlier || live.prior != nil {
+		t.Fatal("the replaced log is retained")
+	}
+}

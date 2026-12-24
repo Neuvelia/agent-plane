@@ -29,6 +29,7 @@ func (r resumedRun) finishOnly(ctx context.Context) (run.Result, error) {
 	m.recordResumed(r.Plan)
 	m.cancelMu.Unlock()
 	m.endUnfinished(r)
+	r.releaseAtFinish(ctx, m)
 	if finish.State() == run.RunFailed {
 		m.takeFailure()
 		m.skipUnstarted()

@@ -284,11 +284,7 @@ func (s *Server) listRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range runs {
 		if live, ok := s.Hub.Live(runs[i].RunID); ok {
-			if msg := live.Err(); msg != "" {
-				runs[i].Error = "run stopped: could not be stored (" + msg + ")"
-			} else if !live.Finished() {
-				runs[i].Status = "running"
-			}
+			describeLive(&runs[i], live)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
@@ -302,11 +298,7 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if live, ok := s.Hub.Live(id); ok {
-		if msg := live.Err(); msg != "" {
-			rec.Summary.Error = "run stopped: could not be stored (" + msg + ")"
-		} else if !live.Finished() {
-			rec.Summary.Status = "running"
-		}
+		describeLive(&rec.Summary, live)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)})
 }
@@ -537,8 +529,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			next += len(batch)
-			if done && live.Err() != "" {
-				body, _ := json.Marshal(map[string]string{"message": "the run was stopped because it could not be stored"})
+			if body := streamError(live); done && body != nil {
 				_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", body)
 				flusher.Flush()
 				return

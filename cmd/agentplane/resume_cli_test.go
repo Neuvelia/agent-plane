@@ -26,8 +26,10 @@ type resumeDocument struct {
 	Status   string        `json:"status"`
 	RunID    string        `json:"run_id"`
 	Warnings *[]cliWarning `json:"warnings"`
-	Error    *cliError     `json:"error"`
-	Outputs  []struct {
+	// Isolation is workspace_isolation as printed.
+	Isolation json.RawMessage `json:"workspace_isolation"`
+	Error     *cliError       `json:"error"`
+	Outputs   []struct {
 		Value any `json:"value"`
 	} `json:"outputs"`
 	Events []struct {

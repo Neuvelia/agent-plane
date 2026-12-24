@@ -80,23 +80,6 @@ func (l *loadedResume) load(ctx context.Context, host resumeHost, s store.Store,
 	return leave, err
 }
 
-// isolatedRefusal replaces the refusal for the integration ref, which was not
-// read, by what is true: the runtime cannot resume isolated nodes yet.
-func isolatedRefusal(loaded loadedResume, err error) error {
-	var refusal *resume.Refusal
-	if !loaded.entered || !usesIsolation(loaded.graph.def) || !errors.As(err, &refusal) || refusal.Code != resume.CodeWorkspaceMissing {
-		return err
-	}
-	var nodes []string
-	for _, id := range slices.Sorted(maps.Keys(loaded.graph.def.Nodes)) {
-		single := &graph.Definition{Nodes: map[string]graph.NodeDefinition{id: loaded.graph.def.Nodes[id]}}
-		if usesIsolation(single) {
-			nodes = append(nodes, id)
-		}
-	}
-	return &runtime.ResumeUnsupportedError{Limit: runtime.ResumeIsolated, Nodes: nodes}
-}
-
 // compose builds the runtime options like `run`, from the restored settings,
 // and the writer that changes nothing before run_resumed.
 func (r resumeRequest) compose(s store.Store, held *store.Reopening, checked checkedResume) (preparedRun, error) {

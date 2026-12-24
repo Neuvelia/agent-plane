@@ -130,7 +130,11 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 	if closeErr := s.release(job.resumed, writer); closeErr != nil && result.PersistError == nil {
 		result.PersistError = closeErr
 	}
+	var stopped *runtime.ResumeStoppedError
 	switch {
+	case errors.As(err, &stopped): // run_resumed is appended and no node started
+		mask := newSecretMask(ctx, loaded.graph.def, loaded.launch.redactions)
+		return &api.StoppedError{Message: mask.apply(stopped.Error())}
 	case err != nil:
 		return resumeRefusalOf(ctx, loaded, err)
 	case result.PersistError != nil:

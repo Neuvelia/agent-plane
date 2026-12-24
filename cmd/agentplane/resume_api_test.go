@@ -87,7 +87,6 @@ var uncodedAnswers = map[string]routeAnswer{
 	"redact unset":             {http.StatusConflict, redactionUnsetCode},
 	"event schema":             {http.StatusUnprocessableEntity, "unsupported_schema"},
 	"corrupt log":              {http.StatusNotFound, "not_found"},
-	"isolated":                 {http.StatusConflict, resumeUnsupportedCode},
 }
 
 // requireSameRefusal holds the route to the code, the lists and the text of the

@@ -105,7 +105,8 @@ it does not execute graphs or define event payloads.
   listed. Readers use Lstat on both levels, `os.SameFile` after open and hash the
   whole file before returning a handle (on Windows SameFile only narrows the
   swap window; the hash catches content swaps, see `OpenArtifact`). Use one
-  `*Artifacts` per run: its budget is per value. A stream is closed by `Finish`
+  `*Artifacts` per run: its budget is per value,
+  and the artifacts already stored count towards it. A stream is closed by `Finish`
   or `Abort`; `Abort` after `Finish` is a no-op; prune and `directoryBytes` already cover
   the subdirectory, so there is no second retention path.
 - Value files and the manifest exist only for a writer made by

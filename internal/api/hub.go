@@ -51,6 +51,7 @@ type LiveRun struct {
 	events  []events.Event
 	done    bool
 	err     string // set when the run could not be persisted; the run is stopped
+	stopped string // set when a resume stopped before it started any node
 	changed chan struct{}
 	// cancel stops the run with the cause user_cancel (ADR-0079); nil when the
 	// StartFunc offers no cancel.
@@ -83,6 +84,24 @@ func (r *LiveRun) fail(msg string) {
 	r.changed = make(chan struct{})
 	r.mu.Unlock()
 	close(old)
+}
+
+// stop ends the streams of a resume that started no node, with why.
+func (r *LiveRun) stop(msg string) {
+	r.mu.Lock()
+	r.stopped = msg
+	r.done = true
+	old := r.changed
+	r.changed = make(chan struct{})
+	r.mu.Unlock()
+	close(old)
+}
+
+// Stopped is why a resume of the run started no node, or "".
+func (r *LiveRun) Stopped() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.stopped
 }
 
 // end closes the streams of a run that will get no further event.
@@ -176,6 +195,7 @@ func (s *Slot) Sink(e events.Event) error {
 		if s.live == nil {
 			s.register(s.runID, nil)
 		}
+		s.hub.keep(s.live)
 		close(s.Started)
 	})
 	s.live.append(e)
@@ -231,6 +251,23 @@ func (h *Hub) withdraw(entry *LiveRun) {
 		return
 	}
 	h.runs[entry.id] = prior
+}
+
+// keep drops what entry replaced: a run that appended an event cannot be
+// withdrawn, so no earlier log has to be retained for it.
+func (h *Hub) keep(entry *LiveRun) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry.prior = nil
+}
+
+// Stop marks a resume that stopped before it started any node.
+func (s *Slot) Stop(why string) {
+	select {
+	case <-s.Started:
+		s.live.stop(why)
+	default:
+	}
 }
 
 // Fail marks the run as stopped by a persistence failure. Streams end with an

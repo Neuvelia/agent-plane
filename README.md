@@ -142,8 +142,9 @@ must be set again unless the resume only finishes the run, limits and policy mod
 the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. A human node that waited
 keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the prompt on a terminal. The flags also
 decide, in advance, a human node that has yet to ask, or one named in `--retry`; without a terminal every human node
-that the resume asks needs one. Not yet resumable: graphs with
-`isolation: worktree`. A secret that was changed since the first process is not noticed: its old
+that the resume asks needs one. A run with `isolation: worktree` nodes keeps the base
+commit of its first process: the integration ref is moved back to the last kept unit, and the worktree of a retried
+node is removed only when it is provably the run's own. A secret that was changed since the first process is not noticed: its old
 value can reach the log and the command's output.
 
 `POST /runs/{id}/resume` of the loopback API is the same resume (`{"approve":[],"reject":[],"retry":[]}`; `202` with the

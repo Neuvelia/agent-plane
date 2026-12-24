@@ -84,8 +84,12 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, run background
 		defer release()
 		err := run.work(startCtx)
 		var storage *StorageError
-		if errors.As(err, &storage) {
+		var stopped *StoppedError
+		switch {
+		case errors.As(err, &storage):
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged
+		case errors.As(err, &stopped):
+			slot.Stop(stopped.Message)
 		}
 		slot.discard() // does nothing once an event was appended
 		failed <- err

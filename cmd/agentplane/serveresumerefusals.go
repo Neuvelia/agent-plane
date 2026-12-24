@@ -11,7 +11,6 @@ import (
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
 	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
 	"agentplane/internal/store"
 )
 
@@ -21,7 +20,6 @@ import (
 // Codes of the refusals that have no E_RESUME_* code.
 const (
 	resumeRefusedCode        = "resume_refused"
-	resumeUnsupportedCode    = "resume_unsupported"
 	resumeOtherWorkspaceCode = "resume_other_workspace"
 )
 
@@ -89,10 +87,20 @@ func refusedResume(refusal *resume.Refusal) *api.StartError {
 		problem.Message = string(refusal.Code) + ": the run is locked: another resume of it is being checked here, or a process is running it"
 	case refusal.Code == resume.CodeUncertainNodes:
 		problem.Message += "; repeat the request and name each of them in \"retry\""
+	case strings.Contains(problem.Message, "--retry"):
+		problem.Message = routeWording(problem.Message)
 	case strings.Contains(problem.Message, "--terminate"):
 		problem.Message += " (with --store-dir set to the store of this server)"
 	}
 	return problem
+}
+
+// routeWording says what the flags that a refusal names are in this route.
+func routeWording(message string) string {
+	if !strings.Contains(message, "--") {
+		return message
+	}
+	return message + " (in this request, --retry, --approve and --reject are the \"retry\", \"approve\" and \"reject\" members)"
 }
 
 // unreadableRun answers for a run that cannot be read as GET /runs/{id} does;
@@ -116,13 +124,12 @@ func uncodedRefusal(ctx context.Context, loaded loadedResume, err error) error {
 	var invalid *invalidResumedGraph
 	var secret *heldSecretError
 	var uncoded *resumeRefusedError
-	var unsupported *runtime.ResumeUnsupportedError
 	var preflight *run.PreflightError
 	conflict := &api.StartError{Status: http.StatusConflict, Code: resumeRefusedCode, Message: err.Error()}
 	graphError := &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 	switch {
 	case errors.As(err, &selection):
-		return &api.StartError{Status: http.StatusBadRequest, Code: "bad_request", Message: err.Error()}
+		return &api.StartError{Status: http.StatusBadRequest, Code: "bad_request", Message: routeWording(err.Error())}
 	case errors.As(err, &usage):
 		conflict.Code = usage.code
 	case errors.As(err, &invalid):
@@ -133,8 +140,6 @@ func uncodedRefusal(ctx context.Context, loaded loadedResume, err error) error {
 	case errors.As(err, &preflight):
 		graphError.Message, graphError.Diagnostics = "preflight failed", preflight.Diagnostics.Diagnostics
 		return graphError
-	case errors.As(err, &unsupported):
-		conflict.Code, conflict.Nodes = resumeUnsupportedCode, unsupported.Nodes
 	case errors.As(err, &uncoded), errors.Is(err, resume.ErrInconsistentLog):
 	default:
 		return err

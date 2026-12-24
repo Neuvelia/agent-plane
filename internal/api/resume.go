@@ -74,7 +74,8 @@ func (r *ResumedRun) Withdraw() {
 func (r *ResumedRun) Sink(e events.Event) error { return r.slot.Sink(e) }
 
 // ResumeFunc resumes one interrupted run to its end. It returns an error only
-// if nothing was appended (a *StartError) or the run could not be persisted (a
+// if nothing was appended (a *StartError), if it appended and then started no
+// node (a *StoppedError), or if the run could not be persisted (a
 // *StorageError). It calls Withdraw before it releases the run lock. Like a
 // StartFunc it calls BeginRun before it writes, then
 // ResumedRun.Open, and asks decisions for the human nodes the request does not

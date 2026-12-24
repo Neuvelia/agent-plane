@@ -13,7 +13,7 @@ graph semantics, scheduler transitions or event schemas.
 | Signal counting (1st interrupt, 2nd escalate, 3rd default), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
 | Command routing, `run` flags and preflight | `cli.go` |
 | What `run` and `runs resume` share: runtime options, executor, watch, writer close, exit codes, output | `runshared.go` |
-| `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), masking of secret values in what the command prints by itself (`resumesecrets.go`) | `resume*.go` |
+| `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), masking of secret values in what the command prints by itself (`resumesecrets.go`), the refs of an isolated run (`resumeisolation.go`) | `resume*.go` |
 | `POST /runs/{id}/resume` (F3.3 T9): the preconditions it shares with the command (`resumecheck.go`), the limits of `serve` and the execution (`serveresume.go`), HTTP answers of the refusals (`serveresumerefusals.go`) | `resumecheck.go`, `serveresume*.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | `graph import` (F0.1a, ADR-0069): report and errors on stderr, `--json` ones on stdout only with `--output`; exit 0, 1, 2 or 3 | `graphimport.go` |

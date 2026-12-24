@@ -414,7 +414,6 @@ func TestResumeAPIMatchesCLIRefusalsOverRealRuns(t *testing.T) {
 	t.Run("graph holds a secret", refusalOfAGraphHoldingASecret)
 	t.Run("secret provider", refusalOfAnUnresolvedSecret)
 	t.Run("unredacted environment ref", refusalOfAnUnredactedEnvironment)
-	t.Run("isolated nodes", refusalOfIsolatedNodes)
 }
 
 func refusalOfAScopeViolation(t *testing.T) {
@@ -471,23 +470,5 @@ func refusalOfAnUnredactedEnvironment(t *testing.T) {
 	if answer.status != http.StatusConflict || answer.Error.Code != agentEnvironmentNotRedactedCode ||
 		strings.Contains(answer.body, "ref-value-5512") || logBytes(t, s, id) != before {
 		t.Fatalf("%d %s", answer.status, answer.body)
-	}
-}
-
-func refusalOfIsolatedNodes(t *testing.T) {
-	f := newShellIsolationFixture(t)
-	node := shellIsolationNode("iso", "", "echo made > made.txt")
-	path := graphFile(t, "schema_version: 0\nid: isolated-resume\nunits: [iso]\ninputs: {}\nnodes:\n"+strings.ReplaceAll(node, "GATE_CWD", quote(f.source))+"edges: []\noutputs: {}\n")
-	dir := t.TempDir()
-	changeDir(t, f.source)
-	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--worktree-root", f.root); code != exitOK {
-		t.Fatalf("code=%d %s", code, errout)
-	}
-	s := store.Store{Dir: dir}
-	id, _ := onlyRun(t, dir)
-	cutLog(t, s, id, events.NodeStarted, "iso")
-	answer := requireSameRefusal(t, s, serveStore(t, s), id, "isolated", []string{"--retry", "iso"})
-	if answer.Error.Code != resumeUnsupportedCode || !slices.Equal(answer.Nodes, []string{"iso"}) {
-		t.Fatalf("%s", answer.body)
 	}
 }
