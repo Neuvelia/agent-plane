@@ -4,6 +4,7 @@ import (
 	"agentplane/internal/domain/run"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -37,17 +38,30 @@ func hasHumanNode(d *graph.Definition) (string, bool) {
 	return "", false
 }
 
-func preflightHuman(d *graph.Definition, p DecisionProvider) error {
-	id, ok := hasHumanNode(d)
-	if !ok || p != nil {
+// firstHumanNode is what a new run needs a provider for: its first human node,
+// none when the graph has none.
+func firstHumanNode(d *graph.Definition) []string {
+	if id, ok := hasHumanNode(d); ok {
+		return []string{id}
+	}
+	return nil
+}
+
+// preflightHuman refuses a run without a provider for the human nodes in asks.
+func preflightHuman(d *graph.Definition, p DecisionProvider, asks []string) error {
+	if len(asks) == 0 || p != nil {
 		return nil
 	}
-	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: []graph.Diagnostic{{
-		Severity: graph.SeverityError, Code: "E_HUMAN_NO_PROVIDER", GraphID: d.ID,
-		Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id},
-		Message:    "graph contains a human node but no decision provider is configured",
-		Suggestion: "run with --approve/--reject NODE, an interactive terminal, or the local API",
-	}}}}
+	diagnostics := make([]graph.Diagnostic, 0, len(asks))
+	for _, id := range asks {
+		diagnostics = append(diagnostics, graph.Diagnostic{
+			Severity: graph.SeverityError, Code: "E_HUMAN_NO_PROVIDER", GraphID: d.ID,
+			Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id},
+			Message:    "graph contains a human node but no decision provider is configured",
+			Suggestion: "run with --approve/--reject NODE, an interactive terminal, or the local API",
+		})
+	}
+	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: diagnostics}}
 }
 
 func redactText(r *logRedactor, s string) string {
@@ -67,6 +81,39 @@ func truncateUTF8(s string, limit int) (string, bool) {
 	return s[:limit], true
 }
 
+// approvalOf is what node id asks. A node that already waited when the run was
+// interrupted asks nothing again: it is decided on the recorded request
+// (F3.3 T5). Any other node builds its request and appends approval_requested.
+func (m *runMachine) approvalOf(id string, n graph.NodeDefinition, in map[string]graph.Value, r *logRedactor) run.ApprovalRequest {
+	request := run.ApprovalRequest{RunID: m.result.RunID, NodeID: id, NodeRunID: m.nodes[id].NodeRunID}
+	payload, recorded := m.asked[id]
+	if !recorded {
+		payload = m.newApproval(id, n, in, r)
+		m.appendEvent(events.Event{Type: events.ApprovalRequested, NodeID: id, NodeRunID: request.NodeRunID, Payload: payload})
+	}
+	request.Prompt, request.Context, request.BlastRadius = payload.Prompt, slices.Clone(payload.Context), payload.BlastRadius.Clone()
+	return request
+}
+
+// newApproval builds the redacted, bounded request of node id.
+func (m *runMachine) newApproval(id string, n graph.NodeDefinition, in map[string]graph.Value, r *logRedactor) events.ApprovalRequestedPayload {
+	prompt, _ := n.Config["prompt"].(string)
+	prompt, _ = truncateUTF8(redactText(r, prompt), events.MaxApprovalPrompt)
+	names, _ := stringItems(n.Config["context_inputs"])
+	contextItems := make([]events.ApprovalContext, 0, len(names))
+	for _, name := range names {
+		value, ok := in[name].AsString()
+		if !ok {
+			continue
+		}
+		text, cut := truncateUTF8(redactText(r, value), events.MaxApprovalContextValue)
+		contextItems = append(contextItems, events.ApprovalContext{Name: name, Value: text, Truncated: cut})
+	}
+	// The level is advisory (F3.9d FR7): it is recorded and shown, never used to
+	// decide, skip or approve.
+	return events.ApprovalRequestedPayload{Prompt: prompt, Context: contextItems, BlastRadius: m.blastRadius(id)}
+}
+
 // humanNode runs on a worker like any node. The node stays "running" for the
 // scheduler; waiting is the interval between approval_requested and
 // approval_decided. The batch barrier is unchanged, so nodes that share its
@@ -81,24 +128,9 @@ func (m *runMachine) humanNode(ctx context.Context, id string, n graph.NodeDefin
 	if m.decisions == nil {
 		return done(nil, decisionError{"no decision provider"})
 	}
-	prompt, _ := n.Config["prompt"].(string)
-	prompt, _ = truncateUTF8(redactText(r, prompt), events.MaxApprovalPrompt)
-	names, _ := stringItems(n.Config["context_inputs"])
-	contextItems := make([]events.ApprovalContext, 0, len(names))
-	for _, name := range names {
-		value, ok := in[name].AsString()
-		if !ok {
-			continue
-		}
-		text, cut := truncateUTF8(redactText(r, value), events.MaxApprovalContextValue)
-		contextItems = append(contextItems, events.ApprovalContext{Name: name, Value: text, Truncated: cut})
-	}
-	nodeRunID := m.nodes[id].NodeRunID
-	// The level is advisory (F3.9d FR7): it is recorded and shown, never used to
-	// decide, skip or approve.
-	level := m.blastRadius(id)
-	m.appendEvent(events.Event{Type: events.ApprovalRequested, NodeID: id, NodeRunID: nodeRunID, Payload: events.ApprovalRequestedPayload{Prompt: prompt, Context: contextItems, BlastRadius: level}})
-	decision, err := m.decisions.Decide(ctx, run.ApprovalRequest{RunID: m.result.RunID, NodeID: id, NodeRunID: nodeRunID, Prompt: prompt, Context: contextItems, BlastRadius: level.Clone()})
+	request := m.approvalOf(id, n, in, r)
+	nodeRunID := request.NodeRunID
+	decision, err := m.decisions.Decide(ctx, request)
 	if err != nil {
 		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 			return done(nil, err)

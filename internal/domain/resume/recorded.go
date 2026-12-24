@@ -41,6 +41,9 @@ type RecordedNode struct {
 	OpenCheckID string
 	// AcceptedAttempt is the attempt of a green Return Envelope.
 	AcceptedAttempt events.AttemptID
+	// Request is the node run's approval_requested; nil for a node that did not
+	// ask. A waiting human node is decided on exactly this, not on a new one.
+	Request *events.ApprovalRequestedPayload
 
 	startedAt time.Time
 }
@@ -172,6 +175,10 @@ func (n *RecordedNode) observeAttempt(e events.Event) {
 		}
 	case events.AttemptFinishedPayload:
 		n.OpenAttempt, n.OpenCheckID = "", ""
+	case events.ApprovalRequestedPayload:
+		p.Context = slices.Clone(p.Context)
+		p.BlastRadius = p.BlastRadius.Clone()
+		n.Request = &p
 	}
 }
 

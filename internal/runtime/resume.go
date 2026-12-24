@@ -28,6 +28,9 @@ type Resumption struct {
 	// port: at least every port that a remaining node or a graph output reads.
 	// A plan that only finishes the run reads neither Inputs nor Outputs.
 	Outputs map[string]map[string]graph.Value
+	// DecisionComment is recorded with each decision of Plan.Decisions, as the
+	// provider of a live run would record one given in advance.
+	DecisionComment string
 }
 
 // ResumeLimit names what Resume cannot execute yet.
@@ -36,12 +39,6 @@ type ResumeLimit string
 const (
 	// ResumeIsolated means the graph has a node with isolation: worktree (F3.3 T6).
 	ResumeIsolated ResumeLimit = "isolated_nodes"
-	// ResumeWaiting means a human node waits for a decision and the plan does not
-	// only finish the run (F3.3 T5).
-	ResumeWaiting ResumeLimit = "waiting_nodes"
-	// ResumeDecided means the plan carries a decision given in advance
-	// (F3.3-Q10), which nothing would apply yet (F3.3 T5).
-	ResumeDecided ResumeLimit = "decided_nodes"
 )
 
 // ResumeUnsupportedError reports a run that this build cannot resume yet.
@@ -53,14 +50,7 @@ type ResumeUnsupportedError struct {
 }
 
 func (e *ResumeUnsupportedError) Error() string {
-	what := "isolation: worktree nodes"
-	switch e.Limit {
-	case ResumeWaiting:
-		what = "waiting human nodes"
-	case ResumeDecided:
-		what = "decisions given in advance"
-	}
-	return fmt.Sprintf("resuming a run with %s is not supported yet: %s", what, strings.Join(e.Nodes, ", "))
+	return "resuming a run with isolation: worktree nodes is not supported yet: " + strings.Join(e.Nodes, ", ")
 }
 
 // unknownRuntimeVersion is recorded when the run metadata names no version:
@@ -70,7 +60,10 @@ const unknownRuntimeVersion = "unknown"
 // Resume continues the interrupted run of resumption under its run ID and
 // returns the result of the whole run; Result.Events and Result.Transitions
 // hold only what this process appended. A non-nil error means nothing was
-// appended. Options.Persist and Options.AcceptedValues are required, and
+// appended. A human node that waited keeps its node run and recorded request;
+// Plan.Decisions answer the nodes they name and Options.Decisions, needed only
+// for another node that this resume asks, answers the rest.
+// Options.Persist and Options.AcceptedValues are required, and
 // Options.TimeLimits must be those of the first process: the run limit that is
 // armed is Plan.Remaining.
 func Resume(ctx context.Context, definition *graph.Definition, resumption Resumption, executor Executor, options Options) (run.Result, error) {
@@ -113,30 +106,23 @@ func checkResumption(ctx context.Context, definition *graph.Definition, r Resump
 	if r.Log[0].GraphVersion != version || r.Log[0].GraphID != definition.ID {
 		return resumedRun{}, errors.New("resume: the graph definition is not the one the log records")
 	}
-	if err := checkResumeSupported(definition, r.Plan); err != nil {
+	if err := checkDecisions(definition, r.Plan); err != nil {
+		return resumedRun{}, err
+	}
+	if err := checkResumeSupported(definition); err != nil {
 		return resumedRun{}, err
 	}
 	identity := run.Result{GraphID: definition.ID, GraphVersion: version, RunID: r.Log[0].RunID, State: run.RunRunning}
 	return resumedRun{Resumption: r, definition: definition, options: options, recorded: recorded, identity: identity}, nil
 }
 
-func checkResumeSupported(definition *graph.Definition, plan resume.Plan) error {
+func checkResumeSupported(definition *graph.Definition) error {
 	isolated, err := isolatedNodes(definition)
 	if err != nil {
 		return err
 	}
 	if len(isolated) > 0 {
 		return &ResumeUnsupportedError{Limit: ResumeIsolated, Nodes: sortedKeys(isolated)}
-	}
-	if !plan.Finish.Ends() && len(plan.Waiting) > 0 {
-		return &ResumeUnsupportedError{Limit: ResumeWaiting, Nodes: slices.Clone(plan.Waiting)}
-	}
-	if len(plan.Decisions) > 0 { // empty when the plan only finishes the run
-		nodes := make([]string, len(plan.Decisions))
-		for i, decision := range plan.Decisions {
-			nodes[i] = decision.NodeID
-		}
-		return &ResumeUnsupportedError{Limit: ResumeDecided, Nodes: nodes}
 	}
 	return nil
 }
@@ -162,7 +148,7 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	if err := r.checkOutputValues(); err != nil {
 		return run.Result{}, err
 	}
-	prepared, err := preflight(ctx, preflightRequest{definition: r.definition, inputs: r.Inputs, executor: executor, options: r.options, bind: r.bind})
+	prepared, err := preflight(ctx, preflightRequest{definition: r.definition, inputs: r.Inputs, executor: executor, options: r.options, bind: r.bind, asks: r.unanswered()})
 	if err != nil {
 		return run.Result{}, err
 	}
@@ -256,10 +242,12 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 		return schedule{}, err
 	}
 	m.ctx, m.cancelRun = prepared.runCtx, prepared.cancelRun
+	m.restoreWaiting(r)
 	m.cancelMu.Lock()
 	r.options.CancelHandle.attach(m)
 	m.recordResumed(r.Plan)
 	m.configure(r.definition, r.options, prepared)
+	m.decisions = r.decisions()
 	m.chargeRecorded(r.Log)
 	m.recordGraphInputs(r.unrecordedInputs(prepared.graphInputs))
 	m.cancelMu.Unlock()
