@@ -312,11 +312,14 @@ func (r resumedRun) machine(ctx context.Context) (*runMachine, error) {
 		m.restoreSettled(settled.NodeID, r.recorded.Nodes[settled.NodeID])
 	}
 	for _, e := range r.Log {
-		// Only accepted node runs are read. What an abandoned node run of a
-		// retried node recorded is not inherited, so what it changed or violated
-		// does not raise a later approval level (known limit, F3.3-Q14).
-		if node := m.nodes[e.NodeID]; node != nil && node.State == run.NodeSucceeded && node.NodeRunID == e.NodeRunID {
+		// The facts of accepted node runs count as in the live run. Those of any
+		// other node run are inherited beside them (F3.3-Q14).
+		switch node := m.nodes[e.NodeID]; {
+		case node == nil:
+		case node.State == run.NodeSucceeded && node.NodeRunID == e.NodeRunID:
 			m.facts.observe(e)
+		default:
+			m.facts.inherit(e)
 		}
 	}
 	return m, nil

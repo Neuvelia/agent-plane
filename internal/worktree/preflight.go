@@ -83,10 +83,12 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	if err := rejectSubmodules(ctx, root); err != nil {
 		return Source{}, err
 	}
-	if err := rejectDirtyTracked(ctx, root); err != nil {
+	// Before rejectDirtyTracked: `status` runs the clean filter of any file
+	// whose stat data changed.
+	if err := rejectFilterDrivers(ctx, root); err != nil {
 		return Source{}, err
 	}
-	if err := rejectFilterDrivers(ctx, root); err != nil {
+	if err := rejectDirtyTracked(ctx, root); err != nil {
 		return Source{}, err
 	}
 	head, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "rev-parse", "--verify", "HEAD^{commit}")
@@ -223,7 +225,8 @@ func rejectDirtyTracked(ctx context.Context, root string) error {
 	return fail(CodeDirtyTracked, fmt.Sprintf("the source workspace has uncommitted changes to tracked files (%s%s); commit or stash them, because isolated worktrees start from HEAD and would not contain them", strings.Join(quoted, ", "), more), nil)
 }
 
-var filterKeyPattern = regexp.MustCompile(`^filter\.(.+)\.(smudge|clean|process)$`)
+// A driver may have an empty name (`[filter ""]`).
+var filterKeyPattern = regexp.MustCompile(`^filter\.(.*)\.(smudge|clean|process)$`)
 
 // rejectFilterDrivers refuses repositories whose configuration (including
 // included files) defines a filter driver. Checkout runs smudge/process
@@ -231,7 +234,7 @@ var filterKeyPattern = regexp.MustCompile(`^filter\.(.+)\.(smudge|clean|process)
 // driver cannot be overridden safely. Only driver names are reported, never
 // their commands.
 func rejectFilterDrivers(ctx context.Context, root string) error {
-	res, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "config", "--get-regexp", `^filter\..+\.(smudge|clean|process)$`)
+	res, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "config", "--get-regexp", `^filter\..*\.(smudge|clean|process)$`)
 	if err != nil {
 		var runErr *gitstate.RunError
 		if asRunError(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode == 1 {

@@ -42,8 +42,9 @@ type Plan struct {
 	// Untouched is set only when Finish ends the run and the integration ref was
 	// not seen at the kept tip; the caller reports it and leaves the ref alone.
 	Untouched *UntouchedIntegration
-	// Warnings name what the process record cannot rule out; the resume goes on,
-	// and the caller shows them.
+	// Warnings name what the process record, the secrets and the leftovers of
+	// retried nodes cannot rule out; the resume goes on, and the caller shows
+	// them.
 	Warnings []Warning
 }
 
@@ -65,9 +66,10 @@ type Decision struct {
 // returns a *Refusal when a precondition fails, a *SelectionError when a flag
 // does not apply, and an error wrapping ErrInconsistentLog when the log cannot be trusted. The
 // preconditions are checked in the order of F3.3 FR2: lock and terminal, live
-// processes, manifest and graph, flags, values, workspace, uncertain nodes. A
-// plan that only finishes the run skips the value, workspace, integration ref
-// and uncertain-node checks: it starts no node.
+// processes, manifest and graph, flags, values, workspace, uncertain nodes, what
+// abandoned node runs left outside their scope. A plan that only finishes the run
+// skips the value, workspace, integration ref, uncertain-node and leftover
+// checks: it starts no node.
 func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	warnings, err := checkRun(log, facts)
 	if err != nil {
@@ -105,7 +107,18 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	if plan.ResetIntegration, err = checkWorkspace(h, classes, facts); err != nil {
 		return Plan{}, err
 	}
-	return applySelection(plan, chosen)
+	if facts.Redacted || len(facts.Definition.Secrets) > 0 {
+		plan.Warnings = append(plan.Warnings, secretsWarning())
+	}
+	if plan, err = applySelection(plan, chosen); err != nil {
+		return Plan{}, err
+	}
+	leftovers, err := checkLeftovers(log, facts, plan.Retried)
+	if err != nil {
+		return Plan{}, err
+	}
+	plan.Warnings = append(plan.Warnings, leftovers...)
+	return plan, nil
 }
 
 // checkRun checks the preconditions that need no classification and returns

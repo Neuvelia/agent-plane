@@ -11,7 +11,7 @@ durable contract.
 | --- | --- | --- |
 | `internal/domain/graph` | Graph definition types, semantic validation, bindings, value types and graph versioning | `definition.go`, `validation.go`, `bindings.go` |
 | `internal/domain/events` | Typed event payloads, schema compatibility, ordering and delivery | `event.go`, `delivery.go` |
-| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison, the preconditions on live processes with their warnings (ADR-0083 decision 7) and the typed `E_RESUME_*` refusals; `Check` verifies a plan against its log for `runtime.Resume`, which no command calls yet | `plan.go`, `history.go`, `recorded.go`, `processes.go`, `refusal.go` |
+| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison, the preconditions on live processes with their warnings (ADR-0083 decision 7), what abandoned node runs left outside their scope (`RetryLeftovers`, F3.3-Q14) and the typed `E_RESUME_*` refusals; `Check` verifies a plan against its log for `runtime.Resume`, which no command calls yet | `plan.go`, `history.go`, `recorded.go`, `leftovers.go`, `leftovershared.go`, `leftovercheck.go`, `processes.go`, `refusal.go` |
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
 | `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
@@ -42,7 +42,7 @@ durable contract.
 | `internal/canonpath` | Canonical form of an existing path on every OS: symlinks, and on Windows junctions, short names and letter case (ADR-0082 section 2) | `canonpath.go`, `resolve_windows.go` |
 | `internal/gitlocate` | Resolution of the Git binary shared by the engine and the capability report | `gitlocate.go` |
 | `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread; reads process identities and offers a recorder for owned processes, implemented by `internal/store`, wired by `cmd/agentplane` and classified by `internal/app/orphans`; `TerminateRecorded` stops a recorded group for `runs orphans --terminate` (ADR-0028, ADR-0059, ADR-0083; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go`, `identity.go`, `groups.go`, `recorder.go`, `recorded_unix.go` |
-| `internal/gitstate` | Hardened Git runner, Git-observed workspace baselines and changes, Git control locations and the shared Git control-file guard (ADR-0051 §4); an optional process recorder per call (ADR-0083) | `run.go`, `snapshot.go`, `control.go`, `guard.go` |
+| `internal/gitstate` | Hardened Git runner, Git-observed workspace baselines and changes, what abandoned node runs left against their baseline commit (`Leftovers`, F3.3-Q14), Git control locations and the shared Git control-file guard (ADR-0051 §4); an optional process recorder per call (ADR-0083) | `run.go`, `snapshot.go`, `control.go`, `guard.go` |
 | `internal/capability` | F2.11 read-only capability report: Git, agent adapters and agent CLIs, with bounded probes (ADR-0025) | `capability.go` |
 | `internal/adapter/attemptdiff` | F2.8b content-aware workspace snapshots and snapshot comparison into bounded, redacted `attempt_diff` payloads (behind `runtime.AttemptDiffer`, composed by the CLI) | `snapshot.go`, `compare.go`, `scratch.go` |
 | `internal/worktree` | F3.1 linked worktrees: preflight, create, snapshot, `merge-tree` integration, removal (behind `runtime.WorkspaceManager`, composed by the CLI); runs its mutating Git with the recorder of the unit (ADR-0083) | `preflight.go`, `worktree.go`, `integrate.go` |
@@ -75,7 +75,7 @@ packages only):
 | `adapter/system`, `app/trace` | `domain/events` |
 | `store` | `domain/events`, `proctree` |
 | `app/orphans` | `domain/resume` |
-| `gitstate` | `canonpath`, `gitlocate` |
+| `gitstate` | `canonpath`, `domain/graph`, `domain/resume`, `domain/scope`, `gitlocate` |
 | `worktree` | `canonpath`, `gitstate` |
 | `adapter/attemptdiff` | `domain/diff`, `domain/events`, `gitstate` |
 | `capability` | `agent`, `gitlocate` |
