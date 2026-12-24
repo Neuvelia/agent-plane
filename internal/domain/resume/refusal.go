@@ -20,6 +20,7 @@ const (
 	CodeUncertainNodes   Code = "E_RESUME_UNCERTAIN_NODES"
 	CodeRunnerAlive      Code = "E_RESUME_RUNNER_ALIVE"
 	CodeOrphanAlive      Code = "E_RESUME_ORPHAN_ALIVE"
+	CodeScopeViolation   Code = "E_RESUME_SCOPE_VIOLATION"
 )
 
 // ErrInconsistentLog reports a log whose events contradict each other or the
@@ -51,8 +52,8 @@ func (v AffectedValue) String() string {
 // that belong to Code are set.
 type Refusal struct {
 	Code Code
-	// Detail says what failed; it holds graph identifiers, hashes, the run ID
-	// and process ids only.
+	// Detail says what failed; it holds graph identifiers, hashes, the run ID,
+	// process ids and, for E_RESUME_SCOPE_VIOLATION, quoted workspace paths.
 	Detail string
 	// Nodes lists every uncertain node without --retry, sorted.
 	Nodes []string
@@ -60,6 +61,9 @@ type Refusal struct {
 	PIDs []int
 	// Values lists every missing or corrupt value, sorted by node and port.
 	Values []AffectedValue
+	// Paths lists what still differs of the abandoned node runs, sorted by node
+	// and path. They are workspace names as Git reports them, not redacted.
+	Paths []LeftoverPath
 	// RecordedGraph and CurrentGraph are the two hashes of a changed graph.
 	RecordedGraph string
 	CurrentGraph  string
