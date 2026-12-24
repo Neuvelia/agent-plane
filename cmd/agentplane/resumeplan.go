@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"syscall"
 	"time"
 
 	"agentplane/internal/adapter/yamlgraph"
+	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
@@ -24,11 +27,49 @@ type resumedGraph struct {
 	diagnostics []graph.Diagnostic
 }
 
+// readGraphFile is readDefinitionBytes for a path that the launch manifest,
+// which is untrusted, names: only a regular file is read, so that a pipe or a
+// device cannot hold the command while it has the run lock. The open does not
+// wait for a writer of a pipe.
+func readGraphFile(ctx context.Context, path string) (*graph.Definition, []byte, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read graph file %q: %w", path, err)
+	}
+	defer func() { _ = file.Close() }() // read-only: a close failure loses nothing
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, nil, fmt.Errorf("graph file %q is not a regular file", path)
+	}
+	data, err := io.ReadAll(cancellableReader{ctx, file})
+	if err != nil {
+		return nil, nil, fmt.Errorf("read graph file %q: %w", path, err)
+	}
+	def, err := yamlgraph.Parse(data)
+	if err != nil {
+		return nil, nil, fmt.Errorf("parse graph file %q: %w", path, err)
+	}
+	return def, data, nil
+}
+
+// cancellableReader stops a long read when its context ends.
+type cancellableReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c cancellableReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
 // readResumedGraph validates a graph with the recorded version like `run` does.
 // One with another version is left to the planner, which refuses it. The checks
 // against the configured secrets are loadedResume.startChecks.
-func readResumedGraph(launch restoredLaunch, recorded string) (resumedGraph, error) {
-	def, data, err := readDefinitionBytes(launch.manifest.GraphPath)
+func readResumedGraph(ctx context.Context, launch restoredLaunch, recorded string) (resumedGraph, error) {
+	def, data, err := readGraphFile(ctx, launch.manifest.GraphPath)
 	if err != nil {
 		return resumedGraph{}, unusableGraph(recorded, err)
 	}
@@ -157,18 +198,32 @@ func launchConcurrency(log []events.Event) int {
 	return 1
 }
 
-// startChecks are those of `run` on the configured secrets. They guard what a
-// started node is given and what is stored about it, so a resume that only
-// finishes the run skips them: it can close a run whose secret is gone (F3.3
-// open point 4).
+// startChecks guard what a started node is given, what is stored about it and
+// the policy it runs under. A resume that only finishes the run skips them: it
+// can close a run whose secret is gone (F3.3 open point 4).
 func (l loadedResume) startChecks() error {
-	if len(l.launch.unsetRedact) > 0 {
-		return &resumeUsageError{fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])}
-	}
 	if l.graph.version != l.log[0].GraphVersion {
 		return nil // the planner refuses the changed graph
 	}
+	if len(l.launch.unsetRedact) > 0 {
+		return &resumeUsageError{fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])}
+	}
+	if err := permissions.CheckResumedMode(l.log, l.graph.def, l.launch.policyMode); err != nil {
+		return refused(err)
+	}
 	return l.graph.checkSecrets(l.launch)
+}
+
+// onlyFinishes reports that the run is only to be finished, also when the
+// planner refuses the flags given with it.
+func onlyFinishes(log []events.Event, facts resume.Facts, planned resume.Plan, refusal error) bool {
+	if refusal != nil {
+		var err error
+		if planned, err = resume.Build(log, facts, resume.Selection{}); err != nil {
+			return false
+		}
+	}
+	return planned.Finish.Ends()
 }
 
 // observeLeftovers asks Git what abandoned node runs of the retried nodes left

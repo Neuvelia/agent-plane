@@ -215,3 +215,110 @@ outputs: {}
 	id, _ := onlyRun(t, dir)
 	return store.Store{Dir: dir}, id
 }
+
+// A changed graph is reported before a variable that the run can no longer use.
+func TestRunsResumeReportsAChangedGraphBeforeAnUnsetVariable(t *testing.T) {
+	s, id := secretRun(t)
+	cutLog(t, s, id, events.NodeStarted, "w")
+	manifest, err := s.ReadManifest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rewrite(t, manifest.GraphPath, func(doc string) string { return strings.Replace(doc, `"true"`, `"false"`, 1) })
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{"AP_NEVER_SET"} })
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "w"}, exit: exitRun, code: resume.CodeGraphChanged})
+}
+
+// A finishing resume needs no secret also when a flag is wrong: the answer is
+// about the flag. It stores no content, so it announces none.
+func TestRunsResumeThatOnlyFinishesAnswersForTheFlagAndAnnouncesNothing(t *testing.T) {
+	t.Setenv("AP_GONE_SECRET", "gone-secret-31d0")
+	s, id := secretRun(t, "--redact-env", "AP_GONE_SECRET", "--keep-shell-logs", "--record-diffs")
+	usedUp(t, s, id, "w")
+	unsetEnv(t, "AP_GONE_SECRET")
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "nosuch"}, exit: exitUsage, message: "--retry"})
+	code, _, errout := resumeCLI(t, s, id)
+	if code != exitRunTimeout || strings.Contains(errout, "agentplane: --") {
+		t.Fatalf("code=%d %q", code, errout)
+	}
+}
+
+// A manifest weakened after an enforced run is refused: the log says enforce.
+func TestRunsResumeRefusesAWeakerPolicyModeThanTheLogRecords(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	path := graphFile(t, `schema_version: 0
+id: enforced
+inputs: {}
+nodes:
+  w:
+    type: shell
+    config: {command: /bin/sh, args: [-c, "printf w"], policy: {network: on}}
+    outputs: {stdout: {type: string}}
+  v:
+    type: shell
+    inputs: {in: {type: string, required: true}}
+    config: {command: /bin/sh, args: [-c, "true"], input_env: {in: IN}}
+edges: [{from: w.outputs.stdout, to: v.inputs.in}]
+outputs: {}
+`)
+	dir := t.TempDir()
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--policy-mode", "enforce"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	s := store.Store{Dir: dir}
+	id, _ := onlyRun(t, dir)
+	cutLog(t, s, id, events.NodeStarted, "v")
+	editManifest(t, s, id, func(m map[string]any) { m["policy_mode"] = "audit" })
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "v"}, exit: exitRun, message: "evaluated in enforce mode"})
+}
+
+// approvedRun is a finished resumable run of w, an approved human node and then
+// a node that a crash can interrupt.
+func approvedRun(t *testing.T) (store.Store, string) {
+	t.Helper()
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	path := graphFile(t, `schema_version: 0
+id: approved-then-work
+inputs: {}
+nodes:
+  w:
+    type: shell
+    config: {command: /bin/sh, args: [-c, "printf w"]}
+    outputs: {stdout: {type: string}}
+  ask:
+    type: human
+    inputs: {in: {type: string, required: true}}
+    config: {prompt: ok}
+    outputs: {decision: {type: string}}
+  after:
+    type: shell
+    inputs: {in: {type: string, required: true}}
+    config: {command: /bin/sh, args: [-c, "true"], input_env: {in: IN}}
+edges: [{from: w.outputs.stdout, to: ask.inputs.in}, {from: ask.outputs.decision, to: after.inputs.in}]
+outputs: {}
+`)
+	dir := t.TempDir()
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--approve", "ask"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	id, _ := onlyRun(t, dir)
+	return store.Store{Dir: dir}, id
+}
+
+// The tests run without a terminal.
+func TestRunsResumeAfterAnApprovalNeedsNoTerminal(t *testing.T) {
+	s, id := approvedRun(t)
+	cutLog(t, s, id, events.NodeStarted, "after")
+	if code, document, errout := resumeJSON(t, s, id, "--retry", "after"); code != exitOK || document.Status != "succeeded" {
+		t.Fatalf("code=%d %+v %s", code, document, errout)
+	}
+}
+
+func TestRunsResumeOfAHumanNodeStillToAskNamesATerminal(t *testing.T) {
+	s, id := approvedRun(t)
+	cutLog(t, s, id, events.NodeFinished, "w")
+	code, _, errout := resumeCLI(t, s, id)
+	if code != exitGraph || !strings.Contains(errout, "interactive terminal") || strings.Contains(errout, "--approve") {
+		t.Fatalf("code=%d %q", code, errout)
+	}
+}

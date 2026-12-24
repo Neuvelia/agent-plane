@@ -71,7 +71,7 @@ func (r resumeRequest) plan(ctx context.Context, s store.Store, loaded loadedRes
 		return plannedResume{}, precedence(loaded.log, processes, err)
 	}
 	planned, err := planResume(s, loaded.log, facts, r.selection)
-	if err != nil || !planned.plan.Finish.Ends() {
+	if !onlyFinishes(loaded.log, facts, planned.plan, err) {
 		if problem := loaded.startChecks(); problem != nil {
 			return planned, precedence(loaded.log, processes, problem)
 		}
@@ -99,7 +99,7 @@ func (l *loadedResume) load(ctx context.Context, s store.Store, runID string) (f
 	}
 	// A missing workspace only refuses a resume that starts a node.
 	leave, l.entered = enterWorkspace(manifest.WorkspacePath)
-	l.graph, err = readResumedGraph(l.launch, l.log[0].GraphVersion)
+	l.graph, err = readResumedGraph(ctx, l.launch, l.log[0].GraphVersion)
 	return leave, err
 }
 
@@ -123,22 +123,10 @@ func isolatedRefusal(loaded loadedResume, err error) error {
 // compose builds the runtime options like `run`, from the restored settings,
 // and the writer that changes nothing before run_resumed.
 func (r resumeRequest) compose(s store.Store, held *store.Reopening, loaded loadedResume, planned plannedResume) (preparedRun, error) {
-	def, launch, out := loaded.graph.def, loaded.launch, r.output
-	decisions, err := decisionProvider(def, nil, nil, stdinInteractive(), os.Stdin, out.stderr)
+	launch, out := loaded.launch, r.output
+	composition, err := resumedComposition(loaded, planned, out)
 	if err != nil {
 		return preparedRun{}, err
-	}
-	var supplied inputFlags
-	for _, name := range slices.Sorted(maps.Keys(planned.inputs)) {
-		supplied = append(supplied, name+"=")
-	}
-	composition := runComposition{
-		graphPath: launch.manifest.GraphPath, def: def, redactions: launch.redactions,
-		material: storedMaterial{graphBytes: loaded.graph.bytes, def: def, flags: supplied, values: planned.inputs},
-		term:     launch.term, concurrency: launchConcurrency(loaded.log), decisions: decisions,
-		policyMode: launch.policyMode, isolation: launch.isolation,
-		recordValues: launch.manifest.RecordValues, recordDiffs: launch.manifest.RecordDiffs,
-		keepShellLogs: launch.manifest.KeepShellLogs, resumable: true,
 	}
 	opts, shown, err := composition.options(out)
 	if err != nil {
@@ -150,21 +138,72 @@ func (r resumeRequest) compose(s store.Store, held *store.Reopening, loaded load
 	if launch.manifest.KeepShellLogs {
 		opts.ShellLogs = newShellLogStore(s, out.stderr)
 	}
-	resumption := runtime.Resumption{Log: loaded.log, Plan: planned.plan, Inputs: planned.inputs, Outputs: planned.outputs}
 	job := runJob{
 		options: opts, shown: shown, writer: writer, storeDir: r.storeDir, diagnostics: loaded.graph.diagnostics,
 		executor: func(record processRecorders) runtime.Executor {
-			return composeExecutor(def, &launch.adapters, launch.table, launch.term.policy(), record)
+			return composeExecutor(loaded.graph.def, &launch.adapters, launch.table, launch.term.policy(), record)
 		},
-		start: func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
-			result, err := runtime.Resume(ctx, def, resumption, executor, opts)
-			if err != nil && ctx.Err() != nil {
-				err = &interruptedError{ctx.Err()} // nothing was appended
-			}
-			return result, err
-		},
+		start: resumeStart(loaded, planned),
 	}
 	return preparedRun{output: out, job: job, plan: planned.plan, request: r}, nil
+}
+
+// resumedComposition is the composition of the first process. A resume that
+// only finishes the run stores no new content, so it takes none of the flags
+// that announce it.
+func resumedComposition(loaded loadedResume, planned plannedResume, out runOutput) (runComposition, error) {
+	def, launch := loaded.graph.def, loaded.launch
+	decisions, err := resumeDecisions(def, planned.plan, out)
+	if err != nil {
+		return runComposition{}, err
+	}
+	var supplied inputFlags
+	for _, name := range slices.Sorted(maps.Keys(planned.inputs)) {
+		supplied = append(supplied, name+"=")
+	}
+	composition := runComposition{
+		graphPath: launch.manifest.GraphPath, def: def, redactions: launch.redactions,
+		material: storedMaterial{graphBytes: loaded.graph.bytes, def: def, flags: supplied, values: planned.inputs},
+		term:     launch.term, concurrency: launchConcurrency(loaded.log), decisions: decisions,
+		policyMode: launch.policyMode, isolation: launch.isolation, recordValues: launch.manifest.RecordValues,
+	}
+	if !planned.plan.Finish.Ends() {
+		composition.recordDiffs, composition.keepShellLogs = launch.manifest.RecordDiffs, launch.manifest.KeepShellLogs
+		composition.resumable = true
+	}
+	return composition, nil
+}
+
+// resumeDecisions is the decision provider of a resume, which takes no decision
+// from the command line yet (T5). When no human node is left to ask, one without
+// decisions satisfies the preflight, also without a terminal (F3.3 FR3).
+func resumeDecisions(def *graph.Definition, plan resume.Plan, out runOutput) (runtime.DecisionProvider, error) {
+	for _, id := range slices.Concat(plan.Pending, plan.Retried, plan.Waiting) {
+		if def.Nodes[id].Type == humanNodeType {
+			return decisionProvider(def, nil, nil, stdinInteractive(), os.Stdin, out.stderr)
+		}
+	}
+	return cliDecisions{out: out.stderr}, nil
+}
+
+// resumeStart calls the runtime and words what it refuses for this command.
+func resumeStart(loaded loadedResume, planned plannedResume) func(context.Context, runtime.Executor, runtime.Options) (run.Result, error) {
+	resumption := runtime.Resumption{Log: loaded.log, Plan: planned.plan, Inputs: planned.inputs, Outputs: planned.outputs}
+	return func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
+		result, err := runtime.Resume(ctx, loaded.graph.def, resumption, executor, opts)
+		if err != nil && ctx.Err() != nil {
+			return result, &interruptedError{ctx.Err()} // nothing was appended
+		}
+		var preflight *run.PreflightError
+		if errors.As(err, &preflight) {
+			for i, diagnostic := range preflight.Diagnostics.Diagnostics {
+				if diagnostic.Code == "E_HUMAN_NO_PROVIDER" {
+					preflight.Diagnostics.Diagnostics[i].Suggestion = "repeat the command in an interactive terminal"
+				}
+			}
+		}
+		return result, err
+	}
 }
 
 // execute tells the operator what the plan says and runs it.
