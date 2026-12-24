@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/term"
 
+	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
 )
@@ -59,6 +60,9 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 	}
 	for _, item := range req.Context {
 		_, _ = fmt.Fprintf(c.out, "  %s: %s\n", escapeText(item.Name), promptText(item.Value))
+		if item.Truncated {
+			_, _ = fmt.Fprintf(c.out, "  (cut: the end of this value is not shown; the request keeps at most %d bytes)\n", events.MaxApprovalContextValue)
+		}
 	}
 	answers := make(chan string, 1)
 	go func() {
@@ -92,7 +96,8 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 }
 
 // continuation starts every line of a prompt or context value after its first,
-// so that no line of one can pass for a line of the command.
+// so that a line break in one cannot start a line of the command. A line that the
+// terminal itself wraps has no such mark.
 const continuation = "\n    | "
 
 // promptText is text of a request as the prompt shows it. It may hold anything a
