@@ -120,23 +120,24 @@ func (r *LiveRun) From(from int) ([]events.Event, bool, <-chan struct{}) {
 type Hub struct {
 	mu      sync.Mutex
 	runs    map[string]*LiveRun
-	pending map[events.NodeRunID]*pending
-	decided map[events.NodeRunID]decidedRecord
+	pending map[waitKey]*pending
+	decided map[waitKey]Recorded
 	// afterRegister is a test seam called once a wait is registered and before
 	// Decide blocks. It is nil in production.
 	afterRegister func()
 	registered    chan struct{} // closed and replaced whenever an approval registers
 }
 
-// decidedRecord keeps the run a decision belongs to, so a repeat from another
-// run is "not pending" (404) and never reveals this decision.
-type decidedRecord struct {
-	runID string
-	rec   Recorded
+// waitKey names one waiting node run. A resumed run takes its node run IDs from
+// its log, so they are unique only within a run; a repeat from another run is
+// "not pending" (404) and never reveals a decision.
+type waitKey struct {
+	runID     string
+	nodeRunID events.NodeRunID
 }
 
 func NewHub() *Hub {
-	return &Hub{runs: map[string]*LiveRun{}, pending: map[events.NodeRunID]*pending{}, decided: map[events.NodeRunID]decidedRecord{}, registered: make(chan struct{})}
+	return &Hub{runs: map[string]*LiveRun{}, pending: map[waitKey]*pending{}, decided: map[waitKey]Recorded{}, registered: make(chan struct{})}
 }
 
 // Slot is a run that has been requested but whose ID is not known until its
@@ -194,7 +195,8 @@ func (s *Slot) register(runID string, prior []events.Event) {
 func (s *Slot) open(prior []events.Event) { s.register(string(prior[0].RunID), prior) }
 
 // discard takes back an open whose run appended nothing: streams that followed
-// it end after the recorded log, and the hub is as it was.
+// it end after the recorded log, and the hub is as it was. An entry that is no
+// longer this slot's is left alone.
 func (s *Slot) discard() {
 	select {
 	case <-s.Started:
@@ -205,9 +207,11 @@ func (s *Slot) discard() {
 		return
 	}
 	s.hub.mu.Lock()
-	if s.replaced == nil {
+	switch {
+	case s.hub.runs[s.live.id] != s.live:
+	case s.replaced == nil:
 		delete(s.hub.runs, s.live.id)
-	} else {
+	default:
 		s.hub.runs[s.live.id] = s.replaced
 	}
 	s.hub.mu.Unlock()
@@ -264,11 +268,12 @@ func (h *Hub) Pending() []PendingApproval {
 // Decide implements runtime.DecisionProvider.
 func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision, error) {
 	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...), BlastRadius: req.BlastRadius.Clone()}}
+	key := waitKey{string(req.RunID), req.NodeRunID}
 	h.mu.Lock()
 	// A node run that waits has no decision: one this server took before the
 	// run was interrupted, and whose record was lost, must not answer it.
-	delete(h.decided, req.NodeRunID)
-	h.pending[req.NodeRunID] = p
+	delete(h.decided, key)
+	h.pending[key] = p
 	old := h.registered
 	h.registered = make(chan struct{})
 	hook := h.afterRegister
@@ -290,7 +295,7 @@ func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision
 			return d, nil
 		default:
 		}
-		delete(h.pending, req.NodeRunID)
+		delete(h.pending, key)
 		return run.Decision{}, ctx.Err()
 	}
 }
@@ -302,16 +307,14 @@ func (h *Hub) Submit(runID string, nodeRunID events.NodeRunID, approve bool, com
 	if len(comment) > events.MaxApprovalComment || !utf8.ValidString(comment) {
 		return Recorded{}, false, ErrInvalidComment
 	}
+	key := waitKey{runID, nodeRunID}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if prior, ok := h.decided[nodeRunID]; ok {
-		if prior.runID != runID {
-			return Recorded{}, false, ErrNotPending
-		}
-		return prior.rec, true, nil
+	if prior, ok := h.decided[key]; ok {
+		return prior, true, nil
 	}
-	p, ok := h.pending[nodeRunID]
-	if !ok || p.info.RunID != runID {
+	p, ok := h.pending[key]
+	if !ok {
 		return Recorded{}, false, ErrNotPending
 	}
 	verdict := events.ApprovalRejected
@@ -319,8 +322,8 @@ func (h *Hub) Submit(runID string, nodeRunID events.NodeRunID, approve bool, com
 		verdict = events.ApprovalApproved
 	}
 	rec = Recorded{Decision: verdict, Comment: comment}
-	h.decided[nodeRunID] = decidedRecord{runID: runID, rec: rec}
-	delete(h.pending, nodeRunID)
+	h.decided[key] = rec
+	delete(h.pending, key)
 	p.ch <- run.Decision{Approve: approve, Comment: comment}
 	return rec, false, nil
 }

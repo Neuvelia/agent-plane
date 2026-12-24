@@ -66,7 +66,8 @@ document or event contract.
 - `POST /runs/{id}/resume` (F3.3 FR8) only steers: the `ResumeFunc` checks,
   plans and executes. It calls `BeginRun`, then `ResumedRun.Open` with the
   recorded log before it appends, so the hub serves the whole log of the run at
-  any moment; a resume that appends nothing is taken back from the hub. A run
+  any moment; a resume that appends nothing is taken back from the hub with
+  `ResumedRun.Withdraw` before the run lock is released, and only its own entry. A run
   this server is executing answers `409 E_RESUME_LOCKED`. A refusal keeps the
   lists of `runs resume --json` as top-level `nodes`, `pids`, `values` and
   `paths`. `Hub.Decide` forgets an earlier decision of the node run it waits for.

@@ -30,7 +30,18 @@ type serveResumer struct {
 	store  store.Store
 	config serveRunOptions
 	// goos is the platform `serve` runs on.
-	goos string
+	goos  string
+	hooks resumeHooks
+}
+
+// resumeHooks are test seams of one resume. All are nil in production.
+type resumeHooks struct {
+	// beforeBegin is called right before the client can no longer abandon.
+	beforeBegin func(ctx context.Context)
+	// beforeAppend can fail the append of an event.
+	beforeAppend func(events.Event) error
+	// released is called once the run lock of a wired resume is released.
+	released func()
 }
 
 func resumer(runStore store.Store, config serveRunOptions) api.ResumeFunc {
@@ -62,7 +73,7 @@ func (s serveResumer) resume(ctx context.Context, request api.ResumeRequest, res
 	case err != nil:
 		return resumeRefusalOf(ctx, checked.loaded, host.reword(err))
 	}
-	job := servedResume{held: held, checked: checked, request: request, resumed: resumed, decisions: decisions, selection: selection}
+	job := servedResume{held: held, checked: checked, request: request, resumed: resumed, decisions: decisions, selection: selection, extra: host.warnings(checked.loaded)}
 	return s.execute(ctx, job)
 }
 
@@ -74,6 +85,8 @@ type servedResume struct {
 	request   api.ResumeRequest
 	resumed   *api.ResumedRun
 	decisions runtime.DecisionProvider
+	// extra are the warnings only this entry gives.
+	extra []api.ResumeWarning
 }
 
 // execute composes the run like a started one and runs it. The store write
@@ -89,12 +102,12 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 		return resumeRefusalOf(ctx, loaded, refusedSetting(err))
 	}
 	opts.CancelHandle = job.request.Cancel
-	warnings := &lockedWriter{w: s.warnings()}
+	warnings := &lockedWriter{w: s.warningSink()}
 	writer := wireResume(s.store, job.held, loaded, &opts, warnings)
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	opts.Persist = func(e events.Event) error {
-		if werr := writer.Append(e); werr != nil {
+		if werr := s.append(writer, e); werr != nil {
 			stop()
 			return werr
 		}
@@ -102,14 +115,17 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 	}
 	record := recordProcesses(writer, warnings)
 	record.isolation(opts.Workspaces)
+	if s.hooks.beforeBegin != nil {
+		s.hooks.beforeBegin(ctx)
+	}
 	if err := api.BeginRun(ctx); err != nil { // the client left: append nothing
-		_ = writer.Close()
+		_ = s.release(job.resumed, writer)
 		return resumeRefusalOf(ctx, loaded, &interruptedError{err})
 	}
-	job.resumed.Open(loaded.log, apiWarnings(resumeWarnings(planned.plan, job.selection)))
+	job.resumed.Open(loaded.log, append(apiWarnings(resumeWarnings(planned.plan, job.selection)), job.extra...))
 	executor := serveExecutor(loaded.graph.def, s.config.agents, loaded.launch.term.policy(), record)
 	result, err := resumeStart(loaded, planned, decidedByRequest)(runCtx, executor, opts)
-	if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
+	if closeErr := s.release(job.resumed, writer); closeErr != nil && result.PersistError == nil {
 		result.PersistError = closeErr
 	}
 	switch {
@@ -121,7 +137,28 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 	return nil
 }
 
-func (s serveResumer) warnings() io.Writer {
+func (s serveResumer) append(writer *store.DeferredWriter, e events.Event) error {
+	if s.hooks.beforeAppend != nil {
+		if err := s.hooks.beforeAppend(e); err != nil {
+			return err
+		}
+	}
+	return writer.Append(e)
+}
+
+// release takes the run out of the hub if nothing was appended and then
+// releases its lock, in that order: the next resume of the run starts only when
+// this one holds no entry.
+func (s serveResumer) release(resumed *api.ResumedRun, writer io.Closer) error {
+	resumed.Withdraw()
+	err := writer.Close()
+	if s.hooks.released != nil {
+		s.hooks.released()
+	}
+	return err
+}
+
+func (s serveResumer) warningSink() io.Writer {
 	if s.config.warnings == nil {
 		return io.Discard
 	}
@@ -145,6 +182,21 @@ type serveHost struct {
 	dir string
 	// elsewhere reports a recorded workspace that exists and is another one.
 	elsewhere bool
+	// weakened reports a manifest whose policy mode is weaker than one the log
+	// records.
+	weakened bool
+}
+
+// policyModeWeakerWarning is the warning of such a manifest: the command
+// refuses the run, `serve` resumes it under the recorded mode.
+const policyModeWeakerWarning = "manifest_policy_mode_weaker"
+
+func (h *serveHost) warnings(loaded loadedResume) []api.ResumeWarning {
+	if !h.weakened {
+		return nil
+	}
+	return []api.ResumeWarning{{Code: policyModeWeakerWarning, PIDs: []int{}, Text: "the launch manifest of run " + runIDOf(loaded) +
+		" has a weaker policy mode than its event log records, so the manifest was changed or is not the run's; the run is resumed in enforce mode"}}
 }
 
 // settle keeps the recorded run timeout, record and keep flags and isolation.
@@ -154,6 +206,7 @@ type serveHost struct {
 func (h *serveHost) settle(launch *restoredLaunch, log []events.Event) {
 	term := h.config.term
 	term.runTimeout = launch.manifest.RunTimeout
+	h.weakened = strictestMode(log, launch.policyMode, graph.PolicyModeAudit) != graph.EffectiveMode(launch.policyMode, graph.PolicyModeAudit)
 	launch.term = term
 	launch.policyMode = strictestMode(log, launch.policyMode, h.config.policyMode)
 	launch.redactions = slices.Concat(launch.redactions, h.config.redactions)

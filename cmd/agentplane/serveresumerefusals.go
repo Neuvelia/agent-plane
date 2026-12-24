@@ -85,6 +85,8 @@ func refusedResume(refusal *resume.Refusal) *api.StartError {
 		problem.Paths = append(problem.Paths, api.RefusedPath{NodeID: path.NodeID, Path: path.Path, AcceptedBy: path.AcceptedBy})
 	}
 	switch {
+	case refusal.Code == resume.CodeLocked: // the holder may be this server
+		problem.Message = string(refusal.Code) + ": the run is locked: another resume of it is being checked here, or a process is running it"
 	case refusal.Code == resume.CodeUncertainNodes:
 		problem.Message += "; repeat the request and name each of them in \"retry\""
 	case strings.Contains(problem.Message, "--terminate"):

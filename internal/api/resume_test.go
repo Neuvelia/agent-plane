@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	goruntime "runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -200,5 +202,137 @@ func TestANewWaitForgetsTheEarlierDecision(t *testing.T) {
 	}
 	if d := <-second; !d.Approve {
 		t.Fatal("the old decision answered")
+	}
+}
+
+// forcedResume opens the run after both resumes passed the hub check, the
+// second one after the first: the order the run lock allows.
+type forcedResume struct {
+	withdraws, accepted bool
+	calls               atomic.Int32
+	bothIn, firstOpen   chan struct{}
+	firstMayReturn      chan struct{}
+}
+
+func (f *forcedResume) resume(_ context.Context, _ ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
+	refusal := &StartError{Status: http.StatusConflict, Code: "refused", Message: "m"}
+	if f.calls.Add(1) == 1 {
+		<-f.bothIn
+		resumed.Open(recordedLog(), nil)
+		if f.withdraws { // before the run lock is released
+			resumed.Withdraw()
+		}
+		close(f.firstOpen)
+		<-f.firstMayReturn
+		return refusal
+	}
+	close(f.bothIn)
+	<-f.firstOpen
+	resumed.Open(recordedLog(), nil)
+	if f.accepted {
+		return resumed.Sink(events.Event{Type: events.RunFinished, RunID: runID, Sequence: 3, Payload: events.RunFinishedPayload{Status: "succeeded"}})
+	}
+	<-f.firstMayReturn // the first resume has answered
+	resumed.Withdraw()
+	return refusal
+}
+
+// A refused resume takes back only its own entry, whatever the next resume of
+// the run did meanwhile.
+func TestARefusedResumeLeavesTheEntryOfTheNextOne(t *testing.T) {
+	for name, c := range map[string]struct{ withdraws, accepted bool }{
+		"next accepted":                      {withdraws: true, accepted: true},
+		"next accepted, late discard":        {withdraws: false, accepted: true},
+		"next refused after the first ended": {withdraws: true, accepted: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &forcedResume{withdraws: c.withdraws, accepted: c.accepted,
+				bothIn: make(chan struct{}), firstOpen: make(chan struct{}), firstMayReturn: make(chan struct{})}
+			s, ts := resumeServer(t, f.resume)
+			first, second := postInBackground(t, ts, f), make(chan int, 1)
+			go func() {
+				status, _ := postResume(t, ts, `{}`)
+				second <- status
+			}()
+			if c.accepted {
+				<-second
+				close(f.firstMayReturn)
+				<-first
+			} else {
+				<-f.firstOpen
+				close(f.firstMayReturn)
+				<-first
+				<-second
+			}
+			live, listed := s.Hub.Live(runID)
+			if listed != c.accepted {
+				t.Fatalf("listed=%v", listed)
+			}
+			if batch, done := entryOf(live); c.accepted && (len(batch) != 3 || !done) {
+				t.Fatalf("%d events, done %v", len(batch), done)
+			}
+		})
+	}
+}
+
+// postInBackground sends the first resume and waits until it is in its
+// ResumeFunc, so that the next request is the second one.
+func postInBackground(t *testing.T, ts *httptest.Server, f *forcedResume) <-chan int {
+	t.Helper()
+	answered := make(chan int, 1)
+	go func() {
+		status, _ := postResume(t, ts, `{}`)
+		answered <- status
+	}()
+	deadline := time.After(30 * time.Second)
+	for f.calls.Load() == 0 {
+		select {
+		case <-deadline:
+			t.Fatal("the first resume did not start")
+		default:
+			goruntime.Gosched()
+		}
+	}
+	return answered
+}
+
+func entryOf(live *LiveRun) ([]events.Event, bool) {
+	if live == nil {
+		return nil, false
+	}
+	batch, done, _ := live.From(0)
+	return batch, done
+}
+
+// A resumed run takes its node run IDs from its log, so two runs can wait under
+// the same one; each keeps its own approval.
+func TestApprovalsOfTwoRunsWithOneNodeRunIDStayApart(t *testing.T) {
+	hub := NewHub()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	answers := map[string]chan run.Decision{"first": make(chan run.Decision, 1), "second": make(chan run.Decision, 1)}
+	for n, id := range []string{"first", "second"} {
+		go func() {
+			if d, err := hub.Decide(ctx, run.ApprovalRequest{RunID: events.RunID(id), NodeID: "ask", NodeRunID: "n"}); err == nil {
+				answers[id] <- d
+			}
+		}()
+		if err := hub.WaitPending(ctx, n+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"first", "second"} {
+		if _, already, err := hub.Submit(id, "n", true, id); err != nil || already {
+			t.Fatalf("%s: %v %v", id, already, err)
+		}
+		if d := <-answers[id]; d.Comment != id {
+			t.Fatalf("%s answered with %q", id, d.Comment)
+		}
+	}
+	if record, already, err := hub.Submit("first", "n", false, ""); err != nil || !already || record.Comment != "first" {
+		t.Fatalf("%+v %v %v", record, already, err)
+	}
+	if _, _, err := hub.Submit("third", "n", false, ""); !errors.Is(err, ErrNotPending) {
+		t.Fatalf("%v", err)
 	}
 }

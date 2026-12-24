@@ -198,6 +198,10 @@ func TestResumeAPIAfterACrashOfServe(t *testing.T) {
 	if code, out, errout := cli(t, "runs", "orphans", id, "--terminate", "--store-dir", s.Dir); code != exitOK {
 		t.Fatalf("code=%d %s %s", code, out, errout)
 	}
+	if uncertain := postResume(t, served, id, `{}`); uncertain.Error.Code != string(resume.CodeUncertainNodes) ||
+		!strings.Contains(uncertain.Error.Message, `name each of them in "retry"`) {
+		t.Fatalf("%s", uncertain.body)
+	}
 	early := openStream(t, served, id)
 	early.until(t, nil)
 	askB := nodeRunOf(t, s, id, "ask-b")
@@ -406,74 +410,84 @@ func TestResumeAPINextToALiveRunner(t *testing.T) {
 // The refusals that need processes, files outside the run or a Git workspace,
 // route against command.
 func TestResumeAPIMatchesCLIRefusalsOverRealRuns(t *testing.T) {
-	t.Run("scope violation", func(t *testing.T) {
-		s, _, id := scopeCrash(t, "outside.go")
-		answer := requireSameRefusal(t, s, serveStore(t, s), id, "scope", []string{"--retry", "work"})
-		if answer.Error.Code != string(resume.CodeScopeViolation) || len(answer.Paths) != 1 || answer.Paths[0].Path != "outside.go" {
-			t.Fatalf("%s", answer.body)
-		}
-	})
-	t.Run("graph holds a secret", func(t *testing.T) {
-		s, _, id := cutRun(t)
-		t.Setenv("AP_IN_GRAPH", "resume-runtime")
-		editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{"AP_IN_GRAPH"} })
-		server := serveStore(t, s)
-		before := logBytes(t, s, id)
-		code, _, errout := resumeCLI(t, s, id, "--retry", "b")
-		answer := postResume(t, server, id, `{"retry":["b"]}`)
-		if code != exitGraph || answer.status != http.StatusUnprocessableEntity || !strings.Contains(errout, answer.Error.Message) ||
-			strings.Contains(answer.body, "resume-runtime") || logBytes(t, s, id) != before {
-			t.Fatalf("code=%d %q; %d %s", code, errout, answer.status, answer.body)
-		}
-	})
-	t.Run("secret provider", func(t *testing.T) {
-		t.Setenv(deliveryEnvName, deliveryValue)
-		dir := t.TempDir()
-		path := writeGraph(t, secretGraphText(dumpEnvNode("a", "GH_TOKEN: tok", filepath.Join(t.TempDir(), "dump"))))
-		if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable"); code != exitOK {
-			t.Fatalf("code=%d %s", code, errout)
-		}
-		s := store.Store{Dir: dir}
-		id, _ := onlyRun(t, dir)
-		cutLog(t, s, id, events.NodeStarted, "a")
-		server := serveStore(t, s)
-		unsetEnv(t, deliveryEnvName)
-		before := logBytes(t, s, id)
-		code, document, _ := resumeJSON(t, s, id, "--retry", "a")
-		answer := postResume(t, server, id, `{"retry":["a"]}`)
-		if code != exitGraph || document.Status != "invalid" || answer.status != http.StatusUnprocessableEntity ||
-			!strings.Contains(answer.body, `"diagnostics":[{`) || !strings.Contains(answer.body, "secret_unresolved") ||
-			strings.Contains(answer.body, deliveryValue) || logBytes(t, s, id) != before {
-			t.Fatalf("code=%d %+v; %d %s", code, document, answer.status, answer.body)
-		}
-	})
-	t.Run("unredacted environment ref", func(t *testing.T) {
-		s, id := agentRefRun(t)
-		cutLog(t, s, id, events.NodeStarted, "agent")
-		editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{} })
-		server := serveStore(t, s)
-		before := logBytes(t, s, id)
-		answer := postResume(t, server, id, `{"retry":["agent"]}`)
-		if answer.status != http.StatusConflict || answer.Error.Code != agentEnvironmentNotRedactedCode ||
-			strings.Contains(answer.body, "ref-value-5512") || logBytes(t, s, id) != before {
-			t.Fatalf("%d %s", answer.status, answer.body)
-		}
-	})
-	t.Run("isolated nodes", func(t *testing.T) {
-		f := newShellIsolationFixture(t)
-		node := shellIsolationNode("iso", "", "echo made > made.txt")
-		path := graphFile(t, "schema_version: 0\nid: isolated-resume\nunits: [iso]\ninputs: {}\nnodes:\n"+strings.ReplaceAll(node, "GATE_CWD", quote(f.source))+"edges: []\noutputs: {}\n")
-		dir := t.TempDir()
-		changeDir(t, f.source)
-		if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--worktree-root", f.root); code != exitOK {
-			t.Fatalf("code=%d %s", code, errout)
-		}
-		s := store.Store{Dir: dir}
-		id, _ := onlyRun(t, dir)
-		cutLog(t, s, id, events.NodeStarted, "iso")
-		answer := requireSameRefusal(t, s, serveStore(t, s), id, "isolated", []string{"--retry", "iso"})
-		if answer.Error.Code != resumeUnsupportedCode || !slices.Equal(answer.Nodes, []string{"iso"}) {
-			t.Fatalf("%s", answer.body)
-		}
-	})
+	t.Run("scope violation", refusalOfAScopeViolation)
+	t.Run("graph holds a secret", refusalOfAGraphHoldingASecret)
+	t.Run("secret provider", refusalOfAnUnresolvedSecret)
+	t.Run("unredacted environment ref", refusalOfAnUnredactedEnvironment)
+	t.Run("isolated nodes", refusalOfIsolatedNodes)
+}
+
+func refusalOfAScopeViolation(t *testing.T) {
+	s, _, id := scopeCrash(t, "outside.go")
+	answer := requireSameRefusal(t, s, serveStore(t, s), id, "scope", []string{"--retry", "work"})
+	if answer.Error.Code != string(resume.CodeScopeViolation) || len(answer.Paths) != 1 || answer.Paths[0].Path != "outside.go" {
+		t.Fatalf("%s", answer.body)
+	}
+}
+
+func refusalOfAGraphHoldingASecret(t *testing.T) {
+	s, _, id := cutRun(t)
+	t.Setenv("AP_IN_GRAPH", "resume-runtime")
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{"AP_IN_GRAPH"} })
+	server := serveStore(t, s)
+	before := logBytes(t, s, id)
+	code, _, errout := resumeCLI(t, s, id, "--retry", "b")
+	answer := postResume(t, server, id, `{"retry":["b"]}`)
+	if code != exitGraph || answer.status != http.StatusUnprocessableEntity || !strings.Contains(errout, answer.Error.Message) ||
+		strings.Contains(answer.body, "resume-runtime") || logBytes(t, s, id) != before {
+		t.Fatalf("code=%d %q; %d %s", code, errout, answer.status, answer.body)
+	}
+}
+
+func refusalOfAnUnresolvedSecret(t *testing.T) {
+	t.Setenv(deliveryEnvName, deliveryValue)
+	dir := t.TempDir()
+	path := writeGraph(t, secretGraphText(dumpEnvNode("a", "GH_TOKEN: tok", filepath.Join(t.TempDir(), "dump"))))
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	s := store.Store{Dir: dir}
+	id, _ := onlyRun(t, dir)
+	cutLog(t, s, id, events.NodeStarted, "a")
+	server := serveStore(t, s)
+	unsetEnv(t, deliveryEnvName)
+	before := logBytes(t, s, id)
+	code, document, _ := resumeJSON(t, s, id, "--retry", "a")
+	answer := postResume(t, server, id, `{"retry":["a"]}`)
+	if code != exitGraph || document.Status != "invalid" || answer.status != http.StatusUnprocessableEntity ||
+		!strings.Contains(answer.body, `"diagnostics":[{`) || !strings.Contains(answer.body, "secret_unresolved") ||
+		strings.Contains(answer.body, deliveryValue) || logBytes(t, s, id) != before {
+		t.Fatalf("code=%d %+v; %d %s", code, document, answer.status, answer.body)
+	}
+}
+
+func refusalOfAnUnredactedEnvironment(t *testing.T) {
+	s, id := agentRefRun(t)
+	cutLog(t, s, id, events.NodeStarted, "agent")
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{} })
+	server := serveStore(t, s)
+	before := logBytes(t, s, id)
+	answer := postResume(t, server, id, `{"retry":["agent"]}`)
+	if answer.status != http.StatusConflict || answer.Error.Code != agentEnvironmentNotRedactedCode ||
+		strings.Contains(answer.body, "ref-value-5512") || logBytes(t, s, id) != before {
+		t.Fatalf("%d %s", answer.status, answer.body)
+	}
+}
+
+func refusalOfIsolatedNodes(t *testing.T) {
+	f := newShellIsolationFixture(t)
+	node := shellIsolationNode("iso", "", "echo made > made.txt")
+	path := graphFile(t, "schema_version: 0\nid: isolated-resume\nunits: [iso]\ninputs: {}\nnodes:\n"+strings.ReplaceAll(node, "GATE_CWD", quote(f.source))+"edges: []\noutputs: {}\n")
+	dir := t.TempDir()
+	changeDir(t, f.source)
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--worktree-root", f.root); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	s := store.Store{Dir: dir}
+	id, _ := onlyRun(t, dir)
+	cutLog(t, s, id, events.NodeStarted, "iso")
+	answer := requireSameRefusal(t, s, serveStore(t, s), id, "isolated", []string{"--retry", "iso"})
+	if answer.Error.Code != resumeUnsupportedCode || !slices.Equal(answer.Nodes, []string{"iso"}) {
+		t.Fatalf("%s", answer.body)
+	}
 }

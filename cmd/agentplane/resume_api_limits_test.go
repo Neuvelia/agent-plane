@@ -141,7 +141,8 @@ func TestResumeAPIKeepsTheEnforceModeOfTheLog(t *testing.T) {
 	editManifest(t, s, id, func(m map[string]any) { m["policy_mode"] = "audit" })
 	before := len(recordedOf(t, s, id, events.PolicyEvaluated))
 	server := serveStore(t, s)
-	if answer := postResume(t, server, id, `{"retry":["v"]}`); answer.status != http.StatusAccepted {
+	answer := postResume(t, server, id, `{"retry":["v"]}`)
+	if answer.status != http.StatusAccepted || !hasWarning(answer.Warnings, policyModeWeakerWarning) {
 		t.Fatalf("%d %s", answer.status, answer.body)
 	}
 	awaitServedEnd(t, server, id)

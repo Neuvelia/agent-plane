@@ -176,7 +176,9 @@ every path of the command line before that. Anything both `runs resume` and the
 API route need belongs in `resumecheck.go`; what differs per process is a
 `resumeHost`. `serve` never changes its directory or environment, and a new
 launch setting that could widen what it was started with is settled in
-`serveHost.settle` or `checkStarting`. A new refusal needs its HTTP answer in
+`serveHost.settle` or `checkStarting`. The route releases a run lock it wired
+only through `serveResumer.release`, and no refusal quotes the content of a
+graph file that does not parse (`unparsedGraph`). A new refusal needs its HTTP answer in
 `serveresumerefusals.go` and a row in `TestResumeAPIMatchesCLIRefusals`. A path the manifest names is read
 only as a regular file (`readGraphFile`). Whatever it prints that did not pass
 the runtime's redactor (file names in refusals and warnings, Git messages, a

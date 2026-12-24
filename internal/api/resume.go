@@ -61,12 +61,22 @@ func (r *ResumedRun) Open(recorded []events.Event, warnings []ResumeWarning) {
 	r.slot.open(recorded)
 }
 
+// Withdraw takes an Open back while nothing was appended, and does nothing
+// otherwise. A ResumeFunc calls it before it releases the run lock, so that the
+// hub never shows a resume another one could already have replaced.
+func (r *ResumedRun) Withdraw() {
+	if r.slot != nil {
+		r.slot.discard()
+	}
+}
+
 // Sink takes each event the resume appended, after it is durable.
 func (r *ResumedRun) Sink(e events.Event) error { return r.slot.Sink(e) }
 
 // ResumeFunc resumes one interrupted run to its end. It returns an error only
 // if nothing was appended (a *StartError) or the run could not be persisted (a
-// *StorageError). Like a StartFunc it calls BeginRun before it writes, then
+// *StorageError). It calls Withdraw before it releases the run lock. Like a
+// StartFunc it calls BeginRun before it writes, then
 // ResumedRun.Open, and asks decisions for the human nodes the request does not
 // decide.
 type ResumeFunc func(ctx context.Context, request ResumeRequest, resumed *ResumedRun, decisions runtime.DecisionProvider) error
