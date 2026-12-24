@@ -11,7 +11,7 @@ durable contract.
 | --- | --- | --- |
 | `internal/domain/graph` | Graph definition types, semantic validation, bindings, value types and graph versioning | `definition.go`, `validation.go`, `bindings.go` |
 | `internal/domain/events` | Typed event payloads, schema compatibility, ordering and delivery | `event.go`, `delivery.go` |
-| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison and the typed `E_RESUME_*` refusals; not wired yet | `plan.go`, `history.go`, `refusal.go` |
+| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison and the typed `E_RESUME_*` refusals; `Check` verifies a plan against its log for `runtime.Resume`, which no command calls yet | `plan.go`, `history.go`, `recorded.go`, `refusal.go` |
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
 | `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
@@ -26,7 +26,7 @@ durable contract.
 | `internal/testenv` | Test-only platform guards and the independent secret byte-scan oracle (`AssertNoSecretBytes`) used by the F3.8 tests | `testenv.go`, `secretscan.go` |
 | `internal/archtest` | Test that enforces the layer dependency rules over production imports, plus the non-baselinable rule that only `cmd/agentplane` imports secret providers | `archtest_test.go`, `baseline.txt` |
 | `internal/fields` | Field descriptor types for node configuration; each validator owns and exports its descriptors (`ConfigFields`, `OutputPorts`) | `fields.go`, `fieldstest/` |
-| `internal/runtime` | Run and node states, scheduling, bounded attempts, acceptance, observation, human decisions and opt-in value recording; `secret_grants.go` hands granted secrets only to the assigned node, never to a loop's embedded Gate (F3.8) | `scheduler.go`, `loop.go`, `unit.go`, `values.go`, `secret_grants.go` |
+| `internal/runtime` | Run and node states, scheduling, bounded attempts, acceptance, observation, human decisions and opt-in value recording; `secret_grants.go` hands granted secrets only to the assigned node, never to a loop's embedded Gate (F3.8); `Resume` continues an interrupted run from its log (F3.3 T4b-1) | `scheduler.go`, `schedule.go`, `resume.go`, `loop.go`, `unit.go`, `values.go`, `secret_grants.go` |
 | `internal/agent` | Provider-neutral Agent node execution contract and adapter selection, plus the `GitGuard` port every file-writing adapter uses | `contract.go`, `executor.go`, `gitguard.go` |
 | `internal/agent/codex` | Installed Codex CLI process and result/progress translation | `adapter.go` |
 | `internal/agent/claudecode` | Installed Claude Code CLI (`claude -p`, `stream-json`) process, argv/env construction, Git evidence and progress translation; file tools only, no Bash in v1 (ADR-0051) | `adapter.go` |

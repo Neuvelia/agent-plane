@@ -66,6 +66,8 @@ type Store struct {
 	parsed       func(runID string)  // test hook: called for every log List parses
 	afterLstat   func()              // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
 	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
+	// statManifest is a test hook: how Proceed looks for the launch manifest.
+	statManifest func(string) (os.FileInfo, error)
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the
