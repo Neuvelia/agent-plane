@@ -69,8 +69,10 @@ var ErrLeftoversNotObserved = errors.New("resume: what an abandoned node run lef
 // with the baseline of the oldest abandoned node run of any of them whose last
 // check is red and covers it. A later baseline can already hold the forbidden
 // change (a node run committed it), while the oldest is the state before any
-// recorded out-of-scope change of the path. A check of another node is too old
-// for a path that a node run accepted after it may have changed. A warn-mode
+// recorded out-of-scope change of the path. A check of a node that is not
+// retried is too old for a path that a node run accepted after it may have
+// changed; the checks of every retried node count, so two of them never compare
+// one path with different commits. A warn-mode
 // finding is green and needs no entry. An isolated node has none, because its
 // worktree is discarded, and neither has a log that only lets the run finish (a
 // failed node or a run cancel). Unknown names in retry are ignored: Build
@@ -84,24 +86,25 @@ func RetryLeftovers(log []events.Event, definition *graph.Definition, retry []st
 		return entries, nil
 	}
 	accepted := acceptedWrites(log, definition)
-	for _, id := range slices.Sorted(maps.Keys(sharedRetries(definition, retry))) {
+	retried := sharedRetries(definition, retry)
+	for _, id := range slices.Sorted(maps.Keys(retried)) {
 		workspace := workspaceOf(definition.Nodes[id])
 		checks := redChecks(log, sharingNodes(definition, workspace))
-		entries = append(entries, entriesOf(id, checks, accepted[workspace])...)
+		entries = append(entries, entriesOf(id, retried, checks, accepted[workspace])...)
 	}
 	return entries, nil
 }
 
 // entriesOf makes the entries of the retried node from the red checks of its
-// workspace, which are ordered oldest first.
-func entriesOf(nodeID string, checks []redCheck, accepted []acceptedRun) []RetryLeftover {
+// workspace, which are ordered oldest first. retried holds every retried node.
+func entriesOf(nodeID string, retried map[string]bool, checks []redCheck, accepted []acceptedRun) []RetryLeftover {
 	found := make([]RetryLeftover, len(checks))
 	for i, check := range checks {
 		found[i] = leftoverOf(check.key, check.payload)
 	}
 	// own is the node's first incomplete check, or -1.
 	own := slices.IndexFunc(found, func(e RetryLeftover) bool { return e.NodeID == nodeID && !e.Complete })
-	assigned := assignPaths(nodeID, checks, found, accepted, own)
+	assigned := assignPaths(nodeID, retried, checks, found, accepted, own)
 	entries := []RetryLeftover{}
 	for i, entry := range found {
 		widens := !entry.Complete && own >= 0 && i <= own
@@ -124,7 +127,7 @@ func entriesOf(nodeID string, checks []redCheck, accepted []acceptedRun) []Retry
 
 // assignPaths gives every path that the node's own checks cover to the oldest
 // check that can give its baseline, by the index of that check.
-func assignPaths(nodeID string, checks []redCheck, found []RetryLeftover, accepted []acceptedRun, own int) map[int][]string {
+func assignPaths(nodeID string, retried map[string]bool, checks []redCheck, found []RetryLeftover, accepted []acceptedRun, own int) map[int][]string {
 	paths := map[string]bool{}
 	for _, entry := range found {
 		for _, path := range entry.Paths {
@@ -135,17 +138,17 @@ func assignPaths(nodeID string, checks []redCheck, found []RetryLeftover, accept
 	}
 	assigned := map[int][]string{}
 	for path := range paths {
-		i := baselineCheck(nodeID, path, checks, found, lastAccepted(accepted, path))
+		i := baselineCheck(path, retried, checks, found, lastAccepted(accepted, path))
 		assigned[i] = append(assigned[i], path)
 	}
 	return assigned
 }
 
 // baselineCheck is the index of the oldest check that covers path and is one of
-// the node's own or newer than since. One of the node's own covers the path.
-func baselineCheck(nodeID, path string, checks []redCheck, found []RetryLeftover, since int) int {
+// a retried node's or newer than since. One of the node's own covers the path.
+func baselineCheck(path string, retried map[string]bool, checks []redCheck, found []RetryLeftover, since int) int {
 	for i, entry := range found {
-		if covers(entry, path) && (entry.NodeID == nodeID || checks[i].at > since) {
+		if covers(entry, path) && (retried[entry.NodeID] || checks[i].at > since) {
 			return i
 		}
 	}

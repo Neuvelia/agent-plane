@@ -41,7 +41,8 @@ func sharingNodes(definition *graph.Definition, workspace string) map[string]boo
 }
 
 // acceptedRun is what is known of the writes of an accepted node run: the paths
-// its evidence names and those its node is allowed to change. A node run with
+// its evidence and its last scope check name, and those its node is allowed to
+// change. A warn-mode check is green although it names files outside the scope. A node run with
 // neither, such as a Shell node without a scope, cannot be attributed anything.
 type acceptedRun struct {
 	nodeID  string
@@ -57,27 +58,46 @@ func (r acceptedRun) mayHaveChanged(path string) bool {
 // acceptedWrites returns the accepted node runs of every shared workspace, in
 // log order.
 func acceptedWrites(log []events.Event, definition *graph.Definition) map[string][]acceptedRun {
-	named := map[events.NodeRunID]map[string]bool{}
+	written := writtenPaths{evidence: map[events.NodeRunID][]string{}, checked: map[events.NodeRunID][]string{}}
 	accepted := map[string][]acceptedRun{}
 	for at, e := range log {
-		switch p := e.Payload.(type) {
-		case events.NodeEvidencePayload:
-			if named[e.NodeRunID] == nil {
-				named[e.NodeRunID] = map[string]bool{}
-			}
-			for _, file := range p.ChangedFiles {
-				named[e.NodeRunID][file.Path] = true
-			}
-		case events.NodeFinishedPayload:
-			node, ok := definition.Nodes[e.NodeID]
-			if ok && isShared(node) && p.Status == string(run.NodeSucceeded) {
-				workspace := workspaceOf(node)
-				accepted[workspace] = append(accepted[workspace],
-					acceptedRun{nodeID: e.NodeID, at: at, named: named[e.NodeRunID], allowed: allowedOf(node)})
-			}
+		written.add(e)
+		finished, ok := e.Payload.(events.NodeFinishedPayload)
+		node, known := definition.Nodes[e.NodeID]
+		if ok && known && isShared(node) && finished.Status == string(run.NodeSucceeded) {
+			workspace := workspaceOf(node)
+			accepted[workspace] = append(accepted[workspace],
+				acceptedRun{nodeID: e.NodeID, at: at, named: written.of(e.NodeRunID), allowed: allowedOf(node)})
 		}
 	}
 	return accepted
+}
+
+// writtenPaths are what the log names as written, by node run: by its evidence,
+// all of it, and by its last scope check.
+type writtenPaths struct {
+	evidence, checked map[events.NodeRunID][]string
+}
+
+func (w writtenPaths) add(e events.Event) {
+	switch p := e.Payload.(type) {
+	case events.NodeEvidencePayload:
+		for _, file := range p.ChangedFiles {
+			w.evidence[e.NodeRunID] = append(w.evidence[e.NodeRunID], file.Path)
+		}
+	case events.GateCheckPayload:
+		if p.Kind == events.CheckChangedFilesScope {
+			w.checked[e.NodeRunID], _ = p.EvidencePaths()
+		}
+	}
+}
+
+func (w writtenPaths) of(id events.NodeRunID) map[string]bool {
+	named := map[string]bool{}
+	for _, path := range slices.Concat(w.evidence[id], w.checked[id]) {
+		named[path] = true
+	}
+	return named
 }
 
 // allowedOf is the scope a node declares, for itself or for its Gate.

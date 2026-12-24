@@ -209,6 +209,6 @@ func processWarnings(findings []ProcessFinding) []Warning {
 func secretsWarning() Warning {
 	return Warning{
 		Code: WarnSecretsNotCompared, PIDs: []int{},
-		Text: "the values of secrets are not compared with those of the first process: if one was changed since, the old value may be in stored outputs, is no longer redacted and can reach the local log",
+		Text: "the values of secrets are not compared with those of the first process: if one was changed since, the old value may be in stored outputs, is no longer redacted and can reach the local log and the output of this command (stdout, --json)",
 	}
 }

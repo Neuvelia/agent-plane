@@ -116,8 +116,9 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    `HEAD`, so a path is compared with the baseline of the oldest abandoned red
    check of any of them that covers it (names it, or has an incomplete record
    and the path is outside the scope): a later baseline can already hold the
-   forbidden change. Another node's check does not count for a path that a node
-   run accepted after it may have changed. No baseline holds the uncommitted
+   forbidden change. The check of a node that is not retried does not count for
+   a path that a node run accepted after it may have changed; those of every
+   retried node count, so one path never gets two baselines. No baseline holds the uncommitted
    accepted work of other nodes, so an unnamed path they may have changed is not
    checked, and a named one refuses without a restore command; the operator
    decides (no content snapshot is kept). The changed files and
@@ -187,7 +188,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    changed between the two processes is not a refusal. A resume that starts
    nodes in a run with redactions or graph secrets warns. Nothing is stored to
    compare values with. Accepted trade-off: an old value that a node printed
-   into a value file is no longer redacted and can reach the local log. The case
+   into a value file is no longer redacted and can reach the local log and the
+   output of the command (stdout, `--json`). The case
    needs a crash, a rotation and such a print; detecting it would need a private
    key file per run.
 

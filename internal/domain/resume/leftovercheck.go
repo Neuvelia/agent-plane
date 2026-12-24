@@ -40,7 +40,7 @@ func checkLeftovers(log []events.Event, facts Facts, retried []string) ([]Warnin
 
 // checked drops, sorted and once each, the paths that no record names and an
 // accepted node run may have changed: they cannot be told from accepted work,
-// which the baseline commit does not contain.
+// which the baseline commit may not contain.
 func (n retriedLeftovers) checked(observed []string) []string {
 	named := n.recorded()
 	paths := slices.DeleteFunc(slices.Clone(observed), func(path string) bool {
@@ -167,8 +167,9 @@ func pathGroups(paths []LeftoverPath, nodes []retriedLeftovers) (plain, held []s
 }
 
 // heldAdvice gives no command: restoring these paths destroys accepted work.
-const heldAdvice = "The baseline commit does not contain that accepted work, and restoring the commit's version, which the retry needs, " +
-	"loses it, so you have to decide. Save a copy first and put the accepted content back once the run has ended"
+const heldAdvice = "The baseline commit may not contain that accepted work, and it may itself already hold the forbidden change, " +
+	"so look at both before you decide. The retry needs the commit's version, and restoring it loses what differs: " +
+	"save a copy first and put the accepted content back once the run has ended"
 
 func refuseScopeViolation(paths []LeftoverPath, nodes []retriedLeftovers) *Refusal {
 	plain, held := pathGroups(paths, nodes)
@@ -202,6 +203,25 @@ func refusalNotes(nodes []retriedLeftovers) string {
 	return notes
 }
 
+// gone says in one sentence in how many of the restored paths accepted work may
+// be lost, and whose, or nothing.
+func (n retriedLeftovers) gone(restored []string) string {
+	count, nodes := 0, map[string]bool{}
+	for _, path := range restored {
+		if by := acceptedBy(n.accepted, path); by != "" {
+			count++
+			for _, id := range strings.Split(by, ", ") {
+				nodes[id] = true
+			}
+		}
+	}
+	if count == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (accepted work of node %s may be gone in %d of these paths)",
+		strings.Join(slices.Sorted(maps.Keys(nodes)), ", "), count)
+}
+
 // restoredText is what the warning says about one node.
 func restoredText(node retriedLeftovers) string {
 	recorded := node.recorded()
@@ -209,12 +229,7 @@ func restoredText(node retriedLeftovers) string {
 	if names == "" {
 		names = "no path could be named"
 	}
-	text := "node " + node.nodeID + ": " + names
-	for _, path := range recorded[:min(len(recorded), maxNamedLeftovers)] {
-		if by := acceptedBy(node.accepted, path); by != "" {
-			text += fmt.Sprintf(" (accepted work of node %s in %q may be gone)", by, path)
-		}
-	}
+	text := "node " + node.nodeID + ": " + names + node.gone(recorded)
 	if committed := node.checked(node.state.Committed); len(committed) > 0 {
 		text += " (HEAD still differs from the baseline commit in " + quotedPaths(committed) + ", so a commit holds that change)"
 	}
