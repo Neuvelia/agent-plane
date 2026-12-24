@@ -412,8 +412,8 @@ instead of failing on an unknown field.
   is a subset of uncertain),
   and the optional `node_finished.value_ref` (output port to the SHA-256 of its
   private value file, never a value). Readers reject them below 21.
-  `run_resumed` is appended only by `runtime.Resume` (F3.3 T4b-1), which no
-  command or API route calls yet (T4b-2).
+  `run_resumed` is appended only by `runtime.Resume` (F3.3 T4b-1), which `runs
+  resume` calls (T4b-2); no API route does yet (T9).
   `value_ref` is emitted only by a run started with `--resumable` (T1), whose
   directory also holds `values/<sha256>.json` (graph inputs and accepted outputs,
   complete and not redacted) and the launch manifest `resume.json`, all 0600 and
@@ -433,6 +433,11 @@ instead of failing on an unknown field.
   `resume.Check` ties to the limit of its options. It refuses isolated graphs
   (T6), waiting nodes and decisions given in advance (T5). Its caller appends through
   `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
+- **`runs resume` (F3.3 T4b-2).** The command holds the run lock while it reads
+  the process record, the manifest, the re-read graph and the needed value
+  files, treats the manifest as untrusted, and enters the recorded workspace
+  directory. It shares composition, exit codes and output with `run`. Linux and
+  macOS only (ADR-0083 decision 8).
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
