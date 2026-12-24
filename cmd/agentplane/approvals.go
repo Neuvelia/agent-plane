@@ -17,6 +17,10 @@ import (
 	"agentplane/internal/runtime"
 )
 
+// decidedByFlag is the comment recorded with a decision of --approve or
+// --reject.
+const decidedByFlag = "decided by command-line flag"
+
 // cliDecisions answers human nodes from --approve/--reject flags first and,
 // on an interactive terminal, by prompting. It never decides unlisted nodes
 // without a person: preflight fails instead (ADR-0017).
@@ -33,7 +37,7 @@ type cliDecisions struct {
 //nolint:gocognit,gocyclo // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
 func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision, error) {
 	if approve, ok := c.flags[req.NodeID]; ok {
-		return run.Decision{Approve: approve, Comment: "decided by command-line flag"}, nil
+		return run.Decision{Approve: approve, Comment: decidedByFlag}, nil
 	}
 	if c.prompt == nil || c.turn == nil {
 		return run.Decision{}, errors.New("no interactive terminal")

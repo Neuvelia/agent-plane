@@ -347,11 +347,11 @@ func TestRunsResumeAfterAnApprovalNeedsNoTerminal(t *testing.T) {
 	}
 }
 
-func TestRunsResumeOfAHumanNodeStillToAskNamesATerminal(t *testing.T) {
+func TestRunsResumeOfAHumanNodeStillToAskNamesAWayToDecide(t *testing.T) {
 	s, id := approvedRun(t)
 	cutLog(t, s, id, events.NodeFinished, "w")
 	code, _, errout := resumeCLI(t, s, id)
-	if code != exitGraph || !strings.Contains(errout, "interactive terminal") || strings.Contains(errout, "--approve") {
+	if code != exitGraph || !strings.Contains(errout, "interactive terminal") || !strings.Contains(errout, "--approve ask or --reject ask") {
 		t.Fatalf("code=%d %q", code, errout)
 	}
 }
