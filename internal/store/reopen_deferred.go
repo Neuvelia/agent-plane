@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"io"
 	"sync/atomic"
 
 	"agentplane/internal/domain/events"
@@ -18,6 +19,8 @@ type DeferredWriter struct {
 	writer atomic.Pointer[Writer]
 	// err latches a first Append that could not proceed.
 	err error
+	// processes is handed to the writer; nil without a process record.
+	processes *ProcessRecord
 }
 
 // DeferredWriter returns a writer that calls Proceed on its first Append. It
@@ -40,6 +43,7 @@ func (d *DeferredWriter) Append(e events.Event) error {
 		d.err = errors.Join(err, d.reopening.Close())
 		return d.err
 	}
+	w.processes = d.processes
 	d.writer.Store(w)
 	return w.Append(e)
 }
@@ -50,6 +54,18 @@ func (d *DeferredWriter) proceed(first events.Event) (*Writer, error) {
 	}
 	return d.reopening.Proceed()
 }
+
+// RecordProcesses is Writer.RecordProcesses. Call it before the first Append;
+// the record is not touched until then.
+func (d *DeferredWriter) RecordProcesses(warnings io.Writer) {
+	if !recordsProcesses || d.writer.Load() != nil || d.err != nil {
+		return
+	}
+	d.processes = newProcessRecord(warnings)
+}
+
+// Processes is the record RecordProcesses switched on; nil without one.
+func (d *DeferredWriter) Processes() *ProcessRecord { return d.processes }
 
 // KeepValue is Writer.KeepValue; before the first Append it is an error.
 func (d *DeferredWriter) KeepValue(value graph.Value) (string, error) {

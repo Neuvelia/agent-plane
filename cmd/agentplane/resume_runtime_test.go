@@ -17,8 +17,8 @@ import (
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/proctree"
 	agentruntime "agentplane/internal/runtime"
-	"agentplane/internal/shell"
 	"agentplane/internal/store"
 	"agentplane/internal/testenv"
 )
@@ -111,19 +111,28 @@ func resumeStored(t *testing.T, s store.Store, runID string, retry ...string) ru
 	return result
 }
 
-// attemptResume is resumeStored with options of its own and with disturb run
-// between the plan and the resume; it returns what Resume returned.
-func attemptResume(t *testing.T, s store.Store, runID string, options agentruntime.Options, disturb func(), retry ...string) (run.Result, error) {
+// preparedResume is a planned resume of a held run.
+type preparedResume struct {
+	warnings []resume.Warning
+	// run executes it and closes the writer and the lock.
+	run func() (run.Result, error)
+	// stderr is what the process record had to say.
+	stderr *bytes.Buffer
+}
+
+// prepareResume takes the run lock, gathers the facts and plans, with options of
+// its own and with disturb run between the plan and the resume. A refusal leaves
+// the lock free.
+func prepareResume(t *testing.T, s store.Store, runID string, options agentruntime.Options, disturb func(), retry ...string) (preparedResume, error) {
 	t.Helper()
 	reopening, err := s.Reopen(runID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
-		if err := reopening.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	processes, err := resumeProcessFacts(context.Background(), newProcessReporter(s), reopening, commandProcessGroups)
+	if err != nil {
+		t.Fatal(err)
+	}
 	manifest, err := s.ReadManifest(runID)
 	if err != nil {
 		t.Fatal(err)
@@ -132,29 +141,48 @@ func attemptResume(t *testing.T, s store.Store, runID string, options agentrunti
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := storedResumption(t, s, manifest, definition, reopening.Record.Events, retry)
+	resumption, err := storedResumption(t, s, manifest, definition, reopening.Record.Events, processes, retry)
+	if err != nil {
+		return preparedResume{}, errors.Join(err, reopening.Close())
+	}
 	writer := reopening.DeferredWriter()
+	stderr := &bytes.Buffer{}
+	record := recordProcesses(writer, stderr)
+	executor := selectExecutor(definition, nil, proctree.Policy{}, record)
 	if disturb != nil {
 		disturb()
 	}
 	options.GraphVersion, options.Clock, options.IDs, options.MaxConcurrency = yamlgraph.Marshal, system.Clock{}, system.IDs{}, 2
 	options.Persist, options.AcceptedValues = writer.Append, writer
-	result, err := agentruntime.Resume(context.Background(), definition, resumption, shell.Executor{}, options)
-	// A writer that failed returns its latched error again from Close.
-	if cerr := writer.Close(); err == nil && result.PersistError == nil {
-		err = cerr
-	}
-	return result, err
+	return preparedResume{warnings: resumption.Plan.Warnings, stderr: stderr, run: func() (run.Result, error) {
+		result, err := agentruntime.Resume(context.Background(), definition, resumption, executor, options)
+		// A writer that failed returns its latched error again from Close.
+		if cerr := writer.Close(); err == nil && result.PersistError == nil {
+			err = cerr
+		}
+		return result, errors.Join(err, reopening.Close())
+	}}, nil
 }
 
-func storedResumption(t *testing.T, s store.Store, manifest store.Manifest, definition *graph.Definition, log []events.Event, retry []string) agentruntime.Resumption {
+// attemptResume is resumeStored with options of its own and with disturb run
+// between the plan and the resume; it returns what Resume returned.
+func attemptResume(t *testing.T, s store.Store, runID string, options agentruntime.Options, disturb func(), retry ...string) (run.Result, error) {
+	t.Helper()
+	prepared, err := prepareResume(t, s, runID, options, disturb, retry...)
+	if err != nil {
+		return run.Result{}, err
+	}
+	return prepared.run()
+}
+
+func storedResumption(t *testing.T, s store.Store, manifest store.Manifest, definition *graph.Definition, log []events.Event, processes resume.ProcessFacts, retry []string) (agentruntime.Resumption, error) {
 	t.Helper()
 	version, err := graph.SemanticVersion(definition, yamlgraph.Marshal)
 	if err != nil {
 		t.Fatal(err)
 	}
 	facts := resume.Facts{
-		LockAcquired: true, Manifest: true, Definition: definition, GraphVersion: version,
+		LockAcquired: true, Processes: processes, Manifest: true, Definition: definition, GraphVersion: version,
 		GraphInputs: manifest.GraphInputs, ValueFiles: map[string]resume.ValueFileState{}, Workspace: true,
 		Integration: resume.IntegrationRef{Observed: true},
 	}
@@ -184,14 +212,14 @@ func storedResumption(t *testing.T, s store.Store, manifest store.Manifest, defi
 	}
 	plan, err := resume.Build(log, facts, resume.Selection{Retry: retry})
 	if err != nil {
-		t.Fatal(err)
+		return agentruntime.Resumption{}, err
 	}
 	for id := range outputs {
 		if !slices.Contains(plan.Kept, id) {
 			delete(outputs, id)
 		}
 	}
-	return agentruntime.Resumption{Log: log, Plan: plan, Inputs: inputs, Outputs: outputs}
+	return agentruntime.Resumption{Log: log, Plan: plan, Inputs: inputs, Outputs: outputs}, nil
 }
 
 // requireStoreMatches reads the run again and compares what the log says with

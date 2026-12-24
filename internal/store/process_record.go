@@ -42,6 +42,9 @@ type ProcessRecord struct {
 	size  int64
 	torn  bool // the file ends in a part of a line
 	begun bool // the runner line is in the file
+	// keep means that an earlier segment may have left something, so the file
+	// stays whatever this runner's processes did.
+	keep bool
 	// stopped is why recording ended early. unmarked means that its incomplete
 	// line is not in the file yet.
 	stopped  incompleteReason
@@ -66,19 +69,25 @@ type processRecordFile interface {
 type processRecordOps struct {
 	create func(path string) (processRecordFile, error)
 	remove func(path string) error
-	runner func() processLine
-	relock lockRetry
+	// read and appendTo open the record a resumed run continues; appendTo gives
+	// the file only if it is still the one read.
+	read     func(dir string) ([]byte, os.FileInfo, error)
+	appendTo func(dir string, read os.FileInfo) (processRecordFile, error)
+	runner   func() processLine
+	relock   lockRetry
 	// wait returns when written is closed or it gives up.
 	wait func(written <-chan struct{})
 }
 
 func osProcessRecordOps() processRecordOps {
 	return processRecordOps{
-		create: createProcessRecord,
-		remove: os.Remove,
-		runner: func() processLine { return runnerIdentity(os.Getpid()) },
-		relock: defaultLockRetry(),
-		wait:   waitForNotice,
+		create:   createProcessRecord,
+		remove:   os.Remove,
+		read:     readProcessRecord,
+		appendTo: appendProcessRecord,
+		runner:   func() processLine { return runnerIdentity(os.Getpid()) },
+		relock:   defaultLockRetry(),
+		wait:     waitForNotice,
 	}
 }
 
@@ -104,19 +113,32 @@ func createProcessRecord(path string) (processRecordFile, error) {
 // Call it before the first Append, and only if every process of the run is
 // passed to the record: a record without entries says that the run started
 // nothing. The record covers processes started after the first Append returned,
-// which creates the run directory, and before Close; one started earlier makes it
-// incomplete, one started later is ignored. It does nothing for a writer that
-// has already appended or was reopened, and on Windows.
+// which creates the run directory or, for a reopened writer, adds this runner to
+// the record, and before Close; one started earlier makes it incomplete, one
+// started later is ignored. It does nothing for a writer that has already
+// appended (a reopened one: its run_resumed), and on Windows.
 //
 // warnings receives at most one line per run, from any goroutine; nil discards it.
 func (w *Writer) RecordProcesses(warnings io.Writer) {
-	if !recordsProcesses || w.runDir != "" || w.reopened {
+	if !recordsProcesses || !w.beforeFirstEvent() {
 		return
 	}
+	w.processes = newProcessRecord(warnings)
+}
+
+// beforeFirstEvent reports whether this writer can still take its first event.
+func (w *Writer) beforeFirstEvent() bool {
+	if !w.reopened {
+		return w.runDir == ""
+	}
+	return w.file != nil && w.summary.ResumeCount == w.resumesBefore
+}
+
+func newProcessRecord(warnings io.Writer) *ProcessRecord {
 	if warnings == nil {
 		warnings = io.Discard
 	}
-	w.processes = &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
+	return &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
 }
 
 // Processes is the record of this writer's run; nil unless RecordProcesses
@@ -135,7 +157,7 @@ func (r *ProcessRecord) create(dir, final string) {
 	file, err := r.ops.create(filepath.Join(dir, processesFile))
 	if err == nil {
 		r.file = file
-		err = r.write(r.ops.runner(), maxProcessRecordBytes)
+		err = r.write(r.ops.runner(), maxProcessLineBytes)
 		r.begun = err == nil
 	}
 	if err != nil {
@@ -186,7 +208,7 @@ func (r *ProcessRecord) stop(reason incompleteReason, cause error) {
 // mark writes the incomplete line unless it is already there. It needs mu, or a
 // sealed record.
 func (r *ProcessRecord) mark() {
-	if r.unmarked && r.write(processLine{Type: incompleteLine, Reason: r.stopped}, maxProcessRecordBytes) == nil {
+	if r.unmarked && r.write(processLine{Type: incompleteLine, Reason: r.stopped}, maxProcessLineBytes) == nil {
 		r.unmarked = false
 	}
 }
@@ -195,7 +217,7 @@ func (r *ProcessRecord) mark() {
 // that was cut short. It needs mu, or a sealed record. There is no fsync: the
 // page cache survives the runner, and a power loss ends the processes too
 // (ADR-0083 decision 2).
-func (r *ProcessRecord) write(line processLine, limit int64) error {
+func (r *ProcessRecord) write(line processLine, limit int) error {
 	if r.file == nil {
 		return errors.New("no file")
 	}
@@ -207,7 +229,7 @@ func (r *ProcessRecord) write(line processLine, limit int64) error {
 	if r.torn {
 		data = append([]byte{'\n'}, data...)
 	}
-	if r.size+int64(len(data)) > limit {
+	if r.size+int64(len(data)) > int64(limit) {
 		return errProcessRecordFull
 	}
 	n, err := r.file.Write(data)

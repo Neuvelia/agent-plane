@@ -8,13 +8,17 @@ import (
 
 // Facts is what the caller observed, read-only, outside the event log. A lock,
 // manifest, workspace or integration ref that was not observed refuses the
-// resume; a resume that only finishes the run needs neither the workspace nor
-// the ref, nor any value. RunLimit is the exception: nil cannot be told from "no
+// resume, and an owned-process record that was not looked at is an error; a
+// resume that only finishes the run needs neither the workspace nor the ref, nor
+// any value. RunLimit is the exception: nil cannot be told from "no
 // limit".
 type Facts struct {
 	// LockAcquired reports that the caller holds the run lock, so no other
 	// process writes the log.
 	LockAcquired bool
+	// Processes is what the owned-process record says about who may still
+	// execute the run. It holds for every resume.
+	Processes ProcessFacts
 	// Manifest reports that the run's launch manifest was read and is valid. A
 	// run started without --resumable has none.
 	Manifest bool

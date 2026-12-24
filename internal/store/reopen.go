@@ -24,6 +24,8 @@ var (
 	ErrRunTerminal = errors.New("run has already finished")
 	// ErrCorruptLog means the run's files cannot be trusted to be appended to.
 	ErrCorruptLog = errors.New("corrupt run log")
+	// ErrReopeningClosed means the Reopening no longer holds the run lock.
+	ErrReopeningClosed = errors.New("reopened run is already closed")
 )
 
 // reopenLockAttempts bounds how often Reopen tries for the run lock. A reader
@@ -191,7 +193,7 @@ func openSameLog(path string, flag int, want os.FileInfo) (*os.File, os.FileInfo
 // lock. A process that dies before appending leaves a log that reopens again.
 func (r *Reopening) Proceed() (*Writer, error) {
 	if r.lock == nil {
-		return nil, errors.New("reopened run is already closed")
+		return nil, ErrReopeningClosed
 	}
 	// Asked before the first write: an unreadable answer must not cost the torn
 	// line or silently stop the run from keeping its values.
@@ -282,6 +284,20 @@ func (r *Reopening) removeTail(path string) error {
 		err = cerr
 	}
 	return err
+}
+
+// Processes reads the owned-process record of the run under the run lock, as
+// ReadProcesses does. It writes nothing; a run without one gives os.ErrNotExist.
+func (r *Reopening) Processes() ([]ProcessSegment, error) {
+	if r.lock == nil {
+		return nil, ErrReopeningClosed
+	}
+	f, data, err := r.store.openProcessFile(r.dir)
+	if err != nil {
+		return nil, fmt.Errorf("read process record of run %s: %w", r.Record.Summary.RunID, withoutPath(err))
+	}
+	_ = f.Close() // read only
+	return parseProcessRecord(data), nil
 }
 
 // Close releases the lock and leaves the log as it was, a torn final line
