@@ -451,6 +451,8 @@ function apply(state: RunView, event: ApEvent): RunView {
         n.nodeRunId = event.node_run_id
         n.status = 'waiting_human'
         n.approvalRequestedAt = event.timestamp
+        // A retried node asks again (F3.3): the decision time of the abandoned request is not this one's.
+        delete n.approvalDecidedAt
         n.approval = {
           prompt: str(p.prompt),
           context: (Array.isArray(p.context) ? p.context : []) as ApprovalView['context'],

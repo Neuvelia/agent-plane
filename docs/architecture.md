@@ -434,7 +434,9 @@ instead of failing on an unknown field.
   node runs are inherited beside those of accepted ones (F3.3-Q14); before the
   plan, `gitstate.Leftovers` compares what their red scope checks name with the
   baseline commit, read-only. It refuses isolated graphs
-  (T6), waiting nodes and decisions given in advance (T5). Its caller appends through
+  (T6). A waiting human node continues its node run on the recorded request, and
+  decisions given with the resume answer their nodes before the caller's provider
+  is asked (T5). Its caller appends through
   `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
 - **`runs resume` (F3.3 T4b-2).** The command holds the run lock while it reads
   the process record, the manifest, the re-read graph and the needed value

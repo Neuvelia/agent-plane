@@ -85,7 +85,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	classes := make(map[string]class, len(h.nodes))
 	for id, node := range h.nodes {
-		classes[id] = node.class(facts.Definition.Nodes[id].Type)
+		classes[id] = node.class()
 	}
 	chosen, err := selectNodes(selection, classes, facts.Definition.Nodes)
 	if err != nil {
@@ -110,7 +110,8 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	if facts.Redacted || len(facts.Definition.Secrets) > 0 {
 		plan.Warnings = append(plan.Warnings, secretsWarning())
 	}
-	if plan, err = applySelection(plan, chosen); err != nil {
+	decided := h.decided(plan.Uncertain)
+	if plan, err = applySelection(plan, chosen, decided); err != nil {
 		return Plan{}, err
 	}
 	leftovers, err := checkLeftovers(log, facts, plan.Retried)
@@ -118,6 +119,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 		return Plan{}, err
 	}
 	plan.Warnings = append(plan.Warnings, leftovers...)
+	plan.Warnings = append(plan.Warnings, decisionWarnings(plan.Retried, decided)...)
 	return plan, nil
 }
 
@@ -195,7 +197,7 @@ func (p *Plan) applyRunLimit(limit *time.Duration) {
 
 // applySelection adds the operator's choices to a plan that starts nodes and
 // refuses it while an uncertain node has no --retry.
-func applySelection(plan Plan, chosen selected) (Plan, error) {
+func applySelection(plan Plan, chosen selected, decided map[string]string) (Plan, error) {
 	undecided := []string{}
 	for _, id := range plan.Uncertain {
 		if chosen.retry[id] {
@@ -205,7 +207,7 @@ func applySelection(plan Plan, chosen selected) (Plan, error) {
 		}
 	}
 	if len(undecided) > 0 {
-		return Plan{}, refuseUncertain(undecided)
+		return Plan{}, refuseUncertain(undecided, decided)
 	}
 	for _, id := range slices.Sorted(maps.Keys(chosen.decisions)) {
 		plan.Decisions = append(plan.Decisions, Decision{NodeID: id, Approve: chosen.decisions[id]})

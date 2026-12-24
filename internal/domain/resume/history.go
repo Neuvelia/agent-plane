@@ -3,6 +3,7 @@ package resume
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"agentplane/internal/domain/events"
@@ -25,8 +26,13 @@ const (
 type nodeHistory struct {
 	started   bool
 	nodeRunID events.NodeRunID
-	// asked is true between approval_requested and approval_decided.
-	asked    bool
+	// requested says that this node run has asked for a decision; asked is true
+	// between approval_requested and approval_decided.
+	requested bool
+	asked     bool
+	// decision is the last recorded one of the node, of this node run or of one
+	// that a retry replaced; "" when there is none.
+	decision string
 	terminal run.NodeState
 	valueRef map[string]string
 }
@@ -72,6 +78,9 @@ func readHistory(log []events.Event, definition *graph.Definition) (*history, er
 		if err := h.observe(e); err != nil {
 			return nil, err
 		}
+		if err := checkRequest(e, definition); err != nil {
+			return nil, err
+		}
 	}
 	h.closeSegment()
 	return h, nil
@@ -95,6 +104,48 @@ func (h *history) observe(e events.Event) error {
 	}
 	h.observeWorkspace(e)
 	return node.observe(e)
+}
+
+// checkRequest checks a request against the graph: only a human node asks, and
+// only about its context inputs. The node is known to be in the graph.
+func checkRequest(e events.Event, definition *graph.Definition) error {
+	p, ok := e.Payload.(events.ApprovalRequestedPayload)
+	if !ok {
+		return nil
+	}
+	node := definition.Nodes[e.NodeID]
+	if node.Type != nodeTypeHuman {
+		return inconsistent(e, "the node is not a human node")
+	}
+	for _, item := range p.Context {
+		if !listsInput(node.Config, item.Name) {
+			return inconsistent(e, "the request shows an input that the node does not list")
+		}
+	}
+	return nil
+}
+
+// listsInput says whether name is one of config.context_inputs.
+func listsInput(config graph.NodeConfig, name string) bool {
+	switch names := config["context_inputs"].(type) {
+	case []any:
+		return slices.Contains(names, any(name))
+	case []string:
+		return slices.Contains(names, name)
+	}
+	return false
+}
+
+// decided holds the recorded decision of each node of ids that has one. Such a
+// node has no recorded end, or it would not be among the uncertain ones.
+func (h *history) decided(ids []string) map[string]string {
+	decisions := map[string]string{}
+	for _, id := range ids {
+		if decision := h.nodes[id].decision; decision != "" {
+			decisions[id] = decision
+		}
+	}
+	return decisions
 }
 
 // closeSegment adds the current process segment to elapsed. A segment that
@@ -124,15 +175,13 @@ func (n *nodeHistory) observe(e events.Event) error {
 		if n.terminal != "" {
 			return inconsistent(e, "the node had already ended")
 		}
-		*n = nodeHistory{started: true, nodeRunID: e.NodeRunID}
+		*n = nodeHistory{started: true, nodeRunID: e.NodeRunID, decision: n.decision}
 	case events.AttemptStartedPayload:
 		return n.enter(e)
 	case events.ApprovalRequestedPayload:
-		n.asked = true
-		return n.enter(e)
+		return n.request(e)
 	case events.ApprovalDecidedPayload:
-		n.asked = false
-		return n.enter(e)
+		return n.decide(e, p)
 	case events.NodeFinishedPayload:
 		return n.finish(e, p)
 	case events.NodeTerminatedPayload:
@@ -143,6 +192,27 @@ func (n *nodeHistory) observe(e events.Event) error {
 		return n.end(e, run.NodeState(p.Status))
 	}
 	return nil
+}
+
+// request records the one question of a node run.
+func (n *nodeHistory) request(e events.Event) error {
+	if !n.started {
+		return inconsistent(e, "the node had not started")
+	}
+	if n.requested {
+		return inconsistent(e, "the node run had already asked for a decision")
+	}
+	n.requested, n.asked = true, true
+	return n.enter(e)
+}
+
+// decide records the answer to the open request.
+func (n *nodeHistory) decide(e events.Event, p events.ApprovalDecidedPayload) error {
+	if !n.asked {
+		return inconsistent(e, "there is no open request for a decision")
+	}
+	n.asked, n.decision = false, p.Decision
+	return n.enter(e)
 }
 
 func (n *nodeHistory) finish(e events.Event, p events.NodeFinishedPayload) error {
@@ -181,7 +251,7 @@ func (n *nodeHistory) end(e events.Event, state run.NodeState) error {
 	return inconsistent(e, "the terminal status is unknown")
 }
 
-func (n *nodeHistory) class(nodeType string) class {
+func (n *nodeHistory) class() class {
 	switch {
 	case n.terminal == run.NodeSucceeded:
 		return classKept
@@ -189,7 +259,7 @@ func (n *nodeHistory) class(nodeType string) class {
 		return classSettled
 	case !n.started:
 		return classPending
-	case n.asked && nodeType == nodeTypeHuman:
+	case n.asked: // only a human node can have asked
 		return classWaiting
 	}
 	return classUncertain

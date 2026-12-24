@@ -223,10 +223,16 @@ type runMachine struct {
 	valueRefs      map[string]map[string]string
 	nodeStarted    map[string]time.Time
 	decisions      DecisionProvider
-	values         *valueRecorder
-	diffs          *diffRecorder
-	attemptIDs     IDGenerator
-	clock          trace.Clock
+	// asked holds, per human node that waited when the run was interrupted, the
+	// request it recorded; written before the first worker starts. waiting lists
+	// those of them that no batch has taken yet, sorted: they are running
+	// already and go into the next batch before any ready node.
+	asked      map[string]events.ApprovalRequestedPayload
+	waiting    []string
+	values     *valueRecorder
+	diffs      *diffRecorder
+	attemptIDs IDGenerator
+	clock      trace.Clock
 	// ctx is the run context, including the run deadline. It is read only to
 	// derive the typed cancel cause for terminal reasons (ADR-0028).
 	ctx context.Context
@@ -461,6 +467,7 @@ func (m *runMachine) transitionNode(id string, to run.NodeState) {
 }
 
 func (m *runMachine) finish(ctx context.Context, to run.State) {
+	m.cancelWaiting()
 	m.releaseIsolated(ctx)
 	m.reportSourceChanges(ctx)
 	if !run.ValidRunTransition(m.result.State, to) {
@@ -517,9 +524,9 @@ func (m *runMachine) promoteReady(ctx context.Context, plan *graph.BindingPlan, 
 
 //nolint:nestif // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
 func (m *runMachine) nextBatch(limit int) []string {
-	batch := make([]string, 0, limit)
+	batch := m.takeWaiting(limit)
 	for _, id := range m.ids {
-		if m.nodes[id].State == run.NodeReady {
+		if len(batch) < limit && m.nodes[id].State == run.NodeReady {
 			conflict := false
 			if m.workspaces != nil && m.definition.Nodes[id].Type == "agent" {
 				for _, other := range batch {
@@ -533,9 +540,6 @@ func (m *runMachine) nextBatch(limit int) []string {
 				continue
 			}
 			batch = append(batch, id)
-			if len(batch) == limit {
-				break
-			}
 		}
 	}
 	return batch

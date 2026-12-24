@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
@@ -135,7 +136,7 @@ func (m *runMachine) anyFailed() bool {
 func (s schedule) endAfterBatch(ctx context.Context) bool {
 	m := s.machine
 	for _, id := range m.ids {
-		if m.nodes[id].State == run.NodeRunning {
+		if m.nodes[id].State == run.NodeRunning && !slices.Contains(m.waiting, id) {
 			m.transitionNode(id, run.NodeCancelled)
 		}
 	}

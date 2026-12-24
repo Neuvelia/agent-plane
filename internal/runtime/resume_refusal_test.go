@@ -13,46 +13,18 @@ import (
 	"agentplane/internal/runtime"
 )
 
-func TestResumeWaitingAndIsolatedRunsAreRefused(t *testing.T) {
-	human := resumeGraph()
-	human.Outputs = map[string]graph.OutputDefinition{}
-	human.Nodes["c"] = graph.NodeDefinition{Type: "human", Config: graph.NodeConfig{"prompt": "ok?"}, Outputs: map[string]graph.PortDefinition{"decision": {Type: graph.ValueTypeString}}}
-	log, values := &failingLog{}, &valueShelf{}
-	options := baseOptions(log, values)
-	options.Decisions = approveAll{}
-	if _, err := runtime.Run(context.Background(), human, jobInput(), &scripted{}, options); err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(log.accepted, func(e events.Event) bool { return e.Type == events.ApprovalRequested })
-	waiting := crashed{definition: human, inputs: jobInput(), log: log.accepted[:i+1], values: values}
-	i = slices.IndexFunc(log.accepted, func(e events.Event) bool { return e.Type == events.NodeStarted && e.NodeID == "c" })
-	notAsked := crashed{definition: human, inputs: jobInput(), log: log.accepted[:i+1], values: values}
-
+func TestResumeOfIsolatedNodesIsRefused(t *testing.T) {
 	isolated := shellUnits(map[string]graph.NodeDefinition{"b": isolatedShell(t.TempDir(), "true", 1)})
-	withWorktree := crashed{definition: isolated, values: &valueShelf{}}
-	withWorktree.log = newSynthetic(t, isolated).log
-
-	for name, test := range map[string]struct {
-		run     crashed
-		retry   []string
-		approve []string
-		limit   runtime.ResumeLimit
-		nodes   []string
-		finish  bool
-	}{
-		"waiting":            {run: waiting, retry: []string{"a"}, limit: runtime.ResumeWaiting, nodes: []string{"c"}},
-		"decided":            {run: notAsked, retry: []string{"a", "c"}, approve: []string{"c"}, limit: runtime.ResumeDecided, nodes: []string{"c"}},
-		"isolated":           {run: withWorktree, limit: runtime.ResumeIsolated, nodes: []string{"b"}},
-		"isolated, finishes": {run: withWorktree, limit: runtime.ResumeIsolated, nodes: []string{"b"}, finish: true},
+	for name, log := range map[string][]events.Event{
+		"starting": newSynthetic(t, isolated).log,
+		"finishes": cancelRecorded(newSynthetic(t, isolated)).log,
 	} {
-		facts := test.run.facts()
-		if test.finish {
-			test.run.log = cancelRecorded(newSynthetic(t, isolated)).log
-		}
+		c := crashed{definition: isolated, values: &valueShelf{}, log: log}
+		facts := crashed{definition: isolated, values: c.values, log: newSynthetic(t, isolated).log}.facts()
 		appended := &failingLog{}
-		_, err := runtime.Resume(context.Background(), test.run.definition, test.run.resumption(t, facts, resume.Selection{Retry: test.retry, Approve: test.approve}), &scripted{}, baseOptions(appended, test.run.values))
+		_, err := runtime.Resume(context.Background(), isolated, c.resumption(t, facts, resume.Selection{}), &scripted{}, baseOptions(appended, c.values))
 		var unsupported *runtime.ResumeUnsupportedError
-		if !errors.As(err, &unsupported) || unsupported.Limit != test.limit || !slices.Equal(unsupported.Nodes, test.nodes) || len(appended.accepted) != 0 {
+		if !errors.As(err, &unsupported) || unsupported.Limit != runtime.ResumeIsolated || !slices.Equal(unsupported.Nodes, []string{"b"}) || len(appended.accepted) != 0 {
 			t.Errorf("%s: %v, appended %d", name, err, len(appended.accepted))
 		}
 	}
