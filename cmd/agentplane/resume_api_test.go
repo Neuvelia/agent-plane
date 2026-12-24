@@ -224,6 +224,7 @@ func TestResumeAPIRefusesAnotherWorkspace(t *testing.T) {
 	}
 	// A run whose limit is used up is only finished, wherever it was started.
 	editManifest(t, s, id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
+	startedAt(t, s, id, longAgo)
 	answer = postResume(t, served, id, `{"retry":["b"]}`)
 	if answer.status != http.StatusAccepted || answer.RunID != id || !hasWarning(answer.Warnings, warnFinishOnly) || !hasWarning(answer.Warnings, warnNoEffect) {
 		t.Fatalf("%d %s", answer.status, answer.body)
