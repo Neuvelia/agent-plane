@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,7 +12,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/resume"
@@ -148,6 +151,52 @@ func crash(t *testing.T, step *gitStep, args ...string) {
 	if err := child.cmd.Wait(); err == nil || child.cmd.ProcessState.Exited() {
 		t.Fatalf("the runner was not killed: %v\n%s", err, strings.Join(said, "\n"))
 	}
+	awaitRecordedEnd(t, args[slices.Index(args, "--store-dir")+1])
+}
+
+// awaitRecordedEnd returns once no process that the runs in dir recorded exists.
+// The process that kills its runner dies right after it, and a resume rightly
+// refuses while it is there. It is not a child of this process, so there is
+// nothing to block on: it is looked up again on a ticker.
+func awaitRecordedEnd(t *testing.T, dir string) {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	guard := time.After(hangGuard)
+	for {
+		alive := recordedAlive(t, dir)
+		if len(alive) == 0 {
+			return
+		}
+		select {
+		case <-ticker.C:
+		case <-guard:
+			t.Fatalf("recorded processes are still there: %v", alive)
+		}
+	}
+}
+
+func recordedAlive(t *testing.T, dir string) []int {
+	t.Helper()
+	records, err := filepath.Glob(filepath.Join(dir, "*", "processes.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alive []int
+	for _, record := range records {
+		segments, err := store.Store{Dir: dir}.ReadProcesses(filepath.Base(filepath.Dir(record)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, segment := range segments {
+			for _, entry := range segment.Entries {
+				if entry.Identity != nil && !entry.Ended && !errors.Is(syscall.Kill(entry.Identity.PID, 0), syscall.ESRCH) {
+					alive = append(alive, entry.Identity.PID)
+				}
+			}
+		}
+	}
+	return alive
 }
 
 func (f isolatedRun) runArgs(extra ...string) []string {
