@@ -214,6 +214,7 @@ func TestResumeThatOnlyFinishesAnIsolatedRun(t *testing.T) {
 			ahead := isolationGit(t, f.source, "rev-parse", f.ref(id))
 			abandoned := f.worktrees(t)[0]
 			editManifest(t, f.store(), id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
+			startedAt(t, f.store(), id, longAgo)
 			code, document, errout := resumeJSON(t, f.store(), id)
 			if code != exitRunTimeout || !slices.Contains(warningNames(document), warnRefUntouched) || !strings.Contains(errout, ahead) {
 				t.Fatalf("code=%d %+v %s", code, document, errout)
@@ -352,6 +353,7 @@ func TestFinishingResumeCreatesNoWorktreeRoot(t *testing.T) {
 	crash(t, &afterIntegrate, f.runArgs("--run-timeout", "1h")...)
 	id := onlyRunID(t, f.dir)
 	editManifest(t, f.store(), id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
+	startedAt(t, f.store(), id, longAgo)
 	if err := os.RemoveAll(f.root); err != nil {
 		t.Fatal(err)
 	}
