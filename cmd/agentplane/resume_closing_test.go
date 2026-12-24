@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,4 +162,56 @@ func TestSecretMaskReadsQuotedNames(t *testing.T) {
 	if got := mask.applyQuoted(text); got != `changed: "***", "***" and more` {
 		t.Fatalf("%q", got)
 	}
+}
+
+// A value that also occurs in the structure of a JSON document is masked in the
+// document's graph text only: the document stays readable.
+func TestRunsResumeMasksFieldsNotTheDocument(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	for _, held := range []string{"1", `"`, "e", "w"} {
+		s, id := closingRun(t)
+		editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{"AP_SHORT_SECRET"} })
+		usedUp(t, s, id, "w")
+		t.Setenv("AP_SHORT_SECRET", held)
+		code, out, errout := resumeCLI(t, s, id, "--json")
+		var document struct {
+			Command string `json:"command"`
+			Status  string `json:"status"`
+			RunID   string `json:"run_id"`
+			Nodes   []struct {
+				NodeID string `json:"node_id"`
+			} `json:"nodes"`
+		}
+		if err := json.Unmarshal([]byte(out), &document); err != nil {
+			t.Fatalf("%q: %v %q %q", held, err, out, errout)
+		}
+		want := "w"
+		if held == "w" {
+			want = maskedText
+		}
+		if code != exitRunTimeout || document.Command != resumeName || document.Status != "cancelled" || document.RunID != id || document.Nodes[0].NodeID != want {
+			t.Fatalf("%q: code=%d %+v", held, code, document)
+		}
+	}
+}
+
+// closingRun is a finished resumable run whose graph holds 1, a quote, e and w.
+func closingRun(t *testing.T) (store.Store, string) {
+	t.Helper()
+	path := graphFile(t, `schema_version: 0
+id: closing
+inputs: {}
+nodes:
+  w:
+    type: shell
+    config: {command: /bin/sh, args: [-c, "true 1 \"e\" w"]}
+edges: []
+outputs: {}
+`)
+	dir := t.TempDir()
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	id, _ := onlyRun(t, dir)
+	return store.Store{Dir: dir}, id
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -104,13 +105,70 @@ func (w maskedWriter) Write(p []byte) (int, error) {
 }
 
 // maskedOutput is the output of a resume that only finishes the run. It may
-// show a graph that holds a secret, which every other resume refuses.
+// show a graph that holds a secret, which every other resume refuses. Text is
+// masked as it is written; a JSON document field by field, because a value can
+// occur in its structure.
 func (l loadedResume) maskedOutput(ctx context.Context, o runOutput) runOutput {
 	mask := newSecretMask(ctx, l.graph.def, l.launch.redactions)
-	if graphHoldsSecret(l.graph.def, l.graph.bytes, mask.forms) {
-		o.stdout, o.stderr = maskedWriter{o.stdout, mask}, maskedWriter{o.stderr, mask}
+	if !graphHoldsSecret(l.graph.def, l.graph.bytes, mask.forms) {
+		return o
+	}
+	o.stderr = maskedWriter{o.stderr, mask}
+	if o.jsonMode {
+		o.stdout = maskedDocumentWriter{o.stdout, mask}
+	} else {
+		o.stdout = maskedWriter{o.stdout, mask}
 	}
 	return o
+}
+
+// graphText are the document fields that hold text of the graph: IDs, names,
+// diagnostics, failure messages and the node ID lists of run_resumed.
+var graphText = map[string]bool{
+	"graph_id": true, "node_id": true, "check_id": true, "name": true, "path": true,
+	"message": true, "suggestion": true, "nodes": true,
+	"kept": true, "pending": true, "uncertain": true, "retried": true, "waiting": true,
+}
+
+// maskedDocumentWriter takes one encoded JSON document per write and masks the
+// graphText fields in it. Statuses, codes, run identifiers and the structure
+// are never touched.
+type maskedDocumentWriter struct {
+	w    io.Writer
+	mask secretMask
+}
+
+func (w maskedDocumentWriter) Write(p []byte) (int, error) {
+	decoder := json.NewDecoder(bytes.NewReader(p))
+	decoder.UseNumber()
+	var document any
+	if err := decoder.Decode(&document); err != nil {
+		return 0, fmt.Errorf("read the document to mask: %w", err)
+	}
+	if err := json.NewEncoder(w.w).Encode(w.mask.fields(document, false)); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+// fields masks every string of value that is, or is listed under, a graphText
+// key.
+func (m secretMask) fields(value any, fromGraph bool) any {
+	switch v := value.(type) {
+	case string:
+		if fromGraph {
+			return m.apply(v)
+		}
+	case []any:
+		for i := range v {
+			v[i] = m.fields(v[i], fromGraph)
+		}
+	case map[string]any:
+		for key, field := range v {
+			v[key] = m.fields(field, graphText[key])
+		}
+	}
+	return value
 }
 
 // terminalSafe is a file name as it is, or quoted when it holds a character a
