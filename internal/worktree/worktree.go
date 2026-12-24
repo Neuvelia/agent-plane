@@ -27,7 +27,8 @@ const (
 var identityArgs = []string{"-c", "user.name=" + commitIdentity, "-c", "user.email=" + commitEmail, "-c", "commit.gpgsign=false"}
 
 // Manager owns a worktree root directory and the handles created in it. It
-// removes only handles it created itself.
+// removes only handles it created itself or adopted from an earlier process of
+// the same run after proving them (Adopt).
 type Manager struct {
 	root string // canonical, mode 0700, outside any source repository
 	// mountPoints lists what is mounted now; tests replace it.
@@ -46,6 +47,9 @@ type Handle struct {
 	nodeRunID string
 	pointer   []byte // contents of the .git file Git wrote at creation
 	metadata  string // canonical .git/worktrees/<id> that file named, in the source
+	// empty marks an adopted directory with nothing in it, which Git does not
+	// know; initializing one that `git worktree add` was killed in and left locked.
+	empty, initializing bool
 }
 
 // Path returns the absolute canonical worktree directory.

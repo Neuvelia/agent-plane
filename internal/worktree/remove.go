@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"os"
 
 	"agentplane/internal/gitstate"
 )
@@ -30,13 +31,27 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), "worktree", "remove", "--force", h.path); err != nil {
+	if err := h.delete(ctx); err != nil {
 		return m.removeFailure(h, err)
 	}
 	m.mu.Lock()
 	delete(m.live, h)
 	m.mu.Unlock()
 	return nil
+}
+
+// delete removes the directory: an empty one without Git, which does not know
+// it and which fails should anything be in it.
+func (h *Handle) delete(ctx context.Context) error {
+	if h.empty {
+		return os.Remove(h.path)
+	}
+	args := []string{"worktree", "remove", "--force"}
+	if h.initializing {
+		args = append(args, "--force") // Git's own lock of an interrupted add
+	}
+	_, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), append(args, h.path)...)
+	return err
 }
 
 // removeFailure describes a failed Git removal. A mount that appeared after the
