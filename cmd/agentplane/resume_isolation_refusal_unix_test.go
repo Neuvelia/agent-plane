@@ -362,3 +362,30 @@ func TestFinishingResumeCreatesNoWorktreeRoot(t *testing.T) {
 		t.Fatalf("the worktree root was created: %v", err)
 	}
 }
+
+// The path of a worktree passes the mask of the values the run redacts.
+func TestResumeRefusalMasksTheWorktreePath(t *testing.T) {
+	const value = "hushhushvalue"
+	f := newIsolatedRun(t)
+	f.root = filepath.Join(canonicalDir(t), value)
+	t.Setenv("RESUME_MASKED", value)
+	writeText(t, filepath.Join(f.marks, "die-a"), "")
+	crash(t, nil, f.runArgs("--redact-env", "RESUME_MASKED")...)
+	_, document, errout := resumeJSON(t, f.store(), onlyRunID(t, f.dir))
+	if document.Error == nil || !strings.Contains(document.Error.Message, "deletes its worktree") || strings.Contains(document.Error.Message, value) {
+		t.Fatalf("%+v %s", document.Error, errout)
+	}
+}
+
+// A worktree that is gone is not named, although no release was recorded.
+func TestResumeNamesNoWorktreeThatIsGone(t *testing.T) {
+	f := newIsolatedRun(t)
+	crash(t, &beforeRemove, f.runArgs()...)
+	if err := os.RemoveAll(f.worktrees(t)[0]); err != nil {
+		t.Fatal(err)
+	}
+	_, document := f.resumeToEnd(t)
+	if slices.Contains(warningNames(document), resume.WarnWorktreeLeft) {
+		t.Fatalf("warnings %v", *document.Warnings)
+	}
+}

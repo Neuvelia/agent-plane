@@ -84,7 +84,8 @@ func discardWarnings(retried []string, worktrees map[string]string) []Warning {
 func (h *history) unitRefWarnings(classes map[string]class, ref IntegrationRef) []Warning {
 	var warnings []Warning
 	for _, unit := range h.isolation(classes).Kept {
-		if ref.Observed && ref.UnitTips[unit.NodeID] != unit.UnitCommit {
+		// A ref that was not read, being locked or symbolic, says nothing.
+		if ref.Observed && ref.BlockedUnits[unit.NodeID] == "" && ref.UnitTips[unit.NodeID] != unit.UnitCommit {
 			warnings = append(warnings, worktreeWarning(WarnUnitRefMoved, "node %s: its unit ref no longer points to the recorded commit %s; the result names the recorded one", unit.NodeID, unit.UnitCommit))
 		}
 	}

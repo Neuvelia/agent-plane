@@ -35,6 +35,11 @@ func Inspect(ctx context.Context, root string, src Source, abandoned Abandoned) 
 	if err != nil {
 		return ""
 	}
+	return m.inspect(ctx, src, abandoned)
+}
+
+// inspect is Inspect with the manager of the root.
+func (m *Manager) inspect(ctx context.Context, src Source, abandoned Abandoned) string {
 	h, err := m.Adopt(ctx, src, abandoned)
 	if h == nil || err != nil || m.refuseMounts(h) != nil {
 		return ""

@@ -26,10 +26,20 @@ func TestPlanSaysWhatARetryDeletesAndWhatStays(t *testing.T) {
 		add("a", "a1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded), ValueRef: map[string]string{"out": hashOf("a")}}).prepare("b", "b1")
 	facts := goodFacts()
 	facts.Integration = IntegrationRef{Observed: true, Tip: mergeA, UnitTips: map[string]string{"a": unitB}}
+	blocked := facts
+	blocked.Integration = IntegrationRef{Observed: true, Tip: mergeA, BlockedUnits: map[string]string{"a": "locked"}}
+	for _, w := range mustBuild(t, log, blocked, Selection{Retry: []string{"b"}}).Warnings {
+		if w.Code == WarnUnitRefMoved {
+			t.Fatalf("a ref that was not read: %q", w.Text)
+		}
+	}
 	facts.Worktrees = map[string]string{"b": "/root/b"}
 	facts.LeftWorktrees = []NodeWorktree{{NodeID: "a", Path: "/root/a", Ended: true}}
 
 	refusal := mustRefuse(t, log, facts, Selection{}, CodeUncertainNodes)
+	if !slices.Equal(refusal.Worktrees, []string{"/root/b"}) {
+		t.Fatalf("worktrees %q", refusal.Worktrees)
+	}
 	if !strings.Contains(refusal.Detail, `--retry of node "b" deletes its worktree "/root/b" with all the work in it`) {
 		t.Fatalf("detail %q", refusal.Detail)
 	}
@@ -44,7 +54,7 @@ func TestPlanSaysWhatARetryDeletesAndWhatStays(t *testing.T) {
 		}
 	}
 	facts.Worktrees = nil
-	if refusal = mustRefuse(t, log, facts, Selection{}, CodeUncertainNodes); strings.Contains(refusal.Detail, "deletes") {
+	if refusal = mustRefuse(t, log, facts, Selection{}, CodeUncertainNodes); strings.Contains(refusal.Detail, "deletes") || refusal.Worktrees != nil {
 		t.Fatalf("nothing is proven, yet: %q", refusal.Detail)
 	}
 }
