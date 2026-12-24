@@ -1,7 +1,6 @@
 package main
 
 import (
-	"agentplane/internal/adapter/system"
 	"agentplane/internal/adapter/yamlgraph"
 	"agentplane/internal/domain/run"
 	"bytes"
@@ -11,12 +10,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
@@ -265,23 +261,12 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
-	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: *concurrency, LogRedactions: redactions, Decisions: decisions, RecordValues: *recordValues, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(path), TimeLimits: term.limits()}
-	configureSecretScan(&opts)
-	opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
-	// The report is the last preflight step: text goes to stderr before any
-	// event is shown; --json carries it in the run document instead.
-	var shownReport *permissions.Report
-	opts.Policy = runPolicy(policyMode, reportTo(stderr))
-	if *jsonMode {
-		opts.Policy.Report = func(report permissions.Report) error { shownReport = &report; return nil }
-	}
-	if err := isolation.configure(def, &opts); err != nil {
+	out := runOutput{command: "run", jsonMode: *jsonMode, watch: *watch, stdout: stdout, stderr: stderr}
+	composition := runComposition{graphPath: path, def: def, material: storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}, redactions: redactions, term: term, concurrency: *concurrency, decisions: decisions, policyMode: policyMode, isolation: isolation, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: *keepShellLogs, resumable: *resumable}
+	opts, shown, err := composition.options(out)
+	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
-	configureAttemptDiffs(*recordDiffs, def, &opts)
-	announceRecordDiffs(*recordDiffs, stderr)
-	announceKeepShellLogs(*keepShellLogs, stderr)
-	announceResumable(*resumable, stderr)
 	var writer persister
 	if *storeDir != "" {
 		runStore := store.Store{Dir: *storeDir}
@@ -305,99 +290,15 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			opts.ShellLogs = newShellLogStore(runStore, stderr)
 		}
 	}
-	runCtx := ctx
-	var finishWatch func([]events.Event) error
-	if *watch {
-		watchCtx, cancelWatch := context.WithCancel(ctx)
-		defer cancelWatch()
-		runCtx = watchCtx
-		live := make(chan events.Event)
-		opts.LiveEvents = live
-		replay := make(chan []events.Event, 1)
-		done := make(chan error, 1)
-		go func() {
-			renderer := newEventRenderer(stdout, stderr, true)
-			done <- renderWatchEvents(renderer, live, replay, cancelWatch)
-		}()
-		finishWatch = func(retained []events.Event) error {
-			close(live)
-			replay <- retained
-			return awaitWatchOutput(ctx, done, watchOutputGrace)
-		}
-	}
-	record := recordProcesses(writer, stderr)
-	record.isolation(opts.Workspaces)
-	executor := selectExecutor(def, adapters.cliRemedy, term.policy(), record)
-	if adapters := adapterChoice.adapters(); adapters != nil {
-		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy(), record: record}
-	}
-	result, err := runtime.Run(runCtx, def, values, executor, opts)
-	if writer != nil {
-		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
-			result.PersistError = closeErr
-		}
-	}
-	// A persistence failure never hides what the run did: the result is still
-	// shown, and the command exits 1 with the run ID and the partial log path.
-	var persistFailure error
-	if err == nil && result.PersistError != nil {
-		persistFailure = fmt.Errorf("run %s was not persisted (a partial log may exist under %s): %w", result.RunID, filepath.Join(*storeDir, string(result.RunID)), result.PersistError)
-	}
-	if finishWatch != nil {
-		if writeErr := finishWatch(result.Events); writeErr != nil {
-			return presentationError(writeErr, stderr)
-		}
-	}
-	if err != nil {
-		var preflight *run.PreflightError
-		if errors.As(err, &preflight) {
-			return commandError("run", "invalid", "input", nil, preflight.Diagnostics.Diagnostics, *jsonMode, stdout, stderr, exitGraph)
-		}
-		return commandError("run", "error", "internal", err, nil, *jsonMode, stdout, stderr, exitInternal)
-	}
-	code := exitRun
-	if result.State == run.RunSucceeded {
-		code = exitOK
-	}
-	if result.State == run.RunCancelled {
-		code = exitInterrupted
-		if result.Reason == run.CancelRunTimeout {
-			code = exitRunTimeout
-		}
-	}
-	if persistFailure != nil {
-		code = exitInternal
-	}
-	if *jsonMode {
-		doc := documentForRun(result, allDiagnostics)
-		doc.Permissions = shownReport
-		if persistFailure != nil {
-			doc.Error = &cliError{Kind: "internal", Message: persistFailure.Error()}
-		}
-		return writeJSON(stdout, stderr, doc, code)
-	}
-	if !*watch {
-		renderer := newEventRenderer(stdout, stderr, false)
-		for _, event := range result.Events {
-			if err := renderer.Event(event); err != nil {
-				return presentationError(err, stderr)
-			}
-		}
-	}
-	if result.Failure != nil {
-		if err := renderFailure(stderr, result.Failure); err != nil {
-			return presentationError(err, stderr)
-		}
-	}
-	if persistFailure != nil {
-		if _, err := fmt.Fprintln(stderr, persistFailure); err != nil {
-			return presentationError(err, stderr)
-		}
-	}
-	if err := renderIsolation(stderr, result.Isolation); err != nil {
-		return presentationError(err, stderr)
-	}
-	return code
+	return out.execute(ctx, runJob{
+		options: opts, shown: shown, writer: writer, storeDir: *storeDir, diagnostics: allDiagnostics,
+		executor: func(record processRecorders) runtime.Executor {
+			return composeExecutor(def, &adapterChoice, adapters, term.policy(), record)
+		},
+		start: func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
+			return runtime.Run(ctx, def, values, executor, opts)
+		},
+	})
 }
 
 // persister is the run store's write side, a seam so a mid-run write failure

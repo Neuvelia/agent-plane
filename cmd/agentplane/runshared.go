@@ -1,0 +1,264 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+
+	"agentplane/internal/adapter/system"
+	"agentplane/internal/adapter/yamlgraph"
+	"agentplane/internal/agent"
+	"agentplane/internal/app/permissions"
+	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/run"
+	"agentplane/internal/proctree"
+	"agentplane/internal/runtime"
+)
+
+// What `run` and `runs resume` share: the runtime options, the executor, the
+// watch view, the closing of the writer, the exit code and the output.
+
+// runOutput is where and how a command that executes a run reports.
+type runOutput struct {
+	command         string
+	jsonMode, watch bool
+	stdout, stderr  io.Writer
+	// decorate adds what only this command reports to every JSON document; nil
+	// adds nothing.
+	decorate func(*cliDocument)
+}
+
+func (o runOutput) write(document cliDocument, code int) int {
+	document.Command = o.command
+	if o.decorate != nil {
+		o.decorate(&document)
+	}
+	return writeJSON(o.stdout, o.stderr, document, code)
+}
+
+// runFailure is why a command ends without a run result.
+type runFailure struct {
+	exit        int
+	status      string
+	problem     *cliError
+	diagnostics []graph.Diagnostic
+}
+
+func (o runOutput) fail(f runFailure) int {
+	if o.jsonMode {
+		return o.write(cliDocument{Status: f.status, Diagnostics: nonNilDiagnostics(f.diagnostics), Error: f.problem}, f.exit)
+	}
+	if f.problem != nil {
+		prefix := ""
+		if f.exit == exitUsage {
+			prefix = o.command + ": "
+		}
+		if _, err := fmt.Fprintln(o.stderr, prefix+f.problem.Message); err != nil {
+			return presentationError(err, o.stderr)
+		}
+	}
+	if err := renderDiagnostics(o.stderr, f.diagnostics); err != nil {
+		return presentationError(err, o.stderr)
+	}
+	return f.exit
+}
+
+// runComposition is what the runtime options of a run are composed from.
+type runComposition struct {
+	graphPath   string
+	def         *graph.Definition
+	material    storedMaterial
+	redactions  []string
+	term        termination
+	concurrency int
+	decisions   runtime.DecisionProvider
+	policyMode  graph.PolicyMode
+	isolation   isolationFlags
+
+	recordValues, recordDiffs, keepShellLogs, resumable bool
+}
+
+// shownReport holds the permissions report that --json carries in the document.
+type shownReport struct{ report *permissions.Report }
+
+// options composes everything but the store side of the run and prints the
+// notices of the flags that keep content. An error is a usage error.
+func (c runComposition) options(o runOutput) (runtime.Options, *shownReport, error) {
+	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: c.concurrency, LogRedactions: c.redactions, Decisions: c.decisions, RecordValues: c.recordValues, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(c.graphPath), TimeLimits: c.term.limits()}
+	configureSecretScan(&opts)
+	opts.StoredMaterial = c.material
+	// The report is the last preflight step: text goes to stderr before any
+	// event is shown; --json carries it in the run document instead.
+	shown := &shownReport{}
+	opts.Policy = runPolicy(c.policyMode, reportTo(o.stderr))
+	if o.jsonMode {
+		opts.Policy.Report = func(report permissions.Report) error { shown.report = &report; return nil }
+	}
+	if err := c.isolation.configure(c.def, &opts); err != nil {
+		return runtime.Options{}, nil, err
+	}
+	configureAttemptDiffs(c.recordDiffs, c.def, &opts)
+	announceRecordDiffs(c.recordDiffs, o.stderr)
+	announceKeepShellLogs(c.keepShellLogs, o.stderr)
+	announceResumable(c.resumable, o.stderr)
+	return opts, shown, nil
+}
+
+// composeExecutor is the executor of a command that selects adapters by flag or,
+// for a resume, by the launch manifest.
+func composeExecutor(def *graph.Definition, chosen *adapterFlags, table adapterTable, policy proctree.Policy, record processRecorders) runtime.Executor {
+	if adapters := chosen.adapters(); adapters != nil {
+		return nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: chosen.remedy}, policy: policy, record: record}
+	}
+	return selectExecutor(def, table.cliRemedy, policy, record)
+}
+
+// runJob is one composed execution.
+type runJob struct {
+	options runtime.Options
+	shown   *shownReport
+	writer  persister // nil without a store
+	// storeDir is the store as the operator named it, for messages.
+	storeDir    string
+	executor    func(processRecorders) runtime.Executor
+	start       func(context.Context, runtime.Executor, runtime.Options) (run.Result, error)
+	diagnostics []graph.Diagnostic
+}
+
+// finishedRun is a run that returned, with the error of its persistence.
+type finishedRun struct {
+	result  run.Result
+	err     error
+	persist error
+}
+
+// execute runs job under the watch view, closes its writer and presents the
+// result.
+func (o runOutput) execute(ctx context.Context, job runJob) int {
+	runCtx, watch := o.startWatch(ctx, &job.options)
+	defer watch.stop()
+	done := o.start(runCtx, job)
+	if watch.finish != nil {
+		if err := watch.finish(done.result.Events); err != nil {
+			return presentationError(err, o.stderr)
+		}
+	}
+	if done.err != nil {
+		return o.fail(startFailure(done.err))
+	}
+	return o.present(job, done)
+}
+
+// start runs job and closes its writer.
+func (o runOutput) start(ctx context.Context, job runJob) finishedRun {
+	// The record is switched on before the executors are composed.
+	record := recordProcesses(job.writer, o.stderr)
+	record.isolation(job.options.Workspaces)
+	result, err := job.start(ctx, job.executor(record), job.options)
+	if job.writer != nil {
+		if closeErr := job.writer.Close(); closeErr != nil && result.PersistError == nil {
+			result.PersistError = closeErr
+		}
+	}
+	done := finishedRun{result: result, err: err}
+	// A persistence failure never hides what the run did: the result is still
+	// shown, and the command exits 1 with the run ID and the partial log path.
+	if err == nil && result.PersistError != nil {
+		done.persist = fmt.Errorf("run %s was not persisted (a partial log may exist under %s): %w", result.RunID, filepath.Join(job.storeDir, string(result.RunID)), result.PersistError)
+	}
+	return done
+}
+
+// startFailure maps what the runtime returns when it appended nothing.
+func startFailure(err error) runFailure {
+	var preflight *run.PreflightError
+	if errors.As(err, &preflight) {
+		return runFailure{exit: exitGraph, status: "invalid", diagnostics: preflight.Diagnostics.Diagnostics}
+	}
+	return runFailure{exit: exitInternal, status: "error", problem: &cliError{Kind: "internal", Message: err.Error()}}
+}
+
+// watchView is the --watch rendering of one run; finish is nil without it.
+type watchView struct {
+	finish func([]events.Event) error
+	stop   context.CancelFunc
+}
+
+// startWatch connects the live view to options and returns the run's context.
+func (o runOutput) startWatch(ctx context.Context, options *runtime.Options) (context.Context, watchView) {
+	if !o.watch {
+		return ctx, watchView{stop: func() {}}
+	}
+	watchCtx, cancelWatch := context.WithCancel(ctx)
+	live := make(chan events.Event)
+	options.LiveEvents = live
+	replay := make(chan []events.Event, 1)
+	done := make(chan error, 1)
+	go func() {
+		renderer := newEventRenderer(o.stdout, o.stderr, true)
+		done <- renderWatchEvents(renderer, live, replay, cancelWatch)
+	}()
+	finish := func(retained []events.Event) error {
+		close(live)
+		replay <- retained
+		return awaitWatchOutput(ctx, done, watchOutputGrace)
+	}
+	return watchCtx, watchView{finish: finish, stop: cancelWatch}
+}
+
+// runExitCode is the exit code of a run that returned (F0.7, F3.4 Q4).
+func runExitCode(done finishedRun) int {
+	switch {
+	case done.persist != nil:
+		return exitInternal
+	case done.result.State == run.RunSucceeded:
+		return exitOK
+	case done.result.State != run.RunCancelled:
+		return exitRun
+	case done.result.Reason == run.CancelRunTimeout:
+		return exitRunTimeout
+	}
+	return exitInterrupted
+}
+
+func (o runOutput) present(job runJob, done finishedRun) int {
+	code := runExitCode(done)
+	if o.jsonMode {
+		document := documentForRun(done.result, job.diagnostics)
+		document.Permissions = job.shown.report
+		if done.persist != nil {
+			document.Error = &cliError{Kind: "internal", Message: done.persist.Error()}
+		}
+		return o.write(document, code)
+	}
+	if err := o.renderResult(done); err != nil {
+		return presentationError(err, o.stderr)
+	}
+	return code
+}
+
+// renderResult is the text output after the run.
+func (o runOutput) renderResult(done finishedRun) error {
+	if !o.watch {
+		renderer := newEventRenderer(o.stdout, o.stderr, false)
+		for _, event := range done.result.Events {
+			if err := renderer.Event(event); err != nil {
+				return err
+			}
+		}
+	}
+	if done.result.Failure != nil {
+		if err := renderFailure(o.stderr, done.result.Failure); err != nil {
+			return err
+		}
+	}
+	if done.persist != nil {
+		if _, err := fmt.Fprintln(o.stderr, done.persist); err != nil {
+			return err
+		}
+	}
+	return renderIsolation(o.stderr, done.result.Isolation)
+}
