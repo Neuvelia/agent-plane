@@ -177,3 +177,22 @@ func TestRunsResumeRetriesAndDecidesInOneCommand(t *testing.T) {
 		t.Fatalf("decisions %v, after %q", got, fileText(t, filepath.Join(work, "after")))
 	}
 }
+
+// A node run that continued across run_resumed reads as one node with its
+// decision everywhere the log is folded.
+func TestResumedHumanNodeInExportAndShow(t *testing.T) {
+	s, _, id := waitingRun(t, "")
+	if code, _, errout := resumeCLI(t, s, id, "--approve", "ask"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	for format, want := range map[string]string{"json": "approved", "csv": "approved"} {
+		code, out, errout := cli(t, "runs", "export", id, "--store-dir", s.Dir, "--format", format)
+		if code != exitOK || !strings.Contains(out, want) {
+			t.Errorf("%s: code=%d %s %s", format, code, out, errout)
+		}
+	}
+	code, out, errout := cli(t, "runs", "show", id, "--store-dir", s.Dir)
+	if code != exitOK || !strings.Contains(out, "resume count: 1") || !strings.Contains(errout, "ask succeeded") || !strings.Contains(errout, "Run succeeded") {
+		t.Errorf("code=%d %s %s", code, out, errout)
+	}
+}
