@@ -123,6 +123,7 @@ agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--r
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
+agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--json | --watch]
 agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
 agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
@@ -131,6 +132,17 @@ agentplane version
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
 API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
+
+`runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
+not offered on Windows yet). Succeeded nodes are not run again. A node that started without a recorded end may have had
+side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
+retry is also refused while files that the interrupted node changed outside its allowed paths still differ. It
+takes the launch settings of the first process (workspace directory, adapters, `--redact-env` names, whose variables
+must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
+the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. Not yet resumable: graphs with
+`isolation: worktree`, waiting human nodes and decisions given with `--approve` / `--reject`, and, without a terminal,
+a run in which a human node has yet to ask. A secret that was changed since the first process is not noticed: its old
+value can reach the log and the command's output.
 
 `runs orphans` reports the processes a stored run may have left behind after its runner died
 (ADR-0083). Without `--terminate` it only reports: it signals nothing and changes no file. Every stored run (`run
@@ -232,7 +244,7 @@ and warned about on stderr. Artifacts are removed with their run by `runs prune`
 
 `--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
 otherwise a usage error, exit 2) stores what a later resume of an interrupted run
-needs (F3.3, ADR-0070). `runs resume` itself does not exist yet. The run directory
+needs (F3.3, ADR-0070); `runs resume` (above) continues it. The run directory
 then also holds:
 
 - `values/<sha256>.json` (0600): the graph inputs and every accepted output,

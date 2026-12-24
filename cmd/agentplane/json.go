@@ -9,12 +9,43 @@ import (
 	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/resume"
 	"agentplane/internal/store"
 )
 
 type cliError struct {
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
+	// The rest is set only for a refused `runs resume`: the E_RESUME_* code and
+	// what it names.
+	Code   resume.Code `json:"code,omitempty"`
+	Nodes  []string    `json:"nodes,omitempty"`
+	PIDs   []int       `json:"pids,omitempty"`
+	Values []cliValue  `json:"values,omitempty"`
+	Paths  []cliPath   `json:"paths,omitempty"`
+}
+
+// cliValue is one value a refusal names; NodeID is empty for a graph input.
+type cliValue struct {
+	NodeID string `json:"node_id,omitempty"`
+	Port   string `json:"port"`
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+// cliPath is one workspace path a refusal names.
+type cliPath struct {
+	NodeID string `json:"node_id"`
+	Path   string `json:"path"`
+	// AcceptedBy names, comma separated, the accepted nodes whose work the path
+	// may hold; absent when there is none.
+	AcceptedBy string `json:"accepted_by,omitempty"`
+}
+
+// cliWarning is one thing `runs resume` tells the operator besides the result.
+type cliWarning struct {
+	Code resume.WarningCode `json:"code"`
+	PIDs []int              `json:"pids"`
+	Text string             `json:"text"`
 }
 
 type cliNode struct {
@@ -91,8 +122,10 @@ type cliDocument struct {
 	Termination *cliTermination `json:"termination,omitempty"`
 	Truncated   bool            `json:"truncated,omitempty"`
 	ResumeCount int             `json:"resume_count,omitempty"`
-	Failure     *cliFailure     `json:"failure"`
-	Error       *cliError       `json:"error"`
+	// Warnings is set by `runs resume` only, empty included.
+	Warnings *[]cliWarning `json:"warnings,omitempty"`
+	Failure  *cliFailure   `json:"failure"`
+	Error    *cliError     `json:"error"`
 }
 
 func nonNilDiagnostics(diagnostics []graph.Diagnostic) []graph.Diagnostic {

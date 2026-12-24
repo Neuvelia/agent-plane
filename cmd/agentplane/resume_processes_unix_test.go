@@ -23,8 +23,8 @@ import (
 )
 
 // F3.4 O6: the resume preconditions on processes and the continued record, over
-// real processes. There is no resume command yet, so the parts are composed as
-// T4b-2 will compose them.
+// real processes, with the parts composed as `runs resume` composes them. The
+// command itself is in resume_cli_unix_test.go.
 
 // runFiles are the event log and the process record of a run; "" for a missing
 // file.
@@ -62,18 +62,6 @@ func warningCodes(warnings []resume.Warning) (codes []resume.WarningCode) {
 		codes = append(codes, w.Code)
 	}
 	return codes
-}
-
-func appendTorn(t *testing.T, path, text string) {
-	t.Helper()
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.WriteString(text)
-	if err = errors.Join(err, f.Close()); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestKillNineOrphanRefusesResumeUntilItIsTerminated(t *testing.T) {
