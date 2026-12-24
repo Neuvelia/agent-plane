@@ -13,7 +13,7 @@ graph semantics, scheduler transitions or event schemas.
 | Signal counting (1st interrupt, 2nd escalate, 3rd default), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
 | Command routing, `run` flags and preflight | `cli.go` |
 | What `run` and `runs resume` share: runtime options, executor, watch, writer close, exit codes, output | `runshared.go` |
-| `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), the F3.3-Q14/Q15 seam (`resumeseam.go`) | `resume*.go` |
+| `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), masking of secret values in what the command prints by itself (`resumesecrets.go`) | `resume*.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | `graph import` (F0.1a, ADR-0069): report and errors on stderr, `--json` ones on stdout only with `--output`; exit 0, 1, 2 or 3 | `graphimport.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
@@ -168,7 +168,9 @@ that to `recordProcesses`.
 `runs resume` appends nothing before every precondition passed, and treats the
 manifest as untrusted: a new launch setting needs its check in `restoreLaunch`.
 It changes the process working directory to the recorded workspace, so resolve
-every path of the command line before that.
+every path of the command line before that. Whatever it prints that did not pass
+the runtime's redactor (file names in refusals and warnings, Git messages, a
+finishing resume's output) goes through `secretMask`.
 
 ## Choose regression tests
 
