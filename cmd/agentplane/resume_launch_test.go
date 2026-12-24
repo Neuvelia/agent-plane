@@ -101,7 +101,7 @@ inputs: {}
 nodes:
   w:
     type: shell
-    config: {command: /bin/sh, args: [-c, "echo ran >> marks; pwd; echo \"$PWD\""]}
+    config: {command: /bin/sh, args: [-c, "echo ran >> marks; pwd; /usr/bin/printenv PWD"], env_allowlist: [PWD]}
     outputs: {stdout: {type: string}}
 edges: []
 outputs: {where: {from: w.outputs.stdout}}
