@@ -11,7 +11,9 @@ graph semantics, scheduler transitions or event schemas.
 | --- | --- |
 | Process entry and broken pipes | `main.go` |
 | Signal counting (1st interrupt, 2nd escalate, 3rd default), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
-| Command routing, `run` flags, preflight and exit codes | `cli.go` |
+| Command routing, `run` flags and preflight | `cli.go` |
+| What `run` and `runs resume` share: runtime options, executor, watch, writer close, exit codes, output | `runshared.go` |
+| `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), the F3.3-Q14/Q15 seam (`resumeseam.go`) | `resume*.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | `graph import` (F0.1a, ADR-0069): report and errors on stderr, `--json` ones on stdout only with `--output`; exit 0, 1, 2 or 3 | `graphimport.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
@@ -27,7 +29,7 @@ graph semantics, scheduler transitions or event schemas.
 | `runs orphans --terminate` (F3.4 O5) | `orphansterminate.go`, `orphansterminaterender.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | The owned-process record of a run and its recorders (F3.4 O3) | `processrecord.go` |
-| The process facts of the resume preconditions, for F3.3 T4b-2 (F3.4 O6) | `resumeprocesses.go` |
+| The process facts of the resume preconditions (F3.4 O6) | `resumeprocesses.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
 | `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
 
@@ -159,9 +161,14 @@ the manager is composed before it; `gitWorkspaces.ForNode` names the node. The
 record, the watch renderer and the other warnings share one locked stderr per
 command.
 
-For a resumed run (F3.4 O6, no command yet): read `resumeProcessFacts` while the
-`Reopening` is held, plan with them, then take its `DeferredWriter` and pass that
-to `recordProcesses`. `resume_processes_unix_test.go` composes the parts so.
+For a resumed run (F3.4 O6): `runs resume` reads `resumeProcessFacts` while the
+`Reopening` is held, plans with them, then takes its `DeferredWriter` and passes
+that to `recordProcesses`.
+
+`runs resume` appends nothing before every precondition passed, and treats the
+manifest as untrusted: a new launch setting needs its check in `restoreLaunch`.
+It changes the process working directory to the recorded workspace, so resolve
+every path of the command line before that.
 
 ## Choose regression tests
 

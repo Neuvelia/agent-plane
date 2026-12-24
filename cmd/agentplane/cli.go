@@ -43,22 +43,13 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if code, ok := firstWordCommand(ctx, args, stdout, stderr); ok {
 		return code
 	}
-	if len(args) >= 2 && args[0] == "runs" && (args[1] == "list" || args[1] == "show") {
-		return runsCommand(ctx, args[1], args[2:], stdout, stderr)
-	}
-	if len(args) >= 2 && args[0] == "runs" && args[1] == "orphans" {
-		return orphansCommand(ctx, args[2:], stdout, stderr)
-	}
-	if len(args) >= 2 && args[0] == "runs" && args[1] == "prune" {
-		return runsPruneCommand(ctx, args[2:], stdout, stderr)
-	}
-	if len(args) >= 2 && args[0] == "runs" && args[1] == "export" {
-		return runsExportCommand(args[2:], stdout, stderr)
+	if code, ok := runsSubcommand(ctx, args, stdout, stderr); ok {
+		return code
 	}
 	if wantsJSON(args) {
 		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json] | agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
+	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--json | --watch] | agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json] | agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitUsage
