@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,10 +18,23 @@ import (
 // other keeps the checks of `run` (F3.3 open point 4).
 
 // usedUp makes the resume only finish the run: the recorded run limit is over.
+// The recorded start is moved back, because the time between the first and the
+// last event is zero when the wall clock stepped back during the run.
 func usedUp(t *testing.T, s store.Store, id, node string) {
 	t.Helper()
 	editManifest(t, s, id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
 	cutLog(t, s, id, events.NodeStarted, node)
+	startedAt(t, s, id, "2000-01-01T00:00:00Z")
+}
+
+// startedAt rewrites the timestamp of run_started.
+func startedAt(t *testing.T, s store.Store, id, timestamp string) {
+	t.Helper()
+	first := regexp.MustCompile(`"timestamp":"[^"]*"`)
+	rewrite(t, filepath.Join(s.Dir, id, "events.jsonl"), func(log string) string {
+		at := first.FindStringIndex(log)
+		return log[:at[0]] + `"timestamp":"` + timestamp + `"` + log[at[1]:]
+	})
 }
 
 // unsetEnv removes name until the test ends.
