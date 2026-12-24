@@ -195,6 +195,39 @@ func TestRunsResumeMasksFieldsNotTheDocument(t *testing.T) {
 	}
 }
 
+// Every graph name holds the value, with a kept, an uncertain and a pending node:
+// a document field that shows graph text and is missing in graphText fails here.
+func TestRunsResumeMasksTheValueInEveryGraphName(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	const held = "leaky77"
+	node := func(name, inputs string) string {
+		return "  " + name + ":\n    type: shell\n    config: {command: /bin/sh, args: [-c, \"true\"]}\n" + inputs + "    outputs: {stdout: {type: string, required: true}}\n"
+	}
+	reads := "    inputs: {" + held + "-in: {type: string, required: true}}\n"
+	path := graphFile(t, "schema_version: 0\nid: "+held+"-graph\ninputs: {}\nnodes:\n"+
+		node(held+"-a", "")+node(held+"-b", reads)+node(held+"-c", reads)+
+		"edges:\n  - {from: "+held+"-a.outputs.stdout, to: "+held+"-b.inputs."+held+"-in}\n  - {from: "+held+"-b.outputs.stdout, to: "+held+"-c.inputs."+held+"-in}\n"+
+		"outputs:\n  "+held+"-out: {from: "+held+"-c.outputs.stdout}\n")
+	dir := t.TempDir()
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	id, _ := onlyRun(t, dir)
+	s := store.Store{Dir: dir}
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{"AP_NAME_SECRET"} })
+	usedUp(t, s, id, held+"-b")
+	t.Setenv("AP_NAME_SECRET", held)
+	code, out, errout := resumeCLI(t, s, id, "--json")
+	if code != exitRunTimeout || strings.Contains(out+errout, held) {
+		t.Fatalf("code=%d %s %s", code, out, errout)
+	}
+	for _, field := range []string{"kept", "uncertain", "pending"} {
+		if !strings.Contains(out, `"`+field+`":["***`) {
+			t.Fatalf("%s is not shown: %s", field, out)
+		}
+	}
+}
+
 // closingRun is a finished resumable run whose graph holds 1, a quote, e and w.
 func closingRun(t *testing.T) (store.Store, string) {
 	t.Helper()
