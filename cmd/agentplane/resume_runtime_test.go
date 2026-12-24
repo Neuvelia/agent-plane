@@ -131,7 +131,7 @@ func prepareResume(t *testing.T, s store.Store, runID string, options agentrunti
 	}
 	processes, err := resumeProcessFacts(context.Background(), newProcessReporter(s), reopening, commandProcessGroups)
 	if err != nil {
-		t.Fatal(err)
+		return preparedResume{}, errors.Join(err, reopening.Close())
 	}
 	manifest, err := s.ReadManifest(runID)
 	if err != nil {

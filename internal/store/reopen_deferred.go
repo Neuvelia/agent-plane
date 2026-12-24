@@ -77,10 +77,13 @@ func (d *DeferredWriter) KeepValue(value graph.Value) (string, error) {
 }
 
 // Close closes the writer, or without an Append releases the lock and leaves
-// the log as it was.
+// the log as it was. Like Writer.Close it then gives the line of the process
+// record time to appear.
 func (d *DeferredWriter) Close() error {
 	if w := d.writer.Load(); w != nil {
 		return w.Close()
 	}
-	return d.reopening.Close()
+	err := d.reopening.Close()
+	d.processes.awaitNotice() // without the run lock
+	return err
 }

@@ -42,8 +42,9 @@ type ProcessRecord struct {
 	size  int64
 	torn  bool // the file ends in a part of a line
 	begun bool // the runner line is in the file
-	// keep means that an earlier segment may have left something, so the file
-	// stays whatever this runner's processes did.
+	// keep means that an earlier segment may have left something, or that this
+	// runner could not join the record, so the file stays whatever this runner's
+	// processes did.
 	keep bool
 	// stopped is why recording ended early. unmarked means that its incomplete
 	// line is not in the file yet.

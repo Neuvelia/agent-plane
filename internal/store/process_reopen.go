@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"os"
@@ -40,7 +41,7 @@ func (r *ProcessRecord) continueIn(dir string) {
 		err = r.join(data, segments)
 	}
 	if err != nil {
-		r.standAside(segments, err)
+		r.standAside(err)
 	}
 	r.mark() // recording may have ended before there was a file
 }
@@ -63,34 +64,36 @@ func (r *ProcessRecord) join(data []byte, earlier []ProcessSegment) error {
 	return nil
 }
 
-// standAside ends recording for a runner that could not join. The file must not
-// go on saying that the last runner of the run is the one before: a bare runner
-// line reads as a runner that cannot be verified, and if even that cannot be
-// written the record is removed, which reads as no record. It needs mu.
-func (r *ProcessRecord) standAside(earlier []ProcessSegment, cause error) {
+// standAside ends recording for a runner that could not join or cannot number
+// its entries. It never removes the record: ADR-0083 decision 1 allows that only
+// when nothing of any segment may be left. A runner that did not get its line in
+// tries a bare runner line, which reads as a runner that cannot be verified; if
+// that fails too, the file is left as it is. It needs mu.
+func (r *ProcessRecord) standAside(cause error) {
 	reason := writeFailed
 	if errors.Is(cause, errProcessRecordFull) {
 		reason = sizeCap
 	}
-	unverifiable := slices.ContainsFunc(earlier, func(s ProcessSegment) bool { return s.Runner == nil })
-	if !r.begun && !unverifiable && r.write(processLine{Type: runnerLine}, maxProcessRecordBytes) != nil {
-		r.discard()
+	if !r.begun {
+		r.keep = true
+		if r.write(processLine{Type: runnerLine}, maxProcessRecordBytes) != nil {
+			r.leave(reason, cause)
+			return
+		}
 	}
 	r.stop(reason, cause)
 }
 
-// discard removes a record a reader would still use, and lets go of the file. A
-// symlink, another kind of file or an oversized one is refused by every reader
-// and is left alone. It needs mu.
-func (r *ProcessRecord) discard() {
-	info, err := os.Lstat(r.path)
-	if err == nil && info.Mode().IsRegular() && info.Size() <= maxProcessRecordBytes {
-		_ = r.ops.remove(r.path) // nothing is left to try
-	}
+// leave gives up a record this runner has no line in: nothing more is written to
+// it, not even at the end of the run. It needs mu.
+func (r *ProcessRecord) leave(reason incompleteReason, cause error) {
 	if r.file != nil {
-		_ = r.file.Close()
+		_ = r.file.Close() // nothing of this runner is in it
 		r.file = nil
 	}
+	r.stopped = reason
+	r.notify(fmt.Sprintf("was left as it is (%s%s): it does not show this runner; processes started from now on will not be found after a crash, "+
+		"and if this runner also loses its event log, a later resume cannot see that it is still running", reason, causeText(cause)))
 }
 
 // mayBeLeft reports whether an earlier segment may have left a process: one that
@@ -108,8 +111,9 @@ func mayBeLeft(segments []ProcessSegment, bootID string) bool {
 	})
 }
 
-// highestEntry is the highest entry number any line names, whether or not the
-// reader accepts the line.
+// highestEntry is the highest entry number of the lines that decode, those the
+// reader rejects included. A half-written line does not decode and names none;
+// the reader drops it too.
 func highestEntry(data []byte) (highest uint64) {
 	for len(data) > 0 {
 		text, rest, _ := bytes.Cut(data, []byte{'\n'})

@@ -18,19 +18,21 @@ type heldRecord interface {
 // resumeProcessFacts is what `runs resume` (F3.3 T4b-2) tells the planner about
 // the processes of the run it holds (ADR-0083 decision 7). protected names the
 // groups that are never signalled, as for `runs orphans --terminate`. It writes
-// nothing and signals nothing.
+// nothing and signals nothing. A record that cannot be read is an error, because
+// the operator can repair it or try again; only one that is unusable by its
+// nature (store.ErrProcessRecordUnsafe) lets the resume go on with a warning.
 func resumeProcessFacts(ctx context.Context, reporter processReporter, held heldRecord, protected func() ([]int, error)) (resume.ProcessFacts, error) {
 	if reporter.goos == windowsGOOS {
 		return resume.ProcessFacts{Record: resume.ProcessRecordNotKept}, nil
 	}
 	stored, err := held.Processes()
 	switch {
-	case errors.Is(err, store.ErrReopeningClosed):
-		return resume.ProcessFacts{}, err
 	case errors.Is(err, fs.ErrNotExist):
 		return resume.ProcessFacts{Record: resume.ProcessRecordAbsent}, nil
-	case err != nil:
+	case errors.Is(err, store.ErrProcessRecordUnsafe):
 		return resume.ProcessFacts{Record: resume.ProcessRecordUnreadable}, nil
+	case err != nil:
+		return resume.ProcessFacts{}, err
 	}
 	reports, err := reporter.classifier.Classify(ctx, recordSegments(stored))
 	if err != nil {

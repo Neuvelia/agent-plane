@@ -146,9 +146,10 @@ it does not execute graphs or define event payloads.
   - A resumed runner (`continueIn`) writes its `runner` line before `run_resumed`,
     continues the entry numbers and closes a torn line first. At close the file
     also stays while an earlier segment may have left something (`keep`); no
-    process is looked at. If the line cannot be written, the file must not end
-    as the earlier runner's: a bare `runner` line (the last 19 bytes of the cap
-    are kept for it) or, failing that, no file.
+    process is looked at. A runner that cannot join never removes the file: if
+    its line cannot be written it tries a bare `runner` line (the last 19 bytes
+    of the cap are kept for it), and if that fails too it leaves the file as it
+    is, says so once on stderr and writes nothing more.
   - `processLine` lists every field the file may hold. Do not add argv, executable
     names, environment, paths or output.
   - The reader treats the file as hostile: no symlink or FIFO, at most 4 MiB, a

@@ -176,7 +176,7 @@ func refuseOrphans(runID string, findings []ProcessFinding) *Refusal {
 		detail += fmt.Sprintf(" Stop %s with `agentplane runs orphans %s --terminate`.", pidList(stoppable), runID)
 	}
 	if cannot {
-		detail += fmt.Sprintf(" `runs orphans --terminate` does not stop %s (its runner cannot be verified, or it shares the process group of this command): stop it yourself, or resume after it has ended.", pidList(others))
+		detail += fmt.Sprintf(" `runs orphans --terminate` does not stop %s (its runner cannot be verified, it shares the process group of this command, or that group cannot be read): stop it yourself, or resume after it has ended.", pidList(others))
 	}
 	all := slices.Concat(stoppable, others)
 	slices.Sort(all)

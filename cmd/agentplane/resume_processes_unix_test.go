@@ -266,7 +266,7 @@ func TestResumeOutcomeDoesNotDependOnTheRecord(t *testing.T) {
 				t.Fatalf("%v %s", err, result.State)
 			}
 			if !slices.Equal(warningCodes(prepared.warnings), []resume.WarningCode{resume.WarnRecordUnreadable}) ||
-				bytes.Count(prepared.stderr.Bytes(), []byte("process record of run "+id+" is incomplete")) != 1 || counts(t, work)["b"] != 2 {
+				bytes.Count(prepared.stderr.Bytes(), []byte("process record of run "+id+" was left as it is")) != 1 || counts(t, work)["b"] != 2 {
 				t.Fatalf("%+v %q", prepared.warnings, prepared.stderr)
 			}
 			if data, err := os.ReadFile(target); err != nil || string(data) != "keep" {
@@ -319,4 +319,85 @@ func awaitSignal(t *testing.T, signal <-chan struct{}) {
 	case <-time.After(hangGuard):
 		t.Fatal("the awaited signal did not come")
 	}
+}
+
+// A record that exists and cannot be read stops the resume: once it can be read
+// again, it names the living orphan.
+func TestUnreadableRecordStopsAResumeNextToAnOrphan(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of mode 0")
+	}
+	dir, h := t.TempDir(), newHold(t)
+	s, id, pid := crashedWithOrphan(t, dir, h)
+	path := filepath.Join(dir, id, "processes.jsonl")
+	before := runFiles(t, dir, id)
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	_, err := attemptResume(t, s, id, agentruntime.Options{}, nil, "held")
+	var refusal *resume.Refusal
+	if !errors.Is(err, fs.ErrPermission) || errors.As(err, &refusal) || strings.Contains(err.Error(), dir) {
+		t.Fatalf("err = %v", err)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if after := runFiles(t, dir, id); after != before {
+		t.Fatalf("the run changed: %q", after)
+	}
+	if got := requireResumeRefused(t, s, id, resume.CodeOrphanAlive, "held"); !slices.Equal(got.PIDs, []int{pid}) {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A runner that cannot open the record leaves it as it is, so that the orphan of
+// the earlier runner can still be found and stopped.
+func TestRecordAResumedRunnerCannotOpenStillServesTerminate(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a file of mode 0400")
+	}
+	dir, h := t.TempDir(), newHold(t)
+	s, id, pid := crashedWithOrphan(t, dir, h)
+	path := filepath.Join(dir, id, "processes.jsonl")
+	before := runFiles(t, dir, id)
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	// The planner refuses next to the orphan, so the writer is driven alone.
+	reopening, err := s.Reopen(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := reopening.Record.Events
+	writer, stderr := reopening.DeferredWriter(), &bytes.Buffer{}
+	recordProcesses(writer, stderr)
+	last := log[len(log)-1]
+	resumed := last
+	resumed.Type, resumed.Sequence, resumed.NodeID, resumed.NodeRunID, resumed.AttemptID = events.RunResumed, last.Sequence+1, "", "", ""
+	resumed.Payload = events.RunResumedPayload{RuntimeVersion: "test", Kept: []string{}, Pending: []string{}, Uncertain: []string{}, Retried: []string{}, Waiting: []string{}}
+	if err := errors.Join(writer.Append(resumed), writer.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if got := runFiles(t, dir, id)[1]; got != before[1] || !strings.Contains(stderr.String(), "was left as it is") {
+		t.Fatalf("record %q, stderr %q", got, stderr)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := cli(t, "runs", "orphans", id, "--terminate", "--store-dir", dir)
+	if code != exitOK || !strings.Contains(out, strconv.Itoa(pid)) {
+		t.Fatalf("code=%d %s %s", code, out, errOut)
+	}
+}
+
+// crashedWithOrphan is a resumable run whose runner was killed while its node
+// held a process.
+func crashedWithOrphan(t *testing.T, dir string, h hold) (store.Store, string, int) {
+	t.Helper()
+	runner := startCrashChild(t, "TestCrashHelperProcess", "cli", false, "run", graphFile(t, recordedShellGraph(h)), "--store-dir", dir, "--resumable")
+	pid := h.await(t, nil)
+	id := onlyRunID(t, dir)
+	awaitRunning(t, dir, id, pid)
+	runner.kill()
+	return store.Store{Dir: dir}, id, pid
 }
