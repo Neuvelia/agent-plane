@@ -28,6 +28,7 @@ func TestRunsResumeThatOnlyFinishesSaysSo(t *testing.T) {
 	editManifest(t, s, id, func(m map[string]any) {
 		m["run_timeout_ns"], m["workspace_path"] = 1, filepath.Join(work, "gone")
 	})
+	startedAt(t, s, id, longAgo)
 	code, document, errout := resumeJSON(t, s, id, "--retry", "b")
 	want := []resume.WarningCode{resume.WarnNoRecord, warnFinishOnly, warnNoEffect}
 	if code != exitRunTimeout || document.Status != "cancelled" || !slices.Equal(warningNames(document), want) {
