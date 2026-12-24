@@ -430,7 +430,10 @@ instead of failing on an unknown field.
   its caller and does no store I/O. It restores what a live run holds in memory
   from the log (node states and outputs, blast-radius facts, per-run budgets),
   never executes a kept node and arms the remaining run limit, which
-  `resume.Check` ties to the limit of its options. It refuses isolated graphs
+  `resume.Check` ties to the limit of its options. Blast-radius facts of abandoned
+  node runs are inherited beside those of accepted ones (F3.3-Q14); before the
+  plan, `gitstate.Leftovers` compares what their red scope checks name with the
+  baseline commit, read-only. It refuses isolated graphs
   (T6), waiting nodes and decisions given in advance (T5). Its caller appends through
   `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
