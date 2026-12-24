@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -197,12 +198,13 @@ func resumeStart(loaded loadedResume, planned plannedResume) func(context.Contex
 	}
 }
 
-// suggestDecisionFlags names the flags of this command for each human node that
-// no one can answer.
+// suggestDecisionFlags words each human node that no one can answer: what it
+// needs, and the flags of this command that give it.
 func suggestDecisionFlags(diagnostics []graph.Diagnostic) {
 	for i, diagnostic := range diagnostics {
 		if diagnostic.Code == "E_HUMAN_NO_PROVIDER" {
 			node := shellQuote(diagnostic.Location.NodeID)
+			diagnostics[i].Message = fmt.Sprintf("node %q needs a decision and nothing here can ask for one", diagnostic.Location.NodeID)
 			diagnostics[i].Suggestion = "repeat the command with --approve " + node + " or --reject " + node + ", or in an interactive terminal"
 		}
 	}

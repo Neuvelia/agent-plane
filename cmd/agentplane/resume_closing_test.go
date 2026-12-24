@@ -352,6 +352,24 @@ outputs: {}
 	return store.Store{Dir: dir}, id
 }
 
+// A decided node without a recorded end is retried only with a way to decide it
+// again, and the operator is told what was decided (F3.3 T5).
+func TestRunsResumeRetriesADecidedHumanNodeOnlyWithADecider(t *testing.T) {
+	const decided = `node "ask" was already decided (approved)`
+	s, id := approvedRun(t)
+	cutLog(t, s, id, events.ApprovalDecided, "ask")
+	requireCommandRefused(t, s, id, refusalCase{exit: exitRun, code: resume.CodeUncertainNodes, message: decided})
+	before := logBytes(t, s, id)
+	code, out, errout := resumeCLI(t, s, id, "--retry", "ask")
+	if code != exitGraph || out != "" || !strings.Contains(errout, decided) ||
+		!strings.Contains(errout, `node "ask" needs a decision`) || !strings.Contains(errout, "--approve ask or --reject ask") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, out, errout)
+	}
+	if after := logBytes(t, s, id); after != before {
+		t.Fatalf("a refusal changed the log:\n%q", after)
+	}
+}
+
 // The tests run without a terminal.
 func TestRunsResumeAfterAnApprovalNeedsNoTerminal(t *testing.T) {
 	s, id := approvedRun(t)
