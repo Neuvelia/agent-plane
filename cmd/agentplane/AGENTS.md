@@ -24,6 +24,7 @@ graph semantics, scheduler transitions or event schemas.
 | Local or interactive human decisions | `approvals.go` |
 | `runs list/show` and stored-run replay | `runs.go` |
 | `runs orphans`, the `processes` report of `runs show`, the `serve` start line and the real process table (F3.4 O4, ADR-0083) | `orphans.go`, `orphansreport.go`, `orphansrender.go`, `orphansserve.go`, `hostprocesses.go` |
+| `runs orphans --terminate` (F3.4 O5) | `orphansterminate.go`, `orphansterminaterender.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | The owned-process record of a run and its recorders (F3.4 O3) | `processrecord.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
@@ -136,6 +137,11 @@ needs a feature spec and, where required by root policy, an ADR.
 
 ## Process reports (ADR-0083)
 
+`runs orphans --terminate` is the only command that signals processes it did not
+start. It takes the run lock, reads, classifies, asks `orphans.Select` and calls
+`proctree.TerminateRecorded`; it decides no proof itself. Its tests replace `stop`
+unless every process involved was started by the test.
+
 The reports only report: they send no signal and write no file (no snapshot
 refresh, so they never call `store.List`). A held run lock is the whole answer.
 Never print the boot identity, and quote node IDs: the record is untrusted. No
@@ -168,6 +174,8 @@ stderr per command.
 - `runs prune`, its exit codes and the serve-start retention: `prune_test.go`.
 - Process reports: `orphans_test.go` (fake process table, store unchanged),
   `orphans_unix_test.go`, `orphans_linux_test.go` (real processes).
+- Termination: `orphansterminate_test.go` (fake `stop`), `orphansterminate_unix_test.go`,
+  `orphansterminate_linux_test.go` (real processes of the test).
 - Which processes a run records: `processrecord_unix_test.go`,
   `processrecord_test.go`, `processrecord_windows_test.go`.
 - Worktree isolation flags, JSON/human result, exit codes and the

@@ -39,6 +39,9 @@ func readHost(root string) (Host, error) {
 	if err := syscall.Stat(root+"/self/ns/pid", &ns); err != nil {
 		return Host{}, fmt.Errorf("reading the pid namespace: %w", err)
 	}
+	if err := checkTimeNamespace(root); err != nil {
+		return Host{}, err
+	}
 	return Host{BootID: boot, PIDNamespace: ns.Ino}, nil
 }
 
