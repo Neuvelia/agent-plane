@@ -69,6 +69,12 @@ func announceWarnings(o runOutput, warnings []cliWarning, diagnostics []graph.Di
 	return nil
 }
 
+// interruptedError is a command cancelled before it appended anything.
+type interruptedError struct{ err error }
+
+func (e *interruptedError) Error() string { return e.err.Error() }
+func (e *interruptedError) Unwrap() error { return e.err }
+
 // resumeRefusedError is a refusal without an E_RESUME_* code.
 type resumeRefusedError struct{ err error }
 
@@ -140,7 +146,10 @@ func (r resumeRequest) failureOf(err error) runFailure {
 }
 
 func (r resumeRequest) refusalFailure(refusal *resume.Refusal) runFailure {
-	problem := &cliError{Kind: resumeErrorKind, Code: refusal.Code, Nodes: refusal.Nodes, PIDs: refusal.PIDs, Paths: refusalPaths(refusal)}
+	problem := &cliError{Kind: resumeErrorKind, Code: refusal.Code, Nodes: refusal.Nodes, PIDs: refusal.PIDs}
+	for _, path := range refusal.Paths {
+		problem.Paths = append(problem.Paths, cliPath{NodeID: path.NodeID, Path: terminalSafe(path.Path)})
+	}
 	for _, value := range refusal.Values {
 		problem.Values = append(problem.Values, cliValue{NodeID: value.NodeID, Port: value.Port, SHA256: value.SHA256})
 	}

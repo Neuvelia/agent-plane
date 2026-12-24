@@ -11,6 +11,7 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
+	"agentplane/internal/gitstate"
 	"agentplane/internal/store"
 )
 
@@ -24,7 +25,8 @@ type resumedGraph struct {
 }
 
 // readResumedGraph validates a graph with the recorded version like `run` does.
-// One with another version is left to the planner, which refuses it.
+// One with another version is left to the planner, which refuses it. The checks
+// against the configured secrets are loadedResume.startChecks.
 func readResumedGraph(launch restoredLaunch, recorded string) (resumedGraph, error) {
 	def, data, err := readDefinitionBytes(launch.manifest.GraphPath)
 	if err != nil {
@@ -46,7 +48,7 @@ func readResumedGraph(launch restoredLaunch, recorded string) (resumedGraph, err
 		return read, &invalidResumedGraph{compiled.Diagnostics}
 	}
 	read.diagnostics = validation.Diagnostics
-	return read, read.checkSecrets(launch)
+	return read, nil
 }
 
 // checkSecrets applies the two checks of `run` that compare the graph with the
@@ -155,9 +157,41 @@ func launchConcurrency(log []events.Event) int {
 	return 1
 }
 
-// resumeFacts is what the command observed, read-only.
-func resumeFacts(ctx context.Context, loaded loadedResume, processes resume.ProcessFacts, selection resume.Selection) (resume.Facts, error) {
-	facts := resume.Facts{
+// startChecks are those of `run` on the configured secrets. They guard what a
+// started node is given and what is stored about it, so a resume that only
+// finishes the run skips them: it can close a run whose secret is gone (F3.3
+// open point 4).
+func (l loadedResume) startChecks() error {
+	if len(l.launch.unsetRedact) > 0 {
+		return &resumeUsageError{fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])}
+	}
+	if l.graph.version != l.log[0].GraphVersion {
+		return nil // the planner refuses the changed graph
+	}
+	return l.graph.checkSecrets(l.launch)
+}
+
+// observeLeftovers asks Git what abandoned node runs of the retried nodes left
+// outside their scope (F3.3-Q14) and adds it to facts. The workspaces of the
+// graph are relative to the working directory, so nothing is asked unless the
+// recorded one was entered and the graph is the recorded one; the planner
+// refuses both cases first. unobserved says why Git could not be asked and
+// counts only when the planner needs the answer.
+func observeLeftovers(ctx context.Context, loaded loadedResume, retry []string, facts *resume.Facts) (unobserved, err error) {
+	if !loaded.entered || loaded.graph.version != loaded.log[0].GraphVersion {
+		return nil, nil
+	}
+	entries, err := resume.RetryLeftovers(loaded.log, loaded.graph.def, retry)
+	if err != nil {
+		return nil, err
+	}
+	facts.Leftovers, unobserved = gitstate.ObserveRetryLeftovers(ctx, loaded.graph.def, entries)
+	return unobserved, nil
+}
+
+// resumeFacts is what the command observed, read-only, apart from Git.
+func resumeFacts(loaded loadedResume, processes resume.ProcessFacts) resume.Facts {
+	return resume.Facts{
 		LockAcquired: true, Processes: processes, Manifest: true,
 		Definition: loaded.graph.def, GraphVersion: loaded.graph.version,
 		GraphInputs: loaded.launch.manifest.GraphInputs, ValueFiles: map[string]resume.ValueFileState{},
@@ -166,6 +200,6 @@ func resumeFacts(ctx context.Context, loaded loadedResume, processes resume.Proc
 		// A run without isolation has no integration ref. The ref of an isolated
 		// one is not read: the runtime cannot resume it yet (T6).
 		Integration: resume.IntegrationRef{Observed: !usesIsolation(loaded.graph.def)},
+		Redacted:    len(loaded.launch.manifest.RedactEnv) > 0,
 	}
-	return facts, completeResumeFacts(ctx, loaded, selection, &facts)
 }

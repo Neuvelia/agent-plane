@@ -24,10 +24,13 @@ type restoredLaunch struct {
 	table      adapterTable
 	adapters   adapterFlags
 	redactions []string
+	// unsetRedact are recorded --redact-env names that are not set now. They
+	// matter only to a resume that starts a node.
+	unsetRedact []string
 }
 
-// restoreLaunch refuses a bad setting; a --redact-env variable that is not set
-// is a usage error, as for `run`.
+// restoreLaunch refuses a bad setting. It takes the --redact-env values that are
+// set and only lists the others.
 func restoreLaunch(ctx context.Context, manifest store.Manifest) (restoredLaunch, error) {
 	launch := restoredLaunch{manifest: manifest, isolation: isolationFlags{root: manifest.WorktreeRoot, retain: manifest.RetainWorktrees}}
 	var err error
@@ -45,7 +48,7 @@ func restoreLaunch(ctx context.Context, manifest store.Manifest) (restoredLaunch
 	if launch.adapters, err = restoreAdapters(launch.table, manifest.Adapters); err != nil {
 		return launch, refusedSetting(err)
 	}
-	launch.redactions, err = restoreRedactions(manifest.RedactEnv)
+	launch.redactions, launch.unsetRedact, err = restoreRedactions(manifest.RedactEnv)
 	return launch, err
 }
 
@@ -72,26 +75,27 @@ func restoreAdapters(table adapterTable, stored []store.ManifestAdapter) (adapte
 }
 
 // restoreRedactions reads the recorded --redact-env names from the current
-// environment. The names passed the syntax check of `run` when they were
-// recorded, so a bad one is a bad manifest.
-func restoreRedactions(names []string) ([]string, error) {
+// environment and returns the values that are set and the names that are not.
+// The names passed the syntax check of `run` when they were recorded, so a bad
+// one is a bad manifest.
+func restoreRedactions(names []string) (values, unset []string, err error) {
 	seen := map[string]bool{}
+	var set inputFlags
 	for _, name := range names {
 		if name == "" || strings.ContainsAny(name, "=\x00") || seen[name] {
-			return nil, refusedSetting(errors.New("redact_env holds an invalid or repeated variable name"))
+			return nil, nil, refusedSetting(errors.New("redact_env holds an invalid or repeated variable name"))
 		}
 		seen[name] = true
-	}
-	for _, name := range names {
-		if _, set := os.LookupEnv(name); !set {
-			return nil, &resumeUsageError{fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", name)}
+		if _, present := os.LookupEnv(name); present {
+			set = append(set, name)
+		} else {
+			unset = append(unset, name)
 		}
 	}
-	values, err := redactionsFromEnv(names)
-	if err != nil {
-		return nil, &resumeUsageError{err}
+	if values, err = redactionsFromEnv(set); err != nil {
+		return nil, nil, &resumeUsageError{err}
 	}
-	return values, nil
+	return values, unset, nil
 }
 
 // enterWorkspace makes dir the working directory and PWD of this one-shot

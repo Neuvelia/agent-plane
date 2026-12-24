@@ -105,6 +105,11 @@ func resumeCommand(ctx context.Context, goos string, args []string, stdout, stde
 	defer func() { _ = held.Close() }()
 	prepared, leave, err := request.prepare(ctx, goos, runStore, held)
 	defer leave()
+	// A cancelled check can look like anything, and a cancelled resume must not
+	// append; so the interruption is what is reported.
+	if ctx.Err() != nil {
+		return request.output.fail(startFailure(&interruptedError{ctx.Err()}))
+	}
 	if err != nil {
 		return request.output.fail(request.failureOf(err))
 	}

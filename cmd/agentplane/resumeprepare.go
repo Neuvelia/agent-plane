@@ -46,15 +46,13 @@ func (r resumeRequest) prepare(ctx context.Context, goos string, s store.Store, 
 	if err != nil {
 		return preparedRun{}, leave, precedence(loaded.log, processes, err)
 	}
-	facts, err := resumeFacts(ctx, loaded, processes, r.selection)
+	planned, err := r.plan(ctx, s, loaded, processes)
 	if err != nil {
-		return preparedRun{}, leave, precedence(loaded.log, processes, err)
+		return preparedRun{}, leave, err
 	}
-	planned, err := planResume(s, loaded.log, facts, r.selection)
-	if err != nil {
-		return preparedRun{}, leave, isolatedRefusal(loaded, err)
-	}
-	if !planned.plan.Finish.Ends() {
+	if planned.plan.Finish.Ends() {
+		r.output = loaded.maskedOutput(ctx, r.output)
+	} else {
 		remaining := slices.Concat(planned.plan.Pending, planned.plan.Retried)
 		if err := checkAdapterBinaries(ctx, loaded.graph.def, remaining, loaded.launch.adapters); err != nil {
 			return preparedRun{}, leave, err
@@ -62,6 +60,26 @@ func (r resumeRequest) prepare(ctx context.Context, goos string, s store.Store, 
 	}
 	prepared, err := r.compose(s, held, loaded, planned)
 	return prepared, leave, err
+}
+
+// plan asks the planner and applies the start checks unless the run is only to
+// be finished, a refusal of the planner included.
+func (r resumeRequest) plan(ctx context.Context, s store.Store, loaded loadedResume, processes resume.ProcessFacts) (plannedResume, error) {
+	facts := resumeFacts(loaded, processes)
+	unobserved, err := observeLeftovers(ctx, loaded, r.selection.Retry, &facts)
+	if err != nil {
+		return plannedResume{}, precedence(loaded.log, processes, err)
+	}
+	planned, err := planResume(s, loaded.log, facts, r.selection)
+	if err != nil || !planned.plan.Finish.Ends() {
+		if problem := loaded.startChecks(); problem != nil {
+			return planned, precedence(loaded.log, processes, problem)
+		}
+	}
+	if err != nil {
+		return planned, loaded.plannerFailure(ctx, isolatedRefusal(loaded, err), unobserved)
+	}
+	return planned, nil
 }
 
 // load reads the manifest, restores the launch settings, enters the workspace
@@ -138,7 +156,11 @@ func (r resumeRequest) compose(s store.Store, held *store.Reopening, loaded load
 			return composeExecutor(def, &launch.adapters, launch.table, launch.term.policy(), record)
 		},
 		start: func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
-			return runtime.Resume(ctx, def, resumption, executor, opts)
+			result, err := runtime.Resume(ctx, def, resumption, executor, opts)
+			if err != nil && ctx.Err() != nil {
+				err = &interruptedError{ctx.Err()} // nothing was appended
+			}
+			return result, err
 		},
 	}
 	return preparedRun{output: out, job: job, plan: planned.plan, request: r}, nil

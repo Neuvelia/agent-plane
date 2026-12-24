@@ -176,7 +176,10 @@ func (o runOutput) start(ctx context.Context, job runJob) finishedRun {
 func startFailure(err error) runFailure {
 	var preflight *run.PreflightError
 	var unsupported *runtime.ResumeUnsupportedError
+	var interrupted *interruptedError
 	switch {
+	case errors.As(err, &interrupted):
+		return runFailure{exit: exitInterrupted, status: "cancelled", problem: &cliError{Kind: "interrupted", Message: err.Error()}}
 	case errors.As(err, &preflight):
 		return runFailure{exit: exitGraph, status: "invalid", diagnostics: preflight.Diagnostics.Diagnostics}
 	case errors.As(err, &unsupported):

@@ -1,0 +1,150 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/resume"
+	"agentplane/internal/store"
+	"agentplane/internal/testenv"
+)
+
+// A resume that only finishes the run starts nothing, so it needs no secret; any
+// other keeps the checks of `run` (F3.3 open point 4).
+
+// usedUp makes the resume only finish the run: the recorded run limit is over.
+func usedUp(t *testing.T, s store.Store, id, node string) {
+	t.Helper()
+	editManifest(t, s, id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
+	cutLog(t, s, id, events.NodeStarted, node)
+}
+
+// unsetEnv removes name until the test ends.
+func unsetEnv(t *testing.T, name string) {
+	t.Helper()
+	t.Setenv(name, "")
+	if err := os.Unsetenv(name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunsResumeClosesARunWhoseSecretIsGone(t *testing.T) {
+	t.Setenv("AP_GONE_SECRET", "gone-secret-31d0")
+	s, id := secretRun(t, "--redact-env", "AP_GONE_SECRET")
+	cutLog(t, s, id, events.NodeStarted, "w")
+	unsetEnv(t, "AP_GONE_SECRET")
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "w"}, exit: exitUsage, message: "AP_GONE_SECRET"})
+
+	s, id = secretRun(t)
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{"AP_GONE_SECRET"} })
+	usedUp(t, s, id, "w")
+	if code, document, errout := resumeJSON(t, s, id); code != exitRunTimeout || document.Status != "cancelled" {
+		t.Fatalf("code=%d %+v %s", code, document, errout)
+	}
+}
+
+// The graph holds a value that is configured only now: a node may not start, the
+// run can still be closed, and the value is masked in what the command prints.
+func TestRunsResumeClosesARunWhoseGraphHoldsASecret(t *testing.T) {
+	const held = "resumed-closing"
+	for _, mode := range [][]string{{"--json"}, {"--watch"}, nil} {
+		t.Setenv("AP_HELD_SECRET", "something-else-0c1")
+		s, id := secretRun(t, "--redact-env", "AP_HELD_SECRET")
+		cutLog(t, s, id, events.NodeStarted, "w")
+		t.Setenv("AP_HELD_SECRET", held)
+		requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "w"}, exit: exitGraph, message: "redact-env secret"})
+
+		s2, done := secretRun(t)
+		editManifest(t, s2, done, func(m map[string]any) { m["redact_env"] = []string{"AP_HELD_SECRET"} })
+		usedUp(t, s2, done, "w")
+		code, out, errout := resumeCLI(t, s2, done, mode...)
+		if code != exitRunTimeout || strings.Contains(out+errout, held) {
+			t.Fatalf("%v: code=%d %q %q", mode, code, out, errout)
+		}
+		if len(mode) == 1 && mode[0] == "--json" && !strings.Contains(out, `"graph_id":"***"`) {
+			t.Fatalf("%q", out)
+		}
+	}
+}
+
+func TestRunsResumeClosesARunWithAnUnredactedEnvironmentRef(t *testing.T) {
+	s, id := agentRefRun(t)
+	cutLog(t, s, id, events.NodeStarted, "agent")
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{} })
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "agent"}, exit: exitUsage, message: "AP_AGENT_REF"})
+
+	s, id = agentRefRun(t)
+	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{} })
+	usedUp(t, s, id, "agent")
+	if code, document, errout := resumeJSON(t, s, id); code != exitRunTimeout || document.Status != "cancelled" {
+		t.Fatalf("code=%d %+v %s", code, document, errout)
+	}
+}
+
+// secretRun is a finished resumable run of one Shell node.
+func secretRun(t *testing.T, extra ...string) (store.Store, string) {
+	t.Helper()
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	path := graphFile(t, `schema_version: 0
+id: resumed-closing
+inputs: {}
+nodes:
+  w:
+    type: shell
+    config: {command: /bin/sh, args: [-c, "true"]}
+edges: []
+outputs: {}
+`)
+	dir := t.TempDir()
+	if code, _, errout := cli(t, append([]string{"run", path, "--store-dir", dir, "--resumable"}, extra...)...); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	id, _ := onlyRun(t, dir)
+	return store.Store{Dir: dir}, id
+}
+
+// agentRefRun is a finished resumable run of an Agent node that names
+// AP_AGENT_REF in environment_refs.
+func agentRefRun(t *testing.T) (store.Store, string) {
+	t.Helper()
+	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
+	t.Setenv("AP_AGENT_REF", "ref-value-5512")
+	workspace, dir := t.TempDir(), t.TempDir()
+	isolationGit(t, workspace, "init", "-q")
+	isolationGit(t, workspace, "commit", "--allow-empty", "-qm", "base")
+	binary := filepath.Join(t.TempDir(), "codex")
+	if err := os.WriteFile(binary, []byte(fakeCodex), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := graphFile(t, "schema_version: 0\nid: resumed-ref\ninputs: {}\nnodes:\n  agent:\n    type: agent\n    config: {adapter: codex, workspace: "+workspace+", task: edit, environment_refs: [AP_AGENT_REF]}\n    outputs: {summary: {type: string, required: true}}\nedges: []\noutputs: {}\n")
+	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--adapter", "codex", "--codex-bin", binary, "--redact-env", "AP_AGENT_REF"); code != exitOK {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	id, _ := onlyRun(t, dir)
+	return store.Store{Dir: dir}, id
+}
+
+func TestSecretMaskCoversOverlapsAndEncodings(t *testing.T) {
+	mask := secretMask{}
+	for _, form := range []string{"abcd", "cdef", `q"uote`} {
+		mask.add(form)
+	}
+	if got := mask.apply(`x-abcdef-y q"uote q\"uote`); got != "x-***-y *** ***" {
+		t.Fatalf("%q", got)
+	}
+	if got := terminalSafe("a\x1b[2Jb"); got != `"a\x1b[2Jb"` {
+		t.Fatalf("%q", got)
+	}
+}
+
+// Without every secret of the graph no file name can be cleared, so none shows.
+func TestARefusalShowsNoNameWhileASecretIsMissing(t *testing.T) {
+	refusal := resume.Refusal{Code: resume.CodeScopeViolation, Paths: []resume.LeftoverPath{{NodeID: "w", Path: "maybe-secret"}}, Detail: `w: "maybe-secret"`}
+	got := maskedRefusal(refusal, secretMask{missing: []string{"token"}})
+	if len(got.Paths) != 0 || strings.Contains(got.Detail, "maybe-secret") || !strings.Contains(got.Detail, "token") {
+		t.Fatalf("%+v", got)
+	}
+}

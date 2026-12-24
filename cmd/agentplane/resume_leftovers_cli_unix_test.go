@@ -1,0 +1,149 @@
+//go:build linux || darwin
+
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/resume"
+	"agentplane/internal/store"
+	"agentplane/internal/testenv"
+)
+
+// F3.3-Q14 and Q15 through the command.
+
+// scopeViolatingCodex writes inside src/ every time and, on its first run only,
+// the file @STRAY@ outside it.
+const scopeViolatingCodex = `#!/bin/sh
+case "$*" in
+ *--version*) echo 'codex-cli 0.163.0-alpha.10.2';exit;;
+ *--help*) echo '--no-daemon --ask-for-approval --sandbox --ignore-user-config --ephemeral --json --color --cd --output-schema --output-last-message';exit;;
+esac
+while [ $# -gt 0 ];do case "$1" in --cd) shift;work=$1;; --output-last-message) shift;result=$1;; esac;shift;done
+cd "$work" || exit 1
+cat >/dev/null
+mkdir -p src
+printf allowed >src/a.go
+[ -e "$0.ran" ] || printf forbidden >'@STRAY@'
+: >"$0.ran"
+printf '{"summary":"candidate","artifacts":[]}' >"$result"
+`
+
+// scopeCrash is a resumable run of one Agent node limited to src/, cut after its
+// red changed_files_scope check.
+func scopeCrash(t *testing.T, stray string, extra ...string) (store.Store, string, string) {
+	t.Helper()
+	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
+	workspace, dir := t.TempDir(), t.TempDir()
+	isolationGit(t, workspace, "init", "-q")
+	isolationGit(t, workspace, "commit", "--allow-empty", "-qm", "base")
+	binary := filepath.Join(t.TempDir(), "codex")
+	if err := os.WriteFile(binary, []byte(strings.ReplaceAll(scopeViolatingCodex, "@STRAY@", stray)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := graphFile(t, fmt.Sprintf(`schema_version: 0
+id: resumed-scope
+units: [work]
+inputs: {}
+nodes:
+  work:
+    type: agent
+    config: {adapter: codex, workspace: %[1]q, task: edit, allowed_paths: ["src/**"]}
+    outputs: {summary: {type: string, required: true}}
+    loop:
+      max_attempts: 1
+      gate:
+        inputs: {candidate: {type: string, required: true}}
+        config: {check_id: scope, kind: changed_files_scope, input: candidate, mode: deny, workspace: %[1]q, allowed_paths: ["src/**"]}
+      bindings:
+        - {from: candidate.outputs.summary, to: gate.inputs.candidate}
+edges: []
+outputs: {}
+`, workspace))
+	args := append([]string{"run", path, "--store-dir", dir, "--resumable", "--adapter", "codex", "--codex-bin", binary}, extra...)
+	if code, _, errout := cli(t, args...); code != exitRun {
+		t.Fatalf("code=%d %s", code, errout)
+	}
+	s := store.Store{Dir: dir}
+	id, _ := onlyRun(t, dir)
+	cutLog(t, s, id, events.GateCheck, "work")
+	return s, workspace, id
+}
+
+func TestRunsResumeRefusesARetryThatWouldHideAStrayFile(t *testing.T) {
+	s, workspace, id := scopeCrash(t, "outside.go")
+	args := []string{"--retry", "work"}
+	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitRun, code: resume.CodeScopeViolation, message: `work: "outside.go"`})
+	_, document, _ := resumeJSON(t, s, id, args...)
+	if want := []cliPath{{NodeID: "work", Path: "outside.go"}}; !slices.Equal(document.Error.Paths, want) {
+		t.Fatalf("paths = %+v", document.Error.Paths)
+	}
+	// Git cannot be asked: the reason is reported, not taken for a clean workspace.
+	moved := filepath.Join(t.TempDir(), "git")
+	if err := os.Rename(filepath.Join(workspace, ".git"), moved); err != nil {
+		t.Fatal(err)
+	}
+	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitRun, message: "cannot be checked"})
+	if err := os.Rename(moved, filepath.Join(workspace, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(workspace, "outside.go")); err != nil {
+		t.Fatal(err)
+	}
+	if code, document, errout := resumeJSON(t, s, id, args...); code != exitOK || document.Status != "succeeded" {
+		t.Fatalf("code=%d %+v %s", code, document, errout)
+	}
+}
+
+func TestRunsResumeMasksARedactedValueInAFileName(t *testing.T) {
+	const secret = "stray-secret-91fc"
+	t.Setenv("AP_STRAY_SECRET", secret)
+	s, _, id := scopeCrash(t, "leak-"+secret+".go", "--redact-env", "AP_STRAY_SECRET")
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "work"}, exit: exitRun, code: resume.CodeScopeViolation, message: `"leak-***.go"`})
+	for _, mode := range [][]string{{"--json"}, nil} {
+		_, out, errout := resumeCLI(t, s, id, append([]string{"--retry", "work"}, mode...)...)
+		if strings.Contains(out+errout+logBytes(t, s, id), secret) {
+			t.Fatalf("%v shows the value: %q %q", mode, out, errout)
+		}
+	}
+}
+
+func TestRunsResumeWarnsThatSecretsAreNotCompared(t *testing.T) {
+	t.Setenv("AP_WARN_SECRET", "warn-secret-77aa")
+	s, id := secretRun(t, "--redact-env", "AP_WARN_SECRET")
+	cutLog(t, s, id, events.NodeStarted, "w")
+	code, document, errout := resumeJSON(t, s, id, "--retry", "w")
+	if code != exitOK || !slices.Contains(warningNames(document), resume.WarnSecretsNotCompared) || !strings.Contains(errout, "warning: secrets_not_compared: ") {
+		t.Fatalf("code=%d %+v %s", code, document, errout)
+	}
+}
+
+func TestRunsResumeOfARunStartedByServe(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
+	work := t.TempDir()
+	isolationGit(t, work, "init", "-q")
+	isolationGit(t, work, "commit", "--allow-empty", "-qm", "base")
+	served := startServe(t, "--resumable")
+	served.register(t, work)
+	path := filepath.Join(work, "graph.yaml")
+	doc := "schema_version: 0\nid: served-resume\ninputs: {}\nnodes:\n  w:\n    type: shell\n    config: {command: /bin/sh, args: [-c, \"printf served\"]}\n    outputs: {stdout: {type: string}}\nedges: []\noutputs: {out: {from: w.outputs.stdout}}\n"
+	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := postRun(t, served, path)
+	awaitServedEnd(t, served, id)
+	s := store.Store{Dir: served.dir}
+	cutLog(t, s, id, events.NodeStarted, "w")
+	code, out, errout := resumeCLI(t, s, id, "--retry", "w", "--json")
+	var document resumeDocument
+	if err := json.Unmarshal([]byte(out), &document); err != nil || code != exitOK || document.Status != "succeeded" || document.Outputs[0].Value != "served" {
+		t.Fatalf("code=%d %s %s", code, out, errout)
+	}
+}
