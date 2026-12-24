@@ -310,7 +310,7 @@ inputs: {}
 nodes:
   w:
     type: shell
-    config: {command: /bin/sh, args: [-c, "printf %s \"$AP_RESUME_SECRET\""]}
+    config: {command: /bin/sh, args: [-c, "printf %s \"$AP_RESUME_SECRET\""], env_allowlist: [AP_RESUME_SECRET]}
     outputs: {stdout: {type: string}}
 edges: []
 outputs: {out: {from: w.outputs.stdout}}
@@ -324,7 +324,7 @@ outputs: {out: {from: w.outputs.stdout}}
 	for _, mode := range [][]string{{"--json"}, {"--watch"}, nil} {
 		cutLog(t, s, id, events.NodeStarted, "w")
 		code, out, errout = resumeCLI(t, s, id, append([]string{"--retry", "w"}, mode...)...)
-		if code != exitOK || strings.Contains(out+errout+logBytes(t, s, id), secret) {
+		if code != exitOK || strings.Contains(out+errout+logBytes(t, s, id), secret) || !strings.Contains(out+errout, "***") {
 			t.Fatalf("%v: code=%d %q %q", mode, code, out, errout)
 		}
 	}

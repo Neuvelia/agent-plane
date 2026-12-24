@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/resume"
@@ -76,6 +77,27 @@ func TestRunsResumeNextToALiveRunner(t *testing.T) {
 	running.wait(t)
 }
 
+// awaitRecorded is awaitRunning for a resumed run, whose record has a segment
+// for every process: it returns once a segment has the started line of pid.
+func awaitRecorded(t *testing.T, s store.Store, id string, pid int) {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	guard := time.After(hangGuard)
+	started := func(e store.ProcessEntry) bool { return e.Identity != nil && e.Identity.PID == pid }
+	for {
+		segments, err := s.ReadProcesses(id)
+		if err == nil && slices.ContainsFunc(segments, func(g store.ProcessSegment) bool { return slices.ContainsFunc(g.Entries, started) }) {
+			return
+		}
+		select {
+		case <-ticker.C:
+		case <-guard:
+			t.Fatalf("no started line for pid %d: %v", pid, err)
+		}
+	}
+}
+
 // kill -9 of a resume leaves the run resumable again (FR2, "Failure behavior").
 func TestCrashDuringResumeCanBeResumedAgain(t *testing.T) {
 	s, h, id, _ := heldRun(t)
@@ -87,7 +109,9 @@ func TestCrashDuringResumeCanBeResumedAgain(t *testing.T) {
 	}
 	terminate()
 	resuming := startCrashChild(t, "TestCrashHelperProcess", "cli", false, "runs", "resume", id, "--store-dir", s.Dir, "--retry", "held")
-	h.await(t, nil)
+	// The process must be in the record before the kill, or --terminate leaves it
+	// alone and it takes the line meant for the second resume.
+	awaitRecorded(t, s, id, h.await(t, nil))
 	resuming.kill()
 	terminate()
 
