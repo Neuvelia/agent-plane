@@ -11,11 +11,12 @@ it does not execute graphs or define event payloads.
 | JSONL writer, directory layout, permissions and fsync | `store.go`: `Writer`, `Append`, `open`, `Close` |
 | Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `read_log.go`: `readableLog`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
-| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer` |
+| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer`; `reopen_deferred.go`: `DeferredWriter`, which proceeds on the first event |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
 | Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `Writer.RecordProcesses`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
+| Continuing the record of a resumed run (F3.4 O6, ADR-0083 decision 7) | `process_reopen.go`; `reopen.go`: `Reopening.Processes` |
 | Read-only run IDs, lock probe and status for the process reports (ADR-0083) | `process_scan.go` |
 | The record held under the run lock for `runs orphans --terminate`: `LockProcessRecord`, `Segments`, `Resolve` (ADR-0083 decision 5) | `process_resolve.go` |
 | Resumable runs (F3.3 T1, ADR-0070): value files `values/<sha256>.json`, launch manifest `resume.json`, their readers | `value_file.go`: `KeepValue`, `ReadValue`; `manifest.go`: `NewResumableWriter`, `ReadManifest` |
@@ -66,9 +67,16 @@ it does not execute graphs or define event payloads.
   only once), then only this run's events with rising sequences (gaps stay
   valid) up to `run_finished`; `Proceed` refuses a log that changed; a refused
   event writes nothing and latches. `Summary.ResumeCount` counts `run_resumed`;
-  `RuntimeVersion` stays the version that started the run.
-  A reopened writer has no owned-process record: `processes.jsonl` stays as it
-  is until F3.4 task O6 continues it (ADR-0083 decision 7).
+  `RuntimeVersion` stays the version that started the run. For a run with a
+  manifest the reopened writer also keeps values (`KeepValue`), so a resumed run
+  can be resumed again; the manifest and input values are not rewritten.
+  A reopened writer continues the owned-process record when `RecordProcesses` is
+  called (also on the `DeferredWriter`) before `run_resumed`; `processes.jsonl`
+  is not touched before that event is about to be appended. `Proceed` looks for
+  the manifest before it truncates and fails when the answer is not yes or no.
+  A caller that may still refuse after choosing its writer uses
+  `DeferredWriter`: nothing changes before the first event, `KeepValue` is an
+  error until then, and `Close` without an event leaves the log as it was.
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and
   `serve` default to `.agentplane/runs`, and the server stores every run.
   `Check` probes writability before execution. The writer latches the first
@@ -133,7 +141,15 @@ it does not execute graphs or define event payloads.
   - `open` counts announced processes whether or not their lines were written. The
     file is removed only when each of them called `Ended`; the answer of
     `Tree.Empty` alone does not count. Never call that check under `mu`.
-  - Only the file this writer created is removed or appended to (`os.SameFile`).
+  - Only the file this writer created, or joined as a resumed runner, is removed
+    or appended to (`os.SameFile`).
+  - A resumed runner (`continueIn`) writes its `runner` line before `run_resumed`,
+    continues the entry numbers and closes a torn line first. At close the file
+    also stays while an earlier segment may have left something (`keep`); no
+    process is looked at. A runner that cannot join never removes the file: if
+    its line cannot be written it tries a bare `runner` line (the last 19 bytes
+    of the cap are kept for it), and if that fails too it leaves the file as it
+    is, says so once on stderr and writes nothing more.
   - `processLine` lists every field the file may hold. Do not add argv, executable
     names, environment, paths or output.
   - The reader treats the file as hostile: no symlink or FIFO, at most 4 MiB, a
@@ -173,7 +189,8 @@ the root policy.
   (untrusted input), `process_windows_test.go`; every write of the fixture in
   `process_fixture_test.go` fails the test if the run lock is free. Export:
   `cmd/agentplane/export_process_record_test.go`. Locked record and `resolved`
-  lines: `process_resolve_test.go`.
+  lines: `process_resolve_test.go`. A resumed run's record:
+  `process_reopen_test.go`.
 - Value files (types, corruption, links, modes) and manifest (round trip, refusals,
   creation order, prune): `value_file_test.go`, `manifest_test.go`.
 - Artifact listing states and lookup by id: `artifact_list_test.go`.

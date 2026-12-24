@@ -18,6 +18,10 @@ const (
 	// maxProcessEntryBytes so that the closing lines always have room.
 	maxProcessRecordBytes = 4 << 20
 	maxProcessEntryBytes  = 3 << 20
+	// maxProcessLineBytes bounds every other line but the bare runner line of a
+	// resumed runner that cannot record itself (process_reopen.go), so that there
+	// is always room for one.
+	maxProcessLineBytes = maxProcessRecordBytes - len("\n{\"type\":\"runner\"}\n")
 )
 
 // ProcessKind says what an owned process was started for.

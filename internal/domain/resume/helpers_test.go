@@ -114,7 +114,7 @@ func goodFacts() Facts {
 		files[hashOf(name)] = ValueFileVerified
 	}
 	return Facts{
-		LockAcquired: true, Manifest: true, Definition: chainGraph(), GraphVersion: testVersion,
+		LockAcquired: true, Processes: ProcessFacts{Record: ProcessRecordRead}, Manifest: true, Definition: chainGraph(), GraphVersion: testVersion,
 		GraphInputs: map[string]string{"goal": hashOf("goal")}, ValueFiles: files, Workspace: true,
 		Integration: IntegrationRef{Observed: true},
 	}

@@ -24,6 +24,8 @@ var (
 	ErrRunTerminal = errors.New("run has already finished")
 	// ErrCorruptLog means the run's files cannot be trusted to be appended to.
 	ErrCorruptLog = errors.New("corrupt run log")
+	// ErrReopeningClosed means the Reopening no longer holds the run lock.
+	ErrReopeningClosed = errors.New("reopened run is already closed")
 )
 
 // reopenLockAttempts bounds how often Reopen tries for the run lock. A reader
@@ -191,7 +193,13 @@ func openSameLog(path string, flag int, want os.FileInfo) (*os.File, os.FileInfo
 // lock. A process that dies before appending leaves a log that reopens again.
 func (r *Reopening) Proceed() (*Writer, error) {
 	if r.lock == nil {
-		return nil, errors.New("reopened run is already closed")
+		return nil, ErrReopeningClosed
+	}
+	// Asked before the first write: an unreadable answer must not cost the torn
+	// line or silently stop the run from keeping its values.
+	resumable, err := r.hasManifest()
+	if err != nil {
+		return nil, errors.Join(err, r.Close())
 	}
 	f, err := r.openForAppend()
 	if err != nil {
@@ -207,7 +215,27 @@ func (r *Reopening) Proceed() (*Writer, error) {
 		reopened: true, resumesBefore: summary.ResumeCount,
 	}
 	r.lock = nil
+	if resumable {
+		// A resumable run stays one: its values are kept for a later resume. The
+		// manifest and input values are on disk and are not written again.
+		w.launch = &launchRecord{kept: map[string]bool{}}
+	}
 	return w, nil
+}
+
+func (r *Reopening) hasManifest() (bool, error) {
+	stat := r.store.statManifest
+	if stat == nil {
+		stat = os.Lstat
+	}
+	_, err := stat(filepath.Join(r.dir, manifestFile))
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, os.ErrNotExist):
+		return false, nil
+	}
+	return false, fmt.Errorf("stat launch manifest: %w", err)
 }
 
 func (r *Reopening) openForAppend() (*os.File, error) {
@@ -258,6 +286,20 @@ func (r *Reopening) removeTail(path string) error {
 	return err
 }
 
+// Processes reads the owned-process record of the run under the run lock, as
+// ReadProcesses does. It writes nothing; a run without one gives os.ErrNotExist.
+func (r *Reopening) Processes() ([]ProcessSegment, error) {
+	if r.lock == nil {
+		return nil, ErrReopeningClosed
+	}
+	f, data, err := r.store.openProcessFile(r.dir)
+	if err != nil {
+		return nil, fmt.Errorf("read process record of run %s: %w", r.Record.Summary.RunID, withoutPath(err))
+	}
+	_ = f.Close() // read only
+	return parseProcessRecord(data), nil
+}
+
 // Close releases the lock and leaves the log as it was, a torn final line
 // included. It does nothing after Proceed, whose Writer owns the lock.
 func (r *Reopening) Close() error {
@@ -289,13 +331,21 @@ func (w *Writer) checkResumed(e events.Event) error {
 		return errors.New("append to a closed reopened run")
 	case w.summary.FinishedAt != nil:
 		return errors.New("append after run_finished")
-	case string(e.RunID) != w.summary.RunID:
-		return fmt.Errorf("event of run %q appended to run %s", e.RunID, w.summary.RunID)
-	case e.Sequence <= w.summary.LastSequence:
-		return fmt.Errorf("event sequence %d does not follow %d", e.Sequence, w.summary.LastSequence)
-	case w.summary.ResumeCount == w.resumesBefore && e.Type != events.RunResumed:
+	}
+	return checkContinues(w.summary, w.summary.ResumeCount > w.resumesBefore, e)
+}
+
+// checkContinues holds e to the log summary describes; resumed reports that the
+// log already has the run_resumed of this process.
+func checkContinues(summary Summary, resumed bool, e events.Event) error {
+	switch {
+	case string(e.RunID) != summary.RunID:
+		return fmt.Errorf("event of run %q appended to run %s", e.RunID, summary.RunID)
+	case e.Sequence <= summary.LastSequence:
+		return fmt.Errorf("event sequence %d does not follow %d", e.Sequence, summary.LastSequence)
+	case !resumed && e.Type != events.RunResumed:
 		return fmt.Errorf("first event of a resumed run is %q, not run_resumed", e.Type)
-	case w.summary.ResumeCount > w.resumesBefore && e.Type == events.RunResumed:
+	case resumed && e.Type == events.RunResumed:
 		return errors.New("a resumed run has one run_resumed")
 	}
 	return nil

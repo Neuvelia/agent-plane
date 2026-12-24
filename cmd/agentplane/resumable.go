@@ -95,10 +95,21 @@ type resumableRun struct {
 	inputs   map[string]graph.Value
 }
 
+// resumablePersister is the store's write side of a resumable run.
+type resumablePersister interface {
+	persister
+	runtime.AcceptedValues
+}
+
+// newResumablePersister is a seam like openPersister.
+var newResumablePersister = func(s store.Store, launch resumableRun) resumablePersister {
+	return s.NewResumableWriter(launch.graph, launch.manifest, launch.inputs)
+}
+
 // openResumable returns the run's writer and makes opts keep accepted values
 // through it.
 func openResumable(s store.Store, launch resumableRun, opts *runtime.Options, warnings io.Writer) persister {
-	writer := s.NewResumableWriter(launch.graph, launch.manifest, launch.inputs)
+	writer := newResumablePersister(s, launch)
 	opts.AcceptedValues = warningValues{values: writer, warnings: warnings}
 	return writer
 }

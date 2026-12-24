@@ -560,8 +560,12 @@ func TestKillNineOfTheRunnerLeavesAConfirmedRecordedProcess(t *testing.T) {
 // when set, is closed after the writer.
 type failingLog struct {
 	*store.Writer
-	at     events.Type
+	at events.Type
+	// node, when set, limits the failure to events of that node.
+	node   string
 	closed chan struct{}
+	// failed, when set, gets a value once the log has failed.
+	failed chan struct{}
 }
 
 func (f failingLog) Close() error {
@@ -573,8 +577,13 @@ func (f failingLog) Close() error {
 }
 
 func (f failingLog) Append(e events.Event) error {
-	if e.Type == f.at {
-		return f.Writer.Append(events.Event{}) // it cannot be encoded
+	if e.Type == f.at && (f.node == "" || e.NodeID == f.node) {
+		err := f.Writer.Append(events.Event{}) // it cannot be encoded
+		select {
+		case f.failed <- struct{}{}:
+		default:
+		}
+		return err
 	}
 	return f.Writer.Append(e)
 }

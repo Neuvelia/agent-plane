@@ -142,9 +142,7 @@ func recordSegments(stored []store.ProcessSegment) []orphans.Segment {
 		for _, e := range s.Entries {
 			segment.Entries = append(segment.Entries, orphans.Entry{
 				Number: e.Number, Kind: orphans.Kind(e.Kind), NodeID: e.NodeID, Identity: (*orphans.Identity)(e.Identity),
-				// A leaked group was not stopped: it stays classified, so that
-				// reports name it and it can be terminated again.
-				Settled: e.Ended || (e.Resolved != "" && e.Resolved != store.ProcessLeaked),
+				Settled: e.Settled(),
 			})
 		}
 		segments = append(segments, segment)

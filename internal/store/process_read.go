@@ -53,6 +53,12 @@ type ProcessEntry struct {
 	Resolved ProcessOutcome
 }
 
+// Settled means the record says the process is over: ended, or resolved with any
+// outcome but leaked. A leaked group was not stopped.
+func (e ProcessEntry) Settled() bool {
+	return e.Ended || (e.Resolved != "" && e.Resolved != ProcessLeaked)
+}
+
 // ReadProcesses reads the owned-process record of a run. A run without one gives
 // an error that is os.ErrNotExist. The file is untrusted: a line that cannot be
 // understood is dropped and makes its segment incomplete, never an error. Reading

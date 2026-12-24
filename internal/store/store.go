@@ -66,6 +66,8 @@ type Store struct {
 	parsed       func(runID string)  // test hook: called for every log List parses
 	afterLstat   func()              // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
 	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
+	// statManifest is a test hook: how Proceed looks for the launch manifest.
+	statManifest func(string) (os.FileInfo, error)
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the
@@ -213,6 +215,9 @@ func (w *Writer) Append(e events.Event) error {
 		if err := w.open(e); err != nil {
 			return w.fail(err)
 		}
+	} else if w.reopened && w.beforeFirstEvent() {
+		// The new runner is in the record before run_resumed is in the log.
+		w.processes.continueIn(w.runDir)
 	}
 	line, err := json.Marshal(e)
 	if err != nil {

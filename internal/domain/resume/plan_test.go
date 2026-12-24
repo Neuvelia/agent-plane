@@ -17,7 +17,7 @@ func TestPlanKeepsSucceededNodes(t *testing.T) {
 	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"d"}})
 	want := Plan{
 		Kept: []string{"a", "b", "c"}, Pending: []string{"review"}, Uncertain: []string{"d"}, Retried: []string{"d"},
-		Waiting: []string{}, Settled: []SettledNode{}, Decisions: []Decision{}, Elapsed: 7 * time.Second,
+		Waiting: []string{}, Settled: []SettledNode{}, Decisions: []Decision{}, Elapsed: 7 * time.Second, Warnings: []Warning{},
 	}
 	if !reflect.DeepEqual(plan, want) {
 		t.Fatalf("plan = %+v\nwant %+v", plan, want)

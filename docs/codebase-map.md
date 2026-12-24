@@ -11,7 +11,7 @@ durable contract.
 | --- | --- | --- |
 | `internal/domain/graph` | Graph definition types, semantic validation, bindings, value types and graph versioning | `definition.go`, `validation.go`, `bindings.go` |
 | `internal/domain/events` | Typed event payloads, schema compatibility, ordering and delivery | `event.go`, `delivery.go` |
-| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison and the typed `E_RESUME_*` refusals; not wired yet | `plan.go`, `history.go`, `refusal.go` |
+| `internal/domain/resume` | Pure planner of `runs resume` (F3.3 T3, ADR-0070): node classification from the log, `--retry` and decision flags, elapsed run time, integration-ref comparison, the preconditions on live processes with their warnings (ADR-0083 decision 7) and the typed `E_RESUME_*` refusals; `Check` verifies a plan against its log for `runtime.Resume`, which no command calls yet | `plan.go`, `history.go`, `recorded.go`, `processes.go`, `refusal.go` |
 | `internal/domain/run` | Run and node states with legal transitions, results, approval requests, correlation and feedback values | `state.go`, `result.go` |
 | `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
@@ -21,12 +21,12 @@ durable contract.
 | `internal/adapter/yamlgraph` | YAML parsing of graph definitions into the domain types | `yamlgraph.go`, `dto.go` |
 | `internal/adapter/yamlgraph/edit` | The graph editor engine: in-memory, fidelity-preserving YAML operations (ADR-0020), served by the API | `apply.go`, `ops.go`, `doc.go` |
 | `internal/adapter/system` | Wall clock and random run identifiers behind engine ports | `system.go` |
-| `internal/app/orphans` | Pure classification of an owned-process record against a process table: runner and entry states, the tally of the `serve` start line, and the choice of what an explicit termination may signal (ADR-0083 decisions 3 to 5) | `classify.go`, `record.go`, `tally.go`, `select.go` |
+| `internal/app/orphans` | Pure classification of an owned-process record against a process table: runner and entry states, the tally of the `serve` start line, the choice of what an explicit termination may signal, and the facts of the resume preconditions (ADR-0083 decisions 3 to 5 and 7) | `classify.go`, `record.go`, `tally.go`, `select.go`, `resume.go` |
 | `internal/app/trace` | Event collector that retains lifecycle, evidence and bounded logs | `collector.go` |
 | `internal/testenv` | Test-only platform guards and the independent secret byte-scan oracle (`AssertNoSecretBytes`) used by the F3.8 tests | `testenv.go`, `secretscan.go` |
 | `internal/archtest` | Test that enforces the layer dependency rules over production imports, plus the non-baselinable rule that only `cmd/agentplane` imports secret providers | `archtest_test.go`, `baseline.txt` |
 | `internal/fields` | Field descriptor types for node configuration; each validator owns and exports its descriptors (`ConfigFields`, `OutputPorts`) | `fields.go`, `fieldstest/` |
-| `internal/runtime` | Run and node states, scheduling, bounded attempts, acceptance, observation, human decisions and opt-in value recording; `secret_grants.go` hands granted secrets only to the assigned node, never to a loop's embedded Gate (F3.8) | `scheduler.go`, `loop.go`, `unit.go`, `values.go`, `secret_grants.go` |
+| `internal/runtime` | Run and node states, scheduling, bounded attempts, acceptance, observation, human decisions and opt-in value recording; `secret_grants.go` hands granted secrets only to the assigned node, never to a loop's embedded Gate (F3.8); `Resume` continues an interrupted run from its log (F3.3 T4b-1) | `scheduler.go`, `schedule.go`, `resume.go`, `loop.go`, `unit.go`, `values.go`, `secret_grants.go` |
 | `internal/agent` | Provider-neutral Agent node execution contract and adapter selection, plus the `GitGuard` port every file-writing adapter uses | `contract.go`, `executor.go`, `gitguard.go` |
 | `internal/agent/codex` | Installed Codex CLI process and result/progress translation | `adapter.go` |
 | `internal/agent/claudecode` | Installed Claude Code CLI (`claude -p`, `stream-json`) process, argv/env construction, Git evidence and progress translation; file tools only, no Bash in v1 (ADR-0051) | `adapter.go` |
@@ -50,7 +50,7 @@ durable contract.
 | `internal/api` | Authenticated loopback API: runs, approvals, the graph editor routes (`/graphs/validate`, `/graphs/grants`, `/graphs/open`, `/graphs/stat`, `/graphs/edit`, `/graphs/save`) and the capability report | `server.go`, `docs.go`, `capabilities.go`, `hub.go` |
 | `internal/version` | Build and runtime version metadata | `version.go` |
 | `cmd/agentplane` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `signals.go`, `cli.go`, `serve.go` |
-| `cmd/agentplane` composition | `secrets.go` builds the `env` secret provider for `run` and `serve`; `executors.go` chooses the bare Shell executor or the composed node executor (needed for loops, non-Shell nodes and `secret_env`); `adaptertable.go` is the table of installed adapters (one row per adapter: flags, remedies, constructor); `cliadapters.go` holds the CLI adapter constructors, which all share `gitEvidence` (`gitevidence.go`), the one Git evidence port over `internal/gitstate`; `processrecord.go` hands the run's owned-process record to the Shell, Gate and Agent executors and to the worktree isolation adapter (`workspaces.go`, mutating Git only) (ADR-0083) | `secrets.go`, `executors.go`, `adaptertable.go`, `adapters.go`, `cliadapters.go`, `gitevidence.go`, `processrecord.go` |
+| `cmd/agentplane` composition | `secrets.go` builds the `env` secret provider for `run` and `serve`; `executors.go` chooses the bare Shell executor or the composed node executor (needed for loops, non-Shell nodes and `secret_env`); `adaptertable.go` is the table of installed adapters (one row per adapter: flags, remedies, constructor); `cliadapters.go` holds the CLI adapter constructors, which all share `gitEvidence` (`gitevidence.go`), the one Git evidence port over `internal/gitstate`; `processrecord.go` hands the run's owned-process record to the Shell, Gate and Agent executors and to the worktree isolation adapter (`workspaces.go`, mutating Git only) (ADR-0083); `resumeprocesses.go` reads that record for the resume preconditions, which no command calls yet | `secrets.go`, `executors.go`, `adaptertable.go`, `adapters.go`, `cliadapters.go`, `gitevidence.go`, `processrecord.go` |
 | `desktop/electron` | Sidecar lifecycle, local API token, IPC allowlist and narrow preload bridge | `main.cjs`, `preload.cjs` |
 | `desktop/src` | React presentation, typed bridge calls and event-derived run views; the welcome screen and capability panel (`welcome.tsx`, `capabilities.ts`) | `api.ts`, `reducer.ts`, `App.tsx` |
 | `desktop/src/editor` | Graph editor: canvas, YAML view, Issues panel, node inspector and template picker, over the graph document API | `EditorScreen.tsx`, `useGraphDocument.ts`, `api.ts` |
@@ -74,7 +74,7 @@ packages only):
 | `adapter/yamlgraph/edit` | `adapter/yamlgraph`, `domain/graph`, `fields` |
 | `adapter/system`, `app/trace` | `domain/events` |
 | `store` | `domain/events`, `proctree` |
-| `app/orphans` | none |
+| `app/orphans` | `domain/resume` |
 | `gitstate` | `canonpath`, `gitlocate` |
 | `worktree` | `canonpath`, `gitstate` |
 | `adapter/attemptdiff` | `domain/diff`, `domain/events`, `gitstate` |
