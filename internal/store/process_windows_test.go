@@ -13,7 +13,7 @@ import (
 func TestWindowsRunHasNoProcessRecord(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	var stderr bytes.Buffer
-	w := s.NewRecordingWriter(nil, &stderr)
+	w := recordingWriter(s, nil, &stderr)
 	if err := w.Append(started(runA, time.Now().UTC())); err != nil {
 		t.Fatal(err)
 	}

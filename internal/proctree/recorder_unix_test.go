@@ -387,3 +387,43 @@ func TestOneRecorderServesConcurrentStarts(t *testing.T) {
 		seen[entry.id] = true
 	}
 }
+
+// trackingRecorder is a fakeRecorder that also wants to ask later.
+type trackingRecorder struct {
+	Recorder
+	empty   func() bool
+	settled []bool
+}
+
+func (r *trackingRecorder) Track(empty func() bool) (settle func()) {
+	r.empty = empty
+	return func() { r.settled = append(r.settled, empty()) }
+}
+
+// Settle reports what is true and leaves a remaining member alone.
+func TestSettleAsksOnceAndSignalsNothing(t *testing.T) {
+	recorder := &trackingRecorder{Recorder: &fakeRecorder{}}
+	tree, out := startRecorded(t, recorder, "spawn-exit")
+	var leader, child int
+	line, err := out.ReadString('\n')
+	if _, scan := fmt.Sscanf(line, "pids %d %d", &leader, &child); err != nil || scan != nil {
+		t.Fatal(line, err, scan)
+	}
+	if err := tree.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	tree.Settle()
+	if len(recorder.settled) != 1 || recorder.settled[0] {
+		t.Fatalf("settled %v, want one look that finds the child", recorder.settled)
+	}
+	if err := syscall.Kill(child, 0); err != nil {
+		t.Fatal("the child was touched", err)
+	}
+}
+
+func TestSettleWithoutATrackerDoesNothing(t *testing.T) {
+	var none *Tree
+	none.Settle()
+	tree, _ := startRecorded(t, &fakeRecorder{}, "hold")
+	tree.Settle()
+}

@@ -9,13 +9,22 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 )
 
 var errProcessRecordFull = errors.New("size limit reached")
 
+// noticeWait bounds how long Writer.Close waits for the notice to be written.
+const noticeWait = time.Second
+
 // ProcessRecord writes the owned-process record of the run its Writer stores. It
 // never decides whether a process runs: no method returns an error, and a record
 // that cannot be written stops, marks itself incomplete and prints one line.
+//
+// That line never holds the run: one goroutine per record, started with the
+// line, writes it. Writer.Close waits noticeWait for it, without mu and without
+// the run lock. A stderr that nobody reads keeps the goroutine blocked in Write
+// after Close, until it is read or the process exits.
 //
 // A nil *ProcessRecord is valid and records nothing. Methods are safe for
 // concurrent use.
@@ -37,8 +46,10 @@ type ProcessRecord struct {
 	// line is not in the file yet.
 	stopped  incompleteReason
 	unmarked bool
-	warned   bool
-	sealed   bool // the run is over; every later call is ignored
+	// printed is closed when the write of the notice returned; nil until there
+	// is a notice.
+	printed chan struct{}
+	sealed  bool // the run is over; every later call is ignored
 
 	entries uint64 // number of the last entry
 	open    int    // announced entries that have not ended, recorded or not
@@ -57,6 +68,8 @@ type processRecordOps struct {
 	remove func(path string) error
 	runner func() processLine
 	relock lockRetry
+	// wait returns when written is closed or it gives up.
+	wait func(written <-chan struct{})
 }
 
 func osProcessRecordOps() processRecordOps {
@@ -65,6 +78,16 @@ func osProcessRecordOps() processRecordOps {
 		remove: os.Remove,
 		runner: func() processLine { return runnerIdentity(os.Getpid()) },
 		relock: defaultLockRetry(),
+		wait:   waitForNotice,
+	}
+}
+
+func waitForNotice(written <-chan struct{}) {
+	timer := time.NewTimer(noticeWait)
+	defer timer.Stop()
+	select {
+	case <-written:
+	case <-timer.C:
 	}
 }
 
@@ -77,26 +100,27 @@ func createProcessRecord(path string) (processRecordFile, error) {
 	return f, nil
 }
 
-// NewRecordingWriter is NewWriter with an owned-process record (Processes). Use
-// it only if every process of the run is passed to that record: a record without
-// entries says that the run started nothing. The record covers processes started
-// after the first Append returned, which creates the run directory, and before
-// Close; one started earlier makes it incomplete, one started later is ignored.
+// RecordProcesses switches the owned-process record (Processes) of this run on.
+// Call it before the first Append, and only if every process of the run is
+// passed to the record: a record without entries says that the run started
+// nothing. The record covers processes started after the first Append returned,
+// which creates the run directory, and before Close; one started earlier makes it
+// incomplete, one started later is ignored. It does nothing for a writer that
+// has already appended or was reopened, and on Windows.
 //
 // warnings receives at most one line per run, from any goroutine; nil discards it.
-func (s Store) NewRecordingWriter(graph []byte, warnings io.Writer) *Writer {
-	w := s.NewWriter(graph)
+func (w *Writer) RecordProcesses(warnings io.Writer) {
+	if !recordsProcesses || w.runDir != "" || w.reopened {
+		return
+	}
 	if warnings == nil {
 		warnings = io.Discard
 	}
-	if recordsProcesses {
-		w.processes = &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
-	}
-	return w
+	w.processes = &ProcessRecord{warnings: warnings, ops: osProcessRecordOps(), tracked: map[*trackedGroup]struct{}{}}
 }
 
-// Processes is the record of this writer's run; nil for a writer made by
-// NewWriter and on Windows.
+// Processes is the record of this writer's run; nil unless RecordProcesses
+// switched it on.
 func (w *Writer) Processes() *ProcessRecord { return w.processes }
 
 // create makes the file in dir, which becomes the run directory final, and
@@ -106,6 +130,7 @@ func (r *ProcessRecord) create(dir, final string) {
 		return
 	}
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.runID, r.path = filepath.Base(final), filepath.Join(final, processesFile)
 	file, err := r.ops.create(filepath.Join(dir, processesFile))
 	if err == nil {
@@ -113,54 +138,49 @@ func (r *ProcessRecord) create(dir, final string) {
 		err = r.write(r.ops.runner(), maxProcessRecordBytes)
 		r.begun = err == nil
 	}
-	notice := ""
 	if err != nil {
-		notice = r.stop(writeFailed, err)
+		r.stop(writeFailed, err)
 	}
 	r.mark() // recording may have ended before there was a file
-	r.mu.Unlock()
-	r.warn(notice)
 }
 
 // logFailed ends recording because the event log can no longer be written. The
-// caller releases the run lock afterwards and only then prints the notice, so a
-// slow stderr does not keep the run looking alive.
-func (r *ProcessRecord) logFailed(runID string) (notice string) {
+// caller releases the run lock afterwards.
+func (r *ProcessRecord) logFailed(runID string) {
 	if r == nil {
-		return ""
+		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.runID = runID
-	return r.stop(logFailed, nil)
+	r.stop(logFailed, nil)
 }
 
-// add writes one line about a process, or ends recording. It needs mu and
-// returns the text to print after mu is released, if any.
-func (r *ProcessRecord) add(line processLine) (notice string) {
+// add writes one line about a process, or ends recording. It needs mu.
+func (r *ProcessRecord) add(line processLine) {
 	if r.stopped != "" {
-		return ""
+		return
 	}
 	err := r.write(line, maxProcessEntryBytes)
 	switch {
 	case err == nil:
-		return ""
 	case errors.Is(err, errProcessRecordFull):
-		return r.stop(sizeCap, nil)
+		r.stop(sizeCap, nil)
+	default:
+		r.stop(writeFailed, err)
 	}
-	return r.stop(writeFailed, err)
 }
 
 // stop ends recording for the rest of the run. It needs mu. The first reason
 // counts; a later call only tries again to write the missing incomplete line.
-func (r *ProcessRecord) stop(reason incompleteReason, cause error) (notice string) {
+func (r *ProcessRecord) stop(reason incompleteReason, cause error) {
 	if r.stopped != "" {
 		r.mark()
-		return ""
+		return
 	}
 	r.stopped, r.unmarked = reason, true
 	r.mark()
-	return r.noticeOnce(fmt.Sprintf("is incomplete (%s%s); processes started from now on will not be found after a crash", reason, causeText(cause)))
+	r.notify(fmt.Sprintf("is incomplete (%s%s); processes started from now on will not be found after a crash", reason, causeText(cause)))
 }
 
 // mark writes the incomplete line unless it is already there. It needs mu, or a
@@ -201,23 +221,36 @@ func (r *ProcessRecord) write(line processLine, limit int64) error {
 	return err
 }
 
-// noticeOnce returns the one line a run may print about its record.
-func (r *ProcessRecord) noticeOnce(text string) string {
-	if r.warned {
-		return ""
+// notify hands the one line a run may print about its record to a goroutine of
+// its own and never waits for it. It needs mu, or a sealed record.
+func (r *ProcessRecord) notify(text string) {
+	if r.printed != nil {
+		return
 	}
-	r.warned = true
 	run := ""
 	if r.runID != "" {
 		run = " of run " + r.runID
 	}
-	return "warning: the process record" + run + " " + text + "\n"
+	line := "warning: the process record" + run + " " + text + "\n"
+	written := make(chan struct{})
+	r.printed = written
+	go func() {
+		defer close(written)
+		_, _ = io.WriteString(r.warnings, line) // a failed write has nowhere to go
+	}()
 }
 
-// warn prints notice. A failed write has nowhere to be reported.
-func (r *ProcessRecord) warn(notice string) {
-	if notice != "" {
-		_, _ = io.WriteString(r.warnings, notice)
+// awaitNotice gives the line of a run time to appear before the command exits.
+// Neither mu nor the run lock may be held.
+func (r *ProcessRecord) awaitNotice() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	written := r.printed
+	r.mu.Unlock()
+	if written != nil {
+		r.ops.wait(written)
 	}
 }
 

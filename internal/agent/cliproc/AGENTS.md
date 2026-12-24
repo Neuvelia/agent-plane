@@ -33,6 +33,9 @@ without importing another adapter (R2).
   stdin; this package never forwards ambient environment by itself. On
   cancellation the tree is terminated (request, grace, force) and the failure
   is classified from that record, not from the exit status.
+- The owned-process recorder of one execution travels in the context
+  (`WithRecorder`, ADR-0083), read by `Run` only: adapters are shared between runs
+  and must pass their context down to `Run`, never store a recorder.
 - `Run` returns `*Error` with a `Stage` for start, shutdown, cancellation and
   unsupported platforms. It carries no provider wording or diagnostic codes;
   the adapter maps `Stage` to its own typed error and copies `Termination`.

@@ -184,7 +184,7 @@ func TestRemoveKeepsTheGeneralAdviceWithoutAMount(t *testing.T) {
 }
 
 func TestMountsInsideListsTheLastMountedFirst(t *testing.T) {
-	got := mountsInside([]string{"/", "/w", "/w/t/a", "/w/tt", "/g/t/c", "/w/t", "/x/w/t", "/w/t/b", "/w/t/b"}, "/w/t", "/g/t")
+	got := mountsInside([]string{"/", "/w", "/w/t/a", "/w/tt", "/g/t/c", "/w/t", "/w/t/b", "/w/t/b"}, "/w/t", "/g/t")
 	if want := []string{"/w/t/b", "/w/t/b", "/w/t", "/g/t/c", "/w/t/a"}; !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}

@@ -211,7 +211,7 @@ func TestSecondWriterLeavesTheRecordOfTheFirst(t *testing.T) {
 	r := startRecordedRun(t, s)
 	r.start(ProcessShell, "a", 4001)
 	before := r.raw()
-	second := s.NewRecordingWriter(nil, &lockedBuffer{})
+	second := recordingWriter(s, nil, &lockedBuffer{})
 	if err := second.Append(started(runA, time.Now().UTC())); err == nil {
 		t.Fatal("a second writer opened the run")
 	}

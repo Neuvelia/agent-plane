@@ -29,7 +29,7 @@ type recordedRun struct {
 func newRecordedRun(t *testing.T, s Store) *recordedRun {
 	t.Helper()
 	r := &recordedRun{t: t, store: s, stderr: &lockedBuffer{}}
-	r.Writer = s.NewRecordingWriter([]byte("schema_version: 0\n"), r.stderr)
+	r.Writer = recordingWriter(s, []byte("schema_version: 0\n"), r.stderr)
 	create := r.processes.ops.create
 	r.processes.ops.create = func(path string) (processRecordFile, error) {
 		file, err := create(path)
@@ -111,6 +111,7 @@ func (r *recordedRun) requireNoFile() {
 // path of the store.
 func (r *recordedRun) requireOneWarning(reason string) {
 	r.t.Helper()
+	r.processes.awaitNotice()
 	text := r.stderr.String()
 	if strings.Count(text, "\n") != 1 || !strings.HasSuffix(text, "\n") || !strings.Contains(text, reason) || !strings.Contains(text, "is incomplete") {
 		r.t.Fatalf("want one line with %q, got %q", reason, text)
