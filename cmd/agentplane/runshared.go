@@ -172,18 +172,19 @@ func (o runOutput) start(ctx context.Context, job runJob) finishedRun {
 	return done
 }
 
-// startFailure maps what the runtime returns when it appended nothing.
+// startFailure maps what the runtime returns when it appended nothing, or, with
+// *runtime.ResumeStoppedError, started nothing.
 func startFailure(err error) runFailure {
 	var preflight *run.PreflightError
-	var unsupported *runtime.ResumeUnsupportedError
+	var stopped *runtime.ResumeStoppedError
 	var interrupted *interruptedError
 	switch {
 	case errors.As(err, &interrupted):
 		return runFailure{exit: exitInterrupted, status: "cancelled", problem: &cliError{Kind: "interrupted", Message: err.Error()}}
 	case errors.As(err, &preflight):
 		return runFailure{exit: exitGraph, status: "invalid", diagnostics: preflight.Diagnostics.Diagnostics}
-	case errors.As(err, &unsupported):
-		return runFailure{exit: exitRun, status: "error", problem: &cliError{Kind: resumeErrorKind, Message: err.Error(), Nodes: unsupported.Nodes}}
+	case errors.As(err, &stopped):
+		return runFailure{exit: exitRun, status: "error", problem: &cliError{Kind: resumeErrorKind, Message: err.Error()}}
 	}
 	return runFailure{exit: exitInternal, status: "error", problem: &cliError{Kind: "internal", Message: err.Error()}}
 }

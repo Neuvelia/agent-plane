@@ -24,7 +24,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Resumable runs (F3.3 T1, ADR-0070): `AcceptedValues` port, `value_ref`, and the stop after a persist error | `resumable.go`, called from `accept.go`, `batch.go` and `scheduler.go` |
-| Resume entry (F3.3 T4b-1): `Resume` and `Resumption`, restoring a run's state from its log, the refusals `ResumeUnsupportedError`; a finishing plan in `resume_finish.go`; waiting human nodes (they join the next batch in their recorded node run, `runMachine.waiting`) and the decisions of the plan in `resume_human.go` (T5). `agentplane runs resume` calls it; `serve` has no route for it | `resume.go`, `resume_finish.go`, `resume_human.go`; the loop shared with `Run` in `schedule.go` |
+| Resume entry (F3.3 T4b-1): `Resume` and `Resumption`, restoring a run's state from its log, isolated units (source and base check, ref reset, worktree discard, `ResumeWorkspaces`) in `resume_isolation.go` (T6); a finishing plan in `resume_finish.go`; waiting human nodes (they join the next batch in their recorded node run, `runMachine.waiting`) and the decisions of the plan in `resume_human.go` (T5). `agentplane runs resume` calls it; `serve` has no route for it | `resume.go`, `resume_finish.go`, `resume_human.go`, `resume_isolation.go`; the loop shared with `Run` in `schedule.go` |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
@@ -78,6 +78,11 @@ The root `AGENTS.md` still applies. This file adds rules for
   the blast-radius facts of accepted node runs (not of abandoned ones, F3.3-Q14),
   the per-run budgets and the graph inputs' `value_recorded` a cut log lacks. A new
   piece of run state that later nodes read needs a restore there and a test.
+- After `run_resumed` and before any node starts, a resume resets the integration
+  ref and then discards the worktrees of retried nodes; a failed reset returns
+  `ResumeStoppedError` and records no end. Ref names come from run and node IDs,
+  never from the log, and a worktree is removed only through `Adopt` and
+  `Release`.
 - `Options.AttemptDiffs` is nil by default: no snapshot, Git call, file or
   `attempt_diff` event exists. When set, the session opens last in preflight (a
   failure is a `PreflightError` before `run_started`) and `Run` closes it on

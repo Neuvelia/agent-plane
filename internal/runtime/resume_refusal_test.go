@@ -2,31 +2,27 @@ package runtime_test
 
 import (
 	"context"
-	"errors"
 	"slices"
+	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/runtime"
 )
 
-func TestResumeOfIsolatedNodesIsRefused(t *testing.T) {
+// A manager that can only run isolated nodes is refused before anything is
+// appended; the resume itself is proven through the command (cmd/agentplane).
+func TestResumeRefusesAManagerThatCannotResumeIsolatedNodes(t *testing.T) {
 	isolated := shellUnits(map[string]graph.NodeDefinition{"b": isolatedShell(t.TempDir(), "true", 1)})
-	for name, log := range map[string][]events.Event{
-		"starting": newSynthetic(t, isolated).log,
-		"finishes": cancelRecorded(newSynthetic(t, isolated)).log,
-	} {
-		c := crashed{definition: isolated, values: &valueShelf{}, log: log}
-		facts := crashed{definition: isolated, values: c.values, log: newSynthetic(t, isolated).log}.facts()
-		appended := &failingLog{}
-		_, err := runtime.Resume(context.Background(), isolated, c.resumption(t, facts, resume.Selection{}), &scripted{}, baseOptions(appended, c.values))
-		var unsupported *runtime.ResumeUnsupportedError
-		if !errors.As(err, &unsupported) || unsupported.Limit != runtime.ResumeIsolated || !slices.Equal(unsupported.Nodes, []string{"b"}) || len(appended.accepted) != 0 {
-			t.Errorf("%s: %v, appended %d", name, err, len(appended.accepted))
-		}
+	c := crashed{definition: isolated, values: &valueShelf{}, log: newSynthetic(t, isolated).log}
+	appended := &failingLog{}
+	options := baseOptions(appended, c.values)
+	options.Workspaces = struct{ runtime.WorkspaceManager }{}
+	_, err := runtime.Resume(context.Background(), isolated, c.resumption(t, c.facts(), resume.Selection{}), &scripted{}, options)
+	if err == nil || !strings.Contains(err.Error(), "cannot resume isolated nodes") || len(appended.accepted) != 0 {
+		t.Fatalf("%v, appended %d", err, len(appended.accepted))
 	}
 }
 

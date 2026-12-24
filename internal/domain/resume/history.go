@@ -42,6 +42,8 @@ type integration struct {
 	nodeID    string
 	nodeRunID events.NodeRunID
 	commit    string
+	// unitCommit is the snapshot of the unit that was merged.
+	unitCommit string
 }
 
 // history is the fold of a run's event log over all its process segments.
@@ -50,6 +52,9 @@ type history struct {
 	cancel       run.CancelReason
 	integrations []integration
 	baseSHA      string
+	// sourceRoot is the source repository of the isolated nodes; empty while
+	// none was prepared.
+	sourceRoot string
 	// isolated reports that the log holds a workspace_prepared, so the run may
 	// have an integration ref.
 	isolated     bool
@@ -162,10 +167,10 @@ func (h *history) observeWorkspace(e events.Event) {
 	case events.WorkspacePreparedPayload:
 		h.isolated = true
 		if h.baseSHA == "" {
-			h.baseSHA = p.BaseSHA
+			h.baseSHA, h.sourceRoot = p.BaseSHA, p.SourceRoot
 		}
 	case events.WorkspaceIntegratedPayload:
-		h.integrations = append(h.integrations, integration{nodeID: e.NodeID, nodeRunID: e.NodeRunID, commit: p.IntegratedCommit})
+		h.integrations = append(h.integrations, integration{nodeID: e.NodeID, nodeRunID: e.NodeRunID, commit: p.IntegratedCommit, unitCommit: p.UnitCommit})
 	}
 }
 

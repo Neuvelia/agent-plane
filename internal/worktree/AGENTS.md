@@ -16,6 +16,8 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
+| Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
@@ -81,8 +83,15 @@ sandbox.
   uses `merge-tree`, so it needs no working tree, never auto-resolves a
   conflict, reports at most 64 sorted paths plus an omitted count, and advances
   the tip with compare-and-swap.
-- `Remove` accepts only a live `*Handle` created by the same `Manager`. It never
-  takes a path. Refs are never removed: they are the run's deliverable.
+- `Remove` accepts only a live `*Handle` created or adopted by the same
+  `Manager`. It never takes a path. `Adopt` derives the directory from the run and
+  node-run IDs and returns a removable handle only when the metadata in the
+  source repository carries the name of the node run and names the directory
+  back, and the `.git` file, if it is still there, names that metadata; keep it
+  failing closed. `Inspect` asks the same without creating anything. No lock
+  file is ever deleted.
+- A ref is removed only by `ResetIntegration`, on a resume that keeps no unit:
+  otherwise refs stay, as they are the run's deliverable.
 - Keep the package free of runtime concepts (nodes, attempts, events). Add them
   in `internal/runtime`, not here.
 

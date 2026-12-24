@@ -33,26 +33,6 @@ type Resumption struct {
 	DecisionComment string
 }
 
-// ResumeLimit names what Resume cannot execute yet.
-type ResumeLimit string
-
-const (
-	// ResumeIsolated means the graph has a node with isolation: worktree (F3.3 T6).
-	ResumeIsolated ResumeLimit = "isolated_nodes"
-)
-
-// ResumeUnsupportedError reports a run that this build cannot resume yet.
-// Nothing was appended.
-type ResumeUnsupportedError struct {
-	Limit ResumeLimit
-	// Nodes are the affected nodes, sorted.
-	Nodes []string
-}
-
-func (e *ResumeUnsupportedError) Error() string {
-	return "resuming a run with isolation: worktree nodes is not supported yet: " + strings.Join(e.Nodes, ", ")
-}
-
 // unknownRuntimeVersion is recorded when the run metadata names no version:
 // run_resumed requires one.
 const unknownRuntimeVersion = "unknown"
@@ -60,7 +40,7 @@ const unknownRuntimeVersion = "unknown"
 // Resume continues the interrupted run of resumption under its run ID and
 // returns the result of the whole run; Result.Events and Result.Transitions
 // hold only what this process appended. A non-nil error means nothing was
-// appended. A human node that waited keeps its node run and recorded request;
+// appended, except for a *ResumeStoppedError. A human node that waited keeps its node run and recorded request;
 // Plan.Decisions answer the nodes they name and Options.Decisions, needed only
 // for another node that this resume asks, answers the rest.
 // Options.Persist and Options.AcceptedValues are required, and
@@ -99,33 +79,35 @@ func checkResumption(ctx context.Context, definition *graph.Definition, r Resump
 	if err != nil {
 		return resumedRun{}, err
 	}
-	recorded, err := resume.Check(r.Log, definition, r.Plan, runLimit(definition, options))
+	recorded, err := checkRecorded(definition, r, options)
 	if err != nil {
-		return resumedRun{}, fmt.Errorf("resume: %w", err)
+		return resumedRun{}, err
 	}
 	if r.Log[0].GraphVersion != version || r.Log[0].GraphID != definition.ID {
 		return resumedRun{}, errors.New("resume: the graph definition is not the one the log records")
 	}
-	if err := checkExecutable(definition, r.Plan); err != nil {
+	if err := checkExecutable(definition, r.Plan, options); err != nil {
 		return resumedRun{}, err
 	}
 	identity := run.Result{GraphID: definition.ID, GraphVersion: version, RunID: r.Log[0].RunID, State: run.RunRunning}
 	return resumedRun{Resumption: r, definition: definition, options: options, recorded: recorded, identity: identity}, nil
 }
 
+// checkRecorded ties the plan to the log.
+func checkRecorded(definition *graph.Definition, r Resumption, options Options) (resume.Recorded, error) {
+	recorded, err := resume.Check(r.Log, definition, r.Plan, runLimit(definition, options))
+	if err != nil {
+		return recorded, fmt.Errorf("resume: %w", err)
+	}
+	return recorded, checkReset(r.Plan, recorded.Isolation)
+}
+
 // checkExecutable refuses a plan that this build cannot execute as it says.
-func checkExecutable(definition *graph.Definition, plan resume.Plan) error {
+func checkExecutable(definition *graph.Definition, plan resume.Plan, options Options) error {
 	if err := checkDecisions(definition, plan); err != nil {
 		return err
 	}
-	isolated, err := isolatedNodes(definition)
-	if err != nil {
-		return err
-	}
-	if len(isolated) > 0 {
-		return &ResumeUnsupportedError{Limit: ResumeIsolated, Nodes: sortedKeys(isolated)}
-	}
-	return nil
+	return checkResumeWorkspaces(definition, options)
 }
 
 // runLimit is the run limit of options as the planner takes it: nil for none.
@@ -149,11 +131,15 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	if err := r.checkOutputValues(); err != nil {
 		return run.Result{}, err
 	}
+	r.options.resumeBase = r.recorded.Isolation.BaseSHA
 	prepared, err := preflight(ctx, preflightRequest{definition: r.definition, inputs: r.Inputs, executor: executor, options: r.options, bind: r.bind, asks: r.unanswered()})
 	if err != nil {
 		return run.Result{}, err
 	}
 	defer prepared.diffs.close()
+	if err := checkSameSource(prepared.isolation, r.recorded.Isolation); err != nil {
+		return run.Result{}, err
+	}
 	if err := prepared.policy.announce(r.options.Policy.Report); err != nil {
 		return run.Result{}, err
 	}
@@ -255,6 +241,9 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 	dependencies, err := m.enroll(ctx, r.definition, prepared)
 	if err != nil {
 		return schedule{}, err
+	}
+	if err := r.applyIsolation(ctx, m); err != nil {
+		return schedule{}, &ResumeStoppedError{cause: err}
 	}
 	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil
 }

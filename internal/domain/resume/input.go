@@ -39,6 +39,12 @@ type Facts struct {
 	Workspace bool
 	// Integration is the state of the run's integration ref.
 	Integration IntegrationRef
+	// Worktrees maps an uncertain isolated node to the worktree of its node run
+	// that is provably the run's own, which --retry deletes.
+	Worktrees map[string]string
+	// LeftWorktrees are the worktrees of ended node runs that were not released
+	// and are still on disk, by node ID.
+	LeftWorktrees []NodeWorktree
 	// Leftovers holds, by node ID, what Git shows of the entries of
 	// RetryLeftovers. A retried node with an entry and no observation is an
 	// error.
@@ -63,6 +69,8 @@ const (
 // IntegrationRef is the observed state of the run-scoped integration ref of
 // isolated units (F3.1).
 type IntegrationRef struct {
+	// Ref is the name of the ref, for the operator.
+	Ref string
 	// Observed reports that the ref was looked up, also when it does not exist.
 	Observed bool
 	// Tip is the commit the ref points to; empty when the ref does not exist.
@@ -72,6 +80,13 @@ type IntegrationRef struct {
 	// UnitTips maps a node ID to the commit its unit ref points to; a node
 	// without a unit ref is absent.
 	UnitTips map[string]string
+	// Problem says why the history cannot be used at all: another repository, a
+	// base commit that is gone, a lock file or a symbolic ref. It is shown to the
+	// operator, so it must be safe to print.
+	Problem string
+	// BlockedUnits maps a node ID to why its unit ref cannot be written. It
+	// counts only for a node that the resume runs.
+	BlockedUnits map[string]string
 }
 
 // Selection holds the operator's node flags in the order they were given. The

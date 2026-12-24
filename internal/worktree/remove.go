@@ -3,6 +3,8 @@ package worktree
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 
 	"agentplane/internal/gitstate"
 )
@@ -30,13 +32,43 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), "worktree", "remove", "--force", h.path); err != nil {
+	if err := h.delete(ctx); err != nil {
 		return m.removeFailure(h, err)
 	}
 	m.mu.Lock()
 	delete(m.live, h)
 	m.mu.Unlock()
 	return nil
+}
+
+// delete removes the directory: an empty one without Git, which does not know
+// it and which fails should anything be in it.
+func (h *Handle) delete(ctx context.Context) error {
+	if h.empty {
+		return os.Remove(h.path)
+	}
+	if h.restorePointer {
+		if err := writeNew(filepath.Join(h.path, gitPointer), h.pointer); err != nil {
+			return err
+		}
+		h.restorePointer = false
+	}
+	args := []string{"worktree", "remove", "--force"}
+	if h.initializing {
+		args = append(args, "--force") // Git's own lock of an interrupted add
+	}
+	_, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), append(args, h.path)...)
+	return err
+}
+
+// writeNew writes a file that must not exist, so it follows no link.
+func writeNew(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	return errors.Join(err, file.Close())
 }
 
 // removeFailure describes a failed Git removal. A mount that appeared after the
