@@ -73,3 +73,11 @@ func TestInheritedChangeOutsideTheScopeIsAViolation(t *testing.T) {
 		t.Fatalf("result = %+v, want L3 %+v", got, want)
 	}
 }
+
+func TestInheritedViolationWithoutPathsIsStillL3(t *testing.T) {
+	node := Node{ID: "n", Kind: KindShell, Evidence: &Evidence{}, Inherited: &Inherited{OutOfScope: true}}
+	got := Compute([]Node{node})
+	if want := (Reason{Code: CodeScopeViolation, NodeID: "n"}); got.Level != L3 || !slices.Contains(got.Reasons, want) {
+		t.Fatalf("result = %+v, want L3 with %+v", got, want)
+	}
+}

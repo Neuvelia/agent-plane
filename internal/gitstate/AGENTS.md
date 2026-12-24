@@ -18,10 +18,18 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 | Git control-file guard shared by every adapter whose agent can write files (ADR-0051 §4): fingerprints before and after a run | `guard.go`: `Guard`, `NewGuard`, `GuardError`; `guardprint.go`: what is hashed and skipped |
 | Adapter metadata snapshot excluding ignored contents | `snapshot.go`: `SnapshotNow`, `SnapshotAfter`, `IgnoredInventory`, `ChangedSnapshots` |
 | Scope baseline lifetime and Gate verdict | `internal/runtime/loop.go`, `internal/gate/changed_files.go` |
+| What an abandoned node run left that still differs from its baseline commit (F3.3-Q14) | `leftovers.go`: `Leftovers`; `leftovertree.go`: what is read; `leftovercompare.go`: when a path differs; `retryleftovers.go`: `ObserveRetryLeftovers` over `domain/resume` entries |
 | Codex adapter evidence and error translation | `internal/agent/codex/git.go` |
 
 ## Preserve these contracts
 
+- `Leftovers` compares index and working tree with the recorded baseline
+  commit, never with `HEAD`, and fails closed: a commit, path or repository it
+  cannot read is an error, never "clean". The config and the recorded paths are
+  untrusted: it runs no filter driver (also one with an empty name), fetches
+  nothing (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), ignores
+  replacement refs, and lets `core.fileMode`/`core.symlinks` relax type only,
+  never content.
 - Require an absolute workspace that resolves to the exact root of an
   initialized, non-bare Git worktree with a committed HEAD. `git()` delegates
   to the exported `Run`, the only way this repository starts Git: it calls

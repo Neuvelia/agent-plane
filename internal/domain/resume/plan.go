@@ -42,8 +42,9 @@ type Plan struct {
 	// Untouched is set only when Finish ends the run and the integration ref was
 	// not seen at the kept tip; the caller reports it and leaves the ref alone.
 	Untouched *UntouchedIntegration
-	// Warnings name what the process record and the secrets cannot rule out; the
-	// resume goes on, and the caller shows them.
+	// Warnings name what the process record, the secrets and the leftovers of
+	// retried nodes cannot rule out; the resume goes on, and the caller shows
+	// them.
 	Warnings []Warning
 }
 
@@ -112,9 +113,11 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	if plan, err = applySelection(plan, chosen); err != nil {
 		return Plan{}, err
 	}
-	if err := checkLeftovers(log, facts, plan.Retried); err != nil {
+	leftovers, err := checkLeftovers(log, facts, plan.Retried)
+	if err != nil {
 		return Plan{}, err
 	}
+	plan.Warnings = append(plan.Warnings, leftovers...)
 	return plan, nil
 }
 

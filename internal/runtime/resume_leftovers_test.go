@@ -64,7 +64,13 @@ func TestResumeRefusesARetryThatWouldHideARedScopeCheck(t *testing.T) {
 	if !errors.As(err, &refusal) || refusal.Code != resume.CodeScopeViolation || !slices.Equal(refusal.Paths, want) {
 		t.Fatalf("Build = %v, want %s for outside.go", err, resume.CodeScopeViolation)
 	}
-	scopeGit(t, dir, "checkout", "HEAD", "--", "outside.go")
+	// Staged and then restored only in the working tree, the change is still one.
+	scopeGit(t, dir, "add", "outside.go")
+	scopeGit(t, dir, "restore", "--source=HEAD", "--worktree", "--", "outside.go")
+	if _, err := resume.Build(c.log, observed(), selection); !errors.As(err, &refusal) {
+		t.Fatalf("Build with a staged change = %v", err)
+	}
+	scopeGit(t, dir, "restore", "--source=HEAD", "--staged", "--worktree", "--", "outside.go")
 	if _, err := resume.Build(c.log, observed(), selection); err != nil {
 		t.Fatalf("Build after the file was restored: %v", err)
 	}

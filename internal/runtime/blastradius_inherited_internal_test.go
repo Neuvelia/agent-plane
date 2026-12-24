@@ -25,6 +25,7 @@ func TestInheritedFactsOfAbandonedNodeRuns(t *testing.T) {
 		check("1", "changed_files_within_scope", ""),
 		check("2", events.ReasonOutsideScope, "left.go"),
 		{NodeID: "work", NodeRunID: "3", Payload: events.PolicyViolationPayload{Reason: events.PolicyReasonOutOfScopeWrite, Evidence: []string{"stray.go"}}},
+		{NodeID: "work", NodeRunID: "3", Payload: events.PolicyViolationPayload{Reason: events.PolicyReasonSecretInWorkspace, Evidence: []string{"secret.go"}}},
 	} {
 		facts.inherit(event)
 	}

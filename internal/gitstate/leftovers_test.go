@@ -172,3 +172,25 @@ func TestObserveRetryLeftoversLeavesOutWhatItCouldNotSee(t *testing.T) {
 		t.Fatalf("states = %+v, err = %v", states, err)
 	}
 }
+
+// An entry that looks outside the scope does not compare a path that another
+// entry names with its own baseline.
+func TestObserveRetryLeftoversKeepOneBaselinePerPath(t *testing.T) {
+	dir, first := leftoverRepo(t)
+	writeFile(t, dir, "out.go", "agent")
+	leftoverGitRun(t, dir, "commit", "-qam", "agent")
+	second := leftoverGitRun(t, dir, "rev-parse", "HEAD")
+	leftoverGitRun(t, dir, "restore", "--source="+first, "--staged", "--worktree", "--", "out.go")
+	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Config: graph.NodeConfig{"workspace": dir}}}}
+	states, err := gitstate.ObserveRetryLeftovers(context.Background(), definition, []resume.RetryLeftover{
+		{NodeID: "a", BaselineHead: first, Paths: []string{"out.go"}, Complete: true},
+		{NodeID: "a", BaselineHead: second, Paths: []string{}, AllowedPaths: []string{"src/"}},
+	})
+	if err != nil || len(states["a"].Paths) != 0 {
+		t.Fatalf("states = %+v, err = %v", states, err)
+	}
+	// HEAD still holds the change that the first baseline does not.
+	if !reflect.DeepEqual(states["a"].Committed, []string{"out.go"}) {
+		t.Fatalf("committed = %v", states["a"].Committed)
+	}
+}

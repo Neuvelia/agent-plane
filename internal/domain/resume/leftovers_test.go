@@ -105,7 +105,7 @@ func TestPlanRefusesARetryWhileLeftoversDiffer(t *testing.T) {
 	if want := []LeftoverPath{{"a", "out.go"}, {"a", "z\n.go"}}; !reflect.DeepEqual(refusal.Paths, want) {
 		t.Fatalf("paths = %+v", refusal.Paths)
 	}
-	for _, part := range []string{`a: "out.go"`, `a: "z\n.go"`, "interrupted node run", "outside the allowed paths", baseHead, "repeat the command"} {
+	for _, part := range []string{"node a, baseline commit " + baseHead + `: "out.go", "z\n.go"`, "interrupted node run", "outside the allowed paths", baseHead, "repeat the command"} {
 		if !strings.Contains(refusal.Detail, part) {
 			t.Errorf("detail %q lacks %q", refusal.Detail, part)
 		}
