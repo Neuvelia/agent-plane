@@ -124,9 +124,10 @@ func (t *baselineTree) lstatPresent(full, name string) (fs.FileInfo, error) {
 	return info, nil
 }
 
-// contentDiffers compares what is at a path of the baseline with its entry. The
-// repository's settings may relax the type of a link and the executable bit,
-// never the content.
+// contentDiffers compares what is at a path of the baseline with its entry:
+// content as Git would store it, so attributes and line-ending settings of the
+// repository (ident, eol, an encoding) can hide a byte difference. Two settings
+// relax the type of a link and the executable bit.
 func (t *baselineTree) contentDiffers(ctx context.Context, name string, entry treeEntry, info fs.FileInfo) (bool, error) {
 	link := entry.mode == treeSymlink
 	if link && info.Mode()&fs.ModeSymlink != 0 {

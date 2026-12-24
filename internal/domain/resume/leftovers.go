@@ -28,8 +28,8 @@ type RetryLeftover struct {
 	// AllowedPaths is the recorded scope of the check.
 	AllowedPaths []string
 	// Complete is false when the caller has to look at every change outside
-	// AllowedPaths too: this is the newest abandoned node run of the node with a
-	// red check, and its record omitted or redacted paths.
+	// AllowedPaths too: this is the oldest abandoned node run of the node whose
+	// record omitted or redacted paths.
 	Complete bool
 }
 
@@ -55,15 +55,19 @@ type LeftoverPath struct {
 // retried node that needs one. The caller reports why it could not observe.
 var ErrLeftoversNotObserved = errors.New("resume: what an abandoned node run left in the workspace was not observed")
 
-// RetryLeftovers lists what the caller has to look at in Git before Build: one
-// entry per node in retry and abandoned node run whose last recorded
-// changed_files_scope check is red, sorted by node and node run. A path is only
-// in the entry of the newest such node run that names it: an earlier one was
-// compared when its retry was accepted, and the workspace cannot equal two
-// baselines at once. A warn-mode finding is green and needs no entry. An
-// isolated node has none, because its worktree is discarded, and neither has a
-// log that only lets the run finish (a failed node or a run cancel). Unknown
-// names in retry are ignored: Build refuses them.
+// RetryLeftovers lists what the caller has to look at in Git before Build: the
+// abandoned node runs of the nodes in retry whose last recorded
+// changed_files_scope check is red, sorted by node and node run. Each path is in
+// one entry, that of the oldest such node run that covers it: it names the path,
+// or its record is incomplete and the path is outside the scope. A later
+// baseline can already hold the forbidden change (the node run committed it),
+// while the oldest one is the state before any abandoned node run touched the
+// path: an accepted retry had made it equal to that. The first incomplete entry
+// of a node therefore takes the paths of every later one, which is then dropped.
+// A warn-mode finding is green and needs no entry. An isolated node has none,
+// because its worktree is discarded, and neither has a log that only lets the
+// run finish (a failed node or a run cancel). Unknown names in retry are
+// ignored: Build refuses them.
 func RetryLeftovers(log []events.Event, definition *graph.Definition, retry []string) ([]RetryLeftover, error) {
 	if len(log) == 0 || definition == nil {
 		return nil, fmt.Errorf("%w: no events", ErrInconsistentLog)
@@ -71,37 +75,40 @@ func RetryLeftovers(log []events.Event, definition *graph.Definition, retry []st
 	if logEndsRun(log) {
 		return []RetryLeftover{}, nil
 	}
-	entries := newestPerPath(redChecks(log, sharedRetries(definition, retry)))
+	entries := oldestPerPath(redChecks(log, sharedRetries(definition, retry)))
 	slices.SortFunc(entries, func(a, b RetryLeftover) int {
 		return cmp.Or(cmp.Compare(a.NodeID, b.NodeID), cmp.Compare(a.NodeRunID, b.NodeRunID))
 	})
 	return entries, nil
 }
 
-// newestPerPath makes the entries of checks, which are ordered newest first.
-func newestPerPath(checks []redCheck) []RetryLeftover {
+// oldestPerPath makes the entries of checks, which are ordered oldest first.
+func oldestPerPath(checks []redCheck) []RetryLeftover {
 	entries := []RetryLeftover{}
-	named := map[string]map[string]bool{} // by node ID
+	named := map[nodePath]bool{}
+	wide := map[string]int{} // by node ID, the index of its incomplete entry
 	for _, check := range checks {
 		entry := leftoverOf(check.key, check.payload)
-		seen := named[entry.NodeID]
-		if seen == nil {
-			seen = map[string]bool{}
-			named[entry.NodeID] = seen
-		} else {
-			entry.Complete = true
-			entry.Paths = slices.DeleteFunc(entry.Paths, func(path string) bool { return seen[path] })
-			if len(entry.Paths) == 0 {
-				continue
-			}
-		}
+		entry.Paths = slices.DeleteFunc(entry.Paths, func(path string) bool { return named[nodePath{entry.NodeID, path}] })
 		for _, path := range entry.Paths {
-			seen[path] = true
+			named[nodePath{entry.NodeID, path}] = true
+		}
+		if i, ok := wide[entry.NodeID]; ok {
+			entries[i].Paths = append(entries[i].Paths, entry.Paths...)
+			slices.Sort(entries[i].Paths)
+			continue
+		}
+		if !entry.Complete {
+			wide[entry.NodeID] = len(entries)
+		} else if len(entry.Paths) == 0 {
+			continue
 		}
 		entries = append(entries, entry)
 	}
 	return entries
 }
+
+type nodePath struct{ nodeID, path string }
 
 // logEndsRun reports that the recorded events alone make a resume only finish
 // the run.
@@ -148,7 +155,7 @@ type redCheck struct {
 	payload events.GateCheckPayload
 }
 
-// redChecks returns the red last scope checks of the node runs of nodes, newest
+// redChecks returns the red last scope checks of the node runs of nodes, oldest
 // first: an earlier red one that a later attempt turned green counts no more.
 func redChecks(log []events.Event, nodes map[string]bool) []redCheck {
 	last := map[nodeRunKey]redCheck{}
@@ -165,7 +172,7 @@ func redChecks(log []events.Event, nodes map[string]bool) []redCheck {
 			checks = append(checks, check)
 		}
 	}
-	slices.SortFunc(checks, func(a, b redCheck) int { return cmp.Compare(b.at, a.at) })
+	slices.SortFunc(checks, func(a, b redCheck) int { return cmp.Compare(a.at, b.at) })
 	return checks
 }
 

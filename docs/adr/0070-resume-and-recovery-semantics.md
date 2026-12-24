@@ -112,8 +112,10 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    starts with a new baseline, so `--retry` is refused
    (`E_RESUME_SCOPE_VIOLATION`) while a path that an abandoned node run's last,
    red `changed_files_scope` check names still differs, in the index or in the
-   working tree, from that check's baseline commit. A path is compared with the
-   baseline of the newest such node run that names it. The changed files and
+   working tree, from the baseline commit. A path is compared with the baseline
+   of the oldest such node run that covers it (names it, or has an incomplete
+   record and the path is outside the scope), because a later baseline can
+   already hold the forbidden change. The changed files and
    out-of-scope findings of abandoned node runs are also inherited by the blast
    radius, beside the facts of the accepted run, so they only raise the level.
    Reason: a retry could otherwise turn a red check green with the forbidden
@@ -124,7 +126,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    the operator's own in a listed file has to be set aside, and one that the run
    overwrote can count as clean (a warning says so); when the record is
    incomplete every unignored change outside the scope counts, and ignored files
-   it does not name are not checked (a warning says so); a commit that holds the
+   it does not name are not checked (a warning says so); content is compared as
+   Git would store it, so attributes can hide a byte difference; a commit that holds the
    change stays; a missing baseline commit cannot be overridden; results without
    a baseline commit (`secret_in_workspace`, `policy_violation`) refuse nothing.
 4. **Values are persisted separately from events.** Runs started with

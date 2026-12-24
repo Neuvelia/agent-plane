@@ -58,7 +58,7 @@ func observedLeftovers(log []events.Event, facts Facts, retried []string) ([]ret
 }
 
 // baselineOf is the commit path was compared with: that of the entry naming it,
-// else that of the entry that looks outside the scope.
+// else that of the node's one entry that looks outside the scope.
 func (n retriedLeftovers) baselineOf(path string) string {
 	for _, entry := range n.entries {
 		if slices.Contains(entry.Paths, path) {
@@ -96,8 +96,8 @@ func quotedPaths(paths []string) string {
 
 // restoreAdvice never puts a recorded name into a command line: a name is
 // untrusted text that a shell could run.
-const restoreAdvice = "To restore a path that the commit has, run `git --literal-pathspecs restore --source=<commit> --staged --worktree -- <path>`; " +
-	"for one that it does not have, delete the file and run `git --literal-pathspecs rm --cached --ignore-unmatch -- <path>`. " +
+const restoreAdvice = "To restore a path that the commit has, run `git --literal-pathspecs restore --source=<commit> --staged --worktree --ignore-skip-worktree-bits -- <path>`; " +
+	"for one that it does not have, delete the file and run `git --literal-pathspecs rm --cached --sparse --ignore-unmatch -- <path>`. " +
 	"If a restored file still differs (Git LFS or another filter, or a line-ending conversion), write the committed bytes with `git show <commit>:<path> > <path>`. " +
 	"Then repeat the command"
 
@@ -139,7 +139,11 @@ func leftoverWarnings(nodes []retriedLeftovers) []Warning {
 			recorded = append(recorded, entry.Paths...)
 		}
 		slices.Sort(recorded)
-		text := "node " + node.nodeID + ": " + quotedPaths(slices.Compact(recorded))
+		names := quotedPaths(slices.Compact(recorded))
+		if names == "" {
+			names = "no path could be named"
+		}
+		text := "node " + node.nodeID + ": " + names
 		if len(node.state.Committed) > 0 {
 			text += " (HEAD still differs from the baseline commit in " + quotedPaths(node.state.Committed) + ", so a commit holds that change)"
 		}
