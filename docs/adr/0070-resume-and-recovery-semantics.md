@@ -19,6 +19,9 @@ has a graph output without a recorded value is finished `failed` (decision 3); a
 uncertain unit's worktree by the recorded retention setting (decision 5).
 **Amendment (2026-12-23, owner decision F3.3-Q10 = b, in chat):** `--approve` / `--reject` also decide, in advance, a
 human node that has yet to ask (decision 3). This replaces Q10 = a, recorded earlier the same day.
+**Amendment (2026-12-24, owner decisions F3.3-Q14 = a, Q15 = b):** `--retry` is refused while what an abandoned node
+run changed outside its scope still differs from its baseline, and those facts raise a later approval level
+(decision 3); secret values are not compared between the two processes, which only warns (decision 7).
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -105,6 +108,19 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    has no recorded value. This replaces the refusal of decision 4 for this case.
    Reason: the value cannot be recovered either way, so the run could never
    leave `interrupted`.
+   *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
+   starts with a new baseline, so `--retry` is refused
+   (`E_RESUME_SCOPE_VIOLATION`) while a path that an abandoned node run's last,
+   red `changed_files_scope` check names still differs from that check's
+   baseline commit in Git. The changed files and out-of-scope findings of
+   abandoned node runs are also inherited by the blast radius, beside the facts
+   of the accepted run, so they only raise the level. Reason: a retry could
+   otherwise turn a red check green with the forbidden file in place, and lower
+   an approval level. Accepted trade-offs: only recorded facts are seen (a
+   cut-off attempt has none); "restored" means equal to the baseline commit, so
+   a change of the operator's own in such a file, or an incomplete record, can
+   make the operator set aside more than the node wrote; results without a
+   baseline commit (`secret_in_workspace`, `policy_violation`) refuse nothing.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
@@ -152,6 +168,14 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    contains it.
 7. **Every refusal leaves the log byte-identical.** Refusals are checked before
    any append, under the run lock.
+
+   *Amendment 2026-12-24 (owner decision F3.3-Q15 = b):* a secret whose value
+   changed between the two processes is not a refusal. A resume that starts
+   nodes in a run with redactions or graph secrets warns. Nothing is stored to
+   compare values with. Accepted trade-off: an old value that a node printed
+   into a value file is no longer redacted and can reach the local log. The case
+   needs a crash, a rotation and such a print; detecting it would need a private
+   key file per run.
 
 ## Alternatives considered
 

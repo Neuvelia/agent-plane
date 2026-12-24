@@ -30,6 +30,8 @@ type blastFacts struct {
 	mu       sync.Mutex
 	evidence map[string]events.NodeEvidencePayload
 	scope    map[string]events.GateCheckPayload
+	// inherited holds what abandoned node runs recorded, by node ID.
+	inherited map[string]*abandonedFacts
 }
 
 // observe records the facts of one appended event.
@@ -94,7 +96,7 @@ func (m *runMachine) blastRadius(human string) *events.BlastRadius {
 // run's isolation plan and the recorded trace.
 func (m *runMachine) blastNode(id string) blastradius.Node {
 	definition := m.definition.Nodes[id]
-	node := blastradius.Node{ID: id, Kind: blastKind(definition)}
+	node := blastradius.Node{ID: id, Kind: blastKind(definition), Inherited: m.facts.inheritedBy(id)}
 	switch node.Kind {
 	case blastradius.KindAgent:
 		node.AllowedPaths = configNames(definition.Config["allowed_paths"])

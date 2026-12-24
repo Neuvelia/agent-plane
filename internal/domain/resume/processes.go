@@ -69,7 +69,8 @@ type ProcessFacts struct {
 // WarningCode identifies what a resume cannot rule out.
 type WarningCode string
 
-// The warnings of a resume, in the order a plan lists them.
+// The warnings of a resume, in the order a plan lists them: those about
+// processes, then the one about secrets.
 const (
 	WarnUnverifiableRunner  WarningCode = "unverifiable_runner"
 	WarnLeaderGone          WarningCode = "leader_gone"
@@ -79,6 +80,7 @@ const (
 	WarnNoRecord            WarningCode = "no_record"
 	WarnRecordUnreadable    WarningCode = "record_unreadable"
 	WarnRecordNotKept       WarningCode = "record_not_kept"
+	WarnSecretsNotCompared  WarningCode = "secrets_not_compared"
 )
 
 // Warning is one finding that does not stop a resume. Text names the finding and
@@ -197,4 +199,13 @@ func processWarnings(findings []ProcessFinding) []Warning {
 		warnings = append(warnings, Warning{Code: w.code, PIDs: pids, Text: text})
 	}
 	return warnings
+}
+
+// secretsWarning says what a resume cannot know about secrets (F3.3-Q15): it
+// stores nothing to compare their values with.
+func secretsWarning() Warning {
+	return Warning{
+		Code: WarnSecretsNotCompared, PIDs: []int{},
+		Text: "the values of secrets are not compared with those of the first process: if one was changed since, the old value may be in stored outputs, is no longer redacted and can reach the local log",
+	}
 }
