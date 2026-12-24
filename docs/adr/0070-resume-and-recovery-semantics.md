@@ -111,16 +111,22 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
    starts with a new baseline, so `--retry` is refused
    (`E_RESUME_SCOPE_VIOLATION`) while a path that an abandoned node run's last,
-   red `changed_files_scope` check names still differs from that check's
-   baseline commit in Git. The changed files and out-of-scope findings of
-   abandoned node runs are also inherited by the blast radius, beside the facts
-   of the accepted run, so they only raise the level. Reason: a retry could
-   otherwise turn a red check green with the forbidden file in place, and lower
-   an approval level. Accepted trade-offs: only recorded facts are seen (a
-   cut-off attempt has none); "restored" means equal to the baseline commit, so
-   a change of the operator's own in such a file, or an incomplete record, can
-   make the operator set aside more than the node wrote; results without a
-   baseline commit (`secret_in_workspace`, `policy_violation`) refuse nothing.
+   red `changed_files_scope` check names still differs, in the index or in the
+   working tree, from that check's baseline commit. A path is compared with the
+   baseline of the newest such node run that names it. The changed files and
+   out-of-scope findings of abandoned node runs are also inherited by the blast
+   radius, beside the facts of the accepted run, so they only raise the level.
+   Reason: a retry could otherwise turn a red check green with the forbidden
+   file in place, and lower an approval level. The comparison runs no filter
+   driver and fetches nothing, because the abandoned process may have left the
+   repository configuration changed. Accepted trade-offs: only recorded facts
+   are seen (a cut-off attempt has none); without a content snapshot a change of
+   the operator's own in a listed file has to be set aside, and one that the run
+   overwrote can count as clean (a warning says so); when the record is
+   incomplete every unignored change outside the scope counts, and ignored files
+   it does not name are not checked (a warning says so); a commit that holds the
+   change stays; a missing baseline commit cannot be overridden; results without
+   a baseline commit (`secret_in_workspace`, `policy_violation`) refuse nothing.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
