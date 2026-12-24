@@ -56,6 +56,10 @@ func (e *RunError) Unwrap() error { return e.cause }
 type RunOptions struct {
 	Timeout     time.Duration
 	StdoutLimit int
+	// Recorder is told about the Git process tree, so that a later runner can
+	// find one that outlived this one (ADR-0083). Only a caller of a command
+	// that changes something sets it; nil records nothing.
+	Recorder proctree.Recorder
 }
 
 // RunResult carries the output of a Git process that actually ran. ExitCode is
@@ -100,7 +104,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	cmd.Stdout = writeOnly{&out}
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
-	err, termErr := runOwned(ctx, cmd)
+	err, termErr := runOwned(ctx, cmd, opts.Recorder)
 	result := RunResult{Stdout: out.Bytes(), ExitCode: -1}
 	if cmd.ProcessState != nil {
 		result.ExitCode = cmd.ProcessState.ExitCode()
@@ -144,12 +148,13 @@ type termination struct {
 // runOwned runs cmd as a process tree this call owns. When ctx ends first the
 // whole tree is terminated; a leader that exits on its own has descendants it
 // left in the group swept, so no Git helper outlives Run. termErr reports a
-// tree that could not be emptied.
-func runOwned(ctx context.Context, cmd *exec.Cmd) (err, termErr error) {
+// tree that could not be emptied. recorder, which may be nil, never changes
+// either answer.
+func runOwned(ctx context.Context, cmd *exec.Cmd, recorder proctree.Recorder) (err, termErr error) {
 	if err := ctx.Err(); err != nil {
 		return err, nil
 	}
-	tree, err := proctree.Start(cmd)
+	tree, err := proctree.StartRecorded(cmd, nil, recorder)
 	if err != nil {
 		return err, nil
 	}
@@ -171,5 +176,6 @@ func runOwned(ctx context.Context, cmd *exec.Cmd) (err, termErr error) {
 	if !c.requested {
 		_, c.err = tree.Terminate(context.Background(), proctree.Policy{})
 	}
+	tree.Settle()
 	return err, c.err
 }

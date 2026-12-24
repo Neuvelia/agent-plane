@@ -287,6 +287,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		}
 		// Before the first event: sink reads writer then.
 		record := recordProcesses(writer, config.warnings)
+		record.isolation(opts.Workspaces)
 		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy(), record), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr

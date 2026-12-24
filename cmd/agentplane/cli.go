@@ -326,6 +326,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 		}
 	}
 	record := recordProcesses(writer, stderr)
+	record.isolation(opts.Workspaces)
 	executor := selectExecutor(def, adapters.cliRemedy, term.policy(), record)
 	if adapters := adapterChoice.adapters(); adapters != nil {
 		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy(), record: record}

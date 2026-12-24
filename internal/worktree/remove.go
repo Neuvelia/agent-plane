@@ -30,7 +30,7 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
+	if _, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), "worktree", "remove", "--force", h.path); err != nil {
 		return m.removeFailure(h, err)
 	}
 	m.mu.Lock()

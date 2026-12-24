@@ -106,7 +106,7 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
-	if _, err := gitstate.Run(ctx, src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "add", "--quiet", "--detach", path, src.BaseSHA); err != nil {
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--detach", path, src.BaseSHA); err != nil {
 		return nil, fail(CodeCreate, "git could not create the worktree (check free disk space and that the base commit still exists)", err)
 	}
 	if canon, err := gitstate.CanonicalWorkspace(ctx, path); err != nil || canon != path {
@@ -177,11 +177,11 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err := h.CheckDirectory("."); err != nil {
 		return SnapshotResult{}, err
 	}
-	opts := gitstate.RunOptions{Timeout: mutateTimeout}
-	if _, err := gitstate.Run(ctx, h.path, opts, "add", "--all"); err != nil {
+	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.mutating()
+	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not stage the worktree contents", err)
 	}
-	staged, err := gitstate.Run(ctx, h.path, opts, "ls-files", "--stage", "-z")
+	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
 	if err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not list the worktree contents", err)
 	}
@@ -191,15 +191,15 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
 		return SnapshotResult{}, err
 	}
-	tree, err := gitstate.Run(ctx, h.path, opts, "write-tree")
+	tree, err := gitstate.Run(ctx, h.path, write, "write-tree")
 	if err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not write the worktree tree", err)
 	}
-	commit, err := commitTree(ctx, h.path, strings.TrimSpace(string(tree.Stdout)), "agentplane unit snapshot", h.src.BaseSHA)
+	commit, err := h.src.commitTree(ctx, h.path, strings.TrimSpace(string(tree.Stdout)), "agentplane unit snapshot", h.src.BaseSHA)
 	if err != nil {
 		return SnapshotResult{}, err
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, opts, "update-ref", ref, commit); err != nil {
+	if _, err := gitstate.Run(ctx, h.src.Root, write, "update-ref", ref, commit); err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not record the unit ref", err)
 	}
 	changed, err := countChanged(ctx, h.src.Root, h.src.BaseSHA, commit)
@@ -233,9 +233,9 @@ func rejectFilesBehindLinks(root string, stage []byte) error {
 	return nil
 }
 
-// commitTree writes a commit object with the fixed identity and parents. It
-// creates no ref.
-func commitTree(ctx context.Context, dir, tree, message string, parents ...string) (string, error) {
+// commitTree writes a commit object with the fixed identity and parents in dir,
+// the source root or one of its worktrees. It creates no ref.
+func (s Source) commitTree(ctx context.Context, dir, tree, message string, parents ...string) (string, error) {
 	if !shaPattern.MatchString(tree) {
 		return "", fail(CodeSnapshot, "git returned an unexpected tree id", nil)
 	}
@@ -245,7 +245,7 @@ func commitTree(ctx context.Context, dir, tree, message string, parents ...strin
 		args = append(args, "-p", p)
 	}
 	args = append(args, "-m", message)
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}, args...)
+	res, err := gitstate.Run(ctx, dir, s.mutating(), args...)
 	if err != nil {
 		return "", fail(CodeSnapshot, "git could not create the commit", err)
 	}

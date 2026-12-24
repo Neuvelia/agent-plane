@@ -113,7 +113,7 @@ it does not execute graphs or define event payloads.
   status from it. Only `Writer.RecordProcesses` creates one. A record without
   entries says that the run started nothing, so whoever switches it on passes it
   every Shell, agent CLI and command Gate process of the run
-  (`cmd/agentplane/processrecord.go`); Git helpers are missing until F3.4 task O7.
+  (`cmd/agentplane/processrecord.go`); mutating Git helpers of worktree isolation included.
   Rules:
   - A line is written only under the run lock. `Writer.fail` ends the record
     (`incomplete`) before it releases the lock; after that `Close` takes the lock

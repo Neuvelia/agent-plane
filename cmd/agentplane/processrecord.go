@@ -6,6 +6,7 @@ import (
 
 	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/proctree"
+	"agentplane/internal/runtime"
 	"agentplane/internal/store"
 )
 
@@ -43,6 +44,14 @@ func (p processRecorders) nodes(kind store.ProcessKind) func(string) proctree.Re
 		return nil
 	}
 	return func(nodeID string) proctree.Recorder { return p.of(kind, nodeID) }
+}
+
+// isolation hands the recorders to the worktree manager of the run, which is
+// composed before the record is switched on. Call it before the run starts.
+func (p processRecorders) isolation(manager runtime.WorkspaceManager) {
+	if workspaces, ok := manager.(*gitWorkspaces); ok {
+		workspaces.record = p
+	}
 }
 
 // agent marks ctx, the context of one Agent execution of nodeID, so that every

@@ -152,9 +152,11 @@ stored segments, supplies the process table and prints.
 `run` and `serve` also write the record (O3): `processrecord.go` switches it on
 for the run's writer before the first event and composes every executor with it.
 A new executor or process start of a run must get its recorder there, or a clean
-looking record hides it. Git helpers of worktree isolation are not recorded yet
-(O7). The record, the watch renderer and the other warnings share one locked
-stderr per command.
+looking record hides it. The Git helpers of worktree isolation get theirs
+through `processRecorders.isolation`, called after `recordProcesses` because
+the manager is composed before it; `gitWorkspaces.ForNode` names the node. The
+record, the watch renderer and the other warnings share one locked stderr per
+command.
 
 ## Choose regression tests
 
@@ -177,7 +179,8 @@ stderr per command.
 - Termination: `orphansterminate_test.go` (fake `stop`), `orphansterminate_unix_test.go`,
   `orphansterminate_linux_test.go` (real processes of the test).
 - Which processes a run records: `processrecord_unix_test.go`,
-  `processrecord_test.go`, `processrecord_windows_test.go`.
+  `processrecord_test.go`, `processrecord_windows_test.go`; Git helpers of
+  isolation: `gitrecord_unix_test.go`, `gitrecord_linux_test.go`.
 - Worktree isolation flags, JSON/human result, exit codes and the
   no-isolation golden guard: `isolation_test.go`; Shell units:
   `isolation_shell_test.go`.
