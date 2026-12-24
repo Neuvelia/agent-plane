@@ -17,6 +17,7 @@ document or event contract.
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
 | Run cancel route `POST /runs/{id}/cancel` (ADR-0079) | `cancel.go`; the record-then-cancel operation in `internal/runtime/cancel_handle.go` |
 | Artifact content route and `artifacts[]` on `GET /runs/{id}` (F3.5 T4, ADR-0074) | `artifacts.go`; the reader and listing in `internal/store/artifact_read.go`, `artifact_list.go` |
+| Resume route `POST /runs/{id}/resume` (F3.3 T9) and background execution of a started or resumed run | `resume.go`, `dispatch.go`; composition and every precondition in `cmd/agentplane/serveresume.go` |
 | CLI composition of store, validators and executors | `cmd/agentplane/serve.go` |
 | Node-type catalogue from the validators' descriptors | `cmd/agentplane/catalogue.go` |
 | Renderer forwarding and sidecar token ownership | `desktop/electron/main.cjs`, `desktop/electron/allowlist.cjs` |
@@ -62,6 +63,13 @@ document or event contract.
   refused start's body is the error envelope with an optional reason `code`
   (`workspace_not_registered`) and a top-level `nodes` list of node ids, never
   paths; `nodes` is omitted from every other refusal.
+- `POST /runs/{id}/resume` (F3.3 FR8) only steers: the `ResumeFunc` checks,
+  plans and executes. It calls `BeginRun`, then `ResumedRun.Open` with the
+  recorded log before it appends, so the hub serves the whole log of the run at
+  any moment; a resume that appends nothing is taken back from the hub. A run
+  this server is executing answers `409 E_RESUME_LOCKED`. A refusal keeps the
+  lists of `runs resume --json` as top-level `nodes`, `pids`, `values` and
+  `paths`. `Hub.Decide` forgets an earlier decision of the node run it waits for.
 - `GET /runs/{id}` returns `graph_summary` (`graph_summary.go`), derived on read
   from the run's stored graph snapshot: nodes with declared `inputs`/`outputs`
   (name, type, required; sorted by name), node-level `edges`, and port-level
@@ -142,6 +150,8 @@ authentication mechanism.
 ## Choose regression tests
 
 - Auth, routes, lifecycle, store/SSE and decisions: `server_test.go`.
+- Resume route around its `ResumeFunc`: `resume_test.go`; the route against the
+  command: `cmd/agentplane/resume_api*_test.go`.
 - Artifact route headers, Range, 404/409, symlinks and `artifacts[]` states:
   `artifacts_test.go`; a fresh built `serve` and `runs show`:
   `cmd/agentplane/runs_artifacts_test.go`.

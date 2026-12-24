@@ -413,7 +413,7 @@ instead of failing on an unknown field.
   and the optional `node_finished.value_ref` (output port to the SHA-256 of its
   private value file, never a value). Readers reject them below 21.
   `run_resumed` is appended only by `runtime.Resume` (F3.3 T4b-1), which `runs
-  resume` calls (T4b-2); no API route does yet (T9).
+  resume` (T4b-2) and `POST /runs/{id}/resume` (T9) call.
   `value_ref` is emitted only by a run started with `--resumable` (T1), whose
   directory also holds `values/<sha256>.json` (graph inputs and accepted outputs,
   complete and not redacted) and the launch manifest `resume.json`, all 0600 and
@@ -443,6 +443,14 @@ instead of failing on an unknown field.
   files, treats the manifest as untrusted, and enters the recorded workspace
   directory. It shares composition, exit codes and output with `run`. Linux and
   macOS only (ADR-0083 decision 8).
+- **`POST /runs/{id}/resume` (F3.3 T9).** The route and the command share the
+  preconditions and the composition (`resumecheck.go`); what depends on the
+  process is a `resumeHost`. `serve` executes several runs, so it changes neither
+  directory nor environment: it resumes only a run of the directory it works in
+  (a finishing resume excepted), takes adapters only from its own start flags and
+  keeps its policy mode, concurrency, redactions and cancel grace as ceilings.
+  `internal/api` only steers: it registers the run in the hub with its recorded
+  log before anything is appended and answers `202` once `run_resumed` is durable.
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first

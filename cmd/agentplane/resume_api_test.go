@@ -151,7 +151,8 @@ func requireSameLists(t *testing.T, answer resumeAnswer, problem cliError) {
 	}
 }
 
-// roadmap: the API criterion of F3.3 FR8: the same refusals as the command.
+// F3.3 FR8: the route gives the refusals of the command, with the same codes
+// and lists, and leaves the run as it was.
 func TestResumeAPIMatchesCLIRefusals(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "runs resume is not offered on Windows")
 	for _, c := range refusalCases {
