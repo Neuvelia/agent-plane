@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -86,8 +87,8 @@ func TestResumeAPIMasksItsDiagnostics(t *testing.T) {
 	const value = "diagnosed-value-77"
 	invalid := &invalidResumedGraph{[]graph.Diagnostic{{Message: "bad " + value, Suggestion: "drop " + value, Location: graph.DiagnosticLocation{NodeID: value}}}}
 	loaded := loadedResume{graph: resumedGraph{def: &graph.Definition{}}, launch: restoredLaunch{redactions: []string{value}}}
-	answer, ok := resumeRefusalOf(context.Background(), loaded, invalid).(*api.StartError)
-	if !ok || answer.Status != http.StatusUnprocessableEntity {
+	var answer *api.StartError
+	if !errors.As(resumeRefusalOf(context.Background(), loaded, invalid), &answer) || answer.Status != http.StatusUnprocessableEntity {
 		t.Fatalf("%+v", answer)
 	}
 	data, err := json.Marshal(answer.Diagnostics)
