@@ -95,7 +95,11 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err != nil {
 		return Source{}, err
 	}
-	if err := rejectUnusableSource(ctx, root); err != nil {
+	from := "HEAD"
+	if baseSHA != "" {
+		from = "the base commit of the run"
+	}
+	if err := rejectUnusableSource(ctx, root, from); err != nil {
 		return Source{}, err
 	}
 	sha, err := baseCommit(ctx, root, baseSHA)
@@ -110,7 +114,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 
 // rejectUnusableSource refuses a source that worktrees of HEAD would not
 // faithfully reproduce, or whose checkout would run commands.
-func rejectUnusableSource(ctx context.Context, root string) error {
+func rejectUnusableSource(ctx context.Context, root, from string) error {
 	if err := rejectSubmodules(ctx, root); err != nil {
 		return err
 	}
@@ -119,7 +123,7 @@ func rejectUnusableSource(ctx context.Context, root string) error {
 	if err := rejectFilterDrivers(ctx, root); err != nil {
 		return err
 	}
-	return rejectDirtyTracked(ctx, root)
+	return rejectDirtyTracked(ctx, root, from)
 }
 
 // baseCommit is recorded when that commit exists, else what HEAD points to.
@@ -236,7 +240,7 @@ func hasGitlink(stage []byte) bool {
 	return false
 }
 
-func rejectDirtyTracked(ctx context.Context, root string) error {
+func rejectDirtyTracked(ctx context.Context, root, from string) error {
 	res, err := gitstate.Run(ctx, root, gitstate.RunOptions{Timeout: preflightTimeout}, "status", "--porcelain=v1", "-z", "--untracked-files=no")
 	if err != nil {
 		return fail(CodeWorkspace, "cannot read the source workspace status", err)
@@ -263,7 +267,7 @@ func rejectDirtyTracked(ctx context.Context, root string) error {
 	if len(paths) > len(shown) {
 		more = fmt.Sprintf(" and %d more", len(paths)-len(shown))
 	}
-	return fail(CodeDirtyTracked, fmt.Sprintf("the source workspace has uncommitted changes to tracked files (%s%s); commit or stash them, because isolated worktrees start from HEAD and would not contain them", strings.Join(quoted, ", "), more), nil)
+	return fail(CodeDirtyTracked, fmt.Sprintf("the source workspace has uncommitted changes to tracked files (%s%s); commit or stash them, because isolated worktrees start from %s and would not contain them", strings.Join(quoted, ", "), more, from), nil)
 }
 
 // A driver may have an empty name (`[filter ""]`).

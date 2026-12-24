@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -313,16 +314,28 @@ func requireRecordedGit(t *testing.T, s store.Store, id, node string) {
 	}
 }
 
-// The result names the ref and tip also when earlier processes integrated all.
+// The result names the ref, tip and units also when earlier processes
+// integrated all of them: here the resume has no node to run.
 func TestResumeResultNamesTheIntegrationOfEarlierProcesses(t *testing.T) {
 	f := newIsolatedRun(t)
-	crash(t, &afterRemove, f.runArgs()...)
-	id := onlyRunID(t, f.dir)
-	crash(t, &beforeAdd, "runs", "resume", id, "--store-dir", f.dir)
-	code, out, errout := resumeCLI(t, f.store(), id, "--retry", "b", "--json")
-	tip := isolationGit(t, f.source, "rev-parse", f.ref(id))
-	if code != exitOK || !strings.Contains(out, f.ref(id)) || !strings.Contains(out, tip) {
+	if code, out, errout := cli(t, f.runArgs()...); code != exitOK {
 		t.Fatalf("code=%d %s %s", code, out, errout)
+	}
+	id := onlyRunID(t, f.dir)
+	cutLog(t, f.store(), id, events.NodeFinished, "b")
+	code, out, errout := resumeCLI(t, f.store(), id, "--json")
+	var document isolationJSON
+	if err := json.Unmarshal([]byte(out), &document); code != exitOK || err != nil || document.Isolation == nil {
+		t.Fatalf("code=%d %v %s %s", code, err, out, errout)
+	}
+	got := document.Isolation
+	if got.IntegratedRef != f.ref(id) || got.IntegratedCommit != isolationGit(t, f.source, "rev-parse", f.ref(id)) || len(got.Units) != 2 {
+		t.Fatalf("got %+v", got)
+	}
+	for _, unit := range got.Units {
+		if !unit.Integrated || unit.Commit != isolationGit(t, f.source, "rev-parse", unit.Ref) {
+			t.Fatalf("unit %+v", unit)
+		}
 	}
 }
 

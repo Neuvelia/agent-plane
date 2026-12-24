@@ -112,10 +112,30 @@ func TestAdoptKeepsWhatItCannotProve(t *testing.T) {
 			swapForLink(t, h.Path(), outside)
 			return ""
 		},
-		"no .git file": func(t *testing.T, _ fixture, h *Handle, _ string) string {
+		"no .git file and no metadata": func(t *testing.T, f fixture, h *Handle, _ string) string {
 			if err := os.Remove(filepath.Join(h.Path(), ".git")); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.RemoveAll(metadataOf(f, h)); err != nil {
+				t.Fatal(err)
+			}
+			return ""
+		},
+		"metadata outside the source": func(t *testing.T, f fixture, h *Handle, outside string) string {
+			// Named and registered as the run's own, but not below worktrees/.
+			elsewhere := filepath.Join(outside, filepath.Base(h.Path()))
+			if err := os.Rename(metadataOf(f, h), elsewhere); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(h.Path(), ".git"), "gitdir: "+elsewhere+"\n")
+			return ""
+		},
+		"link to an empty directory": func(t *testing.T, _ fixture, h *Handle, outside string) string {
+			empty := filepath.Join(outside, "empty")
+			if err := os.Mkdir(empty, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			swapForLink(t, h.Path(), empty)
 			return ""
 		},
 		".git names another repository": func(t *testing.T, _ fixture, h *Handle, outside string) string {
@@ -301,10 +321,169 @@ func TestReadRefsRefusesAReplacedRepositoryAndAGoneBase(t *testing.T) {
 		"no repository":  {canonical(t, t.TempDir()), f.pre.BaseSHA},
 		"not the root":   {filepath.Join(f.pre.Root, ".git"), f.pre.BaseSHA},
 		"malformed base": {f.pre.Root, "HEAD"},
+		"a subdirectory": {subdirectory(t, f.pre.Root), f.pre.BaseSHA},
+		"a link to it":   {linkTo(t, f.pre.Root), f.pre.BaseSHA},
 	} {
 		refs, err := ReadRefs(context.Background(), c.root, runID, c.base, nil)
 		if err != nil || refs.Problem == "" {
 			t.Errorf("%s: %+v %v", name, refs, err)
 		}
 	}
+}
+
+// The metadata must carry the name of the node run: another worktree of the
+// same repository that is made to name the directory stays as it was.
+func TestAdoptRequiresTheMetadataOfTheNodeRun(t *testing.T) {
+	for name, keepPointer := range map[string]bool{"with a .git file": true, "without one": false} {
+		t.Run(name, func(t *testing.T) {
+			f, next, old := abandonedUnit(t)
+			mine := filepath.Join(canonical(t, t.TempDir()), "mine")
+			gitIn(t, f.src, "worktree", "add", "--quiet", "--detach", mine)
+			other := filepath.Join(f.pre.Root, ".git", "worktrees", "mine")
+			if err := os.RemoveAll(metadataOf(f, old)); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(other, "gitdir"), filepath.Join(old.Path(), ".git")+"\n")
+			if keepPointer {
+				writeFile(t, filepath.Join(old.Path(), ".git"), "gitdir: "+other+"\n")
+			} else if err := os.Remove(filepath.Join(old.Path(), ".git")); err != nil {
+				t.Fatal(err)
+			}
+			before := treeOf(t, other)
+			h, err := adopt(t, f, next, old.Path())
+			wantCode(t, err, CodeNotProven)
+			wantCode(t, next.Remove(context.Background(), h), CodeInvalidInput)
+			if after := treeOf(t, other); after != before {
+				t.Fatalf("the other metadata changed:\n%s\n%s", before, after)
+			}
+		})
+	}
+}
+
+// treeOf is every file below dir with its content.
+func treeOf(t *testing.T, dir string) string {
+	t.Helper()
+	var out strings.Builder
+	err := filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		out.WriteString(path + "\x00" + string(data) + "\x00")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+func TestAdoptedMetadataMayHaveTheDigitsGitAdds(t *testing.T) {
+	f, next, old := abandonedUnit(t)
+	numbered := metadataOf(f, old) + "7"
+	if err := os.Rename(metadataOf(f, old), numbered); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(old.Path(), ".git"), "gitdir: "+numbered+"\n")
+	if h, err := adopt(t, f, next, ""); err != nil || h == nil {
+		t.Fatalf("adopt: %v %v", h, err)
+	}
+}
+
+// A removal that was cut off after .git still has the metadata as its proof.
+func TestAdoptRemovesAHalfRemovedWorktree(t *testing.T) {
+	f, next, old := abandonedUnit(t)
+	for _, name := range []string{".git", "a.txt"} {
+		if err := os.Remove(filepath.Join(old.Path(), name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := adopt(t, f, next, old.Path())
+	if err != nil || h == nil {
+		t.Fatalf("adopt: %v %v", h, err)
+	}
+	if _, err := os.Lstat(filepath.Join(old.Path(), ".git")); !os.IsNotExist(err) {
+		t.Fatal("adopting wrote into the directory")
+	}
+	if err := next.Remove(context.Background(), h); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(old.Path()); !os.IsNotExist(err) {
+		t.Fatalf("directory is still there: %v", err)
+	}
+	if got := gitIn(t, f.src, "worktree", "list"); strings.Contains(got, old.Path()) {
+		t.Fatalf("still registered: %s", got)
+	}
+}
+
+// A replaced worktree root is noticed also when nothing is below it.
+func TestAdoptRefusesAReplacedRoot(t *testing.T) {
+	f, next, old := abandonedUnit(t)
+	swapForLink(t, f.mgr.Root(), canonical(t, t.TempDir()))
+	_, err := adopt(t, f, next, old.Path())
+	wantCode(t, err, CodeNotProven)
+}
+
+func TestInspectClaimsOnlyWhatAdoptWouldRemoveAndCreatesNothing(t *testing.T) {
+	f, _, old := abandonedUnit(t)
+	of := Abandoned{RunID: runID, NodeRunID: nodeA}
+	if got := Inspect(context.Background(), f.root, f.pre, of); got != old.Path() {
+		t.Fatalf("got %q", got)
+	}
+	gitIn(t, f.src, "worktree", "lock", "--reason", "mine", old.Path())
+	if got := Inspect(context.Background(), f.root, f.pre, of); got != "" {
+		t.Fatalf("a locked worktree is claimed: %q", got)
+	}
+	missing := filepath.Join(canonical(t, t.TempDir()), "none")
+	if got := Inspect(context.Background(), missing, f.pre, of); got != "" {
+		t.Fatalf("got %q", got)
+	}
+	if _, err := os.Lstat(missing); !os.IsNotExist(err) {
+		t.Fatal("the worktree root was created")
+	}
+}
+
+// The commits are read as stored, not through refs/replace, and a reset needs
+// the ref to still be where it was read.
+func TestRefsAreReadAsStoredAndResetOnlyFromTheSeenTip(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	unit := unitCommit(t, f, nodeA)
+	ref, err := IntegratedRef(runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged, err := f.mgr.Integrate(ctx, f.pre, ref, unit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, f.src, "replace", merged.TipCommit, f.pre.BaseSHA)
+	refs, err := ReadRefs(ctx, f.pre.Root, runID, f.pre.BaseSHA, nil)
+	if err != nil || len(refs.TipParents) != 2 || refs.Ref != ref {
+		t.Fatalf("got %+v %v", refs, err)
+	}
+	if err := f.mgr.ResetIntegration(ctx, f.pre, ref, unit, f.pre.BaseSHA); err == nil {
+		t.Fatal("a reset from a tip the ref does not have succeeded")
+	}
+	if got := gitIn(t, f.src, "--no-replace-objects", "rev-parse", ref); got != merged.TipCommit {
+		t.Fatalf("a refused reset moved the ref to %s", got)
+	}
+}
+
+func subdirectory(t *testing.T, dir string) string {
+	t.Helper()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return sub
+}
+
+func linkTo(t *testing.T, dir string) string {
+	t.Helper()
+	link := filepath.Join(canonical(t, t.TempDir()), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	return link
 }

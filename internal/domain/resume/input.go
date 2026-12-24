@@ -39,6 +39,12 @@ type Facts struct {
 	Workspace bool
 	// Integration is the state of the run's integration ref.
 	Integration IntegrationRef
+	// Worktrees maps an uncertain isolated node to the worktree of its node run
+	// that is provably the run's own, which --retry deletes.
+	Worktrees map[string]string
+	// LeftWorktrees are the worktrees of ended node runs that were not released
+	// and are still on disk, by node ID.
+	LeftWorktrees []NodeWorktree
 	// Leftovers holds, by node ID, what Git shows of the entries of
 	// RetryLeftovers. A retried node with an entry and no observation is an
 	// error.
@@ -63,6 +69,8 @@ const (
 // IntegrationRef is the observed state of the run-scoped integration ref of
 // isolated units (F3.1).
 type IntegrationRef struct {
+	// Ref is the name of the ref, for the operator.
+	Ref string
 	// Observed reports that the ref was looked up, also when it does not exist.
 	Observed bool
 	// Tip is the commit the ref points to; empty when the ref does not exist.

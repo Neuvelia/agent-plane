@@ -85,9 +85,11 @@ sandbox.
   the tip with compare-and-swap.
 - `Remove` accepts only a live `*Handle` created or adopted by the same
   `Manager`. It never takes a path. `Adopt` derives the directory from the run and
-  node-run IDs and returns a removable handle only when the directory and the
-  metadata in the source repository name each other; keep it failing closed. No
-  lock file is ever deleted.
+  node-run IDs and returns a removable handle only when the metadata in the
+  source repository carries the name of the node run and names the directory
+  back, and the `.git` file, if it is still there, names that metadata; keep it
+  failing closed. `Inspect` asks the same without creating anything. No lock
+  file is ever deleted.
 - A ref is removed only by `ResetIntegration`, on a resume that keeps no unit:
   otherwise refs stay, as they are the run's deliverable.
 - Keep the package free of runtime concepts (nodes, attempts, events). Add them

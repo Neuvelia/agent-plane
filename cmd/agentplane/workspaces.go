@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -231,8 +232,14 @@ func (n nodeWorkspaces) Adopt(ctx context.Context, s runtime.WorkspaceSource, ab
 	if err != nil {
 		return nil, err
 	}
+	if absent(root) && absent(abandoned.RecordedPath) {
+		return nil, nil // nothing to find, so no worktree root is created
+	}
 	m, err := n.open(root)
 	if err != nil {
+		if path := worktree.Present(root, abandoned.RunID, abandoned.NodeRunID); path != "" {
+			return gitWorkspace{worktree.Named(path)}, err
+		}
 		return nil, err
 	}
 	h, err := m.Adopt(ctx, n.source(s), worktree.Abandoned(abandoned))
@@ -240,6 +247,15 @@ func (n nodeWorkspaces) Adopt(ctx context.Context, s runtime.WorkspaceSource, ab
 		return nil, err
 	}
 	return gitWorkspace{h}, err
+}
+
+// absent reports that nothing is at path; an empty path names nothing.
+func absent(path string) bool {
+	if path == "" {
+		return true
+	}
+	_, err := os.Lstat(path)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // ResetIntegration without a node records nothing, like Integrate.

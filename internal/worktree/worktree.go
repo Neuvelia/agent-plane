@@ -50,6 +50,9 @@ type Handle struct {
 	// empty marks an adopted directory with nothing in it, which Git does not
 	// know; initializing one that `git worktree add` was killed in and left locked.
 	empty, initializing bool
+	// restorePointer marks an adopted directory whose removal was cut off after
+	// .git was deleted: Git removes it only with that file.
+	restorePointer bool
 }
 
 // Path returns the absolute canonical worktree directory.

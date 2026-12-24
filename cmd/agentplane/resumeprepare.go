@@ -72,6 +72,7 @@ func (r resumeRequest) plan(ctx context.Context, s store.Store, loaded loadedRes
 		return plannedResume{}, precedence(loaded.log, processes, err)
 	}
 	observeIntegration(ctx, loaded, &facts)
+	observeWorktrees(ctx, loaded, &facts)
 	planned, err := planResume(s, loaded.log, facts, r.selection)
 	if !onlyFinishes(loaded.log, facts, planned.plan, err) {
 		if problem := loaded.startChecks(); problem != nil {

@@ -92,7 +92,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 		return Plan{}, err
 	}
 	plan := newPlan(h, classes)
-	plan.Warnings = warnings
+	plan.Warnings = slices.Concat(warnings, leftWarnings(facts.LeftWorktrees), h.unitRefWarnings(classes, facts.Integration))
 	plan.applyRunLimit(facts.RunLimit)
 	if err := plan.applyUnrecordedOutputs(h, bindings); err != nil {
 		return Plan{}, err
@@ -111,7 +111,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 		plan.Warnings = append(plan.Warnings, secretsWarning())
 	}
 	decided := h.decided(plan.Uncertain)
-	if plan, err = applySelection(plan, chosen, decided); err != nil {
+	if plan, err = applySelection(plan, chosen, uncertainNotes{decided: decided, worktrees: facts.Worktrees}); err != nil {
 		return Plan{}, err
 	}
 	leftovers, err := checkLeftovers(log, facts, plan.Retried)
@@ -120,6 +120,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	plan.Warnings = append(plan.Warnings, leftovers...)
 	plan.Warnings = append(plan.Warnings, decisionWarnings(plan.Retried, decided)...)
+	plan.Warnings = append(plan.Warnings, discardWarnings(plan.Retried, facts.Worktrees)...)
 	return plan, nil
 }
 
@@ -197,7 +198,7 @@ func (p *Plan) applyRunLimit(limit *time.Duration) {
 
 // applySelection adds the operator's choices to a plan that starts nodes and
 // refuses it while an uncertain node has no --retry.
-func applySelection(plan Plan, chosen selected, decided map[string]string) (Plan, error) {
+func applySelection(plan Plan, chosen selected, notes uncertainNotes) (Plan, error) {
 	undecided := []string{}
 	for _, id := range plan.Uncertain {
 		if chosen.retry[id] {
@@ -207,7 +208,7 @@ func applySelection(plan Plan, chosen selected, decided map[string]string) (Plan
 		}
 	}
 	if len(undecided) > 0 {
-		return Plan{}, refuseUncertain(undecided, decided)
+		return Plan{}, refuseUncertain(undecided, notes)
 	}
 	for _, id := range slices.Sorted(maps.Keys(chosen.decisions)) {
 		plan.Decisions = append(plan.Decisions, Decision{NodeID: id, Approve: chosen.decisions[id]})

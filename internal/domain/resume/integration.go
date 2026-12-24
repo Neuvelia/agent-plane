@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -33,9 +34,24 @@ func checkWorkspace(h *history, classes map[string]class, facts Facts) (*Integra
 		return nil, nil
 	}
 	if !uncertainUnitAhead(facts.Integration, classes, firstNonEmpty(kept, h.baseSHA)) {
-		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the integration ref is not in a state the event log explains; it was left unchanged"}
+		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: unexplainedRef(facts.Integration, kept)}
 	}
 	return &IntegrationReset{From: facts.Integration.Tip, To: kept}, nil
+}
+
+// unexplainedRef names the ref, what it points to and what was expected.
+func unexplainedRef(ref IntegrationRef, kept string) string {
+	name, seen, expected := "the integration ref", "does not exist", "no ref"
+	if ref.Ref != "" {
+		name += " " + ref.Ref
+	}
+	if ref.Tip != "" {
+		seen = "points to " + ref.Tip
+	}
+	if kept != "" {
+		expected = "commit " + kept
+	}
+	return fmt.Sprintf("%s is not in a state the event log explains: it %s, expected %s (or one merge of an interrupted node on top of the kept work); it was left unchanged", name, seen, expected)
 }
 
 // keptTip is the commit of the last integration whose node run is kept; empty

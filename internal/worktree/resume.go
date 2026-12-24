@@ -16,6 +16,8 @@ import (
 // RunRefs is what a resume sees of the refs of a run in the source repository
 // (F3.3 FR2, FR6).
 type RunRefs struct {
+	// Ref is the name of the integration ref.
+	Ref string
 	// Tip is the commit of the integration ref; empty when there is no such ref.
 	Tip        string
 	TipParents []string
@@ -37,6 +39,7 @@ func ReadRefs(ctx context.Context, root, runID, baseSHA string, nodeIDs []string
 	if err != nil {
 		return refs, err
 	}
+	refs.Ref = integrated
 	common, problem := recordedRepository(ctx, root, baseSHA)
 	if problem != "" {
 		refs.Problem = problem
@@ -157,7 +160,7 @@ func (*Manager) ResetIntegration(ctx context.Context, src Source, tipRef, from, 
 		args = []string{"update-ref", "--no-deref", "-d", tipRef, from}
 	}
 	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), args...); err != nil {
-		return fail(CodeIntegrate, "git could not reset the integration ref", err)
+		return fail(CodeIntegrate, "git could not reset the integration ref; a lock file of the repository, such as packed-refs.lock, may be in the way", err)
 	}
 	return nil
 }

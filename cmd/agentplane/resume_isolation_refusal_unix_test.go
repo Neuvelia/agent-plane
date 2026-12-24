@@ -82,7 +82,11 @@ func TestResumeKeepsAForeignWorktreeDirectory(t *testing.T) {
 			abandoned, outside := f.worktrees(t)[0], canonicalDir(t)
 			writeText(t, filepath.Join(outside, "precious.txt"), "mine\n")
 			damage(t, abandoned, outside)
-			id, _ := f.resumeToEnd(t)
+			id, document := f.resumeToEnd(t)
+			retained := string(document.Isolation)
+			if !strings.Contains(retained, abandoned) || !strings.Contains(retained, "cannot prove that this is the run's own") {
+				t.Fatalf("the result does not name the kept directory: %s", retained)
+			}
 			if _, err := os.Stat(filepath.Join(outside, "precious.txt")); err != nil {
 				t.Fatalf("a foreign file is gone: %v", err)
 			}
@@ -137,7 +141,7 @@ func TestResumeRefusesUnknownIntegrationTip(t *testing.T) {
 	}{
 		"moved by hand": {func(t *testing.T, f isolatedRun, id string) {
 			isolationGit(t, f.source, "update-ref", f.ref(id), f.base)
-		}, "not in a state the event log explains"},
+		}, "not in a state the event log explains: it points to "},
 		"symbolic ref": {func(t *testing.T, f isolatedRun, id string) {
 			isolationGit(t, f.source, "symbolic-ref", f.ref(id), "HEAD")
 		}, "symbolic ref"},
@@ -291,5 +295,70 @@ func TestResumeOfIsolatedAgentNodes(t *testing.T) {
 	}
 	if merges := strings.Fields(isolationGit(t, f.source, "rev-list", "--first-parent", "HEAD..refs/agentplane/"+id+"/integrated")); len(merges) != 2 {
 		t.Fatalf("%d integrations", len(merges))
+	}
+}
+
+// The operator is told where the work is that --retry deletes, before and when
+// it is deleted, whatever the retention setting.
+func TestResumeSaysWhatRetryDeletes(t *testing.T) {
+	f := newIsolatedRun(t)
+	writeText(t, filepath.Join(f.marks, "die-a"), "")
+	crash(t, nil, f.runArgs("--retain-worktrees", "always")...)
+	id, abandoned := onlyRunID(t, f.dir), f.worktrees(t)[0]
+	code, document, errout := resumeJSON(t, f.store(), id)
+	if code != exitRun || document.Error == nil || !strings.Contains(document.Error.Message, "deletes its worktree "+strconv.Quote(abandoned)) {
+		t.Fatalf("code=%d %+v %s", code, document.Error, errout)
+	}
+	code, document, errout = resumeJSON(t, f.store(), id, "--retry", "a")
+	if code != exitOK || !slices.Contains(warningNames(document), resume.WarnWorktreeDiscard) ||
+		!strings.Contains(errout, "warning: worktree_discard: node a: its worktree "+strconv.Quote(abandoned)) {
+		t.Fatalf("code=%d %v %s", code, warningNames(document), errout)
+	}
+}
+
+// Nothing is claimed about a directory that will not be deleted.
+func TestResumeClaimsNoDeletionOfAForeignDirectory(t *testing.T) {
+	f := newIsolatedRun(t)
+	writeText(t, filepath.Join(f.marks, "die-a"), "")
+	crash(t, nil, f.runArgs()...)
+	writeText(t, filepath.Join(f.worktrees(t)[0], ".git"), "gitdir: "+canonicalDir(t)+"\n")
+	_, document, errout := resumeJSON(t, f.store(), onlyRunID(t, f.dir))
+	if document.Error == nil || strings.Contains(document.Error.Message, "deletes") {
+		t.Fatalf("%+v %s", document.Error, errout)
+	}
+}
+
+// The worktree of a kept node that was not released is named and left alone.
+func TestResumeNamesTheWorktreeAnEarlierProcessDidNotRelease(t *testing.T) {
+	f := newIsolatedRun(t)
+	crash(t, &beforeRemove, f.runArgs()...)
+	path := f.worktrees(t)[0]
+	_, document := f.resumeToEnd(t)
+	found := false
+	for _, w := range *document.Warnings {
+		found = found || w.Code == resume.WarnWorktreeLeft && strings.Contains(w.Text, "node a: the worktree "+strconv.Quote(path))
+	}
+	if !found {
+		t.Fatalf("warnings %v", *document.Warnings)
+	}
+	if _, err := os.Stat(filepath.Join(path, "a.txt")); err != nil {
+		t.Fatalf("the worktree was touched: %v", err)
+	}
+}
+
+// A finishing resume with nothing left to release creates no worktree root.
+func TestFinishingResumeCreatesNoWorktreeRoot(t *testing.T) {
+	f := newIsolatedRun(t)
+	crash(t, &afterIntegrate, f.runArgs("--run-timeout", "1h")...)
+	id := onlyRunID(t, f.dir)
+	editManifest(t, f.store(), id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
+	if err := os.RemoveAll(f.root); err != nil {
+		t.Fatal(err)
+	}
+	if code, document, errout := resumeJSON(t, f.store(), id); code != exitRunTimeout {
+		t.Fatalf("code=%d %+v %s", code, document.Error, errout)
+	}
+	if _, err := os.Lstat(f.root); !os.IsNotExist(err) {
+		t.Fatalf("the worktree root was created: %v", err)
 	}
 }

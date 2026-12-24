@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"maps"
+	"os"
 	"slices"
 
 	"agentplane/internal/domain/graph"
@@ -29,8 +30,35 @@ func observeIntegration(ctx context.Context, loaded loadedResume, facts *resume.
 		refs.Problem = "the refs of the run could not be read: " + err.Error()
 	}
 	facts.Integration = resume.IntegrationRef{
-		Observed: refs.Problem == "", Tip: refs.Tip, TipParents: refs.TipParents, UnitTips: refs.UnitTips,
+		Ref: refs.Ref, Observed: refs.Problem == "", Tip: refs.Tip, TipParents: refs.TipParents, UnitTips: refs.UnitTips,
 		Problem: refs.Problem, BlockedUnits: refs.BlockedUnits,
+	}
+}
+
+// observeWorktrees adds what the log leaves unreleased: the worktrees of
+// uncertain node runs that a retry would delete, and those of ended node runs
+// that stay. It reads and changes nothing.
+func observeWorktrees(ctx context.Context, loaded loadedResume, facts *resume.Facts) {
+	if !usesIsolation(loaded.graph.def) {
+		return
+	}
+	sourceRoot, base := resume.IsolationOf(loaded.log)
+	root, err := (&gitWorkspaces{root: loaded.launch.isolation.root}).resolveRoot()
+	facts.Worktrees = map[string]string{}
+	for _, w := range resume.Unreleased(loaded.log) {
+		if w.Ended {
+			if _, missing := os.Lstat(w.Path); missing == nil {
+				facts.LeftWorktrees = append(facts.LeftWorktrees, w)
+			}
+			continue
+		}
+		if err != nil {
+			continue // nothing can be proven without the worktree root
+		}
+		abandoned := worktree.Abandoned{RunID: string(loaded.log[0].RunID), NodeRunID: string(w.NodeRunID), RecordedPath: w.Path}
+		if path := worktree.Inspect(ctx, root, worktree.Source{Root: sourceRoot, BaseSHA: base}, abandoned); path != "" {
+			facts.Worktrees[w.NodeID] = path
+		}
 	}
 }
 
