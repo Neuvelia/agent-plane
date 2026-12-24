@@ -238,3 +238,16 @@ func TestApprovalPromptKeepsPrintableText(t *testing.T) {
 		t.Errorf("prompt:\n%q\nwant\n%q", got, want)
 	}
 }
+
+// A person must see that a value was cut: what is missing may change the answer.
+func TestApprovalPromptSaysThatAValueWasCut(t *testing.T) {
+	whole := run.ApprovalRequest{NodeID: "ask", Context: []events.ApprovalContext{{Name: "a", Value: "same"}, {Name: "b", Value: "end"}}}
+	cut := run.ApprovalRequest{NodeID: "ask", Context: []events.ApprovalContext{{Name: "a", Value: "same", Truncated: true}, {Name: "b", Value: "end"}}}
+	if got := promptFor(t, whole); strings.Contains(got, "(cut:") {
+		t.Errorf("%q", got)
+	}
+	want := "  a: same\n  (cut: the end of this value is not shown; the request keeps at most 1024 bytes)\n  b: end\n"
+	if got := promptFor(t, cut); !strings.Contains(got, want) {
+		t.Errorf("%q does not contain %q", got, want)
+	}
+}
