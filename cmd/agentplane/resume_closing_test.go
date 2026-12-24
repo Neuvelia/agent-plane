@@ -148,3 +148,17 @@ func TestARefusalShowsNoNameWhileASecretIsMissing(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// A text of the planner quotes file names; an escape must not hide a value.
+func TestSecretMaskReadsQuotedNames(t *testing.T) {
+	mask := secretMask{}
+	mask.add("a\tb")
+	text := `changed: "x-a\tb", "plain" and more`
+	if got := mask.applyQuoted(text); got != `changed: "x-***", "plain" and more` {
+		t.Fatalf("%q", got)
+	}
+	mask.missing = []string{"token"}
+	if got := mask.applyQuoted(text); got != `changed: "***", "***" and more` {
+		t.Fatalf("%q", got)
+	}
+}

@@ -79,6 +79,7 @@ func (r resumeRequest) plan(ctx context.Context, s store.Store, loaded loadedRes
 	if err != nil {
 		return planned, loaded.plannerFailure(ctx, isolatedRefusal(loaded, err), unobserved)
 	}
+	planned.plan.Warnings = loaded.maskedWarnings(ctx, planned.plan.Warnings)
 	return planned, nil
 }
 

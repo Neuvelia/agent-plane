@@ -40,10 +40,17 @@ printf '{"summary":"candidate","artifacts":[]}' >"$result"
 // red changed_files_scope check.
 func scopeCrash(t *testing.T, stray string, extra ...string) (store.Store, string, string) {
 	t.Helper()
+	return scopeCrashOver(t, stray, func(string) {}, extra...)
+}
+
+// scopeCrashOver is scopeCrash over a repository that prepare has added to.
+func scopeCrashOver(t *testing.T, stray string, prepare func(workspace string), extra ...string) (store.Store, string, string) {
+	t.Helper()
 	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
 	workspace, dir := t.TempDir(), t.TempDir()
 	isolationGit(t, workspace, "init", "-q")
 	isolationGit(t, workspace, "commit", "--allow-empty", "-qm", "base")
+	prepare(workspace)
 	binary := filepath.Join(t.TempDir(), "codex")
 	if err := os.WriteFile(binary, []byte(strings.ReplaceAll(scopeViolatingCodex, "@STRAY@", stray)), 0o700); err != nil {
 		t.Fatal(err)
@@ -80,7 +87,7 @@ outputs: {}
 func TestRunsResumeRefusesARetryThatWouldHideAStrayFile(t *testing.T) {
 	s, workspace, id := scopeCrash(t, "outside.go")
 	args := []string{"--retry", "work"}
-	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitRun, code: resume.CodeScopeViolation, message: `work: "outside.go"`})
+	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitRun, code: resume.CodeScopeViolation, message: `"outside.go"`})
 	_, document, _ := resumeJSON(t, s, id, args...)
 	if want := []cliPath{{NodeID: "work", Path: "outside.go"}}; !slices.Equal(document.Error.Paths, want) {
 		t.Fatalf("paths = %+v", document.Error.Paths)
@@ -94,10 +101,15 @@ func TestRunsResumeRefusesARetryThatWouldHideAStrayFile(t *testing.T) {
 	if err := os.Rename(moved, filepath.Join(workspace, ".git")); err != nil {
 		t.Fatal(err)
 	}
+	// Staged as well as written: deleting the file alone is not enough.
+	isolationGit(t, workspace, "add", "outside.go")
 	if err := os.Remove(filepath.Join(workspace, "outside.go")); err != nil {
 		t.Fatal(err)
 	}
-	if code, document, errout := resumeJSON(t, s, id, args...); code != exitOK || document.Status != "succeeded" {
+	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitRun, code: resume.CodeScopeViolation, message: "rm --cached"})
+	isolationGit(t, workspace, "rm", "--cached", "--ignore-unmatch", "--", "outside.go")
+	code, document, errout := resumeJSON(t, s, id, args...)
+	if code != exitOK || document.Status != "succeeded" || !slices.Contains(warningNames(document), resume.WarnLeftoversRestored) {
 		t.Fatalf("code=%d %+v %s", code, document, errout)
 	}
 }
@@ -111,6 +123,34 @@ func TestRunsResumeMasksARedactedValueInAFileName(t *testing.T) {
 		_, out, errout := resumeCLI(t, s, id, append([]string{"--retry", "work"}, mode...)...)
 		if strings.Contains(out+errout+logBytes(t, s, id), secret) {
 			t.Fatalf("%v shows the value: %q %q", mode, out, errout)
+		}
+	}
+}
+
+// The warning after a clean-up names the recorded files and what HEAD still
+// holds; a value in such a name is masked there too.
+func TestRunsResumeMasksARedactedValueInAWarning(t *testing.T) {
+	const secret = "warned-secret-4aa7"
+	t.Setenv("AP_STRAY_SECRET", secret)
+	stray := "leak-" + secret + ".go"
+	seed := func(workspace string) {
+		if err := os.WriteFile(filepath.Join(workspace, stray), []byte("original"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		isolationGit(t, workspace, "add", stray)
+		isolationGit(t, workspace, "commit", "-qm", "seed")
+	}
+	for _, mode := range [][]string{{"--json"}, nil} {
+		s, workspace, id := scopeCrashOver(t, stray, seed, "--redact-env", "AP_STRAY_SECRET")
+		// A commit keeps the change, so the warning quotes the name Git reports.
+		baseline := strings.TrimSpace(isolationGit(t, workspace, "rev-parse", "HEAD"))
+		isolationGit(t, workspace, "commit", "-qm", "stray", "--", stray)
+		isolationGit(t, workspace, "restore", "--source="+baseline, "--staged", "--worktree", "--", stray)
+		code, out, errout := resumeCLI(t, s, id, append([]string{"--retry", "work"}, mode...)...)
+		all := out + errout
+		if code != exitOK || strings.Contains(all+logBytes(t, s, id), secret) || !strings.Contains(all, "leak-***.go") ||
+			!strings.Contains(errout, "warning: leftovers_restored: ") || !strings.Contains(errout, "a commit holds that change") {
+			t.Fatalf("%v: code=%d %q %q", mode, code, out, errout)
 		}
 	}
 }

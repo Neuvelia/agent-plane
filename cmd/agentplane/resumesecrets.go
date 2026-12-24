@@ -17,7 +17,7 @@ import (
 )
 
 // What `runs resume` prints by itself does not pass the redactor of the runtime:
-// the path names of a refusal, and the result of a resume that only finishes a
+// the path names of a refusal and of a warning, and the result of a resume that only finishes a
 // run. Both are masked here.
 
 const maskedText = "***"
@@ -144,16 +144,61 @@ func (l loadedResume) plannerFailure(ctx context.Context, err, unobserved error)
 // they are quoted. Without every secret of the graph no name can be cleared, so
 // none is shown.
 func maskedRefusal(refusal resume.Refusal, mask secretMask) *resume.Refusal {
-	if len(mask.missing) > 0 {
-		refusal.Paths = nil
-		refusal.Detail = fmt.Sprintf("files were changed outside the allowed paths by the interrupted node run and still differ; their names are not shown, because a name may hold the value of a secret that is not set (%s); set it as for the run and repeat the command", strings.Join(mask.missing, ", "))
-		return &refusal
-	}
+	refusal.Detail = mask.applyQuoted(refusal.Detail)
 	paths := slices.Clone(refusal.Paths)
-	for i, path := range paths {
-		paths[i].Path = mask.apply(path.Path)
-		refusal.Detail = strings.ReplaceAll(refusal.Detail, strconv.Quote(path.Path), strconv.Quote(paths[i].Path))
+	for i := range paths {
+		paths[i].Path = mask.apply(paths[i].Path)
+	}
+	if len(mask.missing) > 0 {
+		paths = nil
+		refusal.Detail += mask.hiddenNote()
 	}
 	refusal.Paths = paths
 	return &refusal
+}
+
+// hiddenNote says why no file name is shown.
+func (m secretMask) hiddenNote() string {
+	return fmt.Sprintf(". File names are not shown, because a name may hold the value of a secret that is not set (%s); set it as for the run and repeat the command", strings.Join(m.missing, ", "))
+}
+
+// applyQuoted masks the names that a text of the planner quotes. Each is
+// unquoted first, so that an escape cannot hide a value, and all of them are
+// hidden while a secret is missing.
+func (m secretMask) applyQuoted(text string) string {
+	var out strings.Builder
+	for {
+		start := strings.IndexByte(text, '"')
+		if start < 0 {
+			return out.String() + text
+		}
+		out.WriteString(text[:start])
+		quoted, err := strconv.QuotedPrefix(text[start:])
+		if err != nil { // not a quoted name; nothing of the planner does this
+			return out.String() + m.apply(text[start:])
+		}
+		name, _ := strconv.Unquote(quoted) // QuotedPrefix returned a valid one
+		if len(m.missing) > 0 {
+			name = maskedText
+		}
+		out.WriteString(strconv.Quote(m.apply(name)))
+		text = text[start+len(quoted):]
+	}
+}
+
+// maskedWarnings is warnings with the file names they quote masked (F3.3-Q14).
+// The secrets are read only when a warning quotes a name.
+func (l loadedResume) maskedWarnings(ctx context.Context, warnings []resume.Warning) []resume.Warning {
+	quotes := func(w resume.Warning) bool { return strings.Contains(w.Text, `"`) }
+	if !slices.ContainsFunc(warnings, quotes) {
+		return warnings
+	}
+	mask := newSecretMask(ctx, l.graph.def, l.launch.redactions)
+	shown := slices.Clone(warnings)
+	for i := range shown {
+		if quotes(shown[i]) {
+			shown[i].Text = mask.applyQuoted(shown[i].Text)
+		}
+	}
+	return shown
 }
