@@ -353,8 +353,8 @@ func TestResumeAppliesDecisionsGivenInAdvance(t *testing.T) {
 		cut   events.Type
 		retry []string
 	}{
-		"pending":                    {cut: events.NodeReady},
-		"started, not yet asked":     {cut: events.NodeStarted, retry: []string{"ask"}},
+		"pending":                   {cut: events.NodeReady},
+		"started, not yet asked":    {cut: events.NodeStarted, retry: []string{"ask"}},
 		"decided, not yet finished": {cut: events.ApprovalDecided, retry: []string{"ask"}},
 	} {
 		cut := full.until(t, c.cut, "ask")

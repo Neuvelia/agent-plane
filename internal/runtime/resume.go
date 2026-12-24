@@ -106,17 +106,18 @@ func checkResumption(ctx context.Context, definition *graph.Definition, r Resump
 	if r.Log[0].GraphVersion != version || r.Log[0].GraphID != definition.ID {
 		return resumedRun{}, errors.New("resume: the graph definition is not the one the log records")
 	}
-	if err := checkDecisions(definition, r.Plan); err != nil {
-		return resumedRun{}, err
-	}
-	if err := checkResumeSupported(definition); err != nil {
+	if err := checkExecutable(definition, r.Plan); err != nil {
 		return resumedRun{}, err
 	}
 	identity := run.Result{GraphID: definition.ID, GraphVersion: version, RunID: r.Log[0].RunID, State: run.RunRunning}
 	return resumedRun{Resumption: r, definition: definition, options: options, recorded: recorded, identity: identity}, nil
 }
 
-func checkResumeSupported(definition *graph.Definition) error {
+// checkExecutable refuses a plan that this build cannot execute as it says.
+func checkExecutable(definition *graph.Definition, plan resume.Plan) error {
+	if err := checkDecisions(definition, plan); err != nil {
+		return err
+	}
 	isolated, err := isolatedNodes(definition)
 	if err != nil {
 		return err

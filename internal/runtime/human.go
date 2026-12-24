@@ -114,6 +114,19 @@ func (m *runMachine) newApproval(id string, n graph.NodeDefinition, in map[strin
 	return events.ApprovalRequestedPayload{Prompt: prompt, Context: contextItems, BlastRadius: m.blastRadius(id)}
 }
 
+// recordDecision appends the answer to request. A decision a provider already
+// accepted is a fact the person acted on, so it is recorded even if
+// cancellation arrived at the same moment; the node is then cancelled rather
+// than succeeded or failed.
+func (m *runMachine) recordDecision(request run.ApprovalRequest, decision run.Decision, r *logRedactor) {
+	comment, _ := truncateUTF8(redactText(r, decision.Comment), events.MaxApprovalComment)
+	verdict := events.ApprovalRejected
+	if decision.Approve {
+		verdict = events.ApprovalApproved
+	}
+	m.appendEvent(events.Event{Type: events.ApprovalDecided, NodeID: request.NodeID, NodeRunID: request.NodeRunID, Payload: events.ApprovalDecidedPayload{Decision: verdict, Comment: comment}})
+}
+
 // humanNode runs on a worker like any node. The node stays "running" for the
 // scheduler; waiting is the interval between approval_requested and
 // approval_decided. The batch barrier is unchanged, so nodes that share its
@@ -129,7 +142,6 @@ func (m *runMachine) humanNode(ctx context.Context, id string, n graph.NodeDefin
 		return done(nil, decisionError{"no decision provider"})
 	}
 	request := m.approvalOf(id, n, in, r)
-	nodeRunID := request.NodeRunID
 	decision, err := m.decisions.Decide(ctx, request)
 	if err != nil {
 		if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
@@ -137,15 +149,7 @@ func (m *runMachine) humanNode(ctx context.Context, id string, n graph.NodeDefin
 		}
 		return done(nil, decisionError{"decision provider failed"})
 	}
-	// A decision a provider already accepted is a fact the person acted on, so it
-	// is recorded even if cancellation arrived at the same moment; the node is
-	// then cancelled rather than succeeded or failed.
-	comment, _ := truncateUTF8(redactText(r, decision.Comment), events.MaxApprovalComment)
-	verdict := events.ApprovalRejected
-	if decision.Approve {
-		verdict = events.ApprovalApproved
-	}
-	m.appendEvent(events.Event{Type: events.ApprovalDecided, NodeID: id, NodeRunID: nodeRunID, Payload: events.ApprovalDecidedPayload{Decision: verdict, Comment: comment}})
+	m.recordDecision(request, decision, r)
 	if err := ctx.Err(); err != nil {
 		return done(nil, err)
 	}
