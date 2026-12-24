@@ -87,12 +87,26 @@ func truncateUTF8(s string, limit int) (string, bool) {
 func (m *runMachine) approvalOf(id string, n graph.NodeDefinition, in map[string]graph.Value, r *logRedactor) run.ApprovalRequest {
 	request := run.ApprovalRequest{RunID: m.result.RunID, NodeID: id, NodeRunID: m.nodes[id].NodeRunID}
 	payload, recorded := m.asked[id]
-	if !recorded {
+	if recorded {
+		payload = maskedRequest(payload, r)
+	} else {
 		payload = m.newApproval(id, n, in, r)
 		m.appendEvent(events.Event{Type: events.ApprovalRequested, NodeID: id, NodeRunID: request.NodeRunID, Payload: payload})
 	}
 	request.Prompt, request.Context, request.BlastRadius = payload.Prompt, slices.Clone(payload.Context), payload.BlastRadius.Clone()
 	return request
+}
+
+// maskedRequest is a recorded request with what this process redacts masked: a
+// value may have become a secret since the request was recorded. The event
+// stays as it is.
+func maskedRequest(p events.ApprovalRequestedPayload, r *logRedactor) events.ApprovalRequestedPayload {
+	p.Prompt = redactText(r, p.Prompt)
+	p.Context = slices.Clone(p.Context)
+	for i := range p.Context {
+		p.Context[i].Value = redactText(r, p.Context[i].Value)
+	}
+	return p
 }
 
 // newApproval builds the redacted, bounded request of node id.
