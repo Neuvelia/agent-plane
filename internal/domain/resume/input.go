@@ -72,6 +72,13 @@ type IntegrationRef struct {
 	// UnitTips maps a node ID to the commit its unit ref points to; a node
 	// without a unit ref is absent.
 	UnitTips map[string]string
+	// Problem says why the history cannot be used at all: another repository, a
+	// base commit that is gone, a lock file or a symbolic ref. It is shown to the
+	// operator, so it must be safe to print.
+	Problem string
+	// BlockedUnits maps a node ID to why its unit ref cannot be written. It
+	// counts only for a node that the resume runs.
+	BlockedUnits map[string]string
 }
 
 // Selection holds the operator's node flags in the order they were given. The

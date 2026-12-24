@@ -252,8 +252,8 @@ func resumeFacts(loaded loadedResume, processes resume.ProcessFacts) resume.Fact
 		GraphInputs: loaded.launch.manifest.GraphInputs, ValueFiles: map[string]resume.ValueFileState{},
 		RunLimit:  recordedRunLimit(loaded.graph.def, loaded.launch.manifest.RunTimeout),
 		Workspace: loaded.entered,
-		// A run without isolation has no integration ref. The ref of an isolated
-		// one is not read: the runtime cannot resume it yet (T6).
+		// A run without isolation has no integration ref; observeIntegration
+		// reads that of an isolated one.
 		Integration: resume.IntegrationRef{Observed: !usesIsolation(loaded.graph.def)},
 		Redacted:    len(loaded.launch.manifest.RedactEnv) > 0,
 	}

@@ -71,6 +71,7 @@ func (r resumeRequest) plan(ctx context.Context, s store.Store, loaded loadedRes
 	if err != nil {
 		return plannedResume{}, precedence(loaded.log, processes, err)
 	}
+	observeIntegration(ctx, loaded, &facts)
 	planned, err := planResume(s, loaded.log, facts, r.selection)
 	if !onlyFinishes(loaded.log, facts, planned.plan, err) {
 		if problem := loaded.startChecks(); problem != nil {
@@ -78,7 +79,7 @@ func (r resumeRequest) plan(ctx context.Context, s store.Store, loaded loadedRes
 		}
 	}
 	if err != nil {
-		return planned, loaded.plannerFailure(ctx, isolatedRefusal(loaded, err), unobserved)
+		return planned, loaded.plannerFailure(ctx, err, unobserved)
 	}
 	planned.plan.Warnings = loaded.maskedWarnings(ctx, planned.plan.Warnings)
 	return planned, nil
@@ -102,23 +103,6 @@ func (l *loadedResume) load(ctx context.Context, s store.Store, runID string) (f
 	leave, l.entered = enterWorkspace(manifest.WorkspacePath)
 	l.graph, err = readResumedGraph(ctx, l.launch, l.log[0].GraphVersion)
 	return leave, err
-}
-
-// isolatedRefusal replaces the refusal for the integration ref, which was not
-// read, by what is true: the runtime cannot resume isolated nodes yet.
-func isolatedRefusal(loaded loadedResume, err error) error {
-	var refusal *resume.Refusal
-	if !loaded.entered || !usesIsolation(loaded.graph.def) || !errors.As(err, &refusal) || refusal.Code != resume.CodeWorkspaceMissing {
-		return err
-	}
-	var nodes []string
-	for _, id := range slices.Sorted(maps.Keys(loaded.graph.def.Nodes)) {
-		single := &graph.Definition{Nodes: map[string]graph.NodeDefinition{id: loaded.graph.def.Nodes[id]}}
-		if usesIsolation(single) {
-			nodes = append(nodes, id)
-		}
-	}
-	return &runtime.ResumeUnsupportedError{Limit: runtime.ResumeIsolated, Nodes: nodes}
 }
 
 // compose builds the runtime options like `run`, from the restored settings,

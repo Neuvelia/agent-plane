@@ -12,6 +12,7 @@ import (
 
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/resume"
 	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
@@ -97,22 +98,47 @@ func (w gitWorkspace) CheckDirectory(relative string) error {
 }
 
 func (g *gitWorkspaces) Preflight(ctx context.Context, sourceWorkspace string) (runtime.WorkspaceSource, error) {
+	return g.preflight(func(root string) (worktree.Source, error) {
+		return worktree.Preflight(ctx, sourceWorkspace, root)
+	})
+}
+
+// PreflightAt implements runtime.ResumeWorkspaces.
+func (g *gitWorkspaces) PreflightAt(ctx context.Context, sourceWorkspace, baseSHA string) (runtime.WorkspaceSource, error) {
+	return g.preflight(func(root string) (worktree.Source, error) {
+		return worktree.PreflightAt(ctx, sourceWorkspace, root, baseSHA)
+	})
+}
+
+// preflight runs check against the worktree root and builds the manager once
+// the source passed.
+func (g *gitWorkspaces) preflight(check func(root string) (worktree.Source, error)) (runtime.WorkspaceSource, error) {
 	root, err := g.resolveRoot()
 	if err != nil {
 		return runtime.WorkspaceSource{}, err
 	}
-	src, err := worktree.Preflight(ctx, sourceWorkspace, root)
+	src, err := check(root)
 	if err != nil {
 		return runtime.WorkspaceSource{}, err
 	}
+	if _, err := g.open(root); err != nil {
+		return runtime.WorkspaceSource{}, err
+	}
+	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA}, nil
+}
+
+// open returns the manager of the worktree root, building it on first use.
+func (g *gitWorkspaces) open(root string) (*worktree.Manager, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.mgr == nil {
-		if g.mgr, err = worktree.NewManager(root); err != nil {
-			return runtime.WorkspaceSource{}, err
+		mgr, err := worktree.NewManager(root)
+		if err != nil {
+			return nil, err
 		}
+		g.mgr = mgr
 	}
-	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA}, nil
+	return g.mgr, nil
 }
 
 // Repository and Directory implement runtime.WorkspaceDirectories (F3.1c).
@@ -150,6 +176,8 @@ func (g *gitWorkspaces) manager() (*worktree.Manager, error) {
 // changed signature would silently record nothing.
 var _ runtime.NodeWorkspaces = (*gitWorkspaces)(nil)
 
+var _ runtime.ResumeWorkspaces = (*gitWorkspaces)(nil)
+
 // nodeWorkspaces is gitWorkspaces working for one node: its Create and
 // Integrate record their Git processes as that node's (ADR-0083).
 type nodeWorkspaces struct {
@@ -185,6 +213,43 @@ func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource
 	}
 	res, err := m.Integrate(ctx, n.source(s), tipRef, unitCommit)
 	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
+}
+
+// ResetIntegration implements runtime.ResumeWorkspaces.
+func (n nodeWorkspaces) ResetIntegration(ctx context.Context, s runtime.WorkspaceSource, tipRef string, reset resume.IntegrationReset) error {
+	m, err := n.manager()
+	if err != nil {
+		return err
+	}
+	return m.ResetIntegration(ctx, n.source(s), tipRef, reset.From, reset.To)
+}
+
+// Adopt implements runtime.ResumeWorkspaces. A resume that only finishes the run
+// has had no preflight, so the manager may be built here.
+func (n nodeWorkspaces) Adopt(ctx context.Context, s runtime.WorkspaceSource, abandoned runtime.AbandonedWorkspace) (runtime.Workspace, error) {
+	root, err := n.resolveRoot()
+	if err != nil {
+		return nil, err
+	}
+	m, err := n.open(root)
+	if err != nil {
+		return nil, err
+	}
+	h, err := m.Adopt(ctx, n.source(s), worktree.Abandoned(abandoned))
+	if h == nil {
+		return nil, err
+	}
+	return gitWorkspace{h}, err
+}
+
+// ResetIntegration without a node records nothing, like Integrate.
+func (g *gitWorkspaces) ResetIntegration(ctx context.Context, s runtime.WorkspaceSource, tipRef string, reset resume.IntegrationReset) error {
+	return nodeWorkspaces{gitWorkspaces: g}.ResetIntegration(ctx, s, tipRef, reset)
+}
+
+// Adopt implements runtime.ResumeWorkspaces.
+func (g *gitWorkspaces) Adopt(ctx context.Context, s runtime.WorkspaceSource, abandoned runtime.AbandonedWorkspace) (runtime.Workspace, error) {
+	return nodeWorkspaces{gitWorkspaces: g}.Adopt(ctx, s, abandoned)
 }
 
 // Create and Integrate without a node record nothing; the runtime calls ForNode.

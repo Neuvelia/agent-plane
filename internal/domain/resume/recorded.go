@@ -19,6 +19,8 @@ type Recorded struct {
 	Cancel run.CancelReason
 	// Nodes holds every node of the graph.
 	Nodes map[string]RecordedNode
+	// Isolation is zero for a run without isolated units.
+	Isolation Isolation
 }
 
 // RecordedNode is the latest node run of one node as the log left it.
@@ -44,6 +46,9 @@ type RecordedNode struct {
 	// Request is the node run's approval_requested; nil for a node that did not
 	// ask. A waiting human node is decided on exactly this, not on a new one.
 	Request *events.ApprovalRequestedPayload
+	// WorkspacePath is the worktree the node run recorded as prepared; empty for
+	// a node that is not isolated or was cut before the record. It is untrusted.
+	WorkspacePath string
 
 	startedAt time.Time
 }
@@ -75,7 +80,9 @@ func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *t
 	if err := matchPlan(plan, want); err != nil {
 		return Recorded{}, fmt.Errorf("the plan does not belong to the log: %w", err)
 	}
-	return record(log, h), nil
+	recorded := record(log, h)
+	recorded.Isolation = h.isolation(classes)
+	return recorded, nil
 }
 
 // matchPlan compares the classification, the times and the finish of plan with
@@ -179,6 +186,8 @@ func (n *RecordedNode) observeAttempt(e events.Event) {
 		p.Context = slices.Clone(p.Context)
 		p.BlastRadius = p.BlastRadius.Clone()
 		n.Request = &p
+	case events.WorkspacePreparedPayload:
+		n.WorkspacePath = p.Path
 	}
 }
 

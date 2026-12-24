@@ -1,5 +1,12 @@
 package resume
 
+import (
+	"maps"
+	"slices"
+
+	"agentplane/internal/domain/events"
+)
+
 // IntegrationReset moves the integration ref back to the last commit of kept
 // work with a compare-and-swap.
 type IntegrationReset struct {
@@ -14,6 +21,9 @@ type IntegrationReset struct {
 func checkWorkspace(h *history, classes map[string]class, facts Facts) (*IntegrationReset, error) {
 	if !facts.Workspace {
 		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the workspace of the run no longer exists"}
+	}
+	if problem := blockedBy(classes, facts.Integration); problem != "" {
+		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: problem}
 	}
 	if !facts.Integration.Observed {
 		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the integration ref of the run could not be read"}
@@ -60,4 +70,53 @@ func firstNonEmpty(a, b string) string {
 		return a
 	}
 	return b
+}
+
+// blockedBy is why the refs of the run cannot be written by the nodes that will
+// run, the first by node ID; empty when nothing stands in the way.
+func blockedBy(classes map[string]class, ref IntegrationRef) string {
+	if ref.Problem != "" {
+		return ref.Problem
+	}
+	for _, id := range slices.Sorted(maps.Keys(ref.BlockedUnits)) {
+		if c := classes[id]; c == classPending || c == classUncertain {
+			return "node " + id + ": " + ref.BlockedUnits[id]
+		}
+	}
+	return ""
+}
+
+// Isolation is what the log records about the isolated units of a run.
+type Isolation struct {
+	// SourceRoot and BaseSHA are those of the first worktree the log records;
+	// both are empty when none was prepared. They are untrusted text.
+	SourceRoot, BaseSHA string
+	// KeptTip is the integration commit of the last kept unit, empty without one.
+	KeptTip string
+	// Kept lists the integrated units of kept nodes in integration order.
+	Kept []KeptUnit
+}
+
+// KeptUnit is one integrated unit of a kept node.
+type KeptUnit struct{ NodeID, UnitCommit string }
+
+// IsolationOf reads the source repository and base commit a log records. They
+// are empty when no worktree was prepared.
+func IsolationOf(log []events.Event) (sourceRoot, baseSHA string) {
+	for _, e := range log {
+		if p, ok := e.Payload.(events.WorkspacePreparedPayload); ok {
+			return p.SourceRoot, p.BaseSHA
+		}
+	}
+	return "", ""
+}
+
+func (h *history) isolation(classes map[string]class) Isolation {
+	recorded := Isolation{SourceRoot: h.sourceRoot, BaseSHA: h.baseSHA, KeptTip: h.keptTip(classes)}
+	for _, i := range h.integrations {
+		if classes[i.nodeID] == classKept && h.nodes[i.nodeID].nodeRunID == i.nodeRunID {
+			recorded.Kept = append(recorded.Kept, KeptUnit{NodeID: i.nodeID, UnitCommit: i.unitCommit})
+		}
+	}
+	return recorded
 }

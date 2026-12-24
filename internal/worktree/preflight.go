@@ -95,15 +95,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err != nil {
 		return Source{}, err
 	}
-	if err := rejectSubmodules(ctx, root); err != nil {
-		return Source{}, err
-	}
-	// Before rejectDirtyTracked: `status` runs the clean filter of any file
-	// whose stat data changed.
-	if err := rejectFilterDrivers(ctx, root); err != nil {
-		return Source{}, err
-	}
-	if err := rejectDirtyTracked(ctx, root); err != nil {
+	if err := rejectUnusableSource(ctx, root); err != nil {
 		return Source{}, err
 	}
 	sha, err := baseCommit(ctx, root, baseSHA)
@@ -114,6 +106,20 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, err
 	}
 	return Source{Root: root, BaseSHA: sha}, nil
+}
+
+// rejectUnusableSource refuses a source that worktrees of HEAD would not
+// faithfully reproduce, or whose checkout would run commands.
+func rejectUnusableSource(ctx context.Context, root string) error {
+	if err := rejectSubmodules(ctx, root); err != nil {
+		return err
+	}
+	// Before rejectDirtyTracked: `status` runs the clean filter of any file
+	// whose stat data changed.
+	if err := rejectFilterDrivers(ctx, root); err != nil {
+		return err
+	}
+	return rejectDirtyTracked(ctx, root)
 }
 
 // baseCommit is recorded when that commit exists, else what HEAD points to.

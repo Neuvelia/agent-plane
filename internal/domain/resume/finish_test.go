@@ -460,3 +460,45 @@ func TestDecisionForANodeThatWillNotAskIsAUsageError(t *testing.T) {
 		})
 	}
 }
+
+// A lock file or a symbolic ref counts for the nodes that will run: the
+// integration history for any of them, a unit ref only for its own node.
+func TestPlanRefusesAHistoryOrUnitRefThatCannotBeWritten(t *testing.T) {
+	log := newLog().prepare("a", "a1").integrate("a", "a1", unitA, mergeA).
+		add("a", "a1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded), ValueRef: map[string]string{"out": hashOf("a")}}).prepare("b", "b1")
+	cases := map[string]struct {
+		ref     IntegrationRef
+		refused bool
+	}{
+		"history blocked":            {IntegrationRef{Problem: "locked"}, true},
+		"uncertain unit ref blocked": {IntegrationRef{Observed: true, Tip: mergeA, BlockedUnits: map[string]string{"b": "locked"}}, true},
+		"pending unit ref blocked":   {IntegrationRef{Observed: true, Tip: mergeA, BlockedUnits: map[string]string{"c": "locked"}}, true},
+		"kept unit ref blocked":      {IntegrationRef{Observed: true, Tip: mergeA, BlockedUnits: map[string]string{"a": "locked"}}, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			facts := goodFacts()
+			facts.Integration = c.ref
+			if c.refused {
+				if got := mustRefuse(t, log, facts, Selection{Retry: []string{"b"}}, CodeWorkspaceMissing); !strings.Contains(got.Detail, "locked") {
+					t.Fatalf("detail %q", got.Detail)
+				}
+				return
+			}
+			mustBuild(t, log, facts, Selection{Retry: []string{"b"}})
+		})
+	}
+}
+
+// An isolated node that is retried next to a shared one has no leftover check;
+// the shared one keeps its own.
+func TestRetryLeftoversOfMixedNodesCoverOnlyTheSharedOnes(t *testing.T) {
+	mixed := chainGraph()
+	mixed.Nodes["b"] = graph.NodeDefinition{Type: "agent", Config: graph.NodeConfig{"isolation": "worktree"}}
+	log := newLog().start("a", "a1").scopeCheck("a", "a1", events.CheckRed, "out.go").
+		start("b", "b1").scopeCheck("b", "b1", events.CheckRed, "isolated.go")
+	want := []RetryLeftover{entry("a", "a1", "out.go")}
+	if got := leftovers(t, log, mixed, "a", "b"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("entries = %+v, want %+v", got, want)
+	}
+}
