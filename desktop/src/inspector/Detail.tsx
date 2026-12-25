@@ -7,7 +7,7 @@ import type { MessageKey } from '../i18n'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from '../nodeDetailView'
 import { ApprovalBox } from '../approvalBox'
 import { DataTab } from '../nodeDataView'
-import { nodeView, type Attempt, type CheckView, type NodeView, type RunView } from '../reducer'
+import { attemptInRun, nodeView, type Attempt, type CheckView, type NodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
 import { useRunValues } from '../useRunValues'
 import { displayText } from '../editor/valueText'
@@ -112,9 +112,9 @@ function Feedback({ attempt, step, run }: { attempt: Attempt; step: Step; run: R
         <p className="ri-p small">{t('ri.told.acceptedText')}</p>
       </Section>
     )
-  const next = step.attempts.find((a) => a.number === attempt.number + 1)
+  const next = attemptInRun(step.attempts, attempt, attempt.number + 1)
   const last = attempt.number >= step.max
-  const title: MessageKey = next ? 'ri.told.next' : last ? 'ri.told.noneLeft' : run.status === 'running' ? 'ri.told.willBe' : 'ri.told.notSent'
+  const title: MessageKey = next ? 'ri.told.next' : last ? 'ri.told.noneLeft' : run.status === 'running' && !attempt.nodeRunLost ? 'ri.told.willBe' : 'ri.told.notSent'
   return (
     <Section n={3} title={t(title, { n: attempt.number + 1 })} testId="ri-told">
       <FeedbackQuote check={check} />
@@ -188,7 +188,7 @@ export function AttemptDetail({ run, step, attempt, kind, graph, onOpenSettings 
 export function LiveAttempt({ run, step, attempt, kind }: { run: RunView; step: Step; attempt: Attempt; kind?: string }) {
   const { t } = useI18n()
   const node = nodeView(run, step.id)
-  const previous = node.attempts.find((a) => a.number === attempt.number - 1)
+  const previous = attemptInRun(node.attempts, attempt, attempt.number - 1)
   const checkId = node.attempts.find((a) => a.check)?.check?.checkId
   const agent = kind === 'agent'
   return (

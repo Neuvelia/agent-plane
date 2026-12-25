@@ -97,6 +97,7 @@ as implemented merely because the full spec describes it.
 ## Choose regression tests
 
 - Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/agentplane/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
+- A resumed run in the inspector (F3.3 `run_resumed`: abandoned node runs, pairing of attempts inside one node run): `desktop/test/resumed-run.test.tsx`; fixture `test/fixtures/resumed-loop.json`.
 - Attempt tiers in the run inspector (F1.6b): `desktop/test/attempt-tier.test.tsx`; stories `Screens/InspectorAttemptTiers*`.
 - Check before attempt 1 (F1.4c): `desktop/test/baseline-check.test.tsx`; stories `Screens/InspectorBaseline*`.
 - Event reduction, replay and stream loss: `desktop/test/reducer.test.ts`;

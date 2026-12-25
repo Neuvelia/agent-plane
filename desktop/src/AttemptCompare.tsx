@@ -198,7 +198,7 @@ export function AttemptCompare({ run, node, kind, from, to, onChange }: { run: R
   // Outcomes are machine values from the engine and are shown literally, as OutcomePill does.
   const option = (id: string) => {
     const x = node.attempts.find((y) => y.id === id)!
-    return t('compare.option', { n: x.number, outcome: x.outcome ?? t(run.status === 'running' ? 'compare.running' : 'compare.interrupted') })
+    return t('compare.option', { n: x.number, outcome: x.outcome ?? t(run.status === 'running' && !x.nodeRunLost ? 'compare.running' : 'compare.interrupted') })
   }
   const unknown = t('compare.unknown')
   const notChecked = <span className="mu">{t('compare.notChecked')}</span>

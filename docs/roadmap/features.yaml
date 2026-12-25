@@ -3066,6 +3066,7 @@ features:
         evidence:
           - "desktop/test/run-inspector-model.test.ts::F2.5g-AC1"
           - "desktop/test/run-inspector.test.tsx::F2.5g-AC1"
+          - "desktop/test/resumed-run.test.tsx::F2.5g-AC1"
       - id: F2.5g-AC2
         text: "Steps are in dependency order with attempts nested, the stop marker and the selected attempt told as changed, checked, told."
         status: met
@@ -3106,7 +3107,7 @@ features:
     decisions: ["ADR-0072", "ADR-0026"]
     divergences: []
     tasks: []
-    note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light)."
+    note: "Presentation over existing events; the only new reduction is attempt_diff (schema 12). Boards: Run inspector, revised (failed light/dark, running light). A resumed run (F3.3, run_resumed) shows the attempts of a node run that was not continued as interrupted, not running (#207)."
   - id: F2.5h
     name: "Local profile name (desktop)"
     kind: derived

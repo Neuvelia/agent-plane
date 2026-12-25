@@ -127,7 +127,7 @@ export function scopeOf(check: CheckView | undefined): ScopeView {
 export function notObserved(a: Attempt, kind: string | undefined, runActive: boolean): NotObserved {
   if (kind === 'shell') return 'shell'
   if (a.outcome === 'execution_error' || a.outcome === 'cancelled') return 'failed'
-  if (a.outcome === undefined && runActive) return 'running'
+  if (a.outcome === undefined && runActive && !a.nodeRunLost) return 'running'
   return 'not_recorded'
 }
 
@@ -154,7 +154,7 @@ function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: strin
   const otherFiles = other.changedFiles ? new Set(other.changedFiles) : undefined
   const s: CompareSide = {
     attempt: a,
-    outcome: a.outcome ?? (runActive ? undefined : 'interrupted'),
+    outcome: a.outcome ?? (runActive && !a.nodeRunLost ? undefined : 'interrupted'),
     attemptMs: start !== undefined && end !== undefined ? Math.max(0, end - start) : undefined,
     check: a.check,
     scope,
