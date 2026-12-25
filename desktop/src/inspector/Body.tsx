@@ -38,7 +38,7 @@ export function InspectorBody({ run, graph, yaml, lost, onOpenSettings }: Inspec
         <div className="ri-swap" key={sel ? (sel.kind === 'overview' ? 'overview' : sel.kind === 'attempt' ? sel.attempt : sel.node) : 'none'}>
           {!sel && <p className="ri-p">{t('ri.noSteps')}</p>}
           {sel?.kind === 'overview' && <RunOverview run={run} graph={graph} yaml={yaml} lost={lost} focus={null} onOpenNode={openNode} />}
-          {step && attempt && (attempt.outcome === undefined && run.status === 'running' ? <LiveAttempt run={run} step={step} attempt={attempt} kind={kindOf(step.id)} /> : <AttemptDetail run={run} step={step} attempt={attempt} kind={kindOf(step.id)} graph={graph} onOpenSettings={onOpenSettings} />)}
+          {step && attempt && (attempt.outcome === undefined && !attempt.nodeRunLost && run.status === 'running' ? <LiveAttempt run={run} step={step} attempt={attempt} kind={kindOf(step.id)} /> : <AttemptDetail run={run} step={step} attempt={attempt} kind={kindOf(step.id)} graph={graph} onOpenSettings={onOpenSettings} />)}
           {step && !attempt && <StepDetail run={run} step={step} graph={graph} lost={lost} onOpenNode={openNode} onOpenSettings={onOpenSettings} />}
         </div>
       </section>

@@ -168,8 +168,9 @@ const OLDEST_PROGRESS_SCHEMA = 3
 export function ActivityView({ run, node }: { run: RunView; node: NodeView }) {
   const { t } = useI18n()
   const activity = node.activity
-  // In a run that is no longer running, a tool call left in_progress never finished.
-  const finished = run.status !== 'running'
+  // A tool call left in_progress never finished when the run is over, or when a resume did not continue its node run.
+  const ended = run.status !== 'running'
+  const lostAt = node.lostAtSequence ?? 0
   const attemptNumber = (id?: string) => node.attempts.find((a) => a.id === id)?.number
   const omitted = run.progressOmitted
   return (
@@ -196,7 +197,7 @@ export function ActivityView({ run, node }: { run: RunView; node: NodeView }) {
                   <pre className="log small" tabIndex={0} aria-label={t('activity.message', { n: index + 1 })}>
                     {item.text}
                   </pre>
-                ) : <span className="mono"> {itemText(item, t, finished)}</span>}
+                ) : <span className="mono"> {itemText(item, t, ended || item.sequence < lostAt)}</span>}
               </li>
             )
           })}
