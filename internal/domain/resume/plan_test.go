@@ -186,6 +186,18 @@ func TestSegmentEndingBeforeItStartedCountsAsZero(t *testing.T) {
 	}
 }
 
+// A clock that stepped back gives elapsed time too small, never a limit larger
+// than the recorded one.
+func TestRemainingNeverExceedsTheLimit(t *testing.T) {
+	limit := time.Hour
+	l := newLog().wait(-100*365*24*time.Hour).add("a", "a1", events.NodeReady, events.NodeReadyPayload{}).resumed().wait(-time.Hour).add("b", "b1", events.NodeReady, events.NodeReadyPayload{})
+	facts := goodFacts()
+	facts.RunLimit = &limit
+	if plan := mustBuild(t, l, facts, Selection{}); plan.Elapsed != 0 || *plan.Remaining != limit {
+		t.Fatalf("elapsed %v remaining %v", plan.Elapsed, *plan.Remaining)
+	}
+}
+
 func TestElapsedSaturatesOnHostileTimestamps(t *testing.T) {
 	l := newLog().wait(280*365*24*time.Hour).resumed().wait(280*365*24*time.Hour).add("a", "a1", events.NodeReady, events.NodeReadyPayload{})
 	facts := goodFacts()
