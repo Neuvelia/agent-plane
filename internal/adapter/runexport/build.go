@@ -10,6 +10,7 @@ import (
 const (
 	statusInterrupted = "interrupted"
 	statusRunning     = "running"
+	statusCancelled   = "cancelled"
 	statusReady       = "ready"
 	statusPending     = "pending"
 )
@@ -22,8 +23,8 @@ var ErrNoEvents = errors.New("runexport: run has no events")
 var ErrRunning = errors.New("runexport: run is still running")
 
 // Build derives the export model from the events of one run. It is
-// deterministic: nodes follow the sequence of their first event and attempts
-// their number. Events of unknown type and fields it does not read are ignored.
+// deterministic: nodes follow the sequence of their first event; attempts
+// follow their node run in log order, then their number. Events of unknown type and fields it does not read are ignored.
 func Build(in Input) (Run, error) {
 	if len(in.Events) == 0 {
 		return Run{}, ErrNoEvents
@@ -43,6 +44,8 @@ type builder struct {
 	summary Run
 	nodes   map[string]*nodeAccumulator
 	order   []*nodeAccumulator
+	// segment counts the run_resumed events read so far.
+	segment int
 }
 
 func newBuilder(in Input) *builder {
@@ -56,11 +59,13 @@ func (b *builder) add(e events.Event) {
 		b.runStarted(e, p)
 	case events.RunFinishedPayload:
 		b.runFinished(e, p)
+	case events.RunResumedPayload:
+		b.segment++
 	}
 	if e.NodeID == "" {
 		return
 	}
-	b.node(e).apply(e)
+	b.node(e).apply(e, b.segment)
 }
 
 func (b *builder) noteEnvelope(e events.Event) {
