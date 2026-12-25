@@ -24,6 +24,8 @@ type restoredLaunch struct {
 	table      adapterTable
 	adapters   adapterFlags
 	redactions []string
+	// redactNames are the variables whose values count as redacted.
+	redactNames inputFlags
 	// unsetRedact are recorded --redact-env names that are not set now. They
 	// matter only to a resume that starts a node.
 	unsetRedact []string
@@ -49,6 +51,7 @@ func restoreLaunch(ctx context.Context, manifest store.Manifest) (restoredLaunch
 		return launch, refusedSetting(err)
 	}
 	launch.redactions, launch.unsetRedact, err = restoreRedactions(manifest.RedactEnv)
+	launch.redactNames = manifest.RedactEnv
 	return launch, err
 }
 
@@ -93,7 +96,7 @@ func restoreRedactions(names []string) (values, unset []string, err error) {
 		}
 	}
 	if values, err = redactionsFromEnv(set); err != nil {
-		return nil, nil, &resumeUsageError{err}
+		return nil, nil, &resumeUsageError{err: err, code: redactionInvalidCode}
 	}
 	return values, unset, nil
 }
@@ -127,11 +130,7 @@ func enterWorkspace(dir string) (leave func(), entered bool) {
 // checkAdapterBinaries refuses a resume whose remaining Agent nodes name a
 // recorded adapter that is no longer usable (F3.3 FR4). `run` would find out
 // only when the node executes, which here is after run_resumed.
-func checkAdapterBinaries(ctx context.Context, def *graph.Definition, remaining []string, chosen adapterFlags) error {
-	starting := &graph.Definition{Nodes: map[string]graph.NodeDefinition{}}
-	for _, id := range remaining {
-		starting.Nodes[id] = def.Nodes[id]
-	}
+func checkAdapterBinaries(ctx context.Context, starting *graph.Definition, chosen adapterFlags) error {
 	adapters := chosen.adapters()
 	for _, id := range sortedAdapters(nodesByAdapter(starting)) {
 		if adapters[id] == nil {

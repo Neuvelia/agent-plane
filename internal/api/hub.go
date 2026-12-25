@@ -51,10 +51,15 @@ type LiveRun struct {
 	events  []events.Event
 	done    bool
 	err     string // set when the run could not be persisted; the run is stopped
+	stopped string // set when a resume stopped before it started any node
 	changed chan struct{}
 	// cancel stops the run with the cause user_cancel (ADR-0079); nil when the
 	// StartFunc offers no cancel.
 	cancel *runtime.CancelHandle
+	// prior is the entry this one took the place of; withdrawn marks an open
+	// that appended nothing. Both are guarded by Hub.mu.
+	prior     *LiveRun
+	withdrawn bool
 }
 
 // Finished reports whether the run reached run_finished or failed to persist.
@@ -74,6 +79,34 @@ func (r *LiveRun) Err() string {
 func (r *LiveRun) fail(msg string) {
 	r.mu.Lock()
 	r.err = msg
+	r.done = true
+	old := r.changed
+	r.changed = make(chan struct{})
+	r.mu.Unlock()
+	close(old)
+}
+
+// stop ends the streams of a resume that started no node, with why.
+func (r *LiveRun) stop(msg string) {
+	r.mu.Lock()
+	r.stopped = msg
+	r.done = true
+	old := r.changed
+	r.changed = make(chan struct{})
+	r.mu.Unlock()
+	close(old)
+}
+
+// Stopped is why a resume of the run started no node, or "".
+func (r *LiveRun) Stopped() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.stopped
+}
+
+// end closes the streams of a run that will get no further event.
+func (r *LiveRun) end() {
+	r.mu.Lock()
 	r.done = true
 	old := r.changed
 	r.changed = make(chan struct{})
@@ -110,27 +143,29 @@ func (r *LiveRun) From(from int) ([]events.Event, bool, <-chan struct{}) {
 type Hub struct {
 	mu      sync.Mutex
 	runs    map[string]*LiveRun
-	pending map[events.NodeRunID]*pending
-	decided map[events.NodeRunID]decidedRecord
+	pending map[waitKey]*pending
+	decided map[waitKey]Recorded
 	// afterRegister is a test seam called once a wait is registered and before
 	// Decide blocks. It is nil in production.
 	afterRegister func()
 	registered    chan struct{} // closed and replaced whenever an approval registers
 }
 
-// decidedRecord keeps the run a decision belongs to, so a repeat from another
-// run is "not pending" (404) and never reveals this decision.
-type decidedRecord struct {
-	runID string
-	rec   Recorded
+// waitKey names one waiting node run. A resumed run takes its node run IDs from
+// its log, so they are unique only within a run; a repeat from another run is
+// "not pending" (404) and never reveals a decision.
+type waitKey struct {
+	runID     string
+	nodeRunID events.NodeRunID
 }
 
 func NewHub() *Hub {
-	return &Hub{runs: map[string]*LiveRun{}, pending: map[events.NodeRunID]*pending{}, decided: map[events.NodeRunID]decidedRecord{}, registered: make(chan struct{})}
+	return &Hub{runs: map[string]*LiveRun{}, pending: map[waitKey]*pending{}, decided: map[waitKey]Recorded{}, registered: make(chan struct{})}
 }
 
 // Slot is a run that has been requested but whose ID is not known until its
-// first event. Sink is the runtime.Options.Persist hook.
+// first event. Sink is the runtime.Options.Persist hook. A resumed run is known
+// before that: open gives it the events it already has.
 type Slot struct {
 	hub     *Hub
 	next    func(events.Event) error
@@ -157,14 +192,82 @@ func (s *Slot) Sink(e events.Event) error {
 	}
 	s.once.Do(func() {
 		s.runID = string(e.RunID)
-		s.live = &LiveRun{id: s.runID, changed: make(chan struct{}), cancel: s.cancel}
-		s.hub.mu.Lock()
-		s.hub.runs[s.runID] = s.live
-		s.hub.mu.Unlock()
+		if s.live == nil {
+			s.register(s.runID, nil)
+		}
+		s.hub.keep(s.live)
 		close(s.Started)
 	})
 	s.live.append(e)
 	return err
+}
+
+// register makes the run visible under runID with the events it already has.
+func (s *Slot) register(runID string, prior []events.Event) {
+	s.live = &LiveRun{id: runID, events: append([]events.Event{}, prior...), changed: make(chan struct{}), cancel: s.cancel}
+	s.hub.mu.Lock()
+	defer s.hub.mu.Unlock()
+	s.live.prior = s.hub.runs[runID]
+	s.hub.runs[runID] = s.live
+}
+
+// open registers an interrupted run before anything is appended to it, so that
+// no stream can see a new event of it without the hub serving the whole log.
+// prior is the recorded log and is not empty.
+func (s *Slot) open(prior []events.Event) { s.register(string(prior[0].RunID), prior) }
+
+// discard takes back an open whose run appended nothing: streams that followed
+// it end after the recorded log, and the hub is as it was. An entry that is no
+// longer this slot's is left alone, and a withdrawn entry is never put back,
+// whatever order two resumes of a run end in.
+func (s *Slot) discard() {
+	select {
+	case <-s.Started:
+		return
+	default:
+	}
+	if s.live == nil {
+		return
+	}
+	s.hub.withdraw(s.live)
+	s.live.end()
+}
+
+// withdraw replaces entry, if it is the current one, by the latest entry
+// before it that was not withdrawn itself.
+func (h *Hub) withdraw(entry *LiveRun) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry.withdrawn = true
+	if h.runs[entry.id] != entry {
+		return
+	}
+	prior := entry.prior
+	for prior != nil && prior.withdrawn {
+		prior = prior.prior
+	}
+	if prior == nil {
+		delete(h.runs, entry.id)
+		return
+	}
+	h.runs[entry.id] = prior
+}
+
+// keep drops what entry replaced: a run that appended an event cannot be
+// withdrawn, so no earlier log has to be retained for it.
+func (h *Hub) keep(entry *LiveRun) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry.prior = nil
+}
+
+// Stop marks a resume that stopped before it started any node.
+func (s *Slot) Stop(why string) {
+	select {
+	case <-s.Started:
+		s.live.stop(why)
+	default:
+	}
 }
 
 // Fail marks the run as stopped by a persistence failure. Streams end with an
@@ -217,8 +320,12 @@ func (h *Hub) Pending() []PendingApproval {
 // Decide implements runtime.DecisionProvider.
 func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision, error) {
 	p := &pending{ch: make(chan run.Decision, 1), info: PendingApproval{RunID: string(req.RunID), NodeID: req.NodeID, NodeRunID: req.NodeRunID, Prompt: req.Prompt, Context: append([]events.ApprovalContext{}, req.Context...), BlastRadius: req.BlastRadius.Clone()}}
+	key := waitKey{string(req.RunID), req.NodeRunID}
 	h.mu.Lock()
-	h.pending[req.NodeRunID] = p
+	// A node run that waits has no decision: one this server took before the
+	// run was interrupted, and whose record was lost, must not answer it.
+	delete(h.decided, key)
+	h.pending[key] = p
 	old := h.registered
 	h.registered = make(chan struct{})
 	hook := h.afterRegister
@@ -240,7 +347,7 @@ func (h *Hub) Decide(ctx context.Context, req run.ApprovalRequest) (run.Decision
 			return d, nil
 		default:
 		}
-		delete(h.pending, req.NodeRunID)
+		delete(h.pending, key)
 		return run.Decision{}, ctx.Err()
 	}
 }
@@ -252,16 +359,14 @@ func (h *Hub) Submit(runID string, nodeRunID events.NodeRunID, approve bool, com
 	if len(comment) > events.MaxApprovalComment || !utf8.ValidString(comment) {
 		return Recorded{}, false, ErrInvalidComment
 	}
+	key := waitKey{runID, nodeRunID}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if prior, ok := h.decided[nodeRunID]; ok {
-		if prior.runID != runID {
-			return Recorded{}, false, ErrNotPending
-		}
-		return prior.rec, true, nil
+	if prior, ok := h.decided[key]; ok {
+		return prior, true, nil
 	}
-	p, ok := h.pending[nodeRunID]
-	if !ok || p.info.RunID != runID {
+	p, ok := h.pending[key]
+	if !ok {
 		return Recorded{}, false, ErrNotPending
 	}
 	verdict := events.ApprovalRejected
@@ -269,8 +374,8 @@ func (h *Hub) Submit(runID string, nodeRunID events.NodeRunID, approve bool, com
 		verdict = events.ApprovalApproved
 	}
 	rec = Recorded{Decision: verdict, Comment: comment}
-	h.decided[nodeRunID] = decidedRecord{runID: runID, rec: rec}
-	delete(h.pending, nodeRunID)
+	h.decided[key] = rec
+	delete(h.pending, key)
 	p.ch <- run.Decision{Approve: approve, Comment: comment}
 	return rec, false, nil
 }

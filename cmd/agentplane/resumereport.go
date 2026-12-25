@@ -83,8 +83,18 @@ func (e *resumeRefusedError) Unwrap() error { return e.err }
 
 func refused(err error) error { return &resumeRefusedError{err} }
 
+// Codes the API gives to what `run` reports as a usage error; the command
+// gives none.
+const (
+	redactionUnsetCode   = "redaction_variable_unset"
+	redactionInvalidCode = "redaction_variable_invalid"
+)
+
 // resumeUsageError is what `run` reports as a usage error.
-type resumeUsageError struct{ err error }
+type resumeUsageError struct {
+	err  error
+	code string
+}
 
 func (e *resumeUsageError) Error() string { return e.err.Error() }
 
@@ -146,6 +156,13 @@ func (r resumeRequest) failureOf(err error) runFailure {
 }
 
 func (r resumeRequest) refusalFailure(refusal *resume.Refusal) runFailure {
+	problem := refusalLists(refusal)
+	problem.Message = r.refusalText(refusal)
+	return runFailure{exit: exitRun, status: "error", problem: problem}
+}
+
+// refusalLists is what a refusal names, without its text.
+func refusalLists(refusal *resume.Refusal) *cliError {
 	problem := &cliError{Kind: resumeErrorKind, Code: refusal.Code, Nodes: refusal.Nodes, PIDs: refusal.PIDs}
 	for _, path := range refusal.Paths {
 		problem.Paths = append(problem.Paths, cliPath{NodeID: path.NodeID, Path: terminalSafe(path.Path), AcceptedBy: path.AcceptedBy})
@@ -153,8 +170,7 @@ func (r resumeRequest) refusalFailure(refusal *resume.Refusal) runFailure {
 	for _, value := range refusal.Values {
 		problem.Values = append(problem.Values, cliValue{NodeID: value.NodeID, Port: value.Port, SHA256: value.SHA256})
 	}
-	problem.Message = r.refusalText(refusal)
-	return runFailure{exit: exitRun, status: "error", problem: problem}
+	return problem
 }
 
 // refusalText adds what only the command knows: the store it was given and the

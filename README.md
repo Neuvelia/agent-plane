@@ -147,6 +147,14 @@ commit of its first process: the integration ref is moved back to the last kept 
 node is removed only when it is provably the run's own. A secret that was changed since the first process is not noticed: its old
 value can reach the log and the command's output.
 
+`POST /runs/{id}/resume` of the loopback API is the same resume (`{"approve":[],"reject":[],"retry":[]}`; `202` with the
+run ID and warnings, `409` with the `E_RESUME_*` code otherwise). `serve` resumes only a run whose recorded workspace is
+the directory it works in, runs Agent nodes only with the adapters it was started with (same binary and option) in
+registered repositories, and never widens its own policy mode, concurrency or redactions. A run recorded as `audit`
+and resumed once by an enforcing `serve` has `enforce` in its log: unless the graph enforces, `runs resume` refuses it
+afterwards and only this route resumes it, in enforce mode. A human node that the body
+does not decide waits for `POST /runs/{id}/decisions/{nodeRun}`.
+
 `runs orphans` reports the processes a stored run may have left behind after its runner died
 (ADR-0083). Without `--terminate` it only reports: it signals nothing and changes no file. Every stored run (`run
 --store-dir` and `serve`) records the processes of its Shell nodes, agent CLIs and command Gates, and the Git commands

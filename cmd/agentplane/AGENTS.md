@@ -14,6 +14,7 @@ graph semantics, scheduler transitions or event schemas.
 | Command routing, `run` flags and preflight | `cli.go` |
 | What `run` and `runs resume` share: runtime options, executor, watch, writer close, exit codes, output | `runshared.go` |
 | `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), masking of secret values in what the command prints by itself (`resumesecrets.go`), the refs of an isolated run (`resumeisolation.go`) | `resume*.go` |
+| `POST /runs/{id}/resume` (F3.3 T9): the preconditions it shares with the command (`resumecheck.go`), the limits of `serve` and the execution (`serveresume.go`), HTTP answers of the refusals (`serveresumerefusals.go`) | `resumecheck.go`, `serveresume*.go` |
 | Shared CLI/API static diagnostics | `validation.go` |
 | `graph import` (F0.1a, ADR-0069): report and errors on stderr, `--json` ones on stdout only with `--output`; exit 0, 1, 2 or 3 | `graphimport.go` |
 | Typed `--input` and named-environment redaction values | `inputs.go` |
@@ -171,7 +172,14 @@ that to `recordProcesses`.
 `runs resume` appends nothing before every precondition passed, and treats the
 manifest as untrusted: a new launch setting needs its check in `restoreLaunch`.
 It changes the process working directory to the recorded workspace, so resolve
-every path of the command line before that. A path the manifest names is read
+every path of the command line before that. Anything both `runs resume` and the
+API route need belongs in `resumecheck.go`; what differs per process is a
+`resumeHost`. `serve` never changes its directory or environment, and a new
+launch setting that could widen what it was started with is settled in
+`serveHost.settle` or `checkStarting`. The route releases a run lock it wired
+only through `serveResumer.release`, and no refusal quotes the content of a
+graph file that does not parse (`unparsedGraph`). A new refusal needs its HTTP answer in
+`serveresumerefusals.go` and a row in `TestResumeAPIMatchesCLIRefusals`. A path the manifest names is read
 only as a regular file (`readGraphFile`). Whatever it prints that did not pass
 the runtime's redactor (file names in refusals and warnings, Git messages, a
 finishing resume's output) goes through `secretMask`.
@@ -192,6 +200,8 @@ finishing resume's output) goes through `secretMask`.
   processes: `crash_test.go` (helper processes `TestCrashHelperProcess`,
   `TestCrashEventsHelperProcess`).
 - `runs prune`, its exit codes and the serve-start retention: `prune_test.go`.
+- The resume route against the command, over `serve` processes and its limits:
+  `resume_api_test.go`, `resume_api_unix_test.go`, `resume_api_limits_test.go`.
 - Process reports: `orphans_test.go` (fake process table, store unchanged),
   `orphans_unix_test.go`, `orphans_linux_test.go` (real processes).
 - Termination: `orphansterminate_test.go` (fake `stop`), `orphansterminate_unix_test.go`,

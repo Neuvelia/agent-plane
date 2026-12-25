@@ -33,50 +33,15 @@ type StartError struct {
 	Code        string
 	Nodes       []string
 	Diagnostics []graph.Diagnostic
+	// PIDs, Values and Paths are what a refused resume names besides nodes
+	// (F3.3 FR2). Paths are workspace paths as `runs resume --json` gives them;
+	// a start sets none of the three.
+	PIDs   []int
+	Values []RefusedValue
+	Paths  []RefusedPath
 }
 
 func (e *StartError) Error() string { return e.Message }
-
-// startGate decides once whether a start is abandoned by its client or has
-// begun. Whichever comes first wins, so a run that began is never cancelled by
-// the request that started it, and an abandoned start never begins.
-type startGate struct {
-	mu               sync.Mutex
-	begun, abandoned bool
-	cancel           context.CancelFunc
-}
-
-type startGateKey struct{}
-
-func (g *startGate) abandon() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if !g.begun {
-		g.abandoned = true
-		g.cancel()
-	}
-}
-
-func (g *startGate) begin() error {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.abandoned {
-		return context.Canceled
-	}
-	g.begun = true
-	return nil
-}
-
-// BeginRun marks the start as begun: a StartFunc calls it right before it
-// creates the run. It returns context.Canceled when the client already left,
-// in which case the StartFunc must create nothing. A context that did not come
-// from POST /runs has no gate and always begins.
-func BeginRun(ctx context.Context) error {
-	if g, ok := ctx.Value(startGateKey{}).(*startGate); ok {
-		return g.begin()
-	}
-	return nil
-}
 
 // StorageError wraps a failure to persist a run's events. Only this kind of
 // error marks a started run as "could not be stored"; any other failure after a
@@ -143,6 +108,9 @@ type Server struct {
 	// for a granted validation (ADR-0073), built by the composition root over
 	// internal/gitstate. Nil omits workspace_state.
 	WorkspaceCount WorkspaceCountFunc
+	// Resume continues an interrupted run for POST /runs/{id}/resume (F3.3);
+	// nil answers 503.
+	Resume ResumeFunc
 
 	docs     docState  // graph document grants (ADR-0021)
 	repos    repoState // repository grants (ADR-0063)
@@ -225,6 +193,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancelRun)
+	mux.HandleFunc("POST /runs/{id}/resume", s.resumeRun)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
 	mux.HandleFunc("POST /graphs/grants", s.grants)
@@ -265,8 +234,12 @@ type errorBody struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Diagnostics []graph.Diagnostic `json:"diagnostics,omitempty"`
-	// Nodes lists the ids of the graph nodes a refused start is about.
+	// Nodes lists the ids of the graph nodes a refused start or resume is about.
 	Nodes []string `json:"nodes,omitempty"`
+	// PIDs, Values and Paths are the other lists of a refused resume.
+	PIDs   []int          `json:"pids,omitempty"`
+	Values []RefusedValue `json:"values,omitempty"`
+	Paths  []RefusedPath  `json:"paths,omitempty"`
 	// Detail carries the structured editing error; CurrentHash the hash a stale
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
@@ -311,11 +284,7 @@ func (s *Server) listRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range runs {
 		if live, ok := s.Hub.Live(runs[i].RunID); ok {
-			if msg := live.Err(); msg != "" {
-				runs[i].Error = "run stopped: could not be stored (" + msg + ")"
-			} else if !live.Finished() {
-				runs[i].Status = "running"
-			}
+			describeLive(&runs[i], live)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
@@ -329,11 +298,7 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if live, ok := s.Hub.Live(id); ok {
-		if msg := live.Err(); msg != "" {
-			rec.Summary.Error = "run stopped: could not be stored (" + msg + ")"
-		} else if !live.Finished() {
-			rec.Summary.Status = "running"
-		}
+		describeLive(&rec.Summary, live)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)})
 }
@@ -354,6 +319,7 @@ func refusalBody(se *StartError) errorBody {
 		b.Error.Code = se.Code
 	}
 	b.Nodes, b.Diagnostics = se.Nodes, se.Diagnostics
+	b.PIDs, b.Values, b.Paths = se.PIDs, se.Values, se.Paths
 	return b
 }
 
@@ -390,55 +356,12 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	// can see is already durable.
 	slot := s.Hub.NewSlot(nil)
 	slot.cancel = runtime.NewCancelHandle()
-	failed := make(chan error, 1)
-	s.mu.Lock()
-	if s.draining {
-		s.mu.Unlock()
-		writeError(w, http.StatusServiceUnavailable, "shutting_down", "the server is shutting down")
-		return
-	}
-	s.active.Add(1)
-	s.mu.Unlock()
-	// A client that leaves before the run began abandons the start: the checks
-	// the StartFunc still runs see a cancelled context and no run is created.
-	// The StartFunc calls BeginRun right before it creates the run; from then
-	// on the run outlives the request, and the latch decides that exactly once.
-	baseCtx, release := context.WithCancel(s.baseCtx)
-	gate := &startGate{cancel: release}
-	startCtx := context.WithValue(baseCtx, startGateKey{}, gate)
-	go func() {
-		defer s.active.Done()
-		defer release()
-		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel}, slot.Sink, s.Hub)
-		var storage *StorageError
-		if errors.As(err, &storage) {
-			slot.Fail(err) // a started run that could not be stored is stopped and flagged
-		}
-		failed <- err
-	}()
-	select {
-	case <-slot.Started:
-		writeJSON(w, http.StatusAccepted, map[string]string{"run_id": slot.RunID()})
-	case err := <-failed:
-		select {
-		case <-slot.Started: // the run began and already finished; it is listed normally
-			writeJSON(w, http.StatusAccepted, map[string]string{"run_id": slot.RunID()})
-			return
-		default:
-		}
-		var se *StartError
-		if errors.As(err, &se) {
-			writeJSON(w, se.Status, refusalBody(se))
-			return
-		}
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "internal", "run failed to start")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "internal", "run ended without events")
-	case <-r.Context().Done():
-		gate.abandon()
-	}
+	request := StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel}
+	s.dispatch(w, r, backgroundRun{
+		slot:     slot,
+		work:     func(ctx context.Context) error { return s.Start(ctx, request, slot.Sink, s.Hub) },
+		accepted: func() any { return map[string]string{"run_id": slot.RunID()} },
+	})
 }
 
 type decisionBody struct {
@@ -606,8 +529,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			next += len(batch)
-			if done && live.Err() != "" {
-				body, _ := json.Marshal(map[string]string{"message": "the run was stopped because it could not be stored"})
+			if body := streamError(live); done && body != nil {
 				_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", body)
 				flusher.Flush()
 				return

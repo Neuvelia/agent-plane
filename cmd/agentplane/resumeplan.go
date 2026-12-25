@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"syscall"
 	"time"
 
@@ -47,9 +48,21 @@ func readGraphFile(ctx context.Context, path string) (*graph.Definition, []byte,
 	}
 	def, err := yamlgraph.Parse(data)
 	if err != nil {
-		return nil, nil, fmt.Errorf("parse graph file %q: %w", path, err)
+		return nil, nil, unparsedGraph(path, err)
 	}
 	return def, data, nil
+}
+
+// unparsedGraph says where a graph file does not parse, and nothing of what it
+// holds: the parser quotes keys, anchors and the start of values, and which of
+// them are secret is not known for a file that cannot be read.
+func unparsedGraph(path string, parse error) error {
+	lines := yamlgraph.ErrorLines(parse)
+	at := ""
+	if len(lines) > 0 {
+		at = " at line " + strings.Join(lines, ", ")
+	}
+	return fmt.Errorf("parse graph file %q: not a valid graph definition%s; the content is not shown here, run `agentplane graph validate` on the file to see why", path, at)
 }
 
 // cancellableReader stops a long read when its context ends.
@@ -74,8 +87,8 @@ func readResumedGraph(ctx context.Context, launch restoredLaunch, recorded strin
 		return resumedGraph{}, unusableGraph(recorded, err)
 	}
 	version, err := graph.SemanticVersion(def, yamlgraph.Marshal)
-	if err != nil {
-		return resumedGraph{}, unusableGraph(recorded, err)
+	if err != nil { // the error could quote the file
+		return resumedGraph{}, unusableGraph(recorded, errors.New("the graph has no version"))
 	}
 	read := resumedGraph{def: def, bytes: data, version: version}
 	if version != recorded {
@@ -96,8 +109,8 @@ func readResumedGraph(ctx context.Context, launch restoredLaunch, recorded strin
 // configured secrets.
 func (g resumedGraph) checkSecrets(launch restoredLaunch) error {
 	if len(launch.adapters.ids) > 0 {
-		if err := requireRedactedAgentEnvironment(g.def, launch.manifest.RedactEnv, os.LookupEnv); err != nil {
-			return &resumeUsageError{err}
+		if err := requireRedactedAgentEnvironment(g.def, launch.redactNames, os.LookupEnv); err != nil {
+			return &resumeUsageError{err: err, code: agentEnvironmentNotRedactedCode}
 		}
 	}
 	if graphHoldsSecret(g.def, g.bytes, launch.redactions) {
@@ -206,7 +219,8 @@ func (l loadedResume) startChecks() error {
 		return nil // the planner refuses the changed graph
 	}
 	if len(l.launch.unsetRedact) > 0 {
-		return &resumeUsageError{fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])}
+		err := fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])
+		return &resumeUsageError{err: err, code: redactionUnsetCode}
 	}
 	if err := permissions.CheckResumedMode(l.log, l.graph.def, l.launch.policyMode); err != nil {
 		return refused(err)

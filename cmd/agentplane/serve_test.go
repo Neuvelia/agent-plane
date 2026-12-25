@@ -401,3 +401,25 @@ func TestServeStopCancelsRunsWithTheInterruptCause(t *testing.T) {
 		t.Fatalf("run_finished must carry reason interrupt: %q", finished)
 	}
 }
+
+// awaitServedEnd waits until the hub holds the run's end.
+func awaitServedEnd(t *testing.T, s *servedAPI, id string) {
+	t.Helper()
+	live, ok := s.hub.Live(id)
+	if !ok {
+		t.Fatalf("run %s is not live", id)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	for {
+		_, done, changed := live.From(0)
+		if done {
+			return
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			t.Fatal("the cancelled run did not end")
+		}
+	}
+}
