@@ -79,15 +79,15 @@ UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps
 | `status` | string | the last observed state in an interrupted run (`pending`, `ready`, `running`) |
 | `failure_kind`, `diagnostic_codes` | string, array | omitted when empty |
 | `duration_ms` | integer | omitted when unknown |
-| `attempts` | array | never empty; a node without attempt events has one synthetic attempt `1` |
+| `attempts` | array | never empty; a node without attempt events has one synthetic attempt `1`; see [Resumed runs](#resumed-runs) |
 
 `attempts[]`:
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `attempt` | integer | |
+| `attempt` | integer | counted per node run, so it can repeat in a resumed run |
 | `status` | string | `attempt_finished.outcome`, or the node status for the synthetic attempt |
-| `duration_ms` | integer | omitted when unknown |
+| `duration_ms` | integer | omitted when unknown, also when the attempt's end was recorded by a later process |
 | `checks` | array | always present, possibly empty |
 | `human_decision` | string | `approved` or `rejected`; omitted when none |
 | `usage` | object | omitted when nothing is known |
@@ -100,10 +100,19 @@ string), `currency` (3 to 8 ASCII letters), `model_name` (at most 128 bytes). Ea
 own; a failing member is omitted and the others are kept. Usage is available only when the run recorded values,
 the Agent node declares a `usage` output and the adapter reports usage (no production adapter does today).
 
+## Resumed runs
+
+A run can be continued by another process (`runs resume`, F3.3). The export has no field that says so. A node
+that was retried has one node run for each try, listed in the order of the log: all attempts of the earlier
+node run, then those of the later one, each numbered from 1. An attempt of an abandoned node run that recorded
+no outcome is `cancelled`, has no duration and does not take the node's `failure_kind` as its `reason_code`.
+A check, decision or usage stays with the node run that recorded it. No duration contains the time between two
+processes: a duration that would is omitted. `started_at` and `finished_at` are wall-clock times and do span it.
+
 ## CSV
 
 UTF-8 without BOM, RFC 4180 quoting through `encoding/csv` (a field is quoted only when needed), `\n` line
-endings. One header row and one row per attempt, ordered by node first event then attempt number. Columns, in
+endings. One header row and one row per attempt, ordered by node first event, node run, then attempt number. Columns, in
 this order:
 
 | # | Column | Content |

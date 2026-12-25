@@ -9,16 +9,25 @@ import (
 
 // nodeAccumulator accumulates the events of one node.
 type nodeAccumulator struct {
-	node      Node
-	firstSeq  uint64
-	started   bool
-	attempts  []*attemptAccumulator
-	byID      map[events.AttemptID]*attemptAccumulator
-	nodeLevel nodeLevel
+	node     Node
+	firstSeq uint64
+	started  bool
+	// runs are the node runs in log order. There is more than one only when a
+	// resume gave the node a new run (F3.3, ADR-0070); every run but the last
+	// is then abandoned.
+	runs []*nodeRun
+	byID map[events.AttemptID]*attemptAccumulator
+}
+
+// nodeRun is what one node run recorded.
+type nodeRun struct {
+	id       events.NodeRunID
+	attempts []*attemptAccumulator
+	level    nodeLevel
 }
 
 // nodeLevel holds facts that carry no known attempt id; they belong to the
-// node's last attempt (F3.7 requirement 3).
+// last attempt of their node run (F3.7 requirement 3).
 type nodeLevel struct {
 	checks   []Check
 	decision string
@@ -29,6 +38,8 @@ type attemptAccumulator struct {
 	attempt  Attempt
 	started  time.Time
 	finished time.Time
+	// segment counts the run_resumed events before the attempt started.
+	segment  int
 	hasStart bool
 	hasEnd   bool
 }
@@ -41,7 +52,9 @@ func newNodeAccumulator(id string, seq uint64, nodeType string) *nodeAccumulator
 	}
 }
 
-func (n *nodeAccumulator) apply(e events.Event) {
+// apply adds one event. segment is the number of run_resumed events before it.
+func (n *nodeAccumulator) apply(e events.Event, segment int) {
+	r := n.runOf(e.NodeRunID)
 	switch p := e.Payload.(type) {
 	case events.NodeReadyPayload:
 		n.ready()
@@ -52,25 +65,41 @@ func (n *nodeAccumulator) apply(e events.Event) {
 	case events.NodeTerminatedPayload:
 		n.nodeTerminated(p)
 	case events.AttemptStartedPayload:
-		n.attemptStarted(e, p)
+		n.attemptStarted(r, e, p, segment)
 	case events.AttemptFinishedPayload:
-		n.attemptFinished(e, p)
+		n.attemptFinished(e, p, segment)
 	default:
-		n.applyFact(e)
+		n.applyFact(r, e)
 	}
 }
 
+// runOf returns the node run with id, adding it when it is new. An event
+// without an id belongs to the latest one.
+func (n *nodeAccumulator) runOf(id events.NodeRunID) *nodeRun {
+	for _, r := range n.runs {
+		if r.id == id {
+			return r
+		}
+	}
+	if id == "" && len(n.runs) > 0 {
+		return n.runs[len(n.runs)-1]
+	}
+	r := &nodeRun{id: id}
+	n.runs = append(n.runs, r)
+	return r
+}
+
 // applyFact handles the events that attach to an attempt.
-func (n *nodeAccumulator) applyFact(e events.Event) {
+func (n *nodeAccumulator) applyFact(r *nodeRun, e events.Event) {
 	switch p := e.Payload.(type) {
 	case events.GateCheckPayload:
-		n.gateCheck(e.AttemptID, checkOf(p.CheckID, string(p.Kind), string(p.Verdict), p.Reason, p.DurationNS))
+		n.gateCheck(r, e.AttemptID, checkOf(p.CheckID, string(p.Kind), string(p.Verdict), p.Reason, p.DurationNS))
 	case events.LegacyGateCheckPayload:
-		n.gateCheck(e.AttemptID, checkOf(p.CheckID, p.Kind, p.Verdict, p.Reason, 0))
+		n.gateCheck(r, e.AttemptID, checkOf(p.CheckID, p.Kind, p.Verdict, p.Reason, 0))
 	case events.ApprovalDecidedPayload:
-		n.decision(e.AttemptID, p.Decision)
+		n.decision(r, e.AttemptID, p.Decision)
 	case events.ValueRecordedPayload:
-		n.value(e, p)
+		n.value(r, e, p)
 	}
 }
 
@@ -94,20 +123,23 @@ func (n *nodeAccumulator) nodeTerminated(p events.NodeTerminatedPayload) {
 	n.node.DiagnosticCodes = append([]string(nil), p.DiagnosticCodes...)
 }
 
-func (n *nodeAccumulator) attemptStarted(e events.Event, p events.AttemptStartedPayload) {
-	a := &attemptAccumulator{started: e.Timestamp, hasStart: true}
+func (n *nodeAccumulator) attemptStarted(r *nodeRun, e events.Event, p events.AttemptStartedPayload, segment int) {
+	a := &attemptAccumulator{started: e.Timestamp, hasStart: true, segment: segment}
 	a.attempt.Number = p.Number
-	n.attempts = append(n.attempts, a)
+	r.attempts = append(r.attempts, a)
 	n.byID[e.AttemptID] = a
 }
 
-func (n *nodeAccumulator) attemptFinished(e events.Event, p events.AttemptFinishedPayload) {
+// attemptFinished records the outcome. An end written after a resume says
+// nothing about how long the attempt ran: the time between the two processes
+// lies in between, so the duration stays unknown.
+func (n *nodeAccumulator) attemptFinished(e events.Event, p events.AttemptFinishedPayload, segment int) {
 	a, ok := n.byID[e.AttemptID]
 	if !ok {
 		return
 	}
 	a.attempt.Status, a.attempt.CheckID = p.Outcome, p.CheckID
-	a.finished, a.hasEnd = e.Timestamp, true
+	a.finished, a.hasEnd = e.Timestamp, a.segment == segment
 }
 
 func checkOf(id, kind, verdict, reason string, durationNS int64) Check {
@@ -118,23 +150,23 @@ func checkOf(id, kind, verdict, reason string, durationNS int64) Check {
 	return c
 }
 
-func (n *nodeAccumulator) gateCheck(id events.AttemptID, c Check) {
+func (n *nodeAccumulator) gateCheck(r *nodeRun, id events.AttemptID, c Check) {
 	if a, ok := n.byID[id]; ok {
 		a.attempt.Checks = append(a.attempt.Checks, c)
 		return
 	}
-	n.nodeLevel.checks = append(n.nodeLevel.checks, c)
+	r.level.checks = append(r.level.checks, c)
 }
 
-func (n *nodeAccumulator) decision(id events.AttemptID, decision string) {
+func (n *nodeAccumulator) decision(r *nodeRun, id events.AttemptID, decision string) {
 	if a, ok := n.byID[id]; ok {
 		a.attempt.HumanDecision = decision
 		return
 	}
-	n.nodeLevel.decision = decision
+	r.level.decision = decision
 }
 
-func (n *nodeAccumulator) value(e events.Event, p events.ValueRecordedPayload) {
+func (n *nodeAccumulator) value(r *nodeRun, e events.Event, p events.ValueRecordedPayload) {
 	u := usageFromValue(p, n.node.NodeType)
 	if u == nil {
 		return
@@ -147,24 +179,72 @@ func (n *nodeAccumulator) value(e events.Event, p events.ValueRecordedPayload) {
 		a.attempt.Usage = u
 		return
 	}
-	n.nodeLevel.usage = u
+	r.level.usage = u
 }
 
-// finish returns the node with its attempts resolved and ordered.
+// finish returns the node with its attempts resolved: node run after node run,
+// and by number within one.
 func (n *nodeAccumulator) finish() Node {
 	node := n.node
 	node.Status = n.lastObservedStatus(node.Status)
-	if len(n.attempts) == 0 {
-		n.attempts = []*attemptAccumulator{{attempt: Attempt{Number: 1, Status: node.Status, DurationMS: node.DurationMS}}}
-	}
-	sort.SliceStable(n.attempts, func(i, j int) bool { return n.attempts[i].attempt.Number < n.attempts[j].attempt.Number })
-	last := n.attempts[len(n.attempts)-1]
-	n.attachNodeLevel(last)
-	node.Attempts = make([]Attempt, 0, len(n.attempts))
-	for _, a := range n.attempts {
-		node.Attempts = append(node.Attempts, a.resolve())
+	node.Attempts = []Attempt{}
+	for i, r := range n.runs {
+		if i < len(n.runs)-1 {
+			node.Attempts = append(node.Attempts, r.abandoned()...)
+			continue
+		}
+		synthetic := Attempt{Number: 1, Status: node.Status, DurationMS: node.DurationMS}
+		node.Attempts = append(node.Attempts, r.resolve(synthetic)...)
 	}
 	return node
+}
+
+// resolve returns the attempts of the node run with its node-level facts on the
+// last one. A node run without attempt events is the one attempt synthetic.
+func (r *nodeRun) resolve(synthetic Attempt) []Attempt {
+	if len(r.attempts) == 0 {
+		r.attempts = []*attemptAccumulator{{attempt: synthetic}}
+	}
+	sort.SliceStable(r.attempts, func(i, j int) bool { return r.attempts[i].attempt.Number < r.attempts[j].attempt.Number })
+	r.level.attachTo(&r.attempts[len(r.attempts)-1].attempt)
+	out := make([]Attempt, 0, len(r.attempts))
+	for _, a := range r.attempts {
+		out = append(out, a.resolve())
+	}
+	return out
+}
+
+// abandoned returns the attempts of a node run that a later one replaced. An
+// attempt that recorded no outcome can never get one, so it reads cancelled.
+// A node run that recorded no attempt and no node-level fact has none.
+func (r *nodeRun) abandoned() []Attempt {
+	if len(r.attempts) == 0 && r.level.empty() {
+		return nil
+	}
+	for _, a := range r.attempts {
+		if a.attempt.Status == "" {
+			a.attempt.Status = statusCancelled
+		}
+	}
+	out := r.resolve(Attempt{Number: 1, Status: statusCancelled})
+	for i := range out {
+		out[i].abandoned = true
+	}
+	return out
+}
+
+func (l nodeLevel) empty() bool {
+	return len(l.checks) == 0 && l.decision == "" && l.usage == nil
+}
+
+func (l nodeLevel) attachTo(a *Attempt) {
+	a.Checks = append(a.Checks, l.checks...)
+	if l.decision != "" {
+		a.HumanDecision = l.decision
+	}
+	if l.usage != nil {
+		a.Usage = l.usage
+	}
 }
 
 // lastObservedStatus names the state of a node without a terminal event.
@@ -178,16 +258,6 @@ func (n *nodeAccumulator) lastObservedStatus(status string) string {
 		return statusPending
 	}
 	return status
-}
-
-func (n *nodeAccumulator) attachNodeLevel(last *attemptAccumulator) {
-	last.attempt.Checks = append(last.attempt.Checks, n.nodeLevel.checks...)
-	if n.nodeLevel.decision != "" {
-		last.attempt.HumanDecision = n.nodeLevel.decision
-	}
-	if n.nodeLevel.usage != nil {
-		last.attempt.Usage = n.nodeLevel.usage
-	}
 }
 
 func (a *attemptAccumulator) resolve() Attempt {
