@@ -44,7 +44,7 @@ func TestResumeArmsTheRemainingTimeNotTheFullLimit(t *testing.T) {
 		t.Fatalf("%s %s %v", result.State, result.Reason, err)
 	}
 	finished := result.Events[len(result.Events)-1].Payload.(events.RunFinishedPayload)
-	if spent := time.Duration(finished.DurationMS) * time.Millisecond; spent < time.Hour-20*time.Millisecond {
+	if spent := time.Duration(finished.DurationMS) * time.Millisecond; spent < time.Hour-time.Minute { // a minute for a wall clock that steps back
 		t.Errorf("duration = %s, want the time of both processes", spent)
 	}
 }
