@@ -167,6 +167,10 @@ func chainDoc(work string, h hold) string {
 		"  - {from: a.outputs.stdout, to: e.inputs.first}\noutputs: {last: {from: e.outputs.stdout}}\n"
 }
 
+// a, b and c are a chain, so each ran in a batch of its own that had ended, and
+// been recorded, before d started. That matters: a node that finished beside one
+// still running has no recorded end (TestNodesThatEndedBesideARunningOneAreUncertain).
+//
 // roadmap: F3.3-AC1
 func TestResumeDoesNotRerunSucceededNodes(t *testing.T) {
 	work, h := t.TempDir(), newHold(t)
@@ -182,6 +186,63 @@ func TestResumeDoesNotRerunSucceededNodes(t *testing.T) {
 	// d read the kept value of c, and e the output of d and the kept value of a.
 	if got := document.Outputs[0].Value; got != "a>b>c>d+a>e" {
 		t.Fatalf("output %q", got)
+	}
+}
+
+// awaitEnded returns once the process record says that the process of each node
+// has ended. The runner writes it, so it is read again on a ticker.
+func awaitEnded(t *testing.T, s store.Store, id string, nodes ...string) {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	guard := time.After(hangGuard)
+	for {
+		segments, err := s.ReadProcesses(id)
+		if err == nil && !slices.ContainsFunc(nodes, func(node string) bool { return !hasEnded(segments, node) }) {
+			return
+		}
+		select {
+		case <-ticker.C:
+		case <-guard:
+			t.Fatalf("the processes of %v have not all ended: %v", nodes, err)
+		}
+	}
+}
+
+func hasEnded(segments []store.ProcessSegment, node string) bool {
+	return slices.ContainsFunc(segments, func(g store.ProcessSegment) bool {
+		return slices.ContainsFunc(g.Entries, func(e store.ProcessEntry) bool { return e.NodeID == node && e.Identity != nil && e.Ended })
+	})
+}
+
+// This pins today's limit (F3.3 spec, "Known limit"): results are recorded when
+// the whole batch of nodes running together ends. a, b and c have ended while d
+// still runs, yet the log has no end for them: they are uncertain with d, and
+// nothing runs again without --retry.
+func TestNodesThatEndedBesideARunningOneAreUncertain(t *testing.T) {
+	work, h := t.TempDir(), newHold(t)
+	doc := "schema_version: 0\nid: resume-batch\ninputs: {}\nnodes:\n" +
+		shellNode(work, "a", "printf a") + shellNode(work, "b", "printf b") + shellNode(work, "c", "printf c") +
+		shellNode(work, "d", h.script()+"; printf d") + "edges: []\noutputs: {}\n"
+	s := store.Store{Dir: t.TempDir()}
+	runner := startCrashChild(t, "TestCrashHelperProcess", "cli", false, "run", graphFile(t, doc), "--store-dir", s.Dir, "--resumable", "--max-concurrency", "4")
+	pid := h.await(t, nil)
+	id := onlyRunID(t, s.Dir)
+	awaitRecorded(t, s, id, pid)
+	awaitEnded(t, s, id, "a", "b", "c")
+	runner.kill()
+	stopLeftovers(t, s, id)
+	open(t, h)
+	before := logBytes(t, s, id)
+
+	code, document := resumeChild(t, s, id)
+	if code != exitRun || document.Error == nil || document.Error.Code != resume.CodeUncertainNodes ||
+		!slices.Equal(document.Error.Nodes, []string{"a", "b", "c", "d"}) {
+		t.Fatalf("code=%d %+v", code, document.Error)
+	}
+	executed(t, work, map[string]int{"a": 1, "b": 1, "c": 1, "d": 1})
+	if after := logBytes(t, s, id); after != before {
+		t.Fatalf("a refusal changed the log:\n%s", after)
 	}
 }
 
