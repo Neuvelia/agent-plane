@@ -27,15 +27,19 @@ const signalMode = "signals"
 
 // TestInterruptibleCrashHelperProcess is TestCrashHelperProcess with the signal
 // handling of main, for a runner that a test interrupts.
-func TestInterruptibleCrashHelperProcess(t *testing.T) {
+func TestInterruptibleCrashHelperProcess(_ *testing.T) {
 	if os.Getenv(crashHelperEnv) != signalMode {
 		return
 	}
+	os.Exit(runInterruptible(helperArgs()))
+}
+
+func runInterruptible(args []string) int {
 	signals, reset, stop := notifyInterrupts()
 	defer stop()
 	ctx, cancel := interruptContext(signals, reset)
 	defer cancel(nil)
-	os.Exit(runCommand(ctx, helperArgs(), os.Stdout, os.Stderr))
+	return runCommand(ctx, args, os.Stdout, os.Stderr)
 }
 
 func startInterruptible(t *testing.T, args ...string) *crashChild {
