@@ -308,8 +308,14 @@ func TestResumeAfterNodeCancelRequestedNeedsRetry(t *testing.T) {
 	stopLeftovers(t, s, id)
 
 	requireCommandRefused(t, s, id, refusalCase{exit: exitRun, code: resume.CodeUncertainNodes, message: "b"})
+	began := time.Now()
 	if code, document, errout := resumeJSON(t, s, id, "--retry", "b"); code != exitRun || document.Status != "failed" {
 		t.Fatalf("code=%d %+v %s", code, document, errout)
+	}
+	// Measured here, not read from the log: a recorded duration follows the wall
+	// clock, which may step back.
+	if took := time.Since(began); took < limit*time.Second {
+		t.Fatalf("the retry ended after %s, before its node limit", took)
 	}
 	requireExecutions(t, work, 1, 2, 0)
 	for _, request := range cancelRequests(t, s, id) {
@@ -323,7 +329,7 @@ func TestResumeAfterNodeCancelRequestedNeedsRetry(t *testing.T) {
 	}
 	finished := recordedOf(t, s, id, events.NodeFinished)
 	last, ok := finished[len(finished)-1].Payload.(events.NodeFinishedPayload)
-	if !ok || last.Reason != events.ReasonNodeTimeout || last.DurationMS == nil || *last.DurationMS < limit*1000 || record.Summary.Status != "failed" {
+	if !ok || last.Reason != events.ReasonNodeTimeout || record.Summary.Status != "failed" {
 		t.Fatalf("%+v %+v", last, record.Summary)
 	}
 }
