@@ -101,7 +101,8 @@ func ensureRoot(root string) error {
 func (m *Manager) Root() string { return m.root }
 
 // Create adds a detached linked worktree at src.BaseSHA. Preflight must have
-// accepted the source first: Create trusts that no filter driver is configured.
+// accepted the source first. No file is checked out while a filter driver is
+// configured, in the source or for the new worktree.
 func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID string) (*Handle, error) {
 	if err := m.validateCreate(src, runID, nodeRunID); err != nil {
 		return nil, err
@@ -113,8 +114,8 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
-	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--detach", path, src.BaseSHA); err != nil {
-		return nil, fail(CodeCreate, "git could not create the worktree (check free disk space and that the base commit still exists)", err)
+	if err := checkOut(ctx, src, path); err != nil {
+		return nil, err
 	}
 	if canon, err := gitstate.CanonicalWorkspace(ctx, path); err != nil || canon != path {
 		return nil, fail(CodeCreate, "the new worktree is not a usable Git worktree root", err)
@@ -133,6 +134,29 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	m.mu.Unlock()
 	return h, nil
 }
+
+// checkOut adds the worktree and then writes its files. The filter refusal is
+// repeated for both: a conditional include can give the new worktree a
+// configuration that the source root does not have. A worktree refused for it
+// holds no file yet and is removed again.
+func checkOut(ctx context.Context, src Source, path string) error {
+	if err := rejectFilterDrivers(ctx, src.Root); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--no-checkout", "--detach", path, src.BaseSHA); err != nil {
+		return fail(CodeCreate, createFailed, err)
+	}
+	if err := rejectFilterDrivers(ctx, path); err != nil {
+		_, removeErr := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "remove", "--force", path)
+		return errors.Join(err, removeErr)
+	}
+	if _, err := gitstate.Run(ctx, path, src.mutating(), "reset", "--quiet", "--hard"); err != nil {
+		return fail(CodeCreate, createFailed, err)
+	}
+	return nil
+}
+
+const createFailed = "git could not create the worktree (check free disk space and that the base commit still exists)"
 
 func (m *Manager) validateCreate(src Source, runID, nodeRunID string) error {
 	if err := validateID("run id", runID); err != nil {
@@ -185,6 +209,10 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 		return SnapshotResult{}, err
 	}
 	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.mutating()
+	// Staging runs a clean filter: one may have been configured since Preflight.
+	if err := rejectFilterDrivers(ctx, h.path); err != nil {
+		return SnapshotResult{}, err
+	}
 	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not stage the worktree contents", err)
 	}

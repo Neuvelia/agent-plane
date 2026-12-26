@@ -1,6 +1,6 @@
 # ADR-0024 - Workspace isolation with Git worktrees and deterministic integration
 
-**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434)
+**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434); 2026-12-26 (what the run's Git commands may run and write)
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -453,3 +453,24 @@ class and the path of the worktree, not the mount point.
 - A worktree that is kept for another reason (`failed` or `always`) is not checked, and its report carries no warning
   about mounts: whoever deletes it by hand must look for them.
 - Git metadata a producer rewrites to name another directory is still not detected, as in the previous amendment.
+
+## Amendment 2026-12-26: what the run's Git commands may run and write
+
+Implemented as recommended; owners may object in review. It applies to isolated Agent and Shell nodes.
+
+**Why.** Preflight checks the repository once. Units, Gates and the user act on the same repository and its
+configuration afterwards, so each later Git command must hold its own preconditions.
+
+**Configured commands.**
+
+- The filter refusal of decision 7 is repeated directly before `Create` writes files, before `Snapshot` stages and
+  before `Integrate` merges. `Create` adds the worktree with `--no-checkout`, reads the configuration again from inside
+  it (a conditional include can give the worktree settings the source root does not have) and only then writes the files
+  with `reset --hard`. A worktree refused there holds no file and is removed.
+- Git never runs a configured merge driver. A `merge.<name>.driver` key is refused by preflight, so that no unit works
+  for a result that cannot be integrated, and again before `Integrate`. Plain Git has no option that ignores drivers
+  without knowing their names. A repository with a merge driver, accepted before, now needs `isolation: none`.
+- Both refusals use the code `filter_driver`. Driver names are read NUL-separated, so a name with a space is refused too.
+- A refused `Snapshot` or `Integrate` fails the node as before (`E_WORKSPACE_SNAPSHOT`, `E_WORKSPACE_INTEGRATE`), and
+  the worktree is retained.
+- The check and the Git command are two steps: a process still running can change the configuration in between.

@@ -94,24 +94,6 @@ func commands(t *testing.T, log string, recorded []int) []string {
 	return out
 }
 
-func unitRef(t *testing.T, node string) string {
-	t.Helper()
-	ref, err := UnitRef("run", node)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ref
-}
-
-func tipRef(t *testing.T) string {
-	t.Helper()
-	ref, err := IntegratedRef("run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ref
-}
-
 // lifeCycle runs one unit from Create to Remove with seen as its recorder.
 func lifeCycle(t *testing.T, f fixture, seen proctree.Recorder) {
 	t.Helper()
@@ -143,11 +125,11 @@ func TestOnlyTheMutatingGitCommandsOfAUnitAreRecorded(t *testing.T) {
 	lifeCycle(t, f, &seen)
 	want := []string{
 		// Create
-		"recorded: worktree add", "rev-parse", "rev-parse",
+		"config", "recorded: worktree add", "config", "recorded: reset", "rev-parse", "rev-parse",
 		// Snapshot
-		"recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"config", "recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
 		// Integrate
-		"rev-parse", "recorded: merge-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"rev-parse", "config", "config", "recorded: merge-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
 		// Remove
 		"recorded: worktree remove",
 	}
@@ -187,7 +169,7 @@ func TestAConflictingMergeSettlesItsEntry(t *testing.T) {
 	if err != nil || !result.Conflict {
 		t.Fatalf("%+v %v", result, err)
 	}
-	if got := commands(t, log, seen.started[before:]); !slices.Equal(got, []string{"rev-parse", "recorded: merge-tree"}) {
+	if got := commands(t, log, seen.started[before:]); !slices.Equal(got, []string{"rev-parse", "config", "config", "recorded: merge-tree"}) {
 		t.Fatalf("commands %q", got)
 	}
 	if !slices.Equal(seen.started, seen.ended) {

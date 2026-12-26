@@ -35,6 +35,9 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit st
 	if err != nil {
 		return IntegrateResult{}, err
 	}
+	if err := rejectDrivers(ctx, src.Root); err != nil {
+		return IntegrateResult{}, err
+	}
 	tree, conflict, err := mergeUnit(ctx, src, tip, unitCommit)
 	if err != nil {
 		return IntegrateResult{}, err

@@ -100,3 +100,21 @@ func wantCode(t *testing.T, err error, code Code) *Error {
 	}
 	return werr
 }
+
+func unitRef(t *testing.T, node string) string {
+	t.Helper()
+	ref, err := UnitRef("run", node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ref
+}
+
+func tipRef(t *testing.T) string {
+	t.Helper()
+	ref, err := IntegratedRef("run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ref
+}

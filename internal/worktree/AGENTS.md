@@ -21,6 +21,7 @@ sandbox.
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
+| Refusal of configured filter and merge drivers | `drivers.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
@@ -35,10 +36,13 @@ sandbox.
   forward the caller's environment, and never put Git's stderr in an error,
   event or terminal message; it is repository-controlled text.
 - Refuse, in `Preflight`, repositories that configure `filter.*.smudge|clean|
-  process` (including through `include.path`). Checkout executes them even with
-  a cleaned environment and hooks disabled, and an unknown driver cannot be
-  overridden safely. Report driver names only, never commands. `Create` trusts
-  that `Preflight` ran. Hooks stay disabled by the runner.
+  process` or `merge.*.driver` (including through `include.path`). Checkout and
+  merge execute them even with a cleaned environment and hooks disabled, and an
+  unknown driver cannot be overridden safely. Repeat the refusal (`drivers.go`)
+  directly before every Git command that would run one: the two steps of
+  `Create` (in the source, then in the new worktree), `add` in `Snapshot`,
+  `merge-tree` in `Integrate`. Report driver names only, never commands. Hooks
+  stay disabled by the runner.
 - Preflight is read-only and creates nothing. It rejects a dirty tracked source
   (worktrees start from HEAD), submodules, bare or missing-HEAD repositories,
   Git older than 2.38, and a worktree root that resolves inside the source.
