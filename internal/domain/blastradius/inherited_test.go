@@ -40,6 +40,7 @@ func tableNodes() []Node {
 func inheritances() []Inherited {
 	return []Inherited{
 		{}, {ChangedFiles: []string{"src/a.go"}}, {ChangedFiles: []string{"out.go"}},
+		{Incomplete: true}, {Incomplete: true, ChangedFiles: []string{"src/a.go"}},
 		{OutOfScope: true}, {OutOfScope: true, OutOfScopePaths: []string{"out.go"}},
 	}
 }
@@ -79,5 +80,15 @@ func TestInheritedViolationWithoutPathsIsStillL3(t *testing.T) {
 	got := Compute([]Node{node})
 	if want := (Reason{Code: CodeScopeViolation, NodeID: "n"}); got.Level != L3 || !slices.Contains(got.Reasons, want) {
 		t.Fatalf("result = %+v, want L3 with %+v", got, want)
+	}
+}
+
+func TestInheritedIncompleteFactsAreMissingFacts(t *testing.T) {
+	node := Node{ID: "n", Kind: KindAgent, AllowedPaths: []string{"src/"}, Evidence: &Evidence{}, Permissions: &Permissions{}}
+	node.Inherited = &Inherited{ChangedFiles: []string{"src/a.go"}, Incomplete: true}
+	got := Compute([]Node{node})
+	want := []Reason{{Code: CodeFactsMissing, NodeID: "n"}}
+	if got.Level != L2 || !slices.Equal(got.Reasons, want) {
+		t.Fatalf("result = %+v, want L2 %+v", got, want)
 	}
 }

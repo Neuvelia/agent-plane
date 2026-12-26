@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"maps"
 	"slices"
 
 	"agentplane/internal/domain/blastradius"
@@ -9,13 +8,18 @@ import (
 )
 
 // abandonedFacts is what the abandoned node runs of one node recorded about the
-// files they changed (F3.3-Q14).
+// files they changed, over every attempt (F3.3-Q14). A later attempt or check
+// never removes a fact.
 type abandonedFacts struct {
 	changed []string
-	// scope is the last changed_files_scope check of each node run.
-	scope map[events.NodeRunID]events.GateCheckPayload
-	// stray are the paths of recorded out-of-scope writes (paths.write).
-	stray []string
+	// open holds the started attempts that recorded no node_evidence.
+	open map[events.AttemptID]bool
+	// unchecked reports a scope check that could not run.
+	unchecked bool
+	// outside reports a recorded change outside the scope: of a red scope check
+	// or an out-of-scope write (paths.write). stray are the recorded paths.
+	outside bool
+	stray   []string
 }
 
 // inherit records one event of an abandoned node run.
@@ -23,8 +27,11 @@ func (f *blastFacts) inherit(event events.Event) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch payload := event.Payload.(type) {
+	case events.AttemptStartedPayload:
+		f.abandoned(event.NodeID).open[event.AttemptID] = true
 	case events.NodeEvidencePayload:
 		facts := f.abandoned(event.NodeID)
+		delete(facts.open, event.AttemptID)
 		for _, file := range payload.ChangedFiles {
 			if blastradius.Provenance(file.Provenance) == blastradius.ProvenanceObserved {
 				facts.changed = append(facts.changed, file.Path)
@@ -32,13 +39,26 @@ func (f *blastFacts) inherit(event events.Event) {
 		}
 	case events.GateCheckPayload:
 		if payload.Kind == events.CheckChangedFilesScope {
-			f.abandoned(event.NodeID).scope[event.NodeRunID] = payload
+			f.abandoned(event.NodeID).addCheck(payload)
 		}
 	case events.PolicyViolationPayload:
 		if payload.Reason == events.PolicyReasonOutOfScopeWrite {
 			facts := f.abandoned(event.NodeID)
+			facts.outside = true
 			facts.stray = append(facts.stray, payload.Evidence...)
 		}
+	}
+}
+
+// addCheck records one changed_files_scope check.
+func (a *abandonedFacts) addCheck(check events.GateCheckPayload) {
+	switch check.Reason {
+	case events.ReasonOutsideScope:
+		paths, _ := check.EvidencePaths()
+		a.outside = true
+		a.stray = append(a.stray, paths...)
+	case scopeIndeterminate:
+		a.unchecked = true
 	}
 }
 
@@ -48,7 +68,7 @@ func (f *blastFacts) abandoned(id string) *abandonedFacts {
 		f.inherited = map[string]*abandonedFacts{}
 	}
 	if f.inherited[id] == nil {
-		f.inherited[id] = &abandonedFacts{scope: map[events.NodeRunID]events.GateCheckPayload{}}
+		f.inherited[id] = &abandonedFacts{open: map[events.AttemptID]bool{}}
 	}
 	return f.inherited[id]
 }
@@ -62,15 +82,8 @@ func (f *blastFacts) inheritedBy(id string) *blastradius.Inherited {
 	if facts == nil {
 		return nil
 	}
-	inherited := &blastradius.Inherited{
-		ChangedFiles: slices.Clone(facts.changed), OutOfScope: len(facts.stray) > 0, OutOfScopePaths: slices.Clone(facts.stray),
+	return &blastradius.Inherited{
+		ChangedFiles: slices.Clone(facts.changed), OutOfScope: facts.outside, OutOfScopePaths: slices.Clone(facts.stray),
+		Incomplete: facts.unchecked || len(facts.open) > 0,
 	}
-	for _, nodeRun := range slices.Sorted(maps.Keys(facts.scope)) {
-		if check := facts.scope[nodeRun]; check.Reason == events.ReasonOutsideScope {
-			paths, _ := check.EvidencePaths()
-			inherited.OutOfScope = true
-			inherited.OutOfScopePaths = append(inherited.OutOfScopePaths, paths...)
-		}
-	}
-	return inherited
 }

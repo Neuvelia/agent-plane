@@ -124,6 +124,10 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    decides (no content snapshot is kept). The changed files and
    out-of-scope findings of abandoned node runs are also inherited by the blast
    radius, beside the facts of the accepted run, so they only raise the level.
+   *Amendment 2026-12-26 (implemented as recommended; owners may object in
+   review):* this covers every attempt and every scope check of those node runs,
+   and an attempt that recorded no changed files, such as the one that was cut
+   off, or a check that could not run counts as `facts_missing`.
    Reason: a retry could otherwise turn a red check green with the forbidden
    file in place, and lower an approval level. The comparison runs no filter
    driver and fetches nothing, because the abandoned process may have left the

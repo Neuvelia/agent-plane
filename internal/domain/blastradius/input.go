@@ -88,4 +88,7 @@ type Inherited struct {
 	// names those that were recorded.
 	OutOfScope      bool
 	OutOfScopePaths []string
+	// Incomplete reports that an attempt recorded no changed files, or that a
+	// scope check could not run: a missing fact.
+	Incomplete bool
 }
