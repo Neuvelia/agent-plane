@@ -53,6 +53,19 @@ func TestBlastRadiusLevelTable(t *testing.T) {
 		{"L2 shell without node_evidence", Node{ID: "a", Kind: KindShell, Permissions: fakePermissions()}, L2, CodeFactsMissing},
 		{"L2 agent without node_evidence", withNode(func(n *Node) { n.Evidence = nil }), L2, CodeFactsMissing},
 		{"L2 scope check that could not run", withNode(func(n *Node) { n.ScopeCheck = &ScopeCheck{AllowedPaths: []string{"src/"}} }), L2, CodeFactsMissing},
+		{"L2 an attempt without node_evidence beside in-scope changes", withNode(func(n *Node) {
+			n.Evidence = observed("src/a.go")
+			n.Evidence.Incomplete = true
+		}), L2, CodeFactsMissing},
+		{"L2 in-scope changes beside a scope check that could not run", withNode(func(n *Node) {
+			n.Evidence = observed("src/a.go")
+			n.ScopeCheck = &ScopeCheck{AllowedPaths: []string{"src/"}}
+		}), L2, CodeFactsMissing},
+		{"L2 an attempt without node_evidence in a worktree", withNode(func(n *Node) {
+			n.Isolation = IsolationWorktree
+			n.Evidence = observed("src/a.go")
+			n.Evidence.Incomplete = true
+		}), L2, CodeFactsMissing},
 		{"L2 test_command gate", Node{ID: "a", Kind: KindCommandGate}, L2, CodeFactsMissing},
 		{"L2 agent without F3.9 data", withNode(func(n *Node) { n.Permissions = nil }), L2, CodePermissionUnknown},
 		{"L2 shell without F3.9 data", Node{ID: "a", Kind: KindShell, Evidence: observed()}, L2, CodePermissionUnknown},
