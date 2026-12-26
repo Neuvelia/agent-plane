@@ -104,6 +104,7 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
             {observed.map((u) => (
               <ContextFileLines key={`${item.key}:${u.nodeId}`} files={u.files!} outside={u.outside} line={(key, content) => <Line key={key} name={content}><span className="inbox-line-value mu">{u.nodeId}</span></Line>} />
             ))}
+            {observed.filter((u) => u.incomplete).map((u) => <Line key={`${u.nodeId}:incomplete`} name={u.nodeId} muted><span className="inbox-line-value mu" data-testid="context-files-incomplete">{t('approval.context.incomplete')}</span></Line>)}
           </ul>
         </Section>
       )}

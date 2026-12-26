@@ -15,7 +15,7 @@ import type { InboxItem } from '../src/inbox'
 import { InboxDetail } from '../src/InboxDetail'
 import { reduceAll } from '../src/reducer'
 import { createBridge } from '../src/storybook/bridge'
-import { agentDiffGraph, agentDiffUntrustedText, approvalsOf, summaryOf, untrustedFiles } from '../src/storybook/fixtures'
+import { agentDiffGraph, agentDiffUntrustedText, agentDiffWaiting, approvalsOf, summaryOf, untrustedFileCount } from '../src/storybook/fixtures'
 import { Approvals } from '../src/views'
 import { stepMarkup } from './inspectorHarness'
 
@@ -50,9 +50,35 @@ const views: [string, ReactElement][] = [
 describe('the changed files of the approval context', () => {
   it('[F2.10-AC4] keeps every file, those outside the allowed paths first', () => {
     const [u] = approvalContext(reduceAll(events), ['work'])
-    expect(u!.files).toHaveLength(untrustedFiles.length)
-    expect(u!.files![0]).toBe(OUTSIDE)
-    expect(u!.outside).toBe(1)
+    expect(u!.files).toHaveLength(untrustedFileCount)
+    expect(u!.files!.slice(0, 2)).toEqual(['outside.go', OUTSIDE])
+    expect(u!.outside).toBe(2)
+  })
+})
+
+describe('files of earlier attempts', () => {
+  const [first, second] = agentDiffWaiting.filter((e) => e.type === 'attempt_started').map((e) => e.attempt_id)
+  /** Attempt 1 writes outside the allowed paths, attempt 2 is clean. */
+  const outsideThenClean = agentDiffWaiting.map((e) =>
+    e.type === 'node_evidence' && e.attempt_id === second ? { ...e, payload: { ...e.payload, changed_files: [{ path: 'src/a.go' }] } } : e,
+  )
+  const firstUnobserved = outsideThenClean.filter((e) => !(e.type === 'node_evidence' && e.attempt_id === first))
+
+  it('[F2.10-AC4] leads with and labels a file only an earlier attempt wrote outside the allowed paths', () => {
+    const [u] = approvalContext(reduceAll(outsideThenClean), ['work'])
+    expect(u).toMatchObject({ files: ['outside.go', 'src/a.go'], outside: 1, incomplete: false })
+    const html = stepMarkup(reduceAll(outsideThenClean), agentDiffGraph, 'approve')
+    expect(html).toMatch(new RegExp(`data-testid="context-file">outside.go <span[^>]*>${en['approval.context.outside']}<`))
+    expect(html).not.toContain(en['approval.context.incomplete'])
+  })
+
+  it.each([
+    ['en', en],
+    ['pl', pl],
+  ] as const)('[F2.10-AC4] says the list may be incomplete when an attempt was not observed (%s)', (locale, text) => {
+    const [u] = approvalContext(reduceAll(firstUnobserved), ['work'])
+    expect(u).toMatchObject({ files: ['outside.go', 'src/a.go'], outside: 1, incomplete: true })
+    expect(stepMarkup(reduceAll(firstUnobserved), agentDiffGraph, 'approve', locale)).toContain(text['approval.context.incomplete'])
   })
 })
 
@@ -137,9 +163,9 @@ describe('the Inbox file list', () => {
     const listed = () => [...host.querySelectorAll('[data-testid="context-file"]')].map((e) => e.textContent!)
     const toggle = () => host.querySelector<HTMLButtonElement>('[data-testid="context-files-toggle"]')!
     expect(listed()).toHaveLength(MAX_CONTEXT_FILES)
-    expect(listed()[0]).toContain(OUTSIDE)
+    expect(listed()[1]).toContain(OUTSIDE)
     await act(async () => toggle().click())
-    expect(listed()).toHaveLength(untrustedFiles.length)
+    expect(listed()).toHaveLength(untrustedFileCount)
     expect(toggle().getAttribute('aria-expanded')).toBe('true')
     await act(async () => toggle().click())
     expect(listed()).toHaveLength(MAX_CONTEXT_FILES)

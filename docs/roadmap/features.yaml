@@ -3935,6 +3935,9 @@ features:
         evidence:
           - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
           - "internal/runtime/blastradius_chain_test.go::TestChainsBehindAReadOnlyNodeSurfaceTheProducerLevel"
+          - "internal/runtime/blastradius_attempts_test.go::TestBlastRadiusCoversEveryAttempt"
+          - "internal/runtime/blastradius_facts_internal_test.go::TestBlastFactsKeepEveryScopeCheck"
+          - "desktop/test/approval-context.test.tsx::F3.9d-AC7"
         issue: 368
         note: "T1: część domenowa; T3 (#368): runtime w prawdziwym repozytorium Git, zmiana poza zakresem obserwowana przez Git daje L3 ze ścieżką w obu łańcuchach."
       - id: F3.9d-AC8

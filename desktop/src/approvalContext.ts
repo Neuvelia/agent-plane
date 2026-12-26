@@ -1,6 +1,6 @@
 import { scopeOf } from './compare'
 import { attemptDiff, type UpstreamDiff } from './diffModel'
-import { nodeView, type CheckView, type RunView } from './reducer'
+import { nodeView, type CheckView, type NodeView, type RunView } from './reducer'
 
 // F2.10 approval context: a pure view over the events the reducer already holds
 // for the nodes a human gate depends on. It records and decides nothing. An
@@ -17,10 +17,13 @@ export interface UpstreamContext {
   /** The check result of the node's last attempt, or of the node as a standalone Gate. */
   check?: CheckView
   /**
-   * Every Git-observed path of that same last attempt (or of a node without attempts): those the check
-   * recorded as outside the allowed paths first, each group sorted. Undefined: not observed.
+   * Every Git-observed path of all attempts (or of a node without attempts), since what any attempt
+   * changed may still be on disk: those a scope check of any of them recorded as outside the allowed
+   * paths first, each group sorted. Undefined: not observed.
    */
   files?: string[]
+  /** Some attempt recorded no changed files, so `files` may lack some. */
+  incomplete: boolean
   /** How many leading entries of `files` are outside the allowed paths, as far as the check recorded it. */
   outside: number
   /** The recorded diff of that same last attempt (attempt_diff, ADR-0026). Undefined: not recorded. */
@@ -29,26 +32,41 @@ export interface UpstreamContext {
 
 /**
  * Context for each direct dependency of a human node, in the order of `upstream` without duplicates.
- * The check and the changed files come from the same attempt, the node's last one: an earlier,
- * rejected attempt never lends its files, its diff or its check to the attempt being approved. A node
+ * The check and the diff come from the node's last attempt: an earlier, rejected attempt never lends
+ * them to the attempt being approved. The changed files cover every attempt (F3.9d FR2). A node
  * without attempts (a non-loop Agent) uses its node-level evidence and has no diff.
  */
 export function approvalContext(run: RunView, upstream: readonly string[]): UpstreamContext[] {
   return [...new Set(upstream)].map((id) => {
     const n = nodeView(run, id)
     const last = n.attempts[n.attempts.length - 1]
-    const observed = last ? last.changedFiles : n.changedFiles
-    const check = last ? last.check : n.check
-    const scope = scopeOf(check)
-    const outside = new Set(scope.kind === 'checked' ? scope.paths : [])
-    const sorted = observed && [...observed].sort()
-    const first = sorted?.filter((p) => outside.has(p)) ?? []
+    const outside = outsidePaths(n)
+    const { files, incomplete } = changedFiles(n, outside)
+    const first = files?.filter((p) => outside.has(p)) ?? []
     return {
       nodeId: id,
-      check,
-      files: sorted && [...first, ...sorted.filter((p) => !outside.has(p))],
+      check: last ? last.check : n.check,
+      files: files && [...first, ...files.filter((p) => !outside.has(p))],
+      incomplete,
       outside: first.length,
       diff: attemptDiff(last, MAX_CONTEXT_FILES, outside),
     }
   })
+}
+
+/** The paths the scope check of any attempt (or of the node) recorded as outside the allowed paths. */
+function outsidePaths(n: NodeView): Set<string> {
+  const scopes = [n.check, ...n.attempts.map((a) => a.check)].map(scopeOf)
+  return new Set(scopes.flatMap((scope) => (scope.kind === 'checked' ? scope.paths : [])))
+}
+
+/**
+ * The sorted paths observed by any attempt or found outside the scope by its check. An empty list
+ * needs every attempt observed.
+ */
+function changedFiles(n: NodeView, outside: ReadonlySet<string>): { files?: string[]; incomplete: boolean } {
+  const lists = n.attempts.length ? n.attempts.map((a) => a.changedFiles) : [n.changedFiles]
+  const paths = [...new Set([...lists.flatMap((list) => list ?? []), ...outside])].sort()
+  const complete = lists.every((list) => list !== undefined)
+  return paths.length || complete ? { files: paths, incomplete: !complete } : { incomplete: false }
 }

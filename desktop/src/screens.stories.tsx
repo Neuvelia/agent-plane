@@ -6,7 +6,7 @@ import { nodeView, reduceAll } from './reducer'
 import { overflowing } from './storybook/overflow'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
-import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, untrustedFileCount, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -493,7 +493,7 @@ async function readUntrusted(root: HTMLElement) {
   check(!!root.querySelector('[data-testid="context-cut"]'), 'a cut context value says so')
   check(!!root.querySelector('.ev-mark'), 'a hidden character is marked')
   toggle.click()
-  await until(() => root.querySelectorAll('[data-testid="context-file"]').length === 14, 'every changed file is listed')
+  await until(() => root.querySelectorAll('[data-testid="context-file"]').length === untrustedFileCount, 'every changed file is listed')
 }
 export const InspectorWaitingForHumanUntrustedText: S = {
   ...inspectorOf(untrustedRun),

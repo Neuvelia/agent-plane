@@ -172,6 +172,8 @@ function withUntrustedText(e: ApEvent): ApEvent {
   if (e.type === 'attempt_diff' && e.payload.path === 'src/b.go') return { ...e, payload: { ...e.payload, path: `src/b${RLO}.go`, patch: `@@ -0,0 +1 @@\n+x${RLO}\n` } }
   return e
 }
+/** All attempts together: the recorded first attempt adds outside.go (outside too) and src/a.go. */
+export const untrustedFileCount = untrustedFiles.length + 2
 export const agentDiffUntrustedText = agentDiffWaiting.map(withUntrustedText)
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 

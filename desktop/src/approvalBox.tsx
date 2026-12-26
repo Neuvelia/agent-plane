@@ -51,6 +51,7 @@ function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOp
                 <ul className="mono">
                   <ContextFileLines files={u.files} outside={u.outside} line={(key, content) => <li key={key}>{content}</li>} />
                 </ul>
+                {u.incomplete && <div className="mu" data-testid="context-files-incomplete">{t('approval.context.incomplete')}</div>}
               </>
             ) : (
               <span className="mu">{t('approval.context.noFiles')}</span>

@@ -54,10 +54,17 @@ func permissionDeclared(facts producer) []finding {
 	return single(L3, CodePermissionDeclared, facts.node.ID)
 }
 
-// writesInScope: observed changes, all in scope, in the shared workspace (L2).
-// Any isolation value other than worktree counts as shared.
+// partial reports that an attempt or a scope check left changes unobserved, so
+// the observed ones cannot be said to be all there is.
+func partial(node Node) bool {
+	return node.Evidence != nil && node.Evidence.Incomplete || node.ScopeCheck != nil && !node.ScopeCheck.Ran
+}
+
+// writesInScope: observed changes, all in scope, in the shared workspace (L2),
+// unless the facts are partial. Any isolation value other than worktree counts
+// as shared.
 func writesInScope(facts producer) []finding {
-	if len(facts.changes) == 0 || facts.node.Isolation == IsolationWorktree {
+	if len(facts.changes) == 0 || facts.node.Isolation == IsolationWorktree || partial(facts.node) {
 		return nil
 	}
 	return single(L2, CodeWritesInScope, facts.node.ID)
@@ -67,7 +74,7 @@ func writesInScope(facts producer) []finding {
 // data (L2). It fails closed: a producer reaches an L1 row only past it.
 func factsMissing(facts producer) []finding {
 	node := facts.node
-	if node.Evidence == nil || node.ScopeCheck != nil && !node.ScopeCheck.Ran {
+	if node.Evidence == nil || partial(node) {
 		return single(L2, CodeFactsMissing, node.ID)
 	}
 	if node.Permissions == nil {

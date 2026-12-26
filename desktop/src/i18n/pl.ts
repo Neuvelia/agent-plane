@@ -599,6 +599,7 @@ export const pl: Record<MessageKey, string> = {
   'approval.context.outside': 'Poza dozwolonymi ścieżkami',
   'approval.context.showAll': 'Pokaż wszystkie pliki ({count})',
   'approval.context.showFewer': 'Pokaż mniej plików',
+  'approval.context.incomplete': 'Nie każdą próbę zaobserwowano: lista może być niepełna.',
   'approval.context.open': 'Otwórz {node}: próby i szczegóły',
   'approval.context.diff': 'Zmiany z ostatniej próby',
   'approval.context.noDiff': 'Nie zapisano. Zmiany są zapisywane tylko dla pętli węzłów Agent, gdy włączone jest „Zapisuj zmiany plików”.',

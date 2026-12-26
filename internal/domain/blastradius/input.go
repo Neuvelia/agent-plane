@@ -41,15 +41,18 @@ type ChangedFile struct {
 	Provenance Provenance
 }
 
-// Evidence is the node_evidence a producer recorded. A nil *Evidence means no
-// node_evidence was recorded (Shell producers today), which is a missing fact.
+// Evidence is the changed files a producer recorded over all attempts of its
+// node run. A nil *Evidence means none was recorded (Shell producers today),
+// which is a missing fact. Incomplete means an attempt recorded none, also a
+// missing fact.
 type Evidence struct {
 	ChangedFiles []ChangedFile
+	Incomplete   bool
 }
 
-// ScopeCheck is a changed_files_scope check that covered the attempt. Its
-// AllowedPaths is the declared scope. Ran is false when the check could not run
-// (Git state undeterminable), which is a missing fact.
+// ScopeCheck is the changed_files_scope check that covered the attempts. Its
+// AllowedPaths is the declared scope. Ran is false when a check of any attempt
+// could not run (Git state undeterminable), which is a missing fact.
 type ScopeCheck struct {
 	AllowedPaths []string
 	Ran          bool

@@ -599,6 +599,7 @@ export const en = {
   'approval.context.outside': 'Outside allowed paths',
   'approval.context.showAll': 'Show all {count, plural, one {# file} other {# files}}',
   'approval.context.showFewer': 'Show fewer files',
+  'approval.context.incomplete': 'Not every attempt was observed: this list may be incomplete.',
   'approval.context.open': 'Open {node} for attempts and details',
   'approval.context.diff': 'Diff of the latest attempt',
   'approval.context.noDiff': 'Not recorded. Diffs are recorded only for loop Agent nodes while “Record file diffs” is on.',
