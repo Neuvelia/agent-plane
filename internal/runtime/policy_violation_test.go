@@ -12,7 +12,7 @@ import (
 // sorted and unique, and the Check Result counts what it could not keep.
 func TestViolationEvidenceIsRedactedBoundedAndSorted(t *testing.T) {
 	const secret = "s3cr3t-launch-value"
-	template := &logRedactor{secrets: [][]byte{[]byte(secret)}, maxLen: len(secret), marker: []byte("[REDACTED]")}
+	template := mustRedactionSet(t, []string{secret})
 	raw := []string{"/opt/" + secret + "/tool", "/b", "/a", "/a", strings.Repeat("x", events.MaxPolicyEvidenceBytes+1), ""}
 	for i := 0; i < events.MaxPolicyEvidence+3; i++ {
 		raw = append(raw, fmt.Sprintf("/many/%03d", i))

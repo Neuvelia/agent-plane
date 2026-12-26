@@ -203,3 +203,26 @@ workspace and its Check Result reason open, and enforce mode needs both settled 
 - Older binaries that read a log holding `permission: secrets` report it as an invalid event, as for any value they
   do not know; no such log could be written before. Since ADR-0086 (schema 24) an older binary reports such a log as an unsupported
   schema instead.
+
+## Amendment 2026-12-26: the forms of a redacted value
+
+Implemented as recommended; owners may object in review.
+
+**Why.** Tools commonly print a value as a JSON string, with other line endings, or one line at a time. The forms of
+decision 4 did not include these, so a multi-line value such as a private key stayed readable.
+
+**Change.**
+
+1. From 8 bytes up, the forms also include the JSON string escaping, with and without HTML escaping.
+2. A value of several lines also has its LF and CRLF spellings (raw and JSON escaped) and each line, without
+   surrounding white space, of at least 8 bytes. Armor lines (`----...----`) are left out: every value of that kind
+   shares them, so masking them would damage unrelated output.
+3. The bound per value rises from 16 to 128 forms. Measured: a value has at most about 17 forms of the whole value;
+   an RSA-4096 private key in PEM (3.2 KiB, about 50 lines) has 61; 128 holds a key of about 100 lines. A value with
+   more forms fails preflight with `secret_redaction_bound_exceeded`; it is never redacted in part.
+4. The redactor indexes forms by first byte, so scan cost does not grow with the number of forms. Measured on one
+   development machine with 64 KiB of Base64 text, the least favourable input: eight RSA-4096 keys (488 forms) scan
+   at about 33 MB/s, against 0.7 MB/s without the index.
+
+**Consequence.** A secret with very many distinct lines (for example a long certificate chain) that resolved before
+now fails preflight.

@@ -3,7 +3,9 @@ package secrets
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
+	"unicode/utf8"
 )
 
 // Redaction-set bounds (F3.8 decision 8). They keep the per-byte scan cost
@@ -11,7 +13,9 @@ import (
 const (
 	MaxSecrets     = 64
 	MaxSecretBytes = 16 * 1024
-	MaxForms       = 16
+	// MaxForms is per value. A value has at most 17 whole-value forms and one
+	// or two per line; 128 holds a private key of about 100 lines.
+	MaxForms = 128
 
 	// MinFormLength is the shortest value that gets encoded forms; shorter
 	// values would corrupt ordinary output, so they are redacted raw only.
@@ -20,10 +24,15 @@ const (
 
 // Forms returns the byte strings a redactor must replace for one secret value:
 // the raw bytes and, from MinFormLength bytes up, lower and upper hex, the query
-// and path percent-encodings (when they differ from raw), and standard and
-// URL-safe Base64 for each of the three alignments the secret can take inside a
-// larger blob. Hashes, truncation, MIME wrapping and other encodings are not
-// covered. The forms are unique; ordering is the caller's concern.
+// and path percent-encodings (when they differ from raw), standard and URL-safe
+// Base64 for each of the three alignments the secret can take inside a larger
+// blob, and the JSON string escaping with and without HTML escaping. A value of
+// several lines also has its LF and CRLF spellings (raw and JSON) and each line,
+// without surrounding white space, of at least MinFormLength bytes that is not
+// an armor line such as "-----BEGIN ...-----". Hashes, truncation, MIME
+// wrapping and other encodings are not covered. The forms are unique; ordering
+// is the caller's concern. Forms does not apply MaxForms: the caller refuses a
+// value that has more.
 func Forms(value string) [][]byte {
 	if value == "" {
 		return nil
@@ -43,7 +52,50 @@ func Forms(value string) [][]byte {
 		forms.add(stableBase64(base64.RawStdEncoding, raw, k))
 		forms.add(stableBase64(base64.RawURLEncoding, raw, k))
 	}
+	forms.addEscaped(value)
+	if strings.Contains(value, "\n") {
+		forms.addLineShapes(value)
+	}
 	return forms.list
+}
+
+// addEscaped adds value as the content of a JSON string. Text that is not UTF-8
+// has no faithful JSON spelling and gets none.
+func (f *formSet) addEscaped(value string) {
+	if !utf8.ValidString(value) {
+		return
+	}
+	for _, escapeHTML := range []bool{true, false} {
+		var out strings.Builder
+		encoder := json.NewEncoder(&out)
+		encoder.SetEscapeHTML(escapeHTML)
+		if encoder.Encode(value) == nil { // a string always encodes
+			f.add(strings.TrimSuffix(strings.TrimPrefix(out.String(), `"`), "\"\n"))
+		}
+	}
+}
+
+// addLineShapes adds the spellings of a multi-line value: both line endings and
+// each distinctive line on its own.
+func (f *formSet) addLineShapes(value string) {
+	lf := strings.ReplaceAll(value, "\r\n", "\n")
+	for _, spelled := range []string{lf, strings.ReplaceAll(lf, "\n", "\r\n")} {
+		f.add(spelled)
+		f.addEscaped(spelled)
+	}
+	for _, line := range strings.Split(lf, "\n") {
+		line = strings.TrimSpace(line)
+		if len(line) >= MinFormLength && !armorLine(line) {
+			f.add(line)
+			f.addEscaped(line)
+		}
+	}
+}
+
+// armorLine reports a header or footer that every key or certificate of its
+// kind shares, so masking it would damage unrelated output.
+func armorLine(line string) bool {
+	return strings.HasPrefix(line, "----") && strings.HasSuffix(line, "----")
 }
 
 // percentEncode matches net/url's QueryEscape (query true: space becomes '+')

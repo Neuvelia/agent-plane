@@ -184,7 +184,7 @@ passed to downstream nodes are not altered.
 A graph can declare secrets by reference (`secrets: {gh_token: {secret_ref: env/GITHUB_TOKEN}}`) and assign them
 to a Shell node with `config.secret_env: {GH_TOKEN: gh_token}`. The runner reads the variable once before the run
 starts, fails the run before any event when it is unset or empty, passes the value only to the assigned node's
-environment, and redacts it (and its hex, percent-encoded and Base64 forms) from events and output. A scan of the
+environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
 changed files of a granted node records whether the value was written into the workspace; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
 every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
