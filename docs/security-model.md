@@ -59,6 +59,18 @@ not resolve secrets and cannot. Not yet covered: YAML syntax errors from the par
 configuration errors (`environment_refs`, `allowed_paths`, Gate inputs), and graph edit operation errors served to the
 desktop editor (`internal/adapter/yamlgraph/edit`), which quote the ids and names in the requested operation.
 
+## Run store and Git
+
+A run store directory that the runner creates gets a `.gitignore` holding `*`, so Git does not offer run history
+for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
+add the ignore rule yourself. This is not access control: every process running as the user can read the store.
+
+## Redaction forms
+
+Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,
+Base64, JSON-escaped, line-ending and per-line forms (ADR-0029). Redaction is best effort: other transformations
+are not recognized. The workspace scan looks for raw values in the content and names of changed files.
+
 ## Future blast radius model
 
 Expected classes:

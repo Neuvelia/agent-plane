@@ -85,3 +85,18 @@ for `events.jsonl`); it still lists runs correctly, minus liveness.
 `kill -9` crash test on Linux and Windows; fault-injected sync/write failures;
 schema fixtures 1-11 plus a schema-12 fixture marked unsupported; snapshot-staleness and listing benchmark at 5,000 runs;
 prune behaviour; `make check` and `go test -race ./internal/store/...`.
+
+## Amendment 2026-12-26: a new store is not offered to Git
+
+Implemented as recommended; owners may object in review.
+
+**Why.** The default store sits inside the repository it runs in, so `git add .` would take run history, which can
+hold sensitive data, into a commit.
+
+**Change.** When the store creates its directory, it writes a `.gitignore` holding `*`: into `.agentplane/` when it
+also created that directory, otherwise into the store directory. A directory that already existed gets no file, so
+the user's own files are never hidden, and an existing `.gitignore` is never overwritten. The file is not part of
+the store layout: `store_format` stays 1, and listing, retention and older binaries ignore it.
+
+**Consequence.** A store created before this amendment, or placed in a directory that already existed, is not
+covered; its owner adds the ignore rule.

@@ -261,8 +261,8 @@ func (w *Writer) open(first events.Event) error {
 	w.summary = Summary{RunID: id}
 	w.runDir = filepath.Join(w.store.Dir, id)
 	fs := w.store.ops()
-	if err := fs.MkdirAll(w.store.Dir); err != nil {
-		return fmt.Errorf("create store directory: %w", err)
+	if err := w.store.createDir(); err != nil {
+		return err
 	}
 	if err := w.store.ensureFormat(); err != nil {
 		return err
@@ -376,8 +376,8 @@ func (w *Writer) Close() error {
 // Check fails early when the directory cannot hold runs, so an unwritable
 // store is a preflight error rather than a mid-run failure.
 func (s Store) Check() error {
-	if err := os.MkdirAll(s.Dir, dirMode); err != nil {
-		return fmt.Errorf("create store directory: %w", err)
+	if err := s.createDir(); err != nil {
+		return err
 	}
 	if _, err := s.ReadFormat(); err != nil {
 		return err

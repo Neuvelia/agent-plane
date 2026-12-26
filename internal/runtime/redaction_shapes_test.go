@@ -64,6 +64,7 @@ func requireMasked(t *testing.T, redactor *logRedactor) {
 	}
 }
 
+// roadmap: F3.8-AC1
 func TestResolvedMultiLineSecretIsMaskedInCommonRenderings(t *testing.T) {
 	requireMasked(t, mustRedactionSet(t, nil, resolvedSecret{name: "key", value: multiLineValue}))
 }
