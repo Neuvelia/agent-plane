@@ -512,4 +512,3 @@ replaced, the unit's snapshot records the checked-out content as the unit's own 
 - The nested `.git` rule applies to every adapter that has the guard, with or without isolation. It holds for the attempt
   that saw the entry appear: the entry stays on disk and the next run takes it as its baseline, so the failure message
   asks to delete it before running again.
-
