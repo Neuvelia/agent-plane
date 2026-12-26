@@ -50,6 +50,15 @@ func TestEnvironmentSetsHomeAndKeepsUserGitFilesOut(t *testing.T) {
 	requireNoGitDir(t, "XDG_CONFIG_HOME", envValue(env, "XDG_CONFIG_HOME"))
 }
 
+func TestEnvironmentAllowsNoTransportAndNoLazyFetch(t *testing.T) {
+	env := Environment(gitBinary(t))
+	for _, want := range []string{"GIT_ALLOW_PROTOCOL=none", "GIT_NO_LAZY_FETCH=1"} {
+		if !slices.Contains(env, want) {
+			t.Errorf("environment lacks %q: %v", want, env)
+		}
+	}
+}
+
 // Without a known home directory HOME is left out, as before issue #253.
 func TestEnvironmentWithoutHomeOmitsIt(t *testing.T) {
 	t.Setenv("HOME", "")
