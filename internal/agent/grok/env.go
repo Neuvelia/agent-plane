@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,13 +53,24 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // configuration; a ref setting either would undo the private HOME.
 var reservedEnvironment = map[string]bool{"HOME": true, "GROK_HOME": true, "GROK_CONFIG_DIR": true}
 
+// compatibilitySwitches turn off the CLI's scanners for Claude Code and Cursor
+// files, all on by default. The names are documented by the vendor
+// (https://docs.grok.com/build/settings/reference). Unverified against a real
+// CLI: that "false" is honoured with these flags.
+var compatibilitySwitches = []string{
+	"GROK_CLAUDE_SKILLS_ENABLED", "GROK_CLAUDE_RULES_ENABLED", "GROK_CLAUDE_AGENTS_ENABLED",
+	"GROK_CLAUDE_MCPS_ENABLED", "GROK_CLAUDE_HOOKS_ENABLED",
+	"GROK_CURSOR_SKILLS_ENABLED", "GROK_CURSOR_RULES_ENABLED", "GROK_CURSOR_AGENTS_ENABLED",
+	"GROK_CURSOR_MCPS_ENABLED", "GROK_CURSOR_HOOKS_ENABLED",
+}
+
 // environment resolves environment_refs, the only caller-controlled source of
 // child variables.
 func environment(refs []string) ([]string, error) {
 	env := make([]string, 0, len(refs)+1)
 	seen := map[string]bool{}
 	for _, name := range refs {
-		if !envName.MatchString(name) || reservedEnvironment[name] {
+		if !envName.MatchString(name) || reservedEnvironment[name] || slices.Contains(compatibilitySwitches, name) {
 			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
 		}
 		if seen[name] {
@@ -81,9 +93,14 @@ func environment(refs []string) ([]string, error) {
 var privateVars = cliproc.DirVars{{Name: "HOME"}}
 
 // adapterEnvironment is the fixed adapter-owned part of the environment: the
-// private HOME only. Telemetry is switched off in argv (`--no-telemetry`).
+// private HOME and the compatibility switches. Telemetry is switched off in argv
+// (`--no-telemetry`).
 func adapterEnvironment(home string) []string {
-	return privateVars.Environment(home)
+	env := privateVars.Environment(home)
+	for _, name := range compatibilitySwitches {
+		env = append(env, name+"=false")
+	}
+	return env
 }
 
 // newPrivateHome creates a private temporary HOME outside the workspace. The

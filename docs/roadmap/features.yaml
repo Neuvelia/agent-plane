@@ -2353,9 +2353,10 @@ features:
         evidence:
           - "internal/agent/grok/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2e-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok or .env entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok is skipped, owner decision A, ADR-0055)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok, .env, .mcp.json, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json or .cursor/mcp.json entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok, .claude/settings.json, .cursor/hooks.json and .cursor/mcp.json are skipped, owner decision A, ADR-0055)."
         status: met
         evidence:
+          - "internal/agent/grok/adapter_test.go::TestCompatibilityConfigFailsClosed"
           - "internal/agent/grok/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/grok/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigFailsClosed"
@@ -2400,9 +2401,10 @@ features:
           - "internal/agent/grok/progress_test.go::TestOversizedOptionalRecordIsSkipped"
           - "internal/agent/grok/adapter_test.go::TestBadFinalResultNeverAccepted"
       - id: F1.2e-AC8
-        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME."
+        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME and the Claude and Cursor compatibility switches set to false."
         status: met
         evidence:
+          - "internal/agent/grok/adapter_test.go::TestCompatibilityScannersAreSwitchedOff"
           - "internal/agent/grok/adapter_test.go::TestArgvAndEnvironment"
       - id: F1.2e-AC9
         text: "The correction loop passes feedback on stdin."

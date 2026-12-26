@@ -12,7 +12,9 @@ import (
 // workspaceConfigNames are entries the CLI may read from the workspace or one
 // of its ancestor directories that could widen the permission mode, the sandbox
 // profile or the tool allowlist, add MCP servers or hooks, or redirect the API
-// endpoint. A workspace or ancestor holding one fails with
+// endpoint: a repository does not configure the CLI. They include the Claude
+// Code and Cursor files its compatibility scanners read (ADR-0055, amendment
+// 2026-12-26). A workspace or ancestor holding one fails with
 // grok_workspace_config before the child starts, and the check runs again after
 // the child ends. GROK.md and other context files are not here: they are
 // untrusted context, not configuration (the prompt says so).
@@ -21,19 +23,24 @@ import (
 // ancestors; the CLI may load `.env` files from the same places (an endpoint or
 // key override). The whole `.grok` entry is rejected until the spike names the
 // files that matter.
-var workspaceConfigNames = []string{".grok", ".env"}
+var workspaceConfigNames = []string{
+	".grok", ".env", ".mcp.json",
+	".claude/settings.json", ".claude/settings.local.json",
+	".cursor/hooks.json", ".cursor/mcp.json",
+}
 
 // userLevelConfigFiles are the workspaceConfigNames the CLI also reads from
-// $HOME (its user-level `~/.grok` directory). The adapter gives the CLI a
+// $HOME (its user-level `~/.grok` directory and the user-level Claude Code and
+// Cursor files). The adapter gives the CLI a
 // private HOME, so in the real home directory they are not read through HOME,
 // and the ancestor walk skips them there (owner decision A, ADR-0055
-// "Workspace configuration"). `.env` is project-style and is still checked in
-// the home directory.
+// "Workspace configuration"). The other entries are project-style and are
+// still checked in the home directory.
 // ASSUMED(spike): `~/.grok` holds the CLI's user-level configuration and the
 // CLI does not also read it from the real home by another path (its own
 // ancestor lookup, an absolute path or a variable other than HOME); if it
 // does, this skip lets it steer the run.
-var userLevelConfigFiles = []string{".grok"}
+var userLevelConfigFiles = []string{".grok", ".claude/settings.json", ".cursor/hooks.json", ".cursor/mcp.json"}
 
 // configWalk bounds the ancestor walk of the configuration check.
 type configWalk struct {
@@ -105,7 +112,7 @@ func checkConfigDir(dir string, home cliproc.UserHome) error {
 		if home.SkipsAncestorEntry(dir, name) {
 			continue
 		}
-		_, err := os.Lstat(filepath.Join(dir, name))
+		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
 		switch {
 		case err == nil:
 			return fail("workspace_config", "the workspace or one of its parent directories holds a Grok Build configuration entry ("+name+") that could widen permissions, the sandbox or the tools; remove it or use another workspace", nil)

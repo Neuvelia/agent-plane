@@ -413,8 +413,10 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
 `adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter grok --grok-bin /absolute/path/to/grok --redact-env XAI_API_KEY`. Authentication is `XAI_API_KEY`, which must be named in
 `environment_refs` (ADR-0055 D3) and, when set, in `--redact-env` (ADR-0058); no ambient environment is forwarded, and `HOME`,
-`GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
-any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
+`GROK_HOME`, `GROK_CONFIG_DIR` and the `GROK_CLAUDE_*_ENABLED` / `GROK_CURSOR_*_ENABLED` switches the adapter sets to
+`false` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
+any other tool fails the run with `grok_permissions`. A `.grok`, `.env`, `.mcp.json`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.cursor/hooks.json` or `.cursor/mcp.json` entry in the workspace or any parent directory
 fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.
 Changed files come from Git with `observed` provenance. The protocol is an unconfirmed assumption until the spike
 (`validation/F1.2e-grok-build-spike.md`) and smoke (`validation/F1.2e-grok-build-smoke.md`) run; both are NOT RUN. See
