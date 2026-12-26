@@ -37,6 +37,11 @@ func (h *Handle) checkLinks() error {
 	if err := h.checkPointer(); err != nil {
 		return changedLinks(err)
 	}
+	return h.checkMetadata()
+}
+
+// checkMetadata compares the metadata directory and its two files.
+func (h *Handle) checkMetadata() error {
 	info, err := os.Lstat(h.metadata)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // Git no longer knows the worktree and deletes nothing
