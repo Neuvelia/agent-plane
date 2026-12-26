@@ -12,6 +12,9 @@ import (
 // write or final flush can rule out a secret spanning the boundary.
 type logRedactor struct {
 	secrets [][]byte
+	// byFirst indexes secrets by first byte, longest first, so the cost of one
+	// input byte does not grow with the number of forms.
+	byFirst *[256][][]byte
 	maxLen  int
 	eager   bool
 	marker  []byte
@@ -51,6 +54,10 @@ func newByteRedactor(values [][]byte) (*logRedactor, error) {
 		}
 		return bytes.Compare(r.secrets[i], r.secrets[j]) < 0
 	})
+	r.byFirst = new([256][][]byte)
+	for _, secret := range r.secrets {
+		r.byFirst[secret[0]] = append(r.byFirst[secret[0]], secret)
+	}
 	if len(r.secrets) > 0 {
 		marker, ok := safeMarker(&used)
 		if !ok {
@@ -84,7 +91,7 @@ func safeMarker(used *[256]bool) ([]byte, bool) {
 }
 
 func (r *logRedactor) clone() *logRedactor {
-	return &logRedactor{secrets: r.secrets, maxLen: r.maxLen, marker: r.marker, pending: make(map[events.Stream][]byte, 2), replaced: make(map[events.Stream]int, 2)}
+	return &logRedactor{secrets: r.secrets, byFirst: r.byFirst, maxLen: r.maxLen, marker: r.marker, pending: make(map[events.Stream][]byte, 2), replaced: make(map[events.Stream]int, 2)}
 }
 
 // redacted reports whether any replacement happened in stream since the clone.
@@ -116,7 +123,7 @@ func (r *logRedactor) resolve(stream events.Stream, final bool) []byte {
 	for i < len(data) && (final || r.eager || len(data)-i >= r.maxLen) {
 		if r.eager && !final {
 			undecidable := false
-			for _, secret := range r.secrets {
+			for _, secret := range r.byFirst[data[i]] {
 				if len(data)-i < len(secret) && bytes.HasPrefix(secret, data[i:]) {
 					undecidable = true
 					break
@@ -127,7 +134,7 @@ func (r *logRedactor) resolve(stream events.Stream, final bool) []byte {
 			}
 		}
 		matched := false
-		for _, secret := range r.secrets {
+		for _, secret := range r.byFirst[data[i]] {
 			if bytes.HasPrefix(data[i:], secret) {
 				output = append(output, r.marker...)
 				r.replaced[stream]++

@@ -175,7 +175,9 @@ numbers. A preflight failure has no run ID or events. A started run includes
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
 current value of each named environment variable from event logs, normalized
 progress string fields, evidence and their human display, without putting the value in CLI arguments. The variable
-must be set. The same set also masks the printed run result: string and artifact reference
+must be set. From 8 bytes up, the value is also redacted in its hex, percent-encoded, Base64, JSON-escaped,
+line-ending and per-line forms; a value over 16 KiB or with too many lines stops the run before it starts.
+The same set also masks the printed run result: string and artifact reference
 outputs and failure messages carry the marker, and number, boolean or JSON outputs
 that redaction would change are withheld (`value: null`, declared `type` kept).
 Both carry `redacted: true`, which is absent when nothing was redacted. Values
@@ -184,8 +186,8 @@ passed to downstream nodes are not altered.
 A graph can declare secrets by reference (`secrets: {gh_token: {secret_ref: env/GITHUB_TOKEN}}`) and assign them
 to a Shell node with `config.secret_env: {GH_TOKEN: gh_token}`. The runner reads the variable once before the run
 starts, fails the run before any event when it is unset or empty, passes the value only to the assigned node's
-environment, and redacts it (and its hex, percent-encoded and Base64 forms) from events and output. A scan of the
-changed files of a granted node records whether the value was written into the workspace; it only reports. This
+environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
+changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
 every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
 

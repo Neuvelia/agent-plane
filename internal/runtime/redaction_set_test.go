@@ -110,13 +110,13 @@ func TestRedactorMarkerAvoidsEncodedBytes(t *testing.T) {
 	}
 }
 
-func TestRedactionSetKeepsLogRedactionsByteIdentical(t *testing.T) {
-	values := []string{"alpha-secret", "beta"}
-	old := mustLogRedactor(t, values)
-	set := mustRedactionSet(t, values)
-	input := []byte("alpha-secret and beta, hex " + hex.EncodeToString([]byte("alpha-secret")))
-	if !bytes.Equal(redactAll(old, input, 5), redactAll(set, input, 5)) {
-		t.Fatal("log redactions alone must behave exactly as before; forms apply to resolved secrets only")
+func TestRedactionSetMasksLogRedactionsLikeResolvedSecrets(t *testing.T) {
+	const value = "alpha-secret"
+	input := []byte("raw alpha-secret, hex " + hex.EncodeToString([]byte(value)) + " and beta")
+	fromEnv := redactAll(mustRedactionSet(t, []string{value, "beta"}), input, 5)
+	resolved := redactAll(mustRedactionSet(t, nil, resolvedSecret{name: "a", value: value}, resolvedSecret{name: "b", value: "beta"}), input, 5)
+	if !bytes.Equal(fromEnv, resolved) || bytes.Contains(fromEnv, []byte("616c706861")) {
+		t.Fatalf("--redact-env = %q, resolved = %q", fromEnv, resolved)
 	}
 }
 
