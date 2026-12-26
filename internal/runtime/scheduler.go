@@ -63,8 +63,8 @@ type ExecutionObservation struct {
 	// for nodes without assignment and for a loop's embedded Gate, prints only a
 	// count and refuses serialization; only the process launcher reads it.
 	SecretEnv secrets.Env
-	// Launch holds the launcher restrictions of a Shell node run (F3.9a T6a).
-	// It is empty for every other node type and for a loop's embedded Gate.
+	// Launch holds the launcher restrictions of a Shell node run or of a loop's
+	// test_command Gate (F3.9a T6a). It is empty for every other invocation.
 	Launch LaunchRestrictions
 }
 type ObservedExecutor interface {

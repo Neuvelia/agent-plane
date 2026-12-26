@@ -26,13 +26,20 @@ func (e nodeExecutor) ExecuteNode(ctx context.Context, id string, n graph.NodeDe
 }
 func (e nodeExecutor) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 	if n.Type == "gate" {
-		return (gate.Executor{Termination: e.policy}).ExecuteNodeObserved(ctx, id, n, in, o)
+		return (gate.Executor{Termination: e.policy, Launcher: gateLauncher{}}).ExecuteNodeObserved(ctx, id, n, in, o)
 	}
 	if n.Type == "agent" {
 		return e.agents.ExecuteNodeObserved(ctx, id, n, in, o)
 	}
 	values, err := (shell.Executor{Policy: e.policy}).Run(ctx, shell.Request{NodeID: id, Node: n, Inputs: in, Observe: o.Log, Attempt: o.AttemptNumber, Secrets: o.SecretEnv, Launch: enforcedLaunch(o.Launch), Audit: auditedLaunch(o.Launch)})
 	return values, nil, err
+}
+
+// gateLauncher gives a test_command Gate the Shell launcher's checks.
+type gateLauncher struct{}
+
+func (gateLauncher) Launch(ctx context.Context, command, cwd string, restrictions runtime.LaunchRestrictions) (string, error) {
+	return shell.ResolveLaunch(ctx, command, cwd, enforcedLaunch(restrictions), auditedLaunch(restrictions))
 }
 
 // enforcedLaunch hands the launcher the rules the run applies (F3.9a T6a); a
@@ -56,9 +63,11 @@ func auditedLaunch(restrictions runtime.LaunchRestrictions) shell.LaunchAudit {
 // one to an Agent node fails preflight (F3.8, ADR-0029).
 func (nodeExecutor) ReceivesSecrets(nodeType string) bool { return nodeType == shellNodeType }
 
-// EnforcesLaunch declares that Shell nodes get the run's launcher rules
-// (enforcedLaunch, auditedLaunch; F3.9a T6a).
-func (nodeExecutor) EnforcesLaunch(nodeType string) bool { return nodeType == shellNodeType }
+// EnforcesLaunch declares that Shell nodes and test_command Gates get the run's
+// launcher rules (enforcedLaunch, auditedLaunch, gateLauncher; F3.9a T6a).
+func (nodeExecutor) EnforcesLaunch(nodeType string) bool {
+	return nodeType == shellNodeType || nodeType == "gate"
+}
 
 func (e nodeExecutor) ValidateNodeConfig(id string, n graph.NodeDefinition) error {
 	if n.Type == "gate" {

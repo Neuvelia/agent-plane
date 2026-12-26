@@ -1178,6 +1178,8 @@ features:
           - "internal/shell/launch_test.go::TestCommandOutsideAllowlistNeverStarts"
           - "internal/runtime/policy_launch_test.go::TestLaunchRefusalBlocksNodeWithRedCheck"
           - "cmd/agentplane/policy_launch_test.go::TestRunEnforceRefusedLaunchEndsPolicyBlocked"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
+          - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
         note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
       - id: F3.9-AC5
@@ -1196,6 +1198,8 @@ features:
         evidence:
           - "internal/runtime/policy_launch_test.go::TestAuditViolationIsRecordedAndOutcomeUnchanged"
           - "cmd/agentplane/policy_launch_test.go::TestRunAuditRecordsRefusedLaunchAndSucceeds"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommand"
+          - "internal/runtime/policy_gate_launch_test.go::TestAuditRecordsRefusedGateCommandOfAnAgentNode"
           - "internal/runtime/policy_workspace_test.go::TestAuditMarksUnobservablePermissions"
           - "internal/runtime/policy_workspace_test.go::TestEnforceSecretInWorkspaceBlocksNode"
           - "cmd/agentplane/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"

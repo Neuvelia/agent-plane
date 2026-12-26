@@ -831,6 +831,11 @@ nodes:
   Gate or an unknown type). A top-level `policy` that is not a mapping is a parse
   error that describes the shape only. A policy cannot grant secrets: a
   `secrets` key is unknown.
+- A node's `shell` and `commands` also govern the command of its loop's
+  `test_command` Gate (refused and `policy_blocked` in enforce, recorded in audit).
+  The Gate runs in the workspace the node wrote; see
+  [F1.4b](features/F1.4b-test-command-loop-check.md) for what that means for the
+  meaning of a green check.
 - `human_gate_at: L2|L3` (F3.9d T2, ADR-0078 decision 4) is a static check that
   validation applies in full; nothing is evaluated or blocked at run time. Each node
   gets a static level from the graph file (`blastradius.StaticLevel`): a Shell node

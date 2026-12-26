@@ -411,6 +411,16 @@ See [the example graph](docs/examples/scoped-retry.yaml),
 [real-Codex demo](docs/validation/F1.7-real-codex-demo.md), executed once on
 2026-11-17 against Codex 0.169.0.
 
+## Test command as a loop check (F1.4b)
+
+A loop's embedded Gate with `kind: test_command` runs a command and is green on
+exit 0. It runs with your rights in the workspace the node wrote, so a node that
+may edit the tests or the check script can change what is checked. To limit this,
+keep the check program (and, if possible, the tests) outside the node's workspace
+and name them by absolute path, or put a Human node after the loop and review the
+changed files. A node's `policy` `shell` and `commands` also govern this command.
+See [F1.4b](docs/features/F1.4b-test-command-loop-check.md).
+
 ## Changed-files scope check (F1.8)
 
 An Agent loop may use embedded Gate `kind: changed_files_scope` with

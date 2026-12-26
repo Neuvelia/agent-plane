@@ -168,6 +168,17 @@ func allowlisted(path string, entries []string) bool {
 	return false
 }
 
+// ResolveLaunch applies the launcher checks to a command another runner starts
+// (a loop's test_command Gate) and returns the absolute path to start. A
+// refusal wraps a *LaunchRefusal.
+func ResolveLaunch(ctx context.Context, command, cwd string, policy LaunchPolicy, audit LaunchAudit) (string, error) {
+	path, err := launchPath(ctx, config{command: command, cwd: cwd}, policy, audit)
+	if err != nil {
+		return "", err.Cause
+	}
+	return path, nil
+}
+
 // launchPath applies the launcher checks and returns the absolute path to
 // start. A refusal is FailurePolicy; a command that cannot be resolved is
 // FailureStart, as when exec.Cmd.Start could not find it. Audited rules only

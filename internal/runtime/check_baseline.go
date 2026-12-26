@@ -90,6 +90,10 @@ func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWo
 		work.err = err
 		return work
 	}
+	if gate.blocked != nil { // the Gate's command never ran: there is nothing to classify
+		work.blocked, work.err = gate.blocked, gate.blocked.cause()
+		return work
+	}
 	work.loopBaseline.fact, work.err = classifyBaseline(gate)
 	return work
 }
