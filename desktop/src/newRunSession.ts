@@ -23,8 +23,13 @@ import type { ChosenGraph, GraphGrantResult, RecentGraph } from './types'
 //   requirement 11): `review` opens it and reads the report and main's agent settings
 //   again, `back` closes it, and `run` sends POST /runs only while it is open. A refused
 //   Agent start reads the report, the agent settings and the repository list again;
+// - a start names the version of the graph on screen; when the engine finds another graph
+//   in the file (`graph_changed`) the graph is checked again and the inputs are kept;
 // - an Agent node whose workspace is empty or not in the repository list (or a list
 //   not read yet) blocks the summary and the start (F2.14 requirement 9).
+
+/** The engine's 409 when the file no longer holds the reviewed graph (ADR-0021). */
+export const GRAPH_CHANGED = 'graph_changed'
 
 const unreachable = (e: unknown): ApiFailure => ({ message: message(e, 'the engine could not be reached'), diagnostics: [] })
 
@@ -36,6 +41,8 @@ export class NewRunSession {
   private disposed = false
   private started = false
   private document: { text: string; hash: string } | null = null
+  // The version of the graph on screen, sent with the start.
+  private reviewedVersion: string | undefined
   private repositoryRead = 0
   private capabilityRead = 0
   private agentRead = 0
@@ -145,7 +152,7 @@ export class NewRunSession {
     if (!g || !this.mayStart() || (this.hasAgents() && !this.state.reviewing)) return
     this.set({ busy: true, startError: null })
     const maxConcurrency = requestedConcurrency(this.state.concurrency, concurrencyBounds(this.state.capabilities))
-    const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values), maxConcurrency).catch(unreachable)
+    const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values), maxConcurrency, this.reviewedVersion).catch(unreachable)
     if (this.disposed) return
     this.set({ busy: false, reviewing: false })
     if (!('message' in r)) return onStarted(r.runId)
@@ -154,6 +161,7 @@ export class NewRunSession {
     if (r.code === CONCURRENCY_ABOVE_LIMIT) void this.rereadCapabilities()
     // What the engine refused on may have changed since the screen read it: read it all again.
     if (agentRefusal(r)) this.afterAgentRefusal()
+    if (r.code === GRAPH_CHANGED) void this.inspect(g, true)
   }
 
   private mayStart(): boolean {
@@ -242,6 +250,7 @@ export class NewRunSession {
   private adopt(chosen: ChosenGraph, source: GraphSource): void {
     const previous = this.state.graph
     this.document = null
+    this.reviewedVersion = undefined
     this.set({ graph: chosen, source, values: {}, pickError: null, pending: {}, saveProblem: null, saving: false })
     if (previous && previous.grant !== chosen.grant) this.release(previous.grant)
     void this.inspect(chosen, false)
@@ -255,6 +264,8 @@ export class NewRunSession {
     // Another graph was chosen meanwhile, the screen was left, or a newer check of this graph is under way.
     if (!this.isCurrent(g) || inspection !== this.inspection) return
     this.document = doc ? { text: doc.text, hash: doc.hash } : null
+    // The summary shows the document's definition, so its version wins over validate's.
+    this.reviewedVersion = doc?.version ?? ('message' in checked ? undefined : checked.version)
     this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, pending: prunePending(def, this.state.pending) })
     if (agentWorkspace(def).agents === 0) return
     void this.readCapabilities()

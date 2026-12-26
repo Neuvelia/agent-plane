@@ -551,3 +551,30 @@ describe('[F2.14-AC2] New run session: an empty or unlisted Agent workspace bloc
     expect(bridge.started).toEqual([])
   })
 })
+
+describe('New run session: the reviewed graph', () => {
+  it('starts with the version shown, and on graph_changed checks the graph again and keeps the inputs', async () => {
+    const bridge = new FakeBridge()
+    const versions: (string | undefined)[] = []
+    let onDisk = 'v1'
+    bridge.document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue, version: onDisk })
+    bridge.start = async (_grant: string, _inputs: string[], _max?: number, version?: string) => {
+      versions.push(version)
+      return version === onDisk ? { runId: 'run-1' } : { code: 'graph_changed', message: 'changed', diagnostics: [] }
+    }
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    session.setValue('issue', '#142')
+    onDisk = 'v2'
+    await confirmAndRun(session)
+    await flush()
+    expect(session.snapshot()).toMatchObject({ startError: { code: 'graph_changed' }, values: { issue: '#142' }, reviewing: false, busy: false })
+    let started = ''
+    await confirmAndRun(session, (id) => (started = id))
+    expect(versions).toEqual(['v1', 'v2'])
+    expect(started).toBe('run-1')
+  })
+})

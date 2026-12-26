@@ -180,3 +180,19 @@ size, UTF-8, atomic replace) and does not parse secrets. Declarations and bindin
 by typing YAML in the text view and saving. This is a known limitation, not a guarantee: the read-only rule
 bounds what the visual editor and operation clients can do, not what a person with a write grant can type. A
 secret value never appears in the graph, because the file holds references only.
+
+## Amendment 2026-12-26: a start names the reviewed graph
+
+Implemented as recommended; owners may object in review.
+
+**Why.** A grant names a file, and the file can change after the client validated and showed it. A run must
+be the graph that was reviewed.
+
+**What changes.** `POST /runs` with `graph_grant` accepts an optional `graph_version`: the `version` that
+`POST /graphs/validate` and `POST /graphs/open` report, which is the graph's semantic version (comments, `name`
+and `metadata` are not part of it). The sidecar reads the file once, parses those bytes and compares. When they
+have another version, or no longer parse, it answers 409 `graph_changed` and creates no run; otherwise it runs
+exactly the bytes it read. `graph_version` with `graph_path` is 400 `bad_request`. Without the field a start
+behaves as before, so other clients are unaffected. Electron main forwards the `graph_version` body key.
+New run sends the version of the definition it shows; on `graph_changed` it says so, checks the graph again and
+keeps the inputs. No event, event schema or graph schema changes.

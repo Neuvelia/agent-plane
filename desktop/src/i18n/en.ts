@@ -740,6 +740,8 @@ export const en = {
   'newrun.repo.optionNotReady': '{label} ({status})',
   'newrun.repo.saveFailed': 'Could not save: {message}. Nothing was written.',
   'newrun.check.start.failed': 'The run did not start',
+  'newrun.check.start.changed': 'The run did not start: the graph file changed since it was shown',
+  'newrun.check.start.changedFix': 'The graph was checked again. Review it and start again; your inputs are kept.',
   'newrun.check.start.concurrency': 'The run did not start: max concurrency is above the engine limit, which was read again',
   'newrun.summary.passed': '{count, plural, one {# check passed} other {# checks passed}}',
   'newrun.summary.warnings': '{count, plural, one {# warning} other {# warnings}}',

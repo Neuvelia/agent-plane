@@ -99,6 +99,10 @@ type StartRequest struct {
 	// The StartFunc passes it as runtime.Options.CancelHandle; a run started
 	// without it answers that route with 409 run_not_active.
 	Cancel *runtime.CancelHandle
+	// GraphVersion is the semantic version of the graph the client reviewed
+	// (ADR-0021). When set, a start runs only bytes of that version and refuses
+	// with 409 graph_changed otherwise; empty runs the file as it is.
+	GraphVersion string
 }
 
 // StartFunc runs one graph to completion, calling persist for every retained
@@ -139,6 +143,9 @@ type Server struct {
 	// DrainBound is how long Serve waits for cancelled runs to record their
 	// terminal event once shutdown begins. Zero means defaultDrainBound.
 	DrainBound time.Duration
+	// ReadTimeout bounds reading one request and IdleTimeout an idle
+	// connection (ADR-0019). Zero means the default.
+	ReadTimeout, IdleTimeout time.Duration
 	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
 	// for a granted validation (ADR-0073), built by the composition root over
 	// internal/gitstate. Nil omits workspace_state.
@@ -186,7 +193,7 @@ func (s *Server) drainBound() time.Duration {
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 	s.baseCtx = ctx
 	s.ExpectHost(l.Addr().String())
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	srv := s.httpServer()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(l) }()
 	select {
@@ -341,6 +348,7 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 type startBody struct {
 	GraphPath      string           `json:"graph_path"`
 	GraphGrant     string           `json:"graph_grant"`
+	GraphVersion   string           `json:"graph_version"`
 	Inputs         []string         `json:"inputs"`
 	MaxConcurrency concurrencyField `json:"max_concurrency"`
 }
@@ -362,8 +370,8 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if (body.GraphPath == "") == (body.GraphGrant == "") {
-		writeError(w, http.StatusBadRequest, "bad_request", "exactly one of graph_path and graph_grant is required")
+	if problem := body.targetProblem(); problem != "" {
+		writeError(w, http.StatusBadRequest, "bad_request", problem)
 		return
 	}
 	// ADR-0064 decision 2: the value is checked before any grant is resolved
@@ -409,7 +417,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer s.active.Done()
 		defer release()
-		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel}, slot.Sink, s.Hub)
+		err := s.Start(startCtx, StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel, GraphVersion: body.GraphVersion}, slot.Sink, s.Hub)
 		var storage *StorageError
 		if errors.As(err, &storage) {
 			slot.Fail(err) // a started run that could not be stored is stopped and flagged
