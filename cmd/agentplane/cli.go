@@ -229,6 +229,10 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return usageError("run", err, *jsonMode, stdout, stderr)
 		}
 	}
+	if conflict := findStoreConflict(*storeDir, def); *resumable && conflict != nil {
+		problem := &cliError{Kind: "usage", Code: storeInWorkspaceCode, Message: conflict.message(), Nodes: conflict.nodes}
+		return runOutput{command: "run", jsonMode: *jsonMode, stdout: stdout, stderr: stderr}.fail(runFailure{exit: exitUsage, status: "error", problem: problem})
+	}
 	values, valueValidation, err := parseInputs(def, inputs)
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)

@@ -22,6 +22,9 @@ const (
 	CodeRunnerAlive      Code = "E_RESUME_RUNNER_ALIVE"
 	CodeOrphanAlive      Code = "E_RESUME_ORPHAN_ALIVE"
 	CodeScopeViolation   Code = "E_RESUME_SCOPE_VIOLATION"
+	// CodeStoreInWorkspace refuses a run whose store lies in the workspace of
+	// an Agent node without isolation; the caller checks it, not Build.
+	CodeStoreInWorkspace Code = "E_RESUME_STORE_IN_WORKSPACE"
 )
 
 // ErrInconsistentLog reports a log whose events contradict each other or the

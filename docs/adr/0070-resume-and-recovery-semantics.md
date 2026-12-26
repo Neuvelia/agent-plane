@@ -22,6 +22,8 @@ human node that has yet to ask (decision 3). This replaces Q10 = a, recorded ear
 **Amendment (2026-12-24, owner decisions F3.3-Q14 = a, Q15 = b):** `--retry` is refused while what an abandoned node
 run changed outside its scope still differs from its baseline, and those facts raise a later approval level
 (decision 3); secret values are not compared between the two processes, which only warns (decision 7).
+**Amendment 2026-12-26** (section below): where the store of a resumable run may lie, which binaries a resume
+starts and which graph copy it checks. Implemented as recommended; owners may object in review.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -272,3 +274,33 @@ refused for them. Older logs are readable but cannot be resumed (both amended
 F3.3 acceptance criteria with SIGKILL at barriers (no sleeps), including a
 second interruption, and the human-wait scenario of ADR-0017 completing after a
 process restart.
+
+## Amendment 2026-12-26
+
+**Rule:** a resume trusts only what the nodes of the run could not have written, as far as the product can tell.
+Implemented as recommended; owners may object in review.
+
+**Why it changed.** Decision 4 treats the manifest as untrusted input and checks it "like the flags of a new run".
+That is not enough where the check ends in starting a program, and the default store path `.agentplane/runs` is
+relative to the working directory, so it often lies inside the workspace that Agent nodes work in.
+
+1. **Store placement.** `run --resumable`, and `serve --resumable` where it starts a run, refuse before anything
+   starts a store directory that is equal to or inside the workspace of an Agent node without `isolation: worktree`
+   (reason `store_in_workspace`, with a directory outside it as the remedy). `runs resume` and
+   `POST /runs/{id}/resume` apply the same check to the graph (`E_RESUME_STORE_IN_WORKSPACE`), so a run stored
+   that way earlier cannot be resumed. Paths are compared by file identity, along both the spelled and the resolved
+   path, so links and letter case do not change the answer. A resume that only finishes the run starts nothing and
+   is not refused, like the other start checks.
+2. **Adapter binaries.** `runs resume` starts only the binaries its own `--<id>-bin` flags name (the flags of
+   `run`, `--opencode-model` included). A remaining Agent node without its flag is refused before any process
+   starts, and the recorded path is never probed. Another path than the recorded one is allowed and announced
+   (`adapter_binary_changed`). A resume that starts no Agent node needs no flag; for this, the loop preflight of a
+   resume no longer asks for the adapter of a kept node. `serve` already ran only its own adapters.
+3. **Graph copy.** The stored `graph.yaml` must have the recorded `graph_version` too.
+4. **Recorded decisions.** The resume names each human decision it takes over from the log: node, decision and
+   time (`decision_from_record`). A log in which a human node succeeded or was rejected without the
+   matching `approval_decided` of that node run is inconsistent and refused.
+
+**Not covered.** Shell nodes and command Gates run with the user's rights and can write any store; an isolated Agent
+is not a sandbox either; a store shared by several graphs is checked only against the graph of the run at hand; and
+the graph file itself can lie in a workspace. Nothing signs the log or the manifest.

@@ -283,7 +283,7 @@ func TestResumeOfIsolatedAgentNodes(t *testing.T) {
 	if document.Error == nil || document.Error.Code != resume.CodeUncertainNodes {
 		t.Fatalf("code=%d %+v %s", code, document.Error, errout)
 	}
-	var retry []string
+	retry := recordedFlags(t, s, id)
 	for _, node := range document.Error.Nodes {
 		retry = append(retry, "--retry", node)
 	}

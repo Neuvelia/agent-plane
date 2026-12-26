@@ -127,8 +127,50 @@ func enterWorkspace(dir string) (leave func(), entered bool) {
 	}, true
 }
 
+// selectByBinary makes a binary flag of `runs resume` choose its adapter, so
+// that --adapter need not be repeated, and checks the result like `run`.
+func (a *adapterFlags) selectByBinary() error {
+	for _, row := range a.table {
+		if a.bins[row.id] != "" && !a.selected(row.id) {
+			a.ids = append(a.ids, string(row.id))
+		}
+	}
+	return a.validate()
+}
+
+// requireAdapterFlags refuses, before any process starts, a resume whose
+// remaining Agent nodes use an adapter that no flag of this command names.
+func requireAdapterFlags(starting *graph.Definition, chosen adapterFlags) error {
+	var flags []string
+	for _, id := range sortedAdapters(nodesByAdapter(starting)) {
+		if row, known := chosen.table.row(id); known && !chosen.selected(id) {
+			flags = append(flags, "--"+row.binFlag()+" ABSOLUTE_PATH"+row.optionUsage())
+		}
+	}
+	if len(flags) == 0 {
+		return nil
+	}
+	return refused(fmt.Errorf("the resume starts Agent nodes, and a resume starts only the binaries its own flags name; repeat the command and add: %s", strings.Join(flags, " ")))
+}
+
+// warnings announces each adapter that runs another binary than the run
+// recorded. The recorded path comes from the manifest and is only shown.
+func (h *commandHost) warnings() []cliWarning {
+	var warnings []cliWarning
+	for _, row := range h.given.table {
+		id := row.id
+		was, now := h.recorded.bins[id], h.given.bins[id]
+		if !h.given.selected(id) || !h.recorded.selected(id) || was == now {
+			continue
+		}
+		warnings = append(warnings, cliWarning{Code: warnAdapterBinaryChanged, PIDs: []int{},
+			Text: fmt.Sprintf("adapter %s runs %s, the run recorded %s", id, terminalSafe(now), terminalSafe(was))})
+	}
+	return warnings
+}
+
 // checkAdapterBinaries refuses a resume whose remaining Agent nodes name a
-// recorded adapter that is no longer usable (F3.3 FR4). `run` would find out
+// chosen adapter that is not usable (F3.3 FR4). `run` would find out
 // only when the node executes, which here is after run_resumed.
 func checkAdapterBinaries(ctx context.Context, starting *graph.Definition, chosen adapterFlags) error {
 	adapters := chosen.adapters()
@@ -138,7 +180,7 @@ func checkAdapterBinaries(ctx context.Context, starting *graph.Definition, chose
 		}
 		tool := capability.CheckAgent(ctx, capability.Agent{ID: string(id), Adapter: adapters[id]})
 		if tool.Status != capability.StatusAvailable {
-			return refused(fmt.Errorf("the recorded binary of adapter %s is not usable (%s %s): %s", id, tool.Status, tool.Reason, chosen.remedy(id)))
+			return refused(fmt.Errorf("the binary of adapter %s is not usable (%s %s): %s", id, tool.Status, tool.Reason, chosen.remedy(id)))
 		}
 	}
 	return nil

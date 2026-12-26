@@ -31,7 +31,7 @@ func TestRunsResumeInterruptedDuringTheChecks(t *testing.T) {
 			_, _ = os.ReadFile(fifo)
 			cancel()
 		}()
-		code, out, errout := invoke(t, ctx, append([]string{"runs", "resume", id, "--store-dir", s.Dir, "--retry", "agent"}, mode...)...)
+		code, out, errout := invoke(t, ctx, append([]string{"runs", "resume", id, "--store-dir", s.Dir, "--retry", "agent", "--codex-bin", binary}, mode...)...)
 		cancel()
 		if code != exitInterrupted || logBytes(t, s, id) != before {
 			t.Fatalf("%v: code=%d %q %q", mode, code, out, errout)

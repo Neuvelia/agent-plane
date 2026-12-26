@@ -246,6 +246,9 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			all := append(append([]graph.Diagnostic{}, valueValidation.Diagnostics...), inputValidation.Diagnostics...)
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: "graph inputs are invalid", Diagnostics: all}
 		}
+		if conflict := findStoreConflict(runStore.Dir, def); config.resumable != nil && conflict != nil {
+			return &api.StartError{Status: http.StatusUnprocessableEntity, Code: storeInWorkspaceCode, Message: conflict.message(), Nodes: conflict.nodes}
+		}
 		// ADR-0060 decision 4: the Agent checks 4.1 to 4.4 run here, in order,
 		// before the store writer exists.
 		if err := beginAgentStart(ctx, def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
