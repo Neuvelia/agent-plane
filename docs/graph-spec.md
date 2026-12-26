@@ -436,7 +436,10 @@ Changed files come from Git with `observed` provenance. The protocol is an uncon
 only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
 (ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
 GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
-`.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or a parent directory holding one of these (except `.copilot` in the real user home, owner decision A),
+`.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
+`.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `.claude/settings.json` or
+`.claude/settings.local.json`, or a parent directory holding one of these (except `.copilot` and `.claude/settings.json`
+in the real user home, owner decision A),
 fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
 one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
 assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)

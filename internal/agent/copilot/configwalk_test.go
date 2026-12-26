@@ -92,3 +92,16 @@ func TestSymlinkedWorkspaceStopsAtTheBoundary(t *testing.T) {
 		t.Fatalf("the walk stepped past the boundary: %v", err)
 	}
 }
+
+// roadmap: F1.2f-AC3
+// The user-level Claude settings in the real home are skipped; the local
+// settings file is project configuration and still refuses there.
+func TestHomeAncestorClaudeSettingsSplit(t *testing.T) {
+	a, home, workspace := homeAdapter(t)
+	plantFile(t, home, ".claude/settings.json")
+	if err := checkWorkspaceConfig(workspace, a.configWalk()); err != nil {
+		t.Fatalf("user-level settings in the home directory failed the workspace: %v", err)
+	}
+	plantFile(t, home, ".claude/settings.local.json")
+	requireKind(t, checkWorkspaceConfig(workspace, a.configWalk()), "copilot_workspace_config")
+}

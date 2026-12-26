@@ -2463,9 +2463,11 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot in an ancestor that is the real user home is skipped (owner decision A)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot and .claude/settings.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
         status: met
         evidence:
+          - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsSplit"
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigFilesFailClosed"

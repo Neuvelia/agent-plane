@@ -11,8 +11,11 @@ import (
 
 // workspaceConfigPaths are paths the CLI may read in the workspace that could
 // widen the argv boundary: add tools or MCP servers, run commands or relocate
-// configuration. A workspace holding one fails with copilot_workspace_config,
-// before the child starts and again after it ends.
+// configuration: a repository does not configure the CLI. A workspace holding
+// one fails with copilot_workspace_config, before the child starts and again
+// after it ends. The repository settings files (`.github/copilot/`, `.claude/`)
+// and `.github/mcp.json` are documented by the vendor (ADR-0056, amendment
+// 2026-12-26).
 //
 // `.github/agents` holds custom agent profiles, which can declare their own
 // tool lists and MCP servers and which the model may delegate to, so they are
@@ -30,6 +33,11 @@ var workspaceConfigPaths = []string{
 	".copilot",
 	".mcp.json",
 	".vscode/mcp.json",
+	".github/mcp.json",
+	".github/copilot/settings.json",
+	".github/copilot/settings.local.json",
+	".claude/settings.json",
+	".claude/settings.local.json",
 }
 
 // ancestorConfigPaths are the configuration paths also checked in every
@@ -41,7 +49,7 @@ var ancestorConfigPaths = workspaceConfigPaths
 
 // userLevelConfigFiles are the ancestorConfigPaths the CLI also reads from
 // $HOME: its user-level `~/.copilot` directory (settings, MCP configuration,
-// custom agents). The adapter gives the CLI a private HOME, so in the real home
+// custom agents) and the user-level Claude settings. The adapter gives the CLI a private HOME, so in the real home
 // directory it is not read through HOME, and the ancestor walk skips it there
 // and only there (owner decision A, 2026-11-30; ADR-0056 "Workspace
 // configuration"). `.github/agents`, `.github/hooks`, `.mcp.json` and
@@ -51,7 +59,7 @@ var ancestorConfigPaths = workspaceConfigPaths
 // XDG_CONFIG_HOME, which the private home also replaces), not by another path
 // such as its own ancestor lookup; if it does, this skip lets the directory
 // steer the run.
-var userLevelConfigFiles = []string{".copilot"}
+var userLevelConfigFiles = []string{".copilot", ".claude/settings.json"}
 
 // configWalk bounds the ancestor walk of the configuration check.
 type configWalk struct {

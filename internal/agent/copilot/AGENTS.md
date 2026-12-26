@@ -65,9 +65,11 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   started a tool call is `copilot_permissions`. The permission failure wins over
   the exit status.
 - A workspace holding `.github/agents`, `.github/hooks`, `.copilot`, `.mcp.json`
-  or `.vscode/mcp.json`, or an ancestor directory holding one of these, fails with `copilot_workspace_config` before the Git baseline and
+  `.vscode/mcp.json`, `.github/mcp.json`, `.github/copilot/settings.json`,
+  `.github/copilot/settings.local.json`, `.claude/settings.json` or
+  `.claude/settings.local.json`, or an ancestor directory holding one of these, fails with `copilot_workspace_config` before the Git baseline and
   the child, and again after the run on every exit path (the Git guard keeps
-  precedence). The one exception is `.copilot` in the real user home
+  precedence). The exceptions are `.copilot` and `.claude/settings.json` in the real user home
   (`Adapter.UserHome`, from the composition root): the ancestor walk skips the
   `userLevelConfigFiles` there through `cliproc.UserHome.SkipsAncestorEntry`
   (owner decision A, ADR-0056); the workspace root is always checked in full.

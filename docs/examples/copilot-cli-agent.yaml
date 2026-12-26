@@ -11,8 +11,9 @@
 # HOME, XDG_CONFIG_HOME, XDG_STATE_HOME, COPILOT_HOME and COPILOT_ALLOW_ALL are reserved and must
 # not be listed. The shell tool, the built-in GitHub MCP server and every MCP server are off in v1;
 # only file tools are allowed. A workspace (or a parent directory) holding .github/agents,
-# .github/hooks, .mcp.json or .vscode/mcp.json, or a workspace holding .copilot, fails with
-# copilot_workspace_config.
+# .github/hooks, .mcp.json, .vscode/mcp.json, .github/mcp.json, .github/copilot/settings.json,
+# .github/copilot/settings.local.json, .claude/settings.json or .claude/settings.local.json, or a
+# workspace holding .copilot, fails with copilot_workspace_config.
 schema_version: 0
 id: copilot-cli-agent-example
 inputs: {}
