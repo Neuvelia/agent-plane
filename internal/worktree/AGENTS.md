@@ -90,8 +90,9 @@ sandbox.
 - `Snapshot` never moves a branch and never touches the source index or working
   tree; it excludes ignored files and rejects nested repositories. `Integrate`
   uses `merge-tree`, so it needs no working tree, never auto-resolves a
-  conflict, reports at most 64 sorted paths plus an omitted count, and advances
-  the tip with compare-and-swap.
+  conflict, reports at most 64 sorted paths plus an omitted count. It builds
+  only on the tip its caller last recorded and advances the ref with
+  compare-and-swap as its last step.
 - `Remove` accepts only a live `*Handle` created or adopted by the same
   `Manager`. It never takes a path. `Adopt` derives the directory from the run and
   node-run IDs and returns a removable handle only when the metadata in the

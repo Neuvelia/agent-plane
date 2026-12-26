@@ -108,7 +108,7 @@ func lifeCycle(t *testing.T, f fixture, seen proctree.Recorder) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.mgr.Integrate(ctx, src, tipRef(t), unit.Commit); err != nil {
+	if _, err := f.mgr.Integrate(ctx, src, tipRef(t), "", unit.Commit); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.mgr.Remove(ctx, h); err != nil {
@@ -129,7 +129,7 @@ func TestOnlyTheMutatingGitCommandsOfAUnitAreRecorded(t *testing.T) {
 		// Snapshot
 		"config", "recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "symbolic-ref", "recorded: update-ref", "diff-tree",
 		// Integrate
-		"symbolic-ref", "rev-parse", "config", "config", "recorded: merge-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"symbolic-ref", "rev-parse", "config", "config", "recorded: merge-tree", "recorded: commit-tree", "diff-tree", "recorded: update-ref",
 		// Remove
 		"recorded: worktree remove",
 	}
@@ -160,12 +160,13 @@ func TestAConflictingMergeSettlesItsEntry(t *testing.T) {
 		}
 		units = append(units, unit.Commit)
 	}
-	if _, err := f.mgr.Integrate(ctx, src, tip, units[0]); err != nil {
+	first, err := f.mgr.Integrate(ctx, src, tip, "", units[0])
+	if err != nil {
 		t.Fatal(err)
 	}
 	log := loggedGit(t)
 	before := len(seen.started)
-	result, err := f.mgr.Integrate(ctx, src, tip, units[1])
+	result, err := f.mgr.Integrate(ctx, src, tip, first.TipCommit, units[1])
 	if err != nil || !result.Conflict {
 		t.Fatalf("%+v %v", result, err)
 	}

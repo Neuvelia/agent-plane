@@ -483,3 +483,8 @@ metadata directory. `Remove` compares them, and that the metadata directory is s
 before it asks Git to delete anything. On a difference the worktree is kept and reported (`directory_replaced`,
 with cleanup advice). A missing worktree directory or metadata directory is left to Git, which then deletes nothing
 of them. As with mounts, the check and the removal are two steps.
+
+**Integration tip.** `Integrate` is given the commit the run last recorded for the integration ref (none before the
+first unit; at a resume, the kept tip of the log) and builds on nothing else: a ref that is elsewhere, or gone, is
+refused and left unchanged, and the compare-and-swap expects that same value. The ref update is the last step of
+`Integrate`, so a failure before it leaves the ref where the log says it is. Accepted values and unit refs stay.

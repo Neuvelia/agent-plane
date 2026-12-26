@@ -23,18 +23,20 @@ type IntegrateResult struct {
 
 // Integrate three-way merges unitCommit onto the commit at tipRef with
 // src.BaseSHA as merge base, using `git merge-tree --write-tree`. That needs no
-// working tree or index, so the user's checkout is never involved. A missing
-// tipRef starts at the base commit. On success tipRef advances to a merge commit
+// working tree or index, so the user's checkout is never involved. recorded is
+// the commit the run last recorded for tipRef, empty when it recorded none and
+// the ref must not exist yet; a ref that is anywhere else is refused. On
+// success tipRef advances to a merge commit
 // (parents: previous tip, unit); on conflict nothing is written. There is no
 // automatic resolution.
-func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit string) (IntegrateResult, error) {
-	if err := validateIntegrateInput(src, tipRef, unitCommit); err != nil {
+func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded, unitCommit string) (IntegrateResult, error) {
+	if err := validateIntegrateInput(src, tipRef, unitCommit, recorded); err != nil {
 		return IntegrateResult{}, err
 	}
 	if err := rejectSymbolicRef(ctx, src, CodeIntegrate, tipRef); err != nil {
 		return IntegrateResult{}, err
 	}
-	tip, expected, err := readTip(ctx, src, tipRef)
+	tip, expected, err := readTip(ctx, src, tipRef, recorded)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
@@ -52,24 +54,28 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit st
 	if err != nil {
 		return IntegrateResult{}, err
 	}
-	// Compare-and-swap: a concurrent writer of the same ref fails the update
-	// instead of being overwritten.
-	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "update-ref", "--no-deref", tipRef, commit, expected); err != nil {
-		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
-	}
 	changed, err := countChanged(ctx, src.Root, tip, commit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
+	// Last, so that a failure before it leaves the ref where the run recorded
+	// it. Compare-and-swap: a concurrent writer of the same ref fails the
+	// update instead of being overwritten.
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "update-ref", "--no-deref", tipRef, commit, expected); err != nil {
+		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
+	}
 	return IntegrateResult{TipCommit: commit, ChangedPaths: changed}, nil
 }
 
-func validateIntegrateInput(src Source, tipRef, unitCommit string) error {
+func validateIntegrateInput(src Source, tipRef, unitCommit, recorded string) error {
 	if err := validateRef(tipRef); err != nil || !strings.HasSuffix(tipRef, "/integrated") {
 		return fail(CodeInvalidInput, "tip ref must be a run's integrated ref", nil)
 	}
 	if !shaPattern.MatchString(unitCommit) || !shaPattern.MatchString(src.BaseSHA) || !strings.HasPrefix(src.Root, "/") {
 		return fail(CodeInvalidInput, "source or unit commit is invalid", nil)
+	}
+	if recorded != "" && !shaPattern.MatchString(recorded) {
+		return fail(CodeInvalidInput, "the recorded tip is not a full commit id", nil)
 	}
 	return nil
 }
@@ -80,22 +86,24 @@ func isGitExit(err error, code int) bool {
 	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode == code
 }
 
-// readTip returns the current integration tip and the value the compare-and-swap
-// must expect. A missing ref starts at the base commit and expects a zero id.
-func readTip(ctx context.Context, src Source, tipRef string) (tip, expected string, err error) {
-	opts := gitstate.RunOptions{Timeout: mutateTimeout}
-	tip, expected = src.BaseSHA, strings.Repeat("0", len(src.BaseSHA)) // zero id: the ref must not exist yet
-	cur, runErr := gitstate.Run(ctx, src.Root, opts, "rev-parse", "--verify", "--quiet", tipRef+"^{commit}")
+// readTip returns the commit to build on and the value the compare-and-swap
+// must expect. Without a recorded tip it starts at the base commit and the ref
+// must not exist.
+func readTip(ctx context.Context, src Source, tipRef, recorded string) (tip, expected string, err error) {
+	current := ""
+	found, runErr := gitstate.Run(ctx, src.Root, gitstate.OfflineOptions(), "rev-parse", "--verify", "--quiet", tipRef)
 	if runErr == nil {
-		tip = strings.TrimSpace(string(cur.Stdout))
-		expected = tip
+		current = strings.TrimSpace(string(found.Stdout))
 	} else if !isGitExit(runErr, 1) {
 		return "", "", fail(CodeIntegrate, "git could not read the integration tip", runErr)
 	}
-	if !shaPattern.MatchString(tip) {
-		return "", "", fail(CodeIntegrate, "git returned an unexpected tip id", nil)
+	if current != recorded {
+		return "", "", fail(CodeIntegrate, "the integration ref "+tipRef+" is not at the commit this run last recorded; something else changed it, so nothing was written", nil)
 	}
-	return tip, expected, nil
+	if recorded == "" {
+		return src.BaseSHA, strings.Repeat("0", len(src.BaseSHA)), nil // zero id: the ref must not exist yet
+	}
+	return recorded, recorded, nil
 }
 
 // mergeUnit three-way merges the unit onto tip. A conflict is a normal result,

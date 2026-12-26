@@ -70,7 +70,9 @@ type WorkspaceManager interface {
 	Preflight(ctx context.Context, sourceWorkspace string) (WorkspaceSource, error)
 	Create(ctx context.Context, source WorkspaceSource, runID, nodeRunID string) (Workspace, error)
 	Snapshot(ctx context.Context, workspace Workspace, unitRef string) (WorkspaceSnapshot, error)
-	Integrate(ctx context.Context, source WorkspaceSource, tipRef, unitCommit string) (WorkspaceIntegration, error)
+	// Integrate builds only on recordedTip, the commit the run last recorded
+	// for tipRef (empty: none yet).
+	Integrate(ctx context.Context, source WorkspaceSource, tipRef, recordedTip, unitCommit string) (WorkspaceIntegration, error)
 	// Remove deletes the workspace. Its error may be a cleanupRefusal, whose
 	// advice reaches the run result.
 	Remove(ctx context.Context, workspace Workspace) error
@@ -316,7 +318,7 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 		return fail("E_WORKSPACE_SNAPSHOT", "snapshotting the isolated workspace", err)
 	}
 	state.unitRef, state.unitCommit = unitRef, snapshot.Commit
-	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, snapshot.Commit)
+	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, m.tipCommit, snapshot.Commit)
 	if err != nil {
 		return fail("E_WORKSPACE_INTEGRATE", "integrating the unit", err)
 	}
