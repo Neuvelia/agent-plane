@@ -144,3 +144,27 @@ first line remains the bare version. The loopback API stays the boundary between
 REL1 acceptance criteria: reproducible CLI builds, per-OS smoke tests of the
 extracted archive and the packaged app, no outbound requests from the app, and the
 sidecar override test.
+
+## Amendment 2026-12-26: Electron fuses and the Electron patch line
+
+Implemented as recommended; owners may object in review.
+
+What changed: `desktop/electron-builder.cjs` sets `electronFuses`, so the packaged binary does not
+respect `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` or the `--inspect` switches, loads code only from
+`app.asar` and validates that archive against the hash recorded at package time (REL1 requirement 15, REL1-AC7). Electron moves to the latest 45.8.x patch.
+
+Why: the packaged app should only ever run its own code, and the shell's Chromium should carry the
+current fixes of its release line. `electron-builder` already has the option, so no dependency is
+added.
+
+Limits and consequences:
+
+- Electron checks `app.asar` integrity on macOS and Windows only; on Linux the fuse has no effect.
+- The application does not use `ELECTRON_RUN_AS_NODE` or `child_process.fork`; code that needs a
+  Node process must use a utility process.
+- A packaged app cannot be driven through the inspector, so the e2e drives the unpackaged app.
+- Cookie encryption stays off: the app sets no cookies, the switch is one-way, and on macOS it uses
+  the keychain, which may ask for access with an ad-hoc signature.
+- `grantFileProtocolExtraPrivileges` keeps its default, because the renderer is loaded from a file.
+- Signing and notarization stay a follow-up (decision 7): they need certificates. An ad-hoc signature
+  does not stop a modified copy of the whole app from being started.

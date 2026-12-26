@@ -4419,11 +4419,18 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::REL1-AC6"
         note: "Cause confirmed on Linux with --log-net-log (2026-12-22): the only request outside loopback was https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic (spellchecker dictionary); setSpellCheckerEnabled(false) alone still downloaded it, an empty language list stops it. Without the fix the e2e fails with redirector.gvt1.com; with it, desktop e2e: OK. Engine calls from main use Node's fetch and are outside the net-log; the release smoke test's packet capture of requirement 8 stays open."
+      - id: REL1-AC7
+        text: "The package configuration turns off the runAsNode, NODE_OPTIONS and inspector-argument fuses and turns on only-load-from-app.asar and embedded ASAR integrity validation (checked by Electron on macOS and Windows only) (REL1 requirement 15)."
+        status: met
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC7"
+          - ".github/workflows/ci.yml::Check the package"
+        note: "ADR-0030 amendment 2026-12-26. Read back from an unpacked Linux x64 build on 2026-12-26 (electron-fuses read), which also started its bundled sidecar and ignored ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect. Not run on macOS or Windows yet."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
     tasks: [384, 389]
-    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler
