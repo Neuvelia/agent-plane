@@ -14,8 +14,9 @@ const (
 	MaxSecrets     = 64
 	MaxSecretBytes = 16 * 1024
 	// MaxForms is per value. A value has at most 17 whole-value forms and one
-	// or two per line; 128 holds a private key of about 100 lines.
-	MaxForms = 128
+	// or two per line; 512 holds PEM text (64 characters a line) of any size up to
+	// MaxSecretBytes, such as a certificate chain.
+	MaxForms = 512
 
 	// MinFormLength is the shortest value that gets encoded forms; shorter
 	// values would corrupt ordinary output, so they are redacted raw only.
