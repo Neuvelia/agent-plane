@@ -233,6 +233,9 @@ table.runs{width:100%;border-collapse:collapse}
 .approval>p,.approval .kv dd,.approval-context li,.approval .blast-reasons,.inbox-item h2,.inbox-line-name,.inbox-line-value,[data-testid=decision] .v{white-space:pre-wrap}
 .context-cut{display:block;color:var(--warn);font-weight:600;white-space:normal}
 .context-toggle{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-8)}
+.approval-context li:has(.context-toggle){list-style:none}
+[data-testid=inbox-changed] .inbox-line-name{flex:3}
+[data-testid=inbox-changed] .inbox-line-value{flex:1}
 .blast{display:flex;flex-direction:column;gap:var(--space-6);min-width:0}
 .approval .blast .row{justify-content:flex-start}
 .blast-reasons{margin:0;padding-left:18px;overflow-wrap:anywhere}
