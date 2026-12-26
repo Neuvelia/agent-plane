@@ -231,3 +231,6 @@ now fails preflight.
    (diagnostic path `redact_env[<position>]`). This matters most where `--redact-env` is the only protection of a
    value, such as an Agent API key (ADR-0058). A `--redact-env` value beyond a bound, which was matched raw before,
    now fails preflight. The check of a stored graph for `--redact-env` values still compares raw bytes.
+6. The workspace scan also searches the paths of changed files that still exist, for the raw granted values, as the
+   content search does. A path that holds a value is never recorded: the finding, and any policy evidence made
+   from it, carries the fixed text `(file name withheld)`. No event field or schema changes.
