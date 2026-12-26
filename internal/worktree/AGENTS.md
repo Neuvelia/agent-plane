@@ -16,6 +16,7 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
 | Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
@@ -59,6 +60,9 @@ sandbox.
   missing directory is not a replacement. A process still running can defeat the
   check. It does not see changed metadata in the source's `.git/worktrees/<id>`
   or a mount inside the worktree.
+- `Remove` hands a worktree to Git only while its `.git` file and the `gitdir`
+  and `commondir` of its metadata directory are as stored at creation or
+  adoption, and that directory is a plain one at its place (`links.go`).
 - `Remove` refuses a worktree with a mount in it, over its root or in its
   `.git/worktrees/<id>` (as recorded by `Create`), and one whose mounts cannot be
   listed: Git deletes both directories through a mount. Keep `refuseMounts`

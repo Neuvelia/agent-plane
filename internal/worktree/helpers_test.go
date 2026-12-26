@@ -118,3 +118,7 @@ func tipRef(t *testing.T) string {
 	}
 	return ref
 }
+
+func metadataOf(f fixture, h *Handle) string {
+	return filepath.Join(f.pre.Root, ".git", "worktrees", filepath.Base(h.Path()))
+}

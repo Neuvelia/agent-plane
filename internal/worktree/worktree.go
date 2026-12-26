@@ -47,6 +47,7 @@ type Handle struct {
 	nodeRunID string
 	pointer   []byte // contents of the .git file Git wrote at creation
 	metadata  string // canonical .git/worktrees/<id> that file named, in the source
+	links     links  // what the metadata held when the handle was made
 	// empty marks an adopted directory with nothing in it, which Git does not
 	// know; initializing one that `git worktree add` was killed in and left locked.
 	empty, initializing bool
@@ -129,6 +130,9 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 		return nil, fail(CodeCreate, "cannot find the Git directory of the new worktree", err)
 	}
 	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer, metadata: metadata}
+	if h.links, err = readLinks(metadata); err != nil {
+		return nil, fail(CodeCreate, "cannot read the Git directory of the new worktree", err)
+	}
 	m.mu.Lock()
 	m.live[h] = struct{}{}
 	m.mu.Unlock()

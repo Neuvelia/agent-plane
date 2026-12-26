@@ -477,3 +477,9 @@ configuration afterwards, so each later Git command must hold its own preconditi
 
 **Refs of a run.** Every `update-ref` of a run ref uses `--no-deref`, and `Snapshot` and `Integrate` refuse a ref of
 the run that is symbolic. The runner creates plain refs only.
+
+**Removal.** `Create` (and `Adopt`) store the worktree's `.git` file and the `gitdir` and `commondir` files of its
+metadata directory. `Remove` compares them, and that the metadata directory is still a plain directory at its place,
+before it asks Git to delete anything. On a difference the worktree is kept and reported (`directory_replaced`,
+with cleanup advice). A missing worktree directory or metadata directory is left to Git, which then deletes nothing
+of them. As with mounts, the check and the removal are two steps.
