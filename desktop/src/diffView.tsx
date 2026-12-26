@@ -40,13 +40,16 @@ export function lineKind(line: string): 'add' | 'del' | 'hunk' | 'ctx' {
   return 'ctx'
 }
 
+/** A diff line without the CR of a CRLF file's line ending; any other CR stays to be marked. */
+export const withoutCR = (line: string): string => line.replace(/\r$/, '')
+
 function Patch({ text }: { text: string }) {
   const lines = text.endsWith('\n') ? text.slice(0, -1).split('\n') : text.split('\n')
   return (
     <pre className="log diff" data-testid="diff-patch" tabIndex={0}>
       {lines.map((line, i) => (
         <span key={i} className={`diff-${lineKind(line)}`}>
-          <SafeText text={line} />
+          <SafeText text={withoutCR(line)} />
           {'\n'}
         </span>
       ))}

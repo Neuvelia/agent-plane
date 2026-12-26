@@ -9,21 +9,40 @@ export interface TextPart {
   mark: boolean
 }
 
-// Controls other than newline and tab (C0, DEL, C1), the line and paragraph
-// separators, and every Unicode bidirectional control (marks, embeddings,
-// overrides, isolates and the Arabic letter mark).
-const HIDDEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/g
+// Controls other than newline, tab and the CR of a CR LF pair (C0, DEL, C1), the
+// line and paragraph separators, every Unicode bidirectional control (marks,
+// embeddings, overrides, isolates and the Arabic letter mark) and the characters
+// that take no space: zero-width space and joiners, word joiner and invisible
+// operators, the byte order mark, the soft hyphen and the tag characters.
+const HIDDEN = /\r(?!\n)|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu
 
-const escapeOf = (char: string): string => `\\u${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`
+// ZWNJ and ZWJ shape emoji sequences and the letters of some scripts: beside one
+// of those they are part of the text and stay unmarked.
+const JOINERS = /[\u200C\u200D]/
+const JOINABLE = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\p{scx=Arabic}\p{scx=Syriac}\p{scx=Nko}\p{scx=Mongolian}\p{scx=Devanagari}\p{scx=Bengali}\p{scx=Gurmukhi}\p{scx=Gujarati}\p{scx=Oriya}\p{scx=Tamil}\p{scx=Telugu}\p{scx=Kannada}\p{scx=Malayalam}\p{scx=Sinhala}\p{scx=Khmer}\p{scx=Myanmar}]/u
+
+/** Whether the joiner at `i` has a neighbour it can shape. */
+function shapes(text: string, i: number): boolean {
+  const before = Array.from(text.slice(Math.max(0, i - 2), i)).at(-1) ?? ''
+  const after = String.fromCodePoint(text.codePointAt(i + 1) ?? 0)
+  return JOINABLE.test(before) || JOINABLE.test(after)
+}
+
+const escapeOf = (char: string): string => {
+  const code = char.codePointAt(0)!
+  const hex = code.toString(16).toUpperCase().padStart(4, '0')
+  return code > 0xffff ? `\\u{${hex}}` : `\\u${hex}`
+}
 
 /** The text split so that every hidden character is its own marked part. */
 export function visibleParts(text: string): TextPart[] {
   const parts: TextPart[] = []
   let from = 0
   for (const m of text.matchAll(HIDDEN)) {
+    if (JOINERS.test(m[0]) && shapes(text, m.index)) continue
     if (m.index > from) parts.push({ text: text.slice(from, m.index), mark: false })
     parts.push({ text: escapeOf(m[0]), mark: true })
-    from = m.index + 1
+    from = m.index + m[0].length
   }
   if (from < text.length) parts.push({ text: text.slice(from), mark: false })
   return parts

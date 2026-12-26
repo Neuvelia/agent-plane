@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
+import { withoutCR } from '../diffView'
 import { displayText } from '../editor/valueText'
 import { SafeText } from '../safeText'
 import { filesModel } from '../nodeDetail'
@@ -71,7 +72,7 @@ function Patch({ file }: { file: DiffFileView }) {
     <pre className="ri-code" tabIndex={0} aria-label={t('ri.changed.patch', { path: displayText(file.path) })} data-testid="ri-patch">
       {shown.map((line, i) => (
         <span key={i} className={line.startsWith('+') ? 'a' : line.startsWith('-') ? 'r' : line.startsWith('@@') ? 'h' : undefined}>
-          <SafeText text={line || ' '} />
+          <SafeText text={withoutCR(line) || ' '} />
         </span>
       ))}
       {lines.length > shown.length && <span className="h">{t('ri.changed.moreLines', { count: lines.length - shown.length })}</span>}
