@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { isBodyAllowed } from '../electron/allowlist.cjs'
 import { startRun, validateGraph } from '../src/api'
+import { runGrant } from '../src/editor/api'
+import { shownVersion } from '../src/editor/doc'
 import { I18nProvider } from '../src/i18n/context'
 import { StartRefusalRow } from '../src/NewRunSummary'
 import { GRAPH_CHANGED } from '../src/newRunSession'
@@ -22,6 +24,14 @@ describe('the reviewed graph version over the bridge', () => {
     await startRun('g', [], undefined, 'sha256-v0:aa')
     expect(sent).toEqual([{ graph_grant: 'g', inputs: [], graph_version: 'sha256-v0:aa' }])
     expect(isBodyAllowed('POST', '/runs', sent[0])).toBe(true)
+  })
+
+  it('the editor sends the version of the draft it shows, and none while its check is out of date', async () => {
+    const sent = bridge({ status: 202, body: { run_id: 'r' } })
+    const shown = { status: 'ready' as const, diagnostics: [], version: 'sha256-v0:aa', stale: false }
+    await runGrant('g', [], shownVersion(shown))
+    await runGrant('g', [], shownVersion({ ...shown, stale: true }))
+    expect(sent).toEqual([{ graph_grant: 'g', inputs: [], graph_version: 'sha256-v0:aa' }, { graph_grant: 'g', inputs: [] }])
   })
 
   it('shows its own text for a changed graph, in English and Polish', () => {

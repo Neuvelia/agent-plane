@@ -195,4 +195,4 @@ have another version, or no longer parse, it answers 409 `graph_changed` and cre
 exactly the bytes it read. `graph_version` with `graph_path` is 400 `bad_request`. Without the field a start
 behaves as before, so other clients are unaffected. Electron main forwards the `graph_version` body key.
 New run sends the version of the definition it shows; on `graph_changed` it says so, checks the graph again and
-keeps the inputs. No event, event schema or graph schema changes.
+keeps the inputs. The editor's Save and run sends the version of the draft it shows. No event, event schema or graph schema changes.
