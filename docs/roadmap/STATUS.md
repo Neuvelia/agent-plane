@@ -68,7 +68,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.7](../../docs/features/F2.7-run-inspector-node-detail.md) | Run Inspector - Node Detail | P0 | done | 2/2 |  |
 | [F2.8](../../docs/features/F2.8-attempt-compare.md) | Attempt Compare | P1 | done | 1/1 | #232 |
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
-| [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
+| [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 4/4 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | diverged | 1/1 | #188, #85 |
 | [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 1/1 |  |
 

@@ -1,3 +1,4 @@
+import { scopeOf } from './compare'
 import { attemptDiff, type UpstreamDiff } from './diffModel'
 import { nodeView, type CheckView, type RunView } from './reducer'
 
@@ -8,17 +9,20 @@ import { nodeView, type CheckView, type RunView } from './reducer'
 
 export type { UpstreamDiff }
 
-/** Most changed files listed per upstream node; the rest is counted. */
+/** Changed files listed per upstream node before the person asks for all of them; also the cap of its diffs. */
 export const MAX_CONTEXT_FILES = 10
 
 export interface UpstreamContext {
   nodeId: string
   /** The check result of the node's last attempt, or of the node as a standalone Gate. */
   check?: CheckView
-  /** Sorted Git-observed paths of that same last attempt (or of a node without attempts), bounded. Undefined: not observed. */
+  /**
+   * Every Git-observed path of that same last attempt (or of a node without attempts): those the check
+   * recorded as outside the allowed paths first, each group sorted. Undefined: not observed.
+   */
   files?: string[]
-  /** Observed paths beyond MAX_CONTEXT_FILES. */
-  moreFiles: number
+  /** How many leading entries of `files` are outside the allowed paths, as far as the check recorded it. */
+  outside: number
   /** The recorded diff of that same last attempt (attempt_diff, ADR-0026). Undefined: not recorded. */
   diff?: UpstreamDiff
 }
@@ -34,13 +38,17 @@ export function approvalContext(run: RunView, upstream: readonly string[]): Upst
     const n = nodeView(run, id)
     const last = n.attempts[n.attempts.length - 1]
     const observed = last ? last.changedFiles : n.changedFiles
-    const all = observed && [...observed].sort()
+    const check = last ? last.check : n.check
+    const scope = scopeOf(check)
+    const outside = new Set(scope.kind === 'checked' ? scope.paths : [])
+    const sorted = observed && [...observed].sort()
+    const first = sorted?.filter((p) => outside.has(p)) ?? []
     return {
       nodeId: id,
-      check: last ? last.check : n.check,
-      files: all?.slice(0, MAX_CONTEXT_FILES),
-      moreFiles: Math.max(0, (all?.length ?? 0) - MAX_CONTEXT_FILES),
-      diff: attemptDiff(last, MAX_CONTEXT_FILES),
+      check,
+      files: sorted && [...first, ...sorted.filter((p) => !outside.has(p))],
+      outside: first.length,
+      diff: attemptDiff(last, MAX_CONTEXT_FILES, outside),
     }
   })
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { canOpen, listedNotice, logArtifactsOf, readNotice, stateOf, STATE_TAGS } from '../artifacts'
 import { useI18n } from '../i18n/context'
+import { SafeText } from '../safeText'
 import type { ArtifactRead, RunArtifact } from '../types'
 import { useRunArtifacts } from '../useRunArtifacts'
 import { Section } from './parts'
@@ -122,7 +123,7 @@ function ReadResult({ read }: { read: ArtifactRead | 'reading' }) {
         </div>
       )}
       <pre className="ri-code plain ri-log" data-testid="full-log-text" tabIndex={0} aria-label={t('ri.fullLog.title')}>
-        {read.text || t('ri.fullLog.empty')}
+        <SafeText text={read.text || t('ri.fullLog.empty')} />
       </pre>
     </>
   )

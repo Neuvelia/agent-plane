@@ -779,6 +779,12 @@ features:
           - "desktop/test/settings.test.tsx::F2.10-AC3"
           - "desktop/src/screens.stories.tsx"
           - "internal/runtime/desktop_diff_fixture_test.go::TestDesktopAgentDiffApprovalFixture"
+      - id: F2.10-AC4
+        text: "Widoki zatwierdzenia pokazują ukryte znaki jako widoczne znaczniki, oznaczają uciętą wartość kontekstu i pozwalają rozwinąć wszystkie zmienione pliki (poza dozwolonymi ścieżkami najpierw)."
+        status: met
+        evidence:
+          - "desktop/test/approval-text.test.tsx::F2.10-AC4"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
       - "Model blast radius: F3.9d (ADR-0071)."

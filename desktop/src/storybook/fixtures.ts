@@ -158,6 +158,21 @@ const isDiff = (e: ApEvent, attemptId: string | undefined) => e.type === 'attemp
 export const agentDiffFirstNotRecorded = agentDiffApproval.filter((e) => !isDiff(e, diffAttempt(1)))
 export const agentDiffIncomplete = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(2)) && !e.payload.path ? { ...e, payload: { ...e.payload, diagnostic_code: 'E_DIFF_TIMEOUT' } } : e))
 export const agentDiffTruncatedRedacted = agentDiffApproval.map((e) => (isDiff(e, diffAttempt(1)) && e.payload.path === 'src/a.go' ? { ...e, payload: { ...e.payload, truncated: true, redacted: true } } : e))
+// The waiting diff run with text a person must still read correctly (F2.10): a direction override
+// in the prompt, context, check reason, a file name and a patch, a cut context value, and more
+// changed files than are first listed, one of them outside the allowed paths and sorting last.
+const RLO = '\u202e'
+export const untrustedFiles = [...Array.from({ length: 12 }, (_, i) => `src/f${String(i).padStart(2, '0')}.go`), `src/a${RLO}.txt`, 'tools/deploy.sh']
+function withUntrustedText(e: ApEvent): ApEvent {
+  if (e.type === 'approval_requested')
+    return { ...e, payload: { ...e.payload, prompt: `Apply the change${RLO}?\nsecond line`, context: [{ name: 'plan', value: `ok${RLO}\nrest`, truncated: true }] } }
+  if (e.attempt_id !== diffAttempt(2)) return e
+  if (e.type === 'node_evidence') return { ...e, payload: { ...e.payload, changed_files: untrustedFiles.map((path) => ({ path })) } }
+  if (e.type === 'gate_check') return { ...e, payload: { ...e.payload, reason: `within${RLO}scope`, evidence: [{ kind: 'changed_files_scope', source: 'git', path: 'tools/deploy.sh' }] } }
+  if (e.type === 'attempt_diff' && e.payload.path === 'src/b.go') return { ...e, payload: { ...e.payload, path: `src/b${RLO}.go`, patch: `@@ -0,0 +1 @@\n+x${RLO}\n` } }
+  return e
+}
+export const agentDiffUntrustedText = agentDiffWaiting.map(withUntrustedText)
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {

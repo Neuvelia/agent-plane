@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { decide } from './api'
+import { ContextValue } from './approvalBox'
 import { approvalContext } from './approvalContext'
 import { readBlastRadius } from './blastRadius'
 import { BlastRadiusSummary } from './blastRadiusView'
 import { useConnectionReport } from './connection'
+import { ContextFileLines } from './contextFiles'
 import { DiffFiles } from './diffView'
+import { displayText } from './editor/valueText'
+import { SafeText } from './safeText'
 import { useRunStream } from './hooks'
 import { RunCancel, type RunCancelLook } from './RunCancel'
 import type { InboxItem, InboxKind } from './inbox'
@@ -97,8 +101,9 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
       {observed.length > 0 && (
         <Section title={t('inbox.sec.changed')} testId="inbox-changed">
           <ul className="inbox-lines">
-            {observed.flatMap((u) => (u.files ?? []).map((f) => <Line key={`${u.nodeId}:${f}`} name={f}><span className="inbox-line-value mu">{u.nodeId}</span></Line>))}
-            {observed.filter((u) => u.moreFiles > 0).map((u) => <Line key={`${u.nodeId}:more`} name={u.nodeId} muted><span className="inbox-line-value mu">{t('approval.context.more', { count: u.moreFiles })}</span></Line>)}
+            {observed.map((u) => (
+              <ContextFileLines key={`${item.key}:${u.nodeId}`} files={u.files!} outside={u.outside} line={(key, content) => <Line key={key} name={content}><span className="inbox-line-value mu">{u.nodeId}</span></Line>} />
+            ))}
           </ul>
         </Section>
       )}
@@ -116,8 +121,8 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
         <Section title={t('inbox.sec.evidence')} testId="inbox-evidence">
           <ul className="inbox-lines">
             {upstream.map((u) => (
-              <Line key={u.nodeId} glyph={<Glyph kind={u.check ? verdictGlyph(u.check.verdict) : 'idle'} />} name={u.check ? `${u.nodeId} · ${u.check.checkId}` : u.nodeId}>
-                <span className="inbox-line-value mu">{u.check ? u.check.reason : t('approval.context.noCheck')}</span>
+              <Line key={u.nodeId} glyph={<Glyph kind={u.check ? verdictGlyph(u.check.verdict) : 'idle'} />} name={u.check ? <SafeText text={`${u.nodeId} · ${u.check.checkId}`} /> : u.nodeId}>
+                <span className="inbox-line-value mu"><SafeText text={u.check ? u.check.reason : t('approval.context.noCheck')} /></span>
               </Line>
             ))}
           </ul>
@@ -127,8 +132,8 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
         <Section title={t('approvals.context')} testId="inbox-context">
           <ul className="inbox-lines">
             {context.map((c) => (
-              <Line key={c.name} name={c.name}>
-                <span className="inbox-line-value">{c.value}{c.truncated ? '…' : ''}</span>
+              <Line key={c.name} name={<SafeText text={c.name} />}>
+                <span className="inbox-line-value"><ContextValue value={c.value} truncated={c.truncated} /></span>
               </Line>
             ))}
           </ul>
@@ -151,7 +156,7 @@ function FailedBody({ run }: { run: RunView }) {
           <ul className="inbox-lines">
             <Line glyph={<Glyph kind="bad" />} name={node.id}>
               <ApprovalPill decision={rejected} />
-              {node.approval?.comment && <span className="inbox-line-value mu">{node.approval.comment}</span>}
+              {node.approval?.comment && <span className="inbox-line-value mu"><SafeText text={node.approval.comment} /></span>}
             </Line>
           </ul>
         </Section>
@@ -162,8 +167,8 @@ function FailedBody({ run }: { run: RunView }) {
             {node.attempts.map((a) => (
               <li key={a.id} className="inbox-line">
                 <span className="inbox-attempt-no mono mu">{a.number}</span>
-                <span className="inbox-line-value">{a.check?.reason ?? ''}</span>
-                {a.outcome && <span className="mono mu">{a.outcome}</span>}
+                <span className="inbox-line-value"><SafeText text={a.check?.reason ?? ''} /></span>
+                {a.outcome && <span className="mono mu">{displayText(a.outcome)}</span>}
               </li>
             ))}
           </ul>
@@ -172,8 +177,8 @@ function FailedBody({ run }: { run: RunView }) {
       {(failure.reason || failure.output) && (
         <Section title={t('inbox.sec.lastFailure')} testId="inbox-failure">
           <pre className="inbox-code">
-            {failure.reason && <span className="r">{failure.reason}</span>}
-            {failure.output}
+            {failure.reason && <span className="r"><SafeText text={failure.reason} /></span>}
+            <SafeText text={failure.output ?? ''} />
           </pre>
         </Section>
       )}
@@ -364,7 +369,7 @@ export function InboxDetail({ item, age, onOpenRun, onDecided, onSettled, onNext
             <span>{kind}</span>
             {age && <span className="mu">{age}</span>}
           </div>
-          <h2 ref={headingRef} tabIndex={-1}>{title}</h2>
+          <h2 ref={headingRef} tabIndex={-1}><SafeText text={title} /></h2>
           {!unreadable && <p className="inbox-lede">{lede}</p>}
         </header>
         {unreadable ? (
