@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"unicode/utf8"
 
 	"agentplane/internal/domain/graph"
@@ -67,6 +68,8 @@ type preflightRequest struct {
 	bind       bindRun
 	// asks lists the human nodes that need Options.Decisions.
 	asks []string
+	// idle lists the nodes that will not execute, kept by a resume.
+	idle []string
 }
 
 func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (runPreparation, error) {
@@ -144,7 +147,7 @@ func (p *runPreparation) checkNodes(ctx context.Context, request preflightReques
 	if err != nil {
 		return err
 	}
-	if err := preflightLoops(ctx, definition, request.executor); err != nil {
+	if err := preflightLoops(ctx, executing(definition, request.idle), request.executor); err != nil {
 		return err
 	}
 	p.isolation, err = preflightIsolation(ctx, definition, options)
@@ -152,6 +155,20 @@ func (p *runPreparation) checkNodes(ctx context.Context, request preflightReques
 		return err
 	}
 	return preflightHuman(definition, options.Decisions, request.asks)
+}
+
+// executing is definition without the idle nodes: a node that will not execute
+// needs no adapter, so none is asked for.
+func executing(definition *graph.Definition, idle []string) *graph.Definition {
+	if len(idle) == 0 {
+		return definition
+	}
+	remaining := *definition
+	remaining.Nodes = maps.Clone(definition.Nodes)
+	for _, id := range idle {
+		delete(remaining.Nodes, id)
+	}
+	return &remaining
 }
 
 // admitAndResolveSecrets is F3.9 requirement 9: the policy stage decides and

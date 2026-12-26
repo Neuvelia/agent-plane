@@ -30,24 +30,42 @@ type preparedRun struct {
 	job     runJob
 	plan    resume.Plan
 	request resumeRequest
+	// extra are the warnings only this command gives.
+	extra []cliWarning
 }
 
 // commandHost is the resume of `runs resume`: a one-shot process that moves to
-// the recorded workspace and runs what the manifest names.
-type commandHost struct{}
+// the recorded workspace and runs the adapter binaries its own flags name.
+type commandHost struct {
+	// given is the adapter choice of this command line.
+	given adapterFlags
+	// recorded is the adapter choice of the manifest, before settle.
+	recorded adapterFlags
+}
 
-func (commandHost) settle(*restoredLaunch, []events.Event) {}
+// settle replaces the recorded adapters: the manifest never names a binary that
+// is started.
+func (h *commandHost) settle(launch *restoredLaunch, _ []events.Event) {
+	h.recorded = launch.adapters
+	chosen := h.given
+	chosen.table = launch.table
+	launch.adapters = chosen
+}
 
-func (commandHost) enter(workspace string) (func(), bool) { return enterWorkspace(workspace) }
+func (*commandHost) enter(workspace string) (func(), bool) { return enterWorkspace(workspace) }
 
-func (commandHost) checkStarting(ctx context.Context, starting *graph.Definition, launch restoredLaunch) error {
+func (*commandHost) checkStarting(ctx context.Context, starting *graph.Definition, launch restoredLaunch) error {
+	if err := requireAdapterFlags(starting, launch.adapters); err != nil {
+		return err
+	}
 	return checkAdapterBinaries(ctx, starting, launch.adapters)
 }
 
 // prepare checks every precondition under the run lock and composes the run. It
 // appends nothing. leave restores the working directory and is never nil.
 func (r resumeRequest) prepare(ctx context.Context, goos string, s store.Store, held *store.Reopening) (preparedRun, func(), error) {
-	check := resumeCheck{host: commandHost{}, store: s, held: held, selection: r.selection, goos: goos}
+	host := &commandHost{given: r.adapters}
+	check := resumeCheck{host: host, store: s, held: held, selection: r.selection, goos: goos}
 	checked, leave, err := check.run(ctx)
 	if err != nil {
 		return preparedRun{}, leave, err
@@ -56,14 +74,15 @@ func (r resumeRequest) prepare(ctx context.Context, goos string, s store.Store, 
 		r.output = checked.loaded.maskedOutput(ctx, r.output)
 	}
 	prepared, err := r.compose(s, held, checked)
+	prepared.extra = host.warnings()
 	return prepared, leave, err
 }
 
 // load reads the manifest, restores the launch settings, enters the workspace
 // and reads the graph file.
-func (l *loadedResume) load(ctx context.Context, host resumeHost, s store.Store, runID string) (func(), error) {
+func (l *loadedResume) load(ctx context.Context, host resumeHost, s store.Store, record store.Record) (func(), error) {
 	leave := func() {}
-	manifest, err := s.ReadManifest(runID)
+	manifest, err := s.ReadManifest(record.Summary.RunID)
 	switch {
 	case errors.Is(err, store.ErrNoManifest):
 		return leave, err
@@ -76,7 +95,11 @@ func (l *loadedResume) load(ctx context.Context, host resumeHost, s store.Store,
 	host.settle(&l.launch, l.log)
 	// A missing workspace only refuses a resume that starts a node.
 	leave, l.entered = host.enter(l.launch.manifest.WorkspacePath)
-	l.graph, err = readResumedGraph(ctx, l.launch, l.log[0].GraphVersion)
+	recorded := l.log[0].GraphVersion
+	l.graph, err = readResumedGraph(ctx, l.launch, recorded)
+	if err == nil && l.graph.version == recorded {
+		err = checkSnapshot(record.Graph, recorded)
+	}
 	return leave, err
 }
 
@@ -161,16 +184,4 @@ func suggestDecisionFlags(diagnostics []graph.Diagnostic) {
 			diagnostics[i].Suggestion = "repeat the command with --approve " + node + " or --reject " + node + ", or in an interactive terminal"
 		}
 	}
-}
-
-// execute tells the operator what the plan says and runs it.
-func (p preparedRun) execute(ctx context.Context) int {
-	warnings := resumeWarnings(p.plan, p.request.selection)
-	p.output.decorate = func(document *cliDocument) {
-		document.RunID, document.Warnings = events.RunID(p.request.runID), &warnings
-	}
-	if err := announceWarnings(p.output, warnings, p.job.diagnostics); err != nil {
-		return presentationError(err, p.output.stderr)
-	}
-	return p.output.execute(ctx, p.job)
 }

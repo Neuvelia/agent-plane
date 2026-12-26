@@ -174,7 +174,7 @@ func TestResumeRefusesAMissingAdapterBinary(t *testing.T) {
 	if err := os.Remove(binary); err != nil {
 		t.Fatal(err)
 	}
-	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "agent"}, exit: exitRun, message: "adapter codex is not usable"})
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "agent", "--codex-bin", binary}, exit: exitRun, message: "adapter codex is not usable"})
 }
 
 // agentRun is a finished resumable run of one Agent node on a fake Codex CLI.

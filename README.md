@@ -123,7 +123,7 @@ agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--r
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
-agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--json | --watch]
+agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--json | --watch]
 agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
 agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
@@ -137,7 +137,11 @@ API (ADR-0060); `agentplane adapters --json` lists the adapter table as names on
 not offered on Windows yet). Succeeded nodes are not run again. A node that started without a recorded end may have had
 side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
 retry is also refused while files that the interrupted node changed outside its allowed paths still differ. It
-takes the launch settings of the first process (workspace directory, adapters, `--redact-env` names, whose variables
+starts only the adapter binaries its own flags name: give `--<id>-bin ABSOLUTE_PATH` (and `--opencode-model`) again for
+each adapter that a remaining Agent node uses; another path than the first one is announced. A run whose store lies in
+the workspace of an Agent node without `isolation: worktree` is refused, and the decisions it takes over from the log
+are named. It
+takes the other launch settings of the first process (workspace directory, `--redact-env` names, whose variables
 must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
 the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. A human node that waited
 keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the prompt on a terminal. The flags also
@@ -265,6 +269,9 @@ then also holds:
 - `resume.json` (0600): the launch settings, with local paths and variable names
   and without secret values or credentials.
 
+The store of such a run must lie outside the workspace of every Agent node without `isolation: worktree`: `run` and
+`serve` refuse it otherwise (`store_in_workspace`), so pass `--store-dir` with a directory elsewhere. This does not
+protect the store from Shell nodes, which run with your own rights.
 Neither is exported, and `runs prune` removes both with their run. The option is
 independent of `--record-values`. Such a run starts no node and no further attempt
 once its event log cannot be written. `run` then exits 1 and the run ends failed

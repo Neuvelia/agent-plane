@@ -33,8 +33,10 @@ type nodeHistory struct {
 	// decision is the last recorded one of the node, of this node run or of one
 	// that a retry replaced; "" when there is none.
 	decision string
-	terminal run.NodeState
-	valueRef map[string]string
+	// decidedAt is when decision was recorded.
+	decidedAt time.Time
+	terminal  run.NodeState
+	valueRef  map[string]string
 }
 
 // integration is one recorded workspace_integrated fact.
@@ -180,7 +182,7 @@ func (n *nodeHistory) observe(e events.Event) error {
 		if n.terminal != "" {
 			return inconsistent(e, "the node had already ended")
 		}
-		*n = nodeHistory{started: true, nodeRunID: e.NodeRunID, decision: n.decision}
+		*n = nodeHistory{started: true, nodeRunID: e.NodeRunID, decision: n.decision, decidedAt: n.decidedAt}
 	case events.AttemptStartedPayload:
 		return n.enter(e)
 	case events.ApprovalRequestedPayload:
@@ -216,7 +218,7 @@ func (n *nodeHistory) decide(e events.Event, p events.ApprovalDecidedPayload) er
 	if !n.asked {
 		return inconsistent(e, "there is no open request for a decision")
 	}
-	n.asked, n.decision = false, p.Decision
+	n.asked, n.decision, n.decidedAt = false, p.Decision, e.Timestamp
 	return n.enter(e)
 }
 

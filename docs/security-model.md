@@ -59,6 +59,15 @@ not resolve secrets and cannot. Not yet covered: YAML syntax errors from the par
 configuration errors (`environment_refs`, `allowed_paths`, Gate inputs), and graph edit operation errors served to the
 desktop editor (`internal/adapter/yamlgraph/edit`), which quote the ids and names in the requested operation.
 
+## Resume of an interrupted run
+
+A resume trusts only what the nodes of the run could not have written, as far as the product can tell (ADR-0070,
+amendment 2026-12-26). The store of a resumable run lies outside the workspace of every Agent node that works in the
+shared workspace; `runs resume` starts only the adapter binaries its own flags name; the graph file and the stored
+`graph.yaml` must both match the recorded version; and decisions taken over from the log are named. Shell nodes and
+command Gates run with the user's rights and can write any store, so this does not cover them. The log and the launch
+manifest are not signed.
+
 ## Future blast radius model
 
 Expected classes:

@@ -13,6 +13,7 @@ import (
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/store"
+	"agentplane/internal/testenv"
 )
 
 // The launch settings of the manifest take effect in the resumed run (F3.3
@@ -120,7 +121,7 @@ func codexRun(t *testing.T, script string, extra ...string) (store.Store, string
 func TestRunsResumeRecordsDiffsAsTheRunDid(t *testing.T) {
 	s, id := codexRun(t, appendingCodex, "--record-diffs")
 	cutLog(t, s, id, events.NodeStarted, "agent")
-	requireResumed(t, s, id, exitOK, "--retry", "agent")
+	requireResumed(t, s, id, exitOK, append(recordedFlags(t, s, id), "--retry", "agent")...)
 	if position(resumedEvents(t, s, id), events.AttemptDiff, "agent") < 0 {
 		t.Fatal("no attempt_diff after the resume")
 	}
@@ -152,7 +153,7 @@ func killedAfter(t *testing.T, s store.Store, id, node, pipe string, signals int
 			interrupts <- os.Interrupt
 		}
 	}()
-	code, out, errout := invoke(t, ctx, "runs", "resume", id, "--store-dir", s.Dir, "--retry", node)
+	code, out, errout := invoke(t, ctx, append([]string{"runs", "resume", id, "--store-dir", s.Dir, "--retry", node}, recordedFlags(t, s, id)...)...)
 	if code != exitInterrupted {
 		t.Fatalf("code=%d %s %s", code, out, errout)
 	}
@@ -255,5 +256,33 @@ outputs: {}
 	requireResumed(t, s, id, exitRun, "--retry", "v")
 	if position(resumedEvents(t, s, id), events.NodeFinished, "v") < 0 {
 		t.Fatal("v did not run and fail")
+	}
+}
+
+// A kept loop Agent node needs no adapter: nothing of it runs again, so no
+// binary is asked for and the recorded one is not started.
+func TestResumeThatStartsNoAgentNodeNeedsNoBinary(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
+	workspace := t.TempDir()
+	isolationGit(t, workspace, "init", "-q")
+	isolationGit(t, workspace, "commit", "--allow-empty", "-qm", "base")
+	binary := filepath.Join(t.TempDir(), "codex")
+	writeExecutable(t, binary, fakeCodex)
+	graph := "schema_version: 0\nid: kept-agent\ninputs: {}\nnodes:\n  agent:\n    type: agent\n" +
+		"    config: {adapter: codex, workspace: " + quote(workspace) + ", task: edit, allowed_paths: [\"./\"]}\n" +
+		"    outputs: {summary: {type: string, required: true}}\n" +
+		"    loop:\n      max_attempts: 1\n      gate:\n        inputs: {candidate: {type: string, required: true}}\n" +
+		"        config: {check_id: scope, kind: changed_files_scope, input: candidate, mode: warn, workspace: " + quote(workspace) + ", allowed_paths: [\"./\"]}\n" +
+		"      bindings:\n        - {from: candidate.outputs.summary, to: gate.inputs.candidate}\n" +
+		"  w:\n    type: shell\n    inputs: {summary: {type: string, required: true}}\n    config: {command: /bin/sh, args: [-c, \"true\"]}\n" +
+		"edges:\n  - {from: agent.outputs.summary, to: w.inputs.summary}\noutputs: {}\n"
+	s, id := settingsRun(t, graph, exitOK, "--adapter", "codex", "--codex-bin", binary)
+	cutLog(t, s, id, events.NodeStarted, "w")
+	marker := filepath.Join(t.TempDir(), "started")
+	recorded := markerBinary(t, marker)
+	editManifest(t, s, id, func(m map[string]any) { m["adapters"] = []any{map[string]any{"id": "codex", "binary": recorded}} })
+	requireResumed(t, s, id, exitOK, "--retry", "w")
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("the recorded binary was started: %v", err)
 	}
 }

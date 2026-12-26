@@ -105,6 +105,25 @@ func readResumedGraph(ctx context.Context, launch restoredLaunch, recorded strin
 	return read, nil
 }
 
+// refuseStoreConflict does not suggest to move the run: its nodes could write
+// the store it is in.
+func refuseStoreConflict(conflict storeConflict) error {
+	return &resume.Refusal{Code: resume.CodeStoreInWorkspace, Nodes: conflict.nodes, Detail: "this run cannot be resumed; start a new one: " + conflict.message()}
+}
+
+// checkSnapshot requires the graph kept with the run (graph.yaml) to be the one
+// its log records, like the graph file that was re-read.
+func checkSnapshot(snapshot []byte, recorded string) error {
+	def, err := yamlgraph.Parse(snapshot)
+	if err == nil {
+		var version string
+		if version, err = graph.SemanticVersion(def, yamlgraph.Marshal); err == nil && version == recorded {
+			return nil
+		}
+	}
+	return &resume.Refusal{Code: resume.CodeGraphChanged, RecordedGraph: recorded, Detail: "the graph stored with the run (graph.yaml) is not the graph the log records"}
+}
+
 // checkSecrets applies the two checks of `run` that compare the graph with the
 // configured secrets.
 func (g resumedGraph) checkSecrets(launch restoredLaunch) error {
@@ -214,9 +233,12 @@ func launchConcurrency(log []events.Event) int {
 // startChecks guard what a started node is given, what is stored about it and
 // the policy it runs under. A resume that only finishes the run skips them: it
 // can close a run whose secret is gone (F3.3 open point 4).
-func (l loadedResume) startChecks() error {
+func (l loadedResume) startChecks(storeDir string) error {
 	if l.graph.version != l.log[0].GraphVersion {
 		return nil // the planner refuses the changed graph
+	}
+	if conflict := findStoreConflict(storeDir, l.graph.def); conflict != nil {
+		return refuseStoreConflict(*conflict)
 	}
 	if len(l.launch.unsetRedact) > 0 {
 		err := fmt.Errorf("the run was started with --redact-env %q, which is not set; set it as for the run", l.launch.unsetRedact[0])

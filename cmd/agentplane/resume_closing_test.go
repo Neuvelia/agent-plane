@@ -93,7 +93,8 @@ func TestRunsResumeClosesARunWithAnUnredactedEnvironmentRef(t *testing.T) {
 	s, id := agentRefRun(t)
 	cutLog(t, s, id, events.NodeStarted, "agent")
 	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{} })
-	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "agent"}, exit: exitUsage, message: "AP_AGENT_REF"})
+	args := append([]string{"--retry", "agent"}, recordedFlags(t, s, id)...)
+	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitUsage, message: "AP_AGENT_REF"})
 
 	s, id = agentRefRun(t)
 	editManifest(t, s, id, func(m map[string]any) { m["redact_env"] = []string{} })
