@@ -24,7 +24,7 @@ flag, record shape and variable name taken from the plan is marked
 | `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `claude_*` errors | `git.go` |
 | Git control-file guard (`claude_git`): the guard is shared and lives in `internal/gitstate/guard.go` and `guardprint.go` (what is hashed); `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
-| Account-token mode guard: blank token, workspace project settings (ADR-0081 D6) | `settingsguard.go` |
+| Pre-launch guard: workspace project settings in both modes, blank account token (ADR-0081 D6) | `settingsguard.go` |
 
 ## Preserve these contracts
 
@@ -52,11 +52,12 @@ flag, record shape and variable name taken from the plan is marked
   selects account-token mode (`authModeFor`), which drops `--bare` (it never
   reads OAuth) for `--setting-sources ""` and adds
   `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`; naming both is `claude_environment`.
-  Until the spike verifies `--setting-sources ""`, account-token mode also
-  refuses (`claude_environment`, before the child starts, on every Execute and
-  so every attempt) a blank token and a workspace whose `.claude` is a symlink
-  or holds any entry named `settings.json`/`settings.local.json`
-  (`settingsguard.go`, ADR-0081 D6). API-key mode has no such guard.
+  Until the spike verifies that no project settings are loaded, both modes
+  refuse (`claude_environment`, before the child starts, on every Execute and
+  so every attempt) a workspace whose `.claude` is a symlink or holds any entry
+  named `settings.json`/`settings.local.json`, and account-token mode also
+  refuses a blank token (`settingsguard.go`, ADR-0081 D6 and amendment
+  2026-12-26).
   `run` refuses unless `--redact-env` names every set ref (ADR-0058,
   `cmd/agentplane/agentenv.go`). The private HOME rules out the person's own
   `/login` sign-in and keychain files. The private HOME is a fresh temp

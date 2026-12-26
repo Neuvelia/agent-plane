@@ -50,6 +50,11 @@ unchanged. Alternative D is superseded for the token (not for `/login`, which st
 token mode refuses a workspace with `.claude/settings.json` or `.claude/settings.local.json` and a blank token
 (ADR-0081 D6). Still pending the spike.
 
+### Amendment 2026-12-26 (ADR-0081)
+
+The refusal of `.claude/settings.json` and `.claude/settings.local.json` also applies in API-key mode: `--bare` does
+not keep a project's `env` block or credential helpers out. See ADR-0081, amendment 2026-12-26.
+
 ### Invocation (assumed protocol)
 
 ```text

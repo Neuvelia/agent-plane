@@ -9,25 +9,21 @@ import (
 )
 
 // projectSettingsDir and projectSettingsFiles are the workspace-controlled
-// Claude Code settings sources: a settings file can declare hooks, which are
-// arbitrary commands outside the file-tools-only rule (ADR-0051 D4).
+// Claude Code settings sources: a settings file can set environment variables
+// and declare helper commands and hooks, so the repository would choose how the
+// CLI runs, outside the file-tools-only rule (ADR-0051 D4).
 const projectSettingsDir = ".claude"
 
 var projectSettingsFiles = []string{"settings.json", "settings.local.json"}
 
-// guardLiftedBy is the exit condition shared by every refusal of the guard.
-const guardLiftedBy = "; this account-token mode guard (ADR-0081) is lifted once the F1.2b spike verifies that --setting-sources \"\" loads no project settings, or run with ANTHROPIC_API_KEY instead"
-
-// accountTokenGuard is the fail-closed guard the owner chose on 2026-12-22
-// (ADR-0081, option A) for account-token mode, which runs without --bare:
-// it refuses an empty token and a workspace with project settings before the
-// CLI starts. API-key mode is unchanged.
-func accountTokenGuard(mode authMode, workspace string) error {
-	if mode != accountTokenMode {
-		return nil
-	}
-	if err := requireAccountToken(); err != nil {
-		return err
+// workspaceGuard refuses, before the CLI starts, a workspace with project
+// settings in either authentication mode (ADR-0081, amendment 2026-12-26) and,
+// in account-token mode, a blank token.
+func workspaceGuard(mode authMode, workspace string) error {
+	if mode == accountTokenMode {
+		if err := requireAccountToken(); err != nil {
+			return err
+		}
 	}
 	return refuseProjectSettings(workspace)
 }
@@ -45,8 +41,8 @@ func requireAccountToken() error {
 }
 
 // refuseProjectSettings fails closed when the directory the CLI will run in
-// holds a project settings source, until the spike confirms that
-// `--setting-sources ""` loads none (ADR-0081 guard). Entries are inspected
+// holds a project settings source, until the spike confirms that the CLI loads
+// none (ADR-0081 guard). Entries are inspected
 // with Lstat, so a symlinked .claude, and a symlink, directory or any other
 // entry under a settings file name, also refuse. A regular file named .claude
 // cannot hold settings and is allowed. Only the relative name is reported,
@@ -77,5 +73,5 @@ func refuseProjectSettings(workspace string) error {
 
 // settingsRefusal reports rel, relative to the workspace, as claude_environment.
 func settingsRefusal(rel string, cause error) error {
-	return fail("environment", "the workspace contains "+rel+", which Claude Code may load as project settings with hooks; remove it"+guardLiftedBy, cause)
+	return fail("environment", "the workspace contains "+rel+", which Claude Code may load as project settings with environment variables and hooks; remove it or use another workspace", cause)
 }
