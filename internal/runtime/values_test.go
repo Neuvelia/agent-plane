@@ -329,7 +329,9 @@ func TestValueRecordingOmitsJSONWhoseStringsHoldASecret(t *testing.T) {
 				continue
 			}
 			found = true
-			if p.Value != nil || !p.Truncated || !p.Redacted || p.SizeBytes != int64(len(doc)) || p.SHA256 != hexDigest(doc) {
+			// Size and digest describe the redacted bytes, as for every value.
+			masked := string(redactAll(mustRedactionSet(t, []string{secret}), []byte(doc), 0))
+			if p.Value != nil || !p.Truncated || !p.Redacted || p.SizeBytes != int64(len(masked)) || p.SHA256 != hexDigest(masked) {
 				t.Fatalf("%s: payload = %#v", doc, p)
 			}
 		}

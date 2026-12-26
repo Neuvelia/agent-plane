@@ -226,3 +226,8 @@ decision 4 did not include these, so a multi-line value such as a private key st
 
 **Consequence.** A secret with very many distinct lines (for example a long certificate chain) that resolved before
 now fails preflight.
+
+5. `--redact-env` values get the same forms and the same bounds of 16 KiB and 128 forms per value
+   (diagnostic path `redact_env[<position>]`). This matters most where `--redact-env` is the only protection of a
+   value, such as an Agent API key (ADR-0058). A `--redact-env` value beyond a bound, which was matched raw before,
+   now fails preflight. The check of a stored graph for `--redact-env` values still compares raw bytes.

@@ -68,6 +68,10 @@ func TestResolvedMultiLineSecretIsMaskedInCommonRenderings(t *testing.T) {
 	requireMasked(t, mustRedactionSet(t, nil, resolvedSecret{name: "key", value: multiLineValue}))
 }
 
+func TestRedactEnvValueGetsTheSameForms(t *testing.T) {
+	requireMasked(t, mustRedactionSet(t, []string{multiLineValue}))
+}
+
 func TestArmorLinesAloneStayReadable(t *testing.T) {
 	redactor := mustRedactionSet(t, nil, resolvedSecret{name: "key", value: multiLineValue})
 	const output = "-----BEGIN EXAMPLE KEY-----\n-----END EXAMPLE KEY-----\n"
@@ -81,13 +85,21 @@ func TestSecretWithTooManyLinesFailsPreflight(t *testing.T) {
 	for i := 0; i < secrets.MaxForms; i++ {
 		fmt.Fprintf(&value, "line-number-%04d\n", i)
 	}
-	_, err := newRedactionSet(nil, []resolvedSecret{{name: "many_lines", value: value.String()}})
-	var pre *run.PreflightError
-	if !errors.As(err, &pre) || pre.Diagnostics.Diagnostics[0].Code != "secret_redaction_bound_exceeded" {
-		t.Fatalf("want the redaction bound diagnostic, got %v", err)
-	}
-	if strings.Contains(err.Error(), "line-number") {
-		t.Errorf("the diagnostic carries the value: %v", err)
+	for name, build := range map[string]func() error{
+		"resolved": func() error {
+			_, err := newRedactionSet(nil, []resolvedSecret{{name: "many_lines", value: value.String()}})
+			return err
+		},
+		"redact-env": func() error { _, err := newRedactionSet([]string{value.String()}, nil); return err },
+	} {
+		err := build()
+		var pre *run.PreflightError
+		if !errors.As(err, &pre) || pre.Diagnostics.Diagnostics[0].Code != "secret_redaction_bound_exceeded" {
+			t.Errorf("%s: want the redaction bound diagnostic, got %v", name, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "line-number") {
+			t.Errorf("%s: the diagnostic carries the value: %v", name, err)
+		}
 	}
 }
 

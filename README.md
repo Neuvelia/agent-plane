@@ -175,7 +175,9 @@ numbers. A preflight failure has no run ID or events. A started run includes
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
 current value of each named environment variable from event logs, normalized
 progress string fields, evidence and their human display, without putting the value in CLI arguments. The variable
-must be set. The same set also masks the printed run result: string and artifact reference
+must be set. From 8 bytes up, the value is also redacted in its hex, percent-encoded, Base64, JSON-escaped,
+line-ending and per-line forms; a value over 16 KiB or with too many lines stops the run before it starts.
+The same set also masks the printed run result: string and artifact reference
 outputs and failure messages carry the marker, and number, boolean or JSON outputs
 that redaction would change are withheld (`value: null`, declared `type` kept).
 Both carry `redacted: true`, which is absent when nothing was redacted. Values

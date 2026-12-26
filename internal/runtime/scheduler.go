@@ -81,7 +81,7 @@ type Options struct {
 	// retains lifecycle/evidence and bounded progress with explicit omissions.
 	// Nil disables live delivery.
 	LiveEvents chan<- events.Event
-	// LogRedactions are exact byte strings replaced in log events. Redaction
+	// LogRedactions are values replaced, in every form of secrets.Forms, in log events. Redaction
 	// works across writes and is independent for stdout and stderr.
 	LogRedactions []string
 	// Decisions serves human nodes. A graph with a human node and no provider

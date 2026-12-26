@@ -17,8 +17,8 @@ type resolvedSecret struct {
 
 const redactionBoundCode = "secret_redaction_bound_exceeded"
 
-// newRedactionSet builds the run's redaction template: the --redact-env values
-// and every resolved secret with the forms of secrets.Forms. A set beyond
+// newRedactionSet builds the run's redaction template: every --redact-env value
+// and every resolved secret, each with the forms of secrets.Forms. A set beyond
 // the bounds fails with a structured preflight diagnostic that names the source
 // and the bound, never the value.
 func newRedactionSet(logValues []string, resolved []resolvedSecret) (*logRedactor, error) {
@@ -27,8 +27,11 @@ func newRedactionSet(logValues []string, resolved []resolvedSecret) (*logRedacto
 			"assign fewer secrets to this run, or split the graph")
 	}
 	set := formCollector{seen: map[string]bool{}}
-	for _, value := range logValues {
-		set.addForm([]byte(value))
+	for i, value := range logValues {
+		source := redactionSource{path: fmt.Sprintf("redact_env[%d]", i), label: fmt.Sprintf("--redact-env value #%d", i+1)}
+		if err := set.add(source, value); err != nil {
+			return nil, err
+		}
 	}
 	for _, s := range resolved {
 		source := redactionSource{path: "secrets." + s.name, label: fmt.Sprintf("secret %q", s.name)}
@@ -58,16 +61,12 @@ func (c *formCollector) add(source redactionSource, value string) error {
 			"use a value with fewer lines; each line is redacted on its own")
 	}
 	for _, form := range forms {
-		c.addForm(form)
+		if !c.seen[string(form)] {
+			c.seen[string(form)] = true
+			c.list = append(c.list, form)
+		}
 	}
 	return nil
-}
-
-func (c *formCollector) addForm(form []byte) {
-	if len(form) > 0 && !c.seen[string(form)] {
-		c.seen[string(form)] = true
-		c.list = append(c.list, form)
-	}
 }
 
 func redactionBoundError(path, message, suggestion string) error {
