@@ -2235,9 +2235,11 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json and .cursor/hooks.json are skipped (owner decision A, ADR-0053)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json or .claude/settings.local.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json and .claude/settings.json are skipped (owner decision A, ADR-0053)."
         status: met
         evidence:
+          - "internal/agent/cursor/permissions_test.go::TestHookAndSandboxConfigStopsTheChild"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorClaudeSettingsSplit"
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
