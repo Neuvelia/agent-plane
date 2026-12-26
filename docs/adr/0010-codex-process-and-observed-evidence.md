@@ -157,4 +157,3 @@ Implemented as recommended; owners may object in review.
   agent can read any file the user can, including credentials, and repeat it in its output or the workspace.
 
 Verified with fake CLIs only; no real Codex run exercised these changes.
-

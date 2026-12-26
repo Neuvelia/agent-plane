@@ -209,4 +209,3 @@ compatibility scanner on by default. So:
 
 Still assumed, since no spike or smoke ran: that the CLI honours these variables in this invocation, and which files
 each scanner reads.
-

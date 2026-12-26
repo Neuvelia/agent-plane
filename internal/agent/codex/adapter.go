@@ -242,6 +242,7 @@ func (a Adapter) execute(ctx context.Context, in agent.AgentExecutionInput, log 
 	parsed.ChangedFiles = changed(before, after)
 	return parsed, nil
 }
+
 // stdinText is the prompt: the task, then feedback, advisory paths and context
 // references as untrusted data.
 func stdinText(in agent.AgentExecutionInput) (string, error) {
@@ -277,7 +278,7 @@ func newResultDir() (dir, schema, result string, err error) {
 	}
 	schema, result = filepath.Join(dir, "schema.json"), filepath.Join(dir, "result.json")
 	if err = os.WriteFile(schema, []byte(resultSchema), 0600); err != nil {
-		os.RemoveAll(dir)
+		_ = os.RemoveAll(dir)
 		return "", "", "", fail("start", "cannot write result schema", err)
 	}
 	return dir, schema, result, nil

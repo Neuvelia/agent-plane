@@ -178,4 +178,3 @@ the others: workspace root and every ancestor, before the child starts and after
 user-level `.claude/settings.json` and `.cursor/sandbox.json` are skipped (owner decision A);
 `.claude/settings.local.json` is project configuration and is still checked there. Still assumed, since no spike or
 smoke ran: which of these files the CLI reads in print mode, and that the list is complete.
-

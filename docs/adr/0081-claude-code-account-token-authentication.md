@@ -243,4 +243,3 @@ The blank-token rule stays account-token only. argv and environment are unchange
 The exit condition is now: a spike shows that the CLI, with the flags the adapter passes, loads nothing from project
 settings, in the mode concerned. Still assumed, since no spike or smoke ran: the flag semantics of both modes, and
 that these two files are the only project settings the CLI loads.
-

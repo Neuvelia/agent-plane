@@ -209,4 +209,3 @@ settings files that the earlier list missed. It now also holds `.github/copilot/
 In the real user home the user-level `.claude/settings.json` is skipped with `.copilot` (owner decision A); the others
 are still checked there. Still assumed, since no spike or smoke ran: which of these files the CLI reads in print mode,
 and that the list is complete.
-
