@@ -488,3 +488,11 @@ of them. As with mounts, the check and the removal are two steps.
 first unit; at a resume, the kept tip of the log) and builds on nothing else: a ref that is elsewhere, or gone, is
 refused and left unchanged, and the compare-and-swap expects that same value. The ref update is the last step of
 `Integrate`, so a failure before it leaves the ref where the log says it is. Accepted values and unit refs stay.
+
+**Nested `.git` entries (the Git control-file guard of ADR-0051, so also without isolation).** The guard also fails
+the run when a `.git` entry (any letter case) appears anywhere below the workspace, ignored folders included: it makes
+Git read another repository there. The walk lists directories only, follows no link, does not enter `.git`, passes over
+folders this user may not list, and fails closed above 2,000,000 entries (measured: about 40 ms for 55,000 entries on
+Linux ext4, twice per attempt). A `.git` that a concurrent Shell node or the user creates inside the workspace during a
+guarded attempt fails it too. Entries that existed before and were changed are not covered, and neither are adapters
+without the guard (Codex) or Shell nodes.
