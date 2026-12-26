@@ -31,7 +31,7 @@ roots or bypass restrictions. CLI users opt in with `--adapter codex` and
 only those names, require present values and reject invalid names/NUL. No
 ambient HOME/PATH/CODEX_HOME or credentials are copied. Authentication remains
 owned by Codex through explicitly supplied references; ignore personal config
-but retain existing execution rules. Git evidence uses its own controlled
+(execution rules: see the amendment 2026-12-26). Git evidence uses its own controlled
 environment, independent of agent-supplied GIT_* values.
 
 ### Result and progress
@@ -138,3 +138,23 @@ correlation and Shell compatibility; schema tests prove version compatibility.
 A mandatory installed-CLI disposable-repository smoke records version,
 graph/run/node IDs, actual edit and node_evidence. Full make check and race
 suite must pass. Fake-only evidence cannot complete F1.2.
+
+## Amendment 2026-12-26: execution rules, Git guard and the read boundary
+
+Implemented as recommended; owners may object in review.
+
+- **Execution rules.** A run is confined by the flags AgentPlane passes, not by rules saved on the machine. Codex's
+  rules documentation (<https://learn.chatgpt.com/docs/agent-configuration/rules>) says an `allow` rule runs a command
+  outside the sandbox without prompting, and `codex exec` has `--ignore-rules` ("Do not load user or project execpolicy
+  `.rules` files", `codex-rs/exec/src/cli.rs` in openai/codex). The adapter reads `exec --help` before each invocation
+  and passes the flag when it is listed. **Open owner decision:** a CLI that does not list it still runs, without the
+  flag and therefore with its saved rules; refusing such versions would be the stricter choice.
+- **Git control files.** The workspace sandbox does not cover every file Git reads and runs code from (hooks paths,
+  included config, named programs), so Codex now uses the shared guard of ADR-0051 §4 like the other adapters: baseline
+  before the child, verification after it on every exit path, `codex_git` wins over the run's own failure, and a
+  missing guard stops the run before the child.
+- **Read boundary.** `--sandbox workspace-write` limits where commands write. It does not limit what they read: the
+  agent can read any file the user can, including credentials, and repeat it in its output or the workspace.
+
+Verified with fake CLIs only; no real Codex run exercised these changes.
+

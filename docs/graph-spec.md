@@ -326,6 +326,11 @@ enter stdin as advisory data; neither is automatically read or enforced.
 
 Workspace must canonicalize to a non-bare initialized Git worktree root with
 HEAD. Unresolved stages, submodules and unsupported filesystem entries fail.
+
+Codex runs with `--sandbox workspace-write`, which limits where its commands write, not what they read: it can read any
+file the user can. The adapter passes `--ignore-rules` when `codex exec --help` lists it, so saved execution rules
+cannot take a command out of the sandbox; a CLI without the flag still runs with them. A change to a Git control file
+during the run fails it with `codex_git` (ADR-0010, amendment 2026-12-26).
 Git evidence compares index blob/mode/stage and working-file existence/mode/
 content, including nonignored untracked files. Symlinks are hashed by link
 text; symlink ancestors and unsafe paths fail. Unchanged baseline dirt is

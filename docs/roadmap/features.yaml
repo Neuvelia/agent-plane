@@ -304,6 +304,8 @@ features:
         evidence:
           - "cmd/agentplane/adapter_test.go::TestCLIExplicitCodexAdapterAgentAndShell"
           - "internal/agent/codex/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+          - "internal/agent/codex/guard_test.go::TestGitControlFileChangeFailsTheRun"
+          - "internal/agent/codex/guard_test.go::TestIgnoreRulesIsPassedWhenListed"
           - "docs/validation/F1.2-codex-smoke.md"
       - id: F1.2-AC2
         text: "Brak zainstalowanego CLI daje actionable error, nie panic."
