@@ -298,7 +298,8 @@ relative to the working directory, so it often lies inside the workspace that Ag
    resume no longer asks for the adapter of a kept node. `serve` already ran only its own adapters.
 3. **Graph copy.** The stored `graph.yaml` must have the recorded `graph_version` too.
 4. **Recorded decisions.** The resume names each human decision it takes over from the log: node, decision and
-   time (`decision_from_record`).
+   time (`decision_from_record`). A log in which a human node succeeded or was rejected without the
+   matching `approval_decided` of that node run is inconsistent and refused.
 
 **Not covered.** Shell nodes and command Gates run with the user's rights and can write any store; an isolated Agent
 is not a sandbox either; a store shared by several graphs is checked only against the graph of the run at hand; and

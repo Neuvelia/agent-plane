@@ -33,6 +33,8 @@ type nodeHistory struct {
 	// decision is the last recorded one of the node, of this node run or of one
 	// that a retry replaced; "" when there is none.
 	decision string
+	// verdict is the recorded decision of this node run only.
+	verdict string
 	// decidedAt is when decision was recorded.
 	decidedAt time.Time
 	terminal  run.NodeState
@@ -88,6 +90,9 @@ func readHistory(log []events.Event, definition *graph.Definition) (*history, er
 		if err := checkRequest(e, definition); err != nil {
 			return nil, err
 		}
+		if err := h.checkVerdict(e, definition); err != nil {
+			return nil, err
+		}
 	}
 	h.closeSegment()
 	return h, nil
@@ -130,6 +135,28 @@ func checkRequest(e events.Event, definition *graph.Definition) error {
 		}
 	}
 	return nil
+}
+
+// checkVerdict requires the end of a human node to follow from the decision its
+// node run recorded: it succeeds on an approval, or on a rejection under
+// on_reject: continue (ADR-0043), and is rejected only by a rejection.
+func (h *history) checkVerdict(e events.Event, definition *graph.Definition) error {
+	p, ok := e.Payload.(events.NodeFinishedPayload)
+	node := definition.Nodes[e.NodeID]
+	if !ok || node.Type != nodeTypeHuman {
+		return nil
+	}
+	verdict := h.nodes[e.NodeID].verdict
+	mode, _ := node.Config["on_reject"].(string)
+	succeeded := p.Status == string(run.NodeSucceeded)
+	switch {
+	case succeeded && verdict == events.ApprovalApproved,
+		succeeded && verdict == events.ApprovalRejected && mode == graph.HumanRejectContinue,
+		p.FailureKind == string(run.FailureRejected) && verdict == events.ApprovalRejected,
+		!succeeded && p.FailureKind != string(run.FailureRejected):
+		return nil
+	}
+	return inconsistent(e, "the node ended without the decision that this end needs")
 }
 
 // listsInput says whether name is one of config.context_inputs.
@@ -218,7 +245,7 @@ func (n *nodeHistory) decide(e events.Event, p events.ApprovalDecidedPayload) er
 	if !n.asked {
 		return inconsistent(e, "there is no open request for a decision")
 	}
-	n.asked, n.decision, n.decidedAt = false, p.Decision, e.Timestamp
+	n.asked, n.decision, n.verdict, n.decidedAt = false, p.Decision, p.Decision, e.Timestamp
 	return n.enter(e)
 }
 

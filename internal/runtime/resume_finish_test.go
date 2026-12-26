@@ -208,9 +208,14 @@ func TestFinishingResumeKeepsSettledNodes(t *testing.T) {
 func TestFinishingResumeFailsGraphOutputsThatHaveNoRecordedValue(t *testing.T) {
 	definition := finishGraph()
 	s := newSynthetic(t, definition)
-	for _, id := range []string{"f", "h", "p", "u", "e"} {
+	for _, id := range []string{"f", "p", "u", "e"} {
 		s.succeed(id)
 	}
+	// h is a human node: it succeeds on the decision it recorded.
+	s.add("h", events.NodeStarted, events.NodeStartedPayload{}).
+		add("h", events.ApprovalRequested, events.ApprovalRequestedPayload{Context: []events.ApprovalContext{}}).
+		add("h", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved}).
+		add("h", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded", ValueRef: map[string]string{"value": hashOf("h")}})
 	s.add("k", events.NodeStarted, events.NodeStartedPayload{}).add("k", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded"})
 	result, appended := finishResume(t, definition, s.log, nil)
 	want := []string{"run_resumed", "run_finished failed graph_output  {Succeeded:6 Failed:0 Skipped:0 Cancelled:0}"}
