@@ -60,7 +60,7 @@ var workspaceConfigFiles = []string{
 // home directory. ASSUMED(spike): the CLI does not also read these files from
 // the real home by another path (its own ancestor lookup, an absolute path or
 // a variable other than HOME); if it does, this skip lets them steer the run.
-var userLevelConfigFiles = []string{".cursor/mcp.json", ".cursor/hooks.json", ".cursor/sandbox.json", ".claude/settings.json"}
+var userLevelConfigFiles = []string{".cursor/mcp.json", ".cursor/hooks.json", ".cursor/sandbox.json", ".claude/settings.json", ".claude/settings.local.json"}
 
 // configWalk bounds the ancestor walk of the configuration check.
 type configWalk struct {

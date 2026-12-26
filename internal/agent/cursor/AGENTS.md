@@ -59,7 +59,7 @@ it only for details it confirmed.
   (the Git guard keeps precedence). In an ancestor that is the real user home
   (`Adapter.UserHome`, set by the composition root) the user-level
   `userLevelConfigFiles` (`.cursor/mcp.json`, `.cursor/hooks.json`,
-  `.cursor/sandbox.json`, `.claude/settings.json`) are skipped
+  `.cursor/sandbox.json`, both `.claude` settings files) are skipped
   through `cliproc.UserHome` (owner decision A, ADR-0053); the workspace root is
   always checked in full. Rules files and
   `AGENTS.md` are untrusted context, never configuration. The file list is

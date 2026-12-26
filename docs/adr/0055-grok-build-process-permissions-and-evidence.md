@@ -201,8 +201,8 @@ compatibility scanner on by default. So:
 
 - The workspace configuration list also holds `.claude/settings.json`, `.claude/settings.local.json`,
   `.cursor/hooks.json`, `.cursor/mcp.json` and `.mcp.json` (root and ancestors, before and after the child). In the
-  real user home the user-level `.claude/settings.json`, `.cursor/hooks.json` and `.cursor/mcp.json` are skipped
-  (owner decision A); `.claude/settings.local.json`, `.mcp.json` and `.env` are still checked there.
+  real user home the two Claude files, `.cursor/hooks.json` and `.cursor/mcp.json` are skipped (owner decision A);
+  `.mcp.json` and `.env` are still checked there.
 - The child environment also sets `GROK_{CLAUDE,CURSOR}_{SKILLS,RULES,AGENTS,MCPS,HOOKS}_ENABLED=false`, the ten
   variables that page names, and `environment_refs` may not name them. So the CLI no longer reads `CLAUDE.md` or
   Cursor rules as compatibility context.

@@ -2241,7 +2241,7 @@ features:
         status: met
         evidence:
           - "internal/agent/cursor/permissions_test.go::TestHookAndSandboxConfigStopsTheChild"
-          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorClaudeSettingsSplit"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
@@ -2469,7 +2469,7 @@ features:
         status: met
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"
-          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsSplit"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigFilesFailClosed"

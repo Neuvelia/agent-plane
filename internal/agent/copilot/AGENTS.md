@@ -69,7 +69,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   `.github/copilot/settings.local.json`, `.claude/settings.json` or
   `.claude/settings.local.json`, or an ancestor directory holding one of these, fails with `copilot_workspace_config` before the Git baseline and
   the child, and again after the run on every exit path (the Git guard keeps
-  precedence). The exceptions are `.copilot` and `.claude/settings.json` in the real user home
+  precedence). The exceptions are `.copilot`, `.claude/settings.json` and `.claude/settings.local.json` in the real user home
   (`Adapter.UserHome`, from the composition root): the ancestor walk skips the
   `userLevelConfigFiles` there through `cliproc.UserHome.SkipsAncestorEntry`
   (owner decision A, ADR-0056); the workspace root is always checked in full.

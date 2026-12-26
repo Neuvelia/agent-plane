@@ -206,6 +206,6 @@ A repository does not configure the CLI. The vendor's configuration directory re
 settings files that the earlier list missed. It now also holds `.github/copilot/settings.json`,
 `.github/copilot/settings.local.json`, `.github/mcp.json`, `.claude/settings.json` and
 `.claude/settings.local.json`, checked in the workspace and every ancestor, before the child starts and after it ends.
-In the real user home the user-level `.claude/settings.json` is skipped with `.copilot` (owner decision A); the others
+In the real user home the two `.claude` files are skipped with `.copilot` (owner decision A); the others
 are still checked there. Still assumed, since no spike or smoke ran: which of these files the CLI reads in print mode,
 and that the list is complete.

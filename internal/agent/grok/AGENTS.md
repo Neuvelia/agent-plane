@@ -55,7 +55,7 @@ for details it confirmed.
   entry in the workspace or any ancestor up to `/` is
   `grok_workspace_config`, before the Git baseline and again after the run (the
   Git guard keeps precedence). Only the ancestor loop skips the user-level
-  `userLevelConfigFiles` (`.grok`, `.claude/settings.json`,
+  `userLevelConfigFiles` (`.grok`, `.claude/settings.json`, `.claude/settings.local.json`,
   `.cursor/hooks.json`, `.cursor/mcp.json`) in the real home (`Adapter.UserHome`, from
   `realUserHome()` in the composition root; `cliproc.UserHome`), owner decision
   A; the workspace root is checked in full. Tests bound the walk with the

@@ -225,16 +225,14 @@ func TestHookAndSandboxConfigStopsTheChild(t *testing.T) {
 
 // roadmap: F1.2d-AC3
 // The user-level Claude settings and sandbox file in the real home are skipped
-// like the other user-level files; the local settings file is project
-// configuration and still refuses there.
-func TestHomeAncestorClaudeSettingsSplit(t *testing.T) {
+// like the other user-level files: they are the user's own, not a repository's.
+func TestHomeAncestorClaudeSettingsAreSkipped(t *testing.T) {
 	home, workspace := homeWorkspace(t)
 	walk := Adapter{UserHome: home, configBoundary: tempRoot(t)}.configWalk()
 	plantConfig(t, home, ".claude/settings.json")
+	plantConfig(t, home, ".claude/settings.local.json")
 	plantConfig(t, home, ".cursor/sandbox.json")
 	if err := checkWorkspaceConfig(workspace, walk); err != nil {
 		t.Fatalf("user-level files in the home directory failed the workspace: %v", err)
 	}
-	plantConfig(t, home, ".claude/settings.local.json")
-	requireKind(t, checkWorkspaceConfig(workspace, walk), "cursor_workspace_config")
 }

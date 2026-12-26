@@ -59,7 +59,7 @@ var ancestorConfigPaths = workspaceConfigPaths
 // XDG_CONFIG_HOME, which the private home also replaces), not by another path
 // such as its own ancestor lookup; if it does, this skip lets the directory
 // steer the run.
-var userLevelConfigFiles = []string{".copilot", ".claude/settings.json"}
+var userLevelConfigFiles = []string{".copilot", ".claude/settings.json", ".claude/settings.local.json"}
 
 // configWalk bounds the ancestor walk of the configuration check.
 type configWalk struct {

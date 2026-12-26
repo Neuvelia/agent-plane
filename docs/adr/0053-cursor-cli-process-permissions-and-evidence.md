@@ -175,6 +175,6 @@ D4's rule is that a repository does not configure the CLI. The list now also hol
 `.claude/settings.local.json`, whose hooks the CLI is documented to load as third-party hooks, and
 `.cursor/sandbox.json`, which sets the sandbox the adapter asks for with `--sandbox enabled`. They are checked like
 the others: workspace root and every ancestor, before the child starts and after it ends. In the real user home the
-user-level `.claude/settings.json` and `.cursor/sandbox.json` are skipped (owner decision A);
-`.claude/settings.local.json` is project configuration and is still checked there. Still assumed, since no spike or
+two Claude files and `.cursor/sandbox.json` are skipped (owner decision A): they are the user's own, not a
+repository's. Still assumed, since no spike or
 smoke ran: which of these files the CLI reads in print mode, and that the list is complete.
