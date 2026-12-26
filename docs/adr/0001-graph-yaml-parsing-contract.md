@@ -114,3 +114,24 @@ declared value types, graph input bindings, strict unknown fields, missing and
 unsupported versions, malformed and multi-document YAML, opaque extension
 maps, inert strings, syntax-only semantic errors, serialization, and semantic
 round trips. The repository gate is `make check`.
+
+## Amendment 2026-12-26: bounded aliases and nesting
+
+Implemented as recommended; owners may object in review.
+
+**Why.** The parser reads the YAML tree itself (for located errors and to tell
+`null` from absent) and follows aliases and merge keys while doing so. The
+decoder's own limits do not cover those reads, and graph files are untrusted
+input. This replaces the consequence "F0.1 does not add configurable YAML depth
+or alias limits": the limits exist and are not configurable.
+
+**Decision.** `graph.Parse` checks the whole document once, before any other
+read of it:
+
+- no value contains itself through an alias or merge key;
+- values nest at most 200 deep, counted through aliases;
+- the document with every alias expanded holds at most 100,000 values plus one
+  per input byte, so a document without aliases never reaches this limit.
+
+A breach is an ordinary parse error with the line. Merge keys and aliases within
+the limits read as before. No graph schema or hash change.

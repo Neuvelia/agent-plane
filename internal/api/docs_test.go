@@ -735,3 +735,16 @@ func TestParseColumnFixtureMatchesEngineOutput(t *testing.T) {
 		}
 	}
 }
+
+// roadmap: F0.1-AC1
+func TestValidateAnswersASelfReferringMergeAndKeepsServing(t *testing.T) {
+	_, ts, _ := docServer(t)
+	status, out := call(t, ts, "POST", "/graphs/validate", map[string]any{"text": "schema_version: 0\nlimits: &l {<<: *l}\n"})
+	if status != 200 || out["status"] != "invalid" || out["parse_line"] != float64(2) {
+		t.Fatalf("validate = %d %v", status, out)
+	}
+	status, out = call(t, ts, "POST", "/graphs/validate", map[string]any{"text": pairGraph})
+	if status != 200 || out["status"] != "valid" {
+		t.Fatalf("next validate = %d %v", status, out)
+	}
+}
