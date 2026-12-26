@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -115,8 +116,41 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
-	if err := checkOut(ctx, src, path); err != nil {
+	if err := addEmpty(ctx, src, path); err != nil {
 		return nil, err
+	}
+	h, err := checkOut(ctx, src, path)
+	if err != nil {
+		return nil, discard(ctx, src, path, err)
+	}
+	h.runID, h.nodeRunID = runID, nodeRunID
+	m.mu.Lock()
+	m.live[h] = struct{}{}
+	m.mu.Unlock()
+	return h, nil
+}
+
+// addEmpty registers the worktree without writing its files, unless the source
+// configures a filter driver.
+func addEmpty(ctx context.Context, src Source, path string) error {
+	if err := rejectFilterDrivers(ctx, src.Root); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--no-checkout", "--detach", path, src.BaseSHA); err != nil {
+		return fail(CodeCreate, createFailed, err)
+	}
+	return nil
+}
+
+// checkOut writes the files of the new worktree and returns its handle. The
+// filter refusal is repeated from inside it first: a conditional include can
+// give it a configuration that the source root does not have.
+func checkOut(ctx context.Context, src Source, path string) (*Handle, error) {
+	if err := rejectFilterDrivers(ctx, path); err != nil {
+		return nil, err
+	}
+	if _, err := gitstate.Run(ctx, path, src.mutating(), "reset", "--quiet", "--hard", "--no-recurse-submodules"); err != nil {
+		return nil, fail(CodeCreate, createFailed, err)
 	}
 	if canon, err := gitstate.CanonicalWorkspace(ctx, path); err != nil || canon != path {
 		return nil, fail(CodeCreate, "the new worktree is not a usable Git worktree root", err)
@@ -129,35 +163,23 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err != nil {
 		return nil, fail(CodeCreate, "cannot find the Git directory of the new worktree", err)
 	}
-	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer, metadata: metadata}
+	h := &Handle{path: path, src: src, pointer: pointer, metadata: metadata}
 	if h.links, err = readLinks(metadata); err != nil {
 		return nil, fail(CodeCreate, "cannot read the Git directory of the new worktree", err)
 	}
-	m.mu.Lock()
-	m.live[h] = struct{}{}
-	m.mu.Unlock()
 	return h, nil
 }
 
-// checkOut adds the worktree and then writes its files. The filter refusal is
-// repeated for both: a conditional include can give the new worktree a
-// configuration that the source root does not have. A worktree refused for it
-// holds no file yet and is removed again.
-func checkOut(ctx context.Context, src Source, path string) error {
-	if err := rejectFilterDrivers(ctx, src.Root); err != nil {
-		return err
+// discard removes a worktree that Create could not finish: no unit has run in
+// it, and the caller gets no handle to remove or report it with. It runs also
+// when ctx was cancelled, bounded by the timeout of a mutating command. The
+// failure that led here is returned; it names the path if the removal fails.
+func discard(ctx context.Context, src Source, path string, cause error) error {
+	_, err := gitstate.Run(context.WithoutCancel(ctx), src.Root, src.mutating(), "worktree", "remove", "--force", path)
+	if err == nil {
+		return cause
 	}
-	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--no-checkout", "--detach", path, src.BaseSHA); err != nil {
-		return fail(CodeCreate, createFailed, err)
-	}
-	if err := rejectFilterDrivers(ctx, path); err != nil {
-		_, removeErr := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "remove", "--force", path)
-		return errors.Join(err, removeErr)
-	}
-	if _, err := gitstate.Run(ctx, path, src.mutating(), "reset", "--quiet", "--hard"); err != nil {
-		return fail(CodeCreate, createFailed, err)
-	}
-	return nil
+	return annotate(errors.Join(cause, err), cause, "the unfinished worktree "+strconv.Quote(path)+" could not be removed; delete it yourself")
 }
 
 const createFailed = "git could not create the worktree (check free disk space and that the base commit still exists)"
@@ -212,43 +234,60 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err := h.CheckDirectory("."); err != nil {
 		return SnapshotResult{}, err
 	}
-	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.mutating()
-	// Staging runs a clean filter: one may have been configured since Preflight.
-	if err := rejectFilterDrivers(ctx, h.path); err != nil {
-		return SnapshotResult{}, err
-	}
-	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not stage the worktree contents", err)
-	}
-	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
+	tree, err := h.stageTree(ctx)
 	if err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not list the worktree contents", err)
+		return SnapshotResult{}, annotate(err, err, "the unit's work was not recorded: it is in its worktree, which is kept unless --retain-worktrees is never")
 	}
-	if hasGitlink(staged.Stdout) {
-		return SnapshotResult{}, fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
-	}
-	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
-		return SnapshotResult{}, err
-	}
-	tree, err := gitstate.Run(ctx, h.path, write, "write-tree")
-	if err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not write the worktree tree", err)
-	}
-	commit, err := h.src.commitTree(ctx, h.path, strings.TrimSpace(string(tree.Stdout)), "agentplane unit snapshot", h.src.BaseSHA)
+	commit, err := h.src.commitTree(ctx, h.path, tree, "agentplane unit snapshot", h.src.BaseSHA)
 	if err != nil {
 		return SnapshotResult{}, err
 	}
-	if err := rejectSymbolicRef(ctx, h.src, CodeSnapshot, ref); err != nil {
+	if err := h.src.recordUnit(ctx, ref, commit); err != nil {
 		return SnapshotResult{}, err
-	}
-	if _, err := gitstate.Run(ctx, h.src.Root, write, "update-ref", "--no-deref", ref, commit); err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not record the unit ref", err)
 	}
 	changed, err := countChanged(ctx, h.src.Root, h.src.BaseSHA, commit)
 	if err != nil {
 		return SnapshotResult{}, err
 	}
 	return SnapshotResult{Commit: commit, ChangedPaths: changed}, nil
+}
+
+// stageTree stages the contents of the worktree and returns their tree.
+func (h *Handle) stageTree(ctx context.Context) (string, error) {
+	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.stored()
+	// Staging runs a clean filter: one may have been configured since Preflight.
+	if err := rejectFilterDrivers(ctx, h.path); err != nil {
+		return "", err
+	}
+	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
+		return "", fail(CodeSnapshot, "git could not stage the worktree contents", err)
+	}
+	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
+	if err != nil {
+		return "", fail(CodeSnapshot, "git could not list the worktree contents", err)
+	}
+	if hasGitlink(staged.Stdout) {
+		return "", fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
+	}
+	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
+		return "", err
+	}
+	tree, err := gitstate.Run(ctx, h.path, write, "write-tree")
+	if err != nil {
+		return "", fail(CodeSnapshot, "git could not write the worktree tree", err)
+	}
+	return strings.TrimSpace(string(tree.Stdout)), nil
+}
+
+// recordUnit points the unit's ref at its snapshot commit.
+func (s Source) recordUnit(ctx context.Context, ref, commit string) error {
+	if err := rejectSymbolicRef(ctx, s, CodeSnapshot, ref); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, s.Root, s.mutating(), "update-ref", "--no-deref", ref, commit); err != nil {
+		return fail(CodeSnapshot, "git could not record the unit ref", err)
+	}
+	return nil
 }
 
 // rejectFilesBehindLinks refuses staged files whose directory, below root, is a
@@ -287,7 +326,7 @@ func (s Source) commitTree(ctx context.Context, dir, tree, message string, paren
 		args = append(args, "-p", p)
 	}
 	args = append(args, "-m", message)
-	res, err := gitstate.Run(ctx, dir, s.mutating(), args...)
+	res, err := gitstate.Run(ctx, dir, s.stored(), args...)
 	if err != nil {
 		return "", fail(CodeSnapshot, "git could not create the commit", err)
 	}
@@ -300,7 +339,7 @@ func (s Source) commitTree(ctx context.Context, dir, tree, message string, paren
 
 // countChanged counts the paths that differ between two commits.
 func countChanged(ctx context.Context, dir, from, to string) (int, error) {
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", from, to)
+	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects(), "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", from, to)
 	if err != nil {
 		return 0, fail(CodeSnapshot, "git could not compare commits", err)
 	}

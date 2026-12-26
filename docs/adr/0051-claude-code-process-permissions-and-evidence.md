@@ -181,6 +181,9 @@ Consequences recorded as decisions:
    the run's own failure, keeping the process-termination record. A Git directory beyond 10 000 guarded files
    or 64 MiB, or a symlink loop, fails closed with `claude_git`.
 
+   The same guard also fails the run when a `.git` entry appears anywhere below the workspace (ADR-0024, amendment
+   2026-12-26).
+
    Known gaps, recorded here rather than closed:
    - The check runs after the child ends. If the CLI itself runs `git` in the workspace during the run after a
      file tool changed `.git` (for example `core.fsmonitor`), that command runs before detection. A permission

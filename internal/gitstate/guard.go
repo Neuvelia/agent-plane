@@ -125,7 +125,7 @@ func (g *Guard) verifyNested(ctx context.Context) error {
 		return guardError(guardFailure(err), err)
 	}
 	if appeared(g.nested, nested) {
-		return guardError("a new .git entry appeared below the workspace during execution; output rejected", nil)
+		return guardError("a new .git entry appeared below the workspace during execution; output rejected. Look for new .git entries, ignored folders included, and delete them before you run again", nil)
 	}
 	return nil
 }

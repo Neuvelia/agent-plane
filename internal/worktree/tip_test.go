@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -24,7 +25,9 @@ func TestIntegrateRefusesATipItDidNotRecord(t *testing.T) {
 
 	for name, recorded := range map[string]string{"no ref expected": "", "another commit expected": f.pre.BaseSHA} {
 		_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), recorded, unit.Commit)
-		wantCode(t, err, CodeIntegrate)
+		if refused := wantCode(t, err, CodeIntegrate); !strings.Contains(refused.Message, "last recorded") {
+			t.Fatalf("%s: not refused for the tip: %s", name, refused.Message)
+		}
 		if got := gitIn(t, f.src, "rev-parse", tipRef(t)); got != other {
 			t.Fatalf("%s: the ref moved to %s", name, got)
 		}

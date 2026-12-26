@@ -3,6 +3,7 @@ package gitstate
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,5 +61,38 @@ func TestNestedGitWalkFailsClosedBeyondItsLimit(t *testing.T) {
 	writeEntry(t, filepath.Join(root, "a", "b"))
 	if _, err := nestedGitEntries(context.Background(), root, 1); !errors.Is(err, errWorkspaceBudget) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// A folder below the workspace that vanished, or that this user may not list, is
+// passed over; anything else fails the walk.
+func TestNestedGitWalkPassesOverUnlistedFoldersOnly(t *testing.T) {
+	for name, tc := range map[string]struct {
+		isRoot bool
+		err    error
+		passed bool
+	}{
+		"vanished":       {false, fs.ErrNotExist, true},
+		"not permitted":  {false, fs.ErrPermission, true},
+		"other failure":  {false, errors.ErrUnsupported, false},
+		"root vanished":  {true, fs.ErrNotExist, false},
+		"root forbidden": {true, fs.ErrPermission, false},
+	} {
+		if got := unlisted(tc.isRoot, &fs.PathError{Op: "open", Path: "x", Err: tc.err}); (got == nil) != tc.passed {
+			t.Errorf("%s: got %v", name, got)
+		}
+	}
+}
+
+func TestNestedGitWalkPassesOverAFolderItMayNotList(t *testing.T) {
+	root := t.TempDir()
+	closed := filepath.Join(root, "closed")
+	writeEntry(t, filepath.Join(closed, "file"))
+	if err := os.Chmod(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	if _, err := nestedGitEntries(context.Background(), root, maxWorkspaceEntries); err != nil {
+		t.Fatal(err)
 	}
 }

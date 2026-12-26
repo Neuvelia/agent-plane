@@ -41,7 +41,7 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded, uni
 		return IntegrateResult{}, err
 	}
 	if err := rejectDrivers(ctx, src.Root); err != nil {
-		return IntegrateResult{}, err
+		return IntegrateResult{}, annotate(err, err, "the unit was not integrated; its snapshot commit is kept at its unit ref")
 	}
 	tree, conflict, err := mergeUnit(ctx, src, tip, unitCommit)
 	if err != nil {
@@ -109,7 +109,7 @@ func readTip(ctx context.Context, src Source, tipRef, recorded string) (tip, exp
 // mergeUnit three-way merges the unit onto tip. A conflict is a normal result,
 // not an error: it is returned with an unchanged tip and bounded paths.
 func mergeUnit(ctx context.Context, src Source, tip, unitCommit string) (tree string, conflict *IntegrateResult, err error) {
-	merged, runErr := gitstate.Run(ctx, src.Root, src.mutating(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
+	merged, runErr := gitstate.Run(ctx, src.Root, src.stored(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
 	if runErr != nil {
 		if !isGitExit(runErr, 1) {
 			return "", nil, fail(CodeIntegrate, "git could not merge the unit", runErr)

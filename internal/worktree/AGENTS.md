@@ -44,6 +44,9 @@ sandbox.
   `Create` (in the source, then in the new worktree), `add` in `Snapshot`,
   `merge-tree` in `Integrate`. Report driver names only, never commands. Hooks
   stay disabled by the runner.
+- A `Create` that fails after `worktree add` removes the worktree (`discard`),
+  also under a cancelled context. Merge, commit, staging and diff commands of a
+  unit run without `refs/replace` (`Source.stored()`).
 - Preflight is read-only and creates nothing. It rejects a dirty tracked source
   (worktrees start from HEAD), submodules, bare or missing-HEAD repositories,
   Git older than 2.38, and a worktree root that resolves inside the source.

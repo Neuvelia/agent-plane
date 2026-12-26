@@ -67,6 +67,16 @@ func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}
 }
 
+// annotate returns cause, keeping the code and message of the *Error in of,
+// with note added to the message.
+func annotate(cause, of error, note string) error {
+	var found *Error
+	if !errors.As(of, &found) {
+		return cause
+	}
+	return fail(found.Code, found.Message+"; "+note, cause)
+}
+
 func asRunError(err error, target **gitstate.RunError) bool { return errors.As(err, target) }
 
 func asWorktreeError(err error, target **Error) bool { return errors.As(err, target) }

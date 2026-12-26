@@ -466,7 +466,9 @@ configuration afterwards, so each later Git command must hold its own preconditi
 - The filter refusal of decision 7 is repeated directly before `Create` writes files, before `Snapshot` stages and
   before `Integrate` merges. `Create` adds the worktree with `--no-checkout`, reads the configuration again from inside
   it (a conditional include can give the worktree settings the source root does not have) and only then writes the files
-  with `reset --hard`. A worktree refused there holds no file and is removed.
+  with `reset --hard`. `Create` removes a worktree it cannot finish (a refusal, a failed or a cancelled checkout), also
+  when the run is being cancelled, bounded by the timeout of a mutating command; when that removal fails, the error
+  names the path.
 - Git never runs a configured merge driver. A `merge.<name>.driver` key is refused by preflight, so that no unit works
   for a result that cannot be integrated, and again before `Integrate`. Plain Git has no option that ignores drivers
   without knowing their names. A repository with a merge driver, accepted before, now needs `isolation: none`.
@@ -496,3 +498,18 @@ folders this user may not list, and fails closed above 2,000,000 entries (measur
 Linux ext4, twice per attempt). A `.git` that a concurrent Shell node or the user creates inside the workspace during a
 guarded attempt fails it too. Entries that existed before and were changed are not covered, and neither are adapters
 without the guard (Codex) or Shell nodes.
+
+**Stored objects.** The merge, commit, staging and comparison steps of `Snapshot` and `Integrate` run with
+`GIT_NO_REPLACE_OBJECTS=1`: they build on the objects the recorded ids name. Known limit: `Create` still checks out
+through `refs/replace`, because a repository may use replacements on purpose; where the base commit's objects are
+replaced, the unit's snapshot records the checked-out content as the unit's own change.
+
+**Owners may object in review.**
+
+- A merge driver that is defined and not used by any attribute is refused too. Deciding which drivers a merge would use
+  is not reliable before the merge. Only the repository's own configuration counts; global and system configuration are
+  not read.
+- The nested `.git` rule applies to every adapter that has the guard, with or without isolation. It holds for the attempt
+  that saw the entry appear: the entry stays on disk and the next run takes it as its baseline, so the failure message
+  asks to delete it before running again.
+

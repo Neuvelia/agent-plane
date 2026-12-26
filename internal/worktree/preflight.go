@@ -42,6 +42,10 @@ func (s Source) mutating() gitstate.RunOptions {
 	return gitstate.RunOptions{Timeout: mutateTimeout, Recorder: s.Recorder}
 }
 
+// stored are the mutating options of the merge, commit and staging steps of a
+// unit: Git reads the objects as they are stored, not through refs/replace.
+func (s Source) stored() gitstate.RunOptions { return s.mutating().WithoutReplaceObjects() }
+
 var gitVersionPattern = regexp.MustCompile(`git version (\d+)\.(\d+)`)
 var shaPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 

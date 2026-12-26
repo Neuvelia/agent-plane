@@ -8,6 +8,7 @@ import (
 	"io"
 	"os/exec"
 	"runtime"
+	"slices"
 	"time"
 
 	"agentplane/internal/gitlocate"
@@ -69,6 +70,13 @@ type RunOptions struct {
 // stored, not through refs/replace.
 func OfflineOptions() RunOptions {
 	return RunOptions{extraEnv: []string{"GIT_ALLOW_PROTOCOL=none", "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1"}}
+}
+
+// WithoutReplaceObjects returns the options of a command that reads every
+// object as it is stored, not through refs/replace.
+func (o RunOptions) WithoutReplaceObjects() RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_NO_REPLACE_OBJECTS=1")
+	return o
 }
 
 // RunResult carries the output of a Git process that actually ran. ExitCode is
