@@ -196,3 +196,16 @@ capability report gains an additive `copilot` row (`agent_adapter`).
 - Deterministic: fake CLI tests mapped in `docs/features/F1.2f-copilot-cli-adapter.md`.
 - Pending spike: `docs/validation/F1.2f-copilot-cli-spike.md` (NOT RUN).
 - Pending real smoke: AC10 (`docs/validation/F1.2f-copilot-cli-smoke.md`, NOT RUN). Until then F1.2f stays `in_progress`.
+
+## Amendment 2026-12-26: repository settings files
+
+Implemented as recommended; owners may object in review.
+
+A repository does not configure the CLI. The vendor's configuration directory reference
+(<https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference>) names repository
+settings files that the earlier list missed. It now also holds `.github/copilot/settings.json`,
+`.github/copilot/settings.local.json`, `.github/mcp.json`, `.claude/settings.json` and
+`.claude/settings.local.json`, checked in the workspace and every ancestor, before the child starts and after it ends.
+In the real user home the two `.claude` files are skipped with `.copilot` (owner decision A); the others
+are still checked there. Still assumed, since no spike or smoke ran: which of these files the CLI reads in print mode,
+and that the list is complete.

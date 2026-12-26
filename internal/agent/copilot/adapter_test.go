@@ -668,3 +668,22 @@ func TestPendingDeniedCallDoesNotMaskCancellation(t *testing.T) {
 	_, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: fake(t, body), Termination: proctree.Policy{Grace: 200 * time.Millisecond}}.Execute(ctx, agent.AgentExecutionInput{Workspace: repo(t), Task: "t"})
 	requireKind(t, err, "copilot_cancelled")
 }
+
+// roadmap: F1.2f-AC3
+// Every settings file the CLI is documented to read from a repository, and its
+// repository MCP file, refuse the workspace before the child starts.
+func TestRepositorySettingsFailClosed(t *testing.T) {
+	for _, rel := range []string{".github/copilot/settings.json", ".github/copilot/settings.local.json", ".github/mcp.json", ".claude/settings.json", ".claude/settings.local.json"} {
+		t.Run(rel, func(t *testing.T) {
+			d := repo(t)
+			plantFile(t, d, rel)
+			marker := filepath.Join(t.TempDir(), "started")
+			t.Setenv("CHILD_MARKER", marker)
+			_, err := executeFake(t, d, "printf x >\"$CHILD_MARKER\"\n"+emit(recAnswer, recResult), "CHILD_MARKER")
+			requireKind(t, err, "copilot_workspace_config")
+			if _, statErr := os.Stat(marker); statErr == nil {
+				t.Fatal("the child started")
+			}
+		})
+	}
+}

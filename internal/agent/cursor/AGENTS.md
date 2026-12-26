@@ -53,11 +53,13 @@ it only for details it confirmed.
   A denied-kind start record must never be dropped silently: duplicate, missing or
   overlong `call_id` is `cursor_permissions`; once a tool record was dropped (bad id,
   full table, oversized) an untracked completion is `cursor_result`.
-- A workspace, or any ancestor directory of it up to `/`, holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+- A workspace, or any ancestor directory of it up to `/`, holding `.cursor/cli.json`, `.cursor/mcp.json`, `.cursor/hooks.json`,
+  `.cursor/sandbox.json`, `.claude/settings.json` or `.claude/settings.local.json` fails with
   `cursor_workspace_config` before the Git baseline and the child, and again when one appears during the run
   (the Git guard keeps precedence). In an ancestor that is the real user home
   (`Adapter.UserHome`, set by the composition root) the user-level
-  `userLevelConfigFiles` (`.cursor/mcp.json`, `.cursor/hooks.json`) are skipped
+  `userLevelConfigFiles` (`.cursor/mcp.json`, `.cursor/hooks.json`,
+  `.cursor/sandbox.json`, both `.claude` settings files) are skipped
   through `cliproc.UserHome` (owner decision A, ADR-0053); the workspace root is
   always checked in full. Rules files and
   `AGENTS.md` are untrusted context, never configuration. The file list is

@@ -203,3 +203,36 @@ func TestWithConfigBoundaryBoundsTheAdapterWalk(t *testing.T) {
 		t.Fatalf("bounded=%q production=%q", bounded.configWalk().boundary, production.configWalk().boundary)
 	}
 }
+
+// roadmap: F1.2d-AC3
+// Every file the CLI reads that could set hooks or its sandbox refuses the
+// workspace before the child starts.
+func TestHookAndSandboxConfigStopsTheChild(t *testing.T) {
+	for _, rel := range []string{".claude/settings.json", ".claude/settings.local.json", ".cursor/sandbox.json"} {
+		t.Run(rel, func(t *testing.T) {
+			workspace := repo(t)
+			plantConfig(t, workspace, rel)
+			marker := filepath.Join(t.TempDir(), "started")
+			t.Setenv("CHILD_MARKER", marker)
+			_, err := executeFake(t, workspace, "printf x >\"$CHILD_MARKER\"\n"+emit(recResult), "CHILD_MARKER")
+			requireKind(t, err, "cursor_workspace_config")
+			if _, statErr := os.Stat(marker); statErr == nil {
+				t.Fatal("the child started")
+			}
+		})
+	}
+}
+
+// roadmap: F1.2d-AC3
+// The user-level Claude settings and sandbox file in the real home are skipped
+// like the other user-level files: they are the user's own, not a repository's.
+func TestHomeAncestorClaudeSettingsAreSkipped(t *testing.T) {
+	home, workspace := homeWorkspace(t)
+	walk := Adapter{UserHome: home, configBoundary: tempRoot(t)}.configWalk()
+	plantConfig(t, home, ".claude/settings.json")
+	plantConfig(t, home, ".claude/settings.local.json")
+	plantConfig(t, home, ".cursor/sandbox.json")
+	if err := checkWorkspaceConfig(workspace, walk); err != nil {
+		t.Fatalf("user-level files in the home directory failed the workspace: %v", err)
+	}
+}

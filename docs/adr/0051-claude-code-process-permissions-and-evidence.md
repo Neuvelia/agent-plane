@@ -50,6 +50,11 @@ unchanged. Alternative D is superseded for the token (not for `/login`, which st
 token mode refuses a workspace with `.claude/settings.json` or `.claude/settings.local.json` and a blank token
 (ADR-0081 D6). Still pending the spike.
 
+### Amendment 2026-12-26 (ADR-0081)
+
+The refusal of `.claude/settings.json` and `.claude/settings.local.json` also applies in API-key mode: `--bare` does
+not keep a project's `env` block or credential helpers out. See ADR-0081, amendment 2026-12-26.
+
 ### Invocation (assumed protocol)
 
 ```text
@@ -138,8 +143,8 @@ Consequences recorded as decisions:
    `internal/gitstate`) and D2=A (shared private directory in `internal/agent/cliproc`) on 2026-11-30). It is enforced
    at the composition root: each row of the adapter table (`cmd/agentplane/adaptertable.go`) builds its adapter
    with the shared guard, and `TestGuardedAdapterRowsRunTheSharedGitGuard` fails for any row whose adapter does
-   not call that guard before its process starts, unless the row states in `unguarded` why it does not (today only
-   `codex`, which runs in its own `workspace-write` OS sandbox, ADR-0010). The test cannot prove that `Verify` runs
+   not call that guard before its process starts, unless the row states in `unguarded` why it does not (no production
+   row does since 2026-12-26, when `codex` got the guard, ADR-0010 amendment). The test cannot prove that `Verify` runs
    after the child; the adapter's own tests must. Each such adapter **must** run the guard below around its child and report
    a failure under its own diagnostic code (`claude_git`, later `gemini_git`, ...). The guard lives in
    `internal/gitstate` (`Guard`, `NewGuard`, `Verify`) and knows no adapter ID; the composition root hands it to

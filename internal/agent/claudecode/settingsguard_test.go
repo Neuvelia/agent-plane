@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -45,13 +44,13 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 // requireSettingsRefusal checks the typed claude_environment refusal names
-// rel and the guard's exit condition, and carries no content or token.
+// rel, suggests no other credential mode, and carries no content or token.
 func requireSettingsRefusal(t *testing.T, err error, rel string) {
 	t.Helper()
 	requireKind(t, err, "claude_environment")
 	msg := err.Error()
-	if !strings.Contains(msg, "contains "+rel+",") || !strings.Contains(msg, `--setting-sources ""`) || !strings.Contains(msg, apiKeyName) || strings.Contains(msg, tokenValue) {
-		t.Fatalf("refusal does not name %s and the exit condition, or carries a value: %v", rel, err)
+	if !strings.Contains(msg, "contains "+rel+",") || strings.Contains(msg, apiKeyName) || strings.Contains(msg, tokenValue) {
+		t.Fatalf("refusal does not name %s, suggests a mode, or carries a value: %v", rel, err)
 	}
 }
 
@@ -188,19 +187,22 @@ func TestAccountTokenModeRunsInACleanWorkspace(t *testing.T) {
 }
 
 // roadmap: F1.2b-AC16
-// The guard is account-token mode only: API-key mode with project settings in
-// the workspace runs with the ADR-0051 argv, as before.
-func TestAPIKeyModeIgnoresTheAccountTokenGuard(t *testing.T) {
-	records := t.TempDir()
-	script := recordingFake(t, records)
-	t.Setenv(apiKeyName, "api-key-value")
-	workspace := repo(t)
-	writeFile(t, filepath.Join(workspace, ".claude", "settings.json"), settingsMarker)
-	in := agent.AgentExecutionInput{Workspace: workspace, Task: "t", EnvironmentRefs: []string{"RECORD_DIR", apiKeyName}}
-	if _, err := (Adapter{Workspaces: testWorkspaces{}, Binary: script}).Execute(context.Background(), in); err != nil {
-		t.Fatal(err)
-	}
-	if got := recordedArgv(t, records); !reflect.DeepEqual(got, apiKeyArgv) {
-		t.Fatalf("argv\ngot  %q\nwant %q", got, apiKeyArgv)
+// The project settings rule holds in API-key mode too, whether the key is
+// named or no credential is: the child never starts.
+func TestAPIKeyModeRefusesProjectSettings(t *testing.T) {
+	for name, refs := range map[string][]string{"api key": {"RECORD_DIR", apiKeyName}, "no credential": {"RECORD_DIR"}} {
+		for _, file := range []string{"settings.json", "settings.local.json"} {
+			t.Run(name+" "+file, func(t *testing.T) {
+				records := t.TempDir()
+				script := startMarkingFake(t, records, "")
+				t.Setenv(apiKeyName, "api-key-value")
+				workspace := repo(t)
+				writeFile(t, filepath.Join(workspace, ".claude", file), settingsMarker)
+				in := agent.AgentExecutionInput{Workspace: workspace, Task: "t", EnvironmentRefs: refs}
+				_, err := Adapter{Workspaces: testWorkspaces{}, Binary: script}.Execute(context.Background(), in)
+				requireSettingsRefusal(t, err, ".claude/"+file)
+				requireNotStarted(t, records)
+			})
+		}
 	}
 }

@@ -226,3 +226,20 @@ names `CLAUDE_CODE_DISABLE_CLAUDE_MDS` in `environment_refs` is now refused as n
   `CLAUDE_CODE_OAUTH_TOKEN`. The ADR-0051 spike adds whether `--setting-sources ""` with `--strict-mcp-config`
   skips a hostile `CLAUDE.md`, hook and settings file in the workspace (the gate for the ASSUMED empty-value
   semantics of D2), whether the CLI reads the keychain in this mode, and whether a managed-settings hook runs.
+
+## Amendment 2026-12-26: the project settings guard covers both modes
+
+Implemented as recommended; owners may object in review.
+
+D6 applied the workspace settings rule to account-token mode only and left API-key mode unguarded on the premise that
+`--bare` keeps project settings out. The vendor's permissions page (<https://code.claude.com/docs/en/permissions>)
+says that `--bare` skips project hooks, skills, commands, subagents and `.mcp.json` servers, but that the project's
+`env` block and helpers such as `awsAuthRefresh` in its settings files still apply. So the rule is now mode
+independent: **a repository does not configure the CLI**. Before the child starts, on every Execute, a workspace with
+`.claude/settings.json` or `.claude/settings.local.json` (same `lstat` rules as D6) fails with `claude_environment`
+whatever credential is named. The message names the entry only and suggests removing it, not another credential mode.
+The blank-token rule stays account-token only. argv and environment are unchanged in both modes.
+
+The exit condition is now: a spike shows that the CLI, with the flags the adapter passes, loads nothing from project
+settings, in the mode concerned. Still assumed, since no spike or smoke ran: the flag semantics of both modes, and
+that these two files are the only project settings the CLI loads.

@@ -465,6 +465,9 @@ func assertEnvironment(t *testing.T, path string) {
 		"XAI_API_KEY":    "key-from-refs",
 		"HOME":           home,
 	}
+	for _, name := range compatibilitySwitches {
+		want[name] = "false"
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("child environment\ngot  %v\nwant %v", got, want)
 	}
@@ -628,5 +631,56 @@ func TestDiagnosticCodes(t *testing.T) {
 	}
 	if got := (&Error{Code: "unknown"}).DiagnosticCode(); got != "grok_process_exit" {
 		t.Fatalf("unknown code maps to %s", got)
+	}
+}
+
+// compatibilitySettings are the files of other tools whose hooks and MCP
+// servers the CLI is documented to scan.
+var compatibilitySettings = []string{".claude/settings.json", ".claude/settings.local.json", ".cursor/hooks.json", ".cursor/mcp.json", ".mcp.json"}
+
+// roadmap: F1.2e-AC3
+// Another tool's settings that the CLI scans refuse the workspace before the
+// child starts.
+func TestCompatibilityConfigFailsClosed(t *testing.T) {
+	for _, rel := range compatibilitySettings {
+		t.Run(rel, func(t *testing.T) {
+			d := repo(t)
+			plantEntry(t, d, rel)
+			marker := filepath.Join(t.TempDir(), "started")
+			t.Setenv("CHILD_MARKER", marker)
+			_, err := executeFake(t, d, "printf x >\"$CHILD_MARKER\"\n"+emit(recResult), "CHILD_MARKER")
+			requireKind(t, err, "grok_workspace_config")
+			if _, statErr := os.Stat(marker); statErr == nil {
+				t.Fatal("the child started")
+			}
+		})
+	}
+}
+
+// roadmap: F1.2e-AC3
+// The child gets every documented Claude and Cursor compatibility scanner
+// switched off, and environment_refs cannot switch one on again.
+func TestCompatibilityScannersAreSwitchedOff(t *testing.T) {
+	d := repo(t)
+	records := t.TempDir()
+	t.Setenv("RECORD_DIR", records)
+	body := "/usr/bin/env >\"$RECORD_DIR/env\"\n" + emit(recResult)
+	if _, err := executeFake(t, d, body, "RECORD_DIR"); err != nil {
+		t.Fatal(err)
+	}
+	env, err := os.ReadFile(filepath.Join(records, "env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range []string{"CLAUDE", "CURSOR"} {
+		for _, scanner := range []string{"SKILLS", "RULES", "AGENTS", "MCPS", "HOOKS"} {
+			name := "GROK_" + tool + "_" + scanner + "_ENABLED"
+			if !strings.Contains("\n"+string(env), "\n"+name+"=false\n") {
+				t.Errorf("%s is not false", name)
+			}
+			t.Setenv(name, "true")
+			_, err := executeFake(t, d, emit(recResult), name)
+			requireKind(t, err, "grok_environment")
+		}
 	}
 }

@@ -309,7 +309,7 @@ node's `environment_refs` names must also be passed as `--redact-env NAME`, or
 `run` stops with a usage error naming it (ADR-0058); redacting `HOME` masks
 paths under it in events. The supported protocol was
 verified against Codex CLI `0.163.0-alpha.10.2`; required flags are detected at
-run time. Codex uses `workspace-write`, approval policy `never`, no shared
+run time. Codex uses `workspace-write` (it limits writes, not reads), approval policy `never`, no shared
 daemon, and ignored personal configuration while retaining execution rules.
 
 Changed paths compare working-file and index snapshots before/after execution;
