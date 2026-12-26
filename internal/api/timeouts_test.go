@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -61,7 +62,8 @@ func dialRaw(t *testing.T, addr, request string) net.Conn {
 func awaitClose(t *testing.T, conn net.Conn) string {
 	t.Helper()
 	data, err := io.ReadAll(conn)
-	if nerr, ok := err.(net.Error); ok && nerr.Timeout() {
+	var nerr net.Error
+	if errors.As(err, &nerr) && nerr.Timeout() {
 		t.Fatalf("the server kept the connection open: %q", data)
 	}
 	return string(data)
