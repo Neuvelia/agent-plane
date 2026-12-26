@@ -29,6 +29,9 @@ type Executor struct {
 	TestBound time.Duration
 	// Termination tunes how an owned process tree is stopped on cancellation.
 	Termination proctree.Policy
+	// Launcher holds a test_command to the run's launcher rules (F3.9a). Without
+	// it a command under enforced or recorded rules is not started.
+	Launcher Launcher
 	// diffPath replaces the fixed diff binary in tests only; it never comes
 	// from graph configuration.
 	diffPath string //nolint:unused,nolintlint // read only by command_unix.go (darwin || linux); test seam

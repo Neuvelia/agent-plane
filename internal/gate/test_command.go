@@ -27,6 +27,32 @@ const (
 	SideEffectsWorkspace = "workspace_writes"
 )
 
+// Launcher checks a command against a run's launcher rules and returns the
+// absolute path to start. A refusal implements runtime.LaunchViolation.
+type Launcher interface {
+	Launch(ctx context.Context, command, cwd string, restrictions rt.LaunchRestrictions) (string, error)
+}
+
+var errNoLauncher = errors.New("test_command is restricted by the node's policy and this runner has no launcher check")
+
+// commandPath is what exec starts: the configured command, or under launcher
+// rules the path the launcher checked. A refusal stays a refusal; a command
+// that cannot be resolved is a check that could not start.
+func (e Executor) commandPath(ctx context.Context, c config, restrictions rt.LaunchRestrictions) (string, error) {
+	if restrictions.Empty() {
+		return c.Command, nil
+	}
+	if e.Launcher == nil {
+		return "", errNoLauncher
+	}
+	path, err := e.Launcher.Launch(ctx, c.Command, c.Cwd, restrictions)
+	var refusal rt.LaunchViolation
+	if err != nil && !errors.As(err, &refusal) {
+		return "", notStartedError{error: fmt.Errorf("start test command: %w", err)}
+	}
+	return path, err
+}
+
 // ErrTestCommandStandalone is returned when a test_command Gate is run outside
 // a loop's embedded Gate. Graph validation rejects that graph
 // (E_GATE_KIND_LOOP_ONLY); the executor refuses too, so a caller that skips
@@ -134,6 +160,10 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	if err != nil || !info.IsDir() {
 		return p, notStartedError{error: errors.New("test_command cwd must be an existing directory"), missingCwd: true}
 	}
+	path, err := e.commandPath(ctx, c, o.Launch)
+	if err != nil {
+		return p, err
+	}
 	capture := o.NewCheckCapture
 	if capture == nil {
 		capture = rt.NewCheckCapture
@@ -145,7 +175,8 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	}
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	cmd := exec.Command(c.Command, c.Args...)
+	cmd := exec.Command(path, c.Args...)
+	cmd.Args[0] = c.Command
 	cmd.Dir = c.Cwd
 	cmd.Env = testEnvironment(c)
 	cmd.WaitDelay = time.Second

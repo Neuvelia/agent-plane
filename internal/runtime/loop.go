@@ -204,6 +204,7 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 		}
 	}
 	gate := m.invoke(ctx, e, id, n.Loop.GateNode(), bound, aid, 0, nil, baseline, baselineError, r)
+	work.blocked = gate.blocked // the policy refused the Gate's command
 	if err := gateObservationError(gate); err != nil {
 		work.err = err
 		return work

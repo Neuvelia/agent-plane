@@ -9,12 +9,13 @@ import (
 	"agentplane/internal/domain/graph"
 )
 
-// Launcher enforcement of a Shell node's shell and commands permissions (F3.9
-// requirements 11, 12 and 16, F3.9a T6a). The executor checks; the runtime
-// decides: an enforced refusal blocks the node (policy_blocked), a recorded
+// Launcher enforcement of a node's shell and commands permissions (F3.9
+// requirements 11, 12 and 16, F3.9a T6a) on the commands the runner starts from
+// the graph: a Shell node's own command and a loop's test_command Gate. The
+// executor checks; the runtime decides: an enforced refusal blocks the node (policy_blocked), a recorded
 // one leaves the node's outcome unchanged (R6).
 
-// LaunchRules are the launcher permissions of a Shell node run. The zero value
+// LaunchRules are the launcher permissions of one launch. The zero value
 // restricts nothing.
 type LaunchRules struct {
 	Shell    graph.Toggle
@@ -26,18 +27,26 @@ func (r LaunchRules) restricts() bool {
 	return r.Shell == graph.ToggleOff || r.Commands.Declared
 }
 
-// LaunchRestrictions is what a Shell executor receives in
+// LaunchRestrictions is what a Shell or test_command Gate executor receives in
 // ExecutionObservation.Launch. Enforce holds the rules the run applies
 // (enforce mode, state prevented): a launch they refuse never starts, and the
 // executor returns an error that implements LaunchViolation. Record holds the
 // rules an audit run only records: the launch starts anyway, and Recorded
 // receives each refusal Record would have made, before the process starts.
-// Only a composition root whose Shell executor honors both sets
+// Only a composition root whose Shell and Gate executors honor both sets
 // permissions.Mechanisms.ShellLauncherChecks.
 type LaunchRestrictions struct {
 	Enforce  LaunchRules
 	Record   LaunchRules
 	Recorded func(LaunchViolation)
+}
+
+// Empty reports that these restrictions neither refuse nor record anything.
+func (r LaunchRestrictions) Empty() bool { return !r.Enforce.restricts() && !r.Record.restricts() }
+
+// hasCommandGate reports whether the node's loop Gate runs a graph command.
+func hasCommandGate(node graph.NodeDefinition) bool {
+	return node.Loop != nil && node.Loop.Gate.Config["kind"] == "test_command"
 }
 
 // LaunchEnforcer is an optional capability of an Executor: it states for which
@@ -51,27 +60,38 @@ type LaunchEnforcer interface {
 }
 
 // checkLaunchDelivery refuses an enforce-mode run whose executor cannot hand a
-// node's enforced launcher rules to the launcher. Nodes are reported in ID
-// order.
+// node's enforced launcher rules to the launcher of its command or of its
+// test_command Gate. Nodes are reported in ID order.
 func checkLaunchDelivery(definition *graph.Definition, plans map[string]LaunchRestrictions, executor Executor) error {
-	enforcer, declared := executor.(LaunchEnforcer)
-	_, observed := executor.(ObservedExecutor)
 	var faults []permissions.Fault
 	for _, id := range sortedDefinitionIDs(definition) {
-		plan, ok := plans[id]
-		if !ok || !plan.Enforce.restricts() || declared && observed && enforcer.EnforcesLaunch(definition.Nodes[id].Type) {
+		if plan, ok := plans[id]; !ok || !plan.Enforce.restricts() {
 			continue
 		}
-		faults = append(faults, permissions.Fault{
-			Code: permissions.CodeUnenforceable, Node: id, Path: "nodes." + id + ".config.policy",
-			Message:    fmt.Sprintf("node %q: this runner cannot hand shell and commands to the launcher", id),
-			Suggestion: "run with an executor that enforces launcher rules, or in audit mode",
-		})
+		node := definition.Nodes[id]
+		if !deliversLaunch(executor, node.Type) {
+			faults = append(faults, undeliverable(id, "config.policy", fmt.Sprintf("node %q: this runner cannot hand shell and commands to the launcher", id)))
+		} else if hasCommandGate(node) && !deliversLaunch(executor, nodeTypeGate) {
+			faults = append(faults, undeliverable(id, "loop.gate", fmt.Sprintf("node %q: this runner cannot hold the test_command Gate to shell and commands", id)))
+		}
 	}
 	if len(faults) > 0 {
 		return policyFailure(definition.ID, faults)
 	}
 	return nil
+}
+
+func deliversLaunch(executor Executor, nodeType string) bool {
+	enforcer, declared := executor.(LaunchEnforcer)
+	_, observed := executor.(ObservedExecutor)
+	return declared && observed && enforcer.EnforcesLaunch(nodeType)
+}
+
+func undeliverable(id, path, message string) permissions.Fault {
+	return permissions.Fault{
+		Code: permissions.CodeUnenforceable, Node: id, Path: "nodes." + id + "." + path,
+		Message: message, Suggestion: "run with an executor that enforces launcher rules, or in audit mode",
+	}
 }
 
 // LaunchViolation is implemented by an executor's launch refusal (for Shell,
@@ -81,26 +101,54 @@ type LaunchViolation interface {
 	PolicyViolation() events.PolicyViolationPayload
 }
 
-// launchPlans derives the launcher rules of every Shell node from the
-// effective policy: a restricted shell or commands permission that the
-// launcher prevents is enforced when the run applies it and recorded
-// otherwise (audit mode). Values come from the definition, never from the
-// report, whose values may be scrubbed for display.
+// launchPlans derives the launcher rules of every Shell node, and of every
+// node with a test_command Gate, from the effective policy: a restricted shell
+// or commands permission that the launcher prevents is enforced when the run
+// applies it and recorded otherwise (audit mode). Values come from the
+// definition, never from the report, whose values may be scrubbed for display.
 func launchPlans(definition *graph.Definition, report permissions.Report) (map[string]LaunchRestrictions, error) {
 	plans := map[string]LaunchRestrictions{}
 	for _, node := range report.Nodes {
-		if node.Type != nodeTypeShell {
+		shellNode := node.Type == nodeTypeShell
+		if !shellNode && !hasCommandGate(definition.Nodes[node.ID]) {
 			continue
 		}
 		effective, err := graph.NodePolicy(definition, node.ID)
 		if err != nil {
 			return nil, fmt.Errorf("read policy of node %q: %w", node.ID, err)
 		}
-		if plan := nodeLaunchPlan(node.Permissions, effective); plan.Enforce.restricts() || plan.Record.restricts() {
+		plan := nodeLaunchPlan(node.Permissions, effective)
+		if !shellNode {
+			plan = gateRecordPlan(node.Permissions, effective)
+		}
+		if !plan.Empty() {
 			plans[node.ID] = plan
 		}
 	}
 	return plans, nil
+}
+
+// gateRecordPlan is the plan of the test_command Gate of a node whose own
+// shell and commands nothing can hold (an Agent): enforce mode has refused such
+// a request at preflight, so what the Gate would be refused is only recorded.
+func gateRecordPlan(reported []permissions.Permission, effective graph.Permissions) LaunchRestrictions {
+	var plan LaunchRestrictions
+	for _, permission := range reported {
+		if permission.Request == permissions.RequestRestricted {
+			plan.Record.add(permission.Name, effective)
+		}
+	}
+	return plan
+}
+
+// add copies the effective value of a launcher permission into the rules.
+func (r *LaunchRules) add(permission string, effective graph.Permissions) {
+	switch permission {
+	case events.PolicyPermissionShell:
+		r.Shell = effective.Shell
+	case events.PolicyPermissionCommands:
+		r.Commands = effective.Commands
+	}
 }
 
 // nodeLaunchPlan sorts one node's prevented shell and commands requests into
@@ -115,22 +163,20 @@ func nodeLaunchPlan(reported []permissions.Permission, effective graph.Permissio
 		if permission.Applied {
 			rules = &plan.Enforce
 		}
-		switch permission.Name {
-		case events.PolicyPermissionShell:
-			rules.Shell = effective.Shell
-		case events.PolicyPermissionCommands:
-			rules.Commands = effective.Commands
-		}
+		rules.add(permission.Name, effective)
 	}
 	return plan
 }
 
-// launchFor returns the launcher restrictions of one invocation. Only the
-// assigned Shell node, invoked as itself, gets them: a loop's embedded Gate
-// shares the node ID but not the type. record receives audit refusals.
+// launchFor returns the launcher restrictions of one invocation: the assigned
+// Shell node invoked as itself, or a loop's test_command Gate, which shares the
+// node ID but not the type. record receives audit refusals.
 func (m *runMachine) launchFor(id string, node graph.NodeDefinition, record func(LaunchViolation)) LaunchRestrictions {
 	plan, ok := m.launch[id]
-	if !ok || node.Type != nodeTypeShell || m.definition.Nodes[id].Type != nodeTypeShell {
+	assigned := m.definition.Nodes[id]
+	ownCommand := node.Type == nodeTypeShell && assigned.Type == nodeTypeShell
+	gateCommand := node.Type == nodeTypeGate && hasCommandGate(assigned)
+	if !ok || !ownCommand && !gateCommand {
 		return LaunchRestrictions{}
 	}
 	plan.Recorded = record
