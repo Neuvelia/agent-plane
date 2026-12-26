@@ -1,7 +1,9 @@
 package worktree
 
 import (
+	"context"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -74,5 +76,33 @@ func TestRefNamesRejectInvalidInput(t *testing.T) {
 		if err := validateRef(ref); err == nil {
 			t.Errorf("ref %q must be rejected", ref)
 		}
+	}
+}
+
+// A run's refs are plain refs: a symbolic one is refused and its target is left
+// where it was.
+func TestSnapshotAndIntegrateRefuseASymbolicRef(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	h, err := f.mgr.Create(ctx, f.pre, "run", "node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(h.Path(), "new.txt"), "new\n")
+	gitIn(t, f.src, "update-ref", "refs/heads/other", f.pre.BaseSHA)
+
+	gitIn(t, f.src, "symbolic-ref", unitRef(t, "node"), "refs/heads/other")
+	_, err = f.mgr.Snapshot(ctx, h, unitRef(t, "node"))
+	wantCode(t, err, CodeSnapshot)
+
+	unit, err := f.mgr.Snapshot(ctx, h, unitRef(t, "second"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, f.src, "symbolic-ref", tipRef(t), "refs/heads/other")
+	_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), unit.Commit)
+	wantCode(t, err, CodeIntegrate)
+	if got := gitIn(t, f.src, "rev-parse", "refs/heads/other"); got != f.pre.BaseSHA {
+		t.Fatalf("the target of a symbolic ref moved to %s", got)
 	}
 }

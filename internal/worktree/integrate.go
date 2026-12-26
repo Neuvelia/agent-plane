@@ -31,6 +31,9 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit st
 	if err := validateIntegrateInput(src, tipRef, unitCommit); err != nil {
 		return IntegrateResult{}, err
 	}
+	if err := rejectSymbolicRef(ctx, src, CodeIntegrate, tipRef); err != nil {
+		return IntegrateResult{}, err
+	}
 	tip, expected, err := readTip(ctx, src, tipRef)
 	if err != nil {
 		return IntegrateResult{}, err
@@ -51,7 +54,7 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit st
 	}
 	// Compare-and-swap: a concurrent writer of the same ref fails the update
 	// instead of being overwritten.
-	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "update-ref", tipRef, commit, expected); err != nil {
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "update-ref", "--no-deref", tipRef, commit, expected); err != nil {
 		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
 	}
 	changed, err := countChanged(ctx, src.Root, tip, commit)

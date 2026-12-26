@@ -474,3 +474,6 @@ configuration afterwards, so each later Git command must hold its own preconditi
 - A refused `Snapshot` or `Integrate` fails the node as before (`E_WORKSPACE_SNAPSHOT`, `E_WORKSPACE_INTEGRATE`), and
   the worktree is retained.
 - The check and the Git command are two steps: a process still running can change the configuration in between.
+
+**Refs of a run.** Every `update-ref` of a run ref uses `--no-deref`, and `Snapshot` and `Integrate` refuse a ref of
+the run that is symbolic. The runner creates plain refs only.

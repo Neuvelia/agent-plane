@@ -234,7 +234,10 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err != nil {
 		return SnapshotResult{}, err
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, write, "update-ref", ref, commit); err != nil {
+	if err := rejectSymbolicRef(ctx, h.src, CodeSnapshot, ref); err != nil {
+		return SnapshotResult{}, err
+	}
+	if _, err := gitstate.Run(ctx, h.src.Root, write, "update-ref", "--no-deref", ref, commit); err != nil {
 		return SnapshotResult{}, fail(CodeSnapshot, "git could not record the unit ref", err)
 	}
 	changed, err := countChanged(ctx, h.src.Root, h.src.BaseSHA, commit)

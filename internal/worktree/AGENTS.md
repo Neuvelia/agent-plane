@@ -81,7 +81,8 @@ sandbox.
   `UnitRef`/`IntegratedRef`. A unit ref is a sanitized prefix plus a hash of the
   raw node ID (a ref path component is limited to 255 bytes; enrolled node IDs
   may reach 256). `Snapshot` and `Integrate` validate refs against the exact
-  pattern before use.
+  pattern before use, refuse a symbolic ref, and every `update-ref` uses
+  `--no-deref`.
 - `Snapshot` never moves a branch and never touches the source index or working
   tree; it excludes ignored files and rejects nested repositories. `Integrate`
   uses `merge-tree`, so it needs no working tree, never auto-resolves a

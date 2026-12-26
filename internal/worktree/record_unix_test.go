@@ -127,9 +127,9 @@ func TestOnlyTheMutatingGitCommandsOfAUnitAreRecorded(t *testing.T) {
 		// Create
 		"config", "recorded: worktree add", "config", "recorded: reset", "rev-parse", "rev-parse",
 		// Snapshot
-		"config", "recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"config", "recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "symbolic-ref", "recorded: update-ref", "diff-tree",
 		// Integrate
-		"rev-parse", "config", "config", "recorded: merge-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"symbolic-ref", "rev-parse", "config", "config", "recorded: merge-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
 		// Remove
 		"recorded: worktree remove",
 	}
@@ -169,7 +169,7 @@ func TestAConflictingMergeSettlesItsEntry(t *testing.T) {
 	if err != nil || !result.Conflict {
 		t.Fatalf("%+v %v", result, err)
 	}
-	if got := commands(t, log, seen.started[before:]); !slices.Equal(got, []string{"rev-parse", "config", "config", "recorded: merge-tree"}) {
+	if got := commands(t, log, seen.started[before:]); !slices.Equal(got, []string{"symbolic-ref", "rev-parse", "config", "config", "recorded: merge-tree"}) {
 		t.Fatalf("commands %q", got)
 	}
 	if !slices.Equal(seen.started, seen.ended) {
