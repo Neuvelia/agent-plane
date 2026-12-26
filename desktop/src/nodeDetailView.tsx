@@ -1,6 +1,7 @@
 import type { ActivityItem } from './activity'
 import type { NotObserved } from './compare'
 import { useI18n } from './i18n/context'
+import { SafeText } from './safeText'
 import { formatDateTime, type MessageKey } from './i18n'
 import { formatDuration } from './insight'
 import { factsModel, filesModel, FINGERPRINT_PREFIX, outsideCount, type FilesModel, type NodeNotObserved } from './nodeDetail'
@@ -62,7 +63,7 @@ function Observed({ model }: { model: FilesModel }) {
       <ul className="mono">
         {model.observed.map((path) => (
           <li key={path} data-testid="observed-file">
-            {path}
+            <SafeText text={path} />
           </li>
         ))}
       </ul>
@@ -97,7 +98,7 @@ function Reported({ model, dropped }: { model: FilesModel; dropped: number }) {
       <ul className="mono">
         {model.reported.map((f) => (
           <li key={f.sequence} data-testid="reported-file">
-            {f.path} ({f.action})
+            <SafeText text={`${f.path} (${f.action})`} />
           </li>
         ))}
       </ul>
@@ -138,7 +139,7 @@ export function AttemptInputSummary({ input }: { input?: AttemptInputView }) {
               </span>
             ),
           },
-          { name: t('input.scope'), value: <span data-testid="attempt-scope">{scope}</span> },
+          { name: t('input.scope'), value: <span data-testid="attempt-scope"><SafeText text={scope} /></span> },
           { name: t('input.refs'), value: <span data-testid="attempt-refs">{refs.join(', ')}</span> },
         ]}
       />
@@ -194,9 +195,9 @@ export function ActivityView({ run, node }: { run: RunView; node: NodeView }) {
                 <span className="mu">{n !== undefined ? t('activity.attempt', { n }) : t('activity.node')}</span>
                 {item.kind === 'text' ? (
                   <pre className="log small" tabIndex={0} aria-label={t('activity.message', { n: index + 1 })}>
-                    {item.text}
+                    <SafeText text={item.text} />
                   </pre>
-                ) : <span className="mono"> {itemText(item, t, finished)}</span>}
+                ) : <span className="mono"> <SafeText text={itemText(item, t, finished)} /></span>}
               </li>
             )
           })}

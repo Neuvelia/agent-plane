@@ -1,3 +1,4 @@
+import { scopeOf } from './compare'
 import { attemptDiff, type UpstreamDiff } from './diffModel'
 import { nodeView, type CheckView, type NodeView, type RunView } from './reducer'
 
@@ -8,7 +9,7 @@ import { nodeView, type CheckView, type NodeView, type RunView } from './reducer
 
 export type { UpstreamDiff }
 
-/** Most changed files listed per upstream node; the rest is counted. */
+/** Changed files listed per upstream node before the person asks for all of them; also the cap of its diffs. */
 export const MAX_CONTEXT_FILES = 10
 
 export interface UpstreamContext {
@@ -16,12 +17,15 @@ export interface UpstreamContext {
   /** The check result of the node's last attempt, or of the node as a standalone Gate. */
   check?: CheckView
   /**
-   * Sorted Git-observed paths of all attempts (or of a node without attempts), bounded: what any
-   * attempt changed may still be on disk. Undefined: not observed.
+   * Every Git-observed path of all attempts (or of a node without attempts), since what any attempt
+   * changed may still be on disk: those a scope check of any of them recorded as outside the allowed
+   * paths first, each group sorted. Undefined: not observed.
    */
   files?: string[]
-  /** Observed paths beyond MAX_CONTEXT_FILES. */
-  moreFiles: number
+  /** Some attempt recorded no changed files, so `files` may lack some. */
+  incomplete: boolean
+  /** How many leading entries of `files` are outside the allowed paths, as far as the check recorded it. */
+  outside: number
   /** The recorded diff of that same last attempt (attempt_diff, ADR-0026). Undefined: not recorded. */
   diff?: UpstreamDiff
 }
@@ -36,20 +40,33 @@ export function approvalContext(run: RunView, upstream: readonly string[]): Upst
   return [...new Set(upstream)].map((id) => {
     const n = nodeView(run, id)
     const last = n.attempts[n.attempts.length - 1]
-    const all = changedFiles(n)
+    const outside = outsidePaths(n)
+    const { files, incomplete } = changedFiles(n, outside)
+    const first = files?.filter((p) => outside.has(p)) ?? []
     return {
       nodeId: id,
       check: last ? last.check : n.check,
-      files: all?.slice(0, MAX_CONTEXT_FILES),
-      moreFiles: Math.max(0, (all?.length ?? 0) - MAX_CONTEXT_FILES),
-      diff: attemptDiff(last, MAX_CONTEXT_FILES),
+      files: files && [...first, ...files.filter((p) => !outside.has(p))],
+      incomplete,
+      outside: first.length,
+      diff: attemptDiff(last, MAX_CONTEXT_FILES, outside),
     }
   })
 }
 
-/** The sorted paths observed by any attempt. An empty list needs every attempt observed. */
-function changedFiles(n: NodeView): string[] | undefined {
+/** The paths the scope check of any attempt (or of the node) recorded as outside the allowed paths. */
+function outsidePaths(n: NodeView): Set<string> {
+  const scopes = [n.check, ...n.attempts.map((a) => a.check)].map(scopeOf)
+  return new Set(scopes.flatMap((scope) => (scope.kind === 'checked' ? scope.paths : [])))
+}
+
+/**
+ * The sorted paths observed by any attempt or found outside the scope by its check. An empty list
+ * needs every attempt observed.
+ */
+function changedFiles(n: NodeView, outside: ReadonlySet<string>): { files?: string[]; incomplete: boolean } {
   const lists = n.attempts.length ? n.attempts.map((a) => a.changedFiles) : [n.changedFiles]
-  const paths = [...new Set(lists.flatMap((list) => list ?? []))].sort()
-  return paths.length || lists.every((list) => list !== undefined) ? paths : undefined
+  const paths = [...new Set([...lists.flatMap((list) => list ?? []), ...outside])].sort()
+  const complete = lists.every((list) => list !== undefined)
+  return paths.length || complete ? { files: paths, incomplete: !complete } : { incomplete: false }
 }

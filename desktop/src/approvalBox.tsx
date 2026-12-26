@@ -3,8 +3,11 @@ import { decide } from './api'
 import type { UpstreamContext } from './approvalContext'
 import type { BlastRadiusView } from './blastRadius'
 import { BlastRadiusSummary } from './blastRadiusView'
+import { ContextFileLines } from './contextFiles'
 import { DiffFiles } from './diffView'
 import { useI18n } from './i18n/context'
+import { SafeText } from './safeText'
+import { displayText } from './editor/valueText'
 import { VerdictPill } from './status'
 import { Button, KeyValue } from './ui/primitives'
 
@@ -33,8 +36,8 @@ function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOp
             {u.check ? (
               <>
                 <VerdictPill verdict={u.check.verdict} />
-                <span className="mono">{u.check.checkId}</span>
-                <span className="mu">{u.check.reason}</span>
+                <span className="mono"><SafeText text={u.check.checkId} /></span>
+                <span className="mu"><SafeText text={u.check.reason} /></span>
               </>
             ) : (
               <span className="mu">{t('approval.context.noCheck')}</span>
@@ -44,13 +47,11 @@ function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOp
             <span className="mu">{t('approval.context.files')}: </span>
             {u.files ? (
               <>
-                <span className="mu">{t('approval.context.filesCount', { count: u.files.length + u.moreFiles })}</span>
+                <span className="mu">{t('approval.context.filesCount', { count: u.files.length })}</span>
                 <ul className="mono">
-                  {u.files.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
+                  <ContextFileLines files={u.files} outside={u.outside} line={(key, content) => <li key={key}>{content}</li>} />
                 </ul>
-                {u.moreFiles > 0 && <div className="mu">{t('approval.context.more', { count: u.moreFiles })}</div>}
+                {u.incomplete && <div className="mu" data-testid="context-files-incomplete">{t('approval.context.incomplete')}</div>}
               </>
             ) : (
               <span className="mu">{t('approval.context.noFiles')}</span>
@@ -63,6 +64,17 @@ function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOp
         </div>
       ))}
     </div>
+  )
+}
+
+/** A context value of the request; a value the engine cut says so in words. */
+export function ContextValue({ value, truncated = false }: { value: string; truncated?: boolean }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <SafeText text={value} />
+      {truncated && <span className="context-cut" data-testid="context-cut">{t('approval.context.cut')}</span>}
+    </>
   )
 }
 
@@ -84,7 +96,7 @@ export function ApprovalBox({
   runId: string
   nodeRunId: string
   prompt: string
-  context: { name: string; value: string }[]
+  context: { name: string; value: string; truncated?: boolean }[]
   disabled?: boolean
   upstream?: UpstreamContext[]
   onOpenNode?: (nodeId: string) => void
@@ -108,13 +120,13 @@ export function ApprovalBox({
     <div className="approval" data-testid="approval-box">
       <div className="lb">{t('approval.needed')}</div>
       <div className="mu">{t('approval.reason')}</div>
-      <p>{prompt || t('approval.defaultPrompt')}</p>
+      <p><SafeText text={prompt || t('approval.defaultPrompt')} /></p>
       <div className="stack" data-testid="approval-blast">
         <div className="lb">{t('blast.title')}</div>
         <BlastRadiusSummary value={blastRadius} />
       </div>
       <ApprovalContext items={upstream} onOpenNode={onOpenNode} />
-      {context.length > 0 && <KeyValue rows={context.map((c) => ({ name: c.name, value: c.value }))} />}
+      {context.length > 0 && <KeyValue rows={context.map((c) => ({ name: displayText(c.name), value: <ContextValue value={c.value} truncated={c.truncated} /> }))} />}
       <textarea aria-label={t('approval.comment')} placeholder={t('approval.commentPlaceholder')} value={comment} maxLength={2048} onChange={(e) => setComment(e.target.value)} />
       <div className="row">
         <Button variant="danger" disabled={busy || disabled} onClick={() => submit(false)}>
@@ -125,7 +137,7 @@ export function ApprovalBox({
         </Button>
       </div>
       {disabled && <div className="mu">{t('approval.disabledLost')}</div>}
-      {error && <div className="err">{error}</div>}
+      {error && <div className="err"><SafeText text={error} /></div>}
     </div>
   )
 }

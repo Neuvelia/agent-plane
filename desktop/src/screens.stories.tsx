@@ -6,7 +6,7 @@ import { nodeView, reduceAll } from './reducer'
 import { overflowing } from './storybook/overflow'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
-import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, waitingForHuman } from './storybook/fixtures'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, untrustedFileCount, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -484,6 +484,26 @@ export const InboxApprovalWithDiff: S = inbox({ runs: [diffRun], approvals: appr
   const section = await waitFor(canvasElement, '[data-testid="inbox-diff"]')
   check(section.querySelectorAll('[data-testid="diff-file"]').length === 3, 'the diff section lists the three files of the approved attempt')
 })
+
+// roadmap: F2.10-AC4 (rendered): hidden characters are marked, the cut value says so and every changed file can be listed.
+const untrustedRun = recorded(agentDiffUntrustedText, 'running', agentDiffGraph, agentDiffYaml, 'open')
+/** Lists every changed file under `root` and checks the marks the approver relies on. */
+async function readUntrusted(root: HTMLElement) {
+  const toggle = (await waitFor(root, '[data-testid="context-files-toggle"]')) as HTMLButtonElement
+  check(!!root.querySelector('[data-testid="context-cut"]'), 'a cut context value says so')
+  check(!!root.querySelector('.ev-mark'), 'a hidden character is marked')
+  toggle.click()
+  await until(() => root.querySelectorAll('[data-testid="context-file"]').length === untrustedFileCount, 'every changed file is listed')
+}
+export const InspectorWaitingForHumanUntrustedText: S = {
+  ...inspectorOf(untrustedRun),
+  play: async (ctx) => {
+    await openStep('approve')!(ctx)
+    await readUntrusted(ctx.canvasElement)
+  },
+}
+export const InboxApprovalUntrustedText: S = inbox({ runs: [untrustedRun], approvals: approvalsOf(agentDiffUntrustedText) }, async ({ canvasElement }) => readUntrusted(canvasElement))
+export const ApprovalsUntrustedText: S = { parameters: { bridge: { runs: [untrustedRun], approvals: approvalsOf(agentDiffUntrustedText) } satisfies BridgeData }, render: () => <Approvals onOpen={noop} /> }
 
 // roadmap: F2.5j-AC1
 // roadmap: F2.5j-AC2
