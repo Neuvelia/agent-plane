@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 
+	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
 	"agentplane/internal/store"
@@ -16,6 +18,8 @@ const (
 	warnFinishOnly   resume.WarningCode = "finish_only"
 	warnNoEffect     resume.WarningCode = "flags_without_effect"
 	warnRefUntouched resume.WarningCode = "integration_ref_untouched"
+
+	warnAdapterBinaryChanged resume.WarningCode = "adapter_binary_changed"
 )
 
 // resumeWarnings is everything the operator is told before anything runs.
@@ -53,6 +57,18 @@ func untouchedText(ref resume.UntouchedIntegration) string {
 		seen = "points to " + ref.Tip
 	}
 	return fmt.Sprintf("the integration ref of the run %s, the kept work is %s; it was left as it is", seen, kept)
+}
+
+// execute tells the operator what the plan says and runs it.
+func (p preparedRun) execute(ctx context.Context) int {
+	warnings := append(resumeWarnings(p.plan, p.request.selection), p.extra...)
+	p.output.decorate = func(document *cliDocument) {
+		document.RunID, document.Warnings = events.RunID(p.request.runID), &warnings
+	}
+	if err := announceWarnings(p.output, warnings, p.job.diagnostics); err != nil {
+		return presentationError(err, p.output.stderr)
+	}
+	return p.output.execute(ctx, p.job)
 }
 
 func announceWarnings(o runOutput, warnings []cliWarning, diagnostics []graph.Diagnostic) error {

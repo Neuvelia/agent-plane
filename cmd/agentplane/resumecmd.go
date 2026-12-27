@@ -46,9 +46,11 @@ type resumeRequest struct {
 	storeGiven bool
 	selection  resume.Selection
 	output     runOutput
+	// adapters is what the adapter flags of this command line chose.
+	adapters adapterFlags
 }
 
-func parseResume(args []string, stdout, stderr io.Writer) (resumeRequest, error) {
+func parseResume(args []string, table adapterTable, stdout, stderr io.Writer) (resumeRequest, error) {
 	if len(args) == 0 || args[0] == "" || args[0][0] == '-' {
 		return resumeRequest{}, errors.New("runs resume requires a run ID first")
 	}
@@ -58,6 +60,8 @@ func parseResume(args []string, stdout, stderr io.Writer) (resumeRequest, error)
 	watch := fs.Bool("watch", false, "show events as they occur")
 	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
 	var approve, reject, retry inputFlags
+	var adapters adapterFlags
+	adapters.register(fs, table)
 	fs.Var(&approve, "approve", "approve a human node by ID; repeatable")
 	fs.Var(&reject, "reject", "reject a human node by ID; repeatable")
 	fs.Var(&retry, "retry", "run an uncertain node again; repeatable")
@@ -70,7 +74,10 @@ func parseResume(args []string, stdout, stderr io.Writer) (resumeRequest, error)
 	case *jsonMode && *watch:
 		return resumeRequest{}, errors.New("--json and --watch cannot be combined")
 	}
-	request := resumeRequest{runID: args[0], storeDir: *dir, selection: resume.Selection{Retry: retry, Approve: approve, Reject: reject}}
+	if err := adapters.selectByBinary(); err != nil {
+		return resumeRequest{}, err
+	}
+	request := resumeRequest{runID: args[0], storeDir: *dir, adapters: adapters, selection: resume.Selection{Retry: retry, Approve: approve, Reject: reject}}
 	request.output = runOutput{command: resumeName, jsonMode: *jsonMode, watch: *watch, stdout: stdout, stderr: stderr}
 	fs.Visit(func(f *flag.Flag) { request.storeGiven = request.storeGiven || f.Name == "store-dir" })
 	return request, nil
@@ -83,7 +90,7 @@ var errResumeWindows = errors.New("runs resume is not offered on Windows yet: a 
 func resumeCommand(ctx context.Context, goos string, args []string, stdout, stderr io.Writer) int {
 	// Nodes, the watch renderer and the store warn while the run executes.
 	stderr = &lockedWriter{w: stderr}
-	request, err := parseResume(args, stdout, stderr)
+	request, err := parseResume(args, adaptersWithin(configBoundary(ctx)), stdout, stderr)
 	if err != nil {
 		return usageError(resumeName, err, wantsJSON(args), stdout, stderr)
 	}

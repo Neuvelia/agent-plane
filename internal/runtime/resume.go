@@ -132,7 +132,7 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 		return run.Result{}, err
 	}
 	r.options.resumeBase = r.recorded.Isolation.BaseSHA
-	prepared, err := preflight(ctx, preflightRequest{definition: r.definition, inputs: r.Inputs, executor: executor, options: r.options, bind: r.bind, asks: r.unanswered()})
+	prepared, err := preflight(ctx, preflightRequest{definition: r.definition, inputs: r.Inputs, executor: executor, options: r.options, bind: r.bind, asks: r.unanswered(), idle: r.Plan.Kept})
 	if err != nil {
 		return run.Result{}, err
 	}

@@ -57,7 +57,7 @@ func (c resumeCheck) run(ctx context.Context) (checkedResume, func(), error) {
 		return checkedResume{}, leave, err
 	}
 	checked := checkedResume{loaded: loadedResume{log: c.held.Record.Events}}
-	leave, err = checked.loaded.load(ctx, c.host, c.store, c.held.Record.Summary.RunID)
+	leave, err = checked.loaded.load(ctx, c.host, c.store, c.held.Record)
 	if err != nil {
 		return checked, leave, precedence(checked.loaded.log, processes, err)
 	}
@@ -91,7 +91,7 @@ func (c resumeCheck) plan(ctx context.Context, loaded loadedResume, processes re
 	observeWorktrees(ctx, loaded, &facts)
 	planned, err := planResume(c.store, loaded.log, facts, c.selection)
 	if !onlyFinishes(loaded.log, facts, planned.plan, err) {
-		if problem := loaded.startChecks(); problem != nil {
+		if problem := loaded.startChecks(c.store.Dir); problem != nil {
 			return planned, precedence(loaded.log, processes, problem)
 		}
 	}

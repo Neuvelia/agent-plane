@@ -93,6 +93,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	plan := newPlan(h, classes)
 	plan.Warnings = warnings
+	plan.Warnings = append(plan.Warnings, recordedDecisionWarnings(h, classes)...)
 	plan.Warnings = append(plan.Warnings, slices.Concat(leftWarnings(facts.LeftWorktrees), h.unitRefWarnings(classes, facts.Integration))...)
 	plan.applyRunLimit(facts.RunLimit)
 	if err := plan.applyUnrecordedOutputs(h, bindings); err != nil {

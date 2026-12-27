@@ -91,6 +91,13 @@ export interface Attempt {
   /** Event timestamps (ISO) of attempt_started / attempt_finished. */
   startedAt?: string
   finishedAt?: string
+  /** The node run of attempt_started. A resumed node starts a new one, and attempt numbers begin again. */
+  nodeRunId?: string
+  /**
+   * Derived, never in an event: a run_resumed (F3.3) did not continue this node run. An attempt
+   * without an outcome then never ends: it is interrupted, not running.
+   */
+  nodeRunLost?: boolean
   /**
    * Sorted Git-observed paths from this attempt's node_evidence. Undefined means
    * not observed (no evidence event), which is different from an empty list.
@@ -171,6 +178,8 @@ export interface NodeView {
   failureKind?: string
   /** Sorted Git-observed paths of a non-loop node: its node_evidence carries no attempt ID. Undefined: not observed. */
   changedFiles?: string[]
+  /** Sequence of the newest run_resumed that did not continue this node's run: what it left unfinished before that stays so. */
+  lostAtSequence?: number
   /** The ignored cancel reason of an abandoned executor (executor_abandoned, ADR-0044): it may still be running. */
   abandoned?: string
   diagnosticCodes: string[]
@@ -306,6 +315,19 @@ function attemptFor(n: NodeView, attemptId: string | undefined): Attempt | undef
   return n.attempts[n.attempts.length - 1]
 }
 
+// A run_resumed (F3.3) is a new process. Only a waiting node continues its node run; every other
+// unfinished node run ended with the old process. A finishing resume may still close it
+// (attempt_finished, node_finished), and a retry starts a new node run.
+function loseNodeRuns(state: RunView, waiting: unknown, sequence: number): void {
+  const continued = new Set(Array.isArray(waiting) ? waiting : [])
+  for (const n of Object.values(state.nodes)) {
+    if (continued.has(n.id) || (n.status !== 'running' && n.status !== 'waiting_human')) continue
+    n.status = 'interrupted'
+    n.lostAtSequence = sequence
+    for (const a of n.attempts) a.nodeRunLost = true
+  }
+}
+
 // reduce returns a new state; it never mutates its input. An event whose
 // sequence is not newer than the last applied one is ignored, which makes
 // replay-then-follow (and reconnects) idempotent.
@@ -339,6 +361,9 @@ function apply(state: RunView, event: ApEvent): RunView {
       state.finishedAt = event.timestamp
       if (p.failure_kind) state.failureKind = str(p.failure_kind)
       if (p.reason) state.finishReason = str(p.reason)
+      break
+    case 'run_resumed':
+      loseNodeRuns(state, p.waiting, event.sequence)
       break
     case 'cancel_requested':
       // The first run-scoped request wins (F3.4 precedence); a node-scoped one stops only its node.
@@ -379,7 +404,7 @@ function apply(state: RunView, event: ApEvent): RunView {
     case 'attempt_started':
       if (id && event.attempt_id) {
         const n = node(state, id)
-        n.attempts.push({ id: event.attempt_id, number: num(p.number), max: num(p.max_attempts), log: '', startedAt: event.timestamp, tier: readAttemptTier(p) })
+        n.attempts.push({ id: event.attempt_id, number: num(p.number), max: num(p.max_attempts), log: '', startedAt: event.timestamp, nodeRunId: event.node_run_id, tier: readAttemptTier(p) })
       }
       break
     case 'attempt_finished':
@@ -562,12 +587,17 @@ export function nodeView(run: RunView, id: string): NodeView {
   return run.nodes[id] ?? { id, status: 'pending', attempts: [], log: '', diagnosticCodes: [] }
 }
 
+/** The attempt with that number in the node run of `of`: numbers repeat when a resume starts a new node run. */
+export function attemptInRun<T extends { number: number; nodeRunId?: string }>(attempts: readonly T[], of: { nodeRunId?: string }, number: number): T | undefined {
+  return attempts.find((a) => a.number === number && a.nodeRunId === of.nodeRunId)
+}
+
 // displayStatus turns a retried, still-running node into "retrying" without
 // storing anything: it is derived from attempts that already exist.
 export function displayStatus(n: NodeView): NodeStatus {
   if (n.status === 'running') {
     const last = n.attempts[n.attempts.length - 1]
-    if (last && last.number > 1 && last.outcome === undefined) return 'retrying'
+    if (last && last.number > 1 && last.outcome === undefined && !last.nodeRunLost) return 'retrying'
   }
   return n.status
 }

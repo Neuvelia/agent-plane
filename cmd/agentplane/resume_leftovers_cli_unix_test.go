@@ -86,7 +86,7 @@ outputs: {}
 
 func TestRunsResumeRefusesARetryThatWouldHideAStrayFile(t *testing.T) {
 	s, workspace, id := scopeCrash(t, "outside.go")
-	args := []string{"--retry", "work"}
+	args := append([]string{"--retry", "work"}, recordedFlags(t, s, id)...)
 	requireCommandRefused(t, s, id, refusalCase{args: args, exit: exitRun, code: resume.CodeScopeViolation, message: `"outside.go"`})
 	_, document, _ := resumeJSON(t, s, id, args...)
 	if want := []cliPath{{NodeID: "work", Path: "outside.go"}}; !slices.Equal(document.Error.Paths, want) {
@@ -120,7 +120,7 @@ func TestRunsResumeMasksARedactedValueInAFileName(t *testing.T) {
 	s, _, id := scopeCrash(t, "leak-"+secret+".go", "--redact-env", "AP_STRAY_SECRET")
 	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "work"}, exit: exitRun, code: resume.CodeScopeViolation, message: `"leak-***.go"`})
 	for _, mode := range [][]string{{"--json"}, nil} {
-		_, out, errout := resumeCLI(t, s, id, append([]string{"--retry", "work"}, mode...)...)
+		_, out, errout := resumeCLI(t, s, id, append(append([]string{"--retry", "work"}, recordedFlags(t, s, id)...), mode...)...)
 		if strings.Contains(out+errout+logBytes(t, s, id), secret) {
 			t.Fatalf("%v shows the value: %q %q", mode, out, errout)
 		}
@@ -146,7 +146,7 @@ func TestRunsResumeMasksARedactedValueInAWarning(t *testing.T) {
 		baseline := strings.TrimSpace(isolationGit(t, workspace, "rev-parse", "HEAD"))
 		isolationGit(t, workspace, "commit", "-qm", "stray", "--", stray)
 		isolationGit(t, workspace, "restore", "--source="+baseline, "--staged", "--worktree", "--", stray)
-		code, out, errout := resumeCLI(t, s, id, append([]string{"--retry", "work"}, mode...)...)
+		code, out, errout := resumeCLI(t, s, id, append(append([]string{"--retry", "work"}, recordedFlags(t, s, id)...), mode...)...)
 		all := out + errout
 		if code != exitOK || strings.Contains(all+logBytes(t, s, id), secret) || !strings.Contains(all, "leak-***.go") ||
 			!strings.Contains(errout, "warning: leftovers_restored: ") || !strings.Contains(errout, "a commit holds that change") {
@@ -256,7 +256,7 @@ func TestRunsResumeNamesTheAcceptedNodeOfAPath(t *testing.T) {
 	t.Setenv("AP_SHARED_SECRET", "the-value-of-the-first-process")
 	s, id := sharedCrash(t, "held-"+secret+".go", "--redact-env", "AP_SHARED_SECRET")
 	t.Setenv("AP_SHARED_SECRET", secret)
-	args := []string{"--retry", "work"}
+	args := append([]string{"--retry", "work"}, recordedFlags(t, s, id)...)
 	code, out, errout := resumeCLI(t, s, id, args...)
 	jsonCode, document, jsonErrout := resumeJSON(t, s, id, args...)
 	if code != exitRun || jsonCode != exitRun || document.Error == nil || document.Error.Code != resume.CodeScopeViolation {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 )
 
@@ -276,6 +277,43 @@ func TestInconsistentLogIsNeverPlanned(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if plan, err := Build(l.events, goodFacts(), Selection{}); !errors.Is(err, ErrInconsistentLog) {
 				t.Fatalf("Build = %+v, %v", plan, err)
+			}
+		})
+	}
+}
+
+func TestBuildRefusesAHumanEndWithoutItsDecision(t *testing.T) {
+	end := func(status run.NodeState, kind run.FailureKind, decision string) *logBuilder {
+		l := newLog().start("review", "r1")
+		if decision != "" {
+			l.ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: decision})
+		}
+		return l.add("review", "r1", events.NodeFinished, events.NodeFinishedPayload{Status: string(status), FailureKind: string(kind)})
+	}
+	retried := newLog().start("review", "r1").ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved}).
+		resumed().start("review", "r2").add("review", "r2", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
+	for name, c := range map[string]struct {
+		log      *logBuilder
+		onReject string
+		refused  bool
+	}{
+		"succeeded undecided":             {end(run.NodeSucceeded, "", ""), "", true},
+		"succeeded after a rejection":     {end(run.NodeSucceeded, "", events.ApprovalRejected), "", true},
+		"rejected undecided":              {end(run.NodeFailed, run.FailureRejected, ""), "", true},
+		"rejected after an approval":      {end(run.NodeFailed, run.FailureRejected, events.ApprovalApproved), "", true},
+		"decision of a replaced node run": {retried, "", true},
+		"continued after a rejection":     {end(run.NodeSucceeded, "", events.ApprovalRejected), graph.HumanRejectContinue, false},
+		"rejected after a rejection":      {end(run.NodeFailed, run.FailureRejected, events.ApprovalRejected), "", false},
+		"failed for another reason":       {end(run.NodeFailed, run.FailureExecutor, ""), "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			facts := goodFacts()
+			if c.onReject != "" {
+				facts.Definition.Nodes["review"].Config["on_reject"] = c.onReject
+			}
+			_, err := Build(c.log.events, facts, Selection{})
+			if errors.Is(err, ErrInconsistentLog) != c.refused {
+				t.Fatalf("Build: %v, want refused=%v", err, c.refused)
 			}
 		})
 	}

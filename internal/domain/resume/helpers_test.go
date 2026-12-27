@@ -87,6 +87,8 @@ func (l *logBuilder) succeed(node, nodeRun string) *logBuilder {
 	port := "out"
 	if node == "review" {
 		port = "decision"
+		l.start(node, nodeRun).ask(node, nodeRun).add(node, nodeRun, events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved})
+		return l.add(node, nodeRun, events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded), ValueRef: map[string]string{port: hashOf(node)}})
 	}
 	return l.start(node, nodeRun).add(node, nodeRun, events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded), ValueRef: map[string]string{port: hashOf(node)}})
 }

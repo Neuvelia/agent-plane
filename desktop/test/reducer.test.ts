@@ -120,7 +120,7 @@ describe('demo run reduced from events', () => {
     const request = approve[asked]!
     const after = (type: string, offset: number, extra: Partial<ApEvent> = {}): ApEvent => ({ ...request, type, sequence: request.sequence + offset, payload: {}, ...extra })
     const waiting = reduceAll(approve.slice(0, asked + 1))
-    const resumed = reduce(waiting, after('run_resumed', 1, { node_id: undefined, node_run_id: undefined }))
+    const resumed = reduce(waiting, after('run_resumed', 1, { node_id: undefined, node_run_id: undefined, payload: { waiting: ['approve'] } }))
     expect(resumed.status).toBe('running')
     expect(pendingApprovals(resumed).map((n) => n.id)).toEqual(['approve'])
 
