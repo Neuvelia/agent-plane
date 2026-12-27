@@ -8,8 +8,9 @@ import { TEMPLATES, templateDraft, templatesFor, type TemplateEntry } from './te
 export const SETUP_STEPS = ['welcome', 'agents', 'graph'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
 
+// No Codex graph: the bundled Codex templates leave HOME out, so a first run would likely stop at sign-in (ADR-0087).
 /** The graphs setup offers, out of all templates. Their order and the suggested one come from `templatesFor`. */
-export const SETUP_GRAPHS = ['parallel-shell', 'parallel-windows', 'human-approval', 'human-approval-windows', 'dependency-update', 'fix-issue-claude'] as const
+export const SETUP_GRAPHS = ['parallel-shell', 'parallel-windows', 'human-approval', 'human-approval-windows', 'fix-issue-claude'] as const
 
 /** Start from scratch: the empty graph, always offered. */
 export const BLANK = 'blank'
@@ -20,7 +21,6 @@ export const SETUP_GRAPH_TEXT: Record<string, { title: MessageKey; text: Message
   'parallel-windows': { title: 'setup.graph.parallel.title', text: 'setup.graph.parallel.text' },
   'human-approval': { title: 'setup.graph.approval.title', text: 'setup.graph.approval.text' },
   'human-approval-windows': { title: 'setup.graph.approval.title', text: 'setup.graph.approval.text' },
-  'dependency-update': { title: 'setup.graph.deps.title', text: 'setup.graph.deps.text' },
   'fix-issue-claude': { title: 'setup.graph.fix.title', text: 'setup.graph.fix.text' },
   [BLANK]: { title: 'setup.graph.blank.title', text: 'setup.graph.blank.text' },
 }

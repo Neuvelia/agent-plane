@@ -4,7 +4,8 @@ import { copyDisplayed } from './clipboard'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import { diagnosticsText } from './settings/about'
-import { AGENT_GUIDES, agentStates, agentsRunOn, foldAgents, partProblems, type AgentAction, type AgentState } from './setupAgents'
+import { agentsRunOn } from './settings/agentConfig'
+import { AGENT_GUIDES, agentStates, foldAgents, partProblems, type AgentAction, type AgentState } from './setupAgents'
 import { StepHead } from './setupSteps'
 import type { AgentSettings } from './types'
 
@@ -30,9 +31,11 @@ export interface AgentsStepProps {
 
 export function AgentsStep(p: AgentsStepProps) {
   const { t } = useI18n()
+  // Where agents do not run, nothing on this step invites to connect one.
+  const none = p.view.state === 'loaded' && !agentsRunOn(p.view.report.engine.os)
   return (
     <div className="su-col" data-testid="setup-step-agents">
-      <StepHead n={2} title={t('setup.agents.title')} sub={t('setup.agents.sub')} headRef={p.headRef} />
+      <StepHead n={2} title={t(none ? 'setup.agents.windowsTitle' : 'setup.agents.title')} sub={none ? undefined : t('setup.agents.sub')} headRef={p.headRef} />
       <Body {...p} />
       {p.needsRestart && (
         <p className="su-part" role="status" data-testid="setup-needs-restart">

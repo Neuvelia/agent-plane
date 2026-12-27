@@ -186,6 +186,13 @@ describe('Agents', () => {
     expect(out).not.toContain('data-testid="agent-git"')
     expect(out).toContain('newagent')
   })
+  it('says once on Windows that agents do not run, and invites to connect nothing', () => {
+    const report = { ...withTools([{ id: 'codex', kind: 'agent_adapter', status: 'unsupported_platform' }, { id: 'claude', status: 'detected_no_adapter' }]), engine: { ...linux.engine, os: 'windows' } }
+    const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
+    expect(out.split('Agents don&#x27;t run on Windows yet.')).toHaveLength(2)
+    expect(out).not.toContain('Connect the ones')
+    expect(out).not.toContain('Choose program')
+  })
   it('lists the probe checks and the sign-in note for an available Codex [F2.5f-AC4]', () => {
     const report = withTools([{ id: 'codex', kind: 'agent_adapter', status: 'available', version: '0.169.0' }, { id: 'claude', status: 'detected_no_adapter' }])
     const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { BLANK, chosenCard, setupCards, setupDraft, SETUP_GRAPH_TEXT, SETUP_GRAPHS, type SetupStep } from '../src/setup'
-import { AGENT_GUIDES, agentState, agentStates, foldAgents, partProblems } from '../src/setupAgents'
+import { AGENT_GUIDES, agentState, agentsForGraphs, agentStates, foldAgents, partProblems } from '../src/setupAgents'
 import { createOutcome } from '../src/setupCreate'
 import { allAvailable, linux, setupMixed, setupNoAgents, setupWindows, gitMissing, shellMissing } from '../src/storybook/capabilityFixtures'
 import { SUGGESTED, TEMPLATES, templateDraft } from '../src/templates'
@@ -68,7 +68,7 @@ describe('setup graph cards (F2.11 requirement 11)', () => {
   const ids = (report: CapabilityReport | null, connected: string[] = []) => setupCards(report, new Set(connected)).map((c) => c.id)
   it('offers graphs that run on this system, an agent graph only with its agent connected, Blank last', () => {
     expect(ids(linux)).toEqual([SUGGESTED, 'human-approval', BLANK])
-    expect(ids(allAvailable, ['codex'])).toEqual([SUGGESTED, 'human-approval', 'dependency-update', BLANK])
+    expect(ids(allAvailable, ['codex'])).toEqual([SUGGESTED, 'human-approval', BLANK])
     expect(ids(allAvailable, ['claude'])).toEqual([SUGGESTED, 'human-approval', 'fix-issue-claude', BLANK])
     expect(ids(withTool(allAvailable, 'git', 'missing'), ['codex', 'claude'])).toEqual([SUGGESTED, 'human-approval', BLANK])
     expect(ids(null)).toEqual([BLANK])
@@ -80,6 +80,16 @@ describe('setup graph cards (F2.11 requirement 11)', () => {
     expect(ids(setupWindows)).toEqual(['parallel-windows', 'human-approval-windows', BLANK])
     expect(chosenCard(null, setupCards(setupWindows))).toBe('parallel-windows')
   })
+  it('offers the Claude Code graph only with the key its template names, and never a Codex graph', () => {
+    expect(TEMPLATES.find((t) => t.id === 'fix-issue-claude')!.text).toContain('environment_refs: [ANTHROPIC_API_KEY]')
+    const claude = agentState(tool('claude', 'available'), undefined, 'linux')
+    const withKey = (name: string, set: boolean) => settings(row('claude', [[name, set]], { providerNames: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'] }))
+    expect([...agentsForGraphs([claude], withKey('ANTHROPIC_API_KEY', true))]).toEqual(['claude'])
+    expect([...agentsForGraphs([claude], withKey('CLAUDE_CODE_OAUTH_TOKEN', true))]).toEqual([])
+    expect([...agentsForGraphs([claude], null)]).toEqual([])
+    expect([...agentsForGraphs([{ ...claude, kind: 'no_key', action: 'key', name: 'ANTHROPIC_API_KEY' }], withKey('ANTHROPIC_API_KEY', true))]).toEqual([])
+    expect(SETUP_GRAPHS).not.toContain('dependency-update')
+  })
   it('has a title and a sentence for every id it may offer, including the Windows ones', () => {
     for (const id of [...SETUP_GRAPHS, BLANK]) expect(SETUP_GRAPH_TEXT[id], id).toBeDefined()
     expect(SETUP_GRAPHS).toContain('parallel-windows')
@@ -89,7 +99,7 @@ describe('setup graph cards (F2.11 requirement 11)', () => {
     const cards = setupCards(linux)
     expect(chosenCard(null, cards)).toBe(SUGGESTED)
     expect(chosenCard('human-approval', cards)).toBe('human-approval')
-    expect(chosenCard('dependency-update', cards)).toBe(SUGGESTED)
+    expect(chosenCard('fix-issue-claude', cards)).toBe(SUGGESTED)
     expect(chosenCard(null, setupCards(null))).toBe(BLANK)
   })
 })
@@ -106,7 +116,7 @@ describe('setup create action', () => {
     expect(setupDraft(BLANK)).toEqual({ usable: true, make: undefined })
   })
   it('creates a template as that template with only its id line changed', () => {
-    for (const id of ['dependency-update', SUGGESTED]) {
+    for (const id of ['fix-issue-claude', SUGGESTED]) {
       const d = setupDraft(id)
       const entry = TEMPLATES.find((t) => t.id === id)!
       expect(d.usable, id).toBe(true)

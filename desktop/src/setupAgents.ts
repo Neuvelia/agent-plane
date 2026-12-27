@@ -1,6 +1,6 @@
 import type { CapabilityReport, CapabilityTool } from './capabilities'
 import type { MessageKey } from './i18n'
-import { canConnect, missingKeys, settingsTool } from './settings/agentConfig'
+import { agentsRunOn, canConnect, missingKeys, settingsTool } from './settings/agentConfig'
 import { agentRows } from './settings/agentOrder'
 import type { AgentRow, AgentSettings } from './types'
 
@@ -95,7 +95,15 @@ export function foldAgents(states: readonly AgentState[]): { shown: AgentState[]
 }
 
 /** Agents run on Linux and macOS only; elsewhere the step says so instead of listing failures. */
-export const agentsRunOn = (os: string) => os === 'linux' || os === 'darwin'
+/**
+ * The agents whose bundled graph setup may offer: connected, with the key that graph names. Claude Code's
+ * template names ANTHROPIC_API_KEY only, so a subscription token alone would stop its first run.
+ */
+export function agentsForGraphs(states: readonly AgentState[], settings: AgentSettings | null): Set<string> {
+  const ready = (id: string, key: string) =>
+    states.some((s) => s.id === id && s.kind === 'connected') && !!settings?.adapters.find((a) => a.id === id)?.env.some((e) => e.name === key && e.set)
+  return new Set(ready('claude', 'ANTHROPIC_API_KEY') ? ['claude'] : [])
+}
 
 /** The one sentence about a part other than an agent that is wrong on this computer. */
 export function partProblems(report: CapabilityReport): MessageKey[] {

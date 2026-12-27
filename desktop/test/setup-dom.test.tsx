@@ -6,7 +6,7 @@ import App from '../src/App'
 import { WELCOME_KEY, type CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { createBridge } from '../src/storybook/bridge'
-import { allAvailable, linux, setupMixed, setupWindows } from '../src/storybook/capabilityFixtures'
+import { allAvailable, claudeConnected, linux, setupMixed, setupWindows } from '../src/storybook/capabilityFixtures'
 import * as templates from '../src/templates'
 import { ThemeProvider } from '../src/theme'
 import { Welcome } from '../src/welcome'
@@ -168,6 +168,9 @@ describe('setup agent rows', () => {
   it('says one calm sentence on Windows instead of a list of failures', async () => {
     await toAgents(setupWindows)
     expect(q('setup-no-agents')!.textContent).toBe("Agents don't run on Windows yet. You can still build graphs, run commands and approve steps.")
+    expect(q('setup-heading')!.textContent).toBe('AI agents on Windows')
+    expect(q('setup-step-agents')!.textContent).not.toContain('Connect')
+    expect(q('setup-progress-agents')!.getAttribute('aria-label')).toBe('Step 2: AI agents')
     expect(q('setup-agent-list')).toBeNull()
     expect(q('setup-part')).toBeNull()
   })
@@ -209,14 +212,16 @@ describe('setup Create button', () => {
     expect(q<HTMLButtonElement>('welcome-template')!.disabled).toBe(true)
   })
   it('names each card by its title and describes it by its sentence', async () => {
-    answer(allAvailable)
+    answer(claudeConnected)
+    const claude = { id: 'claude', display: 'Claude Code', file: 'claude', source: 'chosen', option: null, model: null, extraNames: [], env: [{ name: 'ANTHROPIC_API_KEY', set: true }], providerNames: ['ANTHROPIC_API_KEY'], invalid: false }
+    Object.assign(window, { agentplane: { request, appVersion: '1.2.3', agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [claude] }) } })
     await renderWelcome()
     await click('setup-progress-graph')
     const text = (ids: string | null) => (ids ?? '').split(' ').map((id) => document.getElementById(id)!.textContent)
     const input = q('setup-template-parallel-shell')!
     expect(text(input.getAttribute('aria-labelledby'))).toEqual(['Do two things at once', 'Recommended'])
     expect(text(input.getAttribute('aria-describedby'))).toEqual(['Two commands run side by side, then a third one puts their results together.'])
-    expect(text(q('setup-template-dependency-update')!.getAttribute('aria-describedby'))).toContain('You choose the folder it works in.')
+    expect(text(q('setup-template-fix-issue-claude')!.getAttribute('aria-describedby'))).toContain('You choose the folder it works in.')
     const ids = [...host.querySelectorAll('[id]')].map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
   })

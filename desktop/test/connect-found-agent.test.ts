@@ -127,7 +127,7 @@ describe('connect a found agent in main', () => {
     expect(en.buttons[CONFIRM]).toBe('Connect')
     expect(en.detail).toContain('/opt/agents/claude')
     const pl = connectDialog('Claude Code', '/opt/agents/claude', 'pl')
-    expect(pl).toMatchObject({ buttons: ['Anuluj', 'Połącz'], defaultId: 0, cancelId: 0 })
+    expect(pl).toMatchObject({ buttons: ['Anuluj', 'Podłącz'], defaultId: 0, cancelId: 0 })
     expect(pl.detail).toContain('/opt/agents/claude')
   })
 

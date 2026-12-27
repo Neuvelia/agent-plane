@@ -341,6 +341,21 @@ describe('agent settings model', () => {
   })
 })
 
+describe('Settings, Agents on Windows (ADR-0087)', () => {
+  it('keeps only Disconnect, for a program chosen earlier', async () => {
+    capabilities = { ...report([{ id: 'codex', kind: 'agent_adapter', status: 'unsupported_platform' }]), engine: { ...linux.engine, os: 'windows' } }
+    bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex.exe', source: 'chosen' } })))
+    await openAgents()
+    expect(q('agents-windows')).not.toBeNull()
+    expect(cards()).toEqual(['agent-codex'])
+    expect([...q('agent-codex')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Disconnect'])
+    bridge.clearAgentBinary.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table()) })
+    await click(q('agent-clear-codex'))
+    expect(bridge.clearAgentBinary.mock.calls).toEqual([['codex']])
+    expect(cards()).toEqual([])
+  })
+})
+
 describe('Settings, Agents: Connect (F2.14 requirement 1a, ADR-0088)', () => {
   const found = { id: 'claude', kind: 'agent_cli' as const, status: 'detected_no_adapter' as const }
 
@@ -385,7 +400,7 @@ describe('Settings, Agents: Connect (F2.14 requirement 1a, ADR-0088)', () => {
   it('[F2.14-AC11] shows no Connect on Windows', async () => {
     capabilities = { ...report([found]), engine: { ...linux.engine, os: 'windows' } }
     await openAgents()
-    expect(q('agent-choose-claude')).not.toBeNull()
+    expect(q('agent-choose-claude')).toBeNull()
     expect(q('agent-connect-claude')).toBeNull()
   })
 

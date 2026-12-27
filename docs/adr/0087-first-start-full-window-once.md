@@ -29,8 +29,12 @@ report does not say what to do, and that the CLI step is not something a person 
 5. The sign-in help names only what Tarmind's adapter passes to the agent, not what the vendor's tool accepts. Whether
    a key is missing is decided by the same rule as in Settings (`missingKeys`).
 6. Git and other parts of the computer are mentioned only when something is wrong. The full report is under a closed
-   "Technical details" with Copy. On Windows the step is one message.
-7. The last step offers only graphs that run on this computer; an agent graph only with its agent connected. Blank and
+   "Technical details" with Copy. On Windows the step is titled "AI agents on Windows" and holds one message, with
+   no subtitle that asks to connect one. Settings, Agents says the same message once above its cards, shows only
+   the agents with a program chosen earlier, and offers only Disconnect for them.
+7. The last step offers only graphs that run on this computer. The one agent graph is Claude Code's, and only when
+   Claude Code is connected and `ANTHROPIC_API_KEY`, the key the template names, is set. No Codex graph is offered:
+   the bundled Codex templates leave `HOME` out on purpose, so a first run would likely stop at sign-in. Blank and
    "Open a file" are always there.
 8. "Nothing is sent anywhere" is removed: agents send what they work on to their vendors.
 

@@ -10,7 +10,8 @@ import { useAgentSettings, type RowNotice } from './settings/useAgentSettings'
 import { useEngineReport } from './settings/useEngineReport'
 import { readyRoot, useListedRepositories } from './repositoryList'
 import { chosenCard, setupCards, setupDraft, SETUP_STEPS, type SetupStep } from './setup'
-import { agentStates, agentsRunOn } from './setupAgents'
+import { agentsRunOn } from './settings/agentConfig'
+import { agentsForGraphs, agentStates } from './setupAgents'
 import { AgentsStep } from './setupAgentsStep'
 import { Arrow } from './setupIcons'
 import { GraphStep, LanguageSwitch, WelcomeStep } from './setupSteps'
@@ -48,9 +49,10 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
   const report = check.view.state === 'loaded' ? check.view.report : null
   const cards = useMemo(() => {
     const states = report && agentsRunOn(report.engine.os) ? agentStates(report, agents.settings) : []
-    return setupCards(report, new Set(states.filter((s) => s.kind === 'connected').map((s) => s.id)))
+    return setupCards(report, agentsForGraphs(states, agents.settings))
   }, [report, agents.settings])
   const choice = chosenCard(picked, cards)
+  const label = (s: SetupStep) => t(s === 'agents' && report && !agentsRunOn(report.engine.os) ? 'setup.step.agentsWindows' : LABELS[s])
   const repository = useRepositoryChoice(choice)
 
   // The screen opens on its title; each later step change moves focus to that step's heading.
@@ -77,7 +79,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
         </h1>
         <nav className="su-prog" aria-label={t('setup.progress')}>
           {SETUP_STEPS.map((s, i) => (
-            <button key={s} type="button" className={i < step ? 'done' : i === step ? 'cur' : ''} aria-label={t('setup.stepLabel', { n: i + 1, label: t(LABELS[s]) })} aria-current={i === step ? 'step' : undefined} title={t(LABELS[s])} onClick={() => go(i)} data-testid={`setup-progress-${s}`}>
+            <button key={s} type="button" className={i < step ? 'done' : i === step ? 'cur' : ''} aria-label={t('setup.stepLabel', { n: i + 1, label: label(s) })} aria-current={i === step ? 'step' : undefined} title={label(s)} onClick={() => go(i)} data-testid={`setup-progress-${s}`}>
               <i>
                 <b />
               </i>
