@@ -141,7 +141,7 @@ function DiffNote({ model }: { model: CompareModel }) {
   return (
     <>
       <p className="mu fine">{t('compare.diffHelp')}</p>
-      {b.number === a.number + 1 && <p className="mu fine">{t('compare.diffConsecutive', { from: a.number, to: b.number })}</p>}
+      {model.consecutive && <p className="mu fine">{t('compare.diffConsecutive', { from: a.number, to: b.number })}</p>}
       {model.between.length > 0 && <p className="mu fine">{t('compare.diffBetweenNote')}</p>}
     </>
   )

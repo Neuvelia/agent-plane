@@ -1,5 +1,5 @@
 import { attemptDiff, type UpstreamDiff } from './diffModel'
-import type { Attempt, CheckView, DiffFileView, NodeView, RunView } from './reducer'
+import { attemptInRun, type Attempt, type CheckView, type DiffFileView, type NodeView, type RunView } from './reducer'
 
 // F2.8a Attempt Compare: a pure view over two attempts that the reducer already
 // holds. Nothing here is recorded or decided by the UI. Unknown stays unknown:
@@ -87,7 +87,9 @@ export interface CompareModel {
   taskInput: TaskInputComparison
   /** Feedback that started the To attempt, when it had any. */
   feedback?: FeedbackView
-  /** Attempts strictly between From and To by number, nearest to From first. Empty for consecutive attempts. */
+  /** To is the attempt right after From in the same node run, so its recorded changes start from From's result. */
+  consecutive: boolean
+  /** Attempts strictly between From and To in log order, also of other node runs, nearest to From first. */
   between: BetweenAttempt[]
   /** The diff panel's attempts in display order: From, the attempts in between, To. */
   diffAttempts: BetweenAttempt[]
@@ -137,10 +139,10 @@ const recordedDiff = (a: Attempt, kind: string | undefined, runActive: boolean):
 }
 
 function betweenAttempts(n: NodeView, a: Attempt, b: Attempt, kind: string | undefined, runActive: boolean): BetweenAttempt[] {
-  const lo = Math.min(a.number, b.number)
-  const hi = Math.max(a.number, b.number)
-  const mid = n.attempts.filter((x) => x.number > lo && x.number < hi).sort((x, y) => x.number - y.number)
-  if (a.number > b.number) mid.reverse()
+  // By position: attempt numbers begin again in the node run of a resume.
+  const [at, to] = [n.attempts.indexOf(a), n.attempts.indexOf(b)]
+  const mid = n.attempts.slice(Math.min(at, to) + 1, Math.max(at, to))
+  if (at > to) mid.reverse()
   return mid.map((x) => recordedDiff(x, kind, runActive))
 }
 
@@ -213,7 +215,7 @@ export function compareModel(run: RunView, n: NodeView, fromId: string, toId: st
   const to = side(run, n, b, a, kind)
   const between = betweenAttempts(n, a, b, kind, run.status === 'running')
   const diffAttempts = [diffOf(from), ...between, diffOf(to)]
-  const model: CompareModel = { from, to, taskInput: taskInput(a, b), between, diffAttempts, diffRows: diffRows(from, to, diffAttempts) }
+  const model: CompareModel = { from, to, taskInput: taskInput(a, b), consecutive: attemptInRun(n.attempts, a, a.number + 1) === b, between, diffAttempts, diffRows: diffRows(from, to, diffAttempts) }
   if (b.previousAttemptId) {
     const prev = n.attempts.find((x) => x.id === b.previousAttemptId)
     const check = prev?.check && prev.check.checkId === b.previousCheckId ? prev.check : undefined

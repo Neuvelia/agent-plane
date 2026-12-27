@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import diffEvents from './fixtures/agent-diff-approval.json'
 import resumedEvents from './fixtures/resumed-loop.json'
 import approveEvents from './fixtures/demo-approve.json'
+import { AttemptCompare } from '../src/AttemptCompare'
 import { canCompare, compareModel } from '../src/compare'
 import { I18nProvider } from '../src/i18n/context'
 import { InspectorBody } from '../src/inspector/Body'
@@ -84,6 +86,31 @@ describe('inspector of a resumed run', () => {
     expect(canCompare(node)).toBe(true)
     const model = compareModel(run, node, node.attempts[0]!.id, node.attempts[1]!.id, 'shell')!
     expect(model.to.outcome).toBe('interrupted')
+  })
+
+  // The recorded loop is a Shell node, so every attempt borrows a diff the engine recorded for an Agent.
+  it('compares attempts of two node runs by their place in the log, not by their number', () => {
+    const run = reduceAll(resumed)
+    const diff = reduceAll(diffEvents as unknown as ApEvent[]).nodes.work!.attempts[0]!.diff
+    expect(diff).toBeDefined()
+    const node = { ...run.nodes.flaky!, attempts: run.nodes.flaky!.attempts.map((a) => ({ ...a, diff })) }
+    const ids = node.attempts.map((a) => a.id)
+    const between = (from: number, to: number) => compareModel(run, node, ids[from]!, ids[to]!, 'agent')!.between.map((b) => ids.indexOf(b.attempt.id))
+    const html = (from: number, to: number) =>
+      renderToStaticMarkup(
+        <I18nProvider>
+          <AttemptCompare run={run} node={node} kind="agent" from={ids[from]!} to={ids[to]!} onChange={() => undefined} />
+        </I18nProvider>,
+      )
+    expect(node.attempts.map((a) => a.number)).toEqual([1, 2, 1, 2, 1, 2])
+    // Attempt 1 of the first node run and attempt 2 of the second.
+    expect(between(0, 3)).toEqual([1, 2])
+    expect(between(3, 0)).toEqual([2, 1])
+    expect(html(0, 3)).not.toContain('ran right after')
+    expect(html(0, 3)).toContain('These attempts are not consecutive')
+    // Attempts 1 and 2 of the same node run.
+    expect(between(2, 3)).toEqual([])
+    expect(html(2, 3)).toContain('Attempt 2 ran right after attempt 1')
   })
 
   it('shows the live attempt, and no feedback from the abandoned node run', () => {
