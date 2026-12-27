@@ -66,6 +66,11 @@ func TestAddAfterBatchesOfTheDesktop(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := c.Kind + "_1"
+			// A person who approves is shown what arrived.
+			shown := c.Kind == "human"
+			if got := after.Nodes[id].Config["context_inputs"] != nil; got != shown {
+				t.Fatalf("context_inputs present %v, want %v:\n%s", got, shown, res.Text)
+			}
 			if after.Nodes[id].Type != c.Kind || len(after.Edges) != len(before.Edges)+1 {
 				t.Fatalf("step or edge missing:\n%s", res.Text)
 			}

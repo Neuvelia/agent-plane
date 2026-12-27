@@ -179,6 +179,16 @@
      "to": "human_1.inputs.stdout"
     },
     {
+     "op": "set_config",
+     "node": "human_1",
+     "path": [
+      "context_inputs"
+     ],
+     "value": [
+      "stdout"
+     ]
+    },
+    {
      "op": "set_layout",
      "nodes": {
       "human_1": {
@@ -302,6 +312,16 @@
      "op": "add_edge",
      "from": "plan.outputs.summary",
      "to": "human_1.inputs.summary"
+    },
+    {
+     "op": "set_config",
+     "node": "human_1",
+     "path": [
+      "context_inputs"
+     ],
+     "value": [
+      "summary"
+     ]
     },
     {
      "op": "set_layout",

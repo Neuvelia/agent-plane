@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addAfterOps, layoutFor, offer, planFor, sourceOf, spotAfter, type Preview } from '../src/editor/addAfter'
+import { addAfterOps, layoutFor, offer, sourceOf, spotAfter, type Preview } from '../src/editor/addAfter'
 import { AddPlus } from '../src/editor/AddPlus'
 import { edited, fromNew, undo, type DocState } from '../src/editor/doc'
 import { CanvasCtx, StepCard, type CanvasState } from '../src/editor/StepCard'
@@ -39,9 +39,10 @@ const engine =
   }
 
 describe('the batch behind the plus', () => {
-  it.each(fixture.cases)('is one add, port, edge and layout batch: $name [F2.1b-AC7]', (c) => {
+  it.each(fixture.cases)('is one add, port, edge and layout batch: $name [F2.1b-AC7]', async (c) => {
     const source = sourceOf(def, nodeTypes, c.source.node, (c.source as { port?: string }).port)!
-    expect(addAfterOps(planFor(def, source, c.kind), { [`${c.kind}_1`]: { x: 400, y: 0 } })).toEqual(c.ops)
+    const plan = await offer(def, source, c.kind, engine())
+    expect(addAfterOps(plan!, { [`${c.kind}_1`]: { x: 400, y: 0 } })).toEqual(c.ops)
   })
 
   it('offers no continuation where a step produces nothing to read', () => {
@@ -62,6 +63,18 @@ describe('the batch behind the plus', () => {
     expect(await offer(def, text, 'shell', engine([elsewhere]), [elsewhere])).not.toBeNull()
     const own: Diagnostic = { severity: 'error', code: 'E_X', message: 'm', location: { node_id: 'shell_1' } } as Diagnostic
     expect(await offer(def, text, 'shell', engine([own]))).not.toBeNull()
+  })
+
+  it('lists the new input to be shown only where a setting takes it and the engine accepts [F2.1b-AC7]', async () => {
+    const text = sourceOf(def, nodeTypes, 'read', 'stdout')!
+    const data = sourceOf(def, nodeTypes, 'read', 'json')!
+    expect((await offer(def, text, 'human', engine()))!.show).toBe('context_inputs')
+    expect((await offer(def, data, 'human', engine()))!.show).toBeUndefined() // the setting takes text only
+    expect((await offer(def, text, 'shell', engine()))!.show).toBeUndefined()
+    const refusing: Preview = async (ops) => (ops.some((o) => o.op === 'set_config') ? { ok: false, message: 'refused' } : engine()(ops))
+    const plan = (await offer(def, text, 'human', refusing))!
+    expect(plan.show).toBeUndefined()
+    expect(addAfterOps(plan, {}).map((o) => o.op)).not.toContain('set_config')
   })
 
   it('does not name an input after a setting the new step already has', async () => {

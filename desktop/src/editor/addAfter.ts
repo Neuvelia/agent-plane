@@ -37,18 +37,22 @@ export interface Plan {
   id: string
   /** The input port the new step gets. */
   input: string
+  /** The new step's optional setting that lists inputs to show (a person approving must see what they approve). */
+  show?: string
 }
 
 export const planFor = (def: Definition, source: Source, kind: string): Plan => ({ source, kind, id: suggestId(kind, Object.keys(def.nodes)), input: source.port })
 
 /** The whole gesture as one batch, so one Undo removes it and a refusal changes nothing. */
-export function addAfterOps({ source, kind, id, input }: Plan, layout: Record<string, Point>): Op[] {
+export function addAfterOps({ source, kind, id, input, show }: Plan, layout: Record<string, Point>): Op[] {
   const create: Op[] = source.create ? [{ op: 'add_port', node: source.node, direction: 'output', port: source.port, type: source.type, required: true }] : []
+  const list: Op[] = show ? [{ op: 'set_config', node: id, path: [show], value: [input] }] : []
   return [
     { op: 'add_node', id, type: kind },
     ...create,
     { op: 'add_port', node: id, direction: 'input', port: input, type: source.type, required: true },
     { op: 'add_edge', from: makeRef(source.node, 'outputs', source.port), to: makeRef(id, 'inputs', input) },
+    ...list,
     { op: 'set_layout', nodes: layout },
   ]
 }
@@ -68,10 +72,29 @@ function takesType(fields: FieldDescriptor[], type: string): boolean {
 
 const errorKey = (d: Diagnostic) => `${d.code} ${d.location?.path ?? d.location?.node_id ?? ''}`
 
+const newErrors = (before: Diagnostic[], after: Diagnostic[]): Diagnostic[] => {
+  const known = new Set(before.map(errorKey))
+  return after.filter((d) => d.severity === 'error' && !known.has(errorKey(d)))
+}
+
 /** True when the graph would get an error about something other than the new step, which is still to be filled in. */
 function breaks(before: Diagnostic[], after: Diagnostic[], id: string): boolean {
-  const known = new Set(before.map(errorKey))
-  return after.some((d) => d.severity === 'error' && d.location?.node_id !== id && !d.location?.path?.startsWith(`nodes.${id}`) && !known.has(errorKey(d)))
+  return newErrors(before, after).some((d) => d.location?.node_id !== id && !d.location?.path?.startsWith(`nodes.${id}`))
+}
+
+/** The optional setting that lists the inputs a step shows and takes this type, from the descriptors. */
+function showsInputs(fields: FieldDescriptor[], type: string): string | undefined {
+  const list = fields.find((f) => !f.required && f.kind === 'list' && f.item?.kind === 'input_name' && (!f.item.input_types?.length || f.item.input_types.includes(type)))
+  return list?.key
+}
+
+/** The plan that also lists the new input to be shown, when the engine accepts that without any further error. */
+async function withShown(plan: Plan, fields: FieldDescriptor[], preview: Preview, without: Diagnostic[]): Promise<Plan> {
+  const show = showsInputs(fields, plan.source.type)
+  if (!show) return plan
+  const shown = { ...plan, show }
+  const r = await preview(addAfterOps(shown, { [plan.id]: { x: 0, y: 0 } }))
+  return r.ok && newErrors(without, r.doc.diagnostics).length === 0 ? shown : plan
 }
 
 /**
@@ -85,7 +108,7 @@ export async function offer(def: Definition, source: Source, kind: string, previ
     if (!r.ok || breaks(before, r.doc.diagnostics, plan.id)) return null
     const config = r.doc.definition?.nodes[plan.id]?.config ?? {}
     const fields = activeFields(r.doc.node_types?.[kind]?.config ?? [], config)
-    if (!takenInputs(fields, config).includes(plan.input)) return takesType(fields, source.type) ? plan : null
+    if (!takenInputs(fields, config).includes(plan.input)) return takesType(fields, source.type) ? withShown(plan, fields, preview, r.doc.diagnostics) : null
     if (plan.input !== source.port) return null
     plan = { ...plan, input: `input_${source.port}` }
   }
