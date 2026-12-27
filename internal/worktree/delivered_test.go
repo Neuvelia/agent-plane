@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"agentplane/internal/domain/scope"
 )
@@ -23,6 +24,12 @@ func TestDeliveredListsTheChangesWithoutTouchingTheIndexOrTheObjects(t *testing.
 	writeFile(t, filepath.Join(h.Path(), "a.txt"), "A\n") // same size as the base
 	writeFile(t, filepath.Join(h.Path(), "new", "n.txt"), "new\n")
 	if err := os.Rename(filepath.Join(h.Path(), "b.txt"), filepath.Join(h.Path(), "c.txt")); err != nil {
+		t.Fatal(err)
+	}
+	// Rewritten with the same content, at another time: not a change.
+	writeFile(t, filepath.Join(h.Path(), "shared.txt"), "one\ntwo\nthree\n")
+	earlier := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Join(h.Path(), "shared.txt"), earlier, earlier); err != nil {
 		t.Fatal(err)
 	}
 	index := filepath.Join(h.metadata, "index")
@@ -128,6 +135,34 @@ func TestIntegrateRefusesAUnitOutsideItsRules(t *testing.T) {
 	if err != nil || len(result.OutOfScope) != 0 || result.ChangedPaths != 2 {
 		t.Fatalf("result = %+v err = %v", result, err)
 	}
+}
+
+// What the agent committed is compared with the base commit, not with its own.
+func TestDeliveredListsCommittedChanges(t *testing.T) {
+	f := newFixture(t)
+	h, err := f.mgr.Create(context.Background(), f.pre, runID, nodeA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(h.Path(), "a.txt"), "committed\n")
+	gitIn(t, h.Path(), "commit", "-q", "-a", "-m", "agent")
+	got, err := f.mgr.Delivered(context.Background(), h)
+	if err != nil || !slices.Equal(got, []string{"a.txt"}) {
+		t.Fatalf("delivered = %q %v", got, err)
+	}
+}
+
+// A unit that leaves its rules is refused, not reported as a conflict.
+func TestIntegrateRefusesAConflictingUnitOutsideItsRules(t *testing.T) {
+	f := newFixture(t)
+	first := unitFrom(t, f, nodeA, "one", func(d string) { writeFile(t, filepath.Join(d, "shared.txt"), "A\n") })
+	second := unitFrom(t, f, nodeB, "two", func(d string) { writeFile(t, filepath.Join(d, "shared.txt"), "B\n") })
+	merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", Unit{Commit: first})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, Unit{Commit: second, Rules: rulesOf(t, "src/**")})
+	requireRefused(t, f, result, err, merged.TipCommit, "shared.txt")
 }
 
 // A merge follows a rename that an earlier unit made, so it can put this

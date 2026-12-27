@@ -281,6 +281,9 @@ func TestEnforceAgentWritesAreComparedWithTheBaseCommit(t *testing.T) {
 			result := runContained(t, d, compose(a), containedOptions(newGitWorkspaces(t), graph.PolicyModeEnforce))
 			if tc.blocked != nil {
 				requireContainedBlock(t, result, "a", tc.blocked...)
+				if checks := eventsOf(result, events.GateCheck); len(checks) != 1 {
+					t.Fatalf("%d checks, want only the policy check: the attempt's check must precede the Gate", len(checks))
+				}
 				return
 			}
 			if result.State != run.RunSucceeded || len(eventsOf(result, events.WorkspaceIntegrated)) != 1 || len(eventsOf(result, events.PolicyViolation)) != 0 {
@@ -322,7 +325,7 @@ func (s deliveredSeam) Delivered(ctx context.Context, w runtime.Workspace) ([]st
 	return s.delivered(ctx, w)
 }
 
-// A write that lands after the check and before the snapshot is refused by
+// A write that lands after the last check and before the snapshot is refused by
 // Integrate. The values the node had already accepted are withdrawn: not in the
 // result, not kept and not seen downstream.
 func TestIntegrateRefusalWithdrawsAcceptedOutputs(t *testing.T) {
@@ -331,9 +334,12 @@ func TestIntegrateRefusalWithdrawsAcceptedOutputs(t *testing.T) {
 	writeOnly(d, "work", "src/**")
 	a, _ := editAdapter(t, func(*testing.T, agent.AgentExecutionInput, int) bool { return true })
 	workspaces := newGitWorkspaces(t)
+	checks := 0
 	late := deliveredSeam{gitWorkspaces: workspaces, delivered: func(ctx context.Context, w runtime.Workspace) ([]string, error) {
 		seen, err := workspaces.Delivered(ctx, w)
-		isoWrite(t, w.Path(), "late.txt", "late\n")
+		if checks++; checks == 2 { // the check that follows the green Gate
+			isoWrite(t, w.Path(), "late.txt", "late\n")
+		}
 		return seen, err
 	}}
 	executor := compose(a)
@@ -346,6 +352,12 @@ func TestIntegrateRefusalWithdrawsAcceptedOutputs(t *testing.T) {
 	options.RecordValues = true
 	result := runContained(t, d, executor, options)
 	requireContainedBlock(t, result, "work", "late.txt")
+	if len(eventsOf(result, events.ReturnEnvelope)) != 1 || violationAttempt(result, "work") == "" {
+		t.Fatal("the node must have been accepted before Integrate refused it")
+	}
+	if len(result.Isolation.Units) != 1 || result.Isolation.Units[0].Integrated {
+		t.Fatalf("units = %+v, want one that was not integrated", result.Isolation.Units)
+	}
 	if downstream != 0 || len(kept.texts) != 0 {
 		t.Fatalf("downstream ran %d times and %d values were kept, want neither", downstream, len(kept.texts))
 	}
@@ -357,6 +369,13 @@ func TestIntegrateRefusalWithdrawsAcceptedOutputs(t *testing.T) {
 	if refs := isoGit(t, src, "for-each-ref", "--format=%(refname)", "refs/agentplane"); strings.Contains(refs, "integrated") {
 		t.Fatalf("the integration ref moved: %q", refs)
 	}
+}
+
+func violationAttempt(result run.Result, id string) events.AttemptID {
+	for _, e := range nodeEvents(result.Events, id, events.PolicyViolation) {
+		return e.AttemptID
+	}
+	return ""
 }
 
 // A check that cannot read the worktree accepts nothing.
@@ -386,7 +405,7 @@ func TestCancellationDuringTheChangeCheckStaysCancellation(t *testing.T) {
 	workspaces := newGitWorkspaces(t)
 	cancelled := deliveredSeam{gitWorkspaces: workspaces, delivered: func(ctx context.Context, _ runtime.Workspace) ([]string, error) {
 		cancel()
-		return nil, ctx.Err()
+		return nil, errors.New("git was stopped")
 	}}
 	result, err := runtime.Run(ctx, d, nil, compose(a), containedOptions(cancelled, graph.PolicyModeEnforce))
 	if err != nil {
