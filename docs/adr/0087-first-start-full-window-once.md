@@ -57,6 +57,10 @@ Rejected. It names states ("missing", "not configured") without a next step.
 
 - A person who skipped setup finds agents in Settings, Agents; the graph choice is reachable as New graph.
 - The install commands can go out of date; they are dated and in one place.
+- Only a command whose program passes the adapter's `Detect` is shown, today Claude Code's. The npm programs of Codex,
+  Gemini CLI and GitHub Copilot CLI need `node` on PATH, which the adapters do not pass (ADR-0054, ADR-0056); for
+  them, Cursor CLI, Grok Build and OpenCode the row points to the vendor's instructions and asks for a standalone
+  program.
 - F2.11 requirement 11's table still describes the report texts, which Settings, Agents shows; its wording now lives
   in the language files.
 

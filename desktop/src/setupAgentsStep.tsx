@@ -187,7 +187,10 @@ function Help({ id, name, action, keyName, onCheck }: { id: string; name: string
           <Command text={guide.install} />
         </>
       ) : (
-        <p>{t('setup.help.noCommand', { name })}</p>
+        <>
+          <p>{t('setup.help.noCommand', { name })}</p>
+          <p>{t('setup.help.standalone')}</p>
+        </>
       )}
       {guide && <p>{t(guide.signIn)}</p>}
       {check}

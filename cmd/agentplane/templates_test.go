@@ -729,8 +729,9 @@ func safeShellScript(n graph.NodeDefinition) bool {
 const powershell = `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
 
 // psTerm is a single-quoted literal (PowerShell expands nothing in it) or a
-// reference to an environment variable.
-const psTerm = `(?:'[^'\r\n]*'|\$env:[A-Za-z_][A-Za-z0-9_]*)`
+// reference to an environment variable. A literal is printable ASCII only:
+// PowerShell also ends it at the quotes U+2018 to U+201B.
+const psTerm = `(?:'[ -&(-~]*'|\$env:[A-Za-z_][A-Za-z0-9_]*)`
 
 var (
 	psScript = regexp.MustCompile(`^\[Console\]::Out\.Write\(` + psTerm + `(?: \+ ` + psTerm + `)*\)$`)
@@ -878,6 +879,7 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		{"S2", ps(flags + `"[Console]::Out.Write('x'); Remove-Item x"`)},
 		{"S2", ps(flags + `"[Console]::Out.Write($env:HOME)"`)},
 		{"S2", ps(flags + `"[Console]::Out.Write($(Remove-Item x))"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write('x\u2018); Remove-Item x; (\u2018')"`)},
 		{"S1", shell("      command: /bin/rm\n      args: [\"-rf\", \"x\"]\n")},
 		{"S1", shell("      command: printf\n      args: [\"x\"]\n")},
 		{"S2", shell("      command: /bin/sh\n      args: [\"-c\", \"printf x > out\"]\n")},

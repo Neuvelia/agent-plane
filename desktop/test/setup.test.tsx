@@ -31,7 +31,8 @@ describe('setup agent rows (F2.11 requirement 10)', () => {
     expect(state(tool('gemini', 'missing', '', 'agent_cli'))).toMatchObject({ kind: 'missing', action: 'install' })
     expect(state(tool('claude', 'missing', 'not_executable'))).toMatchObject({ kind: 'problem', problem: 'setup.problem.gone', action: 'reconnect' })
     expect(state(tool('codex', 'unsupported_version'))).toMatchObject({ kind: 'problem', action: 'update' })
-    expect(state(tool('codex', 'error', 'probe_failed'))).toMatchObject({ kind: 'problem', action: 'check' })
+    expect(state(tool('codex', 'error', 'probe_failed'))).toMatchObject({ kind: 'problem', problem: 'setup.problem.standalone', action: 'check' })
+    expect(state(tool('codex', 'error', 'probe_timeout'))).toMatchObject({ kind: 'problem', problem: 'setup.problem.error', action: 'check' })
     expect(state(tool('codex', 'brand_new')).kind).toBe('problem')
   })
   it('asks for a key by the Settings rule, and for a model when the agent needs one', () => {
@@ -43,6 +44,12 @@ describe('setup agent rows (F2.11 requirement 10)', () => {
     expect(state(tool('codex', 'available'), row('codex', [])).kind).toBe('connected')
     expect(state(tool('opencode', 'available'), row('opencode', [], { option: { placeholder: 'p/m' } }))).toMatchObject({ kind: 'problem', action: 'model' })
     expect(state(claude, row('claude', [], { invalid: true }))).toMatchObject({ kind: 'problem', action: 'reconnect' })
+  })
+  // The npm programs of codex, gemini and copilot are `#!/usr/bin/env node` scripts, which the adapters cannot start;
+  // no OpenCode or Grok Build command is confirmed against its adapter.
+  it('lists an install command only for a program the adapter can start', () => {
+    const listed = Object.entries(AGENT_GUIDES).flatMap(([id, g]) => (g.install === null ? [] : [[id, g.install]]))
+    expect(listed).toEqual([['claude', 'npm install -g @anthropic-ai/claude-code@latest']])
   })
   it('orders connected, installed, needs attention, not installed', () => {
     const states = agentStates(setupMixed, settings(row('claude', [['ANTHROPIC_API_KEY', false]], { providerNames: ['ANTHROPIC_API_KEY'] })))

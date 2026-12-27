@@ -9,23 +9,27 @@ import type { AgentRow, AgentSettings } from './types'
 // one action. The engine decides whether an agent runs; this only words it.
 
 export interface AgentGuide {
-  /** The vendor's install command, or null when none is confirmed. Never run by the app. */
+  /**
+   * The vendor's install command, or null when none is confirmed. Never run by the app. A command is listed only
+   * when the program it installs passed the adapter's `Detect`: the npm packages of Codex, Gemini CLI and Copilot
+   * install a Node.js script, which the adapters cannot start (ADR-0054, ADR-0056).
+   */
   install: string | null
   /** How to sign in through Tarmind, as the adapter's ADR allows it. */
   signIn: MessageKey
 }
 
-/** Install commands as read in the vendors' documentation on this date. */
+/** Install commands as read in the vendors' documentation, and tried against the adapter, on this date. */
 export const INSTALL_COMMANDS_READ = '2026-12-27'
 
 export const AGENT_GUIDES: Readonly<Record<string, AgentGuide>> = {
-  codex: { install: 'npm install -g @openai/codex', signIn: 'setup.signIn.codex' },
+  codex: { install: null, signIn: 'setup.signIn.codex' },
   claude: { install: 'npm install -g @anthropic-ai/claude-code@latest', signIn: 'setup.signIn.claude' },
   'cursor-agent': { install: null, signIn: 'setup.signIn.cursor-agent' },
-  gemini: { install: 'npm install -g @google/gemini-cli', signIn: 'setup.signIn.gemini' },
-  grok: { install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', signIn: 'setup.signIn.grok' },
-  copilot: { install: 'npm install -g @github/copilot', signIn: 'setup.signIn.copilot' },
-  opencode: { install: 'npm install -g @opencode/cli', signIn: 'setup.signIn.opencode' },
+  gemini: { install: null, signIn: 'setup.signIn.gemini' },
+  grok: { install: null, signIn: 'setup.signIn.grok' },
+  copilot: { install: null, signIn: 'setup.signIn.copilot' },
+  opencode: { install: null, signIn: 'setup.signIn.opencode' },
 }
 
 /** What the person can do on a row. `update` and `install` open the same panel under another name. */
@@ -67,7 +71,7 @@ export function agentState(reported: CapabilityTool, config: AgentRow | undefine
     case 'unsupported_version':
       return problem('setup.problem.old', 'update')
     default:
-      return problem('setup.problem.error', 'check')
+      return problem(tool.reason === 'probe_failed' ? 'setup.problem.standalone' : 'setup.problem.error', 'check')
   }
 }
 

@@ -204,6 +204,7 @@ function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string
     <>
       {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : <p>{t(r.meaning)}</p>}
       {reason && <p>{t(reason)}</p>}
+      {tool.reason === 'probe_failed' && <p>{t('settings.agents.standalone')}</p>}
       {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(locale, checkedAt)} codex={tool.id === 'codex'} />}
       {r.still && <p className="st-note">{t(r.still)}</p>}
     </>
