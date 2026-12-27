@@ -1,6 +1,6 @@
 # ADR-0088 - Connect an agent found on PATH after a native confirmation
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-27)
 **Date:** 2026-12-27
 **Amends:** F2.14 requirement 1 (a second way a binary path enters `agents.json`); the F2.14 security line "Nothing is
 looked up on `PATH` and executed"
