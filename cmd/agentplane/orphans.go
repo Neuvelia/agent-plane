@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"time"
 
+	"agentplane/internal/proctree"
 	"agentplane/internal/store"
 )
 
@@ -15,10 +18,15 @@ const orphansName = "runs orphans"
 type orphansRequest struct {
 	runID    string // empty means every run in the store
 	jsonMode bool
+	// terminate asks for the explicit termination of the run's confirmed
+	// processes, with policy.
+	terminate bool
+	policy    proctree.Policy
 }
 
-// orphansCommand reports recorded processes (ADR-0083 decision 4). It only
-// reports: it signals nothing and changes no file.
+// orphansCommand reports recorded processes (ADR-0083 decision 4): it then
+// signals nothing and changes no file. With --terminate it stops the confirmed
+// processes of one run (decision 5).
 func orphansCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var request orphansRequest
 	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
@@ -28,11 +36,44 @@ func orphansCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	fs.SetOutput(io.Discard)
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
 	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
+	terminate := fs.Bool("terminate", false, "stop the confirmed processes of the run")
+	grace := cancelGraceFlag(fs)
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return usageError(orphansName, err, *jsonMode || wantsJSON(args), stdout, stderr)
 	}
-	request.jsonMode = *jsonMode
-	return runOrphans(ctx, newProcessReporter(store.Store{Dir: *dir}), request, stdout, stderr)
+	request.jsonMode, request.terminate = *jsonMode, *terminate
+	policy, err := terminationPolicy(ctx, fs, request, *grace)
+	if err != nil {
+		return usageError(orphansName, err, request.jsonMode, stdout, stderr)
+	}
+	request.policy = policy
+	return dispatchOrphans(ctx, newOrphanTerminator(store.Store{Dir: *dir}), request, stdout, stderr)
+}
+
+// dispatchOrphans terminates or reports. Windows has nothing to terminate: it
+// answers as the report does.
+func dispatchOrphans(ctx context.Context, t orphanTerminator, request orphansRequest, stdout, stderr io.Writer) int {
+	if request.terminate && t.reporter.goos != windowsGOOS {
+		return terminateOrphans(ctx, t, request, stdout, stderr)
+	}
+	return runOrphans(ctx, t.reporter, request, stdout, stderr)
+}
+
+// terminationPolicy checks the flags of --terminate and binds the grace to the
+// second interrupt.
+func terminationPolicy(ctx context.Context, fs *flag.FlagSet, request orphansRequest, grace time.Duration) (proctree.Policy, error) {
+	graceGiven := false
+	fs.Visit(func(f *flag.Flag) { graceGiven = graceGiven || f.Name == "cancel-grace" })
+	switch {
+	case !request.terminate && graceGiven:
+		return proctree.Policy{}, errors.New("--cancel-grace needs --terminate")
+	case !request.terminate:
+		return proctree.Policy{}, nil
+	case request.runID == "":
+		return proctree.Policy{}, errors.New("--terminate requires a run ID first")
+	}
+	t, err := parseTermination(grace, escalation(ctx))
+	return t.policy(), err
 }
 
 func runOrphans(ctx context.Context, reporter processReporter, request orphansRequest, stdout, stderr io.Writer) int {

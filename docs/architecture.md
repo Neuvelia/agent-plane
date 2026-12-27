@@ -253,7 +253,10 @@ A run's durable state is exactly its append-only event log
   run of `run` and `serve` writes it for Shell nodes, agent CLIs and command Gates
   (not on Windows, and not yet for the Git helpers of worktree isolation).
   `runs orphans`, `runs show` and a start-up line of `serve` report what a record
-  says about the machine; they signal nothing and change no file.
+  says about the machine; they signal nothing and change no file. The one
+  exception is the explicit `runs orphans RUN_ID --terminate`: under the run lock
+  it stops the confirmed groups of a runner that is gone, proving each group again
+  before every signal, and appends `resolved` lines. No event is written.
 - Retention is explicit: `agentplane runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 

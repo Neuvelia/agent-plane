@@ -62,10 +62,15 @@ func (s Store) ReadProcesses(runID string) ([]ProcessSegment, error) {
 	if !ValidRunID(runID) {
 		return nil, fmt.Errorf("invalid run ID %q", runID)
 	}
-	data, err := s.readProcessFile(filepath.Join(s.Dir, runID))
+	f, data, err := s.openProcessFile(filepath.Join(s.Dir, runID))
 	if err != nil {
 		return nil, fmt.Errorf("read process record of run %s: %w", runID, withoutPath(err))
 	}
+	_ = f.Close() // read only
+	return parseProcessRecord(data), nil
+}
+
+func parseProcessRecord(data []byte) []ProcessSegment {
 	p := processParser{entries: map[uint64]entryPlace{}}
 	for len(data) > 0 {
 		line, rest, terminated := bytes.Cut(data, []byte{'\n'})
@@ -73,24 +78,33 @@ func (s Store) ReadProcesses(runID string) ([]ProcessSegment, error) {
 		data = rest
 	}
 	p.current() // an empty file is a record whose runner line is missing
-	return p.segments, nil
+	return p.segments
 }
 
-// readProcessFile refuses anything but a regular file, before and after the open.
-func (s Store) readProcessFile(dir string) ([]byte, error) {
+// openProcessFile reads the record and returns it open, so that the caller can
+// later tell that very file from another one. It refuses anything but a regular
+// file, before and after the open.
+func (s Store) openProcessFile(dir string) (*os.File, []byte, error) {
 	path := filepath.Join(dir, processesFile)
 	named, err := lstatProcessFile(dir, path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if s.afterLstat != nil {
 		s.afterLstat()
 	}
 	f, err := os.OpenFile(path, os.O_RDONLY|openPlainFile, 0)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	defer func() { _ = f.Close() }() // read only
+	data, err := readOpenedRecord(f, named)
+	if err != nil {
+		return nil, nil, errors.Join(err, f.Close())
+	}
+	return f, data, nil
+}
+
+func readOpenedRecord(f *os.File, named os.FileInfo) ([]byte, error) {
 	opened, err := f.Stat()
 	if err != nil {
 		return nil, err

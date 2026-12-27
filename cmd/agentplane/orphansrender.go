@@ -34,6 +34,9 @@ func renderProcessReport(w io.Writer, report cliProcessReport) error {
 	if report.Segments != nil && !*report.Complete {
 		text.WriteString("  the record is incomplete: other processes may exist\n")
 	}
+	if canTerminate(report) {
+		fmt.Fprintf(&text, "  to stop the confirmed processes, with the same --store-dir: agentplane runs orphans %s --terminate\n", report.RunID)
+	}
 	_, err := io.WriteString(w, text.String())
 	return err
 }
@@ -63,10 +66,30 @@ func writeProcessSegment(text *strings.Builder, segment cliProcessSegment) {
 		text.WriteString("    no recorded process is left to report\n")
 	}
 	for _, e := range segment.Entries {
-		pid = ""
-		if e.PID != 0 {
-			pid = fmt.Sprintf(" pid %d", e.PID)
-		}
-		fmt.Fprintf(text, "    %s node %q%s: %s (%s)\n", e.Kind, e.NodeID, pid, e.State, entryExplanations[e.State])
+		fmt.Fprintf(text, "    %s node %q%s: %s (%s)\n", e.Kind, e.NodeID, pidText(e.PID), e.State, entryExplanations[e.State])
 	}
+}
+
+// pidText is empty for an entry without an identity.
+func pidText(pid int) string {
+	if pid == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" pid %d", pid)
+}
+
+// canTerminate says whether `--terminate` has something to act on: a confirmed
+// entry whose runner is over, and no runner of the run alive.
+func canTerminate(report cliProcessReport) bool {
+	if report.State != processesRecorded {
+		return false
+	}
+	for _, segment := range report.Segments {
+		for _, e := range segment.Entries {
+			if segment.Runner == orphans.RunnerOver && e.State == orphans.Confirmed {
+				return true
+			}
+		}
+	}
+	return false
 }

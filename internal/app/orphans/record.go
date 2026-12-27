@@ -69,7 +69,7 @@ type Entry struct {
 	// Identity is nil when the process may have been started but was not
 	// identified.
 	Identity *Identity
-	// Settled means the record already says the process is over: ended or
-	// resolved. Such an entry is not classified.
+	// Settled means the record already says the process is over: ended, or
+	// resolved with any outcome but leaked. Such an entry is not classified.
 	Settled bool
 }

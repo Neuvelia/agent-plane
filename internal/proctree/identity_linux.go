@@ -39,6 +39,9 @@ func readHost(root string) (Host, error) {
 	if err := syscall.Stat(root+"/self/ns/pid", &ns); err != nil {
 		return Host{}, fmt.Errorf("reading the pid namespace: %w", err)
 	}
+	if err := checkTimeNamespace(root); err != nil {
+		return Host{}, err
+	}
 	return Host{BootID: boot, PIDNamespace: ns.Ino}, nil
 }
 
@@ -226,13 +229,35 @@ func (e procEntry) process() (Process, error) {
 	}, nil
 }
 
+// releasedReads bounds how often a stat line of a released process is read.
+const releasedReads = 3
+
+// readStat reads the stat line of pid. A process that was released (reaped)
+// under the reader has a line whose group is -1. The kernel takes the id away
+// before it prints that, so the next read says what the id means now: normally
+// nothing (vanished). It is not skipped at once, because an exec by another
+// than the main thread also releases a process, the old main thread, and the id
+// then names the live new one.
 func readStat(root string, pid int) (procEntry, error) {
-	dir := root + "/" + strconv.Itoa(pid)
-	data, err := os.ReadFile(dir + "/stat")
-	if err != nil {
-		return procEntry{}, err
+	entry := procEntry{pid: pid, dir: root + "/" + strconv.Itoa(pid)}
+	for range releasedReads {
+		data, err := os.ReadFile(entry.dir + "/stat")
+		if err != nil {
+			return procEntry{}, err
+		}
+		entry.stat = string(data)
+		if !statReleased(entry.stat) {
+			break
+		}
 	}
-	return procEntry{pid: pid, dir: dir, stat: string(data)}, nil
+	return entry, nil
+}
+
+// statReleased reports whether /proc/<pid>/stat was printed for a process that
+// had already left its group. A line without a group is not such a line.
+func statReleased(stat string) bool {
+	fields := statFields(stat)
+	return len(fields) >= 3 && fields[2] == "-1"
 }
 
 // vanished reports the two ways a process disappears under a reader: before the
