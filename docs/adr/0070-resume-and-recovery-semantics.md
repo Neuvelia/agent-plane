@@ -22,6 +22,8 @@ human node that has yet to ask (decision 3). This replaces Q10 = a, recorded ear
 **Amendment (2026-12-24, owner decisions F3.3-Q14 = a, Q15 = b):** `--retry` is refused while what an abandoned node
 run changed outside its scope still differs from its baseline, and those facts raise a later approval level
 (decision 3); secret values are not compared between the two processes, which only warns (decision 7).
+**Amendment (2026-12-27, decided by the owner on 2026-12-27):** an uncertain node that the execution policy had blocked in
+enforce mode is not run again (decision 3). This replaces a trade-off of the 2026-12-24 amendment.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -134,8 +136,27 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    incomplete every unignored change outside the scope counts, and ignored files
    it does not name are not checked (a warning says so); content is compared as
    Git would store it, so attributes can hide a byte difference; a commit that holds the
-   change stays; a missing baseline commit cannot be overridden; results without
-   a baseline commit (`secret_in_workspace`, `policy_violation`) refuse nothing.
+   change stays; a missing baseline commit cannot be overridden. (Until 2026-12-27
+   also: results without a baseline commit, `secret_in_workspace` and
+   `policy_violation`, refuse nothing. In enforce mode the next amendment
+   replaces that; in audit mode it still holds.)
+
+   *Amendment 2026-12-27 (decided by the owner on 2026-12-27, option (a) "refuse
+   the retry"):* an uncertain node whose last node run holds a result that
+   blocked it in enforce mode is not run again: resume is refused with
+   `E_RESUME_POLICY_BLOCKED`, with or without `--retry`. Such a result is a red
+   `execution_policy` check, a red `secret_in_workspace` check of a node run
+   evaluated in enforce mode, or the `policy_violation` with outcome `blocked`
+   that is recorded between the two. The refusal names the node, the recorded
+   reason and evidence, never the secret, and what to do. Reason: the outcome of
+   the node was decided before the process died; the scan window of a new node
+   run would not see the file that is already there, so the run ended
+   `succeeded` with the secret still in the workspace. What audit mode recorded
+   blocks nothing. A resume that only finishes the run is exempt, as for every
+   check of a node that would start. Accepted trade-off: cleaning the workspace
+   does not lift the refusal, because the log keeps the result. The operator
+   removes the cause and starts a new run; this one stays `interrupted`, and
+   `runs prune` keeps it.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event

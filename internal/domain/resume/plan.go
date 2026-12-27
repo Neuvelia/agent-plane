@@ -66,10 +66,10 @@ type Decision struct {
 // returns a *Refusal when a precondition fails, a *SelectionError when a flag
 // does not apply, and an error wrapping ErrInconsistentLog when the log cannot be trusted. The
 // preconditions are checked in the order of F3.3 FR2: lock and terminal, live
-// processes, manifest and graph, flags, values, workspace, uncertain nodes, what
-// abandoned node runs left outside their scope. A plan that only finishes the run
-// skips the value, workspace, integration ref, uncertain-node and leftover
-// checks: it starts no node.
+// processes, manifest and graph, flags, values, workspace, nodes that the policy
+// blocked, uncertain nodes, what abandoned node runs left outside their scope. A
+// plan that only finishes the run skips the value, workspace, integration ref,
+// policy-block, uncertain-node and leftover checks: it starts no node.
 func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	warnings, err := checkRun(log, facts)
 	if err != nil {
@@ -105,6 +105,9 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 		return Plan{}, err
 	}
 	if plan.ResetIntegration, err = checkWorkspace(h, classes, facts); err != nil {
+		return Plan{}, err
+	}
+	if err := checkPolicyBlocks(h, plan.Uncertain); err != nil {
 		return Plan{}, err
 	}
 	if facts.Redacted || len(facts.Definition.Secrets) > 0 {

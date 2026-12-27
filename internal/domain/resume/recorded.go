@@ -48,7 +48,8 @@ type RecordedNode struct {
 // Check verifies that plan was built from log, definition and the run limit
 // (nil for none) and returns what executing it needs from the log. A plan that
 // is stale, edited or made for another run is an error: executing it could run
-// accepted or uncertain work again, or past its limit. The flag choices and the
+// accepted or uncertain work again, or past its limit. So is one that runs a
+// node again that the execution policy had blocked. The flag choices and the
 // value and workspace facts of Build are not repeated.
 func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *time.Duration) (Recorded, error) {
 	if len(log) == 0 || definition == nil {
@@ -71,6 +72,9 @@ func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *t
 	want.applyRunLimit(limit)
 	if err := matchPlan(plan, want); err != nil {
 		return Recorded{}, fmt.Errorf("the plan does not belong to the log: %w", err)
+	}
+	if err := checkPolicyBlocks(h, plan.Retried); err != nil {
+		return Recorded{}, err
 	}
 	return record(log, h), nil
 }
