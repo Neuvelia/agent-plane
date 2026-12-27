@@ -13,6 +13,16 @@ const shownLimit = 64
 // does not start with a letter. A name without any ASCII letter or digit has no
 // identifier.
 func identifier(name, prefix string) (string, bool) {
+	id, ok := sanitized(name)
+	if ok && (id[0] < 'a' || id[0] > 'z') {
+		id = prefix + id
+	}
+	return id, ok
+}
+
+// sanitized is name in the characters of an identifier, without the rule for
+// the first one.
+func sanitized(name string) (string, bool) {
 	var b strings.Builder
 	meaningful := false
 	for _, r := range strings.ToLower(name) {
@@ -24,14 +34,10 @@ func identifier(name, prefix string) (string, bool) {
 		}
 		b.WriteRune(r)
 	}
-	id := b.String()
 	if !meaningful {
 		return "", false
 	}
-	if id[0] < 'a' || id[0] > 'z' {
-		id = prefix + id
-	}
-	return id, true
+	return b.String(), true
 }
 
 // envPart is an identifier as part of an environment variable name.
