@@ -31,9 +31,8 @@ func (p *ProcessRecorder) Starting() proctree.RecordEntry {
 	r.entries++
 	r.open++
 	entry := &processEntry{record: r, number: r.entries}
-	notice := r.add(processLine{Type: startingLine, Entry: entry.number, Kind: p.kind, NodeID: p.nodeID})
+	r.add(processLine{Type: startingLine, Entry: entry.number, Kind: p.kind, NodeID: p.nodeID})
 	r.mu.Unlock()
-	r.warn(notice)
 	return entry
 }
 
@@ -87,15 +86,13 @@ func (e *processEntry) Ended() { e.report(processLine{Type: endedLine, Entry: e.
 func (e *processEntry) report(line processLine) {
 	r := e.record
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.sealed || e.ended {
-		r.mu.Unlock()
 		return
 	}
 	if line.Type == endedLine {
 		e.ended = true
 		r.open--
 	}
-	notice := r.add(line)
-	r.mu.Unlock()
-	r.warn(notice)
+	r.add(line)
 }
