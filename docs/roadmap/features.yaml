@@ -839,6 +839,7 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/templates_test.go::TestWindowsTemplatesMirrorTheirCounterparts"
+          - "desktop/test/templates.test.tsx::F2.12-AC2"
       - id: F2.12-AC3
         text: "Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows)."
         status: open
