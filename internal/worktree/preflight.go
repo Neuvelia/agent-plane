@@ -42,6 +42,10 @@ func (s Source) mutating() gitstate.RunOptions {
 	return gitstate.RunOptions{Timeout: mutateTimeout, Recorder: s.Recorder}
 }
 
+// stored are the mutating options of the merge, commit and staging steps of a
+// unit: Git reads the objects as they are stored, not through refs/replace.
+func (s Source) stored() gitstate.RunOptions { return s.mutating().WithoutReplaceObjects() }
+
 var gitVersionPattern = regexp.MustCompile(`git version (\d+)\.(\d+)`)
 var shaPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
@@ -121,6 +125,10 @@ func rejectUnusableSource(ctx context.Context, root, from string) error {
 	// Before rejectDirtyTracked: `status` runs the clean filter of any file
 	// whose stat data changed.
 	if err := rejectFilterDrivers(ctx, root); err != nil {
+		return err
+	}
+	// Integrate would run a merge driver: refuse before any unit does work.
+	if err := rejectMergeDrivers(ctx, root); err != nil {
 		return err
 	}
 	return rejectDirtyTracked(ctx, root, from)
@@ -268,42 +276,4 @@ func rejectDirtyTracked(ctx context.Context, root, from string) error {
 		more = fmt.Sprintf(" and %d more", len(paths)-len(shown))
 	}
 	return fail(CodeDirtyTracked, fmt.Sprintf("the source workspace has uncommitted changes to tracked files (%s%s); commit or stash them, because isolated worktrees start from %s and would not contain them", strings.Join(quoted, ", "), more, from), nil)
-}
-
-// A driver may have an empty name (`[filter ""]`).
-var filterKeyPattern = regexp.MustCompile(`^filter\.(.*)\.(smudge|clean|process)$`)
-
-// rejectFilterDrivers refuses repositories whose configuration (including
-// included files) defines a filter driver. Checkout runs smudge/process
-// filters even with a cleaned environment and disabled hooks, and an unknown
-// driver cannot be overridden safely. Only driver names are reported, never
-// their commands.
-func rejectFilterDrivers(ctx context.Context, root string) error {
-	res, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "config", "--get-regexp", `^filter\..*\.(smudge|clean|process)$`)
-	if err != nil {
-		var runErr *gitstate.RunError
-		if asRunError(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode == 1 {
-			return nil // exit status 1 means no matching key
-		}
-		return fail(CodeWorkspace, "cannot read the repository Git configuration", err)
-	}
-	names := map[string]bool{}
-	for _, line := range strings.Split(string(res.Stdout), "\n") {
-		key := line
-		if i := strings.IndexAny(line, " \t"); i >= 0 {
-			key = line[:i]
-		}
-		if m := filterKeyPattern.FindStringSubmatch(key); m != nil {
-			names[m[1]] = true
-		}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	list := make([]string, 0, len(names))
-	for n := range names {
-		list = append(list, strconv.Quote(n))
-	}
-	sort.Strings(list)
-	return fail(CodeFilterDriver, fmt.Sprintf("the repository configures Git filter driver(s) %s (for example Git LFS); creating a checkout would run them, so workspace isolation refuses this repository. Remove the filter configuration or use isolation: none", strings.Join(list, ", ")), nil)
 }

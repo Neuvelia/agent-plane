@@ -207,12 +207,12 @@ func (n nodeWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, r
 	return gitWorkspace{h}, nil
 }
 
-func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
+func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recordedTip, unitCommit string) (runtime.WorkspaceIntegration, error) {
 	m, err := n.manager()
 	if err != nil {
 		return runtime.WorkspaceIntegration{}, err
 	}
-	res, err := m.Integrate(ctx, n.source(s), tipRef, unitCommit)
+	res, err := m.Integrate(ctx, n.source(s), tipRef, recordedTip, unitCommit)
 	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
 }
 
@@ -274,8 +274,8 @@ func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, r
 }
 
 // Integrate implements runtime.WorkspaceManager.
-func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unitCommit string) (runtime.WorkspaceIntegration, error) {
-	return nodeWorkspaces{gitWorkspaces: g}.Integrate(ctx, s, tipRef, unitCommit)
+func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recordedTip, unitCommit string) (runtime.WorkspaceIntegration, error) {
+	return nodeWorkspaces{gitWorkspaces: g}.Integrate(ctx, s, tipRef, recordedTip, unitCommit)
 }
 
 func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref string) (runtime.WorkspaceSnapshot, error) {

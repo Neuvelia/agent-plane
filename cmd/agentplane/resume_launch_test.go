@@ -225,6 +225,8 @@ func TestRunsResumeRunsAnIsolatedShellNodeWithoutCwd(t *testing.T) {
 	s := store.Store{Dir: dir}
 	id, _ := onlyRun(t, dir)
 	cutLog(t, s, id, events.NodeStarted, "iso")
+	// The cut log records no worktree yet, so there is no integration ref either.
+	isolationGit(t, f.source, "update-ref", "-d", "refs/agentplane/"+id+"/integrated")
 	changeDir(t, t.TempDir())
 	if code, out, errout := resumeCLI(t, s, id, "--retry", "iso", "--json"); code != exitOK || !strings.Contains(out, "refs/agentplane/"+id+"/integrated") {
 		t.Fatalf("code=%d %s %s", code, out, errout)

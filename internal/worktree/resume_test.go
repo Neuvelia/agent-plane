@@ -32,10 +32,6 @@ func adopt(t *testing.T, f fixture, m *Manager, recorded string) (*Handle, error
 	return m.Adopt(context.Background(), f.pre, Abandoned{RunID: runID, NodeRunID: nodeA, RecordedPath: recorded})
 }
 
-func metadataOf(f fixture, h *Handle) string {
-	return filepath.Join(f.pre.Root, ".git", "worktrees", filepath.Base(h.Path()))
-}
-
 func TestAdoptedWorktreeOfAnEarlierProcessIsRemoved(t *testing.T) {
 	f, next, old := abandonedUnit(t)
 	h, err := adopt(t, f, next, old.Path())
@@ -234,7 +230,7 @@ func TestReadRefsAndResetIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged, err := f.mgr.Integrate(ctx, f.pre, ref, unit)
+	merged, err := f.mgr.Integrate(ctx, f.pre, ref, "", unit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +449,7 @@ func TestRefsAreReadAsStoredAndResetOnlyFromTheSeenTip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged, err := f.mgr.Integrate(ctx, f.pre, ref, unit)
+	merged, err := f.mgr.Integrate(ctx, f.pre, ref, "", unit)
 	if err != nil {
 		t.Fatal(err)
 	}

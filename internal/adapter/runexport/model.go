@@ -66,11 +66,11 @@ type Node struct {
 	FailureKind     string
 	DiagnosticCodes []string
 	DurationMS      *int64
-	// Attempts are ordered by attempt number; never empty.
+	// Attempts are ordered by node run, then by attempt number; never empty.
 	Attempts []Attempt
 }
 
-// Attempt is one produce/check cycle, or the synthetic attempt 1 of a node
+// Attempt is one produce/check cycle, or the synthetic attempt 1 of a node run
 // without attempt events.
 type Attempt struct {
 	Number int
@@ -83,6 +83,9 @@ type Attempt struct {
 	HumanDecision string
 	// Usage is nil when nothing about usage is known.
 	Usage *Usage
+	// abandoned marks an attempt of a node run that a resume replaced; the
+	// node's failure_kind is not its reason.
+	abandoned bool
 }
 
 // Check is one gate_check result.
