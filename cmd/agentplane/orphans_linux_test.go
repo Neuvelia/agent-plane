@@ -77,7 +77,7 @@ func TestRealRunnerWithOnlyItsMainThreadExitedIsAlive(t *testing.T) {
 }
 
 func TestRealZombieRunnerIsOver(t *testing.T) {
-	cmd := waitingChild()
+	cmd := waitingChild(t)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
