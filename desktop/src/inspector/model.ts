@@ -1,5 +1,5 @@
 import type { MessageKey } from '../i18n'
-import { displayStatus, nodeView, type Attempt, type NodeStatus, type NodeView, type RunView } from '../reducer'
+import { attemptInRun, displayStatus, nodeView, type Attempt, type NodeStatus, type NodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
 
 // The revised run inspector (F2.5g, ADR-0072) tells a run as a story: a verdict,
@@ -14,6 +14,7 @@ export interface AttemptStep {
   number: number
   max: number
   state: AttemptState
+  nodeRunId?: string
   /** The check's reason as the engine recorded it; absent until the check ran. */
   reason?: string
   durationMs?: number
@@ -58,7 +59,7 @@ export function stepOrder(run: RunView, graph: GraphSummary | null): string[] {
 const ms = (from?: string, to?: string): number | undefined => (from && to ? Math.max(0, Date.parse(to) - Date.parse(from)) : undefined)
 
 function attemptState(a: Attempt, run: RunView): AttemptState {
-  if (a.outcome === undefined) return run.status === 'running' ? 'running' : 'interrupted'
+  if (a.outcome === undefined) return run.status === 'running' && !a.nodeRunLost ? 'running' : 'interrupted'
   return a.outcome === 'accepted' ? 'passed' : 'failed'
 }
 
@@ -70,6 +71,7 @@ function attemptSteps(n: NodeView, run: RunView): AttemptStep[] {
     number: a.number,
     max: a.max,
     state: attemptState(a, run),
+    nodeRunId: a.nodeRunId,
     reason: a.check?.reason || undefined,
     durationMs: durations[i],
     share: (durations[i] ?? 0) / longest,
@@ -163,7 +165,7 @@ function runningVerdict(list: readonly Step[]): Verdict {
   for (const s of list) {
     const a = s.attempts.find((x) => x.state === 'running')
     if (!a) continue
-    const previous = s.attempts.find((x) => x.number === a.number - 1)
+    const previous = attemptInRun(s.attempts, a, a.number - 1)
     const why = previous ? { key: 'ri.verdict.previousLeft' as const, params: { n: previous.number } } : progress
     return { tone: 'run', title: { key: 'ri.verdict.runningAttempt', params: { node: s.id, n: a.number, max: a.max } }, why, code: previous?.reason }
   }
