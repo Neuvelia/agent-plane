@@ -23,16 +23,10 @@ import (
 const codeWorkspaceCheck = "E_WORKSPACE_CHECK"
 
 // checkContained holds an attempt of a contained node to its paths.write. It
-// runs on the worker. A cancelled run stays cancelled, an executor that was
-// abandoned is still writing, and a worktree that already failed as an
-// isolation error is not one to read, so none of them is inspected.
+// runs on the worker. A cancelled run stays cancelled.
 func (m *runMachine) checkContained(ctx context.Context, request nodeWork, work completedNode) completedNode {
 	rules, ok := m.contained[request.id]
-	if !ok || work.blocked != nil || work.shutdown || request.isolated.workspace == nil {
-		return work
-	}
-	var unusable *isolationError
-	if errors.As(work.err, &unusable) {
+	if !ok || request.isolated.workspace == nil || !inspectable(work) {
 		return work
 	}
 	if err := ctx.Err(); err != nil {
@@ -53,6 +47,14 @@ func (m *runMachine) checkContained(ctx context.Context, request nodeWork, work 
 		}
 	}
 	return work
+}
+
+// inspectable reports whether the worktree of a finished call can be read. A
+// blocked node run already has its answer, an abandoned executor is still
+// writing, and a worktree that failed as an isolation error is not one to read.
+func inspectable(work completedNode) bool {
+	var unusable *isolationError
+	return work.blocked == nil && !work.shutdown && !errors.As(work.err, &unusable)
 }
 
 // containedBlock is the block of an out-of-scope change.
