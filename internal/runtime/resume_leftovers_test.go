@@ -175,6 +175,33 @@ func TestResumeInheritsAnAbandonedScopeViolationIntoTheBlastRadius(t *testing.T)
 	}
 }
 
+// An Agent without a loop that was killed while it ran recorded no changes, so
+// the approval after the retry says that facts are missing (F3.3-Q14).
+func TestResumeMissesTheFactsOfAnAgentWithoutALoopThatWasCutOff(t *testing.T) {
+	definition := scopedThenHuman()
+	log, values := &failingLog{}, &valueShelf{}
+	options := baseOptions(log, values)
+	options.Decisions = approveAll{}
+	if _, err := runtime.Run(context.Background(), definition, nil, evidenceExecutor("src/a.go"), options); err != nil {
+		t.Fatal(err)
+	}
+	missing := events.BlastRadiusReason{Code: events.BlastRadiusFactsMissing, NodeID: "work"}
+	if live := approvalRadius(t, log.accepted); slices.Contains(live.Reasons, missing) {
+		t.Fatalf("blast radius of the uninterrupted run = %+v", live)
+	}
+	i := slices.IndexFunc(log.accepted, func(e events.Event) bool { return e.Type == events.NodeStarted && e.NodeID == "work" })
+	c := crashed{definition: definition, log: log.accepted[:i+1], values: values}
+	resumed := &failingLog{}
+	options = baseOptions(resumed, values)
+	options.Decisions = approveAll{}
+	if _, err := runtime.Resume(context.Background(), definition, c.retry(t, "work"), evidenceExecutor("src/a.go"), options); err != nil {
+		t.Fatal(err)
+	}
+	if got := approvalRadius(t, resumed.accepted); !slices.Contains(got.Reasons, missing) {
+		t.Fatalf("blast radius after the retry = %+v", got)
+	}
+}
+
 // A node that an earlier resume retried stays kept, and what its abandoned node
 // run changed still counts in a later one (F3.3-Q14).
 func TestResumeInheritsIntoAKeptNodeThatAnEarlierResumeRetried(t *testing.T) {
