@@ -28,6 +28,7 @@ func TestRunsResumeThatOnlyFinishesSaysSo(t *testing.T) {
 	editManifest(t, s, id, func(m map[string]any) {
 		m["run_timeout_ns"], m["workspace_path"] = 1, filepath.Join(work, "gone")
 	})
+	startedAt(t, s, id, longAgo)
 	code, document, errout := resumeJSON(t, s, id, "--retry", "b")
 	want := []resume.WarningCode{resume.WarnNoRecord, warnFinishOnly, warnNoEffect}
 	if code != exitRunTimeout || document.Status != "cancelled" || !slices.Equal(warningNames(document), want) {
@@ -210,7 +211,9 @@ cat >/dev/null
 printf '{"summary":"done","artifacts":[]}' >"$result"
 `
 
-func TestRunsResumeRefusesIsolatedNodes(t *testing.T) {
+// A Shell node without a cwd works in the repository of the runner's working
+// directory, which a resume restores from the manifest.
+func TestRunsResumeRunsAnIsolatedShellNodeWithoutCwd(t *testing.T) {
 	f := newShellIsolationFixture(t)
 	node := shellIsolationNode("iso", "", "echo made > made.txt")
 	path := graphFile(t, "schema_version: 0\nid: isolated-resume\nunits: [iso]\ninputs: {}\nnodes:\n"+strings.ReplaceAll(node, "GATE_CWD", quote(f.source))+"edges: []\noutputs: {}\n")
@@ -222,7 +225,10 @@ func TestRunsResumeRefusesIsolatedNodes(t *testing.T) {
 	s := store.Store{Dir: dir}
 	id, _ := onlyRun(t, dir)
 	cutLog(t, s, id, events.NodeStarted, "iso")
-	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "iso"}, exit: exitRun, message: "isolation: worktree nodes is not supported yet: iso"})
+	changeDir(t, t.TempDir())
+	if code, out, errout := resumeCLI(t, s, id, "--retry", "iso", "--json"); code != exitOK || !strings.Contains(out, "refs/agentplane/"+id+"/integrated") {
+		t.Fatalf("code=%d %s %s", code, out, errout)
+	}
 }
 
 // The policy mode of the first process is restored, not the default.

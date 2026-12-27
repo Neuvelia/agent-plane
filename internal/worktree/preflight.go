@@ -62,6 +62,21 @@ func checkGitVersion(output string) error {
 // Preflight validates the source repository and worktree root before a run
 // starts and resolves the base commit. It changes nothing on disk.
 func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Source, error) {
+	return preflight(ctx, sourceWorkspace, worktreeRoot, "")
+}
+
+// PreflightAt is Preflight for a resumed run (F3.3): the same checks, but the
+// run keeps the base commit its first process resolved, whatever HEAD is now.
+// That commit must still exist.
+func PreflightAt(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string) (Source, error) {
+	if !shaPattern.MatchString(baseSHA) {
+		return Source{}, fail(CodeInvalidInput, "the recorded base commit is not a full commit id", nil)
+	}
+	return preflight(ctx, sourceWorkspace, worktreeRoot, baseSHA)
+}
+
+// preflight takes HEAD as the base commit when baseSHA is empty.
+func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string) (Source, error) {
 	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
 	if err != nil {
 		return Source{}, fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
@@ -80,29 +95,59 @@ func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Sourc
 	if err != nil {
 		return Source{}, err
 	}
-	if err := rejectSubmodules(ctx, root); err != nil {
+	from := "HEAD"
+	if baseSHA != "" {
+		from = "the base commit of the run"
+	}
+	if err := rejectUnusableSource(ctx, root, from); err != nil {
 		return Source{}, err
 	}
-	// Before rejectDirtyTracked: `status` runs the clean filter of any file
-	// whose stat data changed.
-	if err := rejectFilterDrivers(ctx, root); err != nil {
-		return Source{}, err
-	}
-	if err := rejectDirtyTracked(ctx, root); err != nil {
-		return Source{}, err
-	}
-	head, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "rev-parse", "--verify", "HEAD^{commit}")
+	sha, err := baseCommit(ctx, root, baseSHA)
 	if err != nil {
-		return Source{}, fail(CodeWorkspace, "cannot resolve HEAD to a commit", err)
-	}
-	sha := strings.TrimSpace(string(head.Stdout))
-	if !shaPattern.MatchString(sha) {
-		return Source{}, fail(CodeWorkspace, "HEAD did not resolve to a full commit id", nil)
+		return Source{}, err
 	}
 	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
 		return Source{}, err
 	}
 	return Source{Root: root, BaseSHA: sha}, nil
+}
+
+// rejectUnusableSource refuses a source that worktrees of HEAD would not
+// faithfully reproduce, or whose checkout would run commands.
+func rejectUnusableSource(ctx context.Context, root, from string) error {
+	if err := rejectSubmodules(ctx, root); err != nil {
+		return err
+	}
+	// Before rejectDirtyTracked: `status` runs the clean filter of any file
+	// whose stat data changed.
+	if err := rejectFilterDrivers(ctx, root); err != nil {
+		return err
+	}
+	return rejectDirtyTracked(ctx, root, from)
+}
+
+// baseCommit is recorded when that commit exists, else what HEAD points to.
+func baseCommit(ctx context.Context, root, recorded string) (string, error) {
+	if recorded != "" {
+		if !hasCommit(ctx, root, recorded) {
+			return "", fail(CodeWorkspace, "the base commit of the run no longer exists in the source repository", nil)
+		}
+		return recorded, nil
+	}
+	head, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return "", fail(CodeWorkspace, "cannot resolve HEAD to a commit", err)
+	}
+	sha := strings.TrimSpace(string(head.Stdout))
+	if !shaPattern.MatchString(sha) {
+		return "", fail(CodeWorkspace, "HEAD did not resolve to a full commit id", nil)
+	}
+	return sha, nil
+}
+
+func hasCommit(ctx context.Context, root, sha string) bool {
+	_, err := gitstate.Run(ctx, root, gitstate.OfflineOptions(), "cat-file", "-e", sha+"^{commit}")
+	return err == nil
 }
 
 // rejectLongPaths applies the path limit of the platform, if it has one.
@@ -195,7 +240,7 @@ func hasGitlink(stage []byte) bool {
 	return false
 }
 
-func rejectDirtyTracked(ctx context.Context, root string) error {
+func rejectDirtyTracked(ctx context.Context, root, from string) error {
 	res, err := gitstate.Run(ctx, root, gitstate.RunOptions{Timeout: preflightTimeout}, "status", "--porcelain=v1", "-z", "--untracked-files=no")
 	if err != nil {
 		return fail(CodeWorkspace, "cannot read the source workspace status", err)
@@ -222,7 +267,7 @@ func rejectDirtyTracked(ctx context.Context, root string) error {
 	if len(paths) > len(shown) {
 		more = fmt.Sprintf(" and %d more", len(paths)-len(shown))
 	}
-	return fail(CodeDirtyTracked, fmt.Sprintf("the source workspace has uncommitted changes to tracked files (%s%s); commit or stash them, because isolated worktrees start from HEAD and would not contain them", strings.Join(quoted, ", "), more), nil)
+	return fail(CodeDirtyTracked, fmt.Sprintf("the source workspace has uncommitted changes to tracked files (%s%s); commit or stash them, because isolated worktrees start from %s and would not contain them", strings.Join(quoted, ", "), more, from), nil)
 }
 
 // A driver may have an empty name (`[filter ""]`).

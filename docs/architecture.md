@@ -433,8 +433,7 @@ instead of failing on an unknown field.
   `resume.Check` ties to the limit of its options. Blast-radius facts of abandoned
   node runs are inherited beside those of accepted ones (F3.3-Q14); before the
   plan, `gitstate.Leftovers` compares what their red scope checks name with the
-  baseline commit, read-only. It refuses isolated graphs
-  (T6). A waiting human node continues its node run on the recorded request, and
+  baseline commit, read-only. A waiting human node continues its node run on the recorded request, and
   decisions given with the resume answer their nodes before the caller's provider
   is asked (T5). Its caller appends through
   `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
@@ -443,6 +442,12 @@ instead of failing on an unknown field.
   files, treats the manifest as untrusted, and enters the recorded workspace
   directory. It shares composition, exit codes and output with `run`. Linux and
   macOS only (ADR-0083 decision 8).
+- **Isolated nodes at resume (F3.3 T6).** `worktree.ReadRefs` gives the planner
+  the integration and unit refs, read-only. The resume keeps the recorded source
+  repository and base commit; after `run_resumed` it resets the ref with a
+  compare-and-swap, then removes the worktrees of retried nodes that
+  `worktree.Adopt` can prove to be the run's own. Anything else stays and is
+  reported.
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first

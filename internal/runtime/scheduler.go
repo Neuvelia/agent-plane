@@ -119,6 +119,9 @@ type Options struct {
 	// RetainWorktrees selects which isolated worktrees outlive their node run.
 	// The zero value means RetainFailed.
 	RetainWorktrees RetainPolicy
+	// resumeBase is set by Resume only: the base commit the log records, which
+	// isolated nodes keep whatever HEAD is now (F3.3).
+	resumeBase string
 	// CleanupTimeout bounds each worktree removal so a hung Git cannot block
 	// run_finished. Zero means 30 seconds.
 	CleanupTimeout time.Duration
@@ -202,6 +205,9 @@ type runMachine struct {
 	workspaces map[string]workspaceIdentity
 	isolation  isolationPlan
 	worktrees  map[string]*isolatedWorkspace
+	// abandoned are the worktrees of node runs given up by a resume that are
+	// still on disk.
+	abandoned  []run.RetainedWorkspace
 	tipRef     string
 	tipCommit  string
 	definition *graph.Definition

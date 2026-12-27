@@ -169,7 +169,7 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if options.Workspaces == nil {
 		return isolationPlan{}, isolationFailure(d, ids[0], fmt.Sprintf("node %q: isolation worktree needs a workspace manager; none is configured for this run", ids[0]))
 	}
-	plan.source, err = resolveIsolationSource(ctx, d, ids, options.Workspaces)
+	plan.source, err = resolveIsolationSource(ctx, d, ids, options.preflightWorkspaces())
 	if err != nil {
 		return plan, err
 	}
@@ -253,6 +253,9 @@ type isolatedWorkspace struct {
 	retained   bool
 	reason     string
 	advice     string // how to remove a kept worktree by hand; local to the run result
+	// doubt is why a directory of an earlier process is not provably the node
+	// run's own (F3.3); it is then never removed.
+	doubt error
 }
 
 // isolationError carries a fixed, safe diagnostic code; the wrapped manager
@@ -419,43 +422,8 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason, CleanupAdvice: w.advice})
 		}
 	}
+	result.Retained = append(result.Retained, m.abandoned...)
 	return result
-}
-
-// removeInto removes the worktree and records the outcome in the release fact.
-func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, released *events.WorkspaceReleasedPayload) {
-	err := m.removeBounded(ctx, w.handle)
-	var refusal cleanupRefusal
-	refused := errors.As(err, &refusal)
-	if refused {
-		w.advice = refusal.CleanupAdvice()
-	}
-	switch {
-	case err == nil:
-		released.Action = events.WorkspaceRemoved
-	case errors.Is(err, context.DeadlineExceeded):
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_timeout"
-	case refused && refusal.MountRefused():
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "mount_check_failed"
-	default:
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_failed"
-	}
-}
-
-// cleanupRefusal is an error of WorkspaceManager.Remove that knows why deleting
-// by force could destroy files. The advice is safe to show; it is "" when the
-// general advice holds.
-type cleanupRefusal interface {
-	CleanupAdvice() string
-	MountRefused() bool
-}
-
-// removeBounded removes a worktree under a context detached from cancellation
-// (a cancelled run must still clean up) but bounded in time.
-func (m *runMachine) removeBounded(ctx context.Context, w Workspace) error {
-	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.isolation.timeout)
-	defer cancel()
-	return m.isolation.manager.Remove(bounded, w)
 }
 
 // retention decides whether a terminal node run's worktree is removed and why.

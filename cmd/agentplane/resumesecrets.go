@@ -192,7 +192,7 @@ func (l loadedResume) plannerFailure(ctx context.Context, err, unobserved error)
 			text = "set the secrets of the graph to see why (" + strings.Join(mask.missing, ", ") + ")"
 		}
 		return refused(fmt.Errorf("what an interrupted node run left in the workspace cannot be checked: %s", text))
-	case errors.As(err, &refusal) && len(refusal.Paths) > 0:
+	case errors.As(err, &refusal) && len(refusal.Paths)+len(refusal.Worktrees) > 0:
 		return maskedRefusal(*refusal, newSecretMask(ctx, l.graph.def, l.launch.redactions))
 	}
 	return err

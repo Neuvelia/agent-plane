@@ -25,9 +25,10 @@ const (
 	CodeNestedRepo   Code = "nested_repository" // a unit's worktree contains a nested repository
 	CodeIntegrate    Code = "integrate"
 	CodeRemove       Code = "worktree_remove"
-	CodeReplaced     Code = "directory_replaced" // a worktree directory no longer leads to itself
-	CodeMounted      Code = "mounted"            // something is mounted inside the worktree
-	CodeMountTable   Code = "mount_table"        // the list of mounts cannot be read
+	CodeReplaced     Code = "directory_replaced"  // a worktree directory no longer leads to itself
+	CodeMounted      Code = "mounted"             // something is mounted inside the worktree
+	CodeMountTable   Code = "mount_table"         // the list of mounts cannot be read
+	CodeNotProven    Code = "worktree_not_proven" // a directory of an earlier process cannot be proven to be its worktree
 	CodeInvalidInput Code = "invalid_input"
 	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
 	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system
@@ -49,9 +50,10 @@ func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
 
 // CleanupAdvice returns what the user must know before removing by hand a
 // worktree that Remove kept because of a mount, because mounts could not be ruled
-// out or because its root was replaced, and "" for every other failure.
+// out or because its root was replaced, or that Adopt could not prove to be the
+// run's own, and "" for every other failure.
 func (e *Error) CleanupAdvice() string {
-	if e.MountRefused() || e.Code == CodeReplaced {
+	if e.MountRefused() || e.Code == CodeReplaced || e.Code == CodeNotProven {
 		return e.Message
 	}
 	return ""

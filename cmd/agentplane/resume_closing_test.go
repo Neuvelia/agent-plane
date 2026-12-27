@@ -24,8 +24,12 @@ func usedUp(t *testing.T, s store.Store, id, node string) {
 	t.Helper()
 	editManifest(t, s, id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
 	cutLog(t, s, id, events.NodeStarted, node)
-	startedAt(t, s, id, "2000-01-01T00:00:00Z")
+	startedAt(t, s, id, longAgo)
 }
+
+// longAgo as the start of a run uses its limit up for certain: the wall clock
+// can step back during a test, and a run time below zero counts as none.
+const longAgo = "2000-01-01T00:00:00Z"
 
 // startedAt rewrites the timestamp of run_started.
 func startedAt(t *testing.T, s store.Store, id, timestamp string) {

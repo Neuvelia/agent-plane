@@ -64,6 +64,13 @@ type RunOptions struct {
 	extraEnv []string
 }
 
+// OfflineOptions are the options of a read of untrusted repository state: Git
+// fetches no missing object over any protocol and reads every object as it is
+// stored, not through refs/replace.
+func OfflineOptions() RunOptions {
+	return RunOptions{extraEnv: []string{"GIT_ALLOW_PROTOCOL=none", "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1"}}
+}
+
 // RunResult carries the output of a Git process that actually ran. ExitCode is
 // meaningful even when Run also returns an error (for example `merge-tree`
 // exits 1 and prints the conflicting paths).

@@ -73,7 +73,11 @@ func (m *Manager) mountsIn(h *Handle) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return mountsInside(points, h.path, h.metadata), nil
+	roots := []string{h.path}
+	if h.metadata != "" { // none for an adopted empty directory
+		roots = append(roots, h.metadata)
+	}
+	return mountsInside(points, roots...), nil
 }
 
 // metadataDir returns the canonical Git directory that the .git file of the new
