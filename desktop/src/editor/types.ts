@@ -55,6 +55,7 @@ export type PortDirection = 'input' | 'output'
 /** Operations of ADR-0020 (ops_version 1) the canvas and the inspector send. Field names are the Go ones. */
 export type Op =
   | { op: 'add_node'; id: string; type: string }
+  | { op: 'set_name'; name: string }
   | { op: 'remove_node'; id: string }
   | { op: 'rename_node'; id: string; new_id: string }
   | { op: 'set_layout'; nodes: Record<string, { x: number; y: number }> }

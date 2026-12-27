@@ -1,7 +1,9 @@
 import type { UpstreamDiff } from './diffModel'
+import { displayText } from './editor/valueText'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import type { DiffFileView } from './reducer'
+import { SafeText } from './safeText'
 import { Tag } from './ui/primitives'
 
 // The recorded diff of one attempt (attempt_diff, ADR-0026), as plain text.
@@ -38,13 +40,16 @@ export function lineKind(line: string): 'add' | 'del' | 'hunk' | 'ctx' {
   return 'ctx'
 }
 
+/** A diff line without the CR of a CRLF file's line ending; any other CR stays to be marked. */
+export const withoutCR = (line: string): string => line.replace(/\r$/, '')
+
 function Patch({ text }: { text: string }) {
   const lines = text.endsWith('\n') ? text.slice(0, -1).split('\n') : text.split('\n')
   return (
     <pre className="log diff" data-testid="diff-patch" tabIndex={0}>
       {lines.map((line, i) => (
         <span key={i} className={`diff-${lineKind(line)}`}>
-          {line}
+          <SafeText text={withoutCR(line)} />
           {'\n'}
         </span>
       ))}
@@ -61,7 +66,7 @@ function FileBody({ file }: { file: DiffFileView }) {
         <Patch text={file.patch} />
       ) : (
         <div className="mu" data-testid="diff-omitted">
-          {reason ? (OMITTED[reason] ? t(OMITTED[reason]) : t('diff.omitted.other', { reason })) : t('diff.noLineChange')}
+          {reason ? (OMITTED[reason] ? t(OMITTED[reason]) : t('diff.omitted.other', { reason: displayText(reason) })) : t('diff.noLineChange')}
         </div>
       )}
       {file.truncated && <div className="mu">{t('diff.truncated')}</div>}
@@ -76,7 +81,7 @@ export function DiffFile({ file }: { file: DiffFileView }) {
   return (
     <details className="diff-file" data-testid="diff-file">
       <summary>
-        <span className="mono">{file.path}</span> <Tag>{change ? t(change) : file.change}</Tag>{' '}
+        <span className="mono"><SafeText text={file.path} /></span> <Tag>{change ? t(change) : displayText(file.change)}</Tag>{' '}
         <span className="mu">{t('diff.lines', { added: file.addedLines, deleted: file.deletedLines })}</span>
       </summary>
       <FileBody file={file} />
@@ -95,7 +100,7 @@ export function DiffFiles({ diff, files = true }: { diff: UpstreamDiff; files?: 
     <div className="stack diff-files" data-testid="diff-files">
       {diff.diagnosticCode && (
         <div className="err" data-testid="diff-diagnostic">
-          {diagnostic ? t(diagnostic) : t('diff.incomplete', { code: diff.diagnosticCode })}
+          {diagnostic ? t(diagnostic) : t('diff.incomplete', { code: displayText(diff.diagnosticCode) })}
         </div>
       )}
       {!diff.complete && (

@@ -36,50 +36,42 @@
     {
       "id": "agent-scoped-approval",
       "file": "agent-scoped-approval.yaml",
-      "requires": ["git", "codex"],
+      "requires": ["git", "agent"],
       "platforms": ["linux", "darwin"],
-      "placeholders": [{"path": "nodes.implement.config.workspace", "marker": "FILL"}],
+      "placeholders": [{"path": "nodes.implement.config.adapter", "marker": "FILL"}, {"path": "nodes.implement.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.implement.config"}]
     },
     {
       "id": "fix-issue",
       "file": "fix-issue.yaml",
-      "requires": ["git", "codex"],
+      "requires": ["git", "agent"],
       "platforms": ["linux", "darwin"],
-      "placeholders": [{"path": "nodes.fix.config.workspace", "marker": "FILL"}],
+      "placeholders": [{"path": "nodes.fix.config.adapter", "marker": "FILL"}, {"path": "nodes.fix.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.fix.config"}]
     },
     {
       "id": "code-review",
       "file": "code-review.yaml",
-      "requires": ["git", "codex"],
+      "requires": ["git", "agent"],
       "platforms": ["linux", "darwin"],
-      "placeholders": [{"path": "nodes.review.config.workspace", "marker": "FILL"}],
+      "placeholders": [{"path": "nodes.review.config.adapter", "marker": "FILL"}, {"path": "nodes.review.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.review.config"}]
     },
     {
       "id": "dependency-update",
       "file": "dependency-update.yaml",
-      "requires": ["git", "codex"],
+      "requires": ["git", "agent"],
       "platforms": ["linux", "darwin"],
-      "placeholders": [{"path": "nodes.update.config.workspace", "marker": "FILL"}],
+      "placeholders": [{"path": "nodes.update.config.adapter", "marker": "FILL"}, {"path": "nodes.update.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.update.config"}]
     },
     {
       "id": "repo-audit",
       "file": "repo-audit.yaml",
-      "requires": ["git", "codex"],
+      "requires": ["git", "agent"],
       "platforms": ["linux", "darwin"],
-      "placeholders": [{"path": "nodes.audit.config.workspace", "marker": "FILL"}],
+      "placeholders": [{"path": "nodes.audit.config.adapter", "marker": "FILL"}, {"path": "nodes.audit.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.audit.config"}]
-    },
-    {
-      "id": "fix-issue-claude",
-      "file": "fix-issue-claude.yaml",
-      "requires": ["git", "claude"],
-      "platforms": ["linux", "darwin"],
-      "placeholders": [{"path": "nodes.fix.config.workspace", "marker": "FILL"}],
-      "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.fix.config"}]
     },
     {
       "id": "parallel-windows",
