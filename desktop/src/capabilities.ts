@@ -19,7 +19,7 @@ export interface CapabilityReport {
   tools: CapabilityTool[]
 }
 
-/** What the capability screens show: Welcome's check step and the Settings Engine, Agents and About panes. */
+/** What the capability screens show: setup's agent step and the Settings Engine, Agents and About panes. */
 export type CapabilityView = { state: 'loading' } | { state: 'loaded'; report: CapabilityReport; refreshing: boolean } | { state: 'failed'; status: number } | { state: 'disconnected' }
 
 /** How a capability row is drawn: a glyph shape and a status colour, always next to the status word. */

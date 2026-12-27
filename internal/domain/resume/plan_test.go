@@ -17,7 +17,7 @@ func TestPlanKeepsSucceededNodes(t *testing.T) {
 	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"d"}})
 	want := Plan{
 		Kept: []string{"a", "b", "c"}, Pending: []string{"review"}, Uncertain: []string{"d"}, Retried: []string{"d"},
-		Waiting: []string{}, Settled: []SettledNode{}, Decisions: []Decision{}, Elapsed: 7 * time.Second,
+		Waiting: []string{}, Settled: []SettledNode{}, Decisions: []Decision{}, Elapsed: 7 * time.Second, Warnings: []Warning{},
 	}
 	if !reflect.DeepEqual(plan, want) {
 		t.Fatalf("plan = %+v\nwant %+v", plan, want)
@@ -45,7 +45,6 @@ func TestNodeWithoutTerminalEventIsUncertain(t *testing.T) {
 		"attempt without node_started": newLog().add("a", "a1", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 3}).attempt("t1"),
 		"human before its request":     newLog().start("review", "r1"),
 		"human after its decision":     newLog().start("review", "r1").ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved}),
-		"request of a non-human node":  newLog().start("a", "a1").ask("a", "a1"),
 		"interrupted gate":             newLog().start("c", "c1"),
 	}
 	for name, l := range cases {
@@ -68,7 +67,7 @@ func TestNodeScopedCancelRequestStaysUncertain(t *testing.T) {
 	l := newLog().start("a", "a1").add("a", "a1", events.CancelRequested, events.CancelRequestedPayload{Scope: events.CancelScopeNode, Reason: events.ReasonNodeTimeout, Source: events.CancelSourceDeadline})
 	mustRefuse(t, l, goodFacts(), Selection{}, CodeUncertainNodes)
 	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"a"}})
-	if plan.Finish != "" || !slices.Equal(plan.Retried, []string{"a"}) {
+	if plan.Finish.Ends() || !slices.Equal(plan.Retried, []string{"a"}) {
 		t.Fatalf("plan = %+v", plan)
 	}
 }
@@ -81,7 +80,7 @@ func TestPendingRunCancelFinishesWithTheRecordedReason(t *testing.T) {
 	for name, selection := range map[string]Selection{"no flags": {}, "flags": {Retry: []string{"a"}, Approve: []string{"review"}}} {
 		t.Run(name, func(t *testing.T) {
 			plan := mustBuild(t, l, facts, selection)
-			if plan.Finish != run.CancelUserCancel || len(plan.Retried) != 0 || len(plan.Decisions) != 0 || !slices.Equal(plan.Uncertain, []string{"a"}) {
+			if plan.Finish != finishCancelled(run.CancelUserCancel) || len(plan.Retried) != 0 || len(plan.Decisions) != 0 || !slices.Equal(plan.Uncertain, []string{"a"}) {
 				t.Fatalf("plan = %+v", plan)
 			}
 		})
@@ -156,12 +155,12 @@ func TestResumeRunDeadlineSumsSegments(t *testing.T) {
 	cases := map[string]struct {
 		limit     time.Duration
 		remaining time.Duration
-		finish    run.CancelReason
+		finish    Finish
 	}{
-		"time left":      {40 * time.Second, 9 * time.Second, ""},
-		"exactly used":   {31 * time.Second, 0, run.CancelRunTimeout},
-		"over":           {30 * time.Second, -time.Second, run.CancelRunTimeout},
-		"negative limit": {-time.Hour, -31 * time.Second, run.CancelRunTimeout},
+		"time left":      {40 * time.Second, 9 * time.Second, Finish{}},
+		"exactly used":   {31 * time.Second, 0, finishCancelled(run.CancelRunTimeout)},
+		"over":           {30 * time.Second, -time.Second, finishCancelled(run.CancelRunTimeout)},
+		"negative limit": {-time.Hour, -31 * time.Second, finishCancelled(run.CancelRunTimeout)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -169,13 +168,13 @@ func TestResumeRunDeadlineSumsSegments(t *testing.T) {
 			facts.RunLimit = &c.limit
 			plan := mustBuild(t, l, facts, Selection{Retry: []string{"b"}})
 			if plan.Elapsed != 31*time.Second || *plan.Remaining != c.remaining || plan.Finish != c.finish {
-				t.Fatalf("elapsed %v remaining %v finish %q", plan.Elapsed, *plan.Remaining, plan.Finish)
+				t.Fatalf("elapsed %v remaining %v finish %+v", plan.Elapsed, *plan.Remaining, plan.Finish)
 			}
 		})
 	}
 	facts := goodFacts()
 	facts.RunLimit = &[]time.Duration{time.Second}[0]
-	if plan := mustBuild(t, l, facts, Selection{}); plan.Finish != run.CancelRunTimeout || len(plan.Retried) != 0 {
+	if plan := mustBuild(t, l, facts, Selection{}); plan.Finish != finishCancelled(run.CancelRunTimeout) || len(plan.Retried) != 0 {
 		t.Fatalf("an expired limit needs no --retry: %+v", plan)
 	}
 }
@@ -187,12 +186,24 @@ func TestSegmentEndingBeforeItStartedCountsAsZero(t *testing.T) {
 	}
 }
 
+// A clock that stepped back gives elapsed time too small, never a limit larger
+// than the recorded one.
+func TestRemainingNeverExceedsTheLimit(t *testing.T) {
+	limit := time.Hour
+	l := newLog().wait(-100*365*24*time.Hour).add("a", "a1", events.NodeReady, events.NodeReadyPayload{}).resumed().wait(-time.Hour).add("b", "b1", events.NodeReady, events.NodeReadyPayload{})
+	facts := goodFacts()
+	facts.RunLimit = &limit
+	if plan := mustBuild(t, l, facts, Selection{}); plan.Elapsed != 0 || *plan.Remaining != limit {
+		t.Fatalf("elapsed %v remaining %v", plan.Elapsed, *plan.Remaining)
+	}
+}
+
 func TestElapsedSaturatesOnHostileTimestamps(t *testing.T) {
 	l := newLog().wait(280*365*24*time.Hour).resumed().wait(280*365*24*time.Hour).add("a", "a1", events.NodeReady, events.NodeReadyPayload{})
 	facts := goodFacts()
 	facts.RunLimit = &[]time.Duration{time.Hour}[0]
-	if plan := mustBuild(t, l, facts, Selection{}); plan.Elapsed <= 0 || plan.Finish != run.CancelRunTimeout {
-		t.Fatalf("elapsed = %v finish %q", plan.Elapsed, plan.Finish)
+	if plan := mustBuild(t, l, facts, Selection{}); plan.Elapsed <= 0 || plan.Finish != finishCancelled(run.CancelRunTimeout) {
+		t.Fatalf("elapsed = %v finish %+v", plan.Elapsed, plan.Finish)
 	}
 }
 
@@ -267,5 +278,56 @@ func TestInconsistentLogIsNeverPlanned(t *testing.T) {
 				t.Fatalf("Build = %+v, %v", plan, err)
 			}
 		})
+	}
+}
+
+// A live run and a resume append one request per node run of a human node, after
+// node_started, and one decision for it. Anything else is not a log to build on.
+func TestPlanRefusesImpossibleApprovalSequences(t *testing.T) {
+	asked := func() *logBuilder { return newLog().start("review", "r1").ask("review", "r1") }
+	decide := func(l *logBuilder) *logBuilder {
+		return l.add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved})
+	}
+	showing := func(name string) *logBuilder {
+		items := []events.ApprovalContext{{Name: name, Value: "x"}}
+		return newLog().start("review", "r1").add("review", "r1", events.ApprovalRequested, events.ApprovalRequestedPayload{Context: items})
+	}
+	cases := map[string]*logBuilder{
+		"request without node_started":   newLog().ask("review", "r1"),
+		"decision without node_started":  decide(newLog()),
+		"decision without a request":     decide(newLog().start("review", "r1")),
+		"second request":                 asked().ask("review", "r1"),
+		"request after the decision":     decide(asked()).ask("review", "r1"),
+		"second decision":                decide(decide(asked())),
+		"request of a non-human node":    newLog().start("a", "a1").ask("a", "a1"),
+		"context the node does not list": showing("d"),
+	}
+	for name, l := range cases {
+		t.Run(name, func(t *testing.T) {
+			if plan, err := Build(l.events, goodFacts(), Selection{}); !errors.Is(err, ErrInconsistentLog) {
+				t.Fatalf("Build = %+v, %v; want an inconsistent log", plan, err)
+			}
+		})
+	}
+	facts := goodFacts()
+	facts.Definition.Nodes["review"].Config["context_inputs"] = []any{"d"}
+	mustBuild(t, showing("d"), facts, Selection{})
+}
+
+// F3.3 T5: a decision whose node has no recorded end is named before the retry
+// asks again.
+func TestPlanNamesTheRecordedDecisionOfARetriedHumanNode(t *testing.T) {
+	l := newLog().start("review", "r1").ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalRejected})
+	const named = `node "review" was already decided (rejected)`
+	// Also when an earlier retry was cut off before it asked.
+	l.resumed().start("review", "r2")
+	refusal := mustRefuse(t, l, goodFacts(), Selection{}, CodeUncertainNodes)
+	if !strings.Contains(refusal.Detail, named) {
+		t.Fatalf("detail = %q", refusal.Detail)
+	}
+	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"review"}, Approve: []string{"review"}})
+	i := slices.IndexFunc(plan.Warnings, func(w Warning) bool { return w.Code == WarnDecisionNotFinished })
+	if i < 0 || !strings.Contains(plan.Warnings[i].Text, named) {
+		t.Fatalf("warnings = %+v", plan.Warnings)
 	}
 }

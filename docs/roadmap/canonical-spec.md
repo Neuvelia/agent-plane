@@ -25,6 +25,7 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
 agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
 agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
@@ -86,7 +87,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **23**, ADR-0067), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **24**, ADR-0086), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -114,7 +115,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `workspace_prepared`, `workspace_integrated`, `workspace_conflict`, `workspace_released`, `source_workspace_changed` | 11 | F3.1 / ADR-0024 | none |
 | `attempt_diff` | 12 | F2.8b / ADR-0026 | none |
 | `cancel_requested`, `process_terminated` | 13 | F3.4 / ADR-0028 | none |
-| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment) | none |
+| `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment, read from schema 24 only, ADR-0086) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 | `baseline_check` | 23 | F1.4c / ADR-0067 | none |
@@ -205,11 +206,19 @@ to the old one through that node's last `node_started` before `run_resumed`. `no
 map from each accepted output port to the lowercase hex SHA-256 of its private
 value file; it appears only on a succeeded node of a resumable run and never
 holds a value. A reader rejects both below schema 21 and any unknown field; a
-log written before 21 decodes without them. No writer emits them yet. The
+log written before 21 decodes without them. `run --resumable` writes `value_ref` and a resume writes `run_resumed`. The
 terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
 and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
 append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner
-decision F3.3-Q8 = a).
+decision F3.3-Q8 = a). A resume that only finishes the run (a pending run
+cancel, a failed node, a used-up run limit, a graph output without a `value_ref`
+entry after every node succeeded) starts no node, needs no `--retry`,
+checks no value, workspace or integration ref and never moves the ref (ADR-0070,
+amendment 2026-12-23, F3.3-Q9 and Q11 = a). Such a resume finishes the run
+`failed` for a failed node, else `cancelled` for a recorded run cancel, else
+`cancelled`/`run_timeout` for a used-up run limit, else `failed`/`graph_output`
+when every node succeeded and a graph output has no `value_ref` entry
+(F3.3-Q12).
 
 Schema 22 (ADR-0066 decision 7, F1.6b) adds four optional fields to
 `attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),
@@ -231,6 +240,16 @@ contradicts it. A baseline that gave no classification (check timeout, signal,
 unusable result) emits no `baseline_check`; the node fails as `executor` with
 `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR` in
 `node_finished.diagnostic_codes`. The golden proof of ADR-0067 is not implemented and has no field.
+
+Schema 24 (ADR-0086, F3.9a, #448 decisions 1 and 2 = A) widens `policy_violation`:
+the permission value `secrets` (added by F3.9a T6b inside schema 14 and moved here)
+pairs with `secret_in_workspace` or the new reason `scan_unobserved`, and
+`scan_unobserved` pairs with `secrets` or `paths_write`. `scan_unobserved` names a
+node run whose scan window, opened for a secret grant or a detected `paths.write`,
+could not be read: enforce mode blocks the node (`outcome: blocked`, a red
+`execution_policy` Check Result, failure kind `policy_blocked`), audit mode records
+it (`outcome: recorded`); its evidence is empty. A reader rejects both values below
+schema 24.
 
 ## 4. Graph format (ADR-0033)
 

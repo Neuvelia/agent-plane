@@ -2,6 +2,8 @@
 
 **Status:** accepted (owner decision, 2026-11-29)
 **Date:** 2026-11-29
+**Amended by:** [ADR-0089](0089-agent-templates-name-no-agent.md) (2026-12-27): templates name no adapter and no environment
+reference, and `fix-issue-claude` is removed.
 **Amends:** F2.12 requirement 6, rules S3 and S7 (`docs/features/F2.12-graph-templates.md`)
 **Related:** ADR-0051 (Claude Code adapter), F1.2b plan step 9
 

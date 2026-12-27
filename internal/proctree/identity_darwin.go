@@ -77,6 +77,29 @@ func GroupMembers(pgid int) ([]Process, error) {
 	return members, nil
 }
 
+// readGroups lists every process once. A process that cannot be read fails the
+// listing only if it belongs to a wanted group. As with GroupMembers, a list
+// without a live member is no proof; final says only that asking again gives no
+// better one.
+func readGroups(wanted map[int]bool) (groupListing, error) {
+	infos, err := unix.SysctlKinfoProcSlice("kern.proc.all")
+	if err != nil {
+		return groupListing{}, fmt.Errorf("listing processes: %w", err)
+	}
+	groups := map[int][]Process{}
+	for i := range infos {
+		if !wanted[int(infos[i].Eproc.Pgid)] {
+			continue
+		}
+		member, err := processOf(&infos[i])
+		if err != nil {
+			return groupListing{}, err
+		}
+		groups[member.Group] = append(groups[member.Group], member)
+	}
+	return groupListing{members: groups, final: true}, nil
+}
+
 func processOf(info *unix.KinfoProc) (Process, error) {
 	pid, start := int(info.Proc.P_pid), info.Proc.P_starttime
 	if start.Sec <= 0 {

@@ -63,8 +63,11 @@ type Store struct {
 	// means the caller does not want to hear about it.
 	SnapshotWarn func(runID string, err error)
 	fs           fsOps
-	parsed       func(runID string) // test hook: called for every log List parses
-	afterLstat   func()             // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
+	parsed       func(runID string)  // test hook: called for every log List parses
+	afterLstat   func()              // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
+	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
+	// statManifest is a test hook: how Proceed looks for the launch manifest.
+	statManifest func(string) (os.FileInfo, error)
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the
@@ -125,6 +128,8 @@ type Summary struct {
 	StartedAt    time.Time `json:"started_at"`
 	// RepoName, RepoBranch, RepoCommit and RuntimeVersion come from the
 	// run_started payload (F2.9, F3.6); empty when it did not record them.
+	// RuntimeVersion is the version that started the run: a resume by another
+	// version is recorded in run_resumed and does not change it.
 	RepoName       string `json:"repo_name,omitempty"`
 	RepoID         string `json:"repo_id,omitempty"`
 	RepoBranch     string `json:"repo_branch,omitempty"`
@@ -134,8 +139,10 @@ type Summary struct {
 	// has none. Retention measures a run's age from it (F3.2 requirement 7).
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 	Status     string     `json:"status"`
-	EventCount int        `json:"event_count"`
-	Truncated  bool       `json:"truncated,omitempty"`
+	// ResumeCount is how many run_resumed events the log holds (F3.3 FR8).
+	ResumeCount int  `json:"resume_count,omitempty"`
+	EventCount  int  `json:"event_count"`
+	Truncated   bool `json:"truncated,omitempty"`
 	// LastSequence is the sequence of the last durable event; MinSchema and
 	// MaxSchema bound the event schema versions present in the log.
 	LastSequence uint64 `json:"last_sequence,omitempty"`
@@ -172,8 +179,14 @@ type Writer struct {
 	// runDir is the run directory this writer created; empty until then. The
 	// snapshot belongs to that directory and to nothing else.
 	runDir string
+	// reopened marks a writer that continues an existing log (reopen.go);
+	// resumesBefore is the resume count it started from.
+	reopened      bool
+	resumesBefore int
 	// processes is the owned-process record (ADR-0083); nil without one.
 	processes *ProcessRecord
+	// launch is the launch context of a resumable run (F3.3); nil without one.
+	launch *launchRecord
 }
 
 // logFile is the part of *os.File the writer needs; a seam for fault injection.
@@ -195,13 +208,16 @@ func (s Store) NewWriter(graph []byte) *Writer {
 // lifecycle fact, so a killed process never loses a lifecycle fact it
 // acknowledged but may lose trailing log chunks (ADR-0019).
 func (w *Writer) Append(e events.Event) error {
-	if w.err != nil {
-		return w.err
+	if err := w.admit(e); err != nil {
+		return err
 	}
 	if w.file == nil {
 		if err := w.open(e); err != nil {
 			return w.fail(err)
 		}
+	} else if w.reopened && w.beforeFirstEvent() {
+		// The new runner is in the record before run_resumed is in the log.
+		w.processes.continueIn(w.runDir)
 	}
 	line, err := json.Marshal(e)
 	if err != nil {
@@ -234,11 +250,10 @@ func (w *Writer) Append(e events.Event) error {
 // it may only be written under that lock.
 func (w *Writer) fail(err error) error {
 	w.err = err
-	notice := w.processes.logFailed(w.summary.RunID)
+	w.processes.logFailed(w.summary.RunID)
 	if lerr := w.lock.release(); lerr != nil {
 		w.err = errors.Join(err, lerr)
 	}
-	w.processes.warn(notice)
 	return w.err
 }
 
@@ -250,8 +265,8 @@ func (w *Writer) open(first events.Event) error {
 	w.summary = Summary{RunID: id}
 	w.runDir = filepath.Join(w.store.Dir, id)
 	fs := w.store.ops()
-	if err := fs.MkdirAll(w.store.Dir); err != nil {
-		return fmt.Errorf("create store directory: %w", err)
+	if err := w.store.createDir(); err != nil {
+		return err
 	}
 	if err := w.store.ensureFormat(); err != nil {
 		return err
@@ -284,18 +299,29 @@ func (w *Writer) open(first events.Event) error {
 		if f != nil {
 			err = errors.Join(err, f.Close())
 		}
-		if build != dir {
-			err = errors.Join(err, os.RemoveAll(build))
-		}
-		return err
+		return errors.Join(err, w.discardCreation(build, dir))
 	}
 	w.file = f
 	return nil
 }
 
+// discardCreation cleans up after a failed creation. A directory that already has
+// its final name stays, but keeps no private file of a resumable run.
+func (w *Writer) discardCreation(build, dir string) error {
+	if build == dir {
+		return w.launch.discard(dir)
+	}
+	_, err := os.Lstat(build)
+	if errors.Is(err, os.ErrNotExist) { // already renamed to dir
+		return w.launch.discard(dir)
+	}
+	return os.RemoveAll(build)
+}
+
 // populate fills a run directory that no reader can list yet: the lock first, so
 // that nothing is ever visible without a holder, then the process record (which
-// cannot fail the creation), graph.yaml and the log.
+// cannot fail the creation), graph.yaml, the launch context of a resumable run
+// and the log.
 func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 	lock, err := acquireRunLock(filepath.Join(dir, lockFile), true)
 	if err != nil {
@@ -305,6 +331,9 @@ func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 	w.processes.create(dir, w.runDir)
 	if err := fs.WriteFileSync(filepath.Join(dir, graphFile), w.graph); err != nil {
 		return nil, fmt.Errorf("write graph snapshot: %w", err)
+	}
+	if err := w.launch.write(fs, dir, id); err != nil {
+		return nil, err
 	}
 	f, err := fs.CreateLog(filepath.Join(dir, eventsFile))
 	if err != nil {
@@ -329,6 +358,8 @@ func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 // Close flushes and closes the log and ends the process record, whose problems
 // are not part of the result. It is safe to call without any Append.
 func (w *Writer) Close() error {
+	// Runs last, with the run lock released.
+	defer w.processes.awaitNotice()
 	if w.file == nil {
 		w.closeProcesses()
 		return w.err
@@ -351,8 +382,8 @@ func (w *Writer) Close() error {
 // Check fails early when the directory cannot hold runs, so an unwritable
 // store is a preflight error rather than a mid-run failure.
 func (s Store) Check() error {
-	if err := os.MkdirAll(s.Dir, dirMode); err != nil {
-		return fmt.Errorf("create store directory: %w", err)
+	if err := s.createDir(); err != nil {
+		return err
 	}
 	if _, err := s.ReadFormat(); err != nil {
 		return err

@@ -11,12 +11,14 @@ import (
 	"reflect"
 	"regexp"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"agentplane/internal/adapter/yamlgraph/edit"
+	"agentplane/internal/agent"
 	"agentplane/internal/domain/graph"
 )
 
@@ -58,8 +60,8 @@ func loadTemplateIndex(t *testing.T) templateIndex {
 	if err := d.Decode(&idx); err != nil {
 		t.Fatalf("index.json: %v", err)
 	}
-	if idx.Version != 1 || len(idx.Templates) != 10 {
-		t.Fatalf("index version %d with %d templates, want version 1 with 10", idx.Version, len(idx.Templates))
+	if idx.Version != 1 || len(idx.Templates) != 11 {
+		t.Fatalf("index version %d with %d templates, want version 1 with 11", idx.Version, len(idx.Templates))
 	}
 	return idx
 }
@@ -91,7 +93,7 @@ func TestTemplateIndexMatchesTheDirectory(t *testing.T) {
 	idx := loadTemplateIndex(t)
 	var named []string
 	seen := map[string]bool{}
-	allowedRequires := map[string]bool{"git": true, "codex": true, "claude": true}
+	allowedRequires := map[string]bool{"git": true, "agent": true}
 	for _, e := range idx.Templates {
 		if seen[e.ID] {
 			t.Fatalf("duplicate template id %q", e.ID)
@@ -106,7 +108,11 @@ func TestTemplateIndexMatchesTheDirectory(t *testing.T) {
 				t.Errorf("%s: unknown requirement %q", e.ID, r)
 			}
 		}
-		if !reflect.DeepEqual(e.Platforms, []string{"linux", "darwin"}) {
+		want := []string{"linux", "darwin"}
+		if _, windows := windowsTemplates[e.ID]; windows {
+			want = []string{"windows"}
+		}
+		if !reflect.DeepEqual(e.Platforms, want) {
 			t.Errorf("%s: platforms %v", e.ID, e.Platforms)
 		}
 		for _, p := range e.Placeholders {
@@ -254,7 +260,7 @@ func TestTemplatePlaceholdersAreMarkedAndAreTheOnlyGap(t *testing.T) {
 			if v, ok := node.Config[parts[3]]; !ok || v != "" {
 				t.Fatalf("%s: %s must be the empty string, is %#v", id, p.Path, v)
 			}
-			node.Config[parts[3]] = workspace
+			node.Config[parts[3]] = map[string]string{"adapter": "codex", "workspace": workspace}[parts[3]]
 		}
 		// Once filled, exactly the declared warnings remain and no error.
 		if diags, want := diagKeys(validateGraph(tpl.def).Diagnostics), templateWants(tpl.entry, true); !reflect.DeepEqual(diags, want) {
@@ -263,61 +269,224 @@ func TestTemplatePlaceholdersAreMarkedAndAreTheOnlyGap(t *testing.T) {
 	}
 }
 
-// The desktop's template "Repository" choice (F2.13 requirement 11) sends the
-// new draft one set_config per workspace placeholder before its first save.
-// Through the real edit operation, the placeholder diagnostic is gone, every
-// workspace equals the chosen root, and only the placeholder lines change: the
-// `# FILL:` comment is kept as written (ADR-0020).
-// roadmap: F2.13-AC6
-func TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic(t *testing.T) {
-	root, err := filepath.Abs(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
+// roadmap: F2.12-AC4
+// A bundled graph is for any AI agent: no file names a product, and an agent
+// node leaves the adapter for the person to choose.
+func TestTemplatesNameNoAgent(t *testing.T) {
+	product := regexp.MustCompile(`(?i)codex|claude|cursor|gemini|grok|copilot|opencode|anthropic|openai`)
+	for _, tpl := range loadTemplates(t) {
+		if found := product.Find(tpl.text); found != nil {
+			t.Errorf("%s names %q", tpl.entry.ID, found)
+		}
+		hasAgent := false
+		for nodeID, n := range tpl.def.Nodes {
+			if n.Type != "agent" {
+				continue
+			}
+			hasAgent = true
+			if n.Config["adapter"] != "" {
+				t.Errorf("%s: %s names an adapter", tpl.entry.ID, nodeID)
+			}
+			if path := "nodes." + nodeID + ".config.adapter"; !hasPlaceholder(tpl.entry, path) {
+				t.Errorf("%s: %s is not a placeholder", tpl.entry.ID, path)
+			}
+		}
+		if requires := slices.Contains(tpl.entry.Requires, "agent"); requires != hasAgent {
+			t.Errorf("%s: requires %v, has an agent node: %v", tpl.entry.ID, tpl.entry.Requires, hasAgent)
+		}
 	}
-	value, _ := json.Marshal(root)
+}
+
+func hasPlaceholder(entry templateEntry, path string) bool {
+	for _, p := range entry.Placeholders {
+		if p.Path == path {
+			return true
+		}
+	}
+	return false
+}
+
+// agentChoices is every choice "New graph" can fill in: an adapter of the
+// production table and the at most one environment name the desktop writes for
+// it (desktop/src/templateAgent.ts). OpenCode has no fixed name; one stands for
+// whichever the person listed.
+func agentChoices() map[string][][]string {
+	choices := map[string][][]string{
+		"codex":    {nil, {"HOME"}, {"CODEX_HOME"}},
+		"opencode": {nil, {"OPENROUTER_API_KEY"}},
+	}
+	for _, row := range installedAdapters() {
+		for _, name := range row.providerEnv {
+			choices[string(row.id)] = append(choices[string(row.id)], []string{name})
+		}
+	}
+	return choices
+}
+
+// The draft "New graph" makes from an agent template: the chosen repository, the
+// chosen AI agent, the names it signs in with and the title in the app's
+// language, sent as ordinary edits before the first save. Through the real edit
+// operations only the declared warnings remain, the placeholder comments are
+// kept and the safety rules still hold.
+// roadmap: F2.12-AC5, F2.13-AC6
+func TestFilledAgentDraftsValidateAndKeepTheSafetyRules(t *testing.T) {
+	root := jsonValue(t, mustAbs(t))
+	choices := agentChoices()
+	if len(choices) != len(installedAdapters()) {
+		t.Fatalf("choices cover %d adapters, the table has %d", len(choices), len(installedAdapters()))
+	}
 	filled := 0
 	for _, tpl := range loadTemplates(t) {
 		if len(tpl.entry.Placeholders) == 0 {
 			continue
 		}
-		draft := bytes.Replace(tpl.text, []byte("id: "+tpl.entry.ID+"\n"), []byte("id: my-new-graph\n"), 1)
-		res, err := edit.Apply(draft, workspaceFillOps(t, tpl.entry, value))
+		filled++
+		draft := draftOf(tpl)
+		for adapter, refSets := range choices {
+			for _, refs := range refSets {
+				ops := append(fillOps(tpl.entry, "workspace", root), fillOps(tpl.entry, "adapter", jsonValue(t, adapter))...)
+				if refs != nil {
+					ops = append(ops, fillOps(tpl.entry, "environment_refs", jsonValue(t, refs))...)
+				}
+				title := "Zleć zadanie AI"
+				ops = append(ops, edit.Op{Op: edit.OpSetName, Name: &title})
+				assertFilledDraft(t, tpl.entry, draft, ops, adapter, refs)
+			}
+		}
+	}
+	if filled == 0 {
+		t.Fatal("no template has a placeholder")
+	}
+}
+
+func assertFilledDraft(t *testing.T, entry templateEntry, draft []byte, ops []edit.Op, adapter string, refs []string) {
+	t.Helper()
+	label := fmt.Sprintf("%s with %s %v", entry.ID, adapter, refs)
+	res, err := edit.Apply(draft, ops)
+	if err != nil {
+		t.Fatalf("%s: edit refused: %v", label, err)
+	}
+	def, err := yamlgraph.Parse(res.Text)
+	if err != nil {
+		t.Fatalf("%s: filled draft does not parse: %v\n%s", label, err, res.Text)
+	}
+	if got, want := diagKeys(validateGraph(def).Diagnostics), templateWants(entry, true); !reflect.DeepEqual(got, want) {
+		t.Errorf("%s: diagnostics %v, want %v", label, got, want)
+	}
+	if got := brokenRules(res.Text, def, filledAgentRule); len(got) != 0 {
+		t.Errorf("%s: breaks safety rules %v", label, got)
+	}
+	if got, want := bytes.Count(res.Text, []byte("# FILL:")), len(entry.Placeholders); got != want {
+		t.Errorf("%s: %d FILL comments, want %d", label, got, want)
+	}
+	if def.Name != "Zleć zadanie AI" {
+		t.Errorf("%s: name %q", label, def.Name)
+	}
+	for _, n := range def.Nodes {
+		if n.Type != "agent" {
+			continue
+		}
+		names, err := agent.EnvironmentRefs(n)
+		if err != nil || n.Config["adapter"] != adapter || !slices.Equal(names, refs) {
+			t.Errorf("%s: adapter %v, refs %v (%v)", label, n.Config["adapter"], names, err)
+		}
+	}
+}
+
+// S3 for a filled draft: two sign-in names break it for every adapter that could
+// be given two (ADR-0089 decisions 3 and 6).
+// roadmap: F2.12-AC5
+func TestFilledAgentDraftWithTwoSignInNamesBreaksTheSafetyRules(t *testing.T) {
+	pairs := map[string][]string{
+		"codex":    {"HOME", "CODEX_HOME"},
+		"claude":   {"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"},
+		"opencode": {"OPENROUTER_API_KEY", "OPENAI_API_KEY"},
+	}
+	for _, tpl := range loadTemplates(t) {
+		if !hasPlaceholder(tpl.entry, "nodes.fix.config.adapter") {
+			continue
+		}
+		for adapter, refs := range pairs {
+			ops := append(fillOps(tpl.entry, "adapter", jsonValue(t, adapter)), fillOps(tpl.entry, "environment_refs", jsonValue(t, refs))...)
+			res, err := edit.Apply(draftOf(tpl), ops)
+			if err != nil {
+				t.Fatalf("%s: edit refused: %v", adapter, err)
+			}
+			def, err := yamlgraph.Parse(res.Text)
+			if err != nil {
+				t.Fatalf("%s: %v", adapter, err)
+			}
+			if got := brokenRules(res.Text, def, filledAgentRule); !slices.Equal(got, []string{"S3"}) {
+				t.Errorf("%s with %v breaks %v, want S3", adapter, refs, got)
+			}
+		}
+		return
+	}
+	t.Fatal("no template has the fix agent node")
+}
+
+// With "Choose later" for the agent, a chosen repository alone leaves the one
+// declared diagnostic.
+// roadmap: F2.13-AC6
+func TestTemplateRepositoryFillAloneLeavesTheAgentToChoose(t *testing.T) {
+	root := jsonValue(t, mustAbs(t))
+	for _, tpl := range loadTemplates(t) {
+		if len(tpl.entry.Placeholders) == 0 {
+			continue
+		}
+		draft := draftOf(tpl)
+		res, err := edit.Apply(draft, fillOps(tpl.entry, "workspace", root))
 		if err != nil {
 			t.Fatalf("%s: fill edit refused: %v", tpl.entry.ID, err)
 		}
-		assertOnlyPlaceholderLinesChanged(t, tpl.entry.ID, draft, res.Text, len(tpl.entry.Placeholders))
+		assertOnlyPlaceholderLinesChanged(t, tpl.entry.ID, draft, res.Text, 1)
 		def, err := yamlgraph.Parse(res.Text)
 		if err != nil {
 			t.Fatalf("%s: filled draft does not parse: %v", tpl.entry.ID, err)
 		}
-		for _, p := range tpl.entry.Placeholders {
-			if got := def.Nodes[strings.Split(p.Path, ".")[1]].Config["workspace"]; got != root {
-				t.Errorf("%s: %s is %#v, want %q", tpl.entry.ID, p.Path, got, root)
-			}
+		want := []diagKey{}
+		for _, d := range tpl.entry.ExpectedDiagnostics {
+			want = append(want, diagKey{d.Code, d.Path})
 		}
-		if got, want := diagKeys(validateGraph(def).Diagnostics), templateWants(tpl.entry, true); !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: filled draft reports %v, want only the declared warnings %v", tpl.entry.ID, got, want)
+		if got := diagKeys(validateGraph(def).Diagnostics); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: diagnostics %v, want %v", tpl.entry.ID, got, want)
 		}
-		filled++
-	}
-	if filled == 0 {
-		t.Fatal("no template has a workspace placeholder")
 	}
 }
 
-// workspaceFillOps is what desktop/src/templateFill.ts repositoryFill sends: one
-// set_config of config.workspace per placeholder.
-func workspaceFillOps(t *testing.T, entry templateEntry, value json.RawMessage) []edit.Op {
-	t.Helper()
+func draftOf(tpl loadedTemplate) []byte {
+	return bytes.Replace(tpl.text, []byte("id: "+tpl.entry.ID+"\n"), []byte("id: my-new-graph\n"), 1)
+}
+
+// fillOps sets config[key] on every agent node the index lists a placeholder for.
+func fillOps(entry templateEntry, key string, value json.RawMessage) []edit.Op {
 	var ops []edit.Op
 	for _, p := range entry.Placeholders {
 		parts := strings.Split(p.Path, ".")
-		if len(parts) != 4 || parts[0] != "nodes" || parts[2] != "config" || parts[3] != "workspace" {
-			t.Fatalf("%s: placeholder %q is not a workspace", entry.ID, p.Path)
+		if parts[3] != "workspace" {
+			continue
 		}
-		ops = append(ops, edit.Op{Op: edit.OpSetConfig, Node: parts[1], Path: []string{"workspace"}, Value: value})
+		ops = append(ops, edit.Op{Op: edit.OpSetConfig, Node: parts[1], Path: []string{key}, Value: value})
 	}
 	return ops
+}
+
+func jsonValue(t *testing.T, v any) json.RawMessage {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func mustAbs(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.Abs(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
 }
 
 func assertOnlyPlaceholderLinesChanged(t *testing.T, id string, before, after []byte, placeholders int) {
@@ -372,7 +541,7 @@ func TestAgentTemplateScopeIsConsistentAndGuardedByApproval(t *testing.T) {
 // person who sees the agent's output before anything is recorded.
 func TestDomainTemplatesAreBoundedGatedAndReviewedByAPerson(t *testing.T) {
 	readOnly := map[string]bool{"code-review": true, "repo-audit": true}
-	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true, "fix-issue-claude": true}
+	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true}
 	seen := 0
 	for _, tpl := range loadTemplates(t) {
 		id := tpl.entry.ID
@@ -425,17 +594,34 @@ var (
 	secretValue   = regexp.MustCompile(`sk-|ghp_|github_pat_|AKIA[0-9A-Z]{16}|xox[abp]-|-----BEGIN`)
 )
 
-// templateAdapters are the agent adapters a template may use (S7, ADR-0052).
-var templateAdapters = map[any]bool{"codex": true, "claude": true}
+// agentRule reports whether an agent node's environment_refs (S3) and adapter
+// (S7) are acceptable.
+type agentRule func(n graph.NodeDefinition) (s3, s7 bool)
 
-// claudeAuthOnly is the one environment reference S3 allows: a claude agent
-// naming exactly ANTHROPIC_API_KEY, its only authentication path (ADR-0052).
-func claudeAuthOnly(adapter, refs any) bool {
-	return adapter == "claude" && reflect.DeepEqual(refs, []any{"ANTHROPIC_API_KEY"})
+// templateAgentRule is S3 and S7 for a bundled file: it names no adapter and no
+// environment variable (ADR-0089).
+func templateAgentRule(n graph.NodeDefinition) (bool, bool) {
+	_, refs := n.Config["environment_refs"]
+	return !refs, n.Config["adapter"] == ""
 }
 
-// safetyViolations returns the ids of the rules a template breaks.
+// filledAgentRule is S3 and S7 for the draft the person's choice filled: an
+// adapter of the production table and at most one sign-in name of that adapter.
+func filledAgentRule(n graph.NodeDefinition) (bool, bool) {
+	adapter, _ := n.Config["adapter"].(string)
+	allowed, known := agentChoices()[adapter]
+	names, err := agent.EnvironmentRefs(n)
+	_, present := n.Config["environment_refs"]
+	ok := !present || err == nil && slices.ContainsFunc(allowed, func(a []string) bool { return a != nil && slices.Equal(a, names) })
+	return ok, known
+}
+
+// safetyViolations returns the ids of the rules a bundled file breaks.
 func safetyViolations(text []byte, def *graph.Definition) []string {
+	return brokenRules(text, def, templateAgentRule)
+}
+
+func brokenRules(text []byte, def *graph.Definition, rule agentRule) []string {
 	bad := map[string]bool{}
 	agents := 0
 	for _, n := range def.Nodes {
@@ -445,10 +631,10 @@ func safetyViolations(text []byte, def *graph.Definition) []string {
 		switch n.Type {
 		case "shell":
 			cmd, _ := n.Config["command"].(string)
-			if cmd != "/usr/bin/printf" && cmd != "/bin/sh" {
+			if cmd != "/usr/bin/printf" && cmd != "/bin/sh" && cmd != powershell {
 				bad["S1"] = true
 			}
-			if cmd == "/bin/sh" && !safeShellScript(n) {
+			if cmd == "/bin/sh" && !safeShellScript(n) || cmd == powershell && !safePowerShellScript(n) {
 				bad["S2"] = true
 			}
 			for _, k := range []string{"cwd", "env", "env_allowlist"} {
@@ -458,14 +644,12 @@ func safetyViolations(text []byte, def *graph.Definition) []string {
 			}
 		case "agent":
 			agents++
-			if !templateAdapters[n.Config["adapter"]] {
+			s3, s7 := rule(n)
+			if _, ok := n.Config["context_refs"]; ok || !s3 {
+				bad["S3"] = true
+			}
+			if !s7 {
 				bad["S7"] = true
-			}
-			if _, ok := n.Config["context_refs"]; ok {
-				bad["S3"] = true
-			}
-			if refs, ok := n.Config["environment_refs"]; ok && !claudeAuthOnly(n.Config["adapter"], refs) {
-				bad["S3"] = true
 			}
 		case "gate":
 			if k := n.Config["kind"]; k == "command" || k == "changed_files_scope" {
@@ -574,6 +758,44 @@ func safeShellScript(n graph.NodeDefinition) bool {
 	return shellCommandWordsAllowed(script)
 }
 
+// powershell is the one Windows executable S1 allows, by its full path.
+const powershell = `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+
+// psTerm is a single-quoted literal (PowerShell expands nothing in it) or a
+// reference to an environment variable. A literal is printable ASCII only:
+// PowerShell also ends it at the quotes U+2018 to U+201B.
+const psTerm = `(?:'[ -&(-~]*'|\$env:[A-Za-z_][A-Za-z0-9_]*)`
+
+var (
+	psScript = regexp.MustCompile(`^\[Console\]::Out\.Write\(` + psTerm + `(?: \+ ` + psTerm + `)*\)$`)
+	psTerms  = regexp.MustCompile(psTerm)
+)
+
+// safePowerShellScript is S2 for Windows: no profile is loaded and the script is
+// one write to standard output of literals and declared input variables.
+func safePowerShellScript(n graph.NodeDefinition) bool {
+	args, _ := n.Config["args"].([]any)
+	if len(args) != 4 || args[0] != "-NoProfile" || args[1] != "-NonInteractive" || args[2] != "-Command" {
+		return false
+	}
+	script, ok := args[3].(string)
+	if !ok || !psScript.MatchString(script) {
+		return false
+	}
+	declared := map[string]bool{}
+	for _, v := range asMap(n.Config["input_env"]) {
+		if s, ok := v.(string); ok {
+			declared["$env:"+s] = true
+		}
+	}
+	for _, term := range psTerms.FindAllString(script, -1) {
+		if strings.HasPrefix(term, "$") && !declared[term] {
+			return false
+		}
+	}
+	return true
+}
+
 // shBuiltins is the S2 allowlist. An empty child environment does not stop
 // /bin/sh from finding programs (dash falls back to a default PATH), so every
 // command word must be one of these builtins or keywords; anything else,
@@ -677,12 +899,20 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		return head + "  a:\n    type: shell\n    config:\n" + cfg + "    outputs:\n      stdout: {type: string}\n"
 	}
 	agent := func(extra string) string {
-		return head + "  a:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n" + extra
+		return head + "  a:\n    type: agent\n    config:\n      adapter: \"\"\n      workspace: /tmp\n      task: t\n" + extra
 	}
-	claude := func(extra string) string {
-		return strings.Replace(agent(extra), "adapter: codex", "adapter: claude", 1)
+	ps := func(args string) string {
+		return shell("      command: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'\n      args: [" + args + "]\n")
 	}
+	const flags = `"-NoProfile", "-NonInteractive", "-Command", `
 	cases := []struct{ rule, text string }{
+		{"S1", shell("      command: powershell.exe\n      args: [\"x\"]\n")},
+		{"S2", ps(`"-Command", "[Console]::Out.Write('x')"`)},
+		{"S2", ps(flags + `"Remove-Item x"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write('x'); Remove-Item x"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write($env:HOME)"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write($(Remove-Item x))"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write('x\u2018); Remove-Item x; (\u2018')"`)},
 		{"S1", shell("      command: /bin/rm\n      args: [\"-rf\", \"x\"]\n")},
 		{"S1", shell("      command: printf\n      args: [\"x\"]\n")},
 		{"S2", shell("      command: /bin/sh\n      args: [\"-c\", \"printf x > out\"]\n")},
@@ -715,14 +945,10 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		{"S6", head + "  a:\n    type: gate\n    config: {check_id: c, kind: json_predicate, token: x}\n"},
 		{"unknown_type", head + "  a:\n    type: code\n    config: {}\n"},
 		{"S7", agent("      allowed_paths: []\n    loop:\n      max_attempts: 5\n      gate:\n        config: {check_id: c, kind: json_predicate}\n      bindings: []\n")},
-		{"S7", strings.Replace(agent(""), "adapter: codex", "adapter: other", 1)},
+		{"S7", strings.Replace(agent(""), `adapter: ""`, "adapter: codex", 1)},
 		{"S3", agent("      environment_refs: [ANTHROPIC_API_KEY]\n")},
-		{"S3", claude("      environment_refs: [HOME]\n")},
-		{"S3", claude("      environment_refs: [ANTHROPIC_API_KEY, PATH]\n")},
-		{"S3", claude("      environment_refs: []\n")},
-		{"S3", claude("      environment_refs: [ANTHROPIC_API_KEY]\n      context_refs: [docs/a.md]\n")},
-		{"S7", claude("  b:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n")},
-		{"S7", agent("  b:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /tmp\n      task: t\n")},
+		{"S3", agent("      environment_refs: []\n")},
+		{"S7", agent("  b:\n    type: agent\n    config:\n      adapter: \"\"\n      workspace: /tmp\n      task: t\n")},
 	}
 	for _, c := range cases {
 		def, err := yamlgraph.Parse([]byte(c.text))
@@ -736,6 +962,69 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%s fixture not rejected (got %v):\n%s", c.rule, got, c.text)
+		}
+	}
+}
+
+// windowsTemplates names each Windows template and the one it mirrors.
+var windowsTemplates = map[string]string{"parallel-windows": "parallel-shell", "human-approval-windows": "human-approval"}
+
+// A Windows template does what its counterpart does: the same nodes, ports,
+// edges, outputs and layout; only the command lines differ.
+// roadmap: F2.12-AC2
+func TestWindowsTemplatesMirrorTheirCounterparts(t *testing.T) {
+	byID := map[string]*graph.Definition{}
+	for _, tpl := range loadTemplates(t) {
+		byID[tpl.entry.ID] = tpl.def
+	}
+	for windows, posix := range windowsTemplates {
+		a, b := byID[windows], byID[posix]
+		if a == nil || b == nil {
+			t.Fatalf("%s or %s is missing", windows, posix)
+		}
+		if !reflect.DeepEqual(a.Edges, b.Edges) || !reflect.DeepEqual(a.Outputs, b.Outputs) || !reflect.DeepEqual(a.Metadata, b.Metadata) || len(a.Nodes) != len(b.Nodes) {
+			t.Errorf("%s: edges, outputs, layout or node count differ from %s", windows, posix)
+		}
+		for id, n := range a.Nodes {
+			m := b.Nodes[id]
+			if n.Type != m.Type || !reflect.DeepEqual(n.Inputs, m.Inputs) || !reflect.DeepEqual(n.Outputs, m.Outputs) || !reflect.DeepEqual(n.Config["input_env"], m.Config["input_env"]) || n.Config["prompt"] != m.Config["prompt"] {
+				t.Errorf("%s: node %q differs from %s", windows, id, posix)
+			}
+		}
+	}
+}
+
+// The Windows templates run unedited on Windows. Elsewhere there is no
+// PowerShell to run them with, so the test is skipped, not faked.
+// roadmap: F2.12-AC3
+func TestWindowsTemplatesRunUnedited(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("needs Windows PowerShell")
+	}
+	cases := []struct {
+		id, output string
+		extra      []string
+	}{
+		{"parallel-windows", `"left branch done + right branch done"`, nil},
+		{"human-approval-windows", "", []string{"--approve", "approve"}},
+	}
+	for _, c := range cases {
+		args := append([]string{"run", filepath.Join(templateDir, c.id+".yaml"), "--store-dir", t.TempDir(), "--json"}, c.extra...)
+		code, stdout, stderr := invoke(t, context.Background(), args...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d: %s", c.id, code, stderr)
+		}
+		var out struct {
+			Status  string `json:"status"`
+			Outputs []struct {
+				Value json.RawMessage `json:"value"`
+			} `json:"outputs"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &out); err != nil || out.Status != "succeeded" {
+			t.Fatalf("%s: status %q (%v)", c.id, out.Status, err)
+		}
+		if c.output != "" && (len(out.Outputs) != 1 || string(out.Outputs[0].Value) != c.output) {
+			t.Errorf("%s: outputs %+v, want %s", c.id, out.Outputs, c.output)
 		}
 	}
 }

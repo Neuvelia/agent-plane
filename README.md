@@ -117,17 +117,68 @@ or downloads, no auto-update (the app makes no update request).
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
-agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
+agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
+agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
+agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--json | --watch]
+agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
+agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
 agentplane version
 ```
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
 API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
+
+`runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
+not offered on Windows yet, and the desktop app has no resume control). Nodes recorded as succeeded are not run again; results are recorded when all nodes running together have ended, so a node that finished beside one still running counts as started without a recorded end (whether to record each node as it ends is an open owner question). A node that started without a recorded end may have had
+side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
+retry is also refused while files that the interrupted node changed outside its allowed paths still differ. A node
+that the execution policy had blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run. It
+takes the launch settings of the first process (workspace directory, adapters, `--redact-env` names, whose variables
+must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
+the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. A human node that waited
+keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the prompt on a terminal. The flags also
+decide, in advance, a human node that has yet to ask, or one named in `--retry`; without a terminal every human node
+that the resume asks needs one. A run with `isolation: worktree` nodes keeps the base
+commit of its first process: the integration ref is moved back to the last kept unit, and the worktree of a retried
+node is removed only when it is provably the run's own. A secret that was changed since the first process is not noticed: its old
+value can reach the log and the command's output.
+
+`POST /runs/{id}/resume` of the loopback API is the same resume (`{"approve":[],"reject":[],"retry":[]}`; `202` with the
+run ID and warnings, `409` with the `E_RESUME_*` code otherwise). `serve` resumes only a run whose recorded workspace is
+the directory it works in, runs Agent nodes only with the adapters it was started with (same binary and option) in
+registered repositories, and never widens its own policy mode, concurrency or redactions. A run recorded as `audit`
+and resumed once by an enforcing `serve` has `enforce` in its log: unless the graph enforces, `runs resume` refuses it
+afterwards and only this route resumes it, in enforce mode. A human node that the body
+does not decide waits for `POST /runs/{id}/decisions/{nodeRun}`.
+
+`runs orphans` reports the processes a stored run may have left behind after its runner died
+(ADR-0083). Without `--terminate` it only reports: it signals nothing and changes no file. Every stored run (`run
+--store-dir` and `serve`) records the processes of its Shell nodes, agent CLIs and command Gates, and the Git commands
+of worktree isolation that change something (`git node "a"` in the report).
+The record does not hold read-only Git, the Git commands of `--record-diffs`, or a descendant that left its process
+group, and there is none without a store or on Windows, so an empty report does not prove that nothing of a run is
+still running. A run stored by an earlier version reads "no process record".
+
+`runs orphans RUN_ID --terminate` stops the `confirmed` process groups of one run whose runner is gone: SIGTERM,
+`--cancel-grace` (default 5s), SIGKILL (Linux and macOS). It refuses with `run_locked` while the run is in use and with
+`runner_alive` while a runner of it exists. Before every signal it proves the group again; without proof it sends
+nothing more and reports `leader_gone`. A group whose leader is already gone is only reported. It appends what it did to
+`processes.jsonl`; the event log is not changed and the run stays `interrupted`. Exit codes: 0 when every confirmed
+group is empty (also with nothing to do), 1 when one is not or the command refuses, 2 usage, 4 unknown run, 130
+interrupted. Exit 0 speaks only of `confirmed` groups: entries that cannot be verified are listed and may still run.
+As for a run, a first Ctrl+C starts no further group and leaves the current one its full grace; a second one skips
+the rest of the grace. Known limit: a child that the recorded leader starts from its own SIGTERM handler right before
+it exits may not be seen; it is then reported `leader_gone` and keeps running, although SIGTERM was already sent. On Windows there is nothing to terminate: the Job Object ends the children with the runner.
+
+A Git command of worktree isolation that is stopped can leave a worktree behind; one ended by SIGKILL can also leave it
+locked (`locked initializing` in `git worktree list`), which `git worktree prune` skips and `remove --force` refuses.
+Check with `mount` that nothing is mounted inside it, because a forced removal can delete the files behind a mount,
+then run `git worktree remove -f -f <path>`.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory
@@ -148,8 +199,10 @@ explicit graph and edge bindings, and a deterministic final graph output. Its
 Shell nodes map selected string inputs to child environment variables with
 `input_env`; the dependent output includes both branch values. The example
 uses `go run` for a portable helper process, so run it from the repository
-root with the Go toolchain installed. Other graphs may use any available
-executable and do not require Go at execution time.
+root with the Go toolchain installed: the version on the `go` line of `go.mod`
+or newer, because these examples set `GOTOOLCHAIN=local` and an older `go`
+does not download another toolchain for them. Other graphs may use any
+available executable and do not require Go at execution time.
 
 Human status and diagnostics go to stderr. Node stdout goes to stdout and
 node stderr goes to stderr, each labeled with node ID and stream. Default mode
@@ -162,13 +215,15 @@ cannot be combined with `--json`.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 23 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+carry `name`, `type`, and a JSON value of that type. Events use event schema 24 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
 numbers. A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
 current value of each named environment variable from event logs, normalized
 progress string fields, evidence and their human display, without putting the value in CLI arguments. The variable
-must be set. The same set also masks the printed run result: string and artifact reference
+must be set. From 8 bytes up, the value is also redacted in its hex, percent-encoded, Base64, JSON-escaped,
+line-ending and per-line forms; a value over 16 KiB or with too many lines stops the run before it starts.
+The same set also masks the printed run result: string and artifact reference
 outputs and failure messages carry the marker, and number, boolean or JSON outputs
 that redaction would change are withheld (`value: null`, declared `type` kept).
 Both carry `redacted: true`, which is absent when nothing was redacted. Values
@@ -177,8 +232,8 @@ passed to downstream nodes are not altered.
 A graph can declare secrets by reference (`secrets: {gh_token: {secret_ref: env/GITHUB_TOKEN}}`) and assign them
 to a Shell node with `config.secret_env: {GH_TOKEN: gh_token}`. The runner reads the variable once before the run
 starts, fails the run before any event when it is unset or empty, passes the value only to the assigned node's
-environment, and redacts it (and its hex, percent-encoded and Base64 forms) from events and output. A scan of the
-changed files of a granted node records whether the value was written into the workspace; it only reports. This
+environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
+changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
 every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
 
@@ -202,6 +257,26 @@ secret-reference values are masked. Each artifact keeps at most 64 MiB and a run
 at most 256 MiB; a cut is recorded as `truncated` with `omitted_bytes`. A failed
 write never changes the node's result: it is recorded as `failure: write_failed`
 and warned about on stderr. Artifacts are removed with their run by `runs prune`.
+
+`--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
+otherwise a usage error, exit 2) stores what a later resume of an interrupted run
+needs (F3.3, ADR-0070); `runs resume` (above) continues it. The run directory
+then also holds:
+
+- `values/<sha256>.json` (0600): the graph inputs and every accepted output,
+  complete and **not redacted**, so also `--redact-env` and secret-reference
+  values that a node printed. `node_finished.value_ref` names the files by hash; a
+  value never enters an event.
+- `resume.json` (0600): the launch settings, with local paths and variable names
+  and without secret values or credentials.
+
+Neither is exported, and `runs prune` removes both with their run. The option is
+independent of `--record-values`. Such a run starts no node and no further attempt
+once its event log cannot be written. `run` then exits 1 and the run ends failed
+with `E_EVENT_LOG_LOST`, unless every node had already succeeded; `serve` cancels
+the run, as it does for every run. If a value file cannot be
+written, the node's result is unchanged and a warning on stderr says that a resume
+may be refused.
 
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1. A closed stdout or stderr pipe also returns exit 1;
@@ -282,8 +357,8 @@ node's `environment_refs` names must also be passed as `--redact-env NAME`, or
 `run` stops with a usage error naming it (ADR-0058); redacting `HOME` masks
 paths under it in events. The supported protocol was
 verified against Codex CLI `0.163.0-alpha.10.2`; required flags are detected at
-run time. Codex uses `workspace-write`, approval policy `never`, no shared
-daemon, and ignored personal configuration while retaining execution rules.
+run time. Codex uses `workspace-write` (it limits writes, not reads), approval policy `never`, no shared
+daemon and ignored personal configuration; saved execution rules are skipped when the CLI lists `--ignore-rules`.
 
 Changed paths compare working-file and index snapshots before/after execution;
 unchanged dirty/staged/untracked files are omitted. Evidence records observed
@@ -383,6 +458,16 @@ See [the example graph](docs/examples/scoped-retry.yaml),
 [ADR-0015](docs/adr/0015-return-envelope-and-unit-acceptance.md) and the
 [real-Codex demo](docs/validation/F1.7-real-codex-demo.md), executed once on
 2026-11-17 against Codex 0.169.0.
+
+## Test command as a loop check (F1.4b)
+
+A loop's embedded Gate with `kind: test_command` runs a command and is green on
+exit 0. It runs with your rights in the workspace the node wrote, so a node that
+may edit the tests or the check script can change what is checked. To limit this,
+keep the check program (and, if possible, the tests) outside the node's workspace
+and name them by absolute path, or put a Human node after the loop and review the
+changed files. A node's `policy` `shell` and `commands` also govern this command.
+See [F1.4b](docs/features/F1.4b-test-command-loop-check.md).
 
 ## Changed-files scope check (F1.8)
 

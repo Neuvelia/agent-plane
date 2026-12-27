@@ -7,7 +7,7 @@ import type { CapabilityReport, CapabilityTool } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { Settings } from '../src/settings'
 import { ThemeProvider } from '../src/theme'
-import { agentLines, changeOutcome, restartOutcome, settingsTool, tableNotice } from '../src/settings/agentConfig'
+import { agentLines, canConnect, changeOutcome, missingKeys, restartOutcome, settingsTool, tableNotice } from '../src/settings/agentConfig'
 import type { AgentChangeResult, AgentRow, AgentSettings, EngineRestartResult } from '../src/types'
 
 // Settings -> Agents (F2.14 requirements 1 to 6, ADR-0062 decision 7) in a DOM, against a
@@ -38,6 +38,7 @@ const bridge = {
   repositories: vi.fn(),
   agentSettings: vi.fn<() => Promise<AgentSettings>>(),
   chooseAgentBinary: vi.fn<(id: string) => Promise<AgentChangeResult>>(),
+  connectFoundAgent: vi.fn<(id: string) => Promise<AgentChangeResult>>(),
   clearAgentBinary: vi.fn<(id: string) => Promise<AgentChangeResult>>(),
   setAgentModel: vi.fn<(id: string, model: string | null) => Promise<AgentChangeResult>>(),
   setAgentExtraNames: vi.fn<(id: string, names: string[]) => Promise<AgentChangeResult>>(),
@@ -98,13 +99,13 @@ describe('Settings, Agents rows', () => {
     bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'chosen' } })))
     await openAgents()
     expect(cards()).toEqual(['agent-codex', 'agent-claude', 'agent-opencode', 'agent-newagent'])
-    expect(q('agent-status-codex')?.textContent).toContain('Available')
+    expect(q('agent-status-codex')?.textContent).toContain('Ready')
     expect(q('agent-codex')?.textContent).toContain('0.169.0')
     expect(q('agent-file-codex')?.textContent).toBe('codex')
     // The engine reports an adapter it was started without as the plain CLI: shown as not configured.
-    expect(q('agent-status-claude')?.textContent).toContain('Not configured')
-    expect(q('agent-claude')?.textContent).toContain('Claude Code was found on PATH, but no program is chosen')
-    expect(q('agent-file-claude')?.textContent).toBe('Not chosen')
+    expect(q('agent-status-claude')?.textContent).toContain('Not connected')
+    expect(q('agent-claude')?.textContent).toContain('Claude Code is already on this computer. Connect it')
+    expect(q('agent-file-claude')?.textContent).toBe('Not chosen yet')
   })
 
   it('chooses, changes and clears a program by adapter id only and reads Detect again after the restart [F2.14-AC1]', async () => {
@@ -118,13 +119,13 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-file-claude')?.textContent).toBe('claude')
     expect(q('agents-restart-applied')).not.toBeNull()
     expect(capabilityReads()).toBe(before + 1)
-    expect(q('agent-status-claude')?.textContent).toContain('Available')
+    expect(q('agent-status-claude')?.textContent).toContain('Ready')
     expect(q('agent-choose-claude')?.textContent).toBe('Change…')
 
     bridge.clearAgentBinary.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table()) })
     await click(q('agent-clear-claude'))
     expect(bridge.clearAgentBinary.mock.calls).toEqual([['claude']])
-    expect(q('agent-file-claude')?.textContent).toBe('Not chosen')
+    expect(q('agent-file-claude')?.textContent).toBe('Not chosen yet')
     expect(q('agent-clear-claude')).toBeNull()
   })
 
@@ -135,10 +136,10 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-notice-claude')).toBeNull()
     bridge.chooseAgentBinary.mockResolvedValue({ ok: false, reason: 'invalid' })
     await click(q('agent-choose-claude'))
-    expect(q('agent-notice-claude')?.textContent).toContain('absolute path')
+    expect(q('agent-notice-claude')?.textContent).toContain('use this file')
     bridge.chooseAgentBinary.mockRejectedValue(new Error('main did not answer'))
     await click(q('agent-choose-claude'))
-    expect(q('agent-notice-claude')?.textContent).toBe('The agent settings could not be saved.')
+    expect(q('agent-notice-claude')?.textContent).toBe("Your agent settings couldn't be saved.")
   })
 
   it('shows the restart notice while a change waits, and restarts only through main [F2.14-AC1]', async () => {
@@ -146,7 +147,7 @@ describe('Settings, Agents rows', () => {
     const pending = view(table({ claude: { file: 'claude', source: 'chosen' } }), { pending: true })
     bridge.chooseAgentBinary.mockResolvedValue({ ok: true, applied: 'pending', settings: pending })
     await click(q('agent-choose-claude'))
-    expect(q('agents-pending')?.textContent).toContain('applies after the engine restarts')
+    expect(q('agents-pending')?.textContent).toContain('takes effect after a restart')
     bridge.restartEngine.mockResolvedValue({ ok: false, reason: 'runs_active', settings: pending })
     await click(q('agents-restart'))
     expect(q('agents-restart-runs_active')).not.toBeNull()
@@ -162,7 +163,7 @@ describe('Settings, Agents rows', () => {
 
   it('reads the rows again from main after a refresh, never from component state [F2.14-AC1]', async () => {
     await openAgents()
-    expect(q('agent-file-claude')?.textContent).toBe('Not chosen')
+    expect(q('agent-file-claude')?.textContent).toBe('Not chosen yet')
     bridge.agentSettings.mockResolvedValue(view(table({ claude: { file: 'claude', source: 'chosen' } }), { pending: true }))
     act(() => root.unmount())
     root = createRoot(host)
@@ -265,7 +266,7 @@ describe('Settings, Agents rows', () => {
   it('says the adapter table could not be read and offers a restart (spec Failure behavior) [F2.14-AC1]', async () => {
     bridge.agentSettings.mockResolvedValue(view([], { catalogue: 'failed' }))
     await openAgents()
-    expect(q('agents-table-failed')?.textContent).toContain('could not be read')
+    expect(q('agents-table-failed')?.textContent).toContain('be loaded')
     expect(q('agents-table-failed')?.getAttribute('role')).toBe('alert')
     // Neutral about the sidecar environment: what main does with provider names is main's (ADR-0062).
     expect(q('agents-table-failed')?.textContent).not.toMatch(/key|removed/i)
@@ -278,7 +279,7 @@ describe('Settings, Agents rows', () => {
   it('says agents.json was ignored, and marks a row the engine refused at start [F2.14-AC1]', async () => {
     bridge.agentSettings.mockResolvedValue(view(table({ opencode: { file: 'opencode', source: 'chosen', invalid: true } }), { ignored: true }))
     await openAgents()
-    expect(q('agents-table-ignored')?.textContent).toContain('agents.json')
+    expect(q('agents-table-ignored')?.textContent).toContain('no agent is connected')
     expect(q('agent-invalid-opencode')).not.toBeNull()
     expect(q('agent-invalid-claude')).toBeNull()
   })
@@ -300,7 +301,7 @@ describe('Settings, Agents rows', () => {
     bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'env_fallback' } }), { pending: true }))
     await openAgents('pl')
     expect(q('agent-fallback-codex')?.textContent).toBe('z AGENTPLANE_CODEX_BIN (przestarzałe)')
-    expect(q('agents-restart')?.textContent).toBe('Uruchom silnik ponownie')
+    expect(q('agents-restart')?.textContent).toBe('Uruchom ponownie')
     expect(q('agent-claude')?.textContent).toContain('nieustawiona w środowisku aplikacji')
   })
 
@@ -337,5 +338,102 @@ describe('agent settings model', () => {
     expect(restartOutcome({ ok: false, reason: 'unknown', settings: view([]) })).toBe('unknown')
     expect(tableNotice(view([], { catalogue: 'failed', ignored: true }))).toBe('settings.agents.tableFailed')
     expect(tableNotice(view([]))).toBeNull()
+  })
+})
+
+describe('Settings, Agents on Windows (ADR-0087)', () => {
+  it('keeps only Disconnect, for a program chosen earlier', async () => {
+    capabilities = { ...report([{ id: 'codex', kind: 'agent_adapter', status: 'unsupported_platform' }]), engine: { ...linux.engine, os: 'windows' } }
+    bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex.exe', source: 'chosen' } })))
+    await openAgents()
+    expect(q('agents-windows')).not.toBeNull()
+    expect(cards()).toEqual(['agent-codex'])
+    expect([...q('agent-codex')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Disconnect'])
+    bridge.clearAgentBinary.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table()) })
+    await click(q('agent-clear-codex'))
+    expect(bridge.clearAgentBinary.mock.calls).toEqual([['codex']])
+    expect(cards()).toEqual([])
+  })
+})
+
+describe('Settings, Agents: Connect (F2.14 requirement 1a, ADR-0088)', () => {
+  const found = { id: 'claude', kind: 'agent_cli' as const, status: 'detected_no_adapter' as const }
+
+  it('[F2.14-AC11] connects a program found on this computer by id and keeps Choose program as the second choice', async () => {
+    capabilities = report([found])
+    await openAgents()
+    expect(q('agent-connect-claude')?.className).toContain('primary')
+    expect(q('agent-choose-claude')?.className).not.toContain('primary')
+    expect(q('agent-claude')?.textContent).not.toContain('PATH')
+    bridge.chooseAgentBinary.mockRejectedValue(new Error('not used'))
+    bridge.connectFoundAgent.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table({ claude: { file: 'claude', source: 'chosen' } })) })
+    await click(q('agent-connect-claude'))
+    expect(bridge.connectFoundAgent.mock.calls).toEqual([['claude']])
+    expect(q('agent-file-claude')?.textContent).toBe('claude')
+    expect(q('agent-connect-claude')).toBeNull()
+    expect(q('agents-restart-applied')).not.toBeNull()
+  })
+
+  it('[F2.14-AC11] says nothing on Cancel and says so when the program is gone', async () => {
+    capabilities = report([found])
+    await openAgents()
+    bridge.connectFoundAgent.mockResolvedValue({ ok: false, reason: 'cancelled' })
+    await click(q('agent-connect-claude'))
+    expect(q('agent-notice-claude')).toBeNull()
+    bridge.connectFoundAgent.mockResolvedValue({ ok: false, reason: 'not_found' })
+    await click(q('agent-connect-claude'))
+    expect(q('agent-notice-claude')?.textContent).toContain('Choose program')
+  })
+
+  it('[F2.14-AC11] says that a standalone program is needed when a connected one does not start', async () => {
+    capabilities = report([{ id: 'claude', kind: 'agent_adapter', status: 'error', reason: 'probe_failed' }])
+    bridge.agentSettings.mockResolvedValue(view(table({ claude: { file: 'claude', source: 'chosen' } })))
+    await openAgents()
+    expect(q('agent-claude')?.textContent).toContain('standalone program')
+  })
+
+  it('[F2.14-AC11] offers Connect only for a found program, nothing chosen, on a system with agents', () => {
+    const line = (reason: string, over: Partial<AgentRow> = {}) => ({ id: 'claude', tool: { ...found, kind: 'agent_adapter' as const, status: 'not_configured' as const, version: '', reason }, config: row('claude', 'Claude Code', over) })
+    expect(canConnect(line('found_on_path'), 'linux')).toBe(true)
+    expect(canConnect(line('found_on_path'), 'darwin')).toBe(true)
+    expect(canConnect(line('found_on_path'), 'windows')).toBe(false)
+    expect(canConnect(line('no_binary_configured'), 'linux')).toBe(false)
+    expect(canConnect(line('platform_not_supported'), 'linux')).toBe(false)
+    expect(canConnect(line('found_on_path', { file: 'claude', source: 'chosen' }), 'linux')).toBe(false)
+    expect(canConnect(line('found_on_path', { file: 'codex', source: 'env_fallback' }), 'linux')).toBe(false)
+    expect(canConnect({ id: 'claude', tool: line('found_on_path').tool }, 'linux')).toBe(false)
+  })
+
+  it('[F2.14-AC11] shows no Connect on Windows', async () => {
+    capabilities = { ...report([found]), engine: { ...linux.engine, os: 'windows' } }
+    await openAgents()
+    expect(q('agent-choose-claude')).toBeNull()
+    expect(q('agent-connect-claude')).toBeNull()
+  })
+
+  const claude = (set: string[], over: Partial<AgentRow> = {}) =>
+    row('claude', 'Claude Code', { file: 'claude', source: 'chosen', providerNames: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'], env: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', ...(over.extraNames ?? [])].map((name) => ({ name, set: set.includes(name) })), ...over })
+
+  it('[F2.14-AC11] a missing key is one sentence outside the closed Advanced section', async () => {
+    bridge.agentSettings.mockResolvedValue(view([claude([])]))
+    await openAgents()
+    expect(q('agent-missing-claude')?.textContent).toContain('ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN')
+    expect(q('agent-advanced-claude')?.hasAttribute('open')).toBe(false)
+    expect(q('agent-advanced-claude')?.contains(q('agent-env-claude'))).toBe(true)
+    expect(q('agent-advanced-claude')?.contains(q('agent-names-claude'))).toBe(true)
+    expect(q('agent-advanced-claude')?.contains(q('agent-missing-claude'))).toBe(false)
+  })
+
+  it('[F2.14-AC11] either provider name is enough; an extra name that is not set is still missing', () => {
+    expect(missingKeys(claude(['ANTHROPIC_API_KEY']))).toEqual([])
+    expect(missingKeys(claude(['CLAUDE_CODE_OAUTH_TOKEN'], { extraNames: ['OTHER_KEY'] }))).toEqual([['OTHER_KEY']])
+    expect(missingKeys(claude(['ANTHROPIC_API_KEY'], { extraNames: ['ANTHROPIC_API_KEY'] }))).toEqual([])
+    expect(missingKeys(row('codex', 'Codex'))).toEqual([])
+  })
+
+  it('[F2.14-AC11] says nothing about keys for an agent that is not connected', async () => {
+    bridge.agentSettings.mockResolvedValue(view([claude([], { file: null, source: 'none' })]))
+    await openAgents()
+    expect(q('agent-missing-claude')).toBeNull()
   })
 })

@@ -48,6 +48,7 @@ var legacyLayers = map[string]layer{
 	"internal/agent/grok":        layerAdapter,
 	"internal/agent/copilot":     layerAdapter,
 	"internal/agent/opencode":    layerAdapter,
+	"internal/agent/model":       layerAdapter, // edit replies of the future model adapter (F1.6b)
 	"internal/agent/cliproc":     layerAdapter, // shared CLI process/JSON helpers; same family as agent and codex
 	"internal/shell":             layerAdapter,
 	"internal/gate":              layerAdapter,

@@ -17,7 +17,7 @@ const (
 	CodeGitVersion   Code = "git_version"   // Git missing or older than 2.38
 	CodeDirtyTracked Code = "dirty_tracked" // tracked files have uncommitted changes
 	CodeSubmodule    Code = "submodule"     // source contains a gitlink
-	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter driver
+	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter or merge driver
 	CodeWorktreeRoot Code = "worktree_root" // unsafe or unusable worktree root
 	CodePathTooLong  Code = "path_too_long" // a tracked path does not fit below the worktree root (Windows)
 	CodeCreate       Code = "worktree_create"
@@ -25,7 +25,10 @@ const (
 	CodeNestedRepo   Code = "nested_repository" // a unit's worktree contains a nested repository
 	CodeIntegrate    Code = "integrate"
 	CodeRemove       Code = "worktree_remove"
-	CodeReplaced     Code = "directory_replaced" // a worktree directory no longer leads to itself
+	CodeReplaced     Code = "directory_replaced"  // a worktree directory no longer leads to itself
+	CodeMounted      Code = "mounted"             // something is mounted inside the worktree
+	CodeMountTable   Code = "mount_table"         // the list of mounts cannot be read
+	CodeNotProven    Code = "worktree_not_proven" // a directory of an earlier process cannot be proven to be its worktree
 	CodeInvalidInput Code = "invalid_input"
 	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
 	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system
@@ -45,8 +48,33 @@ func (e *Error) Unwrap() error { return e.cause }
 // names, which the runtime answers with its own suggestion.
 func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
 
+// CleanupAdvice returns what the user must know before removing by hand a
+// worktree that Remove kept because of a mount, because mounts could not be ruled
+// out or because its root was replaced, or that Adopt could not prove to be the
+// run's own, and "" for every other failure.
+func (e *Error) CleanupAdvice() string {
+	if e.MountRefused() || e.Code == CodeReplaced || e.Code == CodeNotProven {
+		return e.Message
+	}
+	return ""
+}
+
+// MountRefused reports whether the failure is about a mount inside the worktree
+// or a list of mounts that cannot be read.
+func (e *Error) MountRefused() bool { return e.Code == CodeMounted || e.Code == CodeMountTable }
+
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}
+}
+
+// annotate returns cause, keeping the code and message of the *Error in of,
+// with note added to the message.
+func annotate(cause, of error, note string) error {
+	var found *Error
+	if !errors.As(of, &found) {
+		return cause
+	}
+	return fail(found.Code, found.Message+"; "+note, cause)
 }
 
 func asRunError(err error, target **gitstate.RunError) bool { return errors.As(err, target) }

@@ -36,11 +36,11 @@ describe('approval context model', () => {
   it('keeps unobserved changed files unknown instead of an empty list', () => {
     for (const u of approvalContext(reduceAll(waiting), ['fast', 'flaky'])) {
       expect(u.files).toBeUndefined()
-      expect(u.moreFiles).toBe(0)
+      expect(u.outside).toBe(0)
     }
   })
 
-  it('bounds the changed files and counts the rest, from the last attempt', () => {
+  it('lists every changed file of the last attempt', () => {
     const paths = Array.from({ length: MAX_CONTEXT_FILES + 3 }, (_, i) => `src/f${String(i).padStart(2, '0')}.go`)
     const evidence = {
       ...lastAttemptStarted,
@@ -49,11 +49,10 @@ describe('approval context model', () => {
       payload: { changed_files: paths.map((path) => ({ path })) },
     } as unknown as ApEvent
     const [u] = approvalContext(reduceAll([...waiting.slice(0, -1), evidence]), ['flaky'])
-    expect(u!.files).toEqual(paths.slice(0, MAX_CONTEXT_FILES))
-    expect(u!.moreFiles).toBe(3)
+    expect(u!.files).toEqual(paths)
   })
 
-  it('sorts the observed paths before bounding so the listed files are deterministic', () => {
+  it('sorts the observed paths so the listed files are deterministic', () => {
     const paths = Array.from({ length: MAX_CONTEXT_FILES + 2 }, (_, i) => `src/f${String(i).padStart(2, '0')}.go`)
     const shuffled = [...paths].reverse()
     const evidence = {
@@ -63,8 +62,7 @@ describe('approval context model', () => {
       payload: { changed_files: shuffled.map((path) => ({ path })) },
     } as unknown as ApEvent
     const [u] = approvalContext(reduceAll([...waiting.slice(0, -1), evidence]), ['flaky'])
-    expect(u!.files).toEqual(paths.slice(0, MAX_CONTEXT_FILES))
-    expect(u!.moreFiles).toBe(2)
+    expect(u!.files).toEqual(paths)
   })
 
   it('shows the node-level changed files of an upstream node without attempts', () => {
@@ -79,15 +77,26 @@ describe('approval context model', () => {
     expect(u!.files).toEqual(['a.go', 'b.go'])
   })
 
-  it('never shows the files of an earlier, rejected attempt next to the accepted check', () => {
-    const evidence = {
-      ...attemptStarts[0]!,
-      type: 'node_evidence',
-      sequence: 1000,
-      payload: { changed_files: [{ path: 'src/rejected.go' }] },
-    } as unknown as ApEvent
-    const [u] = approvalContext(reduceAll([...waiting.slice(0, -1), evidence]), ['flaky'])
+  const observedBy = (start: ApEvent, sequence: number, ...paths: string[]) =>
+    ({ ...start, type: 'node_evidence', sequence, payload: { changed_files: paths.map((path) => ({ path })) } }) as unknown as ApEvent
+
+  it('[F3.9d-AC7] lists the changed files of every attempt beside the accepted check', () => {
+    const earlier = observedBy(attemptStarts[0]!, 1000, 'other/a.yml', 'src/b.go')
+    const later = observedBy(lastAttemptStarted, 1001, 'src/b.go', 'src/c.go')
+    const [u] = approvalContext(reduceAll([...waiting.slice(0, -1), earlier, later]), ['flaky'])
     expect(u!.check?.verdict).toBe('green')
+    expect(u!.files).toEqual(['other/a.yml', 'src/b.go', 'src/c.go'])
+    expect(u!.incomplete).toBe(false)
+  })
+
+  it('keeps the files of an earlier attempt when the last one was not observed', () => {
+    const [u] = approvalContext(reduceAll([...waiting.slice(0, -1), observedBy(attemptStarts[0]!, 1000, 'a.go')]), ['flaky'])
+    expect(u!.files).toEqual(['a.go'])
+    expect(u!.incomplete).toBe(true)
+  })
+
+  it('does not call an empty list complete while an attempt was not observed', () => {
+    const [u] = approvalContext(reduceAll([...waiting.slice(0, -1), observedBy(lastAttemptStarted, 1000)]), ['flaky'])
     expect(u!.files).toBeUndefined()
   })
 })

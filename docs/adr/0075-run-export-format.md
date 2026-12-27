@@ -57,6 +57,24 @@ Accepted by the owner on 2026-12-20, including its amendments.
    that succeeded or failed without a cause, a log older than event schema 13, an interrupted run without
    `run_finished`) and when the recorded value is outside that closed vocabulary, so no free text reaches it.
    `export_schema_version` stays `1`, and the CSV keeps its 12 columns (decision 3 amendment).
+
+   *Amendment 2026-12-27 (resumed runs, F3.3 / ADR-0070, #207; implemented as recommended, awaiting the
+   owner's confirmation):* a node that a resume retried has several node runs, which this ADR did not foresee.
+   For such a run, in JSON and CSV:
+
+   - attempts are listed node run after node run in log order, then by number, so numbers can repeat;
+   - an attempt of an abandoned node run (one that a later node run of the same node replaced) without an
+     outcome is `cancelled` and does not take the node's `failure_kind` as its reason. An abandoned node run
+     that started without attempt events is one synthetic `cancelled` attempt; one that never started and
+     recorded no check, decision or usage is not listed;
+   - a duration that would span two processes is unknown and omitted;
+   - node-level checks, decisions and usage belong to the last attempt of the node run that recorded them,
+     not to the node's last attempt (this narrows Consequences for resumed runs only);
+   - the export does not say that a run was resumed.
+
+   `export_schema_version` stays `1`: no field, column or status word is added, removed or renamed, and the
+   export of a run that was never resumed is unchanged. The changed order, status, duration and attachment
+   touch only resumed runs; `runs resume` ships together with this rule, so no earlier export of one exists.
 6. **Artifact bundle manifest** (roadmap "opcjonalny") and every export of artifact or other content are
    out of v1 and deferred to the derived feature **F3.7b** (registered `not_started`, depends on F3.5 and
    F3.7). F3.7b also owns the `runs artifact` command and the artifact content export that ADR-0074 (decision D5) defers to F3.7b. The `serve`
@@ -126,7 +144,8 @@ Cons:
   attempt's outputs are recorded, so failed nodes and red loop attempts have none. F3.10-AC2 is met only
   conditionally until a usage-bearing event is decided with F3.10 (F3.7-Q1).
 - One check per attempt is not enough: node-level checks (Gate node, workspace secret-scan) have no attempt id
-  and are attached to the node's last attempt.
+  and are attached to the node's last attempt (in a resumed run: the last attempt of the node run that
+  recorded them, decision 5 amendment 2026-12-27).
 - Node type needs `graph.yaml`; a missing or unparsable snapshot yields an empty `node_type`.
 - A second public contract (export format) to maintain next to the event schema.
 
@@ -134,7 +153,8 @@ Cons:
 
 No change to graphs, events, storage or existing commands; `runs export` is new. Old logs export with fewer
 facts (for example no attempts before schema 6, no repo context before schema 15). Future export versions
-coexist with v1 by `export_schema_version`; v1 output for a given run changes only by additive fields.
+coexist with v1 by `export_schema_version`; v1 output for a given run changes only by additive fields
+(resumed runs: see the decision 5 amendment of 2026-12-27).
 
 ## Validation
 

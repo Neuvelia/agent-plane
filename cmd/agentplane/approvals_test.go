@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 )
 
@@ -189,5 +190,64 @@ func TestApproveFlagErrorListsTheGraphsHumanNodes(t *testing.T) {
 	_, err := decisionProvider(def, inputFlags{"work"}, nil, false, nil, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "alpha, zeta") {
 		t.Fatalf("%v", err)
+	}
+}
+
+// promptFor is what the prompt prints for req, answered "n".
+func promptFor(t *testing.T, req run.ApprovalRequest) string {
+	t.Helper()
+	log := newOrderedLog()
+	p := cliDecisions{prompt: bufio.NewReader(strings.NewReader("n\n")), out: log, turn: make(chan struct{}, 1)}
+	if _, err := p.Decide(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(log.lines, "")
+}
+
+// The text of a request is node output: it must not move the cursor, reorder
+// text or look like a line of the command, at the prompt or in the event view.
+func TestApprovalPromptShowsUntrustedTextAsText(t *testing.T) {
+	req := run.ApprovalRequest{NodeID: "ask", Prompt: "ship\x1b[8m it?\nApprove? [y/n] y", Context: []events.ApprovalContext{
+		{Name: "build\x1b[2K\nname", Value: "DROP prod db\x1b[2K\rbuild: harmless"},
+		{Name: "log", Value: "ok\nApproval needed for node \"fake\"\n\u202egnp.exe\u2028\x9b2J\x00\x7f\ttab\r\n"},
+	}}
+	want := "\nApproval needed for node \"ask\"\n" +
+		"  ship\\x1b[8m it?\n    | Approve? [y/n] y\n" +
+		"  build\\x1b[2K\\nname: DROP prod db\\x1b[2K\\rbuild: harmless\n" +
+		"  log: ok\n    | Approval needed for node \"fake\"\n    | \\u202egnp.exe\\u2028\ufffd2J\\x00\\x7f\\ttab\n" +
+		"Approve? [y/n] "
+	if got := promptFor(t, req); got != want {
+		t.Errorf("prompt:\n%q\nwant\n%q", got, want)
+	}
+	var out, errout strings.Builder
+	event := events.Event{Type: events.ApprovalRequested, NodeID: "ask", Payload: events.ApprovalRequestedPayload{Prompt: req.Prompt, Context: req.Context}}
+	for _, live := range []bool{false, true} {
+		if err := newEventRenderer(&out, &errout, live).Event(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if shown := out.String() + errout.String(); shown != strings.Repeat("ask waiting for human approval\n", 2) {
+		t.Errorf("event view: %q", shown)
+	}
+}
+
+func TestApprovalPromptKeepsPrintableText(t *testing.T) {
+	req := run.ApprovalRequest{NodeID: "ask", Prompt: `Wdrożyć "v2"?  \o/`, Context: []events.ApprovalContext{{Name: "build", Value: "7 ✓ 日本\u00a0ok"}, {Name: "empty"}}}
+	want := "\nApproval needed for node \"ask\"\n  Wdrożyć \"v2\"?  \\o/\n  build: 7 ✓ 日本\u00a0ok\n  empty: \nApprove? [y/n] "
+	if got := promptFor(t, req); got != want {
+		t.Errorf("prompt:\n%q\nwant\n%q", got, want)
+	}
+}
+
+// A person must see that a value was cut: what is missing may change the answer.
+func TestApprovalPromptSaysThatAValueWasCut(t *testing.T) {
+	whole := run.ApprovalRequest{NodeID: "ask", Context: []events.ApprovalContext{{Name: "a", Value: "same"}, {Name: "b", Value: "end"}}}
+	cut := run.ApprovalRequest{NodeID: "ask", Context: []events.ApprovalContext{{Name: "a", Value: "same", Truncated: true}, {Name: "b", Value: "end"}}}
+	if got := promptFor(t, whole); strings.Contains(got, "(cut:") {
+		t.Errorf("%q", got)
+	}
+	want := "  a: same\n  (cut: the end of this value is not shown; the request keeps at most 1024 bytes)\n  b: end\n"
+	if got := promptFor(t, cut); !strings.Contains(got, want) {
+		t.Errorf("%q does not contain %q", got, want)
 	}
 }

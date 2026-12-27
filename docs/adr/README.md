@@ -59,13 +59,14 @@ F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 
 amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278; amended 2026-12-22, #412),
 amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
 extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting);
-D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1 and O2 implemented, nothing calls them yet, O3-O7 not): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
+D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1-O7 implemented; no `runs resume` command calls O6 yet): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414),
-[ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner).
+[ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner),
+[ADR-0086 - Fail closed on an unobserved scan window; event schema 24 for the widened policy_violation](0086-fail-closed-on-an-unobserved-scan-and-schema-24.md) (F3.9, #448; accepted 2026-12-23 by the owner, decisions 1 and 2 = A; amends ADR-0029).
 
-F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5):
+F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5; amended 2026-12-27 for resumed runs, #207, awaiting the owner's confirmation):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
 Owner-decision gaps (Q17, 2026-11-26):
@@ -101,6 +102,7 @@ Desktop presentation:
 [ADR-0046 - The Inbox triage queue replaces the Dashboard](0046-inbox-replaces-dashboard.md) (F2.5b),
 [ADR-0047 - Desktop light theme and profile menu](0047-desktop-light-theme-and-profile-menu.md) (F2.5c),
 [ADR-0048 - Welcome and setup as a four-step setup](0048-four-step-setup.md) (F2.11, F2.12; proposed 2026-11-27),
+F2.11: [ADR-0087 - First start: the whole window, once, with agents connected in place](0087-first-start-full-window-once.md) (accepted 2026-12-27 by the owner; amends ADR-0048).
 [ADR-0049 - New run with a live preflight](0049-new-run-with-preflight.md) (F2.5e),
 [ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27),
 [ADR-0072 - Run inspector, revised: the run told as a story](0072-run-inspector-as-a-story.md) (F2.5g; proposed 2026-11-29; accepted 2026-12-19, D2; amended 2026-12-19, D1: timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView`, with the F2.7 check facts kept (2026-12-20); numbered 0051 before the merge with `main`; renumbered to 0072 to avoid a clash with another open PR),
@@ -132,6 +134,7 @@ F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact
 Development tooling (proposed):
 [ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).
+F3.11: [ADR-0076 - Local diagnostics bundle: an allowlisted JSON file written by a CLI command](0076-local-diagnostics-bundle.md) (proposed; builds on ADR-0025 and ADR-0027).
 F3.9d: [ADR-0078 - Blast radius levels v0](0078-blast-radius-levels-v0.md) (accepted 2026-12-18; builds on ADR-0071).
 
 Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the owner 2026-12-21 in PR #208, none implemented):
@@ -139,4 +142,8 @@ Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the
 [ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),
 [ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205),
 [ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
-[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3, 4 and 6 amended 2026-12-22, F3.3-Q6 to Q8: a pending run cancel is finished `cancelled`, a resumable run stores its launch context, a run without `--resumable` and an uncertain node without `--retry` refuse the resume).
+[ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3, 4 and 6 amended 2026-12-22, F3.3-Q6 to Q8: a pending run cancel is finished `cancelled`, a resumable run stores its launch context, a run without `--resumable` and an uncertain node without `--retry` refuse the resume; decisions 3, 4 and 5 amended 2026-12-23, F3.3-Q9 to Q11: a failed node only finishes the run `failed`, also over a pending run cancel, `--approve` / `--reject` decide a waiting human node and one that has yet to ask (Q10 = b), and a finishing resume checks no value, workspace or ref and leaves the ref; F3.3-Q12: a run whose nodes all succeeded and that has a graph output without a recorded value is finished `failed`; an uncertain unit's worktree in a finishing resume follows `--retain-worktrees`; decisions 3 and 7 amended 2026-12-24, F3.3-Q14 and Q15: `--retry` is refused while what an abandoned node run changed outside its scope still differs from its baseline and those facts raise a later approval level, and secret values are not compared between the two processes, which only warns; decision 3 amended 2026-12-27: a node that the execution policy had blocked in enforce mode is not run again, `E_RESUME_POLICY_BLOCKED`).
+
+F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0088-connect-an-agent-found-on-path.md) (accepted 2026-12-27 by the owner).
+
+F2.12: [ADR-0089 - Agent templates name no agent; the person's choice fills it in](0089-agent-templates-name-no-agent.md) (accepted 2026-12-27 by the owner; amends ADR-0052 and ADR-0087 decision 7).

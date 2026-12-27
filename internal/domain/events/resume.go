@@ -15,8 +15,8 @@ import (
 const SchemaResume = 21
 
 // RunResumed is appended first by a new process that continues an interrupted
-// run. It is a run-scoped fact: it carries no node correlation. Nothing emits
-// it before the resume entry point exists (F3.3 T4b).
+// run. It is a run-scoped fact: it carries no node correlation. The resume
+// entry point of the runtime emits it (F3.3 T4b).
 const RunResumed Type = "run_resumed"
 
 // MaxRuntimeVersion bounds run_resumed.runtime_version in bytes.

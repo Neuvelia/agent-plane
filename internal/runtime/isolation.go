@@ -73,7 +73,11 @@ type WorkspaceManager interface {
 	Preflight(ctx context.Context, sourceWorkspace string) (WorkspaceSource, error)
 	Create(ctx context.Context, source WorkspaceSource, runID, nodeRunID string) (Workspace, error)
 	Snapshot(ctx context.Context, workspace Workspace, unitRef string) (WorkspaceSnapshot, error)
-	Integrate(ctx context.Context, source WorkspaceSource, tipRef, unitCommit string) (WorkspaceIntegration, error)
+	// Integrate builds only on recordedTip, the commit the run last recorded
+	// for tipRef (empty: none yet).
+	Integrate(ctx context.Context, source WorkspaceSource, tipRef, recordedTip, unitCommit string) (WorkspaceIntegration, error)
+	// Remove deletes the workspace. Its error may be a cleanupRefusal, whose
+	// advice reaches the run result.
 	Remove(ctx context.Context, workspace Workspace) error
 	UnitRef(runID, nodeID string) (string, error)
 	IntegratedRef(runID string) (string, error)
@@ -170,7 +174,7 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if options.Workspaces == nil {
 		return isolationPlan{}, isolationFailure(d, ids[0], fmt.Sprintf("node %q: isolation worktree needs a workspace manager; none is configured for this run", ids[0]))
 	}
-	plan.source, err = resolveIsolationSource(ctx, d, ids, options.Workspaces)
+	plan.source, err = resolveIsolationSource(ctx, d, ids, options.preflightWorkspaces())
 	if err != nil {
 		return plan, err
 	}
@@ -253,6 +257,10 @@ type isolatedWorkspace struct {
 	released   bool
 	retained   bool
 	reason     string
+	advice     string // how to remove a kept worktree by hand; local to the run result
+	// doubt is why a directory of an earlier process is not provably the node
+	// run's own (F3.3); it is then never removed.
+	doubt error
 }
 
 // isolationError carries a fixed, safe diagnostic code; the wrapped manager
@@ -269,7 +277,7 @@ func (e *isolationError) DiagnosticCode() string { return e.code }
 // prepareIsolated creates the node's worktree and records it. It runs on the
 // coordinator, serially, so event order is deterministic.
 func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
-	handle, err := m.isolation.manager.Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
+	handle, err := m.isolation.managerFor(id).Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
 	if err != nil {
 		return &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating isolated workspace for node %q: %w", id, err)}
 	}
@@ -313,7 +321,7 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 		return fail("E_WORKSPACE_SNAPSHOT", "snapshotting the isolated workspace", err)
 	}
 	state.unitRef, state.unitCommit = unitRef, snapshot.Commit
-	result, err := m.isolation.manager.Integrate(ctx, m.isolation.source, tipRef, snapshot.Commit)
+	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, m.tipCommit, snapshot.Commit)
 	if err != nil {
 		return fail("E_WORKSPACE_INTEGRATE", "integrating the unit", err)
 	}
@@ -416,31 +424,11 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 			result.Units = append(result.Units, run.IsolatedUnit{NodeID: id, Ref: w.unitRef, Commit: w.unitCommit, Integrated: w.integrated})
 		}
 		if w.retained {
-			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason})
+			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason, CleanupAdvice: w.advice})
 		}
 	}
+	result.Retained = append(result.Retained, m.abandoned...)
 	return result
-}
-
-// removeInto removes the worktree and records the outcome in the release fact.
-func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, released *events.WorkspaceReleasedPayload) {
-	err := m.removeBounded(ctx, w.handle)
-	switch {
-	case err == nil:
-		released.Action = events.WorkspaceRemoved
-	case errors.Is(err, context.DeadlineExceeded):
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_timeout"
-	default:
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_failed"
-	}
-}
-
-// removeBounded removes a worktree under a context detached from cancellation
-// (a cancelled run must still clean up) but bounded in time.
-func (m *runMachine) removeBounded(ctx context.Context, w Workspace) error {
-	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.isolation.timeout)
-	defer cancel()
-	return m.isolation.manager.Remove(bounded, w)
 }
 
 // retention decides whether a terminal node run's worktree is removed and why.

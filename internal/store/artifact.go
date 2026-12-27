@@ -55,20 +55,52 @@ type Artifacts struct {
 
 // OpenArtifacts returns the artifact writer of a run. Call it once per run and
 // share the result between attempts and nodes: each value has its own run
-// budget, so two calls for one run get two budgets, and files already on disk
-// are not counted (a recount after a restart is F3.3). It creates nothing: the
-// artifacts directory appears with the first stored byte, so a run that keeps
-// no artifact has no directory. The run directory is not required to exist yet.
+// budget, so two calls for one run get two budgets. The artifacts already stored
+// count towards it, so a resumed run does not get a new budget (F3.3); a
+// directory that cannot be read is an error, never zero bytes. It creates
+// nothing: the artifacts directory appears with the first stored byte, so a run
+// that keeps no artifact has no directory. The run directory is not required to
+// exist yet.
 func (s Store) OpenArtifacts(runID string) (*Artifacts, error) {
 	if !ValidRunID(runID) {
 		return nil, fmt.Errorf("invalid run id %q", runID)
 	}
+	runDir := filepath.Join(s.Dir, runID)
+	stored, err := storedArtifactBytes(filepath.Join(runDir, artifactsDir))
+	if err != nil {
+		return nil, fmt.Errorf("count the stored artifacts of run %s: %w", runID, err)
+	}
 	return &Artifacts{
-		runDir:      filepath.Join(s.Dir, runID),
+		reserved:    stored,
+		runDir:      runDir,
 		maxArtifact: MaxArtifactBytes,
 		maxRun:      MaxRunArtifactBytes,
 		syncDir:     syncDir,
 	}, nil
+}
+
+// storedArtifactBytes is the size of the regular files in dir that are named
+// like an artifact; temporary files and anything else do not count.
+func storedArtifactBytes(dir string) (int64, error) {
+	entries, err := readArtifactsDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !ValidArtifactID(ArtifactID(e.Name())) {
+			continue
+		}
+		info, err := e.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // removed since it was listed
+		}
+		if err != nil {
+			return 0, err
+		}
+		total += info.Size()
+	}
+	return total, nil
 }
 
 // ArtifactResult describes a finished stream. Stored is false when no file

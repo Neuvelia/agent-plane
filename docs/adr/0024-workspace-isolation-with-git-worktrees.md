@@ -1,6 +1,6 @@
 # ADR-0024 - Workspace isolation with Git worktrees and deterministic integration
 
-**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425)
+**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434); 2026-12-26 (what the run's Git commands may run and write)
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -397,9 +397,118 @@ stopped before it starts; after a last timed-out attempt nothing more runs in th
 - Not covered: a symlinked file inside the directory and absolute paths to the source.
 - Not covered: changes to the worktree's Git metadata in the source's `.git/worktrees/<id>`. With its index replaced by a
   link to the source index, the snapshot stages into the source index (reproduced).
-- Not covered: a mount inside the worktree. It needs mount rights and is not detected, and `git worktree remove --force`
-  deletes the mounted files (reproduced with a bind mount on Linux). This predates the amendment.
+- Not covered by this amendment: a mount inside the worktree. It does not stop the node, unless it covers the root or `.git`. The
+  next amendment (#434) keeps the cleanup from deleting through it.
 - Only confinement closes these gaps (F3.9).
 - An Agent adapter collects its own evidence before the runtime can check. Through a replaced root it only reads the
   source, and that evidence is dropped.
 - No graph schema, semantic hash, event schema or exit code change. The diagnostic code is new.
+
+## Amendment (accepted, 2026-12-22): mounts inside a worktree
+
+**Decided by:** the owner, #434 D1 = A. It applies to isolated Agent and Shell nodes (ADR-0041).
+
+**Why.** `git worktree remove --force` deletes recursively and crosses mount points. With a directory bind-mounted into the
+worktree, Git emptied that directory and then failed with a busy mount point (reproduced on Linux). The same command
+deletes the worktree's Git directory, `.git/worktrees/<id>` of the source, in the same way. Root is not needed to mount:
+ordinary users can with FUSE (`fusermount3`) and on macOS with `hdiutil`.
+
+**Change.** Directly before that Git command, `Remove` lists the mount points. When one is the worktree root, the
+worktree's Git directory as recorded at creation, or lies below either, nothing is deleted: the worktree is kept, and the result names the mounts, the last mounted first, and the steps by
+hand: unmount, check that nothing is left, only then delete. AgentPlane never unmounts anything. The node is not stopped
+and its result does not change (option B was rejected), with one exception that #425 already made: a mount over the
+worktree root or its `.git` file changes that file, so it ends the node with `E_WORKSPACE_REPLACED`. Mounts above the
+worktree, such as a tmpfs `/tmp`, are normal. The mounts are also listed once before the root is resolved, because a dead
+FUSE or network mount over it looks like a replaced root or blocks.
+
+- **Linux:** `/proc/self/mountinfo`. Device numbers do not work: a bind mount from the same file system has the same one.
+  Paths are compared by component after their octal escapes are decoded. The kernel lists them relative to the root
+  directory of the process, so a container or chroot needs nothing special.
+- **An unreadable table refuses.** A missing `/proc`, a line in an unknown format, an empty table and one above 64 MiB all
+  keep the worktree; the advice names which it was. Runs stay usable on such a host, because a cleanup failure never changes a status; the cost is one
+  reported worktree per removal. The alternative, to delete anyway, risks the user's files.
+- **macOS:** `getfsstat` through `golang.org/x/sys`, already a dependency. The root keeps the letter case and
+  the Unicode form the user typed, the kernel reports what is on disk. A mount therefore also counts when its path has a
+  component with the name of the worktree, which is ASCII and holds the random run and node run IDs. It is compiled and vetted, but was not run on macOS with a real mount.
+- **Windows and other systems:** no check. Junctions and mounted volumes belong to ADR-0082.
+
+**Reporting.** `workspace_released` keeps the reason `cleanup_failed`; its `cleanup_error` is the new class
+`mount_check_failed`, or `remove_timeout` as before. The event schema is unchanged: the field was never a closed
+vocabulary, and mount points stay out of events. The run result carries the instructions: the CLI prints them in place of
+its general advice to delete by force, and `--json` has the new optional field `cleanup_advice` in
+`workspace_isolation.retained[]`. The refusal to remove a replaced root (#425) has it too, still with the class
+`remove_failed`: a forced removal by hand deletes what the root leads to when a copy of the `.git` file is there
+(reproduced). It is absent in every other case. The CLI envelope version stays 1. An API client sees the
+class and the path of the worktree, not the mount point.
+
+**Consequences.**
+
+- The check and the removal are two steps. A process that is still running can mount in between, and Git then deletes
+  through that mount. Git has no option against it, and an own recursive delete is no replacement (decision 8). When Git
+  fails, the mounts are read again, so that the user is not told to delete by force over a mount, also when they can no
+  longer be listed. Git has then usually dropped the registration, so the advice is to delete the rest by hand.
+- Mounts made in a producer's own mount namespace are not visible to AgentPlane, and Git does not cross them.
+- A snapshot still records the files behind a mount as the unit's own, and a producer can write through it. Only
+  confinement closes that (F3.9).
+- A worktree that is kept for another reason (`failed` or `always`) is not checked, and its report carries no warning
+  about mounts: whoever deletes it by hand must look for them.
+- Git metadata a producer rewrites to name another directory is still not detected, as in the previous amendment.
+
+## Amendment 2026-12-26: what the run's Git commands may run and write
+
+Implemented as recommended; owners may object in review. It applies to isolated Agent and Shell nodes.
+
+**Why.** Preflight checks the repository once. Units, Gates and the user act on the same repository and its
+configuration afterwards, so each later Git command must hold its own preconditions.
+
+**Configured commands.**
+
+- The filter refusal of decision 7 is repeated directly before `Create` writes files, before `Snapshot` stages and
+  before `Integrate` merges. `Create` adds the worktree with `--no-checkout`, reads the configuration again from inside
+  it (a conditional include can give the worktree settings the source root does not have) and only then writes the files
+  with `reset --hard`. `Create` removes a worktree it cannot finish (a refusal, a failed or a cancelled checkout), also
+  when the run is being cancelled, bounded by the timeout of a mutating command; when that removal fails, the error
+  names the path.
+- Git never runs a configured merge driver. A `merge.<name>.driver` key is refused by preflight, so that no unit works
+  for a result that cannot be integrated, and again before `Integrate`. Plain Git has no option that ignores drivers
+  without knowing their names. A repository with a merge driver, accepted before, now needs `isolation: none`.
+- Both refusals use the code `filter_driver`. Driver names are read NUL-separated, so a name with a space is refused too.
+- A refused `Snapshot` or `Integrate` fails the node as before (`E_WORKSPACE_SNAPSHOT`, `E_WORKSPACE_INTEGRATE`), and
+  the worktree is retained.
+- The check and the Git command are two steps: a process still running can change the configuration in between.
+
+**Refs of a run.** Every `update-ref` of a run ref uses `--no-deref`, and `Snapshot` and `Integrate` refuse a ref of
+the run that is symbolic. The runner creates plain refs only.
+
+**Removal.** `Create` (and `Adopt`) store the worktree's `.git` file and the `gitdir` and `commondir` files of its
+metadata directory. `Remove` compares them, and that the metadata directory is still a plain directory at its place,
+before it asks Git to delete anything. On a difference the worktree is kept and reported (`directory_replaced`,
+with cleanup advice). A missing worktree directory or metadata directory is left to Git, which then deletes nothing
+of them. As with mounts, the check and the removal are two steps.
+
+**Integration tip.** `Integrate` is given the commit the run last recorded for the integration ref (none before the
+first unit; at a resume, the kept tip of the log) and builds on nothing else: a ref that is elsewhere, or gone, is
+refused and left unchanged, and the compare-and-swap expects that same value. The ref update is the last step of
+`Integrate`, so a failure before it leaves the ref where the log says it is. Accepted values and unit refs stay.
+
+**Nested `.git` entries (the Git control-file guard of ADR-0051, so also without isolation).** The guard also fails
+the run when a `.git` entry (any letter case) appears anywhere below the workspace, ignored folders included: it makes
+Git read another repository there. The walk lists directories only, follows no link, does not enter `.git`, passes over
+folders this user may not list, and fails closed above 2,000,000 entries (measured: about 40 ms for 55,000 entries on
+Linux ext4, twice per attempt). A `.git` that a concurrent Shell node or the user creates inside the workspace during a
+guarded attempt fails it too. Entries that existed before and were changed are not covered, and neither are adapters
+without the guard (Codex) or Shell nodes.
+
+**Stored objects.** The merge, commit, staging and comparison steps of `Snapshot` and `Integrate` run with
+`GIT_NO_REPLACE_OBJECTS=1`: they build on the objects the recorded ids name. Known limit: `Create` still checks out
+through `refs/replace`, because a repository may use replacements on purpose; where the base commit's objects are
+replaced, the unit's snapshot records the checked-out content as the unit's own change.
+
+**Owners may object in review.**
+
+- A merge driver that is defined and not used by any attribute is refused too. Deciding which drivers a merge would use
+  is not reliable before the merge. Only the repository's own configuration counts; global and system configuration are
+  not read.
+- The nested `.git` rule applies to every adapter that has the guard, with or without isolation. It holds for the attempt
+  that saw the entry appear: the entry stays on disk and the next run takes it as its baseline, so the failure message
+  asks to delete it before running again.

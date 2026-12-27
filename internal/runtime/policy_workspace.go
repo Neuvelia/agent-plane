@@ -37,10 +37,12 @@ var errPolicyBlocked = errors.New("the execution policy blocked this node run")
 // secret_in_workspace Check Result of a node holding a grant, and the changed
 // files outside the paths.write patterns of a node whose writes the run
 // detects, already redacted. A window that could not be read leaves
-// strayWrites empty: nothing was observed, so nothing is recorded.
+// strayWrites empty and lists in unobserved the permissions it was opened for
+// (policy_unobserved.go).
 type workspaceScan struct {
 	secret      *events.GateCheckPayload
 	strayWrites []string
+	unobserved  []string
 }
 
 // writePlans returns the paths.write rules of every Shell node whose writes
@@ -97,7 +99,8 @@ func strayWrites(changed []string, rules scope.Rules, redact func(string) string
 // recordWorkspaceScans emits each finished node's scan results before anything
 // else the coordinator derives from the result, so they precede
 // workspace_integrated and node_finished: the secret_in_workspace Check
-// Result, then the policy facts derived from it and from the changed files. A
+// Result, then the policy facts derived from it, from the changed files or
+// from a window that could not be read. A
 // block it decides is stored on results so that the node fails as
 // policy_blocked.
 func (m *runMachine) recordWorkspaceScans(results []completedNode) {
@@ -112,6 +115,9 @@ func (m *runMachine) recordWorkspaceScans(results []completedNode) {
 		}
 		if len(scan.strayWrites) > 0 {
 			m.recordStrayWrites(results[i].id, scan.strayWrites)
+		}
+		if len(scan.unobserved) > 0 {
+			m.recordUnobservedScan(&results[i], scan.unobserved)
 		}
 	}
 }

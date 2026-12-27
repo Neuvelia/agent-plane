@@ -176,7 +176,9 @@ func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSessio
 
 // finishScan reads the window once and derives both results from that one
 // observation: the secret check of a granted node and the stray writes of a
-// node whose writes the run detects.
+// node whose writes the run detects. A window that could not be read gives a
+// green secret_scan_unobserved check, no stray writes, and the permissions it
+// leaves unobserved.
 func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan scanPlan, redactor *logRedactor) workspaceScan {
 	observation := m.observe(ctx, session, plan.targets)
 	var scan workspaceScan
@@ -186,6 +188,9 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan s
 	}
 	if plan.writes && observation.err == nil {
 		scan.strayWrites = strayWrites(observation.report.Changed, plan.rules, pathRedactor(redactor))
+	}
+	if observation.err != nil {
+		scan.unobserved = plan.observedPermissions()
 	}
 	return scan
 }
@@ -228,14 +233,16 @@ func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {
 // scan_not_completed). A cancelled run records nothing, like the worker.
 func (m *runMachine) closeUnscannedWindows(ctx context.Context, results []completedNode, retry []string) {
 	for _, work := range results {
-		if slices.Contains(retry, work.id) {
-			continue
+		if !slices.Contains(retry, work.id) {
+			m.closeUnscannedWindow(ctx, work.id)
 		}
-		if _, open := m.scans.lookup(work.id); !open {
-			continue
-		}
-		if session := m.scans.take(work.id); ctx.Err() == nil && session.secrets {
-			m.emitSecretScan(work.id, unobservedCheck(scanObservation{}, "scan_not_completed"))
-		}
+	}
+}
+
+// closeUnscannedWindow does that for one node the coordinator has ended; it does
+// nothing without an open window.
+func (m *runMachine) closeUnscannedWindow(ctx context.Context, id string) {
+	if session := m.scans.take(id); ctx.Err() == nil && session.secrets {
+		m.emitSecretScan(id, unobservedCheck(scanObservation{}, "scan_not_completed"))
 	}
 }

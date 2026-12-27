@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,9 +28,12 @@ const (
 var identityArgs = []string{"-c", "user.name=" + commitIdentity, "-c", "user.email=" + commitEmail, "-c", "commit.gpgsign=false"}
 
 // Manager owns a worktree root directory and the handles created in it. It
-// removes only handles it created itself.
+// removes only handles it created itself or adopted from an earlier process of
+// the same run after proving them (Adopt).
 type Manager struct {
 	root string // canonical, mode 0700, outside any source repository
+	// mountPoints lists what is mounted now; tests replace it.
+	mountPoints func() ([]string, error)
 
 	mu   sync.Mutex
 	live map[*Handle]struct{}
@@ -43,6 +47,14 @@ type Handle struct {
 	runID     string
 	nodeRunID string
 	pointer   []byte // contents of the .git file Git wrote at creation
+	metadata  string // canonical .git/worktrees/<id> that file named, in the source
+	links     links  // what the metadata held when the handle was made
+	// empty marks an adopted directory with nothing in it, which Git does not
+	// know; initializing one that `git worktree add` was killed in and left locked.
+	empty, initializing bool
+	// restorePointer marks an adopted directory whose removal was cut off after
+	// .git was deleted: Git removes it only with that file.
+	restorePointer bool
 }
 
 // Path returns the absolute canonical worktree directory.
@@ -63,7 +75,7 @@ func NewManager(root string) (*Manager, error) {
 	if err != nil {
 		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
-	return &Manager{root: real, live: map[*Handle]struct{}{}}, nil
+	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}}, nil
 }
 
 // ensureRoot creates a missing root private to the user and rejects a root that is
@@ -91,7 +103,8 @@ func ensureRoot(root string) error {
 func (m *Manager) Root() string { return m.root }
 
 // Create adds a detached linked worktree at src.BaseSHA. Preflight must have
-// accepted the source first: Create trusts that no filter driver is configured.
+// accepted the source first. No file is checked out while a filter driver is
+// configured, in the source or for the new worktree.
 func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID string) (*Handle, error) {
 	if err := m.validateCreate(src, runID, nodeRunID); err != nil {
 		return nil, err
@@ -104,8 +117,41 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
-	if _, err := gitstate.Run(ctx, src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "add", "--quiet", "--detach", path, src.BaseSHA); err != nil {
-		return nil, fail(CodeCreate, "git could not create the worktree (check free disk space and that the base commit still exists)", err)
+	if err := addEmpty(ctx, src, path); err != nil {
+		return nil, err
+	}
+	h, err := checkOut(ctx, src, path)
+	if err != nil {
+		return nil, discard(ctx, src, path, err)
+	}
+	h.runID, h.nodeRunID = runID, nodeRunID
+	m.mu.Lock()
+	m.live[h] = struct{}{}
+	m.mu.Unlock()
+	return h, nil
+}
+
+// addEmpty registers the worktree without writing its files, unless the source
+// configures a filter driver.
+func addEmpty(ctx context.Context, src Source, path string) error {
+	if err := rejectFilterDrivers(ctx, src.Root); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--no-checkout", "--detach", path, src.BaseSHA); err != nil {
+		return fail(CodeCreate, createFailed, err)
+	}
+	return nil
+}
+
+// checkOut writes the files of the new worktree and returns its handle. The
+// filter refusal is repeated from inside it first: a conditional include can
+// give it a configuration that the source root does not have.
+func checkOut(ctx context.Context, src Source, path string) (*Handle, error) {
+	if err := rejectFilterDrivers(ctx, path); err != nil {
+		return nil, err
+	}
+	if _, err := gitstate.Run(ctx, path, src.mutating(), "reset", "--quiet", "--hard", "--no-recurse-submodules"); err != nil {
+		return nil, fail(CodeCreate, createFailed, err)
 	}
 	if canon, err := gitstate.CanonicalWorkspace(ctx, path); err != nil || canon != path {
 		return nil, fail(CodeCreate, "the new worktree is not a usable Git worktree root", err)
@@ -114,12 +160,30 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err != nil {
 		return nil, fail(CodeCreate, "cannot read the .git file of the new worktree", err)
 	}
-	h := &Handle{path: path, src: src, runID: runID, nodeRunID: nodeRunID, pointer: pointer}
-	m.mu.Lock()
-	m.live[h] = struct{}{}
-	m.mu.Unlock()
+	metadata, err := metadataDir(path, pointer)
+	if err != nil {
+		return nil, fail(CodeCreate, "cannot find the Git directory of the new worktree", err)
+	}
+	h := &Handle{path: path, src: src, pointer: pointer, metadata: metadata}
+	if h.links, err = readLinks(metadata); err != nil {
+		return nil, fail(CodeCreate, "cannot read the Git directory of the new worktree", err)
+	}
 	return h, nil
 }
+
+// discard removes a worktree that Create could not finish: no unit has run in
+// it, and the caller gets no handle to remove or report it with. It runs also
+// when ctx was cancelled, bounded by the timeout of a mutating command. The
+// failure that led here is returned; it names the path if the removal fails.
+func discard(ctx context.Context, src Source, path string, cause error) error {
+	_, err := gitstate.Run(context.WithoutCancel(ctx), src.Root, src.mutating(), "worktree", "remove", "--force", path)
+	if err == nil {
+		return cause
+	}
+	return annotate(errors.Join(cause, err), cause, "the unfinished worktree "+strconv.Quote(path)+" could not be removed; delete it yourself")
+}
+
+const createFailed = "git could not create the worktree (check free disk space and that the base commit still exists)"
 
 func (m *Manager) validateCreate(src Source, runID, nodeRunID string) error {
 	if err := validateID("run id", runID); err != nil {
@@ -172,36 +236,60 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 		return SnapshotResult{}, err
 	}
 	ctx = h.src.context(ctx)
-	opts := gitstate.RunOptions{Timeout: mutateTimeout}
-	if _, err := gitstate.Run(ctx, h.path, opts, "add", "--all"); err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not stage the worktree contents", err)
-	}
-	staged, err := gitstate.Run(ctx, h.path, opts, "ls-files", "--stage", "-z")
+	tree, err := h.stageTree(ctx)
 	if err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not list the worktree contents", err)
+		return SnapshotResult{}, annotate(err, err, "the unit's work was not recorded: it is in its worktree, which is kept unless --retain-worktrees is never")
 	}
-	if hasGitlink(staged.Stdout) {
-		return SnapshotResult{}, fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
-	}
-	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
-		return SnapshotResult{}, err
-	}
-	tree, err := gitstate.Run(ctx, h.path, opts, "write-tree")
-	if err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not write the worktree tree", err)
-	}
-	commit, err := commitTree(ctx, h.path, strings.TrimSpace(string(tree.Stdout)), "agentplane unit snapshot", h.src.BaseSHA)
+	commit, err := h.src.commitTree(ctx, h.path, tree, "agentplane unit snapshot", h.src.BaseSHA)
 	if err != nil {
 		return SnapshotResult{}, err
 	}
-	if _, err := gitstate.Run(ctx, h.src.Root, opts, "update-ref", ref, commit); err != nil {
-		return SnapshotResult{}, fail(CodeSnapshot, "git could not record the unit ref", err)
+	if err := h.src.recordUnit(ctx, ref, commit); err != nil {
+		return SnapshotResult{}, err
 	}
 	changed, err := countChanged(ctx, h.src.Root, h.src.BaseSHA, commit)
 	if err != nil {
 		return SnapshotResult{}, err
 	}
 	return SnapshotResult{Commit: commit, ChangedPaths: changed}, nil
+}
+
+// stageTree stages the contents of the worktree and returns their tree.
+func (h *Handle) stageTree(ctx context.Context) (string, error) {
+	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.stored()
+	// Staging runs a clean filter: one may have been configured since Preflight.
+	if err := rejectFilterDrivers(ctx, h.path); err != nil {
+		return "", err
+	}
+	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
+		return "", fail(CodeSnapshot, "git could not stage the worktree contents", err)
+	}
+	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
+	if err != nil {
+		return "", fail(CodeSnapshot, "git could not list the worktree contents", err)
+	}
+	if hasGitlink(staged.Stdout) {
+		return "", fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
+	}
+	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
+		return "", err
+	}
+	tree, err := gitstate.Run(ctx, h.path, write, "write-tree")
+	if err != nil {
+		return "", fail(CodeSnapshot, "git could not write the worktree tree", err)
+	}
+	return strings.TrimSpace(string(tree.Stdout)), nil
+}
+
+// recordUnit points the unit's ref at its snapshot commit.
+func (s Source) recordUnit(ctx context.Context, ref, commit string) error {
+	if err := rejectSymbolicRef(ctx, s, CodeSnapshot, ref); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, s.Root, s.mutating(), "update-ref", "--no-deref", ref, commit); err != nil {
+		return fail(CodeSnapshot, "git could not record the unit ref", err)
+	}
+	return nil
 }
 
 // rejectFilesBehindLinks refuses staged files whose directory, below root, is a
@@ -228,9 +316,9 @@ func rejectFilesBehindLinks(root string, stage []byte) error {
 	return nil
 }
 
-// commitTree writes a commit object with the fixed identity and parents. It
-// creates no ref.
-func commitTree(ctx context.Context, dir, tree, message string, parents ...string) (string, error) {
+// commitTree writes a commit object with the fixed identity and parents in dir,
+// the source root or one of its worktrees. It creates no ref.
+func (s Source) commitTree(ctx context.Context, dir, tree, message string, parents ...string) (string, error) {
 	if !shaPattern.MatchString(tree) {
 		return "", fail(CodeSnapshot, "git returned an unexpected tree id", nil)
 	}
@@ -240,7 +328,7 @@ func commitTree(ctx context.Context, dir, tree, message string, parents ...strin
 		args = append(args, "-p", p)
 	}
 	args = append(args, "-m", message)
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}, args...)
+	res, err := gitstate.Run(ctx, dir, s.stored(), args...)
 	if err != nil {
 		return "", fail(CodeSnapshot, "git could not create the commit", err)
 	}
@@ -253,7 +341,7 @@ func commitTree(ctx context.Context, dir, tree, message string, parents ...strin
 
 // countChanged counts the paths that differ between two commits.
 func countChanged(ctx context.Context, dir, from, to string) (int, error) {
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", from, to)
+	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects(), "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", from, to)
 	if err != nil {
 		return 0, fail(CodeSnapshot, "git could not compare commits", err)
 	}
@@ -264,27 +352,6 @@ func countChanged(ctx context.Context, dir, from, to string) (int, error) {
 		}
 	}
 	return n, nil
-}
-
-// Remove deletes a worktree this manager created, including untracked and
-// ignored files inside it. It never accepts a path, so a graph-controlled
-// string can never select what is deleted, and it refuses a path that now leads
-// somewhere else, such as the source checkout. On failure the directory is left
-// in place and stays tracked, so the caller can report its path and retry.
-func (m *Manager) Remove(ctx context.Context, h *Handle) error {
-	if err := m.requireLive(h); err != nil {
-		return err
-	}
-	if redirected(h.path) {
-		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted, inspect it manually", nil)
-	}
-	if _, err := gitstate.Run(h.src.context(ctx), h.src.Root, gitstate.RunOptions{Timeout: mutateTimeout}, "worktree", "remove", "--force", h.path); err != nil {
-		return fail(CodeRemove, "git could not remove the worktree; delete the directory manually", err)
-	}
-	m.mu.Lock()
-	delete(m.live, h)
-	m.mu.Unlock()
-	return nil
 }
 
 func (m *Manager) requireLive(h *Handle) error {

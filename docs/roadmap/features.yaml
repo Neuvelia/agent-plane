@@ -4,18 +4,27 @@
 # docs/reference/full-roadmap-features.md (verified copy of the roadmap PDF).
 schema_version: 1
 needs_decision:
+  - id: F1.6b-Q3
+    feature: F1.6b
+    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link, or an existing empty file, which no reply can edit)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.3-Q9
+  - id: F3.3-Q13
     feature: F3.3
-    text: "Before T4b: when the log of an interrupted run already holds a failed node, should resume only finish the run as failed, like a fail-fast live run? Today the planner requires --retry for uncertain nodes and then plans the remaining nodes (docs/features/F3.3-resume-recovery.md, question 9)."
-  - id: F3.3-Q10
+    text: "What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3)."
+  - id: F3.3-Q16
     feature: F3.3
-    text: "Before T4b: may --approve/--reject at resume decide a pending human node, or an uncertain one named in --retry, in advance? Today only a waiting node is accepted (docs/features/F3.3-resume-recovery.md, question 10)."
-  - id: F3.3-Q11
-    feature: F3.3
-    text: "Before T4b: is a resume that only finishes the run exempt from missing values and workspace? Today it is refused (docs/features/F3.3-resume-recovery.md, question 11)."
+    text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
+  - id: F3.11-Q1
+    feature: F3.11
+    text: "Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1)."
+  - id: F3.11-Q2
+    feature: F3.11
+    text: "Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2)."
+  - id: F3.11-Q3
+    feature: F3.11
+    text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -32,6 +41,8 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/validation_test.go::TestUnknownNodeTypeIsABlockingDiagnosticWithTheNodeAndPath"
+          - "internal/adapter/yamlgraph/bounds_test.go::TestParseBoundsAliasesAndNesting"
+          - "internal/api/docs_test.go::TestValidateAnswersASelfReferringMergeAndKeepsServing"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateReportsMissingInputAndOutput"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateDetectsTwoNodeCycle"
         issue: 178
@@ -298,6 +309,8 @@ features:
         evidence:
           - "cmd/agentplane/adapter_test.go::TestCLIExplicitCodexAdapterAgentAndShell"
           - "internal/agent/codex/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+          - "internal/agent/codex/guard_test.go::TestGitControlFileChangeFailsTheRun"
+          - "internal/agent/codex/guard_test.go::TestIgnoreRulesIsPassedWhenListed"
           - "docs/validation/F1.2-codex-smoke.md"
       - id: F1.2-AC2
         text: "Brak zainstalowanego CLI daje actionable error, nie panic."
@@ -495,6 +508,7 @@ features:
     decisions: ["ADR-0016"]
     divergences: []
     tasks: []
+    note: "Windows (#324, D3 = A): gitstate.Run przekazuje -c core.longpaths=true w każdym wywołaniu Git, więc nieśledzone pliki za MAX_PATH nie omijają już bramki; nazwa przepisywana przez Win32 (kropka lub spacja na końcu, nazwa urządzenia, dwukropek, backslash) albo niepoprawna jako Unicode, także nazwa folderu (nazwy czytane z systemu plików, bo Git nic w takim folderze nie listuje), to błąd inspekcji, nie wynik „w zakresie”. Na Git 2.51.2.windows.1 ścieżka względna 4021 znaków jest widziana, 4272 i 5025 są pomijane bez błędu. Testy: internal/gate/changed_files_test.go::TestChangedFilesScopeRedForOverlongPathOutOfScope, internal/gitstate/longpath_test.go, internal/gitstate/winnames_windows_test.go, internal/gate/changed_files_windows_test.go (tylko Windows)."
   - id: F2.1
     name: "Graph Canvas"
     kind: roadmap
@@ -772,6 +786,12 @@ features:
           - "desktop/test/settings.test.tsx::F2.10-AC3"
           - "desktop/src/screens.stories.tsx"
           - "internal/runtime/desktop_diff_fixture_test.go::TestDesktopAgentDiffApprovalFixture"
+      - id: F2.10-AC4
+        text: "Widoki zatwierdzenia pokazują ukryte znaki jako widoczne znaczniki, oznaczają uciętą wartość kontekstu i pozwalają rozwinąć wszystkie zmienione pliki (poza dozwolonymi ścieżkami najpierw)."
+        status: met
+        evidence:
+          - "desktop/test/approval-text.test.tsx::F2.10-AC4"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
       - "Model blast radius: F3.9d (ADR-0071)."
@@ -803,7 +823,7 @@ features:
         note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); uruchomienie agenta nadal wymaga AGENTPLANE_CODEX_BIN i CLI (F2.14)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
-    decisions: ["ADR-0025", "ADR-0048"]
+    decisions: ["ADR-0025", "ADR-0048", "ADR-0087"]
     divergences:
       - text: "Brak agentów w silniku desktopu: starter agentowy uruchamia się tylko przez CLI. Część dotycząca workspace zamknięta przez F2.13 (wybór repozytorium w szablonie, F2.13-AC6)."
         issue: 283
@@ -816,7 +836,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: done
+    status: partial
     owner_package: ui
     spec: docs/features/F2.12-graph-templates.md
     depends_on: ["F2.1", "F2.4"]
@@ -827,9 +847,36 @@ features:
         evidence:
           - "desktop/test/templates.test.tsx::F2.12-AC1"
           - "cmd/agentplane/templates_test.go::TestTemplateDraftsOpenEditableAndRoundTrip"
+      - id: F2.12-AC2
+        text: "Na Windows są wbudowane grafy robiące to samo co ich odpowiedniki dla Linuksa i macOS, tylko wypisujące tekst; wybór pokazuje najpierw grafy dla bieżącego systemu."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestWindowsTemplatesMirrorTheirCounterparts"
+          - "desktop/test/templates.test.tsx::F2.12-AC2"
+      - id: F2.12-AC3
+        text: "Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows)."
+        status: open
+      - id: F2.12-AC4
+        text: "Wbudowane grafy z agentem nie nazywają żadnego produktu; adapter jest wartością do uzupełnienia."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestTemplatesNameNoAgent"
+      - id: F2.12-AC5
+        text: "Wybór agenta przy tworzeniu grafu (i w ostatnim kroku setupu) uzupełnia adapter i nazwy zmiennych, nigdy wartości; uzupełniony graf przechodzi walidację i reguły bezpieczeństwa."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules"
+          - "desktop/test/template-agent.test.tsx::F2.12-AC5"
+          - "desktop/test/setup.test.tsx::F2.12-AC5"
+      - id: F2.12-AC6
+        text: "Każdy graf ma jedną nazwę po angielsku i po polsku, tę samą w wyborze i w setupie; nowy graf dostaje nazwę w języku aplikacji."
+        status: met
+        evidence:
+          - "desktop/test/templates.test.tsx::F2.12-AC6"
+          - "desktop/test/template-agent.test.tsx::F2.12-AC6"
     out_of_scope:
       - "Publiczny marketplace poza MVP."
-    decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089"]
     divergences: []
     tasks: []
   - id: F3.1
@@ -863,9 +910,13 @@ features:
         adr: ADR-0041
       - text: "Tylko Linux i macOS; Windows przyjęty w ADR-0082, wdrażany zadaniami W-T1..W-T6 (gotowe: W-T1 i W-T2, czyli ścieżki kanoniczne, katalog główny z ACL i limitem ścieżek oraz końce linii)."
         issue: 324
-      - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i mount wewnątrz worktree."
+      - text: "Katalog osadzonego Gate'a izolowanego Agenta musi być katalogiem commita bazowego (symlinki rozwiązywane w preflight, #404); podmiana zmapowanego katalogu, jego rodzica, korzenia worktree albo pliku .git w trakcie runa kończy node błędem operacyjnym E_WORKSPACE_REPLACED (#425). Nadal otwarte do F3.9: symlink pliku w katalogu, ścieżki bezwzględne, pozostawiony proces, który podmieni katalog po sprawdzeniu, zmienione metadane Gita w .git/worktrees/<id> źródła (np. indeks jako symlink do indeksu źródła) i zapis przez mount wewnątrz worktree."
         adr: ADR-0024
-    tasks: [189, 324, 404, 425]
+      - text: "Worktree z mountem w środku, na jego korzeniu albo w jego .git/worktrees/<id> nie jest usuwany (#434): zostaje na dysku, a wynik runa podaje mount i kroki ręczne; tak samo, gdy listy mountów nie da się odczytać. Nadal otwarte: mount powstały między sprawdzeniem a usunięciem, punkt montowania niewidoczny w API (event ma tylko klasę mount_check_failed), macOS bez próby z prawdziwym mountem, Windows bez sprawdzenia (ADR-0082)."
+        adr: ADR-0024
+      - text: "Izolacja odmawia repozytorium z konfiguracją filter lub merge driver (tylko konfiguracja samego repozytorium, także driver nieużywany) i powtarza to przed każdym poleceniem Gita, które by go uruchomiło; merge i commit czytają obiekty bez refs/replace, ale checkout w Create nadal je uwzględnia. Nowy wpis .git poniżej workspace odrzuca próbę każdego adaptera ze strażnikiem, tylko w tym runie, w którym powstał."
+        adr: ADR-0024
+    tasks: [189, 324, 404, 425, 434]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap
@@ -905,18 +956,31 @@ features:
     acceptance:
       - id: F3.3-AC1
         text: "Po restarcie run z trzema zakończonymi node'ami nie wykonuje ich drugi raz."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+        note: "Spełnione dla node'ów, których wynik jest zapisany: test układa je w łańcuch (wcześniejsze partie). Node, który skończył się obok jeszcze działającego, nie ma zapisanego końca, jest niepewny i z --retry wykona się drugi raz (F3.3-Q16; cmd/agentplane/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreUncertain)."
       - id: F3.3-AC2
         text: "Niepewny command z side effect nie jest automatycznie replayowany."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
+          - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeRetryRunsUncertainNodeAgain"
     out_of_scope:
       - "Exactly-once side effects nie są obiecywane; celem jest jawna semantyka recovery."
     decisions: ["ADR-0070"]
-    divergences: []
+    divergences:
+      - text: "Wyniki node'ów działających jednocześnie są zapisywane dopiero po całej partii: po awarii ukończony node obok działającego jest niepewny (F3.3-Q16, otwarte)."
+        issue: 207
+      - text: "Tylko Linux i macOS; na Windows nie ma resume (brak rekordu procesów, więc żywego runnera nie widać)."
+        adr: ADR-0083
+        deferred_to: F3.4a
+      - text: "Brak sterowania resume w desktopie (decyzja D3, #207); jest komenda i POST /runs/{id}/resume. Docelowe ID funkcji nie jest jeszcze nadane."
+        adr: ADR-0070
+      - text: "Resume niesprawdzone z prawdziwym CLI agenta: dowody używają węzłów Shell i atrap CLI, a wznowienie z izolacją przez komendę tylko unitów Shell."
+        adr: ADR-0070
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); nic ich jeszcze nie emituje. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). Przed T4b otwarte pytania do właściciela F3.3-Q9 do Q11 oraz wymóg kompletnego logu: run z --resumable nie startuje node'a po błędzie zapisu zdarzeń (T1), a resume nie rusza, gdy pierwszy proces żyje (T4b, ADR-0083). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. Kryteria pozostają otwarte (T1, T4-T9)."
+    note: "Stan na 2026-12-25 (#207, ADR-0070 z poprawkami do 2026-12-27; historia zadań T0-T9 w specu). Działa na Linuksie i macOS: run i serve --resumable zapisują wartości i manifest resume.json poza logiem; agentplane runs resume i POST /runs/{id}/resume wznawiają przerwany run pod tym samym ID (run_resumed, value_ref, schemat 21), z typowanymi odmowami E_RESUME_* przed jakimkolwiek zapisem, --retry, --approve/--reject, także dla unitów isolation: worktree, z trwałym anulowaniem i limitem czasu runu (F3.4 D2, D4). Decyzja właściciela 2026-12-27 (poprawka ADR-0070): niepewny node, którego ostatni node run ma zapisany czerwony wynik execution_policy albo secret_in_workspace z trybu enforce, nie jest uruchamiany ponownie (E_RESUME_POLICY_BLOCKED, także z --retry); zapisy z trybu audit niczego nie blokują. T8: dowody od początku do końca na zabijanych procesach (testy uruchomione na Linuksie, macOS zostaje dla CI; bez zmian w kodzie produkcyjnym). Status in_progress: otwarte pytania właściciela F3.3-Q16 (zapis per node), F3.3-Q13 oraz punkty 1 i 4 z Open points for T4b. Brak: Windows (F3.4a), sterowania w desktopie, próby z prawdziwym CLI agenta."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
@@ -992,7 +1056,7 @@ features:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083"]
     divergences:
-      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). Otwarte: D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8): właścicielem jest F3.3 zadanie T7 (plan w docs/features/F3.3-resume-recovery.md); D3 (rekord osieroconych procesów): ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); żaden run jeszcze ich nie wywołuje, podłączenie wykonawców, raport, terminacja i resume to O3-O7."
+      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8) spełnione przez F3.3 zadanie T7 (2026-12-25): testy na zabijanych procesach (cmd/agentplane/resume_durable_cancel_unix_test.go, resume_deadline_test.go) i z fałszywym zegarem (internal/runtime/resume_deadline_test.go); testy komendy uruchomione na Linuksie, na macOS jeszcze niezweryfikowane, Windows nie ma resume. Status zostaje partial (Windows). D3 (rekord osieroconych procesów), już nie otwarte: ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); i O4 (klasyfikacja i raport: internal/app/orphans, runs orphans, processes w runs show, linia przy starcie serve; cmd/agentplane/orphans_test.go, orphans_unix_test.go); i O3 (każdy zapisany run, `run --store-dir` i `serve`, zapisuje rekord dla węzłów Shell, CLI agentów i komend Gate: cmd/agentplane/processrecord_unix_test.go, internal/store/process_run_test.go); bez rekordu bez store i na Windows; i O5 (`runs orphans RUN_ID --terminate`: dowód przed każdym sygnałem, `resolved` w rekordzie, log bez zmian; internal/proctree/recorded_test.go, cmd/agentplane/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; w przesuniętej przestrzeni czasu nic nie jest porównywane; część macOS potwierdza zadanie macOS w CI); i O7 (mutujące komendy Git izolacji worktree zapisywane jako `git` z id węzła: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/agentplane/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 spełnione na Linuksie i macOS (dowód po częściach w specu; zadanie macOS w CI przeszło na 65d4b4c5, commicie z O3, O5 i O7); O6 zrobione (poza D3): warunki wstępne resume na procesach (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE i ostrzeżenia, internal/app/orphans/resume_test.go, cmd/agentplane/resume_processes_unix_test.go) i kontynuacja processes.jsonl przez wznowiony writer (internal/store/process_reopen_test.go); wywołuje to runs resume i trasa resume (F3.3); komendy Git przechwytu `--record-diffs` nie są zapisywane. Potwierdzone przez właściciela 2026-12-23 (poprawka ADR-0083): `leaked` nie zamyka wpisu; przesunięta przestrzeń czasu daje `unverifiable` bez zmiany formatu rekordu; po przerwaniu kod wyjścia to zawsze 130."
         issue: 190
     tasks: [190, 278, 334, 335, 412]
     note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent)."
@@ -1093,13 +1157,14 @@ features:
           - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
           - "cmd/agentplane/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
+          - "cmd/agentplane/export_resume_unix_test.go::TestRunsExportOfAKilledAndResumedLoop"
         note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."
     decisions: ["ADR-0075"]
     divergences: []
     tasks: [326, 327]
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 accepted by the owner on 2026-12-20, including its amendments (decision 3: 12 CSV columns, F3.7-Q2; decision 5: run.reason, #335); canonical-spec §1 lists runs export."
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/agentplane/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/agentplane/export_test.go). #327 T5: runtime-level usage evidence (cmd/agentplane/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/agentplane/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 accepted by the owner on 2026-12-20, including its amendments (decision 3: 12 CSV columns, F3.7-Q2; decision 5: run.reason, #335); canonical-spec §1 lists runs export. Resumed runs (#207): attempts are listed node run after node run, an abandoned attempt without an outcome is cancelled, also for a node without a loop, a duration spanning two processes is left out (ADR-0075 amendment 2026-12-27, awaiting the owner's confirmation); the export does not say that a run was resumed."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -1120,6 +1185,7 @@ features:
           - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
+          - "internal/runtime/redaction_shapes_test.go::TestResolvedMultiLineSecretIsMaskedInCommonRenderings"
         note: "YAML: a graph holding the resolved value is refused before the store copies it, and a clean graph's stored graph.yaml snapshot holds no form of it. SQLite reads as the JSONL run store (ADR-0027, D11): a Shell node that echoes its env-provider secret leaves no form of it in events.jsonl or graph.yaml. Standard export (F3.7 T5, ADR-0075): the JSON and CSV export of such a run, with and without --record-values and for a failed node, holds no raw, escaped, hex, percent-encoded or Base64 form; a negative control splices the value into the same export documents as a JSON-escaped string, a CSV-quoted cell and Base64 and the scan reports each. Redaction is best effort: a value the runner does not know is not covered (F3.8 requirement 10)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
@@ -1169,6 +1235,8 @@ features:
           - "internal/shell/launch_test.go::TestCommandOutsideAllowlistNeverStarts"
           - "internal/runtime/policy_launch_test.go::TestLaunchRefusalBlocksNodeWithRedCheck"
           - "cmd/agentplane/policy_launch_test.go::TestRunEnforceRefusedLaunchEndsPolicyBlocked"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
+          - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
         note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
       - id: F3.9-AC5
@@ -1187,6 +1255,9 @@ features:
         evidence:
           - "internal/runtime/policy_launch_test.go::TestAuditViolationIsRecordedAndOutcomeUnchanged"
           - "cmd/agentplane/policy_launch_test.go::TestRunAuditRecordsRefusedLaunchAndSucceeds"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommand"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommandInBaselineAndAttempt"
+          - "internal/runtime/policy_gate_launch_test.go::TestAuditRecordsRefusedGateCommandOfAnAgentNode"
           - "internal/runtime/policy_workspace_test.go::TestAuditMarksUnobservablePermissions"
           - "internal/runtime/policy_workspace_test.go::TestEnforceSecretInWorkspaceBlocksNode"
           - "cmd/agentplane/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"
@@ -1243,14 +1314,40 @@ features:
           - "cmd/agentplane/policy_workspace_test.go::TestRunEnforceSecretInWorkspaceBlocksNode"
         issue: 414
         note: "Spec criterion 16 (T3, T4, T6). T6b adds policy_violation evidence: a path that spells the value (a file named after it) is redacted in both a secrets and an out_of_scope_write violation, and a CLI run that writes the value into the workspace leaves no form of it in the store, stdout or stderr, in enforce and audit mode. Launch-refusal evidence (T6a) passes the same redactor. T7's integration-refusal evidence must keep it."
+      - id: F3.9-AC12
+        text: "A17 (requirement 10, fail closed): a scan window opened for a secret grant or a detected paths.write that cannot be read blocks the node in enforce mode (policy_violation outcome blocked, reason scan_unobserved, a red execution_policy Check Result, failure kind policy_blocked) and is recorded in audit mode (outcome recorded, node outcome unchanged), with the secret check still green secret_scan_unobserved, evidence free of secret values, and a graph with neither policy nor secrets untouched."
+        status: met
+        evidence:
+          - "internal/runtime/policy_unobserved_test.go::TestEnforceUnobservedScanBlocksNode"
+          - "internal/runtime/policy_unobserved_test.go::TestAuditRecordsUnobservedScan"
+          - "internal/runtime/policy_unobserved_test.go::TestUnobservedScanEvidenceHoldsNoSecretValue"
+          - "internal/runtime/policy_unobserved_test.go::TestUnobservedScanLeavesGraphWithoutPolicyOrSecretsUntouched"
+          - "internal/runtime/policy_unobserved_test.go::TestUnobservedBlockedLoopNodeIsNotRetriedAndLeavesSiblings"
+          - "cmd/agentplane/policy_run_test.go::TestRunWithPolicyHoldsNoSecretValue"
+        issue: 448
+        note: "Owner decision 1 = A on #448 (ADR-0086). The unreadable window is simulated with a fake scan port (no Git evidence at Begin or Scan, a failing scanner, no scanner); a clean window blocks nothing. In audit a granted node records a secrets violation and a write-only Shell node whose paths.write is detected records a paths_write violation, both scan_unobserved with empty evidence, before node_finished. On the CLI an enforce run of a granted node outside a Git work tree now ends policy_blocked (exit 4), and the failure names scan_unobserved and what makes the window observable (a work tree root with a commit, isolation: worktree, or audit mode). A blocked loop is not retried and its sibling is untouched. Known limit: the coordinator's safety net (scan_not_completed) records only the green check."
+      - id: F3.9-AC13
+        text: "A18: event schema 24: policy_violation accepts the permission value secrets and the reason scan_unobserved only from schema 24; a log stamped 14 to 23 that holds either is rejected, and the store reads a schema 24 fixture."
+        status: met
+        evidence:
+          - "internal/domain/events/policy_test.go::TestSchema24PolicyValuesAreReadOnlyFromSchema24"
+          - "internal/store/read_test.go::TestSchemaFixturesRoundTrip"
+        issue: 448
+        note: "Owner decision 2 = A on #448 (ADR-0086, amending the ADR-0029 amendment that kept secrets in schema 14). Follows schema 17 (executor_abandoned reasons): validation of the event checks the pair against the stamped schema. scan_unobserved pairs only with secrets or paths_write."
+      - id: F3.9-AC14
+        text: "A19: in audit mode an out-of-scope Agent write in a shared workspace records a policy_violation with outcome recorded, reusing the F1.8 changed-files result."
+        status: open
+        evidence: []
+        issue: 448
+        note: "Owner decision 4 = A on #448: assigned to T7 (spec acceptance map row A19); not implemented."
     out_of_scope:
       - "Pełny policy language i organizacyjne policies dopiero F5.9."
-    decisions: ["ADR-0029", "ADR-0036", "ADR-0085"]
+    decisions: ["ADR-0029", "ADR-0036", "ADR-0085", "ADR-0086"]
     divergences:
       - text: "Spec criterion 9 (a command resolved from a PATH entry in the node's own env is checked and launched as the same absolute path) is superseded by criterion 9b, F3.9-AC3: the lookup keeps the runner's PATH and a node's env PATH never changes the checked and launched path (owner decision 2026-12-22 on #407, D1 = A, a spec change without an ADR)."
         issue: 407
-    tasks: [184, 187, 330, 331, 376, 399, 407, 414]
-    note: "F3.9a T6b done (second PR on #414, owner decisions 3 and 4 = A; closes #399): the permissions decision table decides Shell and Agent paths.write detected per node (permissions.Machine.WorkTrees from the WorkTreeProber port, answered in the composition root with gitstate.CanonicalWorkspace: the cwd or workspace must be a Git work tree root; isolated nodes are detected in their worktree) and by mode (an unconfined Shell paths.write or network is unenforceable in enforce, detected or unobserved in audit, aligning the T3 table with the spec, which changed the audit network state in the goldens); the runtime reads the F3.8 scan window once for both checks (secrets.ScanReport.Changed): an audit Shell node whose paths.write is detected records its out-of-scope writes as a recorded out_of_scope_write violation (A15), and a red secret_in_workspace result is a policy_violation of the new permission value secrets (ADR-0029 amendment; valid on policy_violation only, with reason secret_in_workspace), recorded in audit and blocked in enforce (red execution_policy Check Result, policy_blocked, no retry, no accepted output, no integration). Attribution keeps the F3.8 rule (every grant holder in a shared window is blocked, documented and tested; isolated nodes exact). The Check Result reason stays secret_found_in_workspace and the schema 14 fixture is aligned. Criteria F3.9-AC6, AC9 (A4), AC10 (A15) and AC11 (criterion 16) met. F3.9a T6a done (first PR on #414, owner decisions 1, 2 and 5 = A): builtMechanisms sets ShellLauncherChecks, so Shell shell/commands are prevented; the runtime hands each Shell node's applied shell/commands to the launcher (runtime.LaunchRestrictions, shell.Request.Launch) and, in audit, the rules it only records (shell.Request.Audit); an enforced refusal or enforcement_unavailable ends the node with a blocked policy_violation, a red execution_policy Check Result (bounded, sorted, redacted evidence) and failure kind policy_blocked (exit 4, --json names it), with no correction retry and accepted siblings untouched; an audit refusal is a recorded policy_violation and changes nothing; an executor without runtime.LaunchEnforcer fails enforce preflight (policy_unenforceable) and the CLI uses the composed executor for every graph with a policy. On POSIX the commands allowlist compares the looked-up path without EvalSymlinks (decision 1 = A: an unlisted alias of a multi-call binary is refused; internal/shell/launch_unix_test.go::TestBusyboxAliasNotListedIsRefused); Windows keeps EvalSymlinks without case. Criteria F3.9-AC4, AC5, AC7, AC8 met; AC6 partly. T6b (Shell paths.write detection A15/#399, secret_in_workspace enforce A4, the secrets permission value, decisions 3 and 4 of #414) follows. F3.9a T5 done (#407): internal/shell/launch.go resolves every Shell command once to an absolute path through the runner's PATH (a PATH in the node's env never takes part, owner decision D1=A of #407; F3.9-AC3) and starts that path with argv[0] unchanged; shell.Request.Launch (LaunchPolicy) refuses shell: off and a commands allowlist that does not match the resolved path (bare entries resolved through the same lookup; T5 compared both sides after EvalSymlinks, which T6a keeps only on Windows, without case and with UNC, verbatim, device, drive-relative and stream forms refused) with FailurePolicy and a *LaunchRefusal (launch_refused) before the process starts, and fails closed with enforcement_unavailable when its Enforcement mechanism is no longer available (A5, fake). Mechanisms.ShellLauncherChecks stays unset and the runtime never sets Request.Launch: T6 does both together with policy_blocked, policy_violation and the red execution_policy Check Result (owner decision D2=A of #407), so enforce still fails preflight with policy_unenforceable for Shell shell/commands. Spec criterion 8 stays open (needs T6). Tests: internal/shell/launch_test.go (TestShellOffNeverStartsProcess, TestCommandOutsideAllowlistNeverStarts, TestCommandInAllowlistStarts, TestLaunchFailsClosedWhenEnforcementDisappears, TestShellOffIsRefusedBeforeACommandIsResolved, TestUnrestrictedLaunchStartsByAbsolutePath, TestRefusalNeverQuotesTheCommand, TestWindowsPathFormsAreRefused), launch_unix_test.go (TestNodeEnvPathDoesNotChangeCheckedAndLaunchedPath, TestRelativeCommandIsResolvedAgainstCwdOnce, TestRelativeCommandWithDotDotFollowsSymlinkedCwd, TestBareAllowlistNameDoesNotMatchALocalFileOfTheSameName, TestAllowlistComparesPathsAfterSymlinks, renamed by T6a to TestAllowlistComparesTheLookedUpPathWithoutFollowingSymlinks), launch_windows_test.go (TestAllowlistComparesWindowsPathsWithoutCase, not run: no Windows machine). F3.9a T4 done (#376): one preflight pipeline before run_started (validate, evaluate policy, probe, decide states, admit or deny secret grants, resolve only admitted secrets, build the redaction set, print the report; internal/runtime/policy_preflight.go, permissions.Admit/BuildForRunner, hostprobe.Roots); enforce-mode preflight failures policy_unenforceable, policy_secret_network_undeclared, secret_policy_denied and policy_root_escapes emit no events and exit 3 (in audit an escaping root is only a report warning with paths_write recorded unenforceable, owner decision 2026-12-22 on PR #401), and a run that fails policy preflight reads no secret; one policy_evaluated per Shell/Agent node run after node_started (secrets-only graphs: nodes with a grant, secrets section only); run --policy-mode and serve --policy-mode (owner decision N3 of #376, second PR on #376 by D1=A: one flag for every run of that sidecar, default audit like run, no POST /runs field; a served run that fails policy preflight is refused by POST /runs with 422 before any store entry exists; serve shows no report); run prints the report on stderr before run_started and --json carries it as permissions; W_POLICY_NOT_EVALUATED removed. Shell shell/commands stay unenforceable until T6 (D2=A of #376 and of #407); Agent paths.write under isolation: worktree is unenforceable until T7 sets Mechanisms.AgentWorktreeIntegrationChecks (owner decision 2026-12-22 on PR #401); paths.write detected stays host-level (#399). Tests: internal/runtime/policy_preflight_test.go (TestPolicyPipelineOrderBeforeRunStarted, TestEnforceSecretWithoutDeclaredNetworkFailsPreflight, TestSecretNotAdmittedByPolicyNeverReachesEnvironment, TestEnforceShellPathsWriteWithoutMechanismFailsPreflight, TestEnforceShellLauncherKeysAreUnenforceableBeforeLauncherChecks, TestAuditRunRecordsNoAppliedPermission, TestPolicyEvaluatedCarriesSecretsSectionOnce, TestSecretsOnlyGraphEmitsAuditPolicyEvaluated, TestRunWithoutPolicyEmitsNoPolicyEvents, TestEnforcePreflightFailureEmitsNoEvents, TestPreflightSecretAmbientBypassEnforce, TestPolicyRootEscapingThroughSymlinkFailsPreflight, TestPolicyRootEscapingInAuditIsOnlyAWarning, TestPolicyEvaluatedRecordsAbsoluteShellRoot, TestIsolatedShellScopeRootIsTheWorktree, TestPolicyEventsHoldNoSecretValue, TestPermissionsReportHoldsNoSecretValue), internal/app/permissions/admission_test.go, internal/app/permissions/permissions_test.go::TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks, internal/adapter/hostprobe/roots_test.go, cmd/agentplane/policy_run_test.go (TestRunWithoutPolicyMatchesMainGoldenStream, TestRunPolicyModeFlagCannotBeLowered, TestRunPrintsPermissionsReportBeforeStart, TestRunEnforceShellPathsWriteNeverStartsProcess, TestRunWithPolicyHoldsNoSecretValue, TestServePolicyModeFlagCannotBeLowered, TestServeRejectsUnknownPolicyMode, TestServeWithPolicyHoldsNoSecretValue, TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret), internal/domain/graph/policy_test.go::TestDeclaredPolicyIsEvaluatedWithoutInterimWarning. F3.9-AC1/AC2 stay open (T5-T7, F3.9b, F3.9c). F3.9a T3 done (#331): internal/app/permissions (platform probe port, enforcement-state decision table, permissions report type), internal/adapter/hostprobe (facts only, root-only package, archtest rule), agentplane graph permissions PATH [--json] (cmd/agentplane/permissions.go); no enforcement mechanism is built in yet (cmd/agentplane builtMechanisms), so Shell paths.write is detected/unobserved and network unenforceable, and Shell shell/commands are unenforceable and never applied until T6 sets Mechanisms.ShellLauncherChecks together with policy_blocked, enabling the launcher check T5 built (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22). Tests: internal/app/permissions/permissions_test.go (TestPermissionsReportListsEveryNode, TestFailingProbeIsUnenforceable, TestAgentNetworkIsUnenforceableWithoutPin, TestAuditPermissionsAreNeverApplied, TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks), cmd/agentplane/permissions_test.go (TestGraphPermissionsJSONGolden, TestGraphPermissionsHoldsNoSecretValue). F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); the interim warning W_POLICY_NOT_EVALUATED (owner decision D1 of #330, option A) was removed by T4. T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
+    tasks: [184, 187, 330, 331, 376, 399, 407, 414, 448]
+    note: "F3.9a #448 follow-ups done (owner decisions 1-4 = A, ADR-0086, event schema 24): an F3.8 scan window that cannot be read blocks the node in enforce mode (policy_violation reason scan_unobserved, red execution_policy, policy_blocked) and is recorded in audit mode, also for a write-only Shell node (F3.9-AC12); the permission value secrets and the reason scan_unobserved are read from event schema 24 only (F3.9-AC13); the spec records root-only Shell paths.write detection (decision 3, Open question 10) and extends T7 with audit Agent writes (decision 4, F3.9-AC14, open). F3.9a T6b done (second PR on #414, owner decisions 3 and 4 = A; closes #399): the permissions decision table decides Shell and Agent paths.write detected per node (permissions.Machine.WorkTrees from the WorkTreeProber port, answered in the composition root with gitstate.CanonicalWorkspace: the cwd or workspace must be a Git work tree root; isolated nodes are detected in their worktree) and by mode (an unconfined Shell paths.write or network is unenforceable in enforce, detected or unobserved in audit, aligning the T3 table with the spec, which changed the audit network state in the goldens); the runtime reads the F3.8 scan window once for both checks (secrets.ScanReport.Changed): an audit Shell node whose paths.write is detected records its out-of-scope writes as a recorded out_of_scope_write violation (A15), and a red secret_in_workspace result is a policy_violation of the new permission value secrets (ADR-0029 amendment; valid on policy_violation only, with reason secret_in_workspace), recorded in audit and blocked in enforce (red execution_policy Check Result, policy_blocked, no retry, no accepted output, no integration). Attribution keeps the F3.8 rule (every grant holder in a shared window is blocked, documented and tested; isolated nodes exact). The Check Result reason stays secret_found_in_workspace and the schema 14 fixture is aligned. Criteria F3.9-AC6, AC9 (A4), AC10 (A15) and AC11 (criterion 16) met. F3.9a T6a done (first PR on #414, owner decisions 1, 2 and 5 = A): builtMechanisms sets ShellLauncherChecks, so Shell shell/commands are prevented; the runtime hands each Shell node's applied shell/commands to the launcher (runtime.LaunchRestrictions, shell.Request.Launch) and, in audit, the rules it only records (shell.Request.Audit); an enforced refusal or enforcement_unavailable ends the node with a blocked policy_violation, a red execution_policy Check Result (bounded, sorted, redacted evidence) and failure kind policy_blocked (exit 4, --json names it), with no correction retry and accepted siblings untouched; an audit refusal is a recorded policy_violation and changes nothing; an executor without runtime.LaunchEnforcer fails enforce preflight (policy_unenforceable) and the CLI uses the composed executor for every graph with a policy. On POSIX the commands allowlist compares the looked-up path without EvalSymlinks (decision 1 = A: an unlisted alias of a multi-call binary is refused; internal/shell/launch_unix_test.go::TestBusyboxAliasNotListedIsRefused); Windows keeps EvalSymlinks without case. Criteria F3.9-AC4, AC5, AC7, AC8 met; AC6 partly. T6b (Shell paths.write detection A15/#399, secret_in_workspace enforce A4, the secrets permission value, decisions 3 and 4 of #414) follows. F3.9a T5 done (#407): internal/shell/launch.go resolves every Shell command once to an absolute path through the runner's PATH (a PATH in the node's env never takes part, owner decision D1=A of #407; F3.9-AC3) and starts that path with argv[0] unchanged; shell.Request.Launch (LaunchPolicy) refuses shell: off and a commands allowlist that does not match the resolved path (bare entries resolved through the same lookup; T5 compared both sides after EvalSymlinks, which T6a keeps only on Windows, without case and with UNC, verbatim, device, drive-relative and stream forms refused) with FailurePolicy and a *LaunchRefusal (launch_refused) before the process starts, and fails closed with enforcement_unavailable when its Enforcement mechanism is no longer available (A5, fake). Mechanisms.ShellLauncherChecks stays unset and the runtime never sets Request.Launch: T6 does both together with policy_blocked, policy_violation and the red execution_policy Check Result (owner decision D2=A of #407), so enforce still fails preflight with policy_unenforceable for Shell shell/commands. Spec criterion 8 stays open (needs T6). Tests: internal/shell/launch_test.go (TestShellOffNeverStartsProcess, TestCommandOutsideAllowlistNeverStarts, TestCommandInAllowlistStarts, TestLaunchFailsClosedWhenEnforcementDisappears, TestShellOffIsRefusedBeforeACommandIsResolved, TestUnrestrictedLaunchStartsByAbsolutePath, TestRefusalNeverQuotesTheCommand, TestWindowsPathFormsAreRefused), launch_unix_test.go (TestNodeEnvPathDoesNotChangeCheckedAndLaunchedPath, TestRelativeCommandIsResolvedAgainstCwdOnce, TestRelativeCommandWithDotDotFollowsSymlinkedCwd, TestBareAllowlistNameDoesNotMatchALocalFileOfTheSameName, TestAllowlistComparesPathsAfterSymlinks, renamed by T6a to TestAllowlistComparesTheLookedUpPathWithoutFollowingSymlinks), launch_windows_test.go (TestAllowlistComparesWindowsPathsWithoutCase, not run: no Windows machine). F3.9a T4 done (#376): one preflight pipeline before run_started (validate, evaluate policy, probe, decide states, admit or deny secret grants, resolve only admitted secrets, build the redaction set, print the report; internal/runtime/policy_preflight.go, permissions.Admit/BuildForRunner, hostprobe.Roots); enforce-mode preflight failures policy_unenforceable, policy_secret_network_undeclared, secret_policy_denied and policy_root_escapes emit no events and exit 3 (in audit an escaping root is only a report warning with paths_write recorded unenforceable, owner decision 2026-12-22 on PR #401), and a run that fails policy preflight reads no secret; one policy_evaluated per Shell/Agent node run after node_started (secrets-only graphs: nodes with a grant, secrets section only); run --policy-mode and serve --policy-mode (owner decision N3 of #376, second PR on #376 by D1=A: one flag for every run of that sidecar, default audit like run, no POST /runs field; a served run that fails policy preflight is refused by POST /runs with 422 before any store entry exists; serve shows no report); run prints the report on stderr before run_started and --json carries it as permissions; W_POLICY_NOT_EVALUATED removed. Shell shell/commands stay unenforceable until T6 (D2=A of #376 and of #407); Agent paths.write under isolation: worktree is unenforceable until T7 sets Mechanisms.AgentWorktreeIntegrationChecks (owner decision 2026-12-22 on PR #401); paths.write detected stays host-level (#399). Tests: internal/runtime/policy_preflight_test.go (TestPolicyPipelineOrderBeforeRunStarted, TestEnforceSecretWithoutDeclaredNetworkFailsPreflight, TestSecretNotAdmittedByPolicyNeverReachesEnvironment, TestEnforceShellPathsWriteWithoutMechanismFailsPreflight, TestEnforceShellLauncherKeysAreUnenforceableBeforeLauncherChecks, TestAuditRunRecordsNoAppliedPermission, TestPolicyEvaluatedCarriesSecretsSectionOnce, TestSecretsOnlyGraphEmitsAuditPolicyEvaluated, TestRunWithoutPolicyEmitsNoPolicyEvents, TestEnforcePreflightFailureEmitsNoEvents, TestPreflightSecretAmbientBypassEnforce, TestPolicyRootEscapingThroughSymlinkFailsPreflight, TestPolicyRootEscapingInAuditIsOnlyAWarning, TestPolicyEvaluatedRecordsAbsoluteShellRoot, TestIsolatedShellScopeRootIsTheWorktree, TestPolicyEventsHoldNoSecretValue, TestPermissionsReportHoldsNoSecretValue), internal/app/permissions/admission_test.go, internal/app/permissions/permissions_test.go::TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks, internal/adapter/hostprobe/roots_test.go, cmd/agentplane/policy_run_test.go (TestRunWithoutPolicyMatchesMainGoldenStream, TestRunPolicyModeFlagCannotBeLowered, TestRunPrintsPermissionsReportBeforeStart, TestRunEnforceShellPathsWriteNeverStartsProcess, TestRunWithPolicyHoldsNoSecretValue, TestServePolicyModeFlagCannotBeLowered, TestServeRejectsUnknownPolicyMode, TestServeWithPolicyHoldsNoSecretValue, TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret), internal/domain/graph/policy_test.go::TestDeclaredPolicyIsEvaluatedWithoutInterimWarning. F3.9-AC1/AC2 stay open (T5-T7, F3.9b, F3.9c). F3.9a T3 done (#331): internal/app/permissions (platform probe port, enforcement-state decision table, permissions report type), internal/adapter/hostprobe (facts only, root-only package, archtest rule), agentplane graph permissions PATH [--json] (cmd/agentplane/permissions.go); no enforcement mechanism is built in yet (cmd/agentplane builtMechanisms), so Shell paths.write is detected/unobserved and network unenforceable, and Shell shell/commands are unenforceable and never applied until T6 sets Mechanisms.ShellLauncherChecks together with policy_blocked, enabling the launcher check T5 built (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22). Tests: internal/app/permissions/permissions_test.go (TestPermissionsReportListsEveryNode, TestFailingProbeIsUnenforceable, TestAgentNetworkIsUnenforceableWithoutPin, TestAuditPermissionsAreNeverApplied, TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks), cmd/agentplane/permissions_test.go (TestGraphPermissionsJSONGolden, TestGraphPermissionsHoldsNoSecretValue). F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); the interim warning W_POLICY_NOT_EVALUATED (owner decision D1 of #330, option A) was removed by T4. T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
   - id: F3.10
     name: "Cost/Usage Metadata"
     kind: roadmap
@@ -1288,6 +1385,7 @@ features:
     phase: 3
     priority: P1
     status: in_progress
+    spec: docs/features/F3.11-local-diagnostics.md
     owner_package: runner-daemon
     depends_on: ["F3.2", "F3.4"]
     acceptance:
@@ -1295,10 +1393,10 @@ features:
         text: "Bundle nie zawiera repo contents ani sekretów domyślnie."
         status: open
         evidence: []
-        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego"
+        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON"
     out_of_scope:
       - "Remote support tooling później."
-    decisions: ["ADR-0025"]
+    decisions: ["ADR-0025", "ADR-0076"]
     divergences: []
     tasks: []
   - id: F4.1
@@ -2199,9 +2297,11 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json and .cursor/hooks.json are skipped (owner decision A, ADR-0053)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json or .claude/settings.local.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json and .claude/settings.local.json are skipped (owner decision A, ADR-0053)."
         status: met
         evidence:
+          - "internal/agent/cursor/permissions_test.go::TestHookAndSandboxConfigStopsTheChild"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
@@ -2315,9 +2415,10 @@ features:
         evidence:
           - "internal/agent/grok/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2e-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok or .env entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok is skipped, owner decision A, ADR-0055)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok, .env, .mcp.json, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json or .cursor/mcp.json entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json and .cursor/mcp.json are skipped, owner decision A, ADR-0055)."
         status: met
         evidence:
+          - "internal/agent/grok/adapter_test.go::TestCompatibilityConfigFailsClosed"
           - "internal/agent/grok/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/grok/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigFailsClosed"
@@ -2362,9 +2463,10 @@ features:
           - "internal/agent/grok/progress_test.go::TestOversizedOptionalRecordIsSkipped"
           - "internal/agent/grok/adapter_test.go::TestBadFinalResultNeverAccepted"
       - id: F1.2e-AC8
-        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME."
+        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME and the Claude and Cursor compatibility switches set to false."
         status: met
         evidence:
+          - "internal/agent/grok/adapter_test.go::TestCompatibilityScannersAreSwitchedOff"
           - "internal/agent/grok/adapter_test.go::TestArgvAndEnvironment"
       - id: F1.2e-AC9
         text: "The correction loop passes feedback on stdin."
@@ -2423,9 +2525,11 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot in an ancestor that is the real user home is skipped (owner decision A)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
         status: met
         evidence:
+          - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
@@ -2700,6 +2804,12 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs::F2.1b-AC6"
+      - id: F2.1b-AC7
+        text: "Na każdym końcu grafu jest plus, który jedną paczką operacji dodaje połączony krok; jedno Cofnij go usuwa, odmowa niczego nie zmienia; ukryty w grafie tylko do odczytu; obsługiwany z klawiatury."
+        status: met
+        evidence:
+          - "desktop/test/add-after.test.tsx::F2.1b-AC7"
+          - "internal/adapter/yamlgraph/edit/add_after_test.go::F2.1b-AC7"
     out_of_scope: ["Test this step, Run from this step, komentarze na płótnie, kopiowanie i duplikowanie kroku (pokazane jako Soon)", "Zmiana nazwy, duplikowanie, pokazanie w folderze, kopiowanie ścieżki i usuwanie pliku grafu (pokazane jako Soon; ADR-0021)"]
     decisions: ["ADR-0050"]
     divergences: []
@@ -2952,11 +3062,11 @@ features:
           - "desktop/test/new-run-concurrency.test.tsx::F2.5e-AC5"
           - "desktop/test/new-run.test.tsx::F2.5e-AC5"
     out_of_scope:
-      - "Agent workspace (#210), templates and project-folder graphs in the list (#212, F2.13); a global max concurrency across runs, raising it above serve --max-concurrency and keeping a chosen value between screens (ADR-0064 non-goals)."
+      - "Per-run Agent workspace (decided (#210): the graph file is the contract, no per-run override); templates and project-folder graphs in the list (#212, F2.13); a global max concurrency across runs, raising it above serve --max-concurrency and keeping a chosen value between screens (ADR-0064 non-goals)."
     decisions: ["ADR-0049", "ADR-0064", "ADR-0073"]
     divergences: []
     tasks: [209, 210, 211, 212]
-    note: "Presentation only, except the max_concurrency key of POST /runs in Electron main's allow-list (ADR-0064); the Agent workspace option is shown disabled until the API accepts it (#210). #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities (Settings > Execution shows it read only); slice B landed: POST /runs takes an optional lower-only max_concurrency (400 non-integer or below 1, 422 max_concurrency_above_limit above serve --max-concurrency, checked before the grant lookup; internal/api/concurrency_test.go: TestStartPassesTheRequestedMaxConcurrency, TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting, TestStartChecksMaxConcurrencyBetweenTheGraphFieldsAndTheGrant) and run and serve record the effective value in run_started.max_concurrency at event schema 19 (internal/domain/events/concurrency_test.go, internal/runtime TestRunStartedRecordsTheEffectiveMaxConcurrency, cmd/agentplane/serve_concurrency_test.go, internal/store/testdata/schemas/v19.jsonl); the desktop slice landed: the New run stepper chooses a value from 1 to the limit, POST /runs carries it when it differs from the default, the typed 422 re-reads the report, and the run overview shows the recorded value or 'not recorded' below schema 19 (desktop/test/new-run-concurrency.test.tsx). #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
+    note: "Presentation only, except the max_concurrency key of POST /runs in Electron main's allow-list (ADR-0064); the Agent workspace switch is read-only, decided (#210): the graph file is the contract, no per-run override (POST /runs and the allow-list refuse agent_workspace: internal/api/agent_workspace_test.go, desktop/test/allowlist.test.ts). #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities (Settings > Execution shows it read only); slice B landed: POST /runs takes an optional lower-only max_concurrency (400 non-integer or below 1, 422 max_concurrency_above_limit above serve --max-concurrency, checked before the grant lookup; internal/api/concurrency_test.go: TestStartPassesTheRequestedMaxConcurrency, TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting, TestStartChecksMaxConcurrencyBetweenTheGraphFieldsAndTheGrant) and run and serve record the effective value in run_started.max_concurrency at event schema 19 (internal/domain/events/concurrency_test.go, internal/runtime TestRunStartedRecordsTheEffectiveMaxConcurrency, cmd/agentplane/serve_concurrency_test.go, internal/store/testdata/schemas/v19.jsonl); the desktop slice landed: the New run stepper chooses a value from 1 to the limit, POST /runs carries it when it differs from the default, the typed 422 re-reads the report, and the run overview shows the recorded value or 'not recorded' below schema 19 (desktop/test/new-run-concurrency.test.tsx). #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run)."
   - id: F2.5f
     name: "Settings redesign (design canvas)"
     kind: derived
@@ -3286,7 +3396,7 @@ features:
       - text: "Windows: katalog scratch nie ma prywatnych uprawnień wymaganych przez ADR-0026 (katalog 0700, pliki 0600) — os.MkdirTemp ignoruje 0700, a Chmod 0600 zmienia tylko atrybut tylko-do-odczytu; dostęp wynika z ACL dziedziczonych z katalogu TEMP. Przy domyślnym %TEMP% w profilu są to SYSTEM, Administratorzy i użytkownik; przy TMP/TEMP wskazującym katalog współdzielony kopie mogą być czytelne dla innych użytkowników."
         issue: 324
     tasks: [84, 324]
-    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Linuksie i Windows TestDiffOverlongPathIsCountedNotListed (na macOS pomijany: PATH_MAX to 1024 bajty)."
+    note: "Silnik (--record-diffs, attempt_diff) gotowy; przełącznik w desktopie i diff w panelu zatwierdzenia dostarcza F2.10 (ADR-0071); diff w Attempt Compare (FR17 per plik, FR18) dostarcza ten slice. Windows (#324, D1 = A, D3 = A): pakiet internal/adapter/attemptdiff przechodzi natywnie; przypadki zmiany samego trybu i nazwy z dwukropkiem są bramkowane sondą systemu plików (NTFS nie ma bitu wykonywania, a dwukropek tworzy strumień ADS), asercje uprawnień POSIX scratcha używają testenv.HasUnixPermissions (GOOS); odrzucenie ścieżki dłuższej niż limit pokrywa na Linuksie i Windows TestDiffOverlongPathIsCountedNotListed (na macOS pomijany: PATH_MAX to 1024 bajty). Plik za MAX_PATH w limicie zdarzenia jest listowany bez core.longpaths w repozytorium (TestDiffListsAPathOverMaxPath); na Windows nazwa przepisywana przez Win32 to E_DIFF_UNSUPPORTED_ENTRY (internal/adapter/attemptdiff/winnames_windows_test.go)."
   - id: F3.4a
     name: "Windows process-tree termination"
     kind: derived
@@ -3636,23 +3746,28 @@ features:
       - id: F1.6b-AC3
         text: "Edycja poza allowed_paths lub nieparsowalna odpowiedź nie zapisuje pliku i daje red edit_out_of_scope / edit_format."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/apply_test.go::TestRejectedReplyLeavesTheTreeUntouched"
       - id: F1.6b-AC4
         text: "Zdalny endpoint bez data_egress: remote kończy preflight błędem; fake serwer nie dostaje żadnego żądania."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
       - id: F1.6b-AC5
         text: "Sekret w plikach scope przy zdalnym endpoincie zatrzymuje node przed żądaniem; wartość nie trafia do eventów."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/scan_test.go::TestSecretInOutgoingContentStopsBeforeAnyRequest"
       - id: F1.6b-AC6
         text: "Usage od providera jest zapisane per attempt; brak usage nie jest zapisany jako zero."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/response_test.go::TestUsageIsOnlyWhatTheProviderReturned"
       - id: F1.6b-AC7
         text: "URL z poświadczeniami, klucz API, prompt i treść plików nie występują w eventach ani summary.json."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
       - id: F1.6b-AC8
         text: "Grafy bez loop.tiers zachowują semantic hash i zachowanie F1.6."
         status: met
@@ -3664,7 +3779,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku. Slice 3 (2026-12-23): prompt, kontrola egressu (zgoda i skan sekretów) i klient HTTP w internal/agent/model, nadal niepodpięte (żaden graf, flaga ani komenda nie wywoła żądania); dowody AC4-AC7 to tylko część biblioteczna, więc kryteria zostają open do czasu podpięcia."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
@@ -3766,41 +3881,48 @@ features:
     parent: F0.1
     phase: 0
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: cli
     spec: docs/features/F0.1a-agentctl-graph-import.md
     depends_on: ["F0.1", "F0.2", "F0.3"]
     acceptance:
       - id: F0.1a-AC1
         text: "Syntetyczny korpus pokrywający tabelę mapowania importuje się bez błędów graph validate; ostrzeżenia zgadzają się z raportem."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportedCorpusValidatesAndWarningsMatchTheReport"
       - id: F0.1a-AC2
         text: "Dwie niezależne gałęzie shell zasilające trzeci node przez stdout dają po imporcie ten sam wynik co plik referencyjny i działają równolegle."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_run_test.go::TestImportedParallelBranchesFeedAThirdNode"
       - id: F0.1a-AC3
         text: "Każda nieobsługiwana konstrukcja daje exit 3, brak pliku wyjściowego i wpis z lokalizacją oraz feature'em, który ją umożliwi."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportRefusesEveryUnsupportedConstructWithItsFeature"
       - id: F0.1a-AC4
         text: "network: false i workdir: run bez --allow-weaker dają exit 3; z flagą są w weakened[] i metadata.import.weakened."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportWeakensOnlyWithAllowWeaker"
       - id: F0.1a-AC5
         text: "Dwukrotny import tego samego pliku daje identyczne bajty."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportIsDeterministic"
+          - "cmd/agentplane/graphimport_slice2_test.go::TestImportOfForeachAndHumanMatchesTheGoldenGraph"
       - id: F0.1a-AC6
         text: "Stdout upstream z $(touch pwned) trafia downstream jako dane; plik pwned nie powstaje."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_run_test.go::TestImportedUpstreamOutputStaysData"
     out_of_scope:
       - "Node'y agent i remote, dynamiczny foreach (FX.1), run_always, expect_status, eksport wstecz, import historii runów."
     decisions: ["ADR-0069"]
     divergences: []
     tasks: [206]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208)."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). Wycinki 1 i 2 zaimplementowane, AC1-AC6 spełnione; import prawdziwych grafów z sekcji Validation ADR-0069 nie został wykonany."
   - id: F3.9d
     name: "Blast radius v0"
     kind: derived
@@ -3887,6 +4009,9 @@ features:
         evidence:
           - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
           - "internal/runtime/blastradius_chain_test.go::TestChainsBehindAReadOnlyNodeSurfaceTheProducerLevel"
+          - "internal/runtime/blastradius_attempts_test.go::TestBlastRadiusCoversEveryAttempt"
+          - "internal/runtime/blastradius_facts_internal_test.go::TestBlastFactsKeepEveryScopeCheck"
+          - "desktop/test/approval-context.test.tsx::F3.9d-AC7"
         issue: 368
         note: "T1: część domenowa; T3 (#368): runtime w prawdziwym repozytorium Git, zmiana poza zakresem obserwowana przez Git daje L3 ze ścieżką w obu łańcuchach."
       - id: F3.9d-AC8
@@ -4007,14 +4132,15 @@ features:
           - "desktop/e2e/demo.cjs::F2.13-AC5"
         note: "Main half in desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx; inspector and template halves (non-ready entries not offered); engine half: an unreadable folder is not_accessible (internal/api). e2e (slice D): a deleted folder shows missing after Check again, stays in the file and the list, and is a disabled option in the inspector's workspace picker and New run's repository choice. not_accessible (chmod 000) is not exercised in the e2e: the agent container runs as root, which reads the folder anyway; the Go and vitest halves cover it."
       - id: F2.13-AC6
-        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so with an agent chosen too the placeholder diagnostic is gone without hand-editing; Choose later sends no workspace edit."
         status: met
         evidence:
-          - "cmd/agentplane/templates_test.go::TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic"
+          - "cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules"
+          - "cmd/agentplane/templates_test.go::TestTemplateRepositoryFillAloneLeavesTheAgentToChoose"
           - "desktop/test/template-repository.test.tsx::F2.13-AC6"
           - "desktop/test/no-graph-rules.test.ts::the template repository fill reads only the index"
           - "desktop/e2e/demo.cjs::F2.13-AC6"
-        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation leaves only the declared warnings, sets every workspace to the root and changes only the placeholder lines (the # FILL: comment is kept). Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Fill in later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Fill in later and an empty list send no edit and keep the draft byte-identical. e2e (slice D): agent-scoped-approval created with a listed repository chosen shows no issue, saves a file that differs from the template only in the id and the workspace line (the # FILL: comment kept), and the CLI reports no E_NODE_CONFIG_INVALID."
+        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation changes only that line (the # FILL: comment is kept); with the agent chosen too (ADR-0089) only the declared warnings remain. Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Choose later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Choose later and an empty list send no edit and keep the draft byte-identical. e2e (slice D): agent-scoped-approval created with a listed repository chosen saves a file that differs from the template only in the id and the workspace line (the # FILL: comment kept); that engine has no agent connected, so the one diagnostic left is the adapter's (changed with ADR-0089, not yet run)."
       - id: F2.13-AC7
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: met
@@ -4071,7 +4197,7 @@ features:
       - "Cloning, remote repositories and disk scanning."
       - "Multi-root workspaces."
       - "Running Agent nodes from the desktop, adapters in serve, provider keys (F2.14)."
-      - "Per-run workspace or isolation override (#210), uncommitted-file count (#211)."
+      - "Per-run workspace or isolation override (decided (#210): the graph file is the contract, no per-run override), uncommitted-file count (#211)."
       - "A portable workspace reference in the graph format."
       - "Refusing an unlisted Agent workspace in serve (F2.14, ADR-0060)."
     decisions: ["ADR-0063"]
@@ -4188,17 +4314,24 @@ features:
           - "desktop/test/run-cancel.test.tsx::F2.14-AC10"
           - "desktop/e2e/demo.cjs::F2.14-AC10"
         issue: 334
+      - id: F2.14-AC11
+        text: "Settings, Agents offers Connect for an agent the engine found, with nothing chosen, on Linux and macOS: main looks for the command named like the adapter id in the absolute PATH directories by stat only, saves it only after a native confirmation that shows the full path (Cancel is the default), applies it like a chosen program, and no path crosses the bridge (ADR-0088)."
+        status: met
+        evidence:
+          - "desktop/test/connect-found-agent.test.ts::F2.14-AC11"
+          - "desktop/test/settings-agents.test.tsx::F2.14-AC11"
+          - "cmd/agentplane/connect_command_test.go::TestAdapterCommandIsItsID"
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062; ADR-0080 adds the login shell for configured adapters, F2.14a)."
       - "Windows execution (F3.4a)."
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
-      - "Per-run workspace override itself (#210) and the uncommitted-file count (#211)."
-    decisions: ["ADR-0060", "ADR-0062", "ADR-0079"]
+      - "Per-run workspace override (decided (#210): the graph file is the contract, no per-run override) and the uncommitted-file count (#211)."
+    decisions: ["ADR-0060", "ADR-0062", "ADR-0079", "ADR-0088"]
     divergences: []
     tasks: [283, 188, 333, 334, 370]
-    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run czeka na decyzję #210. Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run: rozstrzygnięte (#210 D1=A): kontraktem jest plik grafu, bez nadpisania per run; fragment #283 D4=A o worktree per run jest z tym sprzeczny i czeka na potwierdzenie właściciela (spec, Open questions 1). Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
   - id: F2.14a
     name: "Agent keys from the login shell (desktop)"
     kind: derived
@@ -4377,11 +4510,17 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::REL1-AC6"
         note: "Cause confirmed on Linux with --log-net-log (2026-12-22): the only request outside loopback was https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic (spellchecker dictionary); setSpellCheckerEnabled(false) alone still downloaded it, an empty language list stops it. Without the fix the e2e fails with redirector.gvt1.com; with it, desktop e2e: OK. Engine calls from main use Node's fetch and are outside the net-log; the release smoke test's packet capture of requirement 8 stays open."
+      - id: REL1-AC7
+        text: "The package configuration turns off the runAsNode, NODE_OPTIONS and inspector-argument fuses and turns on only-load-from-app.asar and embedded ASAR integrity validation (checked by Electron on macOS and Windows only) (REL1 requirement 15)."
+        status: met
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC7"
+        note: "ADR-0030 amendment 2026-12-26. Read back from an unpacked Linux x64 build on 2026-12-26 (electron-fuses read), which also started its bundled sidecar and ignored ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect. The macOS arm64 package was built, checked and started in CI on 2026-12-26; its fuses were not read back. Not run on Windows yet."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
     tasks: [384, 389]
-    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

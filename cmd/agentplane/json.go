@@ -9,12 +9,43 @@ import (
 	"agentplane/internal/app/permissions"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/resume"
 	"agentplane/internal/store"
 )
 
 type cliError struct {
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
+	// The rest is set only for a refused `runs resume`: the E_RESUME_* code and
+	// what it names.
+	Code   resume.Code `json:"code,omitempty"`
+	Nodes  []string    `json:"nodes,omitempty"`
+	PIDs   []int       `json:"pids,omitempty"`
+	Values []cliValue  `json:"values,omitempty"`
+	Paths  []cliPath   `json:"paths,omitempty"`
+}
+
+// cliValue is one value a refusal names; NodeID is empty for a graph input.
+type cliValue struct {
+	NodeID string `json:"node_id,omitempty"`
+	Port   string `json:"port"`
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+// cliPath is one workspace path a refusal names.
+type cliPath struct {
+	NodeID string `json:"node_id"`
+	Path   string `json:"path"`
+	// AcceptedBy names, comma separated, the accepted nodes whose work the path
+	// may hold; absent when there is none.
+	AcceptedBy string `json:"accepted_by,omitempty"`
+}
+
+// cliWarning is one thing `runs resume` tells the operator besides the result.
+type cliWarning struct {
+	Code resume.WarningCode `json:"code"`
+	PIDs []int              `json:"pids"`
+	Text string             `json:"text"`
 }
 
 type cliNode struct {
@@ -60,9 +91,10 @@ type cliIsolatedUnit struct {
 }
 
 type cliRetained struct {
-	NodeID string `json:"node_id"`
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
+	NodeID        string `json:"node_id"`
+	Path          string `json:"path"`
+	Reason        string `json:"reason"`
+	CleanupAdvice string `json:"cleanup_advice,omitempty"`
 }
 
 type cliDocument struct {
@@ -82,9 +114,18 @@ type cliDocument struct {
 	Runs          *[]store.Summary    `json:"runs,omitempty"`
 	Prune         *cliPrune           `json:"prune,omitempty"`
 	Permissions   *permissions.Report `json:"permissions,omitempty"`
-	Truncated     bool                `json:"truncated,omitempty"`
-	Failure       *cliFailure         `json:"failure"`
-	Error         *cliError           `json:"error"`
+	// Processes is what `runs show` knows about the run's processes, and
+	// ProcessReports the answer of `runs orphans` (ADR-0083).
+	Processes      *cliProcessReport   `json:"processes,omitempty"`
+	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
+	// Termination is the answer of `runs orphans --terminate`.
+	Termination *cliTermination `json:"termination,omitempty"`
+	Truncated   bool            `json:"truncated,omitempty"`
+	ResumeCount int             `json:"resume_count,omitempty"`
+	// Warnings is set by `runs resume` only, empty included.
+	Warnings *[]cliWarning `json:"warnings,omitempty"`
+	Failure  *cliFailure   `json:"failure"`
+	Error    *cliError     `json:"error"`
 }
 
 func nonNilDiagnostics(diagnostics []graph.Diagnostic) []graph.Diagnostic {
@@ -145,7 +186,7 @@ func isolationForJSON(iso *run.IsolationResult) *cliIsolation {
 		out.Units = append(out.Units, cliIsolatedUnit{NodeID: u.NodeID, Ref: u.Ref, Commit: u.Commit, Integrated: u.Integrated})
 	}
 	for _, r := range iso.Retained {
-		out.Retained = append(out.Retained, cliRetained{NodeID: r.NodeID, Path: r.Path, Reason: r.Reason})
+		out.Retained = append(out.Retained, cliRetained{NodeID: r.NodeID, Path: r.Path, Reason: r.Reason, CleanupAdvice: r.CleanupAdvice})
 	}
 	return out
 }

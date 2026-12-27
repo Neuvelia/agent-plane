@@ -128,6 +128,9 @@ func (e Event) Validate() error {
 		if err := validatePolicy(e); err != nil {
 			return err
 		}
+		if err := validatePolicyViolationSchema(e, p); err != nil {
+			return err
+		}
 		if err := p.Validate(); err != nil {
 			return err
 		}

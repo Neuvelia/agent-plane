@@ -212,6 +212,39 @@ describe('Max concurrency stepper starts at the engine value [#209] [F2.5e-AC3] 
   })
 })
 
+// #210 D1=A: the graph file is the contract, so the switch only shows what it declares.
+describe('Agent workspace switch is read-only and shows what the graph file declares [#210]', () => {
+  const fix = fixIssue.nodes.fix!
+  const twoAgents: Definition = { ...fixIssue, nodes: { ...fixIssue.nodes, fix_again: fix } }
+  const mixed: Definition = { ...twoAgents, nodes: { ...isolated(twoAgents).nodes, fix_again: fix } }
+  const buttons = (def: Definition) => {
+    const out = renderToStaticMarkup(
+      <I18nProvider locale="en">
+        <OptionsGroup def={def} capabilities={null} concurrency={null} locked={false} onStep={() => undefined} />
+      </I18nProvider>,
+    )
+    const group = /role="group" aria-labelledby="nr-ws">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? ''
+    return [...group.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(([, attrs = '', label]) => ({ label, pressed: attrs.includes('aria-pressed="true"'), disabled: attrs.includes('disabled=""') }))
+  }
+
+  it('presses Worktree, with both buttons disabled, when every Agent node is isolated', () => {
+    const def = isolated(twoAgents)
+    expect(agentWorkspace(def)).toEqual({ agents: 2, isolated: 2 })
+    expect(buttons(def)).toEqual([
+      { label: 'Shared', pressed: false, disabled: true },
+      { label: 'Worktree', pressed: true, disabled: true },
+    ])
+  })
+
+  it('presses Shared, with both buttons disabled, when only some Agent nodes are isolated', () => {
+    expect(agentWorkspace(mixed)).toEqual({ agents: 2, isolated: 1 })
+    expect(buttons(mixed)).toEqual([
+      { label: 'Shared', pressed: true, disabled: true },
+      { label: 'Worktree', pressed: false, disabled: true },
+    ])
+  })
+})
+
 // The screen reads the capability report on start, so the stepper does not wait for an Agent graph.
 describe('New run shows the engine max concurrency with no graph or a Shell-only graph [#209] [F2.5e-AC3]', () => {
   const known: CapabilityResult = { kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: { default: 3, limit: 6 } } } }

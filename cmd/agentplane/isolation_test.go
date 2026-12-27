@@ -117,6 +117,7 @@ type isolationJSON struct {
 			NodeID string `json:"node_id"`
 			Path   string `json:"path"`
 			Reason string `json:"reason"`
+			Advice string `json:"cleanup_advice"`
 		} `json:"retained"`
 	} `json:"workspace_isolation"`
 	Schema int `json:"cli_schema_version"`

@@ -229,6 +229,13 @@ table.runs{width:100%;border-collapse:collapse}
 .approval p{margin:0}
 .approval-context{border-top:1px solid var(--hairline);padding-top:var(--space-8)}
 .approval-context ul{margin:4px 0 0;padding-left:18px;word-break:break-all}
+/* Untrusted text in approval views keeps its line breaks (F2.10). */
+.approval>p,.approval .kv dd,.approval-context li,.approval .blast-reasons,.inbox-item h2,.inbox-line-name,.inbox-line-value,[data-testid=decision] .v{white-space:pre-wrap}
+.context-cut{display:block;color:var(--warn);font-weight:600;white-space:normal}
+.context-toggle{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-8)}
+.approval-context li:has(.context-toggle){list-style:none}
+[data-testid=inbox-changed] .inbox-line-name{flex:3}
+[data-testid=inbox-changed] .inbox-line-value{flex:1}
 .blast{display:flex;flex-direction:column;gap:var(--space-6);min-width:0}
 .approval .blast .row{justify-content:flex-start}
 .blast-reasons{margin:0;padding-left:18px;overflow-wrap:anywhere}
@@ -383,20 +390,26 @@ main:focus{outline:none}
 .ins-yaml{margin:0;padding:6px 8px;border-radius:var(--radius-6);background:var(--bg);white-space:pre-wrap;word-break:break-word}
 .ins-preview ul{margin:4px 0 0;padding-left:18px}
 /* F2.12 New graph picker */
-.picker{max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 64px);overflow:auto;padding:var(--space-14) var(--space-14) 0;border:1px solid var(--card-line);border-radius:var(--radius-20);background:var(--surface);color:var(--fg)}
+.picker{max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 32px);overflow:hidden;padding:var(--space-14) var(--space-14) 0;border:1px solid var(--card-line);border-radius:var(--radius-20);background:var(--surface);color:var(--fg)}
+/* Only the list scrolls: the choices and the buttons stay in view under it. */
+.picker[open],.picker form{display:flex;flex-direction:column;min-height:0}
 .picker::backdrop{background:var(--scrim)}
 .picker h2{margin:0 0 var(--space-4);font-size:18px}
-.picker-list{border:0;margin:var(--space-8) 0;padding:0;display:flex;flex-direction:column;gap:var(--space-4)}
+.picker-scroll{flex:1 1 auto;min-height:96px;overflow:auto;margin:var(--space-8) 0;padding:2px}
+.picker-list{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+.picker-other summary{cursor:pointer;padding:var(--space-8) var(--space-10);color:var(--muted)}
+.picker-other-list{display:flex;flex-direction:column;gap:var(--space-4)}
+.picker-fill{flex:none;display:flex;flex-wrap:wrap;gap:0 var(--space-10);align-items:flex-start}
+.picker-fill .repo-choice{flex:1 1 220px;width:auto}
 .picker-entry{display:flex;gap:var(--space-10);align-items:flex-start;padding:var(--space-8) var(--space-10);border-radius:var(--radius-12);background:var(--fill-4);cursor:pointer}
 .picker-entry:has(input:checked){box-shadow:var(--ring-selected)}
 .picker-entry input{margin-top:2px;width:auto;height:auto;flex:none;padding:0}
 .picker-text,.picker-desc{display:flex;flex-direction:column;gap:2px}
 .picker-title{display:flex;gap:var(--space-8);align-items:center;font-weight:600}
-.picker-meta{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-top:2px}
 .picker-notice{color:var(--warn)}
 /* F2.13 template "Repository" choice: in the picker and in setup's first-graph step. */
 .repo-choice{display:flex;flex-direction:column;gap:var(--space-4);margin:0 0 var(--space-8);text-align:left;width:100%}
-.picker-actions{justify-content:flex-end;position:sticky;bottom:0;margin:0 calc(-1 * var(--space-14));padding:var(--space-10) var(--space-14) var(--space-12);background:var(--surface);border-top:1px solid var(--hairline)}
+.picker-actions{flex:none;justify-content:flex-end;margin:0 calc(-1 * var(--space-14));padding:var(--space-10) var(--space-14) var(--space-12);background:var(--surface);border-top:1px solid var(--hairline)}
 .picker-entry input[type=radio]{appearance:none;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);display:inline-flex;align-items:center;justify-content:center;margin-top:3px}
 .picker-entry input[type=radio]:checked{border-color:var(--fg)}
 .picker-entry input[type=radio]:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--fg)}
@@ -493,7 +506,11 @@ main:focus{outline:none}
 .st .btn{height:var(--size-control);padding:0 var(--space-12);border:1px solid var(--card-line);border-radius:var(--radius-8);background:var(--raised);transition:background-color .15s,transform .1s}
 .st .btn.sm{height:var(--size-control-sm);padding:0 10px;font-size:12px}
 .st .btn:hover:not(:disabled){filter:none;background:var(--raised-hover)}
+.st .btn.primary{background:var(--primary-bg);border-color:transparent}
+.st .btn.primary:hover:not(:disabled){background:var(--primary-hover)}
 .st-names{display:flex;gap:var(--space-8);align-items:center;flex:1 1 260px;max-width:340px}
+/* The row lets long values break anywhere; the button beside the field keeps its size and its word. */
+.st-names .btn{flex:none;white-space:nowrap}
 .st-names input.st-text{flex:1;min-width:0;font:400 13px/1 var(--font-sans)}
 .st-unsaved{flex-basis:100%;text-align:right;color:var(--warn);font-size:12px}
 .st-names input{height:var(--size-control-sm);border:1px solid var(--card-line);border-radius:var(--radius-8);background:transparent;font:400 12px/1 var(--font-mono);padding:0 var(--space-10)}
@@ -539,13 +556,15 @@ main:focus{outline:none}
 .st-env-reason{flex-basis:100%;color:var(--muted);font-size:11px;line-height:1.55}
 .st-env-set{color:var(--ok)}.st-env-unset{color:var(--muted)}
 .st-agent-env .st-more{flex-basis:100%;padding-left:142px;font-size:11px}
+.st-agent-config p.st-missing{color:var(--fg)}
+.st-adv .st-more-body{display:flex;flex-direction:column;gap:var(--space-8);padding-top:var(--space-8)}
 .st-about{padding:0 16px}
 .st-about .st-kv:first-child{border-top:0}
 .st-actions{display:flex;align-items:center;gap:var(--space-12)}
 
 /* Setup (welcome) is full-bleed: no bars, no page padding. */
-.app.setup-mode{padding:0;gap:0}
-.app.setup-mode>.col{gap:0;border-left:1px solid var(--hairline)}
+.app.setup-mode{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+.app.setup-mode>.col{gap:0}
 main.setup-host{padding:0;overflow:hidden;display:flex;flex-direction:column}
 main.setup-host>.su{flex:1}
 /* The canvas toolbar goes below the title as a whole when it does not fit beside it. */

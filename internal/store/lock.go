@@ -94,11 +94,15 @@ func (l *runLock) release() error {
 	return err
 }
 
+// errLockNotRegular means that something else is in place of run.lock.
+var errLockNotRegular = errors.New("run lock is not a regular file")
+
 // runLockHeld reports whether a live writer holds path. It opens the file
 // read-only and never creates it: a missing file means no live writer (format 0
-// runs, or runs from a binary older than the lock).
+// runs, or runs from a binary older than the lock). Anything but a regular file
+// is an error: opening a FIFO would block, and a symlink names another file.
 func runLockHeld(path string) (bool, error) {
-	f, err := os.Open(path)
+	f, err := openRunLock(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -116,4 +120,26 @@ func runLockHeld(path string) (bool, error) {
 		return false, fmt.Errorf("probe run lock: %w", err)
 	}
 	return !acquired, nil
+}
+
+func openRunLock(path string) (*os.File, error) {
+	named, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !named.Mode().IsRegular() {
+		return nil, &os.PathError{Op: "open", Path: path, Err: errLockNotRegular}
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|openPlainFile, 0)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := f.Stat()
+	if err == nil && !opened.Mode().IsRegular() {
+		err = &os.PathError{Op: "open", Path: path, Err: errLockNotRegular}
+	}
+	if err != nil {
+		return nil, errors.Join(err, f.Close())
+	}
+	return f, nil
 }

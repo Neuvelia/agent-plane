@@ -18,7 +18,7 @@ Implementation should not begin for a non-trivial roadmap feature until its spec
 - `F0.6-event-model.md`
 - `F0.7-cli-runner.md`
 
-Derived draft: `F0.1a-agentctl-graph-import.md` (ADR-0069 accepted 2026-12-21; one-way import of agentctl YAML v1 graphs, #206).
+Derived, implemented: `F0.1a-agentctl-graph-import.md` (ADR-0069 accepted 2026-12-21; one-way import of agentctl YAML v1 graphs, #206).
 
 ## Phase 1 - Agent Loop
 
@@ -77,12 +77,13 @@ feature contract.
 | `F3.5-artifact-store-local.md` | Implemented; ADR-0074 accepted (owner, 2026-12-19); opt-in full Shell log as a run-directory artifact (#200); T1-T6 implemented, every criterion met (#369) |
 | `F3.7-export.md` | Implemented (`runs export` JSON/CSV, export schema v1; T1-T5, #326, #327); ADR-0075 accepted (owner, 2026-12-20, including its amendments); evidence source for F3.8-AC1 and F3.10-AC2 |
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
-| `F3.9-execution-policy-v0.md` | In progress (F3.9a T1-T6 implemented): `policy_evaluated` and `policy_violation` (schema 14) are emitted; Shell `shell`/`commands` are enforced by the launcher, Shell writes are detected per node in audit, and a secret found in a workspace blocks the node in enforce; ADR-0029 accepted (shared with F3.8; amended 2026-12-22 for secret violations) |
-| `F3.3-resume-recovery.md` | Draft; ADR-0070 accepted 2026-12-21; resumable runs persist accepted values outside events (#207) |
+| `F3.9-execution-policy-v0.md` | In progress (F3.9a T1-T6c implemented): `policy_evaluated` and `policy_violation` (schema 14, widened in schema 24) are emitted; Shell `shell`/`commands` are enforced by the launcher, Shell writes are detected per node in audit, and a secret found in a workspace or a scan window that cannot be read blocks the node in enforce; ADR-0029 accepted (shared with F3.8; amended 2026-12-22 for secret violations), ADR-0086 accepted (schema 24, #448) |
+| `F3.3-resume-recovery.md` | In progress: `runs resume` and `POST /runs/{id}/resume` implemented (Linux and macOS, T0-T9), both roadmap criteria proven; open owner questions, among them when results of parallel nodes are recorded; ADR-0070 accepted 2026-12-21 (#207) |
 | `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
 | `F3.9d-blast-radius-v0.md` | Draft; ADR-0078 accepted (owner decisions 2026-12-18); consequence levels L1-L3 computed by the engine, shown in the approval panel and Inbox; depends on F3.9 for L3 inputs (#187) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
+| `F3.11-local-diagnostics.md` | Draft; ADR-0076 proposed; allowlisted local diagnostics file, no code yet |
 | `F3.1c-shell-workspace-isolation.md` | Implemented on Linux and macOS; ADR-0041 accepted; extends ADR-0024 to loop Shell producers in `units` (#189); AC10 open for Windows (#324) |
 | `F2.3b-json-field-selection.md` | Draft; ADR-0040 proposed (needs owner choice vs. future Code node; #185) |
 
@@ -95,7 +96,7 @@ feature contract.
 
 ## Later phases
 
-F3.6, F3.10, F3.11 and all of F4-F6 have no spec yet. Their
+F3.6, F3.10 and all of F4-F6 have no spec yet. Their
 IDs and priorities are tracked in `docs/roadmap.md`; implementation specs are
 created when a feature becomes active.
 

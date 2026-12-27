@@ -72,6 +72,15 @@ func snapshot(ctx context.Context, dir string) (gitSnapshot, error) {
 	return snapshotAfter(ctx, dir, nil, nil, false)
 }
 
+// observeIndex refuses names Git's listing may hide before it lists the index,
+// so every snapshot, of the Gate and of an adapter, fails on the same names.
+func observeIndex(ctx context.Context, dir string) ([]byte, error) {
+	if err := CheckNames(ctx, dir); err != nil {
+		return nil, err
+	}
+	return git(ctx, dir, "ls-files", "--stage", "-z")
+}
+
 // Ignored contents stay unread. Directory prefixes make unknown initial state
 // explicit without enumerating or hashing the contents of ignored trees.
 func ignoredInventory(ctx context.Context, dir string) (map[string]bool, error) {
@@ -94,7 +103,7 @@ func ignoredInventory(ctx context.Context, dir string) (map[string]bool, error) 
 }
 
 func snapshotAfter(ctx context.Context, dir string, baseline gitSnapshot, ignored map[string]bool, includeIgnored bool) (gitSnapshot, error) {
-	entries, err := git(ctx, dir, "ls-files", "--stage", "-z")
+	entries, err := observeIndex(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -203,10 +212,8 @@ func ConfinedPath(root, path string) (string, error) {
 		return "", fail("git", "invalid Git path", nil)
 	}
 	components := strings.Split(path, "/")
-	for _, p := range components {
-		if p == "" || p == "." || p == ".." || strings.EqualFold(p, ".git") {
-			return "", fail("git", "unsafe Git path", nil)
-		}
+	if err := checkComponents(components); err != nil {
+		return "", err
 	}
 	parent := root
 	for _, p := range components[:len(components)-1] {
@@ -220,6 +227,17 @@ func ConfinedPath(root, path string) (string, error) {
 		}
 	}
 	return filepath.Join(root, filepath.FromSlash(path)), nil
+}
+func checkComponents(components []string) error {
+	for _, p := range components {
+		if p == "" || p == "." || p == ".." || strings.EqualFold(p, ".git") {
+			return fail("git", "unsafe Git path", nil)
+		}
+		if rewrittenByWin32(p) {
+			return fail("git", rewrittenNameMessage, nil)
+		}
+	}
+	return nil
 }
 func changed(before, after gitSnapshot) []string {
 	paths := map[string]bool{}

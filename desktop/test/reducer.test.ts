@@ -115,6 +115,22 @@ describe('demo run reduced from events', () => {
     expect(state.nodes.flaky!.status).toBe('running')
   })
 
+  it('keeps a waiting node waiting across run_resumed and forgets the decision time of an abandoned request', () => {
+    const asked = firstIndex(approve, (e) => e.type === 'approval_requested')
+    const request = approve[asked]!
+    const after = (type: string, offset: number, extra: Partial<ApEvent> = {}): ApEvent => ({ ...request, type, sequence: request.sequence + offset, payload: {}, ...extra })
+    const waiting = reduceAll(approve.slice(0, asked + 1))
+    const resumed = reduce(waiting, after('run_resumed', 1, { node_id: undefined, node_run_id: undefined }))
+    expect(resumed.status).toBe('running')
+    expect(pendingApprovals(resumed).map((n) => n.id)).toEqual(['approve'])
+
+    const decided = reduce(resumed, after('approval_decided', 2, { payload: { decision: 'approved' } }))
+    const again = reduceAll([after('node_started', 3, { node_run_id: 'retried' }), after('approval_requested', 4, { node_run_id: 'retried', payload: request.payload })], decided)
+    expect(again.nodes.approve!.status).toBe('waiting_human')
+    expect(again.nodes.approve!.approval?.decision).toBeUndefined()
+    expect(again.nodes.approve!.approvalDecidedAt).toBeUndefined()
+  })
+
   it('waits for a human between approval_requested and approval_decided', () => {
     const requested = firstIndex(approve, (e) => e.type === 'approval_requested')
     const waiting = reduceAll(approve.slice(0, requested + 1))

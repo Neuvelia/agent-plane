@@ -9,6 +9,7 @@ import (
 
 // Secret and execution-policy facts (F3.8/F3.9, ADR-0029). They exist from
 // SchemaPolicy; older schemas never carry them and stay readable unchanged.
+// Schema 24 widens policy_violation (policy_secrets.go, ADR-0086).
 const (
 	PolicyEvaluated Type = "policy_evaluated"
 	PolicyViolation Type = "policy_violation"
@@ -43,9 +44,9 @@ const (
 	PolicyPermissionShell      = "shell"
 	PolicyPermissionCommands   = "commands"
 	// PolicyPermissionSecrets names a node's secret grants in a
-	// policy_violation only (reason secret_in_workspace); policy_evaluated
-	// carries them in its secrets section, never as a permission (ADR-0029
-	// amendment, F3.9a T6b).
+	// policy_violation only (reason secret_in_workspace or scan_unobserved,
+	// from schema 24); policy_evaluated carries them in its secrets section,
+	// never as a permission (ADR-0029 amendment, F3.9a T6b; ADR-0086).
 	PolicyPermissionSecrets = "secrets"
 
 	PolicyStatePrevented     = "prevented"
@@ -130,7 +131,7 @@ func validPolicyState(s string) bool {
 
 func validPolicyReason(s string) bool {
 	switch s {
-	case PolicyReasonLaunchRefused, PolicyReasonOutOfScopeWrite, PolicyReasonSecretInWorkspace, PolicyReasonEnforcementUnavailable:
+	case PolicyReasonLaunchRefused, PolicyReasonOutOfScopeWrite, PolicyReasonSecretInWorkspace, PolicyReasonEnforcementUnavailable, PolicyReasonScanUnobserved:
 		return true
 	}
 	return false
@@ -234,17 +235,19 @@ func (p PolicyEvaluatedPayload) validateSecrets() error {
 }
 
 // Validate checks vocabularies and that evidence is bounded, sorted and unique.
-// The fifth permission, secrets, is valid only here and only with reason
-// secret_in_workspace (ADR-0029 amendment).
+// The fifth permission, secrets, is valid only here; it and the reason
+// scan_unobserved are valid only in the pairs validPolicyPairing allows
+// (ADR-0029 amendment, ADR-0086). Which schema may carry them is checked with
+// the event (validatePolicyViolationSchema).
 func (p PolicyViolationPayload) Validate() error {
 	if !validPolicyPermissionName(p.Permission) && p.Permission != PolicyPermissionSecrets {
 		return fmt.Errorf("unknown policy permission %q", p.Permission)
 	}
-	if p.Permission == PolicyPermissionSecrets && p.Reason != PolicyReasonSecretInWorkspace {
-		return fmt.Errorf("permission %s requires reason %s", p.Permission, PolicyReasonSecretInWorkspace)
-	}
 	if !validPolicyReason(p.Reason) {
 		return fmt.Errorf("unknown policy violation reason %q", p.Reason)
+	}
+	if !validPolicyPairing(p.Permission, p.Reason) {
+		return fmt.Errorf("permission %s cannot have reason %s", p.Permission, p.Reason)
 	}
 	if p.Outcome != PolicyOutcomeBlocked && p.Outcome != PolicyOutcomeRecorded {
 		return fmt.Errorf("unknown policy violation outcome %q", p.Outcome)

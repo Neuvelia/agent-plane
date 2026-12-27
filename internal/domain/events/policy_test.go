@@ -360,30 +360,74 @@ func TestWorkspacePathsStillRequireAPosixRoot(t *testing.T) {
 }
 
 // The fifth permission value, secrets, names a secret_in_workspace violation
-// (ADR-0029 amendment, F3.9a T6b). It is additive within schema 14: it is valid
-// only on policy_violation, only with that reason, and never a policy_evaluated
+// (ADR-0029 amendment, F3.9a T6b). It is valid only on policy_violation, only
+// with that reason or scan_unobserved (ADR-0086), and never a policy_evaluated
 // permission, which carries secrets in its own section.
 func TestSecretsPermissionNamesOnlyASecretInWorkspaceViolation(t *testing.T) {
 	violation := PolicyViolationPayload{Permission: PolicyPermissionSecrets, Reason: PolicyReasonSecretInWorkspace, Outcome: PolicyOutcomeBlocked, Evidence: []string{".env", "leak.txt"}}
-	event := policyEvent(SchemaPolicy, PolicyViolation, violation)
+	event := policyEvent(SchemaPolicySecrets, PolicyViolation, violation)
 	data, err := json.Marshal(event)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var decoded Event
 	if err := json.Unmarshal(data, &decoded); err != nil {
-		t.Fatalf("a secrets violation must decode at schema %d: %v", SchemaPolicy, err)
+		t.Fatalf("a secrets violation must decode at schema %d: %v", SchemaPolicySecrets, err)
 	}
 	if !reflect.DeepEqual(decoded.Payload, violation) {
 		t.Fatalf("round trip = %#v", decoded.Payload)
 	}
 	violation.Reason = PolicyReasonOutOfScopeWrite
 	if violation.Validate() == nil {
-		t.Error("permission secrets accepted a reason other than secret_in_workspace")
+		t.Error("permission secrets accepted a reason other than secret_in_workspace or scan_unobserved")
 	}
 	evaluated := evaluatedPayload()
 	evaluated.Permissions[3] = PolicyPermission{Name: PolicyPermissionSecrets, Value: []string{}, State: PolicyStateDetected} // sorted, four
 	if evaluated.Validate() == nil {
 		t.Error("policy_evaluated accepted secrets as a permission")
+	}
+}
+
+// ADR-0086 (owner decision 2 = A on #448): the permission value secrets and the
+// reason scan_unobserved are read only from event schema 24. A log stamped
+// with an older schema that holds either is rejected, as schema 17 did for the
+// executor_abandoned reasons it widened; the schema 14 values stay readable at
+// every schema from 14. scan_unobserved pairs only with secrets or paths_write.
+//
+// roadmap: F3.9-AC13
+func TestSchema24PolicyValuesAreReadOnlyFromSchema24(t *testing.T) {
+	if SchemaVersion < SchemaPolicySecrets || SchemaPolicySecrets != SchemaBaselineCheck+1 {
+		t.Fatalf("SchemaVersion = %d, SchemaPolicySecrets = %d", SchemaVersion, SchemaPolicySecrets)
+	}
+	widened := []PolicyViolationPayload{
+		{Permission: PolicyPermissionSecrets, Reason: PolicyReasonSecretInWorkspace, Outcome: PolicyOutcomeRecorded, Evidence: []string{"leak.txt"}},
+		{Permission: PolicyPermissionSecrets, Reason: PolicyReasonScanUnobserved, Outcome: PolicyOutcomeBlocked, Evidence: []string{}},
+		{Permission: PolicyPermissionPathsWrite, Reason: PolicyReasonScanUnobserved, Outcome: PolicyOutcomeRecorded, Evidence: []string{}},
+	}
+	for _, violation := range widened {
+		data, err := json.Marshal(policyEvent(SchemaPolicySecrets, PolicyViolation, violation))
+		if err != nil {
+			t.Fatalf("%s/%s at schema %d: %v", violation.Permission, violation.Reason, SchemaPolicySecrets, err)
+		}
+		var decoded Event
+		if err := json.Unmarshal(data, &decoded); err != nil || !reflect.DeepEqual(decoded.Payload, violation) {
+			t.Fatalf("%s/%s round trip = %#v, %v", violation.Permission, violation.Reason, decoded.Payload, err)
+		}
+		for _, older := range []int{SchemaPolicy, SchemaPolicySecrets - 1} {
+			stamped := strings.Replace(string(data), fmt.Sprintf(`"event_schema_version":%d`, SchemaPolicySecrets), fmt.Sprintf(`"event_schema_version":%d`, older), 1)
+			if err := json.Unmarshal([]byte(stamped), &decoded); err == nil {
+				t.Errorf("%s/%s accepted at schema %d", violation.Permission, violation.Reason, older)
+			}
+		}
+	}
+	unchanged := PolicyViolationPayload{Permission: PolicyPermissionPathsWrite, Reason: PolicyReasonOutOfScopeWrite, Outcome: PolicyOutcomeRecorded, Evidence: []string{"stray.txt"}}
+	if _, err := json.Marshal(policyEvent(SchemaPolicy, PolicyViolation, unchanged)); err != nil {
+		t.Errorf("a schema 14 violation is refused at schema 14: %v", err)
+	}
+	for _, permission := range []string{PolicyPermissionNetwork, PolicyPermissionShell, PolicyPermissionCommands} {
+		mispaired := PolicyViolationPayload{Permission: permission, Reason: PolicyReasonScanUnobserved, Outcome: PolicyOutcomeRecorded, Evidence: []string{}}
+		if mispaired.Validate() == nil {
+			t.Errorf("scan_unobserved accepted for permission %s", permission)
+		}
 	}
 }

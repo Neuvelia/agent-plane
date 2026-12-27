@@ -63,8 +63,8 @@ type ExecutionObservation struct {
 	// for nodes without assignment and for a loop's embedded Gate, prints only a
 	// count and refuses serialization; only the process launcher reads it.
 	SecretEnv secrets.Env
-	// Launch holds the launcher restrictions of a Shell node run (F3.9a T6a).
-	// It is empty for every other node type and for a loop's embedded Gate.
+	// Launch holds the launcher restrictions of a Shell node run or of a loop's
+	// test_command Gate (F3.9a T6a). It is empty for every other invocation.
 	Launch LaunchRestrictions
 }
 type ObservedExecutor interface {
@@ -81,7 +81,7 @@ type Options struct {
 	// retains lifecycle/evidence and bounded progress with explicit omissions.
 	// Nil disables live delivery.
 	LiveEvents chan<- events.Event
-	// LogRedactions are exact byte strings replaced in log events. Redaction
+	// LogRedactions are values replaced, in every form of secrets.Forms, in log events. Redaction
 	// works across writes and is independent for stdout and stderr.
 	LogRedactions []string
 	// Decisions serves human nodes. A graph with a human node and no provider
@@ -92,6 +92,11 @@ type Options struct {
 	// events at the first error; it is reported in RunResult.PersistError and the
 	// caller must treat the run as not durable (serve also cancels the run).
 	Persist func(events.Event) error
+	// AcceptedValues stores the outputs of accepted nodes for a later resume
+	// (F3.3, ADR-0070). Setting it makes the run resumable and requires Persist:
+	// node_finished then carries value_ref, and after a persist error the run
+	// starts no node and no further attempt. Nil, the default, does neither.
+	AcceptedValues AcceptedValues
 	// RecordValues emits one bounded, redacted value_recorded fact per supplied
 	// graph input and per accepted output port (ADR-0023). Off by default;
 	// LogRedactions apply and must be valid UTF-8 when it is on.
@@ -114,6 +119,9 @@ type Options struct {
 	// RetainWorktrees selects which isolated worktrees outlive their node run.
 	// The zero value means RetainFailed.
 	RetainWorktrees RetainPolicy
+	// resumeBase is set by Resume only: the base commit the log records, which
+	// isolated nodes keep whatever HEAD is now (F3.3).
+	resumeBase string
 	// CleanupTimeout bounds each worktree removal so a hung Git cannot block
 	// run_finished. Zero means 30 seconds.
 	CleanupTimeout time.Duration
@@ -197,6 +205,9 @@ type runMachine struct {
 	workspaces map[string]workspaceIdentity
 	isolation  isolationPlan
 	worktrees  map[string]*isolatedWorkspace
+	// abandoned are the worktrees of node runs given up by a resume that are
+	// still on disk.
+	abandoned  []run.RetainedWorkspace
 	tipRef     string
 	tipCommit  string
 	definition *graph.Definition
@@ -211,13 +222,23 @@ type runMachine struct {
 	// concurrency is the effective per-run bound recorded in run_started.
 	concurrency int
 	// shellLogs is Options.ShellLogs; nil keeps no Shell log artifact.
-	shellLogs   ShellLogs
-	nodeStarted map[string]time.Time
-	decisions   DecisionProvider
-	values      *valueRecorder
-	diffs       *diffRecorder
-	attemptIDs  IDGenerator
-	clock       trace.Clock
+	shellLogs ShellLogs
+	// acceptedValues is Options.AcceptedValues; valueRefs holds what it returned
+	// for each node about to succeed.
+	acceptedValues AcceptedValues
+	valueRefs      map[string]map[string]string
+	nodeStarted    map[string]time.Time
+	decisions      DecisionProvider
+	// asked holds, per human node that waited when the run was interrupted, the
+	// request it recorded; written before the first worker starts. waiting lists
+	// those of them that no batch has taken yet, sorted: they are running
+	// already and go into the next batch before any ready node.
+	asked      map[string]events.ApprovalRequestedPayload
+	waiting    []string
+	values     *valueRecorder
+	diffs      *diffRecorder
+	attemptIDs IDGenerator
+	clock      trace.Clock
 	// ctx is the run context, including the run deadline. It is read only to
 	// derive the typed cancel cause for terminal reasons (ADR-0028).
 	ctx context.Context
@@ -235,7 +256,8 @@ type runMachine struct {
 	grants map[string]secrets.Env
 	// policy holds the policy_evaluated payload of each node that gets one.
 	policy map[string]events.PolicyEvaluatedPayload
-	// launch holds the launcher rules of each Shell node that has any; read
+	// launch holds the launcher rules of each Shell node, and of each node with a
+	// test_command Gate, that has any; read
 	// only by launchFor.
 	launch map[string]LaunchRestrictions
 	// writes holds the paths.write rules of each Shell node whose writes the
@@ -259,8 +281,6 @@ type runMachine struct {
 // Run executes one validated graph in memory. A non-nil error means preflight
 // failed and no run started. Runtime failures are represented in RunResult.
 // Callers must not mutate definition or inputs while Run is active.
-//
-//nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
 func Run(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (run.Result, error) {
 	prepared, err := preflightRun(ctx, definition, inputs, executor, options)
 	if err != nil {
@@ -272,119 +292,20 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 	}
 	// The run deadline and a cancel handle cancel a derived run context with a
 	// typed cause. The emitter keeps the caller's context (live delivery).
-	runCtx, cancelRun := runContext(ctx, definition, options)
+	limit := authoredDeadline(definition, options)
+	runCtx, cancelRun := runContext(ctx, limit, options.CancelHandle)
 	defer cancelRun(nil)
 	prepared.runCtx, prepared.cancelRun = runCtx, cancelRun
 	machine, dependencies, err := initializeRun(ctx, definition, options, prepared)
 	if err != nil {
 		return run.Result{}, err
 	}
-	defer armRunDeadline(definition, options, cancelRun)()
-	ctx = runCtx
-	defer context.AfterFunc(ctx, machine.requestRunCancel)()
-	plan := prepared.plan
-	graphInputs := prepared.graphInputs
-	redactionTemplate := prepared.redactionTemplate
-	limit := prepared.limit
-	if limit > len(machine.ids) {
-		limit = len(machine.ids)
-	}
-
-	for {
-		if ctx.Err() != nil {
-			machine.cancelUnstarted()
-			machine.finish(ctx, run.RunCancelled)
-			return machine.snapshot(), nil
-		}
-		failures := machine.promoteReady(ctx, plan, graphInputs, dependencies)
-		if len(failures) > 0 {
-			machine.result.Failure = failures[0]
-			machine.skipUnstarted()
-			machine.finish(ctx, run.RunFailed)
-			return machine.snapshot(), nil
-		}
-		if ctx.Err() != nil {
-			machine.cancelUnstarted()
-			machine.finish(ctx, run.RunCancelled)
-			return machine.snapshot(), nil
-		}
-
-		batch := machine.nextBatch(limit)
-		if len(batch) == 0 {
-			if machine.allSucceeded() {
-				outputs, resolution := plan.ResolveGraphOutputs(machine.outputs)
-				if !resolution.Valid() {
-					machine.result.Failure = &run.Failure{Kind: run.FailureGraphOutput, Diagnostics: resolution.Diagnostics}
-					machine.finish(ctx, run.RunFailed)
-				} else {
-					machine.result.Outputs = sortedPortValues(outputs)
-					machine.finish(ctx, run.RunSucceeded)
-				}
-			} else {
-				machine.result.Failure = &run.Failure{Kind: run.FailureScheduler, Err: errors.New("no runnable nodes remain in validated graph")}
-				machine.skipUnstarted()
-				machine.finish(ctx, run.RunFailed)
-			}
-			return machine.snapshot(), nil
-		}
-
-		state := batchState{
-			attempts:  map[string]events.AttemptID{},
-			numbers:   map[string]int{},
-			feedbacks: map[string]*run.CorrectionFeedback{},
-			baselines: map[string]*gitstate.Baseline{},
-			diffs:     map[string]DiffSnapshot{},
-			ladders:   map[string]*tierLadder{},
-			baselined: map[string]bool{},
-		}
-		for len(batch) > 0 {
-			results := machine.runBatchWorkers(ctx, executor, batch, &state, redactionTemplate)
-			retry := machine.acceptBatchResults(ctx, definition, results, &state)
-			machine.releaseIsolated(ctx)
-			failed := false
-			for _, id := range machine.ids {
-				if machine.nodes[id].State == run.NodeFailed {
-					failed = true
-				}
-			}
-			if failed || ctx.Err() != nil {
-				for _, id := range retry {
-					machine.transitionNode(id, run.NodeCancelled)
-				}
-				break
-			}
-			batch = retry
-		}
-		for _, id := range machine.ids {
-			if machine.nodes[id].State == run.NodeRunning {
-				machine.transitionNode(id, run.NodeCancelled)
-			}
-		}
-		for _, id := range machine.ids {
-			if node := machine.nodes[id]; node.State == run.NodeFailed {
-				machine.result.Failure = node.Failure
-				break
-			}
-		}
-		if machine.result.Failure != nil {
-			machine.skipUnstarted()
-			machine.finish(ctx, run.RunFailed)
-			return machine.snapshot(), nil
-		}
-		if ctx.Err() != nil {
-			machine.cancelUnstarted()
-			machine.finish(ctx, run.RunCancelled)
-			return machine.snapshot(), nil
-		}
-	}
+	s := schedule{machine: machine, executor: executor, definition: definition, prepared: prepared, dependencies: dependencies}
+	return s.execute(runCtx, limit), nil
 }
 
 func newRunMachine(ctx context.Context, definition *graph.Definition, options Options) (*runMachine, error) {
-	live, persist := options.LiveEvents, options.Persist
-	if options.GraphVersion == nil || options.Clock == nil || options.IDs == nil {
-		return nil, errors.New("runtime options: GraphVersion, Clock and IDs are required")
-	}
-	version, err := graph.SemanticVersion(definition, options.GraphVersion)
+	version, err := runVersion(definition, options)
 	if err != nil {
 		return nil, err
 	}
@@ -392,6 +313,20 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 	if err != nil {
 		return nil, err
 	}
+	return buildRunMachine(ctx, definition, options, run.Result{GraphID: definition.ID, GraphVersion: version, RunID: runID, State: run.RunRunning})
+}
+
+// runVersion checks the options every run needs and returns the graph version.
+func runVersion(definition *graph.Definition, options Options) (string, error) {
+	if options.GraphVersion == nil || options.Clock == nil || options.IDs == nil {
+		return "", errors.New("runtime options: GraphVersion, Clock and IDs are required")
+	}
+	return graph.SemanticVersion(definition, options.GraphVersion)
+}
+
+// buildRunMachine makes the machine of the identified run with every node
+// pending under a new node-run ID.
+func buildRunMachine(ctx context.Context, definition *graph.Definition, options Options, identity run.Result) (*runMachine, error) {
 	ids := make([]string, 0, len(definition.Nodes))
 	for id := range definition.Nodes {
 		ids = append(ids, id)
@@ -403,7 +338,7 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		nodes:       make(map[string]*run.NodeResult, len(ids)),
 		resolved:    make(map[string]map[string]graph.Value, len(ids)),
 		outputs:     make(map[string]map[string]graph.Value, len(ids)),
-		result:      run.Result{GraphID: definition.ID, GraphVersion: version, RunID: runID, State: run.RunRunning},
+		result:      identity,
 		nodeStarted: make(map[string]time.Time, len(ids)),
 		attemptIDs:  options.IDs,
 		clock:       options.Clock,
@@ -411,6 +346,9 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		limits:      options.TimeLimits,
 		concurrency: effectiveConcurrency(options),
 		shellLogs:   options.ShellLogs,
+
+		acceptedValues: options.AcceptedValues,
+		valueRefs:      map[string]map[string]string{},
 	}
 	for _, id := range ids {
 		nodeRunID, err := options.IDs.NewNodeRunID()
@@ -419,8 +357,8 @@ func newRunMachine(ctx context.Context, definition *graph.Definition, options Op
 		}
 		m.nodes[id] = &run.NodeResult{NodeID: id, NodeRunID: nodeRunID, State: run.NodePending}
 	}
-	m.emitter = trace.NewCollectorWithLiveEvents(ctx, options.Clock, runID, definition.ID, version, live)
-	m.emitter.SetPersist(persist)
+	m.emitter = trace.NewCollectorWithLiveEvents(ctx, options.Clock, identity.RunID, definition.ID, identity.GraphVersion, options.LiveEvents)
+	m.emitter.SetPersist(options.Persist)
 	if options.RunMetadata != nil {
 		m.metadata = collectMetadata(ctx, options.RunMetadata)
 	}
@@ -491,7 +429,7 @@ func (m *runMachine) record(id, from, to string) {
 			}
 			if from == string(run.NodeRunning) {
 				duration := m.clock.Now().Sub(m.nodeStarted[id]).Milliseconds()
-				event.Type, event.Payload = events.NodeFinished, events.NodeFinishedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes, DurationMS: &duration}
+				event.Type, event.Payload = events.NodeFinished, events.NodeFinishedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes, DurationMS: &duration, ValueRef: m.valueRefs[id]}
 			} else {
 				event.Type, event.Payload = events.NodeTerminated, events.NodeTerminatedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes}
 			}
@@ -536,6 +474,7 @@ func (m *runMachine) transitionNode(id string, to run.NodeState) {
 }
 
 func (m *runMachine) finish(ctx context.Context, to run.State) {
+	m.cancelWaiting()
 	m.releaseIsolated(ctx)
 	m.reportSourceChanges(ctx)
 	if !run.ValidRunTransition(m.result.State, to) {
@@ -592,9 +531,9 @@ func (m *runMachine) promoteReady(ctx context.Context, plan *graph.BindingPlan, 
 
 //nolint:nestif // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
 func (m *runMachine) nextBatch(limit int) []string {
-	batch := make([]string, 0, limit)
+	batch := m.takeWaiting(limit)
 	for _, id := range m.ids {
-		if m.nodes[id].State == run.NodeReady {
+		if len(batch) < limit && m.nodes[id].State == run.NodeReady {
 			conflict := false
 			if m.workspaces != nil && m.definition.Nodes[id].Type == "agent" {
 				for _, other := range batch {
@@ -608,9 +547,6 @@ func (m *runMachine) nextBatch(limit int) []string {
 				continue
 			}
 			batch = append(batch, id)
-			if len(batch) == limit {
-				break
-			}
 		}
 	}
 	return batch

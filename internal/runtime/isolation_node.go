@@ -124,3 +124,19 @@ func cloneConfigValue(value any) any {
 	}
 	return value
 }
+
+// NodeWorkspaces is an optional part of a WorkspaceManager whose Create and
+// Integrate work depends on the node they are for, such as the record of the
+// Git processes they start (ADR-0083). Snapshot and Remove get a Workspace,
+// which belongs to one node.
+type NodeWorkspaces interface {
+	ForNode(nodeID string) WorkspaceManager
+}
+
+// managerFor is the manager of the calls made for the node id.
+func (p isolationPlan) managerFor(id string) WorkspaceManager {
+	if scoped, ok := p.manager.(NodeWorkspaces); ok {
+		return scoped.ForNode(id)
+	}
+	return p.manager
+}

@@ -10,6 +10,7 @@ import (
 	"agentplane/internal/agent"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/resume"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/gitstate"
 	"agentplane/internal/runtime"
@@ -69,6 +70,27 @@ func TestIsolationLineEndingsReachTheCheckBaseline(t *testing.T) {
 	requireSucceeded(t, result)
 	if want := []string{"gate=input", "shell=input", "gate=input"}; !slices.Equal(seen, want) {
 		t.Fatalf("executions saw %v, want %v", seen, want)
+	}
+}
+
+// A resumed run reads the settings again in its own preflight.
+func TestIsolationLineEndingsReachARetriedNodeOfAResumedRun(t *testing.T) {
+	requirePOSIXShell(t)
+	settings, err := gitstate.NewLineEndings("input", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, facts, _ := cutIsolatedUnit(t)
+	var seen []string // one node, so executions never overlap
+	runner := lineEndingRunner{shellRunner: shellRunner{agents: compose(newLoopAdapter())}, dir: t.TempDir(), seen: &seen}
+	options := baseOptions(&failingLog{}, c.values)
+	options.Workspaces = &resumingWorkspaces{fakeWorkspaces: &fakeWorkspaces{root: t.TempDir(), lineEndings: settings}}
+	retry := c.resumption(t, facts, resume.Selection{Retry: []string{"a"}})
+	if _, err := runtime.Resume(context.Background(), c.definition, retry, runner, options); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) == 0 || seen[0] != "shell=input" {
+		t.Fatalf("executions saw %v", seen)
 	}
 }
 

@@ -1,5 +1,13 @@
 package resume
 
+import (
+	"fmt"
+	"maps"
+	"slices"
+
+	"agentplane/internal/domain/events"
+)
+
 // IntegrationReset moves the integration ref back to the last commit of kept
 // work with a compare-and-swap.
 type IntegrationReset struct {
@@ -15,6 +23,9 @@ func checkWorkspace(h *history, classes map[string]class, facts Facts) (*Integra
 	if !facts.Workspace {
 		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the workspace of the run no longer exists"}
 	}
+	if problem := blockedBy(classes, facts.Integration); problem != "" {
+		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: problem}
+	}
 	if !facts.Integration.Observed {
 		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the integration ref of the run could not be read"}
 	}
@@ -23,9 +34,24 @@ func checkWorkspace(h *history, classes map[string]class, facts Facts) (*Integra
 		return nil, nil
 	}
 	if !uncertainUnitAhead(facts.Integration, classes, firstNonEmpty(kept, h.baseSHA)) {
-		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: "the integration ref is not in a state the event log explains; it was left unchanged"}
+		return nil, &Refusal{Code: CodeWorkspaceMissing, Detail: unexplainedRef(facts.Integration, kept)}
 	}
 	return &IntegrationReset{From: facts.Integration.Tip, To: kept}, nil
+}
+
+// unexplainedRef names the ref, what it points to and what was expected.
+func unexplainedRef(ref IntegrationRef, kept string) string {
+	name, seen, expected := "the integration ref", "does not exist", "no ref"
+	if ref.Ref != "" {
+		name += " " + ref.Ref
+	}
+	if ref.Tip != "" {
+		seen = "points to " + ref.Tip
+	}
+	if kept != "" {
+		expected = "commit " + kept
+	}
+	return fmt.Sprintf("%s is not in a state the event log explains: it %s, expected %s (or one merge of an interrupted node on top of the kept work); it was left unchanged", name, seen, expected)
 }
 
 // keptTip is the commit of the last integration whose node run is kept; empty
@@ -60,4 +86,53 @@ func firstNonEmpty(a, b string) string {
 		return a
 	}
 	return b
+}
+
+// blockedBy is why the refs of the run cannot be written by the nodes that will
+// run, the first by node ID; empty when nothing stands in the way.
+func blockedBy(classes map[string]class, ref IntegrationRef) string {
+	if ref.Problem != "" {
+		return ref.Problem
+	}
+	for _, id := range slices.Sorted(maps.Keys(ref.BlockedUnits)) {
+		if c := classes[id]; c == classPending || c == classUncertain {
+			return "node " + id + ": " + ref.BlockedUnits[id]
+		}
+	}
+	return ""
+}
+
+// Isolation is what the log records about the isolated units of a run.
+type Isolation struct {
+	// SourceRoot and BaseSHA are those of the first worktree the log records;
+	// both are empty when none was prepared. They are untrusted text.
+	SourceRoot, BaseSHA string
+	// KeptTip is the integration commit of the last kept unit, empty without one.
+	KeptTip string
+	// Kept lists the integrated units of kept nodes in integration order.
+	Kept []KeptUnit
+}
+
+// KeptUnit is one integrated unit of a kept node.
+type KeptUnit struct{ NodeID, UnitCommit string }
+
+// IsolationOf reads the source repository and base commit a log records. They
+// are empty when no worktree was prepared.
+func IsolationOf(log []events.Event) (sourceRoot, baseSHA string) {
+	for _, e := range log {
+		if p, ok := e.Payload.(events.WorkspacePreparedPayload); ok {
+			return p.SourceRoot, p.BaseSHA
+		}
+	}
+	return "", ""
+}
+
+func (h *history) isolation(classes map[string]class) Isolation {
+	recorded := Isolation{SourceRoot: h.sourceRoot, BaseSHA: h.baseSHA, KeptTip: h.keptTip(classes)}
+	for _, i := range h.integrations {
+		if classes[i.nodeID] == classKept && h.nodes[i.nodeID].nodeRunID == i.nodeRunID {
+			recorded.Kept = append(recorded.Kept, KeptUnit{NodeID: i.nodeID, UnitCommit: i.unitCommit})
+		}
+	}
+	return recorded
 }

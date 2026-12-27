@@ -94,7 +94,7 @@ func (f *fakeWorkspaces) Snapshot(_ context.Context, _ runtime.Workspace, ref st
 	return runtime.WorkspaceSnapshot{Commit: fakeCommit(len(f.snapshots)), ChangedPaths: 1}, nil
 }
 
-func (f *fakeWorkspaces) Integrate(_ context.Context, _ runtime.WorkspaceSource, _, unit string) (runtime.WorkspaceIntegration, error) {
+func (f *fakeWorkspaces) Integrate(_ context.Context, _ runtime.WorkspaceSource, _, _, unit string) (runtime.WorkspaceIntegration, error) {
 	if f.integrateErr != nil {
 		return runtime.WorkspaceIntegration{}, f.integrateErr
 	}

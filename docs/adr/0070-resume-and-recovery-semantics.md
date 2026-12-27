@@ -11,6 +11,19 @@ to say so; each records what it replaces.
 **Amendment (2026-12-22, owner decisions F3.3-Q6 = a, Q7.1 = a, Q7.2 = a, in chat):** a run with a pending cancel is
 finished `cancelled` by resume (decision 3); a resumable run also stores its graph input values and launch context
 (decision 4); every run started without `--resumable` is refused (decision 4, Consequences, Compatibility).
+**Amendment (2026-12-23, F3.3-Q9 = a, Q11 = a):** a run whose log holds a failed node is only finished
+`failed` (decision 3); a resume that only finishes the run checks no value, workspace or integration ref and leaves the
+ref as it is (decisions 4 and 5). Q9 narrows the Q6 amendment to logs without a failed node.
+**Amendment (2026-12-23, F3.3-Q12 and the worktree of an uncertain unit):** a run whose nodes all succeeded and that
+has a graph output without a recorded value is finished `failed` (decision 3); a finishing resume keeps or removes an
+uncertain unit's worktree by the recorded retention setting (decision 5).
+**Amendment (2026-12-23, owner decision F3.3-Q10 = b, in chat):** `--approve` / `--reject` also decide, in advance, a
+human node that has yet to ask (decision 3). This replaces Q10 = a, recorded earlier the same day.
+**Amendment (2026-12-24, owner decisions F3.3-Q14 = a, Q15 = b):** `--retry` is refused while what an abandoned node
+run changed outside its scope still differs from its baseline, and those facts raise a later approval level
+(decision 3); secret values are not compared between the two processes, which only warns (decision 7).
+**Amendment (2026-12-27, decided by the owner on 2026-12-27):** an uncertain node that the execution policy had blocked in
+enforce mode is not run again (decision 3). This replaces a trade-off of the 2026-12-24 amendment.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -31,6 +44,17 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 1. **Resume is explicit and same-ID.** `agentplane runs resume RUN_ID` (and the
    API `POST /runs/{id}/resume`) applies only to a derived `interrupted` run.
    It appends to the same log; there is no new run ID and no automatic resume.
+   *Amendment 2026-12-27 (implemented as recommended; owners may object in
+   review):* the command and the route share the preconditions, but `serve` runs
+   several runs in one process, so its own settings are ceilings. The route
+   (1) resumes only a run whose recorded workspace is the directory `serve`
+   works in, except to only finish it; (2) runs Agent nodes only with its own
+   adapters and registered workspaces (ADR-0060); (3) uses the strictest of the
+   recorded, the logged and its own policy mode, the lower concurrency and both
+   redaction sets. So it resumes in enforce mode, with a warning, a run whose
+   manifest is weaker than its log, which the command refuses. Accepted
+   trade-off: after an enforcing `serve` resumed an `audit` run whose graph does
+   not enforce, only the route can resume it.
 2. **The graph must be identical.** The recorded graph file is re-read and its
    semantic `graph_version` must match. Otherwise resume is refused. Approvals
    and acceptance never carry over to a different graph.
@@ -50,7 +74,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
      cancel**: resume appends `run_resumed`, finishes the run `cancelled` with
      the recorded reason and starts or retries no node (amendment 2026-12-22,
      F3.3-Q6 = a; this case was not decided before). The refusal of a run
-     without `--resumable` (decision 4) comes first.
+     without `--resumable` (decision 4) comes first. Since 2026-12-23 this holds
+     for a log without a failed node (F3.3-Q9 below).
 
    There is no `recovery: replay` declaration in v1.
 
@@ -60,6 +85,93 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    run impossible to resume with `--retry`. Accepted trade-off: independent
    pending nodes wait for the decision too, and an operator who does not want
    to retry cannot continue the run.
+
+   *Amendment 2026-12-23 (F3.3-Q9 = a):* if the log already holds a failed
+   node, resume only finishes the run `failed`: it starts no node and needs no
+   `--retry`. Pending nodes end `skipped`, as in the live scheduler. Uncertain
+   and waiting nodes had started and their own result is unknown: this
+   amendment decides that they end `cancelled`, with the recorded cancel reason
+   if there is one and otherwise `sibling_failed`. A failed node wins over a recorded run cancel and over a
+   used-up run limit, as in the live scheduler; this narrows the F3.3-Q6
+   amendment above to logs without a failed node. It also replaces "Failed and
+   skipped nodes are unchanged" as the whole rule for a failed node: its state
+   is still unchanged, but no other node runs after it. Reason: a live run is
+   fail-fast, so planning the remaining nodes would run work that the
+   uninterrupted run would never have run.
+
+   *Amendment 2026-12-23 (owner decision F3.3-Q10 = b):* `--approve` /
+   `--reject` decide a waiting node and, in advance, a pending human node or an
+   uncertain one named in `--retry`. For any other node they are a usage error.
+   This replaces Q10 = a (waiting nodes only, because only a request the
+   operator could have seen should be decided), which was never released.
+   Reason: `agentplane run` accepts decisions in advance and, without a
+   terminal, requires one for every human node (ADR-0017). The decisions of the
+   first launch are not recorded, so under (a) such a run could not be resumed
+   without a terminal. Accepted trade-off: the operator approves a request
+   whose context they have not seen, as with `agentplane run`.
+
+   *Amendment 2026-12-23 (F3.3-Q12):* if every node succeeded and a graph output
+   reads a port with no `value_ref` entry, resume only finishes the run
+   `failed` with failure kind `graph_output`, after a recorded cancel and a
+   used-up run limit. A recorded entry whose file is missing or corrupt still
+   refuses the resume, and so does a log with an unfinished node. The log cannot
+   tell why an entry is absent: the node never produced the port (a live run
+   ends `failed`/`graph_output`), or the value file could not be written (a live
+   run would have ended `succeeded`). The operator is told only that the output
+   has no recorded value. This replaces the refusal of decision 4 for this case.
+   Reason: the value cannot be recovered either way, so the run could never
+   leave `interrupted`.
+   *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
+   starts with a new baseline, so `--retry` is refused
+   (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,
+   red `changed_files_scope` checks cover still differs, in the index or in the
+   working tree, from the baseline commit. Nodes that share a workspace share
+   `HEAD`, so a path is compared with the baseline of the oldest abandoned red
+   check of any of them that covers it (names it, or has an incomplete record
+   and the path is outside the scope): a later baseline can already hold the
+   forbidden change. The check of a node that is not retried does not count for
+   a path that a node run accepted after it may have changed; those of every
+   retried node count, so one path never gets two baselines. No baseline holds the uncommitted
+   accepted work of other nodes, so an unnamed path they may have changed is not
+   checked, and a named one refuses without a restore command; the operator
+   decides (no content snapshot is kept). The changed files and
+   out-of-scope findings of abandoned node runs are also inherited by the blast
+   radius, beside the facts of the accepted run, so they only raise the level.
+   *Amendment 2026-12-26 (implemented as recommended; owners may object in
+   review):* this covers every attempt and every scope check of those node runs,
+   and an attempt that recorded no changed files, such as the one that was cut
+   off, or a check that could not run counts as `facts_missing`.
+   Reason: a retry could otherwise turn a red check green with the forbidden
+   file in place, and lower an approval level. The comparison runs no filter
+   driver and fetches nothing, because the abandoned process may have left the
+   repository configuration changed. Accepted trade-offs: only recorded facts
+   are seen (a cut-off attempt has none); without a content snapshot a change of
+   the operator's own in a listed file has to be set aside, and one that the run
+   overwrote can count as clean (a warning says so); when the record is
+   incomplete every unignored change outside the scope counts, and ignored files
+   it does not name are not checked (a warning says so); content is compared as
+   Git would store it, so attributes can hide a byte difference; a commit that holds the
+   change stays; a missing baseline commit cannot be overridden. (Until 2026-12-27
+   also: results without a baseline commit, `secret_in_workspace` and
+   `policy_violation`, refuse nothing. In enforce mode the next amendment
+   replaces that; in audit mode it still holds.)
+
+   *Amendment 2026-12-27 (decided by the owner on 2026-12-27, option (a) "refuse
+   the retry"):* an uncertain node whose last node run holds a result that
+   blocked it in enforce mode is not run again: resume is refused with
+   `E_RESUME_POLICY_BLOCKED`, with or without `--retry`. Such a result is a red
+   `execution_policy` check, a red `secret_in_workspace` check of a node run
+   evaluated in enforce mode, or the `policy_violation` with outcome `blocked`
+   that is recorded between the two. The refusal names the node, the recorded
+   reason and evidence, never the secret, and what to do. Reason: the outcome of
+   the node was decided before the process died; the scan window of a new node
+   run would not see the file that is already there, so the run ended
+   `succeeded` with the secret still in the workspace. What audit mode recorded
+   blocks nothing. A resume that only finishes the run is exempt, as for every
+   check of a node that would start. Accepted trade-off: cleaning the workspace
+   does not lift the refusal, because the log keeps the result. The operator
+   removes the cause and starts a new run; this one stays `interrupted`, and
+   `runs prune` keeps it.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
@@ -73,8 +185,31 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    written before `run_started`, no secret values). The manifest is untrusted
    input: it is validated like the flags of a new run. A run started without
    `--resumable` has no manifest, so its resume is always refused.
+
+   *Amendment 2026-12-23 (F3.3-Q11 = a):* this replaces "missing or corrupt
+   values refuse resume" for a resume that only finishes the run (a pending run
+   cancel, a failed node, a used-up run limit, and since F3.3-Q12 a graph
+   output without a recorded value). Such a resume is exempt from the
+   value, workspace and integration-ref checks, because it starts no node and
+   reads none of them. Every other precondition stays. Reason: a run whose
+   values or workspace are lost could otherwise never leave `interrupted`, and
+   `runs prune` would never delete it.
 5. **Isolated units:** kept units are already integrated on the run-scoped ref.
    An uncertain unit's worktree is discarded and never integrated.
+
+   *Amendment 2026-12-23 (F3.3-Q11 = a):* a resume that only finishes the run
+   never moves or deletes the integration ref, also where another resume would
+   reset it. An uncertain unit that reached the ref before the crash therefore
+   stays on it, and the difference from the kept tip is reported. Reason: this
+   resume builds nothing on the ref, and leaving it loses nothing.
+
+   *Amendment 2026-12-23 (worktree of an uncertain unit):* in a resume that only
+   finishes the run, the unit's worktree is treated like that of a cancelled node
+   in a live run: the recorded `--retain-worktrees` setting decides (`failed`,
+   the default, and `always` keep it, `never` removes it). It is never
+   integrated. "Discarded" above applies to the worktree of a unit that
+   `--retry` runs again. Reason: such a resume cancels the node, and a cancelled
+   node's files are kept by default for the operator to inspect.
 6. **Events:** `run_resumed` is appended first, with the runtime version and the
    node lists. This is an additive schema bump.
 
@@ -84,6 +219,15 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    contains it.
 7. **Every refusal leaves the log byte-identical.** Refusals are checked before
    any append, under the run lock.
+
+   *Amendment 2026-12-24 (owner decision F3.3-Q15 = b):* a secret whose value
+   changed between the two processes is not a refusal. A resume that starts
+   nodes in a run with redactions or graph secrets warns. Nothing is stored to
+   compare values with. Accepted trade-off: an old value that a node printed
+   into a value file is no longer redacted and can reach the local log and the
+   output of the command (stdout, `--json`). The case
+   needs a crash, a rotation and such a print; detecting it would need a private
+   key file per run.
 
 ## Alternatives considered
 
