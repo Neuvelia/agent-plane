@@ -855,7 +855,6 @@ func TestWindowsTemplatesRunUnedited(t *testing.T) {
 }
 
 // The three templates without placeholders must run unedited (Linux and macOS).
-
 // roadmap: F2.11-AC1
 func TestRunnableTemplatesRunUnedited(t *testing.T) {
 	if goruntime.GOOS != "linux" && goruntime.GOOS != "darwin" {
