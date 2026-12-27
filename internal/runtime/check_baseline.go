@@ -95,6 +95,15 @@ func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWo
 		return work
 	}
 	work.loopBaseline.fact, work.err = classifyBaseline(gate)
+	if work.err != nil {
+		return work
+	}
+	// A red check ran and may have written: attempt 1 is not offered to a
+	// worktree that already breaks paths.write.
+	work = m.checkContained(ctx, request, work)
+	if work.blocked != nil {
+		work.err = work.blocked.cause()
+	}
 	return work
 }
 

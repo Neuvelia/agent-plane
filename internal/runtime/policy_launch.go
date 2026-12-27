@@ -188,6 +188,9 @@ func (m *runMachine) launchFor(id string, node graph.NodeDefinition, record func
 type policyBlock struct {
 	violation events.PolicyViolationPayload
 	check     events.GateCheckPayload
+	// observed marks a block found by looking at what the process left, not by
+	// refusing to launch it: it can sit beside a failure of its own.
+	observed bool
 }
 
 // blockedLaunch maps an enforced launch refusal to a policy block. An error

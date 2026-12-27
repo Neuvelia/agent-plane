@@ -215,10 +215,7 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 	}
 	work.check = gate.check
 	work.err = gate.err
-	if work.err == nil && work.blocked == nil && work.check.Verdict == events.CheckGreen {
-		work = m.checkContained(ctx, request, work) // the Gate's command can write too
-	}
-	return work
+	return m.checkContained(ctx, request, work) // the Gate's command can write too
 }
 
 // gateObservationError is nil when the embedded Gate returned one check that

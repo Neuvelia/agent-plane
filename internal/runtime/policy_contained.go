@@ -13,7 +13,8 @@ import (
 // F3.9a T7). The node works in its own worktree, which is no sandbox: the
 // write happens, and a change outside the patterns is never integrated. The
 // worker checks what integration would deliver after each attempt and after a
-// green Gate, so that a violation ends the node before anything is accepted.
+// Gate verdict, red included, so that a violation ends the node before anything
+// is accepted and before a retry. Files the Gate writes count like any other.
 // The workspace manager repeats the check inside Integrate, which is the
 // authoritative one: it sees the snapshot and the merged result.
 
@@ -22,11 +23,16 @@ import (
 const codeWorkspaceCheck = "E_WORKSPACE_CHECK"
 
 // checkContained holds an attempt of a contained node to its paths.write. It
-// runs on the worker. A cancelled run stays cancelled, and an executor that was
-// abandoned is still writing, so neither is inspected.
+// runs on the worker. A cancelled run stays cancelled, an executor that was
+// abandoned is still writing, and a worktree that already failed as an
+// isolation error is not one to read, so none of them is inspected.
 func (m *runMachine) checkContained(ctx context.Context, request nodeWork, work completedNode) completedNode {
 	rules, ok := m.contained[request.id]
 	if !ok || work.blocked != nil || work.shutdown || request.isolated.workspace == nil {
+		return work
+	}
+	var unusable *isolationError
+	if errors.As(work.err, &unusable) {
 		return work
 	}
 	if err := ctx.Err(); err != nil {
@@ -54,7 +60,7 @@ func containedBlock(paths []string, redact func(string) string) *policyBlock {
 	violation := boundedViolation(events.PolicyViolationPayload{
 		Permission: events.PolicyPermissionPathsWrite, Reason: events.PolicyReasonOutOfScopeWrite, Evidence: paths,
 	}, events.PolicyOutcomeBlocked, redact)
-	return &policyBlock{violation: violation, check: executionPolicyCheck(violation)}
+	return &policyBlock{violation: violation, check: executionPolicyCheck(violation), observed: true}
 }
 
 // integrationUnit is the unit handed to Integrate, with the rules of a
@@ -70,14 +76,18 @@ func (m *runMachine) integrationUnit(id, commit string) IntegrationUnit {
 // refuseIntegration ends a node whose unit Integrate refused. Its values were
 // already accepted, so they are withdrawn: neither the result nor a downstream
 // node sees them. It returns false, the answer of integrateIsolated.
-func (m *runMachine) refuseIntegration(id string, attempt events.AttemptID, paths []string) bool {
-	block := containedBlock(paths, pathRedactor(m.redaction))
+func (m *runMachine) refuseIntegration(id string, attempt events.AttemptID, integration WorkspaceIntegration) bool {
+	block := containedBlock(integration.OutOfScope, pathRedactor(m.redaction))
+	cause := block.cause()
+	if integration.OutOfScopeByMerge {
+		cause = errMergedScopeBlocked
+	}
 	m.emitPolicyBlock(id, attempt, *block)
 	delete(m.outputs, id)
 	m.units.revoke(id)
 	node := m.nodes[id]
 	node.Outputs, node.AcceptedAttemptID = nil, ""
-	node.Failure = &run.Failure{NodeID: id, Kind: run.FailurePolicyBlocked, Err: block.cause()}
+	node.Failure = &run.Failure{NodeID: id, Kind: run.FailurePolicyBlocked, Err: cause}
 	m.transitionNode(id, run.NodeFailed)
 	return false
 }

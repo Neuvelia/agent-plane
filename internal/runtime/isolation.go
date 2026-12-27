@@ -67,6 +67,9 @@ type WorkspaceIntegration struct {
 	// OutOfScope lists, sorted, the paths outside the unit's rules. When it is
 	// not empty nothing was integrated.
 	OutOfScope []string
+	// OutOfScopeByMerge says that only merging with another unit's rename
+	// would put the unit's changes outside its rules.
+	OutOfScopeByMerge bool
 }
 
 // IntegrationUnit is one unit to integrate.
@@ -343,7 +346,7 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 		return fail("E_WORKSPACE_INTEGRATE", "integrating the unit", err)
 	}
 	if len(result.OutOfScope) > 0 {
-		return m.refuseIntegration(id, attempt, result.OutOfScope)
+		return m.refuseIntegration(id, attempt, result)
 	}
 	if result.Conflict {
 		return m.recordConflict(id, attempt, unitRef, snapshot.Commit, result, fail)

@@ -166,7 +166,7 @@ func (m *runMachine) recordSecretViolation(work *completedNode, check events.Gat
 		m.appendEvent(events.Event{Type: events.PolicyViolation, NodeID: work.id, NodeRunID: m.nodes[work.id].NodeRunID, Payload: violation})
 		return
 	}
-	work.blocked = &policyBlock{violation: violation, check: executionPolicyCheck(violation)}
+	work.blocked = &policyBlock{violation: violation, check: executionPolicyCheck(violation), observed: true}
 	m.emitPolicyBlock(work.id, "", *work.blocked)
 }
 

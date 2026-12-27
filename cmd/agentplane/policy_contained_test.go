@@ -121,3 +121,38 @@ func TestComposedWorkspaceManagerKeepsTheRulesOfAUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Criterion A19 in a shared workspace: audit mode records the same write when
+// no unit is isolated, and the run succeeds.
+//
+// roadmap: F3.9-AC14
+func TestCLIAuditSharedWorkspaceAgentPathsWriteIsRecorded(t *testing.T) {
+	binary := buildGoldenBinary(t)
+	f := newIsolationFixture(t, false)
+	restrictWrites(t, f)
+	data, err := os.ReadFile(f.graphPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := strings.ReplaceAll(string(data), ", isolation: worktree", "")
+	if err := os.WriteFile(f.graphPath, []byte(shared), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, exit := runGolden(t, binary, f.args("--policy-mode", "audit", "--json")...)
+	var document struct {
+		Events []events.Event `json:"events"`
+	}
+	if err := json.Unmarshal(stdout, &document); err != nil {
+		t.Fatal(err, string(stdout), string(stderr))
+	}
+	var recorded []string
+	for _, e := range document.Events {
+		if p, ok := e.Payload.(events.PolicyViolationPayload); ok {
+			recorded = append(recorded, e.NodeID+" "+string(p.Reason)+" "+string(p.Outcome)+" "+strings.Join(p.Evidence, ","))
+		}
+	}
+	want := []string{"b " + string(events.PolicyReasonOutOfScopeWrite) + " " + string(events.PolicyOutcomeRecorded) + " b.txt"}
+	if exit != exitOK || !slices.Equal(recorded, want) {
+		t.Fatalf("exit %d violations %q, want %q\n%s", exit, recorded, want, stderr)
+	}
+}

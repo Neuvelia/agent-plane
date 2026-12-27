@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 
 	"agentplane/internal/domain/events"
@@ -22,12 +23,58 @@ import (
 var errScanUnobservedBlocked = fmt.Errorf("%w: its workspace could not be observed (scan_unobserved); "+
 	"run the node with its cwd at the root of a Git work tree that has a commit, or with isolation: worktree, or in audit mode", errPolicyBlocked)
 
+// The causes of a node run blocked for a change outside its paths.write. Both
+// texts are fixed: they hold no path, command or value.
+var (
+	errOutOfScopeBlocked = fmt.Errorf("%w: a change outside paths.write (out_of_scope_write); "+
+		"files the Gate writes count too, so Git must ignore them or paths.write must cover them", errPolicyBlocked)
+	// errMergedScopeBlocked: the unit's own changes are inside the patterns.
+	errMergedScopeBlocked = fmt.Errorf("%w: merging with another unit's rename would place its change "+
+		"outside paths.write (out_of_scope_write)", errPolicyBlocked)
+)
+
 // cause is the error a block gives a node run whose process ran without one.
 func (b policyBlock) cause() error {
-	if b.violation.Reason == events.PolicyReasonScanUnobserved {
+	switch b.violation.Reason {
+	case events.PolicyReasonScanUnobserved:
 		return errScanUnobservedBlocked
+	case events.PolicyReasonOutOfScopeWrite:
+		return errOutOfScopeBlocked
 	}
 	return errPolicyBlocked
+}
+
+// blockedAttemptError is the error of a blocked node run whose attempt also
+// failed on its own. The policy is what it reports: its text comes first and
+// the diagnostic code of the attempt is not the node's. The attempt's error
+// stays joined, so a cancellation is still a cancellation.
+type blockedAttemptError struct{ cause, attempt error }
+
+func (e blockedAttemptError) Error() string {
+	return e.cause.Error() + "; the attempt itself failed: " + e.attempt.Error()
+}
+
+func (e blockedAttemptError) Unwrap() []error { return []error{e.cause, e.attempt} }
+
+// DiagnosticCode hides the codes below it; a block has none of its own.
+func (blockedAttemptError) DiagnosticCode() string { return "" }
+
+// blockedResult applies a block to the result of the node run it blocks: its
+// outputs are never accepted (requirement 16), and the block, not a timeout or
+// a failure of the attempt, is why it ended.
+func blockedResult(work completedNode) completedNode {
+	switch {
+	case work.blocked == nil:
+		return work
+	case work.err == nil:
+		work.err, work.outputs = work.blocked.cause(), nil
+	case work.blocked.observed && !errors.Is(work.err, errPolicyBlocked):
+		work.err = blockedAttemptError{cause: work.blocked.cause(), attempt: work.err}
+	}
+	if work.blocked.observed {
+		work.timedOut = false
+	}
+	return work
 }
 
 // observedPermissions names the policy_violation permissions a window is
@@ -57,7 +104,7 @@ func (m *runMachine) recordUnobservedScan(work *completedNode, permissions []str
 	}
 	if evaluated.Mode == events.PolicyModeEnforce {
 		violation := unobservedViolation(permissions[0], events.PolicyOutcomeBlocked)
-		work.blocked = &policyBlock{violation: violation, check: executionPolicyCheck(violation)}
+		work.blocked = &policyBlock{violation: violation, check: executionPolicyCheck(violation), observed: true}
 		m.emitPolicyBlock(work.id, "", *work.blocked)
 		return
 	}

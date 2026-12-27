@@ -238,3 +238,18 @@ func move(t *testing.T, dir, from, to string) {
 		t.Fatal(err)
 	}
 }
+
+// A rename the unit committed is held to the rules by both of its names: the
+// old one is a deletion.
+func TestIntegrateRefusesACommittedRenameIntoItsRules(t *testing.T) {
+	f := newFixture(t)
+	unit := unitFrom(t, f, nodeA, "one", func(d string) {
+		if err := os.MkdirAll(filepath.Join(d, "src"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gitIn(t, d, "mv", "a.txt", "src/a.txt")
+		gitIn(t, d, "commit", "-qm", "move")
+	})
+	result, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", Unit{Commit: unit, Rules: rulesOf(t, "src/**")})
+	requireRefused(t, f, result, err, f.pre.BaseSHA, "a.txt")
+}

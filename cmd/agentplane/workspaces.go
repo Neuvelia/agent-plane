@@ -214,7 +214,7 @@ func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource
 		return runtime.WorkspaceIntegration{}, err
 	}
 	res, err := m.Integrate(ctx, n.source(s), tipRef, recordedTip, worktree.Unit(unit))
-	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope}, err
+	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope, OutOfScopeByMerge: res.OutOfScopeByMerge}, err
 }
 
 // ResetIntegration implements runtime.ResumeWorkspaces.

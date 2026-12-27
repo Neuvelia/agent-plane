@@ -72,7 +72,7 @@ func (g *gitWorkspaces) Delivered(ctx context.Context, w runtime.Workspace) ([]s
 
 func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recorded string, unit runtime.IntegrationUnit) (runtime.WorkspaceIntegration, error) {
 	res, err := g.mgr.Integrate(ctx, worktreeSource(s), tipRef, recorded, worktree.Unit(unit))
-	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope}, err
+	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope, OutOfScopeByMerge: res.OutOfScopeByMerge}, err
 }
 
 func (g *gitWorkspaces) Remove(ctx context.Context, w runtime.Workspace) error {

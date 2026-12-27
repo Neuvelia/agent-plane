@@ -265,6 +265,14 @@ func TestEnforceAgentWritesAreComparedWithTheBaseCommit(t *testing.T) {
 			},
 			blocked: []string{"a.txt"},
 		},
+		"rename committed by the agent": {
+			edit: func(t *testing.T, dir string) {
+				isoGit(t, dir, "mv", "a.txt", "src/a.txt")
+				isoGit(t, dir, "commit", "-qm", "move")
+			},
+			blocked: []string{"a.txt"},
+		},
+		"only unstaged": {edit: func(t *testing.T, dir string) { isoGit(t, dir, "rm", "-q", "--cached", "a.txt") }},
 		"staged and then restored on disk": {
 			edit: func(t *testing.T, dir string) {
 				isoWrite(t, dir, "a.txt", "staged\n")

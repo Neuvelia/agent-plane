@@ -32,6 +32,9 @@ type IntegrateResult struct {
 	// OutOfScope lists, sorted, the paths outside the unit's rules. When it is
 	// not empty nothing was integrated and TipCommit is the unchanged tip.
 	OutOfScope []string
+	// OutOfScopeByMerge says that the unit's own changes are inside the rules:
+	// only the merge would put them outside, after another unit's rename.
+	OutOfScopeByMerge bool
 }
 
 // Integrate three-way merges the unit's commit onto the commit at tipRef with
@@ -101,7 +104,7 @@ func mergeWithinRules(ctx context.Context, src Source, tip string, unit Unit) (t
 	}
 	refused, err = outOfScope(ctx, src, unit.Rules, tip, tree)
 	if err != nil || len(refused) > 0 {
-		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
+		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused, OutOfScopeByMerge: len(refused) > 0}, err
 	}
 	return tree, nil, nil
 }
