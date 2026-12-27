@@ -40,9 +40,9 @@ const TEXT = {
   },
   pl: {
     cancel: 'Anuluj',
-    connect: 'Połącz',
-    message: (name) => `Połączyć ${name}?`,
-    detail: (file) => `Aplikacja znalazła na tym komputerze taki program:\n\n${file}\n\nPo połączeniu aplikacja uruchomi go, żeby sprawdzić, czy działa, a potem wtedy, gdy graf użyje tego agenta.`,
+    connect: 'Podłącz',
+    message: (name) => `Podłączyć ${name}?`,
+    detail: (file) => `Aplikacja znalazła na tym komputerze taki program:\n\n${file}\n\nPo podłączeniu aplikacja uruchomi go, żeby sprawdzić, czy działa, a potem wtedy, gdy graf użyje tego agenta.`,
   },
 }
 

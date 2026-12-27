@@ -10,7 +10,8 @@
 # Browser login does not work: the adapter runs with a private HOME.
 # HOME is reserved by the adapter (a private HOME is always supplied) and must not be listed.
 # Shell and MCP are denied in v1; only file tools (Read, Write) are allowed. A workspace that
-# holds .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config.
+# holds .cursor/cli.json, .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json,
+# .claude/settings.json or .claude/settings.local.json fails with cursor_workspace_config.
 schema_version: 0
 id: cursor-cli-agent-example
 inputs: {}

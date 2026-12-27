@@ -54,7 +54,7 @@ func TestNormalizedSupportedRecordsRecoverMalformed(t *testing.T) {
 }
 
 func TestMalformedOptionalProgressStillAcceptsValidFinalResult(t *testing.T) {
-	a := Adapter{Binary: fake(t, `printf '{broken\n'
+	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, `printf '{broken\n'
 printf '{"type":"item.completed","type":"duplicate"}\n'
 /usr/bin/head -c 1048600 /dev/zero
 printf '\n{"type":"item.completed","item":{"type":"agent_message","id":"a","text":"public"}}\n'
