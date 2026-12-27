@@ -370,7 +370,7 @@ in enforce mode, where it fails every grant holder whose window saw the value (i
 exactly); and in audit mode a Shell node whose cwd is a Git work tree root records its writes outside
 `paths.write` as an `out_of_scope_write` violation. F3.9a T7 records the same for an Agent node, shared or
 isolated, in audit mode. In enforce mode an isolated Agent is held by a second path that needs no window: the worker
-asks the workspace manager what integration would deliver after each attempt and after a green Gate, and
+asks the workspace manager what integration would deliver after each attempt and each Gate verdict, and
 `worktree.Manager.Integrate` refuses a unit that changes a path outside its rules, comparing both the unit with the
 base commit and the merged tree with the previous tip. Either gives a `blocked` `out_of_scope_write` violation and
 `policy_blocked`; the worktree is no sandbox, so a write outside it is not seen. A window that could not be read (event schema 24, ADR-0086) blocks the

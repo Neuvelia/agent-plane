@@ -800,16 +800,25 @@ permission is recorded `unenforceable`.
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
 `config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the
 two may differ. The Agent can still write anywhere in its worktree. After each
-attempt, and again after a green Gate, the runtime lists what integration would
-deliver compared with the run's base commit: changed, committed, deleted and
-untracked files and both names of a rename, without staging anything. A path
+attempt, after every Gate verdict (red included) and after a red baseline check,
+the runtime lists what integration would deliver compared with the run's base
+commit: it stages as the snapshot does, but into a private copy of the index and
+a private object directory, so the worktree and the repository are not written.
+Changed, committed and deleted files and both names of a rename count. **Files
+the Gate writes count too** (reports, caches, coverage): Git must ignore them or
+`paths.write` must cover them. A path
 outside the patterns ends the node at once as `policy_blocked` (a `blocked`
 `policy_violation` with reason `out_of_scope_write`, a red `execution_policy`
-check, no retry, nothing integrated). The integration step repeats the check,
+check, no retry, nothing integrated). The block is what the node reports even
+when the attempt also failed or timed out: a timed-out attempt that left such a
+file is blocked and not retried. The integration step repeats the check,
 also against what the merge would change on the integration tip, because a merge
 follows renames that other units made; a refusal there withdraws the node's
 accepted outputs, while its `attempt_finished` and `return_envelope` events,
-recorded before it, stay in the trace. In `audit` mode an out-of-scope Agent
+recorded before it, stay in the trace. When only the merged tree is outside the
+patterns, the failure says that merging with another unit's rename would place
+the change there. The unit's ref (`refs/agentplane/<run>/units/...`) then keeps
+the refused content and is listed as not integrated. In `audit` mode an out-of-scope Agent
 write is one `recorded` violation over the node's scan window, in a shared
 workspace (a Git work tree root) or a worktree, and changes nothing.
 
