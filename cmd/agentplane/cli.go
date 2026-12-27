@@ -62,7 +62,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if wantsJSON(args) {
 		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
+	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitUsage
@@ -191,6 +191,8 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
 		return usageError("run", err, wantsJSON(args), stdout, stderr)
 	}
+	// Nodes, the watch renderer and the store warn while the run executes.
+	stderr = &lockedWriter{w: stderr}
 	if err := adapterChoice.validate(); err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
@@ -294,13 +296,13 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			if err != nil {
 				return commandError("run", "error", "internal", err, nil, *jsonMode, stdout, stderr, exitInternal)
 			}
-			writer = openResumable(runStore, resumableRun{graph: graphBytes, manifest: manifest, inputs: values}, &opts, &lockedWriter{w: stderr})
+			writer = openResumable(runStore, resumableRun{graph: graphBytes, manifest: manifest, inputs: values}, &opts, stderr)
 		} else {
 			writer = openPersister(runStore, graphBytes)
 		}
 		opts.Persist = writer.Append
 		if *keepShellLogs {
-			opts.ShellLogs = newShellLogStore(runStore, &lockedWriter{w: stderr})
+			opts.ShellLogs = newShellLogStore(runStore, stderr)
 		}
 	}
 	runCtx := ctx
@@ -323,9 +325,10 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return awaitWatchOutput(ctx, done, watchOutputGrace)
 		}
 	}
-	executor := selectExecutor(def, adapters.cliRemedy, term.policy())
+	record := recordProcesses(writer, stderr)
+	executor := selectExecutor(def, adapters.cliRemedy, term.policy(), record)
 	if adapters := adapterChoice.adapters(); adapters != nil {
-		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy()}
+		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy(), record: record}
 	}
 	result, err := runtime.Run(runCtx, def, values, executor, opts)
 	if writer != nil {

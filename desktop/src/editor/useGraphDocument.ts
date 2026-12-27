@@ -16,6 +16,9 @@ export interface Leave {
   run: () => Promise<void>
 }
 
+/** A preview's answer. `refused` tells the engine's verdict on the operations from a request that got none. */
+export type PreviewResult = { ok: true; doc: OpenResponse } | { ok: false; refused: boolean; message: string }
+
 export interface GraphDocument {
   doc: DocState | null
   busy: 'opening' | 'saving' | 'starting' | null
@@ -37,7 +40,7 @@ export interface GraphDocument {
    * Asks the engine what operations would produce, without adopting the answer:
    * the draft, history and file are unchanged (port-edit previews, binding checks).
    */
-  previewOps: (ops: Op[]) => Promise<{ ok: true; doc: OpenResponse } | { ok: false; message: string }>
+  previewOps: (ops: Op[]) => Promise<PreviewResult>
   /** Validate the draft now instead of after the typing pause. */
   revalidate: () => void
   undo: () => void
@@ -161,11 +164,12 @@ export function useGraphDocument(): GraphDocument {
     setDoc((d) => (d ? edited(d, r.doc) : d))
     return { ok: true, results: r.doc.results ?? [] }
   }, [])
-  const previewOps = useCallback(async (ops: Op[]): Promise<{ ok: true; doc: OpenResponse } | { ok: false; message: string }> => {
+  const previewOps = useCallback(async (ops: Op[]): Promise<PreviewResult> => {
     const current = docRef.current
-    if (!current) return { ok: false, message: 'no graph is open' }
+    if (!current) return { ok: false, refused: false, message: 'no graph is open' }
     const r = await editDocument(current.grant, current.draft, ops)
-    if (!r.ok) return { ok: false, message: r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message }
+    // Only a refused operation carries a detail; an unreachable engine or a failed request does not.
+    if (!r.ok) return { ok: false, refused: r.detail !== undefined, message: r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message }
     return { ok: true, doc: r.doc }
   }, [])
   const revalidate = useCallback(() => {

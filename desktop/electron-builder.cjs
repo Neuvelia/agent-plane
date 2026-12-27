@@ -18,6 +18,20 @@ module.exports = {
   asar: true,
   npmRebuild: false,
   publish: null,
+  // The binary only runs this app: it is not a Node interpreter, takes no
+  // NODE_OPTIONS or --inspect switch and loads code from app.asar only, checked
+  // against the hash electron-builder records (macOS and Windows; Electron has no
+  // such check on Linux). Nothing in the app needs ELECTRON_RUN_AS_NODE: main
+  // starts the Go sidecar and uses no child_process.fork (ADR-0030). Cookie
+  // encryption stays off: the app sets no cookies, and on macOS it would ask for
+  // the keychain.
+  electronFuses: {
+    runAsNode: false,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+  },
   mac: {
     target: [{ target: 'dmg', arch: ['arm64'] }],
     category: 'public.app-category.developer-tools',

@@ -24,9 +24,14 @@ const windowsOS = "windows"
 // per-user ignore and attributes files (`~/.config/git/ignore`, `attributes`),
 // so the evidence follows the repository's rules only. When the home directory
 // is unknown, HOME is left out as before.
+//
+// Git never contacts a remote: GIT_NO_LAZY_FETCH stops a partial clone from
+// fetching a missing object, and GIT_ALLOW_PROTOCOL names no real transport,
+// for Git versions that do not know the former. A command that needs a missing
+// object fails instead (ADR-0073).
 func Environment(gitPath string) []string {
 	path := "PATH=/usr/bin:/bin"
-	env := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "XDG_CONFIG_HOME=" + noGitDir(gitPath), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C"}
+	env := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "XDG_CONFIG_HOME=" + noGitDir(gitPath), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none", "GIT_NO_LAZY_FETCH=1", "LC_ALL=C"}
 	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
 		env = append(env, "HOME="+home)
 	}
