@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -384,25 +385,76 @@ func TestRunWithoutAnUnrecordedGraphOutputDoesNotFinish(t *testing.T) {
 	}
 }
 
-// F3.3-Q10: only a waiting node is decided, also when the resume only finishes.
-func TestDecisionForAHumanNodeThatIsNotWaitingIsAUsageError(t *testing.T) {
+// F3.3-Q10: a human node that has yet to ask can be decided in advance, as in
+// agentplane run: without a terminal nobody could answer it later.
+func TestHumanNodeThatHasYetToAskTakesADecision(t *testing.T) {
 	uncertain := func() *logBuilder { return newLog().start("review", "r1") }
+	decided := uncertain().ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved})
+	review := []string{"review"}
 	cases := map[string]struct {
 		log       *logBuilder
 		selection Selection
-		flag      string
+		want      []Decision
 	}{
-		"approve pending":              {newLog(), Selection{Approve: []string{"review"}}, "--approve"},
-		"reject pending":               {newLog(), Selection{Reject: []string{"review"}}, "--reject"},
-		"approve retried":              {uncertain(), Selection{Retry: []string{"review"}, Approve: []string{"review"}}, "--approve"},
-		"reject retried":               {uncertain(), Selection{Retry: []string{"review"}, Reject: []string{"review"}}, "--reject"},
-		"approve pending in finishing": {newLog().cancelRun(events.ReasonUserCancel), Selection{Approve: []string{"review"}}, "--approve"},
+		"approve pending":       {newLog(), Selection{Approve: review}, []Decision{{NodeID: "review", Approve: true}}},
+		"reject pending":        {newLog(), Selection{Reject: review}, []Decision{{NodeID: "review"}}},
+		"approve retried":       {uncertain(), Selection{Retry: review, Approve: review}, []Decision{{NodeID: "review", Approve: true}}},
+		"reject retried":        {uncertain(), Selection{Retry: review, Reject: review}, []Decision{{NodeID: "review"}}},
+		"other answer on retry": {decided, Selection{Retry: review, Reject: review}, []Decision{{NodeID: "review"}}},
+		"pending, finishing":    {newLog().cancelRun(events.ReasonUserCancel), Selection{Approve: review}, []Decision{}},
+		"retried, finishing":    {uncertain().cancelRun(events.ReasonUserCancel), Selection{Retry: review, Approve: review}, []Decision{}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if plan := mustBuild(t, c.log, goodFacts(), c.selection); !reflect.DeepEqual(plan.Decisions, c.want) {
+				t.Fatalf("decisions = %+v, want %+v", plan.Decisions, c.want)
+			}
+		})
+	}
+}
+
+func TestDecisionsAreSortedByNode(t *testing.T) {
+	facts := goodFacts()
+	audit := facts.Definition.Nodes["review"]
+	audit.Inputs = nil
+	facts.Definition.Nodes["audit"] = audit
+	want := []Decision{{NodeID: "audit"}, {NodeID: "review", Approve: true}}
+	for range 20 { // map order differs between runs
+		plan := mustBuild(t, newLog(), facts, Selection{Approve: []string{"review"}, Reject: []string{"audit"}})
+		if !reflect.DeepEqual(plan.Decisions, want) {
+			t.Fatalf("decisions = %+v", plan.Decisions)
+		}
+	}
+}
+
+func TestANodeRejectedTwiceIsAUsageError(t *testing.T) {
+	_, err := Build(newLog().events, goodFacts(), Selection{Reject: []string{"review", "review"}})
+	var selection *SelectionError
+	if !errors.As(err, &selection) || selection.Flag != "--reject" || selection.Position != 2 || selection.NodeID != "review" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestDecisionForANodeThatWillNotAskIsAUsageError(t *testing.T) {
+	uncertain := newLog().start("review", "r1")
+	cases := map[string]struct {
+		log       *logBuilder
+		selection Selection
+		node      string
+		problem   string
+	}{
+		"succeeded":               {newLog().succeed("review", "r1"), Selection{Approve: []string{"review"}}, "review", "already ended"},
+		"uncertain without retry": {uncertain, Selection{Approve: []string{"review"}}, "review", "--retry"},
+		"ended":                   {newLog().start("review", "r1").fail("review", "r1"), Selection{Approve: []string{"review"}}, "review", "already ended"},
+		"pending shell":           {newLog(), Selection{Approve: []string{"b"}}, "b", "not a human node"},
+		"retried shell":           {newLog().start("b", "b1"), Selection{Retry: []string{"b"}, Approve: []string{"b"}}, "b", "not a human node"},
+		"approved twice":          {newLog(), Selection{Approve: []string{"review", "review"}}, "review", "more than one"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, err := Build(c.log.events, goodFacts(), c.selection)
 			var selection *SelectionError
-			if !errors.As(err, &selection) || selection.Flag != c.flag || selection.NodeID != "review" {
+			if !errors.As(err, &selection) || selection.Flag != "--approve" || selection.NodeID != c.node || !strings.Contains(selection.Problem, c.problem) {
 				t.Fatalf("err = %v", err)
 			}
 		})

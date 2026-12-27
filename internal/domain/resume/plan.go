@@ -3,6 +3,8 @@ package resume
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -48,7 +50,8 @@ type SettledNode struct {
 	State  run.NodeState
 }
 
-// Decision is an answer given at resume time to a waiting human node.
+// Decision is an answer given at resume time to a human node that waits, or
+// that will ask when it runs: a pending one or one in Retried.
 type Decision struct {
 	NodeID  string
 	Approve bool
@@ -77,7 +80,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	for id, node := range h.nodes {
 		classes[id] = node.class(facts.Definition.Nodes[id].Type)
 	}
-	chosen, err := selectNodes(selection, classes)
+	chosen, err := selectNodes(selection, classes, facts.Definition.Nodes)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -172,10 +175,8 @@ func applySelection(plan Plan, chosen selected) (Plan, error) {
 	if len(undecided) > 0 {
 		return Plan{}, refuseUncertain(undecided)
 	}
-	for _, id := range plan.Waiting {
-		if approve, decided := chosen.decisions[id]; decided {
-			plan.Decisions = append(plan.Decisions, Decision{NodeID: id, Approve: approve})
-		}
+	for _, id := range slices.Sorted(maps.Keys(chosen.decisions)) {
+		plan.Decisions = append(plan.Decisions, Decision{NodeID: id, Approve: chosen.decisions[id]})
 	}
 	return plan, nil
 }
