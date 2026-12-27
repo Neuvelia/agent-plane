@@ -4,7 +4,7 @@
 # prints a JSON object. The command only prints text.
 schema_version: 0
 id: shell-check-loop
-name: Shell check with a bounded loop
+name: Try up to three times
 inputs: {}
 nodes:
   check:

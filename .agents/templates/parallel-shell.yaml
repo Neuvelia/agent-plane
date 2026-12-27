@@ -3,7 +3,7 @@
 # The commands only print text: nothing is read, written or sent.
 schema_version: 0
 id: parallel-shell
-name: Parallel shell branches
+name: Two steps at once
 inputs: {}
 nodes:
   left:
