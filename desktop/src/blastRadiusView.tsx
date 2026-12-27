@@ -1,5 +1,7 @@
 import { isBlastCode, isBlastLevel, type BlastLevel, type BlastRadiusView } from './blastRadius'
 import { useI18n } from './i18n/context'
+import { displayText } from './editor/valueText'
+import { SafeText } from './safeText'
 import { Pill, type Tone } from './ui/primitives'
 
 // F3.9d FR6/FR7: the recorded blast radius of an approval request, shown in the
@@ -27,7 +29,7 @@ export function BlastRadiusSummary({ value }: { value?: BlastRadiusView }) {
     <div className="blast" data-testid="blast-radius" data-level={known ?? 'unknown'}>
       <div className="row">
         <Pill tone={known ? TONE[known] : 'w'} small testId="blast-level">
-          {known ? t(`blast.level.${known}`) : t('blast.levelUnknown', { level: value.level })}
+          {known ? t(`blast.level.${known}`) : t('blast.levelUnknown', { level: displayText(value.level) })}
         </Pill>
         {known && <span className="mu">{t(`blast.levelHint.${known}`)}</span>}
       </div>
@@ -35,9 +37,9 @@ export function BlastRadiusSummary({ value }: { value?: BlastRadiusView }) {
         <ul className="blast-reasons">
           {value.reasons.map((r, i) => (
             <li key={i} data-testid="blast-reason" data-code={isBlastCode(r.code) ? r.code : 'unknown'}>
-              <span>{isBlastCode(r.code) ? t(`blast.reason.${r.code}`) : t('blast.reasonUnknown', { code: r.code })}</span>
-              <span className="mono mu">{r.nodeId}</span>
-              {r.path !== undefined && <span className="mono" data-testid="blast-path">{r.path}</span>}
+              <span>{isBlastCode(r.code) ? t(`blast.reason.${r.code}`) : t('blast.reasonUnknown', { code: displayText(r.code) })}</span>
+              <span className="mono mu"><SafeText text={r.nodeId} /></span>
+              {r.path !== undefined && <span className="mono" data-testid="blast-path"><SafeText text={r.path} /></span>}
             </li>
           ))}
         </ul>

@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useI18n } from '../i18n/context'
+import { displayText } from '../editor/valueText'
+import { SafeText } from '../safeText'
 import type { MessageKey } from '../i18n'
 import type { NodeStatus } from '../reducer'
 import { clock, TYPE_KEYS, type AttemptStep, type Selection, type Step } from './model'
@@ -54,11 +56,11 @@ function AttemptRow({ step, a, selected, onSelect }: { step: Step; a: AttemptSte
         <span className="tx">
           <span className="nm">{t('ri.attempt.title', { n: a.number })}</span>
           {a.state === 'running' || a.state === 'interrupted' ? (
-            <span className={`ty${a.state === 'running' ? ' live' : ''}`}>{label}</span>
+            <span className={`ty${a.state === 'running' ? ' live' : ''}`}><SafeText text={label} /></span>
           ) : (
             <span className={`ri-bars ${a.state}`}>
               <i style={bar} aria-hidden="true" />
-              <span title={label}>{label}</span>
+              <span title={displayText(label)}><SafeText text={label} /></span>
             </span>
           )}
         </span>
