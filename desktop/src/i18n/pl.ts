@@ -1270,6 +1270,7 @@ export const pl: Record<MessageKey, string> = {
   'picker.agent.windows': 'Agenci AI nie działają jeszcze na Windows.',
   'picker.agent.missing.codex': 'Codex potrzebuje jeszcze folderu z logowaniem. W Ustawieniach, w sekcji Agenci, dopisz HOME do jego dodatkowych zmiennych.',
   'picker.agent.missing.opencode': 'OpenCode potrzebuje jeszcze klucza do modelu. W Ustawieniach, w sekcji Agenci, dopisz nazwę jego zmiennej do dodatkowych zmiennych.',
+  'picker.agent.several.opencode': 'OpenCode ma ustawionych kilka kluczy. Po utworzeniu grafu wybierz jeden: wpisz nazwę jego zmiennej w kroku agenta, w polu Odwołania do środowiska.',
   'picker.agent.missing.key': 'Ten agent potrzebuje jeszcze klucza. Jak go dodać, pokazują Ustawienia w sekcji Agenci.',
   'templates.parallel-shell.title': 'Dwa kroki naraz',
   'templates.parallel-shell.description': 'Dwa kroki działają jednocześnie. Trzeci łączy ich teksty.',

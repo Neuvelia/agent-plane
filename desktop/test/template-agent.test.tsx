@@ -29,7 +29,10 @@ const row = (id: string, names: [string, boolean][], extra: Partial<AgentRow> = 
 const provider = (id: string, names: [string, boolean][]) => row(id, names, { providerNames: names.map(([n]) => n) })
 const settings = (...adapters: AgentRow[]): AgentSettings => ({ catalogue: 'ok', ignored: false, pending: false, adapters })
 const connect = (...ids: string[]): CapabilityReport => withRows(allAvailable, Object.fromEntries(['codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode'].map((id) => [id, ids.includes(id) ? { status: 'available', kind: 'agent_adapter', version: '1.0.0', reason: '' } : { status: 'not_configured', kind: 'agent_adapter', version: '', reason: 'no_binary_configured' }])))
+/** OpenCode connected: the recorded report has no row for it. */
+const openCodeConnected: CapabilityReport = { ...connect(), tools: [...connect().tools, { id: 'opencode', kind: 'agent_adapter', status: 'available', version: '1.0.0', reason: '' }] }
 const claudeKey = provider('claude', [['ANTHROPIC_API_KEY', true], ['CLAUDE_CODE_OAUTH_TOKEN', false]])
+const openCode = (...names: [string, boolean][]) => row('opencode', names, { extraNames: names.map(([n]) => n) })
 const cursorKey = provider('cursor-agent', [['CURSOR_API_KEY', true]])
 
 describe('what each agent signs in with', () => {
@@ -42,6 +45,9 @@ describe('what each agent signs in with', () => {
     ['grok', provider('grok', [['XAI_API_KEY', true]]), ['XAI_API_KEY']],
     ['copilot', provider('copilot', [['COPILOT_GITHUB_TOKEN', false], ['GH_TOKEN', true]]), ['GH_TOKEN']],
     ['opencode', row('opencode', [['OPENROUTER_API_KEY', true], ['HOME', true]], { extraNames: ['OPENROUTER_API_KEY', 'HOME'] }), ['OPENROUTER_API_KEY']],
+    ['opencode with two keys listed and one set', openCode(['OPENROUTER_API_KEY', false], ['OPENAI_API_KEY', true]), ['OPENAI_API_KEY']],
+    ['opencode with two keys set takes none', openCode(['OPENROUTER_API_KEY', true], ['OPENAI_API_KEY', true]), []],
+    ['opencode with nothing set', openCode(['OPENROUTER_API_KEY', false]), []],
     ['codex with HOME listed', row('codex', [['HOME', true], ['OTHER', true]], { extraNames: ['HOME', 'OTHER'] }), ['HOME']],
     ['codex with CODEX_HOME listed', row('codex', [['CODEX_HOME', true]], { extraNames: ['CODEX_HOME'] }), ['CODEX_HOME']],
     ['codex with both listed takes only its own folder', row('codex', [['HOME', true], ['CODEX_HOME', true]], { extraNames: ['HOME', 'CODEX_HOME'] }), ['CODEX_HOME']],
@@ -143,6 +149,24 @@ describe('the choice on screen', () => {
     expect(note()).toContain('add HOME')
     click('picker-create')
     expect(fillOf(onChoose)).toEqual([{ op: 'set_config', node: 'fix', path: ['adapter'], value: 'codex' }])
+  })
+
+  it.each([
+    ['en', 'OpenCode has several keys set. After you create the graph, choose one: write its variable name in the agent step, under Environment references.'],
+    ['pl', 'OpenCode ma ustawionych kilka kluczy. Po utworzeniu grafu wybierz jeden: wpisz nazwę jego zmiennej w kroku agenta, w polu Odwołania do środowiska.'],
+  ] as const)('[F2.12-AC5] fills none of several OpenCode keys and asks the person to choose (%s)', async (locale, sentence) => {
+    const onChoose = await picker(openCodeConnected, settings(openCode(['OPENROUTER_API_KEY', true], ['OPENAI_API_KEY', true])), locale)
+    expect(select().value).toBe('opencode')
+    expect(note()).toBe(sentence)
+    click('picker-create')
+    const fill = fillOf(onChoose)
+    expect(fill[0]).toEqual({ op: 'set_config', node: 'fix', path: ['adapter'], value: 'opencode' })
+    expect(JSON.stringify(fill)).not.toContain('environment_refs')
+  })
+
+  it('[F2.12-AC5] asks for a key, not for a choice, when OpenCode has none listed', async () => {
+    await picker(openCodeConnected, settings(openCode()))
+    expect(note()).toContain('still needs your model')
   })
 
   it('[F2.12-AC5] offers only Choose later with no agent, and points to Settings', async () => {

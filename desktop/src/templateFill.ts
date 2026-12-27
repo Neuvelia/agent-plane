@@ -40,7 +40,7 @@ export function repositoryFill(templateId: string, root: string | null): Op[] {
 
 /**
  * The edits that fill a chosen agent: its `adapter` and, when what it needs is
- * set up, the names (never a value) in `environment_refs`. Empty for "Choose
+ * set up, its one sign-in name (never a value) in `environment_refs`. Empty for "Choose
  * later" (null).
  */
 export function agentFill(templateId: string, agent: TemplateAgent | null): Op[] {

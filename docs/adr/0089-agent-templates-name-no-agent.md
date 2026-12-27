@@ -21,17 +21,19 @@ with better names that are not aimed at one kind of AI.
 2. "New graph" offers "AI agent" next to "Repository": the connected agents, and "Choose later". One connected
    agent is preselected. The choice becomes `set_config` edits of the new draft: `adapter` and, when what the agent
    needs is set up, `environment_refs`. The engine validates them; the renderer parses no YAML.
-3. `environment_refs` holds names only, taken from the agent's row in Settings:
+3. `environment_refs` holds at most one name, never a value, taken from the agent's row in Settings:
    - an agent with provider names (ADR-0062 decision 2) gets exactly one, the first that is set, in the engine's
      order. For Claude Code with both names set this is `ANTHROPIC_API_KEY`: the adapter refuses both (ADR-0081
      decision 3), the CLI itself prefers the API key, and that mode has no account-token guard;
-   - OpenCode gets the names the person listed for it that are set, without the names its adapter reserves;
+   - OpenCode gets the name the person listed for it when exactly one listed name is set, not counting the names its
+     adapter reserves. With several set it gets none, and the notice asks the person to choose: each key is another
+     provider's account, and the app cannot tell which one the graph should use (owner, 2026-12-27);
    - Codex gets `HOME` or `CODEX_HOME` only when the person listed that name for Codex in Settings. With both
      listed and set it gets `CODEX_HOME` alone, which names Codex's own folder and not the home folder. Codex signs in
      from a folder, and its templates deliberately named no folder (F1.2). Listing the name in Settings is the
      person saying that Codex may be given it; the app never adds it by itself. ADR-0058 then masks its value in
      the trace.
-   When the needed name is not set up, the graph is still created and one sentence says what is missing.
+   When no name is filled in, the graph is still created and a short notice says what is missing or left to choose.
 4. Setup's last step offers `fix-issue` when a connected agent has what it needs, and fills that agent in. With
    several it takes the first, in the order of setup's second step. The rest of ADR-0087 stands.
 5. Every graph has one title, used by the picker and setup. The file's `name` is the English title, and a draft

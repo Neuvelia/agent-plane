@@ -1271,6 +1271,7 @@ export const en = {
   'picker.agent.windows': 'AI agents don\'t run on Windows yet.',
   'picker.agent.missing.codex': 'Codex still needs your sign-in folder. In Settings, under Agents, add HOME to its extra variables.',
   'picker.agent.missing.opencode': 'OpenCode still needs your model\'s key. In Settings, under Agents, add its variable name to its extra variables.',
+  'picker.agent.several.opencode': 'OpenCode has several keys set. After you create the graph, choose one: write its variable name in the agent step, under Environment references.',
   'picker.agent.missing.key': 'This agent still needs its key. Settings, under Agents, shows how to add it.',
   'templates.parallel-shell.title': 'Two steps at once',
   'templates.parallel-shell.description': 'Two steps run at the same time. A third one puts their text together.',

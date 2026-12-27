@@ -9,10 +9,12 @@ import type { AgentRow, AgentSettings } from './types'
 // names each signs in with. Only names are read here: main never sends a value
 // (ADR-0062), so none can reach a draft.
 
-/** A connected agent and the names its draft lists in `environment_refs`; empty: what it needs is not set up. */
+/** A connected agent and the at most one name its draft lists in `environment_refs`; empty: the person still has something to do. */
 export interface TemplateAgent {
   id: string
   envNames: string[]
+  /** Several keys are set and only the person can say which one the graph uses, so none is filled in. */
+  severalKeys?: true
 }
 
 // ADR-0062 decision 2: Codex has no provider name; it signs in from its own
@@ -22,17 +24,31 @@ const CODEX_HOMES = ['CODEX_HOME', 'HOME']
 // The OpenCode adapter owns these names and refuses a node that lists them (ADR-0057).
 const openCodeReserved = (name: string) => name === 'HOME' || name.startsWith('XDG_') || name.startsWith('OPENCODE_')
 
+const setNames = (row: AgentRow) => new Set(row.env.filter((e) => e.set).map((e) => e.name))
+
+/** The names the person listed for OpenCode that are set and that its adapter accepts. */
+function openCodeKeys(row: AgentRow): string[] {
+  const set = setNames(row)
+  return row.extraNames.filter((n) => set.has(n) && !openCodeReserved(n))
+}
+
 /**
- * The provider's first name that is set, so exactly one (Claude Code refuses
- * both of its names, ADR-0081); for an agent without provider names, what the
- * person listed for it and is set: one folder name for Codex, the key names for OpenCode.
+ * At most one name: the provider's first that is set (Claude Code refuses both
+ * of its names, ADR-0081); for Codex its folder, when the person listed it; for
+ * OpenCode the listed key, only when exactly one is set, because each key is
+ * another provider's account and the app does not pick one (ADR-0089).
  */
 export function signInNames(row: AgentRow): string[] {
-  const set = new Set(row.env.filter((e) => e.set).map((e) => e.name))
+  const set = setNames(row)
   if (row.providerNames?.length) return row.providerNames.filter((n) => set.has(n)).slice(0, 1)
-  const own = row.extraNames.filter((n) => set.has(n))
-  if (row.id === 'codex') return CODEX_HOMES.filter((n) => own.includes(n)).slice(0, 1)
-  return own.filter((n) => !openCodeReserved(n))
+  if (row.id === 'codex') return CODEX_HOMES.filter((n) => set.has(n) && row.extraNames.includes(n)).slice(0, 1)
+  const keys = openCodeKeys(row)
+  return keys.length === 1 ? keys : []
+}
+
+function templateAgent(row: AgentRow): TemplateAgent {
+  const several = row.id === 'opencode' && openCodeKeys(row).length > 1
+  return { id: row.id, envNames: signInNames(row), ...(several ? { severalKeys: true } : {}) }
 }
 
 /** The connected agents, in the order setup's second step lists them. None without a report, settings or a system agents run on. */
@@ -40,7 +56,7 @@ export function templateAgents(report: CapabilityReport | null, settings: AgentS
   if (!report || !settings || !agentsRunOn(report.engine.os)) return []
   return agentStates(report, settings).flatMap((s) => {
     const row = settings.adapters.find((a) => a.id === s.id)
-    return s.kind === 'connected' && row ? [{ id: s.id, envNames: signInNames(row) }] : []
+    return s.kind === 'connected' && row ? [templateAgent(row)] : []
   })
 }
 
@@ -49,9 +65,10 @@ export function readyAgent(agents: readonly TemplateAgent[]): TemplateAgent | nu
   return agents.find((a) => a.envNames.length > 0) ?? null
 }
 
-/** The one sentence about what a chosen agent still needs, or null. */
+/** The one notice about what a chosen agent still needs from the person, or null. */
 export function missingSignIn(agent: TemplateAgent): MessageKey | null {
   if (agent.envNames.length > 0) return null
+  if (agent.severalKeys) return 'picker.agent.several.opencode'
   if (agent.id === 'codex') return 'picker.agent.missing.codex'
   return agent.id === 'opencode' ? 'picker.agent.missing.opencode' : 'picker.agent.missing.key'
 }

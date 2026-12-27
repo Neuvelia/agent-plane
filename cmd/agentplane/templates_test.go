@@ -307,8 +307,9 @@ func hasPlaceholder(entry templateEntry, path string) bool {
 }
 
 // agentChoices is every choice "New graph" can fill in: an adapter of the
-// production table and the environment names the desktop writes for it
-// (desktop/src/templateAgent.ts).
+// production table and the at most one environment name the desktop writes for
+// it (desktop/src/templateAgent.ts). OpenCode has no fixed name; one stands for
+// whichever the person listed.
 func agentChoices() map[string][][]string {
 	choices := map[string][][]string{
 		"codex":    {nil, {"HOME"}, {"CODEX_HOME"}},
@@ -390,6 +391,38 @@ func assertFilledDraft(t *testing.T, entry templateEntry, draft []byte, ops []ed
 			t.Errorf("%s: adapter %v, refs %v (%v)", label, n.Config["adapter"], names, err)
 		}
 	}
+}
+
+// S3 for a filled draft: two sign-in names break it for every adapter that could
+// be given two (ADR-0089 decisions 3 and 6).
+// roadmap: F2.12-AC5
+func TestFilledAgentDraftWithTwoSignInNamesBreaksTheSafetyRules(t *testing.T) {
+	pairs := map[string][]string{
+		"codex":    {"HOME", "CODEX_HOME"},
+		"claude":   {"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"},
+		"opencode": {"OPENROUTER_API_KEY", "OPENAI_API_KEY"},
+	}
+	for _, tpl := range loadTemplates(t) {
+		if !hasPlaceholder(tpl.entry, "nodes.fix.config.adapter") {
+			continue
+		}
+		for adapter, refs := range pairs {
+			ops := append(fillOps(tpl.entry, "adapter", jsonValue(t, adapter)), fillOps(tpl.entry, "environment_refs", jsonValue(t, refs))...)
+			res, err := edit.Apply(draftOf(tpl), ops)
+			if err != nil {
+				t.Fatalf("%s: edit refused: %v", adapter, err)
+			}
+			def, err := yamlgraph.Parse(res.Text)
+			if err != nil {
+				t.Fatalf("%s: %v", adapter, err)
+			}
+			if got := brokenRules(res.Text, def, filledAgentRule); !slices.Equal(got, []string{"S3"}) {
+				t.Errorf("%s with %v breaks %v, want S3", adapter, refs, got)
+			}
+		}
+		return
+	}
+	t.Fatal("no template has the fix agent node")
 }
 
 // With "Choose later" for the agent, a chosen repository alone leaves the one
