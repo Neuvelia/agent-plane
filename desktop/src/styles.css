@@ -501,6 +501,8 @@ main:focus{outline:none}
 .st .btn.sm{height:var(--size-control-sm);padding:0 10px;font-size:12px}
 .st .btn:hover:not(:disabled){filter:none;background:var(--raised-hover)}
 .st-names{display:flex;gap:var(--space-8);align-items:center;flex:1 1 260px;max-width:340px}
+/* The row lets long values break anywhere; the button beside the field keeps its size and its word. */
+.st-names .btn{flex:none;white-space:nowrap}
 .st-names input.st-text{flex:1;min-width:0;font:400 13px/1 var(--font-sans)}
 .st-unsaved{flex-basis:100%;text-align:right;color:var(--warn);font-size:12px}
 .st-names input{height:var(--size-control-sm);border:1px solid var(--card-line);border-radius:var(--radius-8);background:transparent;font:400 12px/1 var(--font-mono);padding:0 var(--space-10)}

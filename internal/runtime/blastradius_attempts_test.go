@@ -54,6 +54,7 @@ func observedFile(path string) []agent.ChangedFile {
 func TestBlastRadiusCoversEveryAttempt(t *testing.T) {
 	violation := events.BlastRadiusReason{Code: events.BlastRadiusScopeViolation, NodeID: "work", Path: "other/a.yml"}
 	missing := events.BlastRadiusReason{Code: events.BlastRadiusFactsMissing, NodeID: "work"}
+	inScope := events.BlastRadiusReason{Code: events.BlastRadiusWritesInScope, NodeID: "work"}
 	cases := map[string]struct {
 		changed [][]agent.ChangedFile
 		level   events.BlastRadiusLevel
@@ -65,6 +66,8 @@ func TestBlastRadiusCoversEveryAttempt(t *testing.T) {
 			[][]agent.ChangedFile{observedFile("other/a.yml"), {{Path: "other/a.yml", Provenance: agent.ProvenanceReported}}}, events.BlastRadiusL3, violation},
 		"earlier attempt recorded no evidence": {
 			[][]agent.ChangedFile{nil, observedFile("src/ok.txt")}, events.BlastRadiusL2, missing},
+		"every attempt recorded evidence in scope": {
+			[][]agent.ChangedFile{observedFile("src/a.txt"), observedFile("src/ok.txt")}, events.BlastRadiusL2, inScope},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
