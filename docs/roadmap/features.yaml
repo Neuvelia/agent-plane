@@ -4230,6 +4230,13 @@ features:
           - "desktop/test/run-cancel.test.tsx::F2.14-AC10"
           - "desktop/e2e/demo.cjs::F2.14-AC10"
         issue: 334
+      - id: F2.14-AC11
+        text: "Settings, Agents offers Connect for an agent the engine found, with nothing chosen, on Linux and macOS: main looks for the command named like the adapter id in the absolute PATH directories by stat only, saves it only after a native confirmation that shows the full path (Cancel is the default), applies it like a chosen program, and no path crosses the bridge (ADR-0088)."
+        status: met
+        evidence:
+          - "desktop/test/connect-found-agent.test.ts::F2.14-AC11"
+          - "desktop/test/settings-agents.test.tsx::F2.14-AC11"
+          - "cmd/agentplane/connect_command_test.go::TestAdapterCommandIsItsID"
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062; ADR-0080 adds the login shell for configured adapters, F2.14a)."
@@ -4237,7 +4244,7 @@ features:
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
       - "Per-run workspace override (decided (#210): the graph file is the contract, no per-run override) and the uncommitted-file count (#211)."
-    decisions: ["ADR-0060", "ADR-0062", "ADR-0079"]
+    decisions: ["ADR-0060", "ADR-0062", "ADR-0079", "ADR-0088"]
     divergences: []
     tasks: [283, 188, 333, 334, 370]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run: rozstrzygnięte (#210 D1=A): kontraktem jest plik grafu, bez nadpisania per run; fragment #283 D4=A o worktree per run jest z tym sprzeczny i czeka na potwierdzenie właściciela (spec, Open questions 1). Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
