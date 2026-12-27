@@ -131,3 +131,13 @@ func TestRemoveAdviceFitsAWorktreeGitAlreadyForgot(t *testing.T) {
 		t.Fatalf("still registered: %s", list)
 	}
 }
+
+// Linux only: on macOS mountedIn deliberately ignores letter case and the parents of
+// the root, so there /x/w/t and /w/T count as inside.
+func TestMountedInComparesTheWholePath(t *testing.T) {
+	for point, want := range map[string]bool{"/w/t": true, "/w/t/b": true, "/x/w/t": false, "/w/T": false, "/w/tt": false, "/w": false} {
+		if got := mountedIn("/w/t", point); got != want {
+			t.Errorf("mountedIn(%q) = %t", point, got)
+		}
+	}
+}
