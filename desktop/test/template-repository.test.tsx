@@ -8,7 +8,7 @@ import { TemplatePicker, type DraftMaker } from '../src/editor/TemplatePicker'
 import type { Op } from '../src/editor/types'
 import { useGraphDocument, type GraphDocument } from '../src/editor/useGraphDocument'
 import { I18nProvider } from '../src/i18n/context'
-import { offersRepository, repositoryFill, workspaceNodes } from '../src/templateFill'
+import { agentFill, offersRepository, repositoryFill } from '../src/templateFill'
 import { TEMPLATES, templateDraft } from '../src/templates'
 import type { RepositoryEntry } from '../src/types'
 import { claudeConnected } from '../src/storybook/capabilityFixtures'
@@ -18,8 +18,8 @@ import { Welcome } from '../src/welcome'
 // New graph picker and setup's first-graph step. A chosen ready repository becomes one set_config
 // per workspace placeholder, applied to the new draft before its first save; "Fill in later" (the
 // default), an empty list or a list without a ready entry leave the F2.12 draft byte-identical.
-// The engine half (the edit clears the placeholder diagnostic) is
-// cmd/agentplane/templates_test.go::TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic.
+// The engine half (the filled draft validates) is
+// cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules.
 declare global {
   // eslint-disable-next-line no-var
   var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -32,6 +32,8 @@ const MISSING: RepositoryEntry = { id: 'r2', label: 'beta', status: 'missing', p
 const AGENT = 'agent-scoped-approval'
 const FILLABLE = TEMPLATES.filter((t) => offersRepository(t.id))
 const entry = (id: string) => TEMPLATES.find((t) => t.id === id)!
+/** The nodes the edits of a chosen repository name. */
+const workspaceNodes = (id: string) => repositoryFill(id, ROOT).map((op) => (op as { node: string }).node)
 
 let root: Root
 let host: HTMLDivElement
@@ -188,8 +190,9 @@ describe('template repository choice in setup', () => {
     await settle()
     return onCreate
   }
-  // An agent template among setup's cards; it is offered only with its agent connected.
-  const setupAgent = entry('fix-issue-claude')
+  // The agent template among setup's cards; it is offered only with an agent ready.
+  const setupAgent = entry('fix-issue')
+  const agentEdits = agentFill('fix-issue', { id: 'claude', envNames: ['ANTHROPIC_API_KEY'] })
   beforeEach(() => request.mockResolvedValue({ status: 200, body: claudeConnected }))
   const claude = { id: 'claude', display: 'Claude Code', file: 'claude', source: 'chosen', option: null, model: null, extraNames: [], env: [{ name: 'ANTHROPIC_API_KEY', set: true }], providerNames: ['ANTHROPIC_API_KEY'], invalid: false }
   const connected = { agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [claude] }) }
@@ -202,16 +205,16 @@ describe('template repository choice in setup', () => {
     choose(READY.id)
     click('welcome-template')
     const [make, fill] = onCreate.mock.calls[0]! as [DraftMaker, Op[]]
-    expect(fill).toEqual(repositoryFill(setupAgent.id, ROOT))
+    expect(fill).toEqual([...agentEdits, ...repositoryFill(setupAgent.id, ROOT)])
     expect(make('mine.yaml')).toBe(templateDraft(setupAgent, 'mine.yaml'))
   })
 
-  it('[F2.13-AC6] creates the F2.12 draft with Fill in later', async () => {
+  it('[F2.13-AC6] fills only the agent with Fill in later', async () => {
     setBridge([READY], connected)
     const onCreate = await renderWelcome()
     click(`setup-template-${setupAgent.id}`)
     click('welcome-template')
-    expect(onCreate.mock.calls[0]![1]).toEqual([])
+    expect(onCreate.mock.calls[0]![1]).toEqual(agentEdits)
   })
 })
 

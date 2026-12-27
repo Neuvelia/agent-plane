@@ -133,10 +133,12 @@ interface GraphStepProps {
   onOpen: () => void
   /** The F2.13 repository choice for an agent template; absent: not offered. */
   repository?: RepositoryChoiceState
+  /** The agent the agent graph is created with; "" when there is none. */
+  agentName: string
 }
 
 /** Step 3: cards with a human title and one sentence; only graphs that run here are offered. */
-export function GraphStep({ headRef, cards, choice, onChoice, onOpen, repository }: GraphStepProps) {
+export function GraphStep({ headRef, cards, choice, onChoice, onOpen, repository, agentName }: GraphStepProps) {
   const { t } = useI18n()
   return (
     <div className="su-col" data-testid="setup-step-graph">
@@ -144,7 +146,7 @@ export function GraphStep({ headRef, cards, choice, onChoice, onOpen, repository
       <fieldset className="su-tpls">
         <legend className="sr-only">{t('setup.graph.title')}</legend>
         {cards.map((c, i) => (
-          <TemplateCard key={c.id} card={c} on={c.id === choice} at={0.05 + i * 0.05} onPick={() => onChoice(c.id)} />
+          <TemplateCard key={c.id} card={c} on={c.id === choice} at={0.05 + i * 0.05} agentName={agentName} onPick={() => onChoice(c.id)} />
         ))}
       </fieldset>
       {repository && <RepositoryChoice {...repository} />}
@@ -155,7 +157,7 @@ export function GraphStep({ headRef, cards, choice, onChoice, onOpen, repository
   )
 }
 
-function TemplateCard({ card, on, at, onPick }: { card: SetupCard; on: boolean; at: number; onPick: () => void }) {
+function TemplateCard({ card, on, at, agentName, onPick }: { card: SetupCard; on: boolean; at: number; agentName: string; onPick: () => void }) {
   const { t } = useI18n()
   const blank = card.id === BLANK
   const text = SETUP_GRAPH_TEXT[card.id]!
@@ -188,7 +190,7 @@ function TemplateCard({ card, on, at, onPick }: { card: SetupCard; on: boolean; 
         )}
       </span>
       <span className="su-meta" id={textId}>
-        {t(text.text)}
+        {t(text.text, { agent: agentName })}
       </span>
       {fill && (
         <span className="su-needs" id={fillId}>

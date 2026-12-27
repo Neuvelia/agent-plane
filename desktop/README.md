@@ -242,8 +242,11 @@ run on Windows. A template's draft is its text with only the
 `id: <template id>` line replaced by the id derived from the chosen file name;
 nothing else is parsed or changed in the renderer, and the engine validates the
 draft like any other. Each entry shows notices from the F2.11 capability report
-(platform, status of `git` and `codex`, "not checked" when there is no report)
-that inform and never disable an entry. The picker is a modal dialog with a
+(platform, status of `git`, that an AI agent is needed) that inform and never
+disable an entry. Agent templates name no agent (ADR-0089): the "AI agent" and
+"Repository" choices become `set_config` edits of the draft (only names go into
+`environment_refs`, never a value), and in Polish a `set_name` edit gives it the
+Polish title. The picker is a modal dialog with a
 native radio group (arrow keys), Enter to create and Escape to cancel; cancelling
 the dialog or the save dialog creates nothing, and with unsaved changes open the
 save / discard / cancel prompt runs once a choice is made, before the save

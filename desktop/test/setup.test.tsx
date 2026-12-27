@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { BLANK, chosenCard, setupCards, setupDraft, SETUP_GRAPH_TEXT, SETUP_GRAPHS, type SetupStep } from '../src/setup'
-import { AGENT_GUIDES, agentState, agentsForGraphs, agentStates, foldAgents, partProblems } from '../src/setupAgents'
+import { AGENT_GUIDES, agentState, agentStates, foldAgents, partProblems } from '../src/setupAgents'
 import { createOutcome } from '../src/setupCreate'
 import { allAvailable, linux, setupMixed, setupNoAgents, setupWindows, gitMissing, shellMissing } from '../src/storybook/capabilityFixtures'
+import { readyAgent, templateAgents } from '../src/templateAgent'
 import { SUGGESTED, TEMPLATES, templateDraft } from '../src/templates'
 import type { AgentRow, AgentSettings } from '../src/types'
 import { Welcome } from '../src/welcome'
@@ -65,29 +66,30 @@ describe('setup agent rows (F2.11 requirement 10)', () => {
 })
 
 describe('setup graph cards (F2.11 requirement 11)', () => {
-  const ids = (report: CapabilityReport | null, connected: string[] = []) => setupCards(report, new Set(connected)).map((c) => c.id)
-  it('offers graphs that run on this system, an agent graph only with its agent connected, Blank last', () => {
+  const claude = { id: 'claude', envNames: ['ANTHROPIC_API_KEY'] }
+  const ids = (report: CapabilityReport | null, agent: typeof claude | null = null) => setupCards(report, agent).map((c) => c.id)
+  it('offers graphs that run on this system, the agent graph only with an agent ready, Blank last', () => {
     expect(ids(linux)).toEqual([SUGGESTED, 'human-approval', BLANK])
-    expect(ids(allAvailable, ['codex'])).toEqual([SUGGESTED, 'human-approval', BLANK])
-    expect(ids(allAvailable, ['claude'])).toEqual([SUGGESTED, 'human-approval', 'fix-issue-claude', BLANK])
-    expect(ids(withTool(allAvailable, 'git', 'missing'), ['codex', 'claude'])).toEqual([SUGGESTED, 'human-approval', BLANK])
+    expect(ids(allAvailable, claude)).toEqual([SUGGESTED, 'human-approval', 'fix-issue', BLANK])
+    expect(ids(withTool(allAvailable, 'git', 'missing'), claude)).toEqual([SUGGESTED, 'human-approval', BLANK])
     expect(ids(null)).toEqual([BLANK])
   })
   it('never offers a card the system cannot run', () => {
-    for (const c of setupCards(setupWindows, new Set(['codex', 'claude'])).filter((x) => x.id !== BLANK)) expect(TEMPLATES.find((t) => t.id === c.id)!.platforms).toContain('windows')
+    for (const c of setupCards(setupWindows, claude).filter((x) => x.id !== BLANK)) expect(TEMPLATES.find((t) => t.id === c.id)!.platforms).toContain('windows')
   })
   it('offers the Windows graphs on Windows and preselects the parallel one', () => {
     expect(ids(setupWindows)).toEqual(['parallel-windows', 'human-approval-windows', BLANK])
     expect(chosenCard(null, setupCards(setupWindows))).toBe('parallel-windows')
   })
-  it('offers the Claude Code graph only with the key its template names, and never a Codex graph', () => {
-    expect(TEMPLATES.find((t) => t.id === 'fix-issue-claude')!.text).toContain('environment_refs: [ANTHROPIC_API_KEY]')
-    const claude = agentState(tool('claude', 'available'), undefined, 'linux')
-    const withKey = (name: string, set: boolean) => settings(row('claude', [[name, set]], { providerNames: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'] }))
-    expect([...agentsForGraphs([claude], withKey('ANTHROPIC_API_KEY', true))]).toEqual(['claude'])
-    expect([...agentsForGraphs([claude], withKey('CLAUDE_CODE_OAUTH_TOKEN', true))]).toEqual([])
-    expect([...agentsForGraphs([claude], null)]).toEqual([])
-    expect([...agentsForGraphs([{ ...claude, kind: 'no_key', action: 'key', name: 'ANTHROPIC_API_KEY' }], withKey('ANTHROPIC_API_KEY', true))]).toEqual([])
+  it('[F2.12-AC5] offers the agent graph with the first connected agent that has what it needs', () => {
+    const providerNames = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']
+    const codex = row('codex', [])
+    const withKey = (name: string, set: boolean) => settings(codex, row('claude', [[name, set]], { providerNames }))
+    const report = withTool(allAvailable, 'claude', 'available')
+    // Codex comes first but has no sign-in name, so Claude Code is the one filled in.
+    expect(readyAgent(templateAgents(report, withKey('ANTHROPIC_API_KEY', true)))).toEqual({ id: 'claude', envNames: ['ANTHROPIC_API_KEY'] })
+    expect(readyAgent(templateAgents(report, withKey('ANTHROPIC_API_KEY', false)))).toBeNull()
+    expect(readyAgent(templateAgents(report, settings(row('codex', [['HOME', true]], { extraNames: ['HOME'] }))))).toEqual({ id: 'codex', envNames: ['HOME'] })
     expect(SETUP_GRAPHS).not.toContain('dependency-update')
   })
   it('has a title and a sentence for every id it may offer, including the Windows ones', () => {
@@ -99,7 +101,7 @@ describe('setup graph cards (F2.11 requirement 11)', () => {
     const cards = setupCards(linux)
     expect(chosenCard(null, cards)).toBe(SUGGESTED)
     expect(chosenCard('human-approval', cards)).toBe('human-approval')
-    expect(chosenCard('fix-issue-claude', cards)).toBe(SUGGESTED)
+    expect(chosenCard('fix-issue', cards)).toBe(SUGGESTED)
     expect(chosenCard(null, setupCards(null))).toBe(BLANK)
   })
 })
@@ -116,7 +118,7 @@ describe('setup create action', () => {
     expect(setupDraft(BLANK)).toEqual({ usable: true, make: undefined })
   })
   it('creates a template as that template with only its id line changed', () => {
-    for (const id of ['fix-issue-claude', SUGGESTED]) {
+    for (const id of ['fix-issue', SUGGESTED]) {
       const d = setupDraft(id)
       const entry = TEMPLATES.find((t) => t.id === id)!
       expect(d.usable, id).toBe(true)

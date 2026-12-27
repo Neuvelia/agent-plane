@@ -18,7 +18,7 @@ const entry = (id: string) => TEMPLATES.find((t) => t.id === id)!
 const onDisk = (id: string) => readFileSync(join(repo, '.agents', 'templates', `${id}.yaml`), 'utf8')
 
 describe('bundled templates', () => {
-  it('are the twelve index entries in the picker order, parallel-shell suggested first', () => {
+  it('are the eleven index entries in the picker order, parallel-shell suggested first', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual([
       'parallel-shell',
       'shell-check-loop',
@@ -29,7 +29,6 @@ describe('bundled templates', () => {
       'code-review',
       'dependency-update',
       'repo-audit',
-      'fix-issue-claude',
       'parallel-windows',
       'human-approval-windows',
     ])
@@ -61,6 +60,10 @@ describe('bundled templates', () => {
       const inOrder = [...t.text.matchAll(/^ {4}type: (\w+)\s*$/gm)].map((m) => m[1]!)
       expect(t.flow, t.id).toEqual(inOrder)
     }
+  })
+
+  it('[F2.12-AC6] are named in the file by their English title', () => {
+    for (const t of TEMPLATES) expect(/^name: (.+)$/m.exec(t.text)?.[1], t.id).toBe((catalogues.en as Record<string, string>)[`templates.${t.id}.title`])
   })
 
   it('have EN and PL title and description', () => {
@@ -142,25 +145,14 @@ describe('notices from the capability report', () => {
     expect(noticesFor(entry('parallel-shell'), { ...linux, engine: { ...linux.engine, os: 'darwin' } })).toEqual([])
   })
 
-  it('give the status of every required tool, and the CLI-only note for Codex', () => {
+  it('give the status of Git and one note that an AI agent is needed', () => {
     const n = noticesFor(entry('agent-scoped-approval'), linux)
-    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'agentSetup'])
+    expect(n.map((x) => x.kind)).toEqual(['requires', 'agent'])
     expect(n[0]).toMatchObject({ id: 'git', checked: true, tool: { id: 'git' } })
-    expect(n[1]).toMatchObject({ id: 'codex', checked: true, tool: { id: 'codex', status: 'not_configured' } })
-  })
-
-  it('give the CLI-only note for Claude Code too (ADR-0052)', () => {
-    const n = noticesFor(entry('fix-issue-claude'), linux)
-    expect(n.map((x) => x.kind)).toEqual(['requires', 'requires', 'agentSetup'])
-    expect(n[1]).toMatchObject({ id: 'claude', checked: true })
   })
 
   it('are "not checked" without a report, and "not reported" for a tool the report lacks', () => {
-    expect(noticesFor(entry('agent-scoped-approval'), null)).toEqual([
-      { kind: 'requires', id: 'git', tool: undefined, checked: false },
-      { kind: 'requires', id: 'codex', tool: undefined, checked: false },
-      { kind: 'agentSetup' },
-    ])
+    expect(noticesFor(entry('agent-scoped-approval'), null)).toEqual([{ kind: 'requires', id: 'git', tool: undefined, checked: false }, { kind: 'agent' }])
     const n = noticesFor(entry('agent-scoped-approval'), { ...linux, tools: linux.tools.filter((t) => t.id !== 'git') })
     expect(n[0]).toMatchObject({ id: 'git', tool: undefined, checked: true })
   })
@@ -181,19 +173,27 @@ describe('picker markup', () => {
     expect(html.match(/type="radio"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
     expect(html.match(/name="start"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
     expect(html.match(/checked=""/g)).toHaveLength(1)
-    expect(html).toMatch(/Suggested first graph/)
+    expect(html).toMatch(/Good one to start with/)
   })
 
   it('shows localized notices from the report and "not checked" without one', () => {
-    expect(render('en', null)).toMatch(/Needs Git: not checked\./)
+    expect(render('en', null)).toMatch(/Needs Git: not checked yet\./)
     const win = render('en', windows)
-    expect(win).toMatch(/Commands in this template need Linux or macOS\./)
-    expect(win).toMatch(/Needs Codex: Not for this system\./)
-    expect(render('en', linux)).toMatch(/Needs Codex: Not connected\./)
-    expect(render('en', linux)).toMatch(/Agent nodes run from the desktop once this agent is chosen in Settings, Agents, or through agentplane run\./)
-    expect(render('pl', linux)).toMatch(/Węzły agentów działają w aplikacji po wybraniu tego agenta w Ustawieniach, w sekcji Agenci, albo przez agentplane run\./)
-    expect(render('pl', null)).toMatch(/Wymaga Git: nie sprawdzono\./)
-    expect(render('pl', windows)).toMatch(/Polecenia w tym szablonie wymagają systemu Linux albo macOS\./)
+    expect(win).toMatch(/This one runs on Linux and macOS only\./)
+    expect(render('en', linux)).toMatch(/You need an AI agent for this one\./)
+    expect(render('pl', linux)).toMatch(/Do tego grafu potrzebny jest agent AI\./)
+    expect(render('pl', null)).toMatch(/Potrzebne: Git \(jeszcze nie sprawdzone\)\./)
+    expect(render('pl', windows)).toMatch(/Działa tylko na Linuksie i macOS\./)
+  })
+
+  it('[F2.12-AC6] names no product and uses no inner term in any picker text or graph description', () => {
+    const jargon = /codex|claude|adapter|binary|\bPATH\b|\bCLI\b|\bgate|\bscope|bounded|schema|\bnodes?\b|\bedges?\b|bramk|węz|krawęd|schemat/i
+    for (const c of Object.values(catalogues)) {
+      for (const [key, text] of Object.entries(c as Record<string, string>)) {
+        // The two sentences about one agent's missing sign-in name that agent.
+        if (/^(picker\.(?!agent\.missing)|templates\.)/.test(key)) expect(text, key).not.toMatch(jargon)
+      }
+    }
   })
 
   it('never disables an entry for a notice', () => {
@@ -202,8 +202,8 @@ describe('picker markup', () => {
 
   it('states which templates have values to fill', () => {
     const html = render('en', linux)
-    expect(html.match(/1 value to fill before it can run/g)).toHaveLength(6)
-    expect(html.match(/runs as is/g)).toHaveLength(6)
+    expect(html.match(/2 things to fill in/g)).toHaveLength(5)
+    expect(html.match(/Ready to run/g)).toHaveLength(6)
   })
 })
 

@@ -2,7 +2,6 @@ import agentScopedApproval from '../../.agents/templates/agent-scoped-approval.y
 import codeReview from '../../.agents/templates/code-review.yaml?raw'
 import dependencyUpdate from '../../.agents/templates/dependency-update.yaml?raw'
 import fixIssue from '../../.agents/templates/fix-issue.yaml?raw'
-import fixIssueClaude from '../../.agents/templates/fix-issue-claude.yaml?raw'
 import humanApproval from '../../.agents/templates/human-approval.yaml?raw'
 import humanApprovalWindows from '../../.agents/templates/human-approval-windows.yaml?raw'
 import index from '../../.agents/templates/index.json'
@@ -42,7 +41,6 @@ const TEXT: Record<string, string> = {
   'code-review': codeReview,
   'dependency-update': dependencyUpdate,
   'repo-audit': repoAudit,
-  'fix-issue-claude': fixIssueClaude,
   'parallel-windows': parallelWindows,
   'human-approval-windows': humanApprovalWindows,
 }
@@ -57,13 +55,12 @@ const FLOW: Record<string, string[]> = {
   'code-review': ['human', 'agent', 'human', 'shell'],
   'dependency-update': ['human', 'agent', 'human', 'shell'],
   'repo-audit': ['human', 'agent', 'human', 'shell'],
-  'fix-issue-claude': ['human', 'agent', 'human', 'shell'],
   'parallel-windows': ['shell', 'shell', 'shell'],
   'human-approval-windows': ['shell', 'human', 'shell'],
 }
 
 /** Picker order (F2.12 requirement 7); `parallel-shell` is the suggested first graph. */
-export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude', 'parallel-windows', 'human-approval-windows'] as const
+export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'] as const
 export type TemplateId = (typeof TEMPLATE_ORDER)[number]
 export const SUGGESTED: TemplateId = 'parallel-shell'
 
@@ -95,20 +92,17 @@ export function templatesFor(os: string | undefined): { list: TemplateEntry[]; s
   return { list: [...TEMPLATES.filter(here), ...TEMPLATES.filter((t) => !here(t))], suggested: os === 'windows' ? 'parallel-windows' : SUGGESTED }
 }
 
-// Agent adapters the bundled templates require. A template requiring one gets
-// the agentSetup notice: since F2.14 its agent nodes run from the desktop once the
-// agent's program is chosen in Settings, Agents, or through `agentplane run`.
-const AGENT_SETUP_IDS = new Set(['codex', 'claude'])
+export type Notice = { kind: 'platform'; windows: boolean } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'agent' }
 
-export type Notice = { kind: 'platform'; windows: boolean } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'agentSetup' }
-
-/** Notices for a template from the capability report (null when none is available). They inform; nothing is disabled. */
+/**
+ * Notices for a template from the capability report (null when none is
+ * available). They inform; nothing is disabled. `agent` in `requires` is any AI
+ * agent (ADR-0089), so it has no status of its own: the choice says what is
+ * connected.
+ */
 export function noticesFor(t: TemplateEntry, report: CapabilityReport | null): Notice[] {
   const out: Notice[] = []
   if (report && !t.platforms.includes(report.engine.os)) out.push({ kind: 'platform', windows: t.platforms.includes('windows') })
-  for (const id of t.requires) {
-    out.push({ kind: 'requires', id, tool: statusOf(report, id), checked: report !== null })
-    if (AGENT_SETUP_IDS.has(id)) out.push({ kind: 'agentSetup' })
-  }
+  for (const id of t.requires) out.push(id === 'agent' ? { kind: 'agent' } : { kind: 'requires', id, tool: statusOf(report, id), checked: report !== null })
   return out
 }

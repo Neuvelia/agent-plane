@@ -788,7 +788,8 @@ async function repositoryList(app, page, graphDir) {
   assert.equal(doomedEntry?.status, 'ready')
 
   // roadmap: F2.13-AC6 (e2e note)
-  // agent-scoped-approval created with the repository chosen: the placeholder diagnostic is gone without a keystroke.
+  // agent-scoped-approval created with the repository chosen: the workspace is filled without a keystroke. This engine
+  // has no agent connected, so the agent stays to be chosen and its diagnostic stays (F2.12 requirement 12).
   const filled = path.join(graphDir, 'repo-filled')
   await inMain(app, 'save dialog stub', ({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
   await page.click('[data-testid="nav-editor"]')
@@ -797,8 +798,8 @@ async function repositoryList(app, page, graphDir) {
   await page.selectOption('[data-testid="template-repository-select"]', entry.id)
   await page.click('[data-testid="picker-create"]')
   await page.waitForFunction((p) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(p), marked)
-  await page.waitForSelector('[data-testid="issues-empty"]', { state: 'attached', timeout: 15000 })
-  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 0)
+  await page.waitForFunction(() => /adapter/.test(document.querySelector('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]')?.textContent ?? ''), null, { timeout: 15000 })
+  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 1)
   await page.click('[data-testid="editor-save"]')
   await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
   const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: repo-filled').split('\n')
@@ -807,7 +808,7 @@ async function repositoryList(app, page, graphDir) {
   assert.equal(changed.length, 1, 'only the workspace line differs from the template')
   assert.ok(changed[0][0].includes(marked) && changed[0][0].includes('# FILL:') && /workspace: ""/.test(changed[0][1]), changed[0][0])
   const cli = require('node:child_process').spawnSync(engine, ['graph', 'validate', `${filled}.yaml`, '--json'], { encoding: 'utf8', timeout: 60000 })
-  assert.equal(JSON.parse(cli.stdout).diagnostics.some((d) => d.code === 'E_NODE_CONFIG_INVALID'), false, cli.stdout)
+  assert.deepEqual(JSON.parse(cli.stdout).diagnostics.filter((d) => d.code === 'E_NODE_CONFIG_INVALID').map((d) => d.message), ['config.adapter must be a nonempty string'], cli.stdout)
   await graphMenu('editor-close')
 
   // roadmap: F2.13-AC3
@@ -1399,15 +1400,15 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
     assert.deepEqual(
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude', 'parallel-windows', 'human-approval-windows'],
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'],
     )
-    // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
-    // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
-    const codexNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    // The agent entry says an AI agent is needed, and Git has the engine's status; the report is the engine's, so
+    // this is Linux only. The picker never waits for GET /capabilities ("not checked yet" until it answers), so the step does.
+    const agentNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
     await page
-      .waitForFunction((sel) => /Needs Codex: Not connected\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
+      .waitForFunction((sel) => !/not checked yet/.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
       .catch(() => undefined)
-    assert.match(await page.textContent(codexNotice), /Needs Codex: Not connected\./)
+    assert.match(await page.textContent(agentNotice), /You need an AI agent for this one\./)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
@@ -1441,7 +1442,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-editor"]')
     await inGraphMenu('editor-close').catch(() => {})
 
-    // The agent template has one placeholder: one blocking issue on "implement", and Run stays disabled with the reason.
+    // With no agent chosen the agent template has one blocking issue on "implement", and Run stays disabled with the reason.
     await stubSave(path.join(graphDir, 'agent-draft'))
     await inGraphMenu('editor-new')
     await page.check('[data-testid="template-agent-scoped-approval"]')

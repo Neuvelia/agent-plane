@@ -14,7 +14,7 @@ before changing a document, operation or save flow.
 | Editor v2 layout: views, banners, inspector slot, drawer and status bar (F2.1b) | `EditorScreen.tsx`, `HeaderBar.tsx`, `SidePanel.tsx`, `IssuesPanel.tsx`, `editor-v2.css` |
 | Graph menu, step menu, dock and view controls; menu keyboard and motion | `GraphMenu.tsx`, `StepMenu.tsx`, `CanvasChrome.tsx`, `Menu.tsx` (presence and key model shared with the profile menu: `../ui/presence.ts`, `../ui/menuKeys.ts`) |
 | Step cards and edge labels: what a card says about a step | `StepCard.tsx`, `cardModel.ts`, `StepEdge.tsx` |
-| "New graph" picker (Blank or a bundled template, F2.12) and its F2.13 repository choice | `TemplatePicker.tsx`, `RepositoryChoice.tsx`, `../templates.ts`, `../repositoryList.ts` |
+| "New graph" picker (Blank or a bundled template, F2.12), its agent choice and F2.13 repository choice | `TemplatePicker.tsx`, `AgentChoice.tsx`, `RepositoryChoice.tsx`, `../templates.ts`, `../repositoryList.ts` |
 | Port handles, operation gestures and keyboard paths | `GraphCanvas.tsx` |
 | Display positions and canvas-only helpers | `layout.ts` |
 | CodeMirror text editing and key bindings | `YamlEditor.tsx` |
@@ -116,7 +116,7 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 - Edge inspector states, text safety, JSON formatting and Copy: `desktop/test/edge-inspector.test.tsx`; stories `edgeValue.stories.tsx`.
 - Draft/history, stale validation and run gating: `desktop/test/editor-doc.test.ts`.
 - Editor v2 header, status bar, drawer and step cards: `desktop/test/editor-v2.test.tsx`, `desktop/test/card-model.test.ts`; artboard stories `Design*` in `editor.stories.tsx`.
-- Template picker and draft text: `desktop/test/templates.test.tsx`, stories in `picker.stories.tsx`.
+- Template picker and draft text: `desktop/test/templates.test.tsx`, `desktop/test/template-agent.test.tsx`, stories in `picker.stories.tsx`.
 - Layout, ID suggestion and deletion counts: `desktop/test/editor-layout.test.ts`.
 - Guard against renderer graph rules: `desktop/test/no-graph-rules.test.ts`.
 - Inspector model, help catalogue and stories: `desktop/test/inspector-model.test.ts`,

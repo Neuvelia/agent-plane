@@ -1,6 +1,7 @@
 package main
 
 import (
+	"agentplane/internal/adapter/yamlgraph/edit"
 	"bytes"
 	"context"
 	"flag"
@@ -217,13 +218,20 @@ func TestClaudeTemplateRunsAfterFillingTheWorkspace(t *testing.T) {
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	text, err := os.ReadFile(filepath.Join(templateDir, "fix-issue-claude.yaml"))
+	text, err := os.ReadFile(filepath.Join(templateDir, "fix-issue.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	filled := bytes.Replace(text, []byte(`workspace: "" # FILL`), []byte("workspace: \""+workspace+"\" # FILL"), 1)
+	var ops []edit.Op
+	for key, value := range map[string]any{"adapter": "claude", "workspace": workspace, "environment_refs": []string{"ANTHROPIC_API_KEY"}} {
+		ops = append(ops, edit.Op{Op: edit.OpSetConfig, Node: "fix", Path: []string{key}, Value: jsonValue(t, value)})
+	}
+	filled, err := edit.Apply(text, ops)
+	if err != nil {
+		t.Fatal(err)
+	}
 	graphPath := filepath.Join(t.TempDir(), "fix.yaml")
-	if err := os.WriteFile(graphPath, filled, 0o600); err != nil {
+	if err := os.WriteFile(graphPath, filled.Text, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer

@@ -14,7 +14,7 @@ export const withRows = (base: CapabilityReport, rows: Record<string, Partial<Ca
 })
 
 export const allAvailable = withRows(linux, { codex: { status: 'available', version: '0.163.0', reason: '' }, claude: { status: 'detected_no_adapter' }, 'cursor-agent': { status: 'detected_no_adapter' }, gemini: { status: 'detected_no_adapter' } })
-// Claude Code connected: the only agent whose graph setup offers.
+// Claude Code connected, so setup offers the agent graph.
 export const claudeConnected = withRows(allAvailable, { claude: { status: 'available', kind: 'agent_adapter', version: '2.1.355', reason: '' } })
 export const gitMissing = withRows(linux, { git: { status: 'missing', version: '' } })
 export const codexFoundOnPath = withRows(linux, { codex: { reason: 'found_on_path' } })
