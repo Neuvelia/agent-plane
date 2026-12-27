@@ -72,10 +72,12 @@ The root `AGENTS.md` still applies. This file adds rules for
   unstarted, a running node whose start or next attempt is not in the log fails
   with `E_EVENT_LOG_LOST`, and running siblings finish. Any new path that starts
   work needs that check after the event that announces it.
-- `Resume` appends nothing until `resume.Check` accepts the log and plan, and
+- `Resume` appends nothing until `resume.Check` accepts the log and plan (it also
+  refuses to rerun a node that an enforced policy had blocked), and
   `run_resumed` is its first event. Kept nodes are never executed. What a live run
   builds up from events must be restored in `resume.go`: node states and outputs,
-  the blast-radius facts of accepted node runs (not of abandoned ones, F3.3-Q14),
+  the blast-radius facts of accepted node runs, those of abandoned ones beside
+  them (`blastradius_inherited.go`: they only raise the level, F3.3-Q14),
   the per-run budgets and the graph inputs' `value_recorded` a cut log lacks. A new
   piece of run state that later nodes read needs a restore there and a test.
 - `Options.AttemptDiffs` is nil by default: no snapshot, Git call, file or
