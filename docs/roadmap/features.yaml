@@ -38,6 +38,8 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/validation_test.go::TestUnknownNodeTypeIsABlockingDiagnosticWithTheNodeAndPath"
+          - "internal/adapter/yamlgraph/bounds_test.go::TestParseBoundsAliasesAndNesting"
+          - "internal/api/docs_test.go::TestValidateAnswersASelfReferringMergeAndKeepsServing"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateReportsMissingInputAndOutput"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateDetectsTwoNodeCycle"
         issue: 178
