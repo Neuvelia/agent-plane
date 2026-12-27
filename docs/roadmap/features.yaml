@@ -1195,6 +1195,8 @@ features:
           - "internal/shell/launch_test.go::TestCommandOutsideAllowlistNeverStarts"
           - "internal/runtime/policy_launch_test.go::TestLaunchRefusalBlocksNodeWithRedCheck"
           - "cmd/agentplane/policy_launch_test.go::TestRunEnforceRefusedLaunchEndsPolicyBlocked"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
+          - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
         note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
       - id: F3.9-AC5
@@ -1213,6 +1215,9 @@ features:
         evidence:
           - "internal/runtime/policy_launch_test.go::TestAuditViolationIsRecordedAndOutcomeUnchanged"
           - "cmd/agentplane/policy_launch_test.go::TestRunAuditRecordsRefusedLaunchAndSucceeds"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommand"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommandInBaselineAndAttempt"
+          - "internal/runtime/policy_gate_launch_test.go::TestAuditRecordsRefusedGateCommandOfAnAgentNode"
           - "internal/runtime/policy_workspace_test.go::TestAuditMarksUnobservablePermissions"
           - "internal/runtime/policy_workspace_test.go::TestEnforceSecretInWorkspaceBlocksNode"
           - "cmd/agentplane/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"
@@ -2753,6 +2758,12 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs::F2.1b-AC6"
+      - id: F2.1b-AC7
+        text: "Na każdym końcu grafu jest plus, który jedną paczką operacji dodaje połączony krok; jedno Cofnij go usuwa, odmowa niczego nie zmienia; ukryty w grafie tylko do odczytu; obsługiwany z klawiatury."
+        status: met
+        evidence:
+          - "desktop/test/add-after.test.tsx::F2.1b-AC7"
+          - "internal/adapter/yamlgraph/edit/add_after_test.go::F2.1b-AC7"
     out_of_scope: ["Test this step, Run from this step, komentarze na płótnie, kopiowanie i duplikowanie kroku (pokazane jako Soon)", "Zmiana nazwy, duplikowanie, pokazanie w folderze, kopiowanie ścieżki i usuwanie pliku grafu (pokazane jako Soon; ADR-0021)"]
     decisions: ["ADR-0050"]
     divergences: []
@@ -3952,6 +3963,9 @@ features:
         evidence:
           - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
           - "internal/runtime/blastradius_chain_test.go::TestChainsBehindAReadOnlyNodeSurfaceTheProducerLevel"
+          - "internal/runtime/blastradius_attempts_test.go::TestBlastRadiusCoversEveryAttempt"
+          - "internal/runtime/blastradius_facts_internal_test.go::TestBlastFactsKeepEveryScopeCheck"
+          - "desktop/test/approval-context.test.tsx::F3.9d-AC7"
         issue: 368
         note: "T1: część domenowa; T3 (#368): runtime w prawdziwym repozytorium Git, zmiana poza zakresem obserwowana przez Git daje L3 ze ścieżką w obu łańcuchach."
       - id: F3.9d-AC8
@@ -4449,11 +4463,17 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::REL1-AC6"
         note: "Cause confirmed on Linux with --log-net-log (2026-12-22): the only request outside loopback was https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic (spellchecker dictionary); setSpellCheckerEnabled(false) alone still downloaded it, an empty language list stops it. Without the fix the e2e fails with redirector.gvt1.com; with it, desktop e2e: OK. Engine calls from main use Node's fetch and are outside the net-log; the release smoke test's packet capture of requirement 8 stays open."
+      - id: REL1-AC7
+        text: "The package configuration turns off the runAsNode, NODE_OPTIONS and inspector-argument fuses and turns on only-load-from-app.asar and embedded ASAR integrity validation (checked by Electron on macOS and Windows only) (REL1 requirement 15)."
+        status: met
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC7"
+        note: "ADR-0030 amendment 2026-12-26. Read back from an unpacked Linux x64 build on 2026-12-26 (electron-fuses read), which also started its bundled sidecar and ignored ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect. The macOS arm64 package was built, checked and started in CI on 2026-12-26; its fuses were not read back. Not run on Windows yet."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
     tasks: [384, 389]
-    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

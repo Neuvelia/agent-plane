@@ -84,6 +84,8 @@ export type WorkspaceState = { status: 'counted'; modified: number; untracked: n
 export interface ValidationResult {
   status: string
   diagnostics: Diagnostic[]
+  /** Semantic version of the validated bytes; absent when they do not parse. */
+  version?: string
   node_info?: Record<string, { workspace_state?: WorkspaceState; [other: string]: unknown }>
 }
 
