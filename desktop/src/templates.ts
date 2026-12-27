@@ -4,9 +4,11 @@ import dependencyUpdate from '../../.agents/templates/dependency-update.yaml?raw
 import fixIssue from '../../.agents/templates/fix-issue.yaml?raw'
 import fixIssueClaude from '../../.agents/templates/fix-issue-claude.yaml?raw'
 import humanApproval from '../../.agents/templates/human-approval.yaml?raw'
+import humanApprovalWindows from '../../.agents/templates/human-approval-windows.yaml?raw'
 import index from '../../.agents/templates/index.json'
 import modifyTestApprove from '../../.agents/templates/modify-test-approve.yaml?raw'
 import parallelShell from '../../.agents/templates/parallel-shell.yaml?raw'
+import parallelWindows from '../../.agents/templates/parallel-windows.yaml?raw'
 import repoAudit from '../../.agents/templates/repo-audit.yaml?raw'
 import shellCheckLoop from '../../.agents/templates/shell-check-loop.yaml?raw'
 import { statusOf, type CapabilityReport, type CapabilityTool } from './capabilities'
@@ -41,6 +43,8 @@ const TEXT: Record<string, string> = {
   'dependency-update': dependencyUpdate,
   'repo-audit': repoAudit,
   'fix-issue-claude': fixIssueClaude,
+  'parallel-windows': parallelWindows,
+  'human-approval-windows': humanApprovalWindows,
 }
 // Node types in file order (test/templates.test.tsx checks them against the files).
 const FLOW: Record<string, string[]> = {
@@ -54,10 +58,12 @@ const FLOW: Record<string, string[]> = {
   'dependency-update': ['human', 'agent', 'human', 'shell'],
   'repo-audit': ['human', 'agent', 'human', 'shell'],
   'fix-issue-claude': ['human', 'agent', 'human', 'shell'],
+  'parallel-windows': ['shell', 'shell', 'shell'],
+  'human-approval-windows': ['shell', 'human', 'shell'],
 }
 
 /** Picker order (F2.12 requirement 7); `parallel-shell` is the suggested first graph. */
-export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'] as const
+export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude', 'parallel-windows', 'human-approval-windows'] as const
 export type TemplateId = (typeof TEMPLATE_ORDER)[number]
 export const SUGGESTED: TemplateId = 'parallel-shell'
 
@@ -83,17 +89,23 @@ export function templateDraft(t: Pick<TemplateEntry, 'id' | 'text'>, label: stri
   return lines.join('\n')
 }
 
+/** The templates for this system first, and the one to suggest among them. An unknown system keeps the listed order. */
+export function templatesFor(os: string | undefined): { list: TemplateEntry[]; suggested: string } {
+  const here = (t: TemplateEntry) => os === undefined || t.platforms.includes(os)
+  return { list: [...TEMPLATES.filter(here), ...TEMPLATES.filter((t) => !here(t))], suggested: os === 'windows' ? 'parallel-windows' : SUGGESTED }
+}
+
 // Agent adapters the bundled templates require. A template requiring one gets
 // the agentSetup notice: since F2.14 its agent nodes run from the desktop once the
 // agent's program is chosen in Settings, Agents, or through `agentplane run`.
 const AGENT_SETUP_IDS = new Set(['codex', 'claude'])
 
-export type Notice = { kind: 'platform' } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'agentSetup' }
+export type Notice = { kind: 'platform'; windows: boolean } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'agentSetup' }
 
 /** Notices for a template from the capability report (null when none is available). They inform; nothing is disabled. */
 export function noticesFor(t: TemplateEntry, report: CapabilityReport | null): Notice[] {
   const out: Notice[] = []
-  if (report && !t.platforms.includes(report.engine.os)) out.push({ kind: 'platform' })
+  if (report && !t.platforms.includes(report.engine.os)) out.push({ kind: 'platform', windows: t.platforms.includes('windows') })
   for (const id of t.requires) {
     out.push({ kind: 'requires', id, tool: statusOf(report, id), checked: report !== null })
     if (AGENT_SETUP_IDS.has(id)) out.push({ kind: 'agentSetup' })

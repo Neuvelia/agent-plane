@@ -73,6 +73,9 @@ func ErrorLines(err error) []string {
 // Parse decodes one YAML graph definition. It performs structural decoding
 // only; graph semantics are validated by later features.
 func Parse(data []byte) (*graph.Definition, error) {
+	if err := checkBounds(data); err != nil {
+		return nil, err
+	}
 	if err := checkSchemaVersion(data); err != nil {
 		return nil, err
 	}

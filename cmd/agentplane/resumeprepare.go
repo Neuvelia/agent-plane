@@ -48,7 +48,7 @@ type commandHost struct {
 func (h *commandHost) settle(launch *restoredLaunch, _ []events.Event) {
 	h.recorded = launch.adapters
 	chosen := h.given
-	chosen.table = launch.table
+	chosen.table = launch.adapters.table
 	launch.adapters = chosen
 }
 
@@ -121,7 +121,7 @@ func (r resumeRequest) compose(s store.Store, held *store.Reopening, checked che
 	job := runJob{
 		options: opts, shown: shown, writer: writer, storeDir: r.storeDir, diagnostics: loaded.graph.diagnostics,
 		executor: func(record processRecorders) runtime.Executor {
-			return composeExecutor(loaded.graph.def, &launch.adapters, launch.table, launch.term.policy(), record)
+			return composeExecutor(loaded.graph.def, &launch.adapters, launch.term.policy(), record)
 		},
 		start: resumeStart(loaded, planned, decidedByFlag),
 	}

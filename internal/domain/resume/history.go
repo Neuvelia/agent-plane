@@ -39,6 +39,7 @@ type nodeHistory struct {
 	decidedAt time.Time
 	terminal  run.NodeState
 	valueRef  map[string]string
+	policy    policyFacts
 }
 
 // integration is one recorded workspace_integrated fact.
@@ -115,6 +116,7 @@ func (h *history) observe(e events.Event) error {
 		return inconsistent(e, "the node is not in the graph")
 	}
 	h.observeWorkspace(e)
+	node.policy.observe(e)
 	return node.observe(e)
 }
 

@@ -167,6 +167,16 @@ const configured: AgentSettings = {
 }
 const agentsStory = (settings: AgentSettings, shows: string, change?: AgentChangeResult): S => story({ agents: { settings, change } }, open('agents', shows))
 export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-config-opencode"]')
+// "Connect" (ADR-0088): two programs found on this computer, and a connected agent that still needs a key.
+const found: AgentSettings = {
+  ...configured,
+  adapters: configured.adapters.map((r) => {
+    if (r.id === 'codex') return { ...r, file: null, source: 'none' as const }
+    if (r.id === 'claude') return { ...r, providerNames: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'], env: [{ name: 'ANTHROPIC_API_KEY', set: false }, { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false }] }
+    return r
+  }),
+}
+export const AgentsFoundOnComputer: S = story({ agents: { settings: found }, capabilities: { report: codexFoundOnPath } }, open('agents', '[data-testid="agent-connect-codex"]'))
 export const AgentsPendingRestart: S = agentsStory({ ...configured, pending: true }, '[data-testid="agents-pending"]')
 export const AgentsTableFailed: S = agentsStory({ catalogue: 'failed', ignored: false, pending: false, adapters: [] }, '[data-testid="agents-table-failed"]')
 // F2.14a (ADR-0080): the login shell timed out, so the configured Claude Code row's key reads not set with the reason.

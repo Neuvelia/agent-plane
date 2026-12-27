@@ -22,8 +22,8 @@ export interface NewRunPorts {
   edit(grant: string, text: string, ops: Op[]): Promise<EditOutcome>
   /** Writes the file if it still has `baseHash`. */
   save(grant: string, baseHash: string, text: string): Promise<SaveOutcome>
-  /** `maxConcurrency` is absent for the engine default (ADR-0064). */
-  start(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure>
+  /** `maxConcurrency` is absent for the engine default (ADR-0064); `graphVersion` is the reviewed graph. */
+  start(grant: string, inputs: string[], maxConcurrency?: number, graphVersion?: string): Promise<{ runId: string } | ApiFailure>
   capabilities(): Promise<CapabilityResult>
   /** Main's agent settings: adapter rows with `{name, set}` pairs, never a path or value (ADR-0062). */
   agentSettings(): Promise<AgentSettings>
@@ -34,6 +34,8 @@ export interface GraphDocument {
   text: string
   hash: string
   definition: Definition | null
+  /** Semantic version of `definition`; absent when the text does not parse. */
+  version?: string
 }
 
 /** Why a save of the pending changes did not happen. Nothing was written in any of these cases. */

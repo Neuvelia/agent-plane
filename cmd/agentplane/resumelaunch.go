@@ -21,7 +21,6 @@ type restoredLaunch struct {
 	term       termination
 	policyMode graph.PolicyMode
 	isolation  isolationFlags
-	table      adapterTable
 	adapters   adapterFlags
 	redactions []string
 	// redactNames are the variables whose values count as redacted.
@@ -46,8 +45,8 @@ func restoreLaunch(ctx context.Context, manifest store.Manifest) (restoredLaunch
 	if _, err := launch.isolation.policy(); err != nil {
 		return launch, refusedSetting(err)
 	}
-	launch.table = adaptersFor(configBoundary(ctx), launch.term.policy())
-	if launch.adapters, err = restoreAdapters(launch.table, manifest.Adapters); err != nil {
+	table := adaptersFor(configBoundary(ctx), launch.term.policy())
+	if launch.adapters, err = restoreAdapters(table, manifest.Adapters); err != nil {
 		return launch, refusedSetting(err)
 	}
 	launch.redactions, launch.unsetRedact, err = restoreRedactions(manifest.RedactEnv)

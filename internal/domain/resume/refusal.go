@@ -25,6 +25,7 @@ const (
 	// CodeStoreInWorkspace refuses a run whose store lies in the workspace of
 	// an Agent node without isolation; the caller checks it, not Build.
 	CodeStoreInWorkspace Code = "E_RESUME_STORE_IN_WORKSPACE"
+	CodePolicyBlocked    Code = "E_RESUME_POLICY_BLOCKED"
 )
 
 // ErrInconsistentLog reports a log whose events contradict each other or the
@@ -57,16 +58,19 @@ func (v AffectedValue) String() string {
 type Refusal struct {
 	Code Code
 	// Detail says what failed; it holds graph identifiers, hashes, the run ID,
-	// process ids and, for E_RESUME_SCOPE_VIOLATION, quoted workspace paths.
+	// process ids and, for E_RESUME_SCOPE_VIOLATION and E_RESUME_POLICY_BLOCKED,
+	// quoted workspace paths or commands.
 	Detail string
-	// Nodes lists every uncertain node without --retry, sorted.
+	// Nodes lists every uncertain node without --retry, or every node that the
+	// policy blocked, sorted.
 	Nodes []string
 	// PIDs lists every live runner, or every live process of the run, sorted.
 	PIDs []int
 	// Values lists every missing or corrupt value, sorted by node and port.
 	Values []AffectedValue
 	// Paths lists what still differs of the abandoned node runs, sorted by node
-	// and path. They are workspace names as Git reports them, not redacted.
+	// and path. They are workspace names as Git reports them, not redacted. For
+	// E_RESUME_POLICY_BLOCKED they are the recorded files that hold a secret.
 	Paths []LeftoverPath
 	// Worktrees lists the worktree paths that Detail quotes.
 	Worktrees []string
