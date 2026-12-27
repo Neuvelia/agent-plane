@@ -147,3 +147,7 @@ type ScanReport struct {
 	Examined uint64
 	Changed  []string
 }
+
+// WithheldPath stands for a finding's path when the path itself holds a granted
+// value.
+const WithheldPath = "(file name withheld)"

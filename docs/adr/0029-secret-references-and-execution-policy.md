@@ -203,3 +203,49 @@ workspace and its Check Result reason open, and enforce mode needs both settled 
 - Older binaries that read a log holding `permission: secrets` report it as an invalid event, as for any value they
   do not know; no such log could be written before. Since ADR-0086 (schema 24) an older binary reports such a log as an unsupported
   schema instead.
+
+## Amendment 2026-12-26: the launcher rules hold the test_command Gate
+
+Implemented as recommended; owners may object in review.
+
+**What changed.** The command of a loop's `test_command` Gate (ADR-0042) is held to the `shell` and `commands`
+permissions of the node that carries the loop, by the same launcher check as a Shell node's command, in an attempt
+and in the F1.4c run before attempt 1. Enforce mode never starts a refused command: `policy_violation` (blocked),
+a red `execution_policy` Check Result, `policy_blocked`, no retry. Audit mode records it, on Agent nodes too. A
+runner that cannot apply the check to the Gate fails enforce preflight with `policy_unenforceable`. A Gate still
+declares no policy of its own. No event or graph schema changes.
+
+**Why.** The permissions report and `policy_evaluated` state `shell` and `commands` as `prevented` for a Shell
+node, so the run has to apply them to every command it starts from the graph for that node.
+
+**Not covered.** `paths.write` and `network` of the Gate's process, and what it starts itself (F3.9f, ADR-0068).
+
+## Amendment 2026-12-26: the forms of a redacted value
+
+Implemented as recommended; owners may object in review.
+
+**Why.** Tools commonly print a value as a JSON string, with other line endings, or one line at a time. The forms of
+decision 4 did not include these, so a multi-line value such as a private key stayed readable.
+
+**Change.**
+
+1. From 8 bytes up, the forms also include the JSON string escaping, with and without HTML escaping.
+2. A value of several lines also has its LF and CRLF spellings (raw and JSON escaped) and each line, without
+   surrounding white space, of at least 8 bytes. Armor lines (`----...----`) are left out: every value of that kind
+   shares them, so masking them would damage unrelated output.
+3. The bound per value rises from 16 to 512 forms. Measured: a value has at most about 17 forms of the whole value;
+   an RSA-4096 private key in PEM (3.2 KiB, about 50 lines) has 61; 512 holds PEM text of any size up to 16 KiB,
+   such as a certificate chain. A value with more forms fails preflight with `secret_redaction_bound_exceeded`; it is never redacted in part.
+4. The redactor indexes forms by first byte, so scan cost does not grow with the number of forms. Measured on one
+   development machine with 64 KiB of Base64 text, the least favourable input: eight RSA-4096 keys (488 forms) scan
+   at about 33 MB/s, against 0.7 MB/s without the index.
+
+**Consequence.** A secret with more than about 500 distinct short lines that resolved before now fails preflight.
+
+5. `--redact-env` values get the same forms and the same bounds of 16 KiB and 512 forms per value
+   (diagnostic path `redact_env[<position>]`). This matters most where `--redact-env` is the only protection of a
+   value, such as an Agent API key (ADR-0058). A `--redact-env` value beyond a bound, which was matched raw before,
+   now fails preflight. The check of a stored graph for `--redact-env` values still compares raw bytes.
+6. The workspace scan also searches the paths of changed files that still exist, for the raw granted values, as the
+   content search does. A path that holds a value is never recorded: the finding, and any policy evidence made
+   from it, carries the fixed text `(file name withheld)`. No event field or schema changes.

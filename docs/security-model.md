@@ -42,6 +42,11 @@ node through its environment and redacted from events and output. This limits wh
 leaks afterwards; it does not protect a value from the process it was granted to. The `local` (keychain) provider,
 Agent grants and policy enforcement are not implemented.
 
+A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's
+`test_command` Gate; it does not confine what that process does or starts. A `test_command` Gate runs in the
+workspace its node wrote, so it is evidence only as far as the node could not change the check
+(F1.4b, "Security / trust considerations").
+
 A graph or `--input` that contains the resolved value of an assigned secret fails preflight with
 `secret_value_in_graph` or `secret_value_in_input` before the store copies the graph and before `run_started`
 (F3.8 requirement 12). The diagnostic names the secret and the location, never the value. A secret declared but
@@ -58,6 +63,18 @@ appear in a diagnostic; `run` and `serve` then refuse the graph with `secret_val
 not resolve secrets and cannot. Not yet covered: YAML syntax errors from the parser library, Agent and Gate
 configuration errors (`environment_refs`, `allowed_paths`, Gate inputs), and graph edit operation errors served to the
 desktop editor (`internal/adapter/yamlgraph/edit`), which quote the ids and names in the requested operation.
+
+## Run store and Git
+
+A run store directory that the runner creates gets a `.gitignore` holding `*`, so Git does not offer run history
+for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
+add the ignore rule yourself. This is not access control: every process running as the user can read the store.
+
+## Redaction forms
+
+Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,
+Base64, JSON-escaped, line-ending and per-line forms (ADR-0029). Redaction is best effort: other transformations
+are not recognized. The workspace scan looks for raw values in the content and names of changed files.
 
 ## Future blast radius model
 

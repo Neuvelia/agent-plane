@@ -30,7 +30,9 @@ it does not execute graphs or define event payloads.
   IDs for directory names and reads. Use an exclusive run directory and log
   creation so a second writer cannot overwrite a run. Newly created
   directories use 0700 and files 0600; `MkdirAll` does not tighten an
-  existing store directory. Do not widen permissions or trust request paths.
+  existing store directory. `createDir` (`gitignore.go`) writes a `*`
+  `.gitignore` only into a directory it created, and never overwrites one
+  (ADR-0027 amendment; `gitignore_test.go`). Do not widen permissions or trust request paths.
 - Write one already-redacted, retained event per JSON line without changing
   its payload or sequence. The collector decides retention and assigns
   sequence; gaps from omitted progress are valid. A non-progress event is

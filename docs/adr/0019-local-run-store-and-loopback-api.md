@@ -136,3 +136,14 @@ values, paths or secrets. A client that does not know the fields ignores them; a
 **Compatibility.** No event schema, route, auth, CORS, bridge or store change; stored runs gain the fields because
 the summary is computed on read. Validation is the F2.7 acceptance criterion on `summarizeGraph` (`go test
 ./internal/api/...`) plus the older-engine parse test in the renderer.
+
+## Amendment 2026-12-26: request and idle bounds
+
+Implemented as recommended; owners may object in review.
+
+**Why.** Only request headers were bounded in time, so a request whose body never arrived, or a connection left
+idle, stayed open for as long as the sidecar ran.
+
+**What changes.** The loopback server reads one request within 30 seconds (`ReadTimeout`) and closes a
+connection that is idle for one minute (`IdleTimeout`). There is no write timeout: event streams, waiting
+starts and other long answers last as long as their work. No route, payload or authentication change.

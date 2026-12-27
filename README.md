@@ -117,7 +117,7 @@ or downloads, no auto-update (the app makes no update request).
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json]
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
 agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
 agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
@@ -157,8 +157,10 @@ explicit graph and edge bindings, and a deterministic final graph output. Its
 Shell nodes map selected string inputs to child environment variables with
 `input_env`; the dependent output includes both branch values. The example
 uses `go run` for a portable helper process, so run it from the repository
-root with the Go toolchain installed. Other graphs may use any available
-executable and do not require Go at execution time.
+root with the Go toolchain installed: the version on the `go` line of `go.mod`
+or newer, because these examples set `GOTOOLCHAIN=local` and an older `go`
+does not download another toolchain for them. Other graphs may use any
+available executable and do not require Go at execution time.
 
 Human status and diagnostics go to stderr. Node stdout goes to stdout and
 node stderr goes to stderr, each labeled with node ID and stream. Default mode
@@ -177,7 +179,9 @@ numbers. A preflight failure has no run ID or events. A started run includes
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
 current value of each named environment variable from event logs, normalized
 progress string fields, evidence and their human display, without putting the value in CLI arguments. The variable
-must be set. The same set also masks the printed run result: string and artifact reference
+must be set. From 8 bytes up, the value is also redacted in its hex, percent-encoded, Base64, JSON-escaped,
+line-ending and per-line forms; a value over 16 KiB or with too many lines stops the run before it starts.
+The same set also masks the printed run result: string and artifact reference
 outputs and failure messages carry the marker, and number, boolean or JSON outputs
 that redaction would change are withheld (`value: null`, declared `type` kept).
 Both carry `redacted: true`, which is absent when nothing was redacted. Values
@@ -186,8 +190,8 @@ passed to downstream nodes are not altered.
 A graph can declare secrets by reference (`secrets: {gh_token: {secret_ref: env/GITHUB_TOKEN}}`) and assign them
 to a Shell node with `config.secret_env: {GH_TOKEN: gh_token}`. The runner reads the variable once before the run
 starts, fails the run before any event when it is unset or empty, passes the value only to the assigned node's
-environment, and redacts it (and its hex, percent-encoded and Base64 forms) from events and output. A scan of the
-changed files of a granted node records whether the value was written into the workspace; it only reports. This
+environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
+changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
 every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
 
@@ -412,6 +416,16 @@ See [the example graph](docs/examples/scoped-retry.yaml),
 [ADR-0015](docs/adr/0015-return-envelope-and-unit-acceptance.md) and the
 [real-Codex demo](docs/validation/F1.7-real-codex-demo.md), executed once on
 2026-11-17 against Codex 0.169.0.
+
+## Test command as a loop check (F1.4b)
+
+A loop's embedded Gate with `kind: test_command` runs a command and is green on
+exit 0. It runs with your rights in the workspace the node wrote, so a node that
+may edit the tests or the check script can change what is checked. To limit this,
+keep the check program (and, if possible, the tests) outside the node's workspace
+and name them by absolute path, or put a Human node after the loop and review the
+changed files. A node's `policy` `shell` and `commands` also govern this command.
+See [F1.4b](docs/features/F1.4b-test-command-loop-check.md).
 
 ## Changed-files scope check (F1.8)
 

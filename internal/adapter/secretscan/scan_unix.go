@@ -19,8 +19,9 @@ import (
 // readChunk is how often a long read checks for cancellation.
 const readChunk = 1 << 20
 
-// ScanFiles looks for the raw value of every target in the files named by paths
-// (slash-separated, relative to root). Paths are deduplicated and sorted; the
+// ScanFiles looks for the raw value of every target in the names and content of
+// the files named by paths (slash-separated, relative to root). A path that
+// holds a value is reported as secrets.WithheldPath. Paths are deduplicated and sorted; the
 // first limits.Files are examined and the rest are a file_limit_reached gap.
 // Each file is read whole into one buffer, so a value can never straddle a
 // window boundary. A canceled ctx aborts with ctx.Err() and no report. Deleted
@@ -77,6 +78,7 @@ func (r *scanRun) scanPath(ctx context.Context, rel string) error {
 		return err
 	}
 	if !confinedPath(rel) {
+		r.matchName(rel)
 		r.gaps[secrets.GapUnreadable]++
 		return nil
 	}
@@ -84,14 +86,17 @@ func (r *scanRun) scanPath(ctx context.Context, rel string) error {
 	case ancestorsMissing:
 		return nil
 	case ancestorsRefused:
+		r.matchName(rel)
 		r.gaps[secrets.GapUnreadable]++
 		return nil
 	}
 	abs := filepath.Join(r.root, filepath.FromSlash(rel))
 	info, err := os.Lstat(abs)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
+	}
+	r.matchName(rel)
+	switch {
 	case err != nil:
 		r.gaps[secrets.GapUnreadable]++
 		return nil
@@ -215,8 +220,25 @@ func (r *scanRun) examine(rel string, data []byte) {
 	}
 	r.used += int64(len(data))
 	r.examined++
-	for _, name := range secrets.Match(data, r.targets) {
-		r.findings = append(r.findings, secrets.ScanFinding{Path: rel, Secret: name})
+	r.find(r.reportedPath(rel), secrets.Match(data, r.targets))
+}
+
+// matchName reports the values the path itself holds.
+func (r *scanRun) matchName(rel string) {
+	r.find(secrets.WithheldPath, secrets.Match([]byte(rel), r.targets))
+}
+
+// reportedPath never repeats a path that holds a value.
+func (r *scanRun) reportedPath(rel string) string {
+	if len(secrets.Match([]byte(rel), r.targets)) > 0 {
+		return secrets.WithheldPath
+	}
+	return rel
+}
+
+func (r *scanRun) find(path string, names []string) {
+	for _, name := range names {
+		r.findings = append(r.findings, secrets.ScanFinding{Path: path, Secret: name})
 	}
 }
 
@@ -227,6 +249,7 @@ func (r *scanRun) report() secrets.ScanReport {
 		}
 		return r.findings[i].Secret < r.findings[j].Secret
 	})
+	r.findings = slices.Compact(r.findings) // one entry per path and secret
 	var gaps []secrets.ScanGap
 	for reason, count := range r.gaps {
 		gaps = append(gaps, secrets.ScanGap{Reason: reason, Count: count})

@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 6/9 (66%) +2 diverged | 2/3 (66%) +1 diverged | - | partial |
+| 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
 | 3 | Local Production Ready | 4/9 (44%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -70,7 +70,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | diverged | 1/1 | #188, #85 |
-| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 1/1 |  |
+| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | partial | 2/3 |  |
 
 ## Phase 3 - Local Production Ready (v0.4)
 
@@ -184,7 +184,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | [F1.6b](../../docs/features/F1.6b-tiered-model-ladder.md) | Tiered model ladder with a tool-less edit adapter | derived | F1.6 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku. Slice 3 (2026-12-23): prompt, kontrola egressu (zgoda i skan sekretów) i klient HTTP w internal/agent/model, nadal niepodpięte (żaden graf, flaga ani komenda nie wywoła żądania); dowody AC4-AC7 to tylko część biblioteczna, więc kryteria zostają open do czasu podpięcia. |
 | [F1.4c](../../docs/features/F1.4c-baseline-and-golden-preflight.md) | Baseline and golden preflight for loop checks | derived | F1.4 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0067 accepted przez właściciela 2026-12-21 (PR #208). Baseline zaimplementowany 2026-12-22 (event schema 23, poprawka ADR-0067 z tego dnia); AC4 zostaje open: golden_patch jest odrzucany w walidacji kodem E_BASELINE_GOLDEN_UNSUPPORTED. |
 | [F3.9f](../../docs/features/F3.9f-check-confinement.md) | Fail-closed confinement for test_command checks | derived | F3.9 | not_started | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0068 accepted przez właściciela 2026-12-21 (PR #208); dzieli helper z F3.9. |
-| [F0.1a](../../docs/features/F0.1a-agentctl-graph-import.md) | Import agentctl YAML v1 graphs | derived | F0.1 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). |
+| [F0.1a](../../docs/features/F0.1a-agentctl-graph-import.md) | Import agentctl YAML v1 graphs | derived | F0.1 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). Wycinki 1 i 2 zaimplementowane, AC1-AC6 spełnione; import prawdziwych grafów z sekcji Validation ADR-0069 nie został wykonany. |
 | [F3.9d](../../docs/features/F3.9d-blast-radius-v0.md) | Blast radius v0 | derived | F3.9 | in_progress | T1 (#332): tabela decyzyjna w internal/domain/blastradius; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): poziom liczony w runtime przy węźle Human i zapisany w approval_requested (schemat zdarzeń 20), run.ApprovalRequest i GET /approvals; T4 (#375): desktop pokazuje zapisany poziom i powody w panelu zatwierdzenia i Skrzynce, bez liczenia; T5 otwarte. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. L1/L2 z faktów dostępnych dziś, L3 z deklaracji F3.9 (T5). |
 | F3.9e | Windows AppContainer / restricted-token confinement | derived | F3.9 | deferred | ID nadane przez właściciela 2026-12-05 (#177); bez speca. AppContainer, restricted tokens i reguły Windows Firewall dla paths/network na Windows. |
 | F3.7b | Run export: artifact bundle and content export | derived | F3.7 | not_started | Bez speca. Opcjonalny bundle manifest artifactów (roadmap F3.7), opt-in eksport treści (artifacty, logi, wartości, diffy) oraz komenda runs artifact; komenda i eksport treści artifactów odroczone przez F3.5 / ADR-0074 D5 do F3.7b (ADR-0075 decyzja 6). |
@@ -196,7 +196,7 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 | F2.16 | Desktop/engine version check | future |  | deferred | Bez speca. |
 | F3.12 | Using Docker | future |  | deferred | F2.11 tylko raportuje obecność Dockera; uruchamianie unitów w kontenerze to ten feature. |
 | FX.1 | Dynamic fan-out units (foreach / Splitter) | future |  | deferred | Z decyzji D13; brak fazy w roadmapie. |
-| [REL1](../../docs/features/REL1-release-engineering.md) | Release engineering | enabler |  | in_progress | LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6). |
+| [REL1](../../docs/features/REL1-release-engineering.md) | Release engineering | enabler |  | in_progress | LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6). |
 | [REL2](../../docs/features/REL2-public-roadmap-status.md) | Public roadmap status feed | enabler |  | not_started | Feed ma być generowany z features.yaml (ADR-0038). |
 | REL3 | Roadmap tracking harness | enabler |  | in_progress | features.yaml, phases.yaml, canonical-spec, roadmapcheck, STATUS.md, prompty, triage issues (claude-ready / needs-owner, issue-triage.md, workflow issue-labels). |
 
@@ -217,6 +217,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
+| F2.12-AC3 | Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows). |  |  |
 | F3.3-AC1 | Po restarcie run z trzema zakończonymi node'ami nie wykonuje ich drugi raz. |  |  |
 | F3.3-AC2 | Niepewny command z side effect nie jest automatycznie replayowany. |  |  |
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu, którego ta kompilacja nie umie zablokować; samo blokowanie zapisu wymaga T5-T7 i F3.9b. |
@@ -241,7 +242,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.6b-AC6 | Usage od providera jest zapisane per attempt; brak usage nie jest zapisany jako zero. |  |  |
 | F1.6b-AC7 | URL z poświadczeniami, klucz API, prompt i treść plików nie występują w eventach ani summary.json. |  |  |
 | F1.4c-AC4 | Golden patch daje przejście, check_unproven albo golden_broken; źródłowy workspace i index bez zmian, brak pozostałego worktree. |  |  |
-| F0.1a-AC1 | Syntetyczny korpus pokrywający tabelę mapowania importuje się bez błędów graph validate; ostrzeżenia zgadzają się z raportem. |  |  |
 | F3.9d-AC8 | go test -race passes for every touched package. |  | spełnione dla internal/domain/blastradius (T1), internal/domain/graph i cmd/agentplane (T2) oraz internal/domain/events, internal/runtime, internal/api i internal/store (T3); T4 nie zmienia kodu Go; zamykane po T5 |
 | F2.14a-AC9 | Manual macOS check by the owner, with the app started from the Dock or Finder: the key only in ~/.zshrc reads set and a Claude Code run succeeds; with launchctl setenv to another value as well, the launchctl value is the one the agent receives; with a ~/.zshrc that hangs or exits non-zero, the name reads not set with the reason and the app still starts. | #385 |  |
 
