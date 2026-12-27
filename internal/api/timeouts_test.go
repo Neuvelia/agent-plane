@@ -25,7 +25,7 @@ const (
 
 func serveWithTimeouts(t *testing.T, read, idle time.Duration, start StartFunc) (string, *Server) {
 	t.Helper()
-	s := &Server{Token: token, Store: store.Store{Dir: t.TempDir()}, Hub: NewHub(), Start: start, ReadTimeout: read, IdleTimeout: idle}
+	s := &Server{Token: token, Store: store.Store{Dir: t.TempDir()}, Hub: NewHub(), Start: start, readTimeout: read, idleTimeout: idle}
 	l, err := Listen()
 	if err != nil {
 		t.Fatal(err)

@@ -24,7 +24,8 @@ import type { ChosenGraph, GraphGrantResult, RecentGraph } from './types'
 //   again, `back` closes it, and `run` sends POST /runs only while it is open. A refused
 //   Agent start reads the report, the agent settings and the repository list again;
 // - a start names the version of the graph on screen; when the engine finds another graph
-//   in the file (`graph_changed`) the graph is checked again and the inputs are kept;
+//   in the file (`graph_changed`) the graph is checked again and the inputs are kept; the start stays
+//   busy until that check is on screen, so the refused version is never sent twice;
 // - an Agent node whose workspace is empty or not in the repository list (or a list
 //   not read yet) blocks the summary and the start (F2.14 requirement 9).
 
@@ -153,6 +154,8 @@ export class NewRunSession {
     this.set({ busy: true, startError: null })
     const maxConcurrency = requestedConcurrency(this.state.concurrency, concurrencyBounds(this.state.capabilities))
     const r = await this.ports.start(g.grant, inputLines(inputFields(this.state.def), this.state.values), maxConcurrency, this.reviewedVersion).catch(unreachable)
+    // Still busy: the old graph is on screen until this check ends. It never rejects, and nothing overtakes it while busy.
+    if ('message' in r && r.code === GRAPH_CHANGED && !this.disposed) await this.inspect(g, true)
     if (this.disposed) return
     this.set({ busy: false, reviewing: false })
     if (!('message' in r)) return onStarted(r.runId)
@@ -161,7 +164,6 @@ export class NewRunSession {
     if (r.code === CONCURRENCY_ABOVE_LIMIT) void this.rereadCapabilities()
     // What the engine refused on may have changed since the screen read it: read it all again.
     if (agentRefusal(r)) this.afterAgentRefusal()
-    if (r.code === GRAPH_CHANGED) void this.inspect(g, true)
   }
 
   private mayStart(): boolean {

@@ -577,4 +577,35 @@ describe('New run session: the reviewed graph', () => {
     expect(versions).toEqual(['v1', 'v2'])
     expect(started).toBe('run-1')
   })
+
+  it.each([
+    ['answers', valid],
+    ['fails', { message: 'unreachable', diagnostics: [] }],
+  ] as [string, Validation][])('sends nothing more until the check after graph_changed ends (it %s)', async (_name, answer) => {
+    const bridge = new FakeBridge()
+    const versions: (string | undefined)[] = []
+    let onDisk = 'v1'
+    bridge.document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue, version: onDisk })
+    bridge.start = async (_grant: string, _inputs: string[], _max?: number, version?: string) => {
+      versions.push(version)
+      return version === onDisk ? { runId: 'run-1' } : { code: 'graph_changed', message: 'changed', diagnostics: [] }
+    }
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    onDisk = 'v2'
+    bridge.validations.delete('A')
+    const refused = confirmAndRun(session)
+    await flush()
+    await confirmAndRun(session)
+    expect(session.snapshot().busy).toBe(true)
+    expect(versions).toEqual(['v1'])
+    bridge.validation('A').resolve(answer)
+    await refused
+    expect(session.snapshot()).toMatchObject({ busy: false, reviewing: false, startError: { code: 'graph_changed' } })
+    await confirmAndRun(session)
+    expect(versions).toEqual(['v1', 'v2'])
+  })
 })

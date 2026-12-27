@@ -143,13 +143,14 @@ type Server struct {
 	// DrainBound is how long Serve waits for cancelled runs to record their
 	// terminal event once shutdown begins. Zero means defaultDrainBound.
 	DrainBound time.Duration
-	// ReadTimeout bounds reading one request and IdleTimeout an idle
-	// connection (ADR-0019). Zero means the default.
-	ReadTimeout, IdleTimeout time.Duration
 	// WorkspaceCount counts the uncommitted files of a shared Agent workspace
 	// for a granted validation (ADR-0073), built by the composition root over
 	// internal/gitstate. Nil omits workspace_state.
 	WorkspaceCount WorkspaceCountFunc
+
+	// readTimeout bounds reading one request and idleTimeout an idle
+	// connection (ADR-0019). Zero means the default; only tests set them.
+	readTimeout, idleTimeout time.Duration
 
 	docs     docState  // graph document grants (ADR-0021)
 	repos    repoState // repository grants (ADR-0063)

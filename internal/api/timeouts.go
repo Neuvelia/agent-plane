@@ -15,7 +15,7 @@ const (
 )
 
 func (s *Server) httpServer() *http.Server {
-	read, idle := s.ReadTimeout, s.IdleTimeout
+	read, idle := s.readTimeout, s.idleTimeout
 	if read <= 0 {
 		read = defaultReadTimeout
 	}
