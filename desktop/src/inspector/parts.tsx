@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/context'
+import { withoutCR } from '../diffView'
+import { displayText } from '../editor/valueText'
+import { SafeText } from '../safeText'
 import { filesModel } from '../nodeDetail'
 import { NODE_NOT_OBSERVED, NOT_OBSERVED } from '../nodeDetailView'
 import { scopeOf } from '../compare'
@@ -66,10 +69,10 @@ function Patch({ file }: { file: DiffFileView }) {
   const lines = file.patch.replace(/\n$/, '').split('\n')
   const shown = lines.slice(0, MAX_PATCH_LINES)
   return (
-    <pre className="ri-code" tabIndex={0} aria-label={t('ri.changed.patch', { path: file.path })} data-testid="ri-patch">
+    <pre className="ri-code" tabIndex={0} aria-label={t('ri.changed.patch', { path: displayText(file.path) })} data-testid="ri-patch">
       {shown.map((line, i) => (
         <span key={i} className={line.startsWith('+') ? 'a' : line.startsWith('-') ? 'r' : line.startsWith('@@') ? 'h' : undefined}>
-          {line || ' '}
+          <SafeText text={withoutCR(line) || ' '} />
         </span>
       ))}
       {lines.length > shown.length && <span className="h">{t('ri.changed.moreLines', { count: lines.length - shown.length })}</span>}
@@ -82,15 +85,15 @@ function DiffFile({ file }: { file: DiffFileView }) {
   return (
     <>
       <div className="ri-row" data-testid="ri-file">
-        <span className={`ri-chg ${file.change}`} title={file.change}>
+        <span className={`ri-chg ${file.change}`} title={displayText(file.change)}>
           {CHANGE_LETTER[file.change] ?? '?'}
         </span>
-        <span className="v mono">{file.path}</span>
+        <span className="v mono"><SafeText text={file.path} /></span>
         {file.binary ? <span className="mu">{t('ri.changed.binary')}</span> : null}
         <span className="ri-add">+{file.addedLines}</span>
         <span className="ri-del">−{file.deletedLines}</span>
       </div>
-      {file.omittedReason ? <div className="ri-row mu">{t('ri.changed.omitted', { reason: file.omittedReason })}</div> : <Patch file={file} />}
+      {file.omittedReason ? <div className="ri-row mu">{t('ri.changed.omitted', { reason: displayText(file.omittedReason) })}</div> : <Patch file={file} />}
       {(file.truncated || file.redacted) && <div className="ri-row mu small">{[file.truncated && t('ri.changed.truncated'), file.redacted && t('ri.changed.redacted')].filter(Boolean).join(' · ')}</div>}
     </>
   )
@@ -123,7 +126,7 @@ export function ChangedCard({ run, node, attempt, kind }: { run: RunView; node: 
       {model.observed.length === 0 && <div className="ri-row mu">{t('ri.changed.none')}</div>}
       {model.observed.map((path) => (
         <div className="ri-row" key={path} data-testid="ri-file">
-          <span className="v mono">{path}</span>
+          <span className="v mono"><SafeText text={path} /></span>
         </div>
       ))}
       {model.observed.length > 0 && <div className="ri-row mu small">{t('ri.changed.noContents')}</div>}
@@ -149,18 +152,17 @@ function EvidenceItem({ evidence: e }: { evidence: Evidence }) {
   const { t } = useI18n()
   return (
     <div data-testid="check-evidence">
-      <KeyRow label={t('ri.check.evidence')}>{e.source && e.source !== e.kind ? `${e.kind} · ${e.source}` : e.kind}</KeyRow>
+      <KeyRow label={t('ri.check.evidence')}><SafeText text={e.source && e.source !== e.kind ? `${e.kind} · ${e.source}` : e.kind} /></KeyRow>
       {e.exitCode !== undefined && <KeyRow label={t('ri.check.exit')}>{e.exitCode}</KeyRow>}
-      {e.path && <KeyRow label={t('ri.check.path')}>{e.path}</KeyRow>}
+      {e.path && <KeyRow label={t('ri.check.path')}><SafeText text={e.path} /></KeyRow>}
       {e.reference && (
         <KeyRow label={t('ri.check.reference')}>
-          {e.reference.kind}={e.reference.state}
-          {e.reference.reason ? ` (${e.reference.reason})` : ''}
+          <SafeText text={`${e.reference.kind}=${e.reference.state}${e.reference.reason ? ` (${e.reference.reason})` : ''}`} />
         </KeyRow>
       )}
       {[e.stdout, e.stderr].filter((x): x is string => !!x).map((text, j) => (
         <pre key={j} className="ri-code plain" tabIndex={0} aria-label={t(j === 0 && e.stdout ? 'ri.check.stdout' : 'ri.check.stderr')} data-testid="ri-evidence">
-          {text.length > MAX_EVIDENCE_CHARS ? `${text.slice(0, MAX_EVIDENCE_CHARS)}\n…` : text.replace(/\n$/, '')}
+          <SafeText text={text.length > MAX_EVIDENCE_CHARS ? `${text.slice(0, MAX_EVIDENCE_CHARS)}\n…` : text.replace(/\n$/, '')} />
         </pre>
       ))}
       {e.omitted ? <div className="ri-row mu small">{t('ri.check.omitted', { count: e.omitted })}</div> : null}
@@ -184,7 +186,7 @@ function ScopeRows({ check }: { check: CheckView }) {
       <div className="ri-row">
         <span className="k">{t('ri.check.scope')}</span>
         <span className="v mono" data-testid="check-scope-mode">
-          {scope.mode}
+          <SafeText text={scope.mode} />
         </span>
         {!undetermined && (
           <span className={`ri-tag ${red ? 'bad' : 'ok'}`}>
@@ -197,7 +199,7 @@ function ScopeRows({ check }: { check: CheckView }) {
         {undetermined ? t('check.notDetermined') : String(scope.observedCount)}
       </KeyRow>
       <KeyRow label={t('check.allowedPaths')} testId="check-allowed-paths">
-        {allowed}
+        <SafeText text={allowed} />
       </KeyRow>
     </>
   )
@@ -214,10 +216,10 @@ export function CheckCard({ check }: { check: CheckView }) {
           {red ? <Cross size={14} /> : check.verdict === 'green' ? <Check size={14} /> : <Cross size={14} stroke="var(--muted)" />}
         </span>
         <b className={`v${red ? ' ri-bad' : ''}`} data-testid="ri-check-reason">
-          {check.reason || t('ri.check.noReason')}
+          <SafeText text={check.reason || t('ri.check.noReason')} />
         </b>
         <span className="mono mu" data-testid="check-kind">
-          {check.kind}
+          <SafeText text={check.kind} />
         </span>
       </div>
       <KeyRow label={t('ri.check.took')} testId="check-duration">
@@ -229,7 +231,7 @@ export function CheckCard({ check }: { check: CheckView }) {
       <ScopeRows check={check} />
       {check.checkedInputs.length > 0 && (
         <KeyRow label={t('ri.check.inputs')} testId="check-inputs">
-          {check.checkedInputs.join(', ')}
+          <SafeText text={check.checkedInputs.join(', ')} />
         </KeyRow>
       )}
     </div>
