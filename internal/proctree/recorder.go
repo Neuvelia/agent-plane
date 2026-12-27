@@ -16,6 +16,14 @@ type Recorder interface {
 	Starting() RecordEntry
 }
 
+// Tracker is optionally implemented by a Recorder that wants to ask later
+// whether the group of an announced process is empty.
+type Tracker interface {
+	// Track is called right after a successful start with Tree.Empty. The Tree
+	// runs settle when its caller asks for it (Tree.Settle).
+	Track(empty func() bool) (settle func())
+}
+
 // RecordEntry follows one process announced by Recorder.Starting.
 type RecordEntry interface {
 	// Started is called after the start and before the child is reaped, so the
@@ -32,6 +40,8 @@ type RecordEntry interface {
 // method does nothing.
 type recording struct {
 	entry RecordEntry
+	// settle is what a Tracker gave for this process; nil without one.
+	settle func()
 	// ending is set by the one caller that calls Ended. Not a sync.Once: that
 	// would make every other caller wait for the recorder.
 	ending atomic.Bool
@@ -40,6 +50,16 @@ type recording struct {
 func (r *recording) starting(recorder Recorder) {
 	if recorder != nil {
 		r.entry = recorder.Starting()
+	}
+}
+
+// track hands the recorder the emptiness check of a process it was told about.
+func (r *recording) track(recorder Recorder, empty func() bool) {
+	if r.entry == nil {
+		return
+	}
+	if tracker, ok := recorder.(Tracker); ok {
+		r.settle = tracker.Track(empty)
 	}
 }
 

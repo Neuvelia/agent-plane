@@ -126,11 +126,11 @@ func announceResumable(enabled bool, stderr io.Writer) {
 	}
 }
 
-// resumableWarnings returns the shared warning writer of serve's runs, or nil
-// when the flag is off.
+// resumableWarnings returns stderr, which serve has made safe for concurrent
+// use, or nil when the flag is off.
 func resumableWarnings(enabled bool, stderr io.Writer) io.Writer {
 	if !enabled {
 		return nil
 	}
-	return &lockedWriter{w: stderr}
+	return stderr
 }

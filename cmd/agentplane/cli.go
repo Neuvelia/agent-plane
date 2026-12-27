@@ -191,6 +191,8 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
 		return usageError("run", err, wantsJSON(args), stdout, stderr)
 	}
+	// Nodes, the watch renderer and the store warn while the run executes.
+	stderr = &lockedWriter{w: stderr}
 	if err := adapterChoice.validate(); err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
@@ -294,13 +296,13 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			if err != nil {
 				return commandError("run", "error", "internal", err, nil, *jsonMode, stdout, stderr, exitInternal)
 			}
-			writer = openResumable(runStore, resumableRun{graph: graphBytes, manifest: manifest, inputs: values}, &opts, &lockedWriter{w: stderr})
+			writer = openResumable(runStore, resumableRun{graph: graphBytes, manifest: manifest, inputs: values}, &opts, stderr)
 		} else {
 			writer = openPersister(runStore, graphBytes)
 		}
 		opts.Persist = writer.Append
 		if *keepShellLogs {
-			opts.ShellLogs = newShellLogStore(runStore, &lockedWriter{w: stderr})
+			opts.ShellLogs = newShellLogStore(runStore, stderr)
 		}
 	}
 	runCtx := ctx
@@ -323,9 +325,10 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return awaitWatchOutput(ctx, done, watchOutputGrace)
 		}
 	}
-	executor := selectExecutor(def, adapters.cliRemedy, term.policy())
+	record := recordProcesses(writer, stderr)
+	executor := selectExecutor(def, adapters.cliRemedy, term.policy(), record)
 	if adapters := adapterChoice.adapters(); adapters != nil {
-		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy()}
+		executor = nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: adapterChoice.remedy}, policy: term.policy(), record: record}
 	}
 	result, err := runtime.Run(runCtx, def, values, executor, opts)
 	if writer != nil {
