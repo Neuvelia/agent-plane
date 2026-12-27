@@ -66,13 +66,14 @@ func TestGroupOfOnlyZombiesIsEmpty(t *testing.T) {
 		t.Fatalf("fixture is not a zombie-only group: members=%d", countGroup(pgid))
 	}
 	tree := unreapedTree(pgid)
-	// While other programs fork, a look may see no live member and yet lack proof.
+	// While other programs fork, a look may see no live member and yet lack proof,
+	// or its two listings may disagree and it answers maybeLive.
 	for deadline := time.Now().Add(10 * time.Second); ; {
 		state := tree.look()
 		if state == provenGone {
 			return
 		}
-		if state == maybeLive || time.Now().After(deadline) {
+		if time.Now().After(deadline) {
 			t.Fatalf("look = %v; a group of only zombies must count as empty", state)
 		}
 	}

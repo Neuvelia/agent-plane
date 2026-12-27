@@ -269,7 +269,7 @@ func (e *isolationError) DiagnosticCode() string { return e.code }
 // prepareIsolated creates the node's worktree and records it. It runs on the
 // coordinator, serially, so event order is deterministic.
 func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
-	handle, err := m.isolation.manager.Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
+	handle, err := m.isolation.managerFor(id).Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
 	if err != nil {
 		return &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating isolated workspace for node %q: %w", id, err)}
 	}
@@ -313,7 +313,7 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 		return fail("E_WORKSPACE_SNAPSHOT", "snapshotting the isolated workspace", err)
 	}
 	state.unitRef, state.unitCommit = unitRef, snapshot.Commit
-	result, err := m.isolation.manager.Integrate(ctx, m.isolation.source, tipRef, snapshot.Commit)
+	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, snapshot.Commit)
 	if err != nil {
 		return fail("E_WORKSPACE_INTEGRATE", "integrating the unit", err)
 	}

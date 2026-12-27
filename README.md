@@ -134,10 +134,11 @@ API (ADR-0060); `agentplane adapters --json` lists the adapter table as names on
 
 `runs orphans` reports the processes a stored run may have left behind after its runner died
 (ADR-0083). Without `--terminate` it only reports: it signals nothing and changes no file. Every stored run (`run
---store-dir` and `serve`) records the processes of its Shell nodes, agent CLIs and command Gates.
-The record does not hold the Git helpers of worktree isolation (F3.4 task O7) or a descendant that
-left its process group, and there is none without a store or on Windows, so an empty report does not
-prove that nothing of a run is still running. A run stored by an earlier version reads "no process record".
+--store-dir` and `serve`) records the processes of its Shell nodes, agent CLIs and command Gates, and the Git commands
+of worktree isolation that change something (`git node "a"` in the report).
+The record does not hold read-only Git, the Git commands of `--record-diffs`, or a descendant that left its process
+group, and there is none without a store or on Windows, so an empty report does not prove that nothing of a run is
+still running. A run stored by an earlier version reads "no process record".
 
 `runs orphans RUN_ID --terminate` stops the `confirmed` process groups of one run whose runner is gone: SIGTERM,
 `--cancel-grace` (default 5s), SIGKILL (Linux and macOS). It refuses with `run_locked` while the run is in use and with
@@ -149,6 +150,11 @@ interrupted. Exit 0 speaks only of `confirmed` groups: entries that cannot be ve
 As for a run, a first Ctrl+C starts no further group and leaves the current one its full grace; a second one skips
 the rest of the grace. Known limit: a child that the recorded leader starts from its own SIGTERM handler right before
 it exits may not be seen; it is then reported `leader_gone` and keeps running, although SIGTERM was already sent. On Windows there is nothing to terminate: the Job Object ends the children with the runner.
+
+A Git command of worktree isolation that is stopped can leave a worktree behind; one ended by SIGKILL can also leave it
+locked (`locked initializing` in `git worktree list`), which `git worktree prune` skips and `remove --force` refuses.
+Check with `mount` that nothing is mounted inside it, because a forced removal can delete the files behind a mount,
+then run `git worktree remove -f -f <path>`.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory

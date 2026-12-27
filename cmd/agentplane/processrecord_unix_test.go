@@ -162,7 +162,9 @@ func (r *backgroundRun) wait(t *testing.T) {
 // awaitRunning returns the entries once the one of pid has its started line,
 // which the runner may write after the child already spoke. The record is a file
 // another process writes, so there is nothing to block on: it is read again on a
-// ticker.
+// ticker. It gives up at once when no entry can still become that of pid: a
+// starting line is written before its process starts, so it is there once the
+// process has spoken.
 func awaitRunning(t *testing.T, dir, id string, pid int) []store.ProcessEntry {
 	t.Helper()
 	ticker := time.NewTicker(10 * time.Millisecond)
@@ -174,6 +176,11 @@ func awaitRunning(t *testing.T, dir, id string, pid int) []store.ProcessEntry {
 			return e.Identity != nil && e.Identity.PID == pid
 		}) {
 			return segments[0].Entries
+		}
+		if err == nil && len(segments) == 1 && !slices.ContainsFunc(segments[0].Entries, func(e store.ProcessEntry) bool {
+			return e.Identity == nil && !e.Ended
+		}) {
+			t.Fatalf("pid %d is not recorded: %q", pid, described(segments[0].Entries))
 		}
 		select {
 		case <-ticker.C:

@@ -31,25 +31,24 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit st
 	if err := validateIntegrateInput(src, tipRef, unitCommit); err != nil {
 		return IntegrateResult{}, err
 	}
-	opts := gitstate.RunOptions{Timeout: mutateTimeout}
-	tip, expected, err := readTip(ctx, src, opts, tipRef)
+	tip, expected, err := readTip(ctx, src, tipRef)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
-	tree, conflict, err := mergeUnit(ctx, src, opts, tip, unitCommit)
+	tree, conflict, err := mergeUnit(ctx, src, tip, unitCommit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
 	if conflict != nil {
 		return *conflict, nil
 	}
-	commit, err := commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
+	commit, err := src.commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
 	// Compare-and-swap: a concurrent writer of the same ref fails the update
 	// instead of being overwritten.
-	if _, err := gitstate.Run(ctx, src.Root, opts, "update-ref", tipRef, commit, expected); err != nil {
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "update-ref", tipRef, commit, expected); err != nil {
 		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
 	}
 	changed, err := countChanged(ctx, src.Root, tip, commit)
@@ -77,7 +76,8 @@ func isGitExit(err error, code int) bool {
 
 // readTip returns the current integration tip and the value the compare-and-swap
 // must expect. A missing ref starts at the base commit and expects a zero id.
-func readTip(ctx context.Context, src Source, opts gitstate.RunOptions, tipRef string) (tip, expected string, err error) {
+func readTip(ctx context.Context, src Source, tipRef string) (tip, expected string, err error) {
+	opts := gitstate.RunOptions{Timeout: mutateTimeout}
 	tip, expected = src.BaseSHA, strings.Repeat("0", len(src.BaseSHA)) // zero id: the ref must not exist yet
 	cur, runErr := gitstate.Run(ctx, src.Root, opts, "rev-parse", "--verify", "--quiet", tipRef+"^{commit}")
 	if runErr == nil {
@@ -94,8 +94,8 @@ func readTip(ctx context.Context, src Source, opts gitstate.RunOptions, tipRef s
 
 // mergeUnit three-way merges the unit onto tip. A conflict is a normal result,
 // not an error: it is returned with an unchanged tip and bounded paths.
-func mergeUnit(ctx context.Context, src Source, opts gitstate.RunOptions, tip, unitCommit string) (tree string, conflict *IntegrateResult, err error) {
-	merged, runErr := gitstate.Run(ctx, src.Root, opts, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
+func mergeUnit(ctx context.Context, src Source, tip, unitCommit string) (tree string, conflict *IntegrateResult, err error) {
+	merged, runErr := gitstate.Run(ctx, src.Root, src.mutating(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
 	if runErr != nil {
 		if !isGitExit(runErr, 1) {
 			return "", nil, fail(CodeIntegrate, "git could not merge the unit", runErr)
