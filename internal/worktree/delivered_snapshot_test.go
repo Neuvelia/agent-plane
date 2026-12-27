@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"agentplane/internal/gitstate"
 )
 
 // Delivered equals what Snapshot would deliver, whatever state an agent left
@@ -188,7 +190,24 @@ func TestDeliveredEqualsWhatSnapshotDelivers(t *testing.T) {
 				requireSameAsSnapshot(t, fixtureOf(t), state)
 			})
 		}
+		// The user's line endings (ADR-0082) must not make an untouched file
+		// count as changed: with autocrlf=true the whole checkout has CRLF.
+		for _, autoCRLF := range []string{"true", "input", "false"} {
+			t.Run(source+"/autocrlf="+autoCRLF, func(t *testing.T) {
+				requireSameAsSnapshot(t, withLineEndings(t, fixtureOf(t), autoCRLF), indexState{edit: put("new.txt", "x\r\ny\r\n")})
+			})
+		}
 	}
+}
+
+func withLineEndings(t *testing.T, f fixture, autoCRLF string) fixture {
+	t.Helper()
+	endings, err := gitstate.NewLineEndings(autoCRLF, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.pre.LineEndings = endings
+	return f
 }
 
 func TestDeliveredRefusesANestedRepository(t *testing.T) {

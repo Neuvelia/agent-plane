@@ -318,7 +318,8 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 // integration ref. It runs on the coordinator, in the sorted acceptance order,
 // after the unit's values are frozen. It reports whether the node may succeed;
 // on false the node has already been moved to its terminal state. Accepted
-// values are never rewritten and no unit is rerun.
+// values are never rewritten and no unit is rerun; a refusal under paths.write
+// withdraws the values of the refused unit (refuseIntegration).
 func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt events.AttemptID) bool {
 	state := m.worktrees[id]
 	fail := func(code, step string, err error) bool {

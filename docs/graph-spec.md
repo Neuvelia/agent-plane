@@ -824,8 +824,9 @@ workspace (a Git work tree root) or a worktree, and changes nothing.
 
 Limits: the worktree is no sandbox, and a write to an absolute path outside it
 is not seen; files ignored by Git are not checked in `enforce` because they are
-not integrated, while the `audit` window includes them; the blast radius does
-not read these violations yet (F3.9d T5). A `policy` holding only `human_gate_at` (below) is not an execution
+not integrated, while the `audit` window includes them; the approval
+level reads these violations only from node runs that a resume abandoned (F3.3),
+not from the node runs it covers otherwise (F3.9d T5). A `policy` holding only `human_gate_at` (below) is not an execution
 policy: it draws no report and no event.
 
 A graph may declare an optional top-level `policy` and a Shell or Agent node an
