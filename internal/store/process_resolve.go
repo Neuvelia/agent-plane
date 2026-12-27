@@ -97,7 +97,7 @@ func (l *LockedRecord) append(line []byte) (err error) {
 			line = append([]byte{'\n'}, line...)
 		}
 	}
-	if size+int64(len(line)) > maxProcessRecordBytes {
+	if size+int64(len(line)) > int64(maxProcessLineBytes) {
 		return errProcessRecordFull
 	}
 	n, err := f.Write(line)
@@ -107,15 +107,19 @@ func (l *LockedRecord) append(line []byte) (err error) {
 	return err
 }
 
-// openSameRecord opens the path for appending only if it still names the file
-// that was read: a regular file, not a symlink.
 func (l *LockedRecord) openSameRecord() (*os.File, int64, error) {
-	path := filepath.Join(l.dir, processesFile)
 	read, err := l.record.Stat()
 	if err != nil {
 		return nil, 0, err
 	}
-	named, err := lstatProcessFile(l.dir, path)
+	return openRecordToAppend(l.dir, read)
+}
+
+// openRecordToAppend opens the record in dir for appending, with its size, only
+// if it is still the file read describes.
+func openRecordToAppend(dir string, read os.FileInfo) (*os.File, int64, error) {
+	path := filepath.Join(dir, processesFile)
+	named, err := lstatProcessFile(dir, path)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -27,6 +27,7 @@ graph semantics, scheduler transitions or event schemas.
 | `runs orphans --terminate` (F3.4 O5) | `orphansterminate.go`, `orphansterminaterender.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | The owned-process record of a run and its recorders (F3.4 O3) | `processrecord.go` |
+| The process facts of the resume preconditions, for F3.3 T4b-2 (F3.4 O6) | `resumeprocesses.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
 | `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
 
@@ -157,6 +158,10 @@ through `processRecorders.isolation`, called after `recordProcesses` because
 the manager is composed before it; `gitWorkspaces.ForNode` names the node. The
 record, the watch renderer and the other warnings share one locked stderr per
 command.
+
+For a resumed run (F3.4 O6, no command yet): read `resumeProcessFacts` while the
+`Reopening` is held, plan with them, then take its `DeferredWriter` and pass that
+to `recordProcesses`. `resume_processes_unix_test.go` composes the parts so.
 
 ## Choose regression tests
 

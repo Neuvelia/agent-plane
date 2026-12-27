@@ -215,6 +215,9 @@ func (w *Writer) Append(e events.Event) error {
 		if err := w.open(e); err != nil {
 			return w.fail(err)
 		}
+	} else if w.reopened && w.beforeFirstEvent() {
+		// The new runner is in the record before run_resumed is in the log.
+		w.processes.continueIn(w.runDir)
 	}
 	line, err := json.Marshal(e)
 	if err != nil {

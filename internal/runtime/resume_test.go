@@ -126,10 +126,15 @@ func interruptedAtB(t *testing.T) crashed {
 	return interrupt(t, resumeGraph(), jobInput(), &scripted{}, events.NodeStarted, "b")
 }
 
+// noProcesses is a record that was read and names nothing alive.
+func noProcesses() resume.ProcessFacts {
+	return resume.ProcessFacts{Record: resume.ProcessRecordRead}
+}
+
 // facts makes every precondition pass: all recorded values are readable.
 func (c crashed) facts() resume.Facts {
 	facts := resume.Facts{
-		LockAcquired: true, Manifest: true, Definition: c.definition, GraphVersion: c.log[0].GraphVersion,
+		LockAcquired: true, Processes: noProcesses(), Manifest: true, Definition: c.definition, GraphVersion: c.log[0].GraphVersion,
 		GraphInputs: map[string]string{}, ValueFiles: map[string]resume.ValueFileState{}, Workspace: true,
 		Integration: resume.IntegrationRef{Observed: true},
 	}

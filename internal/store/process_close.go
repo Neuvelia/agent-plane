@@ -67,7 +67,7 @@ func (r *ProcessRecord) trackedGroups() []*trackedGroup {
 
 // finish needs a sealed record and the run lock.
 func (r *ProcessRecord) finish(nothingLeft bool) {
-	if nothingLeft && r.ops.remove(r.path) == nil {
+	if nothingLeft && !r.keep && r.ops.remove(r.path) == nil {
 		return
 	}
 	r.mark()
@@ -76,7 +76,7 @@ func (r *ProcessRecord) finish(nothingLeft bool) {
 		// runner line, closed would be read as the end of the runner before it.
 		return
 	}
-	if err := r.write(processLine{Type: closedLine}, maxProcessRecordBytes); err != nil {
+	if err := r.write(processLine{Type: closedLine}, maxProcessLineBytes); err != nil {
 		r.notify("could not be closed" + causeText(err))
 	}
 }

@@ -96,7 +96,7 @@ func cancelRecorded(s *synthetic) *synthetic {
 // executor and no decision provider: a finishing resume needs none of them.
 func finishResume(t *testing.T, definition *graph.Definition, log []events.Event, limit *time.Duration) (run.Result, *failingLog) {
 	t.Helper()
-	facts := resume.Facts{LockAcquired: true, Manifest: true, Definition: definition, GraphVersion: log[0].GraphVersion, RunLimit: limit}
+	facts := resume.Facts{LockAcquired: true, Processes: noProcesses(), Manifest: true, Definition: definition, GraphVersion: log[0].GraphVersion, RunLimit: limit}
 	plan, err := resume.Build(log, facts, resume.Selection{})
 	if err != nil || !plan.Finish.Ends() {
 		t.Fatalf("plan = %+v, %v", plan, err)
@@ -232,7 +232,7 @@ func TestFinishingResumeFailsGraphOutputsThatHaveNoRecordedValue(t *testing.T) {
 // A handle of a finishing resume has nothing left to cancel.
 func TestFinishingResumeIsNotCancellable(t *testing.T) {
 	s := failNode(inFlight(t), "executor", "")
-	facts := resume.Facts{LockAcquired: true, Manifest: true, Definition: finishGraph(), GraphVersion: s.version}
+	facts := resume.Facts{LockAcquired: true, Processes: noProcesses(), Manifest: true, Definition: finishGraph(), GraphVersion: s.version}
 	plan, err := resume.Build(s.log, facts, resume.Selection{})
 	if err != nil {
 		t.Fatal(err)
