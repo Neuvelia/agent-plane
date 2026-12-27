@@ -38,7 +38,7 @@ phases:
     exit_criterion: "Run może być zatrzymany i wznowiony po restarcie, równoległe node'y działają w izolowanych workspace'ach, trace/artifacts są trwałe, a sekrety i permissions mają jawny model."
     exit_status: not_met
     exit_evidence: []
-    note: "Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegzekwowane (F3.4)."
+    note: "Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; policy (F3.9) w toku, izolacja (F3.1), anulowanie i timeouty (F3.4) oraz sekrety (F3.8) częściowe."
   - id: 4
     name: "Connected Control Plane"
     release: "v0.5"
@@ -90,10 +90,12 @@ demos:
     name: "Produkcyjność lokalna"
     text: "W połowie runa proces runnera zostaje zabity. Po restarcie accepted work nie jest powtarzany, niepewny side effect wymaga decyzji, a trace zachowuje historię sprzed awarii."
     features: [F3.2, F3.3]
-    status: not_met
+    status: partial
     evidence:
       - "cmd/agentplane/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
-    note: "Trwałość trace jest (F3.2), resume nie (F3.3)."
+      - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+      - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
+    note: "Zabity runner, resume bez powtarzania zapisanej pracy i decyzja --retry dla niepewnego side effectu działają z CLI (Linux). Ograniczenie: node, który skończył się obok jeszcze działającego, nie ma zapisanego końca i wymaga --retry (F3.3-Q16)."
   - id: E
     name: "Cloud nie musi mieć repo"
     text: "Web control plane startuje graph na lokalnym runnerze, obserwuje metadata i obsługuje approval; kod repo i artifacts pozostają lokalne przy wyłączonym sync."
