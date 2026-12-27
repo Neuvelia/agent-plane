@@ -6,7 +6,7 @@ schema_version: 1
 needs_decision:
   - id: F1.6b-Q3
     feature: F1.6b
-    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
+    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link, or an existing empty file, which no reply can edit)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
@@ -1213,6 +1213,8 @@ features:
           - "internal/shell/launch_test.go::TestCommandOutsideAllowlistNeverStarts"
           - "internal/runtime/policy_launch_test.go::TestLaunchRefusalBlocksNodeWithRedCheck"
           - "cmd/agentplane/policy_launch_test.go::TestRunEnforceRefusedLaunchEndsPolicyBlocked"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
+          - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
         note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
       - id: F3.9-AC5
@@ -1231,6 +1233,9 @@ features:
         evidence:
           - "internal/runtime/policy_launch_test.go::TestAuditViolationIsRecordedAndOutcomeUnchanged"
           - "cmd/agentplane/policy_launch_test.go::TestRunAuditRecordsRefusedLaunchAndSucceeds"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommand"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommandInBaselineAndAttempt"
+          - "internal/runtime/policy_gate_launch_test.go::TestAuditRecordsRefusedGateCommandOfAnAgentNode"
           - "internal/runtime/policy_workspace_test.go::TestAuditMarksUnobservablePermissions"
           - "internal/runtime/policy_workspace_test.go::TestEnforceSecretInWorkspaceBlocksNode"
           - "cmd/agentplane/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"
@@ -2771,6 +2776,12 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs::F2.1b-AC6"
+      - id: F2.1b-AC7
+        text: "Na każdym końcu grafu jest plus, który jedną paczką operacji dodaje połączony krok; jedno Cofnij go usuwa, odmowa niczego nie zmienia; ukryty w grafie tylko do odczytu; obsługiwany z klawiatury."
+        status: met
+        evidence:
+          - "desktop/test/add-after.test.tsx::F2.1b-AC7"
+          - "internal/adapter/yamlgraph/edit/add_after_test.go::F2.1b-AC7"
     out_of_scope: ["Test this step, Run from this step, komentarze na płótnie, kopiowanie i duplikowanie kroku (pokazane jako Soon)", "Zmiana nazwy, duplikowanie, pokazanie w folderze, kopiowanie ścieżki i usuwanie pliku grafu (pokazane jako Soon; ADR-0021)"]
     decisions: ["ADR-0050"]
     divergences: []
@@ -3712,19 +3723,23 @@ features:
       - id: F1.6b-AC4
         text: "Zdalny endpoint bez data_egress: remote kończy preflight błędem; fake serwer nie dostaje żadnego żądania."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
       - id: F1.6b-AC5
         text: "Sekret w plikach scope przy zdalnym endpoincie zatrzymuje node przed żądaniem; wartość nie trafia do eventów."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/scan_test.go::TestSecretInOutgoingContentStopsBeforeAnyRequest"
       - id: F1.6b-AC6
         text: "Usage od providera jest zapisane per attempt; brak usage nie jest zapisany jako zero."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/response_test.go::TestUsageIsOnlyWhatTheProviderReturned"
       - id: F1.6b-AC7
         text: "URL z poświadczeniami, klucz API, prompt i treść plików nie występują w eventach ani summary.json."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
       - id: F1.6b-AC8
         text: "Grafy bez loop.tiers zachowują semantic hash i zachowanie F1.6."
         status: met
@@ -3736,7 +3751,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku. Slice 3 (2026-12-23): prompt, kontrola egressu (zgoda i skan sekretów) i klient HTTP w internal/agent/model, nadal niepodpięte (żaden graf, flaga ani komenda nie wywoła żądania); dowody AC4-AC7 to tylko część biblioteczna, więc kryteria zostają open do czasu podpięcia."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
@@ -3845,8 +3860,9 @@ features:
     acceptance:
       - id: F0.1a-AC1
         text: "Syntetyczny korpus pokrywający tabelę mapowania importuje się bez błędów graph validate; ostrzeżenia zgadzają się z raportem."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportedCorpusValidatesAndWarningsMatchTheReport"
       - id: F0.1a-AC2
         text: "Dwie niezależne gałęzie shell zasilające trzeci node przez stdout dają po imporcie ten sam wynik co plik referencyjny i działają równolegle."
         status: met
@@ -3867,6 +3883,7 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/graphimport_test.go::TestImportIsDeterministic"
+          - "cmd/agentplane/graphimport_slice2_test.go::TestImportOfForeachAndHumanMatchesTheGoldenGraph"
       - id: F0.1a-AC6
         text: "Stdout upstream z $(touch pwned) trafia downstream jako dane; plik pwned nie powstaje."
         status: met
@@ -3877,7 +3894,7 @@ features:
     decisions: ["ADR-0069"]
     divergences: []
     tasks: [206]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208)."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). Wycinki 1 i 2 zaimplementowane, AC1-AC6 spełnione; import prawdziwych grafów z sekcji Validation ADR-0069 nie został wykonany."
   - id: F3.9d
     name: "Blast radius v0"
     kind: derived
@@ -3964,6 +3981,9 @@ features:
         evidence:
           - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
           - "internal/runtime/blastradius_chain_test.go::TestChainsBehindAReadOnlyNodeSurfaceTheProducerLevel"
+          - "internal/runtime/blastradius_attempts_test.go::TestBlastRadiusCoversEveryAttempt"
+          - "internal/runtime/blastradius_facts_internal_test.go::TestBlastFactsKeepEveryScopeCheck"
+          - "desktop/test/approval-context.test.tsx::F3.9d-AC7"
         issue: 368
         note: "T1: część domenowa; T3 (#368): runtime w prawdziwym repozytorium Git, zmiana poza zakresem obserwowana przez Git daje L3 ze ścieżką w obu łańcuchach."
       - id: F3.9d-AC8
@@ -4462,11 +4482,17 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::REL1-AC6"
         note: "Cause confirmed on Linux with --log-net-log (2026-12-22): the only request outside loopback was https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic (spellchecker dictionary); setSpellCheckerEnabled(false) alone still downloaded it, an empty language list stops it. Without the fix the e2e fails with redirector.gvt1.com; with it, desktop e2e: OK. Engine calls from main use Node's fetch and are outside the net-log; the release smoke test's packet capture of requirement 8 stays open."
+      - id: REL1-AC7
+        text: "The package configuration turns off the runAsNode, NODE_OPTIONS and inspector-argument fuses and turns on only-load-from-app.asar and embedded ASAR integrity validation (checked by Electron on macOS and Windows only) (REL1 requirement 15)."
+        status: met
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC7"
+        note: "ADR-0030 amendment 2026-12-26. Read back from an unpacked Linux x64 build on 2026-12-26 (electron-fuses read), which also started its bundled sidecar and ignored ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect. The macOS arm64 package was built, checked and started in CI on 2026-12-26; its fuses were not read back. Not run on Windows yet."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
     tasks: [384, 389]
-    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

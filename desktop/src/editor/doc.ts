@@ -160,6 +160,9 @@ export function runBlock(a: Analysis): RunBlock | null {
   return null
 }
 
+/** The version of the draft on screen, or undefined while the analysis describes an older text. */
+export const shownVersion = (a: Analysis): string | undefined => (a.stale || a.parseError ? undefined : a.version)
+
 /**
  * The engine could not be reached for this text. The previous list stays,
  * marked out of date, and nothing may run until a validation succeeds.

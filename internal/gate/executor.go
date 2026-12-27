@@ -29,6 +29,9 @@ type Executor struct {
 	TestBound time.Duration
 	// Termination tunes how an owned process tree is stopped on cancellation.
 	Termination proctree.Policy
+	// Launcher holds a test_command to the run's launcher rules (F3.9a). Without
+	// it a command under enforced or recorded rules is not started.
+	Launcher Launcher
 	// Recorder gives the owned-process record of the check command of the node
 	// nodeID (ADR-0083); nil records nothing.
 	Recorder func(nodeID string) proctree.Recorder

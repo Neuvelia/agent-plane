@@ -2094,7 +2094,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-inbox"]')
 
     // #56: New run chooses the graph in the native dialog and holds only a grant. It starts the run
-    // from the file as saved when the run starts, and the renderer cannot send a path at all.
+    // from the saved file, only while that holds the graph it showed, and the renderer cannot send a path at all.
     const say = (word) => `schema_version: 0\nid: newrun\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: {command: /usr/bin/printf, args: ["${word}\\n"]}\nedges: []\noutputs: {}\n`
     const chosen = path.join(graphDir, 'new-run.yaml')
     fs.writeFileSync(chosen, say('first'))
@@ -2105,8 +2105,14 @@ async function repositoryList(app, page, graphDir) {
     await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run')
     assert.equal(await page.textContent('[data-testid="graph-label"]'), 'new-run.yaml')
     assert.equal((await page.content()).includes(work), false, 'the page never shows the path')
-    // The file is saved again after it was chosen and checked: the run reads the saved bytes.
+    // The file is saved again after it was chosen and checked: that graph was not shown, so the start is
+    // refused and creates no run (ADR-0021). The file is checked again, and the next start runs its saved bytes.
     fs.writeFileSync(chosen, say('second'))
+    await page.click('[data-testid="run"]')
+    await page.waitForSelector('[data-testid="start-error"]')
+    assert.match(await page.textContent('[data-testid="start-error"]'), /the graph file changed since it was shown/)
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'newrun').length, 0, 'a refused start creates no run')
+    await page.waitForFunction(() => document.querySelector('[data-testid="run"]')?.disabled === false)
     await page.click('[data-testid="run"]')
     await waitRunStatus(page, 'succeeded', 20000)
     const listed = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
