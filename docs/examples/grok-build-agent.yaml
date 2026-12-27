@@ -9,8 +9,9 @@
 # work: the adapter runs with a private HOME.
 # HOME, GROK_HOME and GROK_CONFIG_DIR are reserved by the adapter and must not be listed.
 # Only file tools (Read, Edit, Write, Glob, Grep) are allowed; any other tool fails the run with
-# grok_permissions. A .grok or .env entry in the workspace or any parent directory fails with
-# grok_workspace_config.
+# grok_permissions. A .grok, .env, .mcp.json, .claude/settings.json,
+# .claude/settings.local.json, .cursor/hooks.json or .cursor/mcp.json entry in the workspace or any
+# parent directory fails with grok_workspace_config.
 schema_version: 0
 id: grok-build-agent-example
 inputs: {}

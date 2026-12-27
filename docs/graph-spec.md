@@ -326,6 +326,11 @@ enter stdin as advisory data; neither is automatically read or enforced.
 
 Workspace must canonicalize to a non-bare initialized Git worktree root with
 HEAD. Unresolved stages, submodules and unsupported filesystem entries fail.
+
+Codex runs with `--sandbox workspace-write`, which limits where its commands write, not what they read: it can read any
+file the user can. The adapter passes `--ignore-rules` when `codex exec --help` lists it, so saved execution rules
+cannot take a command out of the sandbox; a CLI without the flag still runs with them. A change to a Git control file
+during the run fails it with `codex_git` (ADR-0010, amendment 2026-12-26).
 Git evidence compares index blob/mode/stage and working-file existence/mode/
 content, including nonignored untracked files. Symlinks are hashed by link
 text; symlink ancestors and unsafe paths fail. Unchanged baseline dirt is
@@ -375,7 +380,8 @@ NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundl
 `--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
 Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5); no ambient
 environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
-allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json`,
+`.cursor/hooks.json`, `.cursor/sandbox.json`, `.claude/settings.json` or `.claude/settings.local.json` fails with
 `cursor_workspace_config`. Changed files come from Git with `observed` provenance, as for Codex. The protocol
 is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike.md`) and smoke
 (`validation/F1.2d-cursor-cli-smoke.md`) run; both are NOT RUN. See
@@ -412,8 +418,10 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
 `adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter grok --grok-bin /absolute/path/to/grok --redact-env XAI_API_KEY`. Authentication is `XAI_API_KEY`, which must be named in
 `environment_refs` (ADR-0055 D3) and, when set, in `--redact-env` (ADR-0058); no ambient environment is forwarded, and `HOME`,
-`GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
-any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
+`GROK_HOME`, `GROK_CONFIG_DIR` and the `GROK_CLAUDE_*_ENABLED` / `GROK_CURSOR_*_ENABLED` switches the adapter sets to
+`false` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
+any other tool fails the run with `grok_permissions`. A `.grok`, `.env`, `.mcp.json`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.cursor/hooks.json` or `.cursor/mcp.json` entry in the workspace or any parent directory
 fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.
 Changed files come from Git with `observed` provenance. The protocol is an unconfirmed assumption until the spike
 (`validation/F1.2e-grok-build-spike.md`) and smoke (`validation/F1.2e-grok-build-smoke.md`) run; both are NOT RUN. See
@@ -433,7 +441,10 @@ Changed files come from Git with `observed` provenance. The protocol is an uncon
 only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
 (ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
 GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
-`.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or a parent directory holding one of these (except `.copilot` in the real user home, owner decision A),
+`.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
+`.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `.claude/settings.json` or
+`.claude/settings.local.json`, or a parent directory holding one of these (except `.copilot`, `.claude/settings.json` and
+`.claude/settings.local.json` in the real user home, owner decision A),
 fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
 one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
 assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)

@@ -24,7 +24,12 @@ F1.3/ADR-0011 before changing process, result, Git or progress behavior.
   bounded calls. Unsupported platforms or protocols fail closed. Keep
   structured argv, `--no-daemon`, `--ask-for-approval never`,
   `--sandbox workspace-write`, ignored user config and an ephemeral session.
-  Never widen sandbox or filesystem permissions as a fallback. The adapter
+  Never widen sandbox or filesystem permissions as a fallback.
+  `workspace-write` limits writes, not reads. `--ignore-rules` is added when
+  `exec --help` (probed before each invocation) lists it.
+- The shared Git control-file guard (`Adapter.Workspaces`, ADR-0051 §4) runs
+  around the child on every exit path; `codex_git` wins over other failures,
+  and a nil port stops the run with `codex_workspace`. The adapter
   receives task, advisory paths, context references
   and untrusted correction feedback on stdin, not in command arguments.
 - `environment_refs` is the only source of child environment variables:
