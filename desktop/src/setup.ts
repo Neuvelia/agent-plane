@@ -1,6 +1,6 @@
 import type { CapabilityReport } from './capabilities'
 import type { MessageKey } from './i18n'
-import { SUGGESTED, TEMPLATES, templateDraft, type TemplateEntry } from './templates'
+import { TEMPLATES, templateDraft, templatesFor, type TemplateEntry } from './templates'
 
 // Pure model of the three-step setup (F2.11 requirements 9 to 11, ADR-0087).
 // The agent rows of step 2 are in setupAgents.ts.
@@ -8,10 +8,7 @@ import { SUGGESTED, TEMPLATES, templateDraft, type TemplateEntry } from './templ
 export const SETUP_STEPS = ['welcome', 'agents', 'graph'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
 
-/**
- * The graphs setup may offer, in card order. An id the build does not bundle is
- * skipped, so the Windows twins appear once their templates are there.
- */
+/** The graphs setup offers, out of all templates. Their order and the suggested one come from `templatesFor`. */
 export const SETUP_GRAPHS = ['parallel-shell', 'parallel-windows', 'human-approval', 'human-approval-windows', 'dependency-update', 'fix-issue-claude'] as const
 
 /** Start from scratch: the empty graph, always offered. */
@@ -48,14 +45,12 @@ function usable(e: TemplateEntry, report: CapabilityReport, connected: ReadonlyS
  * for an agent graph, only with its agent connected. Blank is always last.
  * Without a report nothing is known about the system, so only Blank is offered.
  */
-export function setupCards(report: CapabilityReport | null, connected: ReadonlySet<string> = new Set(), templates: readonly TemplateEntry[] = TEMPLATES): SetupCard[] {
-  const cards = SETUP_GRAPHS.flatMap((id): SetupCard[] => {
-    const e = templates.find((t) => t.id === id)
-    if (!e || !report || !usable(e, report, connected)) return []
-    return [{ id, flow: e.flow, recommended: false, placeholders: e.placeholders }]
-  })
-  const first = cards[0]
-  if (first && (first.id === SUGGESTED || first.id === 'parallel-windows')) first.recommended = true
+export function setupCards(report: CapabilityReport | null, connected: ReadonlySet<string> = new Set()): SetupCard[] {
+  const { list, suggested } = templatesFor(report?.engine.os)
+  const offered: readonly string[] = SETUP_GRAPHS
+  const cards = list
+    .filter((e) => report && offered.includes(e.id) && usable(e, report, connected))
+    .map((e): SetupCard => ({ id: e.id, flow: e.flow, recommended: e.id === suggested, placeholders: e.placeholders }))
   return [...cards, { id: BLANK, flow: [], recommended: false, placeholders: 0 }]
 }
 

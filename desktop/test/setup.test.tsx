@@ -76,6 +76,10 @@ describe('setup graph cards (F2.11 requirement 11)', () => {
   it('never offers a card the system cannot run', () => {
     for (const c of setupCards(setupWindows, new Set(['codex', 'claude'])).filter((x) => x.id !== BLANK)) expect(TEMPLATES.find((t) => t.id === c.id)!.platforms).toContain('windows')
   })
+  it('offers the Windows graphs on Windows and preselects the parallel one', () => {
+    expect(ids(setupWindows)).toEqual(['parallel-windows', 'human-approval-windows', BLANK])
+    expect(chosenCard(null, setupCards(setupWindows))).toBe('parallel-windows')
+  })
   it('has a title and a sentence for every id it may offer, including the Windows ones', () => {
     for (const id of [...SETUP_GRAPHS, BLANK]) expect(SETUP_GRAPH_TEXT[id], id).toBeDefined()
     expect(SETUP_GRAPHS).toContain('parallel-windows')
