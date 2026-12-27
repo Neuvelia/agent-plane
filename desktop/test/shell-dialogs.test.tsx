@@ -42,7 +42,7 @@ describe('About dialog (F2.5c)', () => {
   it('shows the app version and checks the engine and run count, with Copy diagnostics before Close [F2.5c-AC8]', () => {
     const out = wrap(<AboutDialog appVersion="0.14.0" onClose={noop} />)
     expect(out).toContain('aria-labelledby="about-title"')
-    expect(text(out)).toContain('Everything stays local: nothing is sent anywhere.')
+    expect(text(out)).toContain('Agents you connect send what they work on to their own companies.')
     expect(out).toMatch(/data-testid="about-app">0\.14\.0</)
     expect(out).toMatch(/data-testid="about-engine">Checking…</)
     expect(out.indexOf('about-copy')).toBeLessThan(out.indexOf('about-dialog-close'))
