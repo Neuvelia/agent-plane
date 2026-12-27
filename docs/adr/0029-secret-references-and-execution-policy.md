@@ -253,7 +253,8 @@ decision 4 did not include these, so a multi-line value such as a private key st
 
 ## Amendment 2026-12-27: `paths.write` of an Agent at integration and in audit (F3.9a T7)
 
-Implemented as recommended, awaiting the owner's confirmation (PR #494, decisions 1 to 4).
+Items 3 and 4 were accepted by the owner on 2026-12-27. Items 1, 2 and 5 are implemented as recommended; owners may
+object in review (PR #494).
 
 **Why.** Decision 8 says that an Agent's `paths.write` is `contained` by the integration refusal of F3.1. It does not
 say what counts as the node's change, when the check runs, or what happens to a node that was already accepted.
