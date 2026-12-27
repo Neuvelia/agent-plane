@@ -2753,6 +2753,12 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs::F2.1b-AC6"
+      - id: F2.1b-AC7
+        text: "Na każdym końcu grafu jest plus, który jedną paczką operacji dodaje połączony krok; jedno Cofnij go usuwa, odmowa niczego nie zmienia; ukryty w grafie tylko do odczytu; obsługiwany z klawiatury."
+        status: met
+        evidence:
+          - "desktop/test/add-after.test.tsx::F2.1b-AC7"
+          - "internal/adapter/yamlgraph/edit/add_after_test.go::F2.1b-AC7"
     out_of_scope: ["Test this step, Run from this step, komentarze na płótnie, kopiowanie i duplikowanie kroku (pokazane jako Soon)", "Zmiana nazwy, duplikowanie, pokazanie w folderze, kopiowanie ścieżki i usuwanie pliku grafu (pokazane jako Soon; ADR-0021)"]
     decisions: ["ADR-0050"]
     divergences: []
