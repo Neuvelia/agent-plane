@@ -1,6 +1,6 @@
 # ADR-0087 - First start: the whole window, once, with agents connected in place
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-27)
 **Date:** 2026-12-27
 **Features:** F2.11 (onboarding), F2.14 (agents in the desktop)
 **Amends:** ADR-0048; F2.11 requirements 9 to 11; the About text of F2.5c requirement 8. No API, event, graph or
