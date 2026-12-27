@@ -26,18 +26,24 @@ func describeLive(summary *store.Summary, live *LiveRun) {
 	}
 }
 
+// streamFailure is the payload of the error event of a run stream.
+type streamFailure struct {
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message"`
+}
+
 // streamError is the data of the error event that ends the stream of a run
 // that will not finish; nil for any other run.
 func streamError(live *LiveRun) []byte {
-	var data map[string]string
+	var data streamFailure
 	switch {
 	case live.Err() != "":
-		data = map[string]string{"message": "the run was stopped because it could not be stored"}
+		data = streamFailure{Message: "the run was stopped because it could not be stored"}
 	case live.Stopped() != "":
-		data = map[string]string{"code": "resume_stopped", "message": live.Stopped()}
+		data = streamFailure{Code: "resume_stopped", Message: live.Stopped()}
 	default:
 		return nil
 	}
-	body, _ := json.Marshal(data) // a map of strings always marshals
+	body, _ := json.Marshal(data) // two strings always marshal
 	return body
 }
