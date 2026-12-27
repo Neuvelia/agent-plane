@@ -9,10 +9,13 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/term"
 
+	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
 )
@@ -49,10 +52,13 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 	}
 	fmt.Fprintf(c.out, "\nApproval needed for node %q\n", req.NodeID)
 	if req.Prompt != "" {
-		fmt.Fprintf(c.out, "  %s\n", req.Prompt)
+		_, _ = fmt.Fprintf(c.out, "  %s\n", promptText(req.Prompt)) // the answer is read either way
 	}
 	for _, item := range req.Context {
-		fmt.Fprintf(c.out, "  %s: %s\n", item.Name, item.Value)
+		_, _ = fmt.Fprintf(c.out, "  %s: %s\n", escapeText(item.Name), promptText(item.Value))
+		if item.Truncated {
+			_, _ = fmt.Fprintf(c.out, "  (cut: the end of this value is not shown; the request keeps at most %d bytes)\n", events.MaxApprovalContextValue)
+		}
 	}
 	answers := make(chan string, 1)
 	go func() {
@@ -83,6 +89,38 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 		}
 		return run.Decision{Approve: strings.HasPrefix(answer, "y"), Comment: "decided interactively"}, nil
 	}
+}
+
+// continuation starts every line of a prompt or context value after its first,
+// so that a line break in one cannot start a line of the command. A line that the
+// terminal itself wraps has no such mark.
+const continuation = "\n    | "
+
+// promptText is text of a request as the prompt shows it. It may hold anything a
+// node printed, and it is what the person decides on: line breaks stay, on
+// indented lines, and everything that could move the cursor, hide or reorder
+// text is escaped.
+func promptText(text string) string {
+	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = escapeText(line)
+	}
+	return strings.Join(lines, continuation)
+}
+
+// escapeText writes every control, bidirectional and other non-graphic
+// character of text as its Go escape.
+func escapeText(text string) string {
+	var out strings.Builder
+	for _, r := range text {
+		if unicode.IsGraphic(r) {
+			out.WriteRune(r)
+			continue
+		}
+		quoted := strconv.QuoteRune(r)
+		out.WriteString(quoted[1 : len(quoted)-1])
+	}
+	return out.String()
 }
 
 // stdinInteractive is true only for a real terminal. Character devices such as

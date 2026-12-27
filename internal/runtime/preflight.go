@@ -54,26 +54,34 @@ func effectiveConcurrency(options Options) int {
 	return options.MaxConcurrency
 }
 
+// bindRun compiles the bindings of a run and checks its graph inputs.
+type bindRun func(*graph.Definition, map[string]graph.Value) (*graph.BindingPlan, map[string]graph.Value, error)
+
+// preflightRequest is one preflight: what runs, with what, and how its graph
+// inputs are checked.
+type preflightRequest struct {
+	definition *graph.Definition
+	inputs     map[string]graph.Value
+	executor   Executor
+	options    Options
+	bind       bindRun
+}
+
 func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (runPreparation, error) {
-	if ctx == nil {
-		return runPreparation{}, errors.New("run context is nil")
+	return preflight(ctx, preflightRequest{definition: definition, inputs: inputs, executor: executor, options: options, bind: compileRunBindings})
+}
+
+func preflight(ctx context.Context, request preflightRequest) (runPreparation, error) {
+	if err := checkRequest(ctx, request); err != nil {
+		return runPreparation{}, err
 	}
-	if executor == nil {
-		return runPreparation{}, errors.New("node executor is nil")
-	}
-	if options.MaxConcurrency < 0 {
-		return runPreparation{}, fmt.Errorf("max concurrency must not be negative: %d", options.MaxConcurrency)
-	}
-	if options.AcceptedValues != nil && options.Persist == nil {
-		return runPreparation{}, errors.New("runtime options: AcceptedValues requires Persist")
-	}
-	limit := effectiveConcurrency(options)
+	definition, executor, options := request.definition, request.executor, request.options
 	redactions := append([]string(nil), options.LogRedactions...)
 	redactionTemplate, err := preflightRedactions(executor, options, redactions)
 	if err != nil {
 		return runPreparation{}, err
 	}
-	plan, graphInputs, err := compileRunBindings(definition, inputs)
+	plan, graphInputs, err := request.bind(definition, request.inputs)
 	if err != nil {
 		return runPreparation{}, err
 	}
@@ -89,36 +97,59 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 		return runPreparation{}, err
 	}
 
-	scopes, scopeRedacted, err := unitScopes(definition, redactionTemplate)
-	if err != nil {
-		return runPreparation{}, err
-	}
-	if err := preflightLoops(ctx, definition, executor); err != nil {
-		return runPreparation{}, err
-	}
-	isolation, err := preflightIsolation(ctx, definition, options)
-	if err != nil {
-		return runPreparation{}, err
-	}
-	if err := preflightHuman(definition, options.Decisions); err != nil {
-		return runPreparation{}, err
-	}
-	diffs, err := openAttemptDiffs(ctx, definition, options, redactions, redactionTemplate)
-	if err != nil {
-		return runPreparation{}, err
-	}
-	return runPreparation{
-		diffs:             diffs,
+	prepared := runPreparation{
 		plan:              plan,
 		graphInputs:       graphInputs,
 		redactionTemplate: redactionTemplate,
 		grants:            resolution.grants,
 		policy:            policy,
-		scopes:            scopes,
-		scopeRedacted:     scopeRedacted,
-		isolation:         isolation,
-		limit:             limit,
-	}, nil
+		limit:             effectiveConcurrency(options),
+	}
+	if err := prepared.checkNodes(ctx, request); err != nil {
+		return runPreparation{}, err
+	}
+	prepared.diffs, err = openAttemptDiffs(ctx, definition, options, redactions, redactionTemplate)
+	if err != nil {
+		return runPreparation{}, err
+	}
+	return prepared, nil
+}
+
+// checkRequest rejects a request that no preflight step can judge.
+func checkRequest(ctx context.Context, request preflightRequest) error {
+	options := request.options
+	if ctx == nil {
+		return errors.New("run context is nil")
+	}
+	if request.executor == nil {
+		return errors.New("node executor is nil")
+	}
+	if options.MaxConcurrency < 0 {
+		return fmt.Errorf("max concurrency must not be negative: %d", options.MaxConcurrency)
+	}
+	if options.AcceptedValues != nil && options.Persist == nil {
+		return errors.New("runtime options: AcceptedValues requires Persist")
+	}
+	return nil
+}
+
+// checkNodes validates what the nodes of the graph ask of the run: unit scopes,
+// loops, isolation and human decisions, in that order.
+func (p *runPreparation) checkNodes(ctx context.Context, request preflightRequest) error {
+	definition, options := request.definition, request.options
+	var err error
+	p.scopes, p.scopeRedacted, err = unitScopes(definition, p.redactionTemplate)
+	if err != nil {
+		return err
+	}
+	if err := preflightLoops(ctx, definition, request.executor); err != nil {
+		return err
+	}
+	p.isolation, err = preflightIsolation(ctx, definition, options)
+	if err != nil {
+		return err
+	}
+	return preflightHuman(definition, options.Decisions)
 }
 
 // admitAndResolveSecrets is F3.9 requirement 9: the policy stage decides and
@@ -201,9 +232,21 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.cancelMu.Lock()
 	options.CancelHandle.attach(machine)
 	machine.record("", "", string(run.RunRunning))
+	machine.configure(definition, options, prepared)
+	// Graph inputs are recorded directly after run_started, before any other fact.
+	machine.recordGraphInputs(prepared.graphInputs)
+	machine.cancelMu.Unlock()
+	dependencies, err := machine.enroll(ctx, definition, prepared)
+	if err != nil {
+		return nil, nil, err
+	}
+	return machine, dependencies, nil
+}
+
+// configure gives a started run what preflight and the options established.
+func (machine *runMachine) configure(definition *graph.Definition, options Options, prepared runPreparation) {
 	machine.definition = definition
 	machine.decisions = options.Decisions
-	// Graph inputs are recorded directly after run_started, before any other fact.
 	machine.values = newValueRecorder(options.RecordValues, prepared.redactionTemplate)
 	machine.resultRedactor = newResultRedactor(prepared.redactionTemplate)
 	machine.diffs = prepared.diffs
@@ -212,11 +255,14 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 	machine.launch = prepared.policy.launch
 	machine.writes = prepared.policy.writes
 	machine.scanner = options.WorkspaceScanner
-	machine.recordGraphInputs(prepared.graphInputs)
-	machine.cancelMu.Unlock()
+}
+
+// enroll registers the units, identifies the workspaces and derives the node
+// dependencies of a started run.
+func (machine *runMachine) enroll(ctx context.Context, definition *graph.Definition, prepared runPreparation) (map[string][]string, error) {
 	for _, id := range definition.Units {
 		if err := machine.units.register(id, machine.result.RunID, machine.nodes[id].NodeRunID, machine.result.GraphVersion, prepared.scopes[id], prepared.scopeRedacted[id]); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
 	if definition.Units != nil {
@@ -232,5 +278,5 @@ func initializeRun(ctx context.Context, definition *graph.Definition, options Op
 		dependencies[id], _ = prepared.plan.Dependencies(id) // CompileBindings validated every node.
 	}
 	machine.upstream = dependencies
-	return machine, dependencies, nil
+	return dependencies, nil
 }

@@ -91,6 +91,26 @@ decisions").
   This interprets owner decision D1 of #330 (option A) for this key; any other
   key or node `config.policy` still warns until F3.9a T4.
 
+### Amendment 2026-12-26 (all attempts of a node run)
+
+The level of a node covers everything its node run's attempts changed that may
+still be on disk, not only the last attempt. Keeping only the newest facts let a
+later attempt remove what an earlier one recorded, so the request understated
+what the approver was accepting.
+
+- Observed changed files are the union over all attempts, together with the
+  paths any `changed_files_scope` check found outside the scope.
+- An attempt without `node_evidence`, or a scope check of any attempt that could
+  not run, is a missing fact even when a later one is complete.
+  `writes_in_scope` then gives way to `facts_missing` (both L2).
+- A file a later attempt reverted stays listed. The level may overstate what is
+  left on disk; it must not understate it.
+- The approval context's changed-files list (ADR-0071) spans all attempts too;
+  check and diff stay those of the last attempt.
+
+No event or schema change. Implemented as recommended; owners may object in
+review.
+
 ## Alternatives considered
 
 ### Compute the level in the desktop

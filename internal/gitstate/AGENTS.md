@@ -27,7 +27,11 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   to the exported `Run`, the only way this repository starts Git: it calls
   the `git` found on PATH (`gitlocate.ResolveGit`, `ErrGitNotFound` when absent; relative results refused, macOS shim guarded) with structured arguments, a controlled environment (`Environment`),
   disabled optional locks/fsmonitor and no configured hooks or global/system
-  config. `HOME` is the user's home so a `~/` path in the repository's local
+  config. Git never contacts a remote (`GIT_ALLOW_PROTOCOL=none`,
+  `GIT_NO_LAZY_FETCH=1`, in `Environment` so no caller can leave them out) and
+  never treats a folder that only holds Git files as a repository
+  (`safe.bareRepository=explicit`); see the ADR-0073 amendment and
+  `offline_read_test.go`. `HOME` is the user's home so a `~/` path in the repository's local
   config expands (issue #253). The values that keep user config out do not
   rely on Git for Windows' emulation of `/dev/null`: `GIT_CONFIG_GLOBAL` is
   the platform null device (`os.DevNull`), and the directory-valued

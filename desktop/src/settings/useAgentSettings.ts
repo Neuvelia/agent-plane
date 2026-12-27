@@ -25,6 +25,7 @@ export interface AgentSettingsState {
   drafts: Readonly<Record<string, string>>
   setDraft: (id: string, field: DraftField, text: string) => void
   chooseBinary: (id: string) => void
+  connectFound: (id: string) => void
   clearBinary: (id: string) => void
   saveModel: (id: string, text: string) => void
   saveNames: (id: string, text: string) => void
@@ -122,6 +123,7 @@ export function useAgentSettings(onRestarted: () => void): AgentSettingsState {
     drafts,
     setDraft,
     chooseBinary: (id) => change(id, 'binary', () => window.agentplane.chooseAgentBinary(id)),
+    connectFound: (id) => change(id, 'binary', () => window.agentplane.connectFoundAgent(id)),
     clearBinary: (id) => change(id, 'binary', () => window.agentplane.clearAgentBinary(id)),
     saveModel: (id, text) => change(id, 'model', () => window.agentplane.setAgentModel(id, text.trim() === '' ? null : text.trim())),
     saveNames: (id, text) => change(id, 'names', () => window.agentplane.setAgentExtraNames(id, parseNames(text))),

@@ -189,7 +189,7 @@ describe('[F2.5e-AC5] New run sends the chosen max concurrency', () => {
     expect(value()).toBe('1')
     expect((q('nr-conc-down') as HTMLButtonElement).disabled).toBe(true)
     await click('run')
-    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [], max_concurrency: 1 }])
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', graph_version: demoOpen.version, inputs: [], max_concurrency: 1 }])
     expect(isBodyAllowed('POST', '/runs', bridge.runs[0])).toBe(true)
     expect(started).toHaveBeenCalledWith('run-1')
   })
@@ -200,7 +200,7 @@ describe('[F2.5e-AC5] New run sends the chosen max concurrency', () => {
     await click('nr-conc-up')
     await click('nr-conc-down')
     await click('run')
-    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [] }])
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', graph_version: demoOpen.version, inputs: [] }])
   })
 
   it('keeps the stepper disabled and sends nothing when the report has no value', async () => {
@@ -210,7 +210,7 @@ describe('[F2.5e-AC5] New run sends the chosen max concurrency', () => {
     expect((q('nr-conc-down') as HTMLButtonElement).disabled).toBe(true)
     expect((q('nr-conc-up') as HTMLButtonElement).disabled).toBe(true)
     await click('run')
-    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [] }])
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', graph_version: demoOpen.version, inputs: [] }])
   })
 
   it('starts again from the engine default after the screen is opened anew', async () => {
@@ -232,7 +232,7 @@ describe('[F2.5e-AC5] the engine refuses a value above its limit', () => {
     await mount(bridge)
     await click('nr-conc-down')
     await click('run')
-    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [], max_concurrency: 2 }])
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', graph_version: demoOpen.version, inputs: [], max_concurrency: 2 }])
     expect(started).not.toHaveBeenCalled()
     const row = q('start-error')!.textContent ?? ''
     expect(row).toContain('max concurrency is above the engine limit')
@@ -317,7 +317,7 @@ describe('[F2.5i-AC5] New run follows the configured default and stays lower-onl
     for (let i = 0; i < 4; i++) if (!(q('nr-conc-up') as HTMLButtonElement).disabled) await click('nr-conc-up')
     expect(value()).toBe('3')
     await click('run')
-    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [] }])
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', graph_version: demoOpen.version, inputs: [] }])
   })
 
   it('a lowered value is sent for that run only', async () => {
@@ -325,6 +325,6 @@ describe('[F2.5i-AC5] New run follows the configured default and stays lower-onl
     await mount(bridge)
     await click('nr-conc-down')
     await click('run')
-    expect(bridge.runs).toEqual([{ graph_grant: 'G', inputs: [], max_concurrency: 2 }])
+    expect(bridge.runs).toEqual([{ graph_grant: 'G', graph_version: demoOpen.version, inputs: [], max_concurrency: 2 }])
   })
 })

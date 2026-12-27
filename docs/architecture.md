@@ -411,8 +411,9 @@ instead of failing on an unknown field.
   the classes kept, pending, uncertain and waiting are disjoint and retried
   is a subset of uncertain),
   and the optional `node_finished.value_ref` (output port to the SHA-256 of its
-  private value file, never a value). Readers reject them below 21. Nothing
-  emits `run_resumed` yet: the resume entry point is a later F3.3 task.
+  private value file, never a value). Readers reject them below 21.
+  `run_resumed` is appended only by `runtime.Resume` (F3.3 T4b-1), which no
+  command or API route calls yet (T4b-2).
   `value_ref` is emitted only by a run started with `--resumable` (T1), whose
   directory also holds `values/<sha256>.json` (graph inputs and accepted outputs,
   complete and not redacted) and the launch manifest `resume.json`, all 0600 and
@@ -424,6 +425,14 @@ instead of failing on an unknown field.
   the run (a failed node, a recorded run cancel, a used-up run limit, or a graph
   output without a recorded value after every node succeeded): it starts no node
   and needs no `--retry` (amendment 2026-12-23).
+- **Runtime resume (F3.3 T4b-1).** `runtime.Resume` shares the run loop with
+  `Run`. It takes the recorded log, the `resume.Plan` and the typed values from
+  its caller and does no store I/O. It restores what a live run holds in memory
+  from the log (node states and outputs, blast-radius facts, per-run budgets),
+  never executes a kept node and arms the remaining run limit, which
+  `resume.Check` ties to the limit of its options. It refuses isolated graphs
+  (T6), waiting nodes and decisions given in advance (T5). Its caller appends through
+  `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first
