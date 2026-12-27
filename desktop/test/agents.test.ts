@@ -261,7 +261,7 @@ describe('adapter table from the engine (ADR-0062 decision 2)', () => {
 })
 
 describe('agent bridge (F2.14 requirement 6)', () => {
-  it('[F2.14-AC1] the preload exposes six agent methods that pass ids, names and models only', () => {
+  it('[F2.14-AC1] the preload exposes seven agent methods that pass ids, names and models only', () => {
     const invoked: unknown[][] = []
     type Fn = (...a: unknown[]) => unknown
     let api = {} as Record<string, Fn>
@@ -282,10 +282,11 @@ describe('agent bridge (F2.14 requirement 6)', () => {
       delete nodeRequire.cache[target]
     }
     const names = Object.keys(api).filter((k) => /agent|engine/i.test(k)).sort()
-    expect(names).toEqual(['agentSettings', 'chooseAgentBinary', 'clearAgentBinary', 'restartEngine', 'setAgentExtraNames', 'setAgentModel'])
+    expect(names).toEqual(['agentSettings', 'chooseAgentBinary', 'clearAgentBinary', 'connectFoundAgent', 'restartEngine', 'setAgentExtraNames', 'setAgentModel'])
     api.agentSettings!('/secret/path')
     api.chooseAgentBinary!('claude', '/secret/path')
     api.clearAgentBinary!('claude', '/secret/path')
+    api.connectFoundAgent!('claude', '/secret/path')
     api.restartEngine!('/secret/path')
     api.setAgentModel!('opencode', 'a/b', '/secret/path')
     api.setAgentExtraNames!('codex', ['HOME'], '/secret/path')
@@ -293,6 +294,7 @@ describe('agent bridge (F2.14 requirement 6)', () => {
       ['ap:agentSettings'],
       ['ap:chooseAgentBinary', 'claude'],
       ['ap:clearAgentBinary', 'claude'],
+      ['ap:connectFoundAgent', 'claude'],
       ['ap:restartEngine'],
       ['ap:setAgentModel', 'opencode', 'a/b'],
       ['ap:setAgentExtraNames', 'codex', ['HOME']],
@@ -304,6 +306,7 @@ describe('agent bridge (F2.14 requirement 6)', () => {
     expect(main).toContain("ipcMain.handle('ap:agentSettings', () =>")
     expect(main).toContain("ipcMain.handle('ap:chooseAgentBinary', async (_e, id) =>")
     expect(main).toContain("ipcMain.handle('ap:clearAgentBinary', (_e, id) =>")
+    expect(main).toContain("ipcMain.handle('ap:connectFoundAgent', async (_e, id) =>")
     expect(main).toContain("ipcMain.handle('ap:setAgentModel', (_e, id, model) =>")
     expect(main).toContain("ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) =>")
     expect(main).toContain("ipcMain.handle('ap:restartEngine', async () =>")
