@@ -10,6 +10,7 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 | Concern | Start here |
 | --- | --- |
 | Controlled Git invocation (shared with `internal/worktree`) | `run.go`: `Run`, `RunOptions`, `RunError` |
+| Line-ending settings of the user, Windows only (ADR-0082 1a): the one read of system/global config, passed on through the context | `lineendings.go`: `EffectiveLineEndings`, `WithLineEndings` |
 | Workspace root and HEAD checks | `snapshot.go`: `git`, `CanonicalWorkspace` |
 | Index/working-file snapshots, ignored inventory and path confinement | `snapshot.go`: `snapshotAfter`, `ignoredInventory`, `ConfinedPath` |
 | Runtime-owned scope baseline including ignored files | `snapshot.go`: `Capture`, `Changed` |

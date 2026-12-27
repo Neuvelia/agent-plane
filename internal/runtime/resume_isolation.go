@@ -9,6 +9,7 @@ import (
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/resume"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/gitstate"
 )
 
 // Resuming isolated units (F3.3 FR6, ADR-0070 decision 5). Kept units stay on
@@ -264,7 +265,8 @@ func (r resumedRun) finishingIsolation(ctx context.Context) isolationPlan {
 		return isolationPlan{}
 	}
 	plan := isolationPlan{manager: r.options.Workspaces, policy: r.options.RetainWorktrees, timeout: r.options.CleanupTimeout, nodes: nodes,
-		source: WorkspaceSource{Root: recorded.SourceRoot, BaseSHA: recorded.BaseSHA}, guard: captureSourceGuard(ctx, recorded.SourceRoot)}
+		source: WorkspaceSource{Root: recorded.SourceRoot, BaseSHA: recorded.BaseSHA}}
+	plan.source.LineEndings, plan.guard = observeRecordedSource(ctx, recorded.SourceRoot)
 	if plan.timeout <= 0 {
 		plan.timeout = defaultCleanupTimeout
 	}
@@ -272,4 +274,15 @@ func (r resumedRun) finishingIsolation(ctx context.Context) isolationPlan {
 		plan.policy = RetainFailed
 	}
 	return plan
+}
+
+// observeRecordedSource reads the line endings that preflight reads for other
+// runs (ADR-0082 section 1a) and captures the source with them. When they cannot
+// be read there is no capture either, so the guard reports indeterminate.
+func observeRecordedSource(ctx context.Context, root string) (gitstate.LineEndings, sourceGuard) {
+	lineEndings, err := gitstate.EffectiveLineEndings(ctx, root)
+	if err != nil {
+		return gitstate.LineEndings{}, sourceGuard{}
+	}
+	return lineEndings, captureSourceGuard(gitstate.WithLineEndings(ctx, lineEndings), root)
 }

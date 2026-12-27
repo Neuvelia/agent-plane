@@ -33,6 +33,10 @@ sandbox.
   stored run records its process (ADR-0083); a read-only one never does. Add a
   new command to the table of `record_unix_test.go`. `Source.Recorder` is set by
   the caller per unit; this package knows no node and no record.
+- Every Git call for a source runs under `Source.context(ctx)`, which passes the
+  line endings of the source (ADR-0082 section 1a). A forgotten one fails
+  silently, and only on Windows. Code that copies a `Source` must copy
+  `LineEndings`.
 - Start Git only through `gitstate.Run`. Never add a second way to run it, never
   forward the caller's environment, and never put Git's stderr in an error,
   event or terminal message; it is repository-controlled text.

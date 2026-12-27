@@ -95,7 +95,7 @@ func (m *Manager) Adopt(ctx context.Context, src Source, abandoned Abandoned) (*
 	if canonpath.IsLink(info.Mode()) || !info.IsDir() || redirected(path) {
 		return h, notProven("the worktree directory was replaced with a link or a file", nil)
 	}
-	if err := h.prove(ctx); err != nil {
+	if err := h.prove(src.context(ctx)); err != nil {
 		return h, err
 	}
 	m.mu.Lock()

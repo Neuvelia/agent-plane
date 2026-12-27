@@ -142,7 +142,10 @@ func TestPreflightRefusesATreeThatDoesNotFitBelowTheRoot(t *testing.T) {
 	gitIn(t, src, "add", ".")
 	gitIn(t, src, "commit", "-q", "-m", "long")
 	parent := filepath.Dir(src)
-	if _, err := Preflight(context.Background(), src, filepath.Join(parent, "wt")); err != nil {
+	var refused *Error
+	if _, err := Preflight(context.Background(), src, filepath.Join(parent, "wt")); asWorktreeError(err, &refused) && refused.Code != CodePathTooLong {
+		t.Fatal(err)
+	} else if err != nil {
 		t.Skipf("the temporary directory itself is too long: %v", err)
 	}
 	_, err := Preflight(context.Background(), src, filepath.Join(parent, strings.Repeat("r", 200)))

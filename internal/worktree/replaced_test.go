@@ -35,6 +35,16 @@ func remove(t *testing.T, path string) {
 	}
 }
 
+// pointToSource makes the worktree's .git file name the source repository. It
+// removes the file first: Git hides it on Windows, where a hidden file cannot
+// be opened for truncation.
+func pointToSource(t *testing.T, f fixture, root string) {
+	t.Helper()
+	pointer := filepath.Join(root, ".git")
+	remove(t, pointer)
+	writeFile(t, pointer, "gitdir: "+filepath.Join(f.src, ".git")+"\n")
+}
+
 func TestCheckDirectoryFindsReplacements(t *testing.T) {
 	const relative = "sub/dir"
 	for _, tc := range []struct {
@@ -71,7 +81,7 @@ func TestCheckDirectoryFindsReplacements(t *testing.T) {
 		{"root deleted", func(t *testing.T, _ fixture, root string) { remove(t, root) }, true},
 		{"directory of all worktrees", func(t *testing.T, f fixture, _ string) { swap(t, f.root, f.root+".moved") }, true},
 		{".git file, another repository", func(t *testing.T, f fixture, root string) {
-			writeFile(t, filepath.Join(root, ".git"), "gitdir: "+filepath.Join(f.src, ".git")+"\n")
+			pointToSource(t, f, root)
 		}, true},
 		{".git file deleted", func(t *testing.T, _ fixture, root string) { remove(t, filepath.Join(root, ".git")) }, true},
 		{".git file, a link to the same contents", func(t *testing.T, _ fixture, root string) {
@@ -142,7 +152,7 @@ func TestSnapshotNeverStagesInTheSourceCheckout(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, f fixture, root string){
 		"root": func(t *testing.T, f fixture, root string) { swap(t, root, f.src) },
 		"git file": func(t *testing.T, f fixture, root string) {
-			writeFile(t, filepath.Join(root, ".git"), "gitdir: "+filepath.Join(f.src, ".git")+"\n")
+			pointToSource(t, f, root)
 			writeFile(t, filepath.Join(root, "made.txt"), "made\n")
 		},
 	} {

@@ -33,6 +33,7 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded, uni
 	if err := validateIntegrateInput(src, tipRef, unitCommit, recorded); err != nil {
 		return IntegrateResult{}, err
 	}
+	ctx = src.context(ctx)
 	if err := rejectSymbolicRef(ctx, src, CodeIntegrate, tipRef); err != nil {
 		return IntegrateResult{}, err
 	}

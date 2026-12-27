@@ -61,7 +61,7 @@ func (h *Handle) delete(ctx context.Context) error {
 	if h.initializing {
 		args = append(args, "--force") // Git's own lock of an interrupted add
 	}
-	_, err := gitstate.Run(ctx, h.src.Root, h.src.mutating(), append(args, h.path)...)
+	_, err := gitstate.Run(h.src.context(ctx), h.src.Root, h.src.mutating(), append(args, h.path)...)
 	return err
 }
 

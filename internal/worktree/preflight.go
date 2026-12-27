@@ -29,11 +29,19 @@ const (
 type Source struct {
 	Root    string // canonical absolute path of the source worktree root
 	BaseSHA string // full commit id of HEAD at preflight time
+	// LineEndings are the user's effective settings, read once so that source and
+	// worktrees see the same conversion. Empty except on Windows.
+	LineEndings gitstate.LineEndings
 	// Recorder is told about the Git processes that change something for the
 	// unit this value is passed for (ADR-0083). The caller sets it per unit;
 	// Preflight leaves it nil, which records nothing. A Handle keeps the one of
 	// its Create for Snapshot and Remove.
 	Recorder proctree.Recorder
+}
+
+// context makes every Git call under ctx use the source's line endings.
+func (s Source) context(ctx context.Context) context.Context {
+	return gitstate.WithLineEndings(ctx, s.LineEndings)
 }
 
 // mutating are the options of a Git command that changes something: every such
@@ -99,6 +107,11 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err != nil {
 		return Source{}, err
 	}
+	lineEndings, err := gitstate.EffectiveLineEndings(ctx, root)
+	if err != nil {
+		return Source{}, fail(CodeWorkspace, "cannot read your Git line-ending settings; check core.autocrlf and core.eol with git config --show-origin", err)
+	}
+	ctx = gitstate.WithLineEndings(ctx, lineEndings)
 	from := "HEAD"
 	if baseSHA != "" {
 		from = "the base commit of the run"
@@ -113,7 +126,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
 		return Source{}, err
 	}
-	return Source{Root: root, BaseSHA: sha}, nil
+	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
 }
 
 // rejectUnusableSource refuses a source that worktrees of HEAD would not

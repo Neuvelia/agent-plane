@@ -159,7 +159,7 @@ func (*Manager) ResetIntegration(ctx context.Context, src Source, tipRef, from, 
 	if to == "" {
 		args = []string{"update-ref", "--no-deref", "-d", tipRef, from}
 	}
-	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), args...); err != nil {
+	if _, err := gitstate.Run(src.context(ctx), src.Root, src.mutating(), args...); err != nil {
 		return fail(CodeIntegrate, "git could not reset the integration ref; a lock file of the repository, such as packed-refs.lock, may be in the way", err)
 	}
 	return nil

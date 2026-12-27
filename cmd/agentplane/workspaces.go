@@ -125,7 +125,7 @@ func (g *gitWorkspaces) preflight(check func(root string) (worktree.Source, erro
 	if _, err := g.open(root); err != nil {
 		return runtime.WorkspaceSource{}, err
 	}
-	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA}, nil
+	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA, LineEndings: src.LineEndings}, nil
 }
 
 // open returns the manager of the worktree root, building it on first use.
@@ -148,7 +148,7 @@ func (*gitWorkspaces) Repository(ctx context.Context, cwd string) (string, error
 }
 
 func (*gitWorkspaces) Directory(ctx context.Context, s runtime.WorkspaceSource, cwd string) (string, error) {
-	return worktree.Directory(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, cwd)
+	return worktree.Directory(ctx, nodeWorkspaces{}.source(s), cwd)
 }
 
 // resolveRoot applies the default, the user cache directory, never a path
@@ -191,8 +191,9 @@ func (g *gitWorkspaces) ForNode(nodeID string) runtime.WorkspaceManager {
 	return nodeWorkspaces{gitWorkspaces: g, recorder: g.record.of(store.ProcessGit, nodeID)}
 }
 
+// source names every field: one that is left out here would be lost silently.
 func (n nodeWorkspaces) source(s runtime.WorkspaceSource) worktree.Source {
-	return worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA, Recorder: n.recorder}
+	return worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA, LineEndings: s.LineEndings, Recorder: n.recorder}
 }
 
 func (n nodeWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, runID, nodeRunID string) (runtime.Workspace, error) {

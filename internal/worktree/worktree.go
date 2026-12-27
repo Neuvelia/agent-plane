@@ -109,6 +109,7 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := m.validateCreate(src, runID, nodeRunID); err != nil {
 		return nil, err
 	}
+	ctx = src.context(ctx)
 	path := filepath.Join(m.root, directoryName(runID, nodeRunID))
 	if redirected(m.root) {
 		return nil, fail(CodeReplaced, "the worktree root directory was replaced and now leads somewhere else", nil)
@@ -234,6 +235,7 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err := h.CheckDirectory("."); err != nil {
 		return SnapshotResult{}, err
 	}
+	ctx = h.src.context(ctx)
 	tree, err := h.stageTree(ctx)
 	if err != nil {
 		return SnapshotResult{}, annotate(err, err, "the unit's work was not recorded: it is in its worktree, which is kept unless --retain-worktrees is never")

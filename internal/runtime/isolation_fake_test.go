@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"agentplane/internal/gitstate"
 	"agentplane/internal/runtime"
 )
 
@@ -30,6 +31,7 @@ type fakeWorkspaces struct {
 	integrateErr error
 	removeErr    error
 	malformedTip bool
+	lineEndings  gitstate.LineEndings
 	onRemove     func()
 	onCreate     func()
 	removeBlocks bool
@@ -57,7 +59,7 @@ func (f *fakeWorkspaces) Preflight(_ context.Context, source string) (runtime.Wo
 	if f.preflightErr != nil {
 		return runtime.WorkspaceSource{}, f.preflightErr
 	}
-	return runtime.WorkspaceSource{Root: source, BaseSHA: fakeBaseSHA}, nil
+	return runtime.WorkspaceSource{Root: source, BaseSHA: fakeBaseSHA, LineEndings: f.lineEndings}, nil
 }
 
 func (f *fakeWorkspaces) Create(ctx context.Context, _ runtime.WorkspaceSource, _, nodeRunID string) (runtime.Workspace, error) {
