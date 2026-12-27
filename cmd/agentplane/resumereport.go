@@ -136,7 +136,7 @@ func (r resumeRequest) failureOf(err error) runFailure {
 	var secret *heldSecretError
 	var uncoded *resumeRefusedError
 	failed := func(exit int, kind string) runFailure {
-		return runFailure{exit: exit, status: "error", problem: &cliError{Kind: kind, Message: err.Error()}}
+		return runFailure{exit: exit, status: statusError, problem: &cliError{Kind: kind, Message: err.Error()}}
 	}
 	switch {
 	case errors.As(err, &refusal):
@@ -144,7 +144,7 @@ func (r resumeRequest) failureOf(err error) runFailure {
 	case errors.As(err, &selection), errors.As(err, &usage):
 		return failed(exitUsage, "usage")
 	case errors.As(err, &invalid):
-		return runFailure{exit: exitGraph, status: "invalid", diagnostics: invalid.diagnostics}
+		return runFailure{exit: exitGraph, status: statusInvalid, diagnostics: invalid.diagnostics}
 	case errors.As(err, &secret):
 		return failed(exitGraph, "graph")
 	case errors.Is(err, errRunUnknown):
@@ -158,7 +158,7 @@ func (r resumeRequest) failureOf(err error) runFailure {
 func (r resumeRequest) refusalFailure(refusal *resume.Refusal) runFailure {
 	problem := refusalLists(refusal)
 	problem.Message = r.refusalText(refusal)
-	return runFailure{exit: exitRun, status: "error", problem: problem}
+	return runFailure{exit: exitRun, status: statusError, problem: problem}
 }
 
 // refusalLists is what a refusal names, without its text.
