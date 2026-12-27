@@ -54,7 +54,7 @@ func fake(t *testing.T, body string) string {
 func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 	d := repo(t)
 	os.WriteFile(filepath.Join(d, "dirty"), []byte("unchanged"), 0600)
-	a := Adapter{Binary: fake(t, `printf edited >file.txt
+	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, `printf edited >file.txt
 printf '{"type":"thread.started","thread_id":"SECRET"}\n{"type":"item.completed","item":{"text":"PRIVATE_REASONING","changed_files":["invented"]}}\n'
 printf 'SECRET STDERR' >&2
 printf '{"summary":"done","artifacts":[{"ref":"artifact:report"}]}' >"$result"
@@ -114,7 +114,7 @@ func TestFinalResultBoundary(t *testing.T) {
 func TestFailureResultsNeverAccepted(t *testing.T) {
 	for name, body := range map[string]string{"nonzero": `printf 'PROVIDER_SECRET' >&2;exit 7`, "missing": `true`, "malformed result": `printf '{' >"$result"`, "malformed progress": `printf '{broken\n'`, "oversized progress": `/usr/bin/head -c 1048577 /dev/zero`, "failure event": `printf '{"type":"turn.failed","error":"PROVIDER_SECRET"}\n'`} {
 		t.Run(name, func(t *testing.T) {
-			a := Adapter{Binary: fake(t, body)}
+			a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}
 			out, err := a.Execute(context.Background(), agent.AgentExecutionInput{Workspace: repo(t), Task: "work"})
 			if err == nil || out.Summary != "" || out.ChangedFiles != nil {
 				t.Fatalf("%+v %v", out, err)
@@ -127,7 +127,7 @@ func TestFailureResultsNeverAccepted(t *testing.T) {
 }
 func TestDetectionBoundaries(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
-	a := Adapter{Binary: filepath.Join(t.TempDir(), "absent")}
+	a := Adapter{Workspaces: testWorkspaces{}, Binary: filepath.Join(t.TempDir(), "absent")}
 	r, e := a.Detect(context.Background())
 	if e != nil || r.Available {
 		t.Fatalf("absent %+v %v", r, e)
@@ -138,7 +138,7 @@ func TestDetectionBoundaries(t *testing.T) {
 			os.WriteFile(p, []byte("#!/bin/sh\n"+script+"\n"), 0700)
 			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 			defer cancel()
-			if _, err := (Adapter{Binary: p}).Detect(ctx); err == nil {
+			if _, err := (Adapter{Workspaces: testWorkspaces{}, Binary: p}).Detect(ctx); err == nil {
 				t.Fatal("bad capability accepted")
 			}
 		})
@@ -150,7 +150,7 @@ func TestEnvironmentArgvAndTaskFidelity(t *testing.T) {
 	t.Setenv("RECORD_DIR", records)
 	t.Setenv("EXPLICIT_VALUE", "literal ; $(x) a=b\nnext")
 	t.Setenv("SECRET_AMBIENT", "must not copy")
-	a := Adapter{Binary: fake(t, `printf '%s' "$EXPLICIT_VALUE" >"$RECORD_DIR/value"
+	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, `printf '%s' "$EXPLICIT_VALUE" >"$RECORD_DIR/value"
 printf '%s' "${SECRET_AMBIENT-unset}" >"$RECORD_DIR/ambient"
 printf '{"summary":"ok","artifacts":[]}' >"$result"
 `)}
@@ -265,7 +265,7 @@ func TestProgressKnownEmptyUnknownAndStatusBudget(t *testing.T) {
 	}
 }
 func TestBadWorkspaceIsNodeScoped(t *testing.T) {
-	a := Adapter{Binary: fake(t, `exit 99`)}
+	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, `exit 99`)}
 	executor := agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"codex": a}}
 	n := graph.NodeDefinition{Type: "agent", Config: graph.NodeConfig{"adapter": "codex", "workspace": t.TempDir(), "task": "edit"}}
 	values, e := executor.ExecuteNode(context.Background(), "work", n, nil)
@@ -287,7 +287,7 @@ func TestInvocationIgnoreTransitions(t *testing.T) {
 				body += "rm preexisting.txt\n"
 			}
 			body += `printf '{"summary":"ok","artifacts":[]}' >"$result"`
-			out, err := (Adapter{Binary: fake(t, body)}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "edit"})
+			out, err := (Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "edit"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -319,7 +319,7 @@ func TestInvocationIgnoreTransitions(t *testing.T) {
 				body += "printf new >hidden/new.txt\n"
 			}
 			body += `printf '{"summary":"ok","artifacts":[]}' >"$result"`
-			out, err := (Adapter{Binary: fake(t, body)}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "edit"})
+			out, err := (Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}).Execute(context.Background(), agent.AgentExecutionInput{Workspace: d, Task: "edit"})
 			var typed *agent.ExecutionError
 			if !errors.As(err, &typed) || typed.Kind != "codex_git" || out.Summary != "" || out.ChangedFiles != nil {
 				t.Fatalf("out=%+v error=%v", out, err)

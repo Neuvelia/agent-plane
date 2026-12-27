@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
-import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency } from '../storybook/capabilityFixtures'
+import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency, setupWindows } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
 import type { AgentChangeResult, AgentRow, AgentSettings, ExecutionSettings, RepositoryAddResult, RepositoryEntry } from '../types'
 
@@ -177,6 +177,8 @@ const found: AgentSettings = {
   }),
 }
 export const AgentsFoundOnComputer: S = story({ agents: { settings: found }, capabilities: { report: codexFoundOnPath } }, open('agents', '[data-testid="agent-connect-codex"]'))
+// On Windows agents do not run: one sentence, and Disconnect for the program chosen earlier.
+export const AgentsWindows: S = story({ agents: { settings: configured }, capabilities: { report: setupWindows } }, open('agents', '[data-testid="agents-windows"]'))
 export const AgentsPendingRestart: S = agentsStory({ ...configured, pending: true }, '[data-testid="agents-pending"]')
 export const AgentsTableFailed: S = agentsStory({ catalogue: 'failed', ignored: false, pending: false, adapters: [] }, '[data-testid="agents-table-failed"]')
 // F2.14a (ADR-0080): the login shell timed out, so the configured Claude Code row's key reads not set with the reason.
