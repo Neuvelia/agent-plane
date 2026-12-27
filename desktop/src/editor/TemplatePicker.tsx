@@ -5,7 +5,7 @@ import type { MessageKey } from '../i18n'
 import { readyRoot, useListedRepositories } from '../repositoryList'
 import { BLANK } from '../setup'
 import { offersRepository, repositoryFill } from '../templateFill'
-import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, type Notice, type TemplateEntry } from '../templates'
+import { noticesFor, TEMPLATES, templateDraft, templatesFor, type Notice, type TemplateEntry } from '../templates'
 import { Button } from '../ui/primitives'
 import { RepositoryChoice, type RepositoryChoiceState } from './RepositoryChoice'
 import type { Op } from './types'
@@ -93,6 +93,7 @@ interface PickerFormProps {
 export function PickerForm({ report, choice, onChoice, onSubmit, onCancel, repository }: PickerFormProps) {
   const { t } = useI18n()
   const selected = TEMPLATES.find((x) => x.id === choice)
+  const { list, suggested } = templatesFor(report?.engine.os)
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
     onSubmit()
@@ -120,8 +121,8 @@ export function PickerForm({ report, choice, onChoice, onSubmit, onCancel, repos
             </span>
           </span>
         </label>
-        {TEMPLATES.map((e) => (
-          <Entry key={e.id} entry={e} report={report} checked={choice === e.id} onPick={() => onChoice(e.id)} onKey={onKey} />
+        {list.map((e) => (
+          <Entry key={e.id} entry={e} report={report} suggested={e.id === suggested} checked={choice === e.id} onPick={() => onChoice(e.id)} onKey={onKey} />
         ))}
       </fieldset>
       {repository && selected && offersRepository(selected.id) && <RepositoryChoice {...repository} />}
@@ -137,7 +138,7 @@ export function PickerForm({ report, choice, onChoice, onSubmit, onCancel, repos
   )
 }
 
-function Entry({ entry, report, checked, onPick, onKey }: { entry: TemplateEntry; report: CapabilityReport | null; checked: boolean; onPick: () => void; onKey: (e: KeyboardEvent<HTMLInputElement>) => void }) {
+function Entry({ entry, report, suggested, checked, onPick, onKey }: { entry: TemplateEntry; report: CapabilityReport | null; suggested: boolean; checked: boolean; onPick: () => void; onKey: (e: KeyboardEvent<HTMLInputElement>) => void }) {
   const { t } = useI18n()
   const descId = `tpl-${entry.id}-desc`
   return (
@@ -146,7 +147,7 @@ function Entry({ entry, report, checked, onPick, onKey }: { entry: TemplateEntry
       <span className="picker-text">
         <span className="picker-title">
           {t(`templates.${entry.id}.title` as MessageKey)}
-          {entry.id === SUGGESTED && <span className="tag">{t('picker.suggested')}</span>}
+          {suggested && <span className="tag">{t('picker.suggested')}</span>}
         </span>
         <span id={descId} className="picker-desc">
           <span className="mu">{t(`templates.${entry.id}.description` as MessageKey)}</span>
@@ -169,7 +170,7 @@ function Entry({ entry, report, checked, onPick, onKey }: { entry: TemplateEntry
 /** One picker notice as a sentence; setup's template cards show the same words. */
 export function NoticeText({ n }: { n: Notice }) {
   const { t } = useI18n()
-  if (n.kind === 'platform') return <>{t('picker.platform')}</>
+  if (n.kind === 'platform') return <>{t(n.windows ? 'picker.platformWindows' : 'picker.platform')}</>
   if (n.kind === 'agentSetup') return <>{t('picker.cliOnly')}</>
   const r = n.tool ? rowText(n.tool) : null
   const nm = toolName(n.id)

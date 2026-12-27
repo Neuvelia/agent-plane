@@ -567,7 +567,8 @@ async function loginShellKeys(app, page) {
     await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
     await page.click('[data-testid="nav-settings"]')
     await page.click('[data-testid="settings-nav-agents"]')
-    await page.waitForSelector('[data-testid="agent-env-claude"]', { timeout: 20000 })
+    // The variable list sits under the closed "Advanced" section: present, not visible.
+    await page.waitForSelector('[data-testid="agent-env-claude"]', { state: 'attached', timeout: 20000 })
   }
   delete env.ANTHROPIC_API_KEY
   env.SHELL = fakeShell(path.join(work, 'login-ok'), `echo "Last login: noise"\nexport ANTHROPIC_API_KEY='${marker}'\nshift 2\n/bin/sh "$@"\nstatus=$?\necho "noise after"\nexit $status`)
@@ -595,7 +596,7 @@ async function loginShellKeys(app, page) {
   await closeApp(app, 'login shell keys: restart with a login shell that never finishes')
   ;({ app, page } = await launch())
   await openAgents()
-  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { timeout: 20000 })
+  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { state: 'attached', timeout: 20000 })
   assert.deepEqual(await keyRow(), ['false'])
   assert.match(await page.textContent('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]'), /did not finish within 5 seconds/)
   await until('the hung login shell to be killed', () => fs.existsSync(pidFile) && !alive(Number(fs.readFileSync(pidFile, 'utf8').trim())))
@@ -1418,7 +1419,7 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
     assert.deepEqual(
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'],
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude', 'parallel-windows', 'human-approval-windows'],
     )
     // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
     // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
@@ -2109,7 +2110,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-inbox"]')
 
     // #56: New run chooses the graph in the native dialog and holds only a grant. It starts the run
-    // from the file as saved when the run starts, and the renderer cannot send a path at all.
+    // from the saved file, only while that holds the graph it showed, and the renderer cannot send a path at all.
     const say = (word) => `schema_version: 0\nid: newrun\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: {command: /usr/bin/printf, args: ["${word}\\n"]}\nedges: []\noutputs: {}\n`
     const chosen = path.join(graphDir, 'new-run.yaml')
     fs.writeFileSync(chosen, say('first'))
@@ -2120,8 +2121,14 @@ async function repositoryList(app, page, graphDir) {
     await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run')
     assert.equal(await page.textContent('[data-testid="graph-label"]'), 'new-run.yaml')
     assert.equal((await page.content()).includes(work), false, 'the page never shows the path')
-    // The file is saved again after it was chosen and checked: the run reads the saved bytes.
+    // The file is saved again after it was chosen and checked: that graph was not shown, so the start is
+    // refused and creates no run (ADR-0021). The file is checked again, and the next start runs its saved bytes.
     fs.writeFileSync(chosen, say('second'))
+    await page.click('[data-testid="run"]')
+    await page.waitForSelector('[data-testid="start-error"]')
+    assert.match(await page.textContent('[data-testid="start-error"]'), /the graph file changed since it was shown/)
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'newrun').length, 0, 'a refused start creates no run')
+    await page.waitForFunction(() => document.querySelector('[data-testid="run"]')?.disabled === false)
     await page.click('[data-testid="run"]')
     await waitRunStatus(page, 'succeeded', 20000)
     const listed = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs

@@ -1,5 +1,5 @@
 import { attemptDiff, type UpstreamDiff } from './diffModel'
-import { nodeView, type CheckView, type RunView } from './reducer'
+import { nodeView, type CheckView, type NodeView, type RunView } from './reducer'
 
 // F2.10 approval context: a pure view over the events the reducer already holds
 // for the nodes a human gate depends on. It records and decides nothing. An
@@ -15,7 +15,10 @@ export interface UpstreamContext {
   nodeId: string
   /** The check result of the node's last attempt, or of the node as a standalone Gate. */
   check?: CheckView
-  /** Sorted Git-observed paths of that same last attempt (or of a node without attempts), bounded. Undefined: not observed. */
+  /**
+   * Sorted Git-observed paths of all attempts (or of a node without attempts), bounded: what any
+   * attempt changed may still be on disk. Undefined: not observed.
+   */
   files?: string[]
   /** Observed paths beyond MAX_CONTEXT_FILES. */
   moreFiles: number
@@ -25,16 +28,15 @@ export interface UpstreamContext {
 
 /**
  * Context for each direct dependency of a human node, in the order of `upstream` without duplicates.
- * The check and the changed files come from the same attempt, the node's last one: an earlier,
- * rejected attempt never lends its files, its diff or its check to the attempt being approved. A node
+ * The check and the diff come from the node's last attempt: an earlier, rejected attempt never lends
+ * them to the attempt being approved. The changed files cover every attempt (F3.9d FR2). A node
  * without attempts (a non-loop Agent) uses its node-level evidence and has no diff.
  */
 export function approvalContext(run: RunView, upstream: readonly string[]): UpstreamContext[] {
   return [...new Set(upstream)].map((id) => {
     const n = nodeView(run, id)
     const last = n.attempts[n.attempts.length - 1]
-    const observed = last ? last.changedFiles : n.changedFiles
-    const all = observed && [...observed].sort()
+    const all = changedFiles(n)
     return {
       nodeId: id,
       check: last ? last.check : n.check,
@@ -43,4 +45,11 @@ export function approvalContext(run: RunView, upstream: readonly string[]): Upst
       diff: attemptDiff(last, MAX_CONTEXT_FILES),
     }
   })
+}
+
+/** The sorted paths observed by any attempt. An empty list needs every attempt observed. */
+function changedFiles(n: NodeView): string[] | undefined {
+  const lists = n.attempts.length ? n.attempts.map((a) => a.changedFiles) : [n.changedFiles]
+  const paths = [...new Set(lists.flatMap((list) => list ?? []))].sort()
+  return paths.length || lists.every((list) => list !== undefined) ? paths : undefined
 }
