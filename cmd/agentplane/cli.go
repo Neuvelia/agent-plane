@@ -284,7 +284,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	return out.execute(ctx, runJob{
 		options: opts, shown: shown, writer: writer, storeDir: *storeDir, diagnostics: allDiagnostics,
 		executor: func(record processRecorders) runtime.Executor {
-			return composeExecutor(def, &adapterChoice, adapters, term.policy(), record)
+			return composeExecutor(def, &adapterChoice, term.policy(), record)
 		},
 		start: func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
 			return runtime.Run(ctx, def, values, executor, opts)
