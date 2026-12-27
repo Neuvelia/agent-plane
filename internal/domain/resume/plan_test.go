@@ -45,7 +45,6 @@ func TestNodeWithoutTerminalEventIsUncertain(t *testing.T) {
 		"attempt without node_started": newLog().add("a", "a1", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 3}).attempt("t1"),
 		"human before its request":     newLog().start("review", "r1"),
 		"human after its decision":     newLog().start("review", "r1").ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved}),
-		"request of a non-human node":  newLog().start("a", "a1").ask("a", "a1"),
 		"interrupted gate":             newLog().start("c", "c1"),
 	}
 	for name, l := range cases {
@@ -267,5 +266,56 @@ func TestInconsistentLogIsNeverPlanned(t *testing.T) {
 				t.Fatalf("Build = %+v, %v", plan, err)
 			}
 		})
+	}
+}
+
+// A live run and a resume append one request per node run of a human node, after
+// node_started, and one decision for it. Anything else is not a log to build on.
+func TestPlanRefusesImpossibleApprovalSequences(t *testing.T) {
+	asked := func() *logBuilder { return newLog().start("review", "r1").ask("review", "r1") }
+	decide := func(l *logBuilder) *logBuilder {
+		return l.add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved})
+	}
+	showing := func(name string) *logBuilder {
+		items := []events.ApprovalContext{{Name: name, Value: "x"}}
+		return newLog().start("review", "r1").add("review", "r1", events.ApprovalRequested, events.ApprovalRequestedPayload{Context: items})
+	}
+	cases := map[string]*logBuilder{
+		"request without node_started":   newLog().ask("review", "r1"),
+		"decision without node_started":  decide(newLog()),
+		"decision without a request":     decide(newLog().start("review", "r1")),
+		"second request":                 asked().ask("review", "r1"),
+		"request after the decision":     decide(asked()).ask("review", "r1"),
+		"second decision":                decide(decide(asked())),
+		"request of a non-human node":    newLog().start("a", "a1").ask("a", "a1"),
+		"context the node does not list": showing("d"),
+	}
+	for name, l := range cases {
+		t.Run(name, func(t *testing.T) {
+			if plan, err := Build(l.events, goodFacts(), Selection{}); !errors.Is(err, ErrInconsistentLog) {
+				t.Fatalf("Build = %+v, %v; want an inconsistent log", plan, err)
+			}
+		})
+	}
+	facts := goodFacts()
+	facts.Definition.Nodes["review"].Config["context_inputs"] = []any{"d"}
+	mustBuild(t, showing("d"), facts, Selection{})
+}
+
+// F3.3 T5: a decision whose node has no recorded end is named before the retry
+// asks again.
+func TestPlanNamesTheRecordedDecisionOfARetriedHumanNode(t *testing.T) {
+	l := newLog().start("review", "r1").ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalRejected})
+	const named = `node "review" was already decided (rejected)`
+	// Also when an earlier retry was cut off before it asked.
+	l.resumed().start("review", "r2")
+	refusal := mustRefuse(t, l, goodFacts(), Selection{}, CodeUncertainNodes)
+	if !strings.Contains(refusal.Detail, named) {
+		t.Fatalf("detail = %q", refusal.Detail)
+	}
+	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"review"}, Approve: []string{"review"}})
+	i := slices.IndexFunc(plan.Warnings, func(w Warning) bool { return w.Code == WarnDecisionNotFinished })
+	if i < 0 || !strings.Contains(plan.Warnings[i].Text, named) {
+		t.Fatalf("warnings = %+v", plan.Warnings)
 	}
 }

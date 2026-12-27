@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,10 +18,23 @@ import (
 // other keeps the checks of `run` (F3.3 open point 4).
 
 // usedUp makes the resume only finish the run: the recorded run limit is over.
+// The recorded start is moved back, because the time between the first and the
+// last event is zero when the wall clock stepped back during the run.
 func usedUp(t *testing.T, s store.Store, id, node string) {
 	t.Helper()
 	editManifest(t, s, id, func(m map[string]any) { m["run_timeout_ns"] = 1 })
 	cutLog(t, s, id, events.NodeStarted, node)
+	startedAt(t, s, id, "2000-01-01T00:00:00Z")
+}
+
+// startedAt rewrites the timestamp of run_started.
+func startedAt(t *testing.T, s store.Store, id, timestamp string) {
+	t.Helper()
+	first := regexp.MustCompile(`"timestamp":"[^"]*"`)
+	rewrite(t, filepath.Join(s.Dir, id, "events.jsonl"), func(log string) string {
+		at := first.FindStringIndex(log)
+		return log[:at[0]] + `"timestamp":"` + timestamp + `"` + log[at[1]:]
+	})
 }
 
 // unsetEnv removes name until the test ends.
@@ -338,6 +352,24 @@ outputs: {}
 	return store.Store{Dir: dir}, id
 }
 
+// A decided node without a recorded end is retried only with a way to decide it
+// again, and the operator is told what was decided (F3.3 T5).
+func TestRunsResumeRetriesADecidedHumanNodeOnlyWithADecider(t *testing.T) {
+	const decided = `node "ask" was already decided (approved)`
+	s, id := approvedRun(t)
+	cutLog(t, s, id, events.ApprovalDecided, "ask")
+	requireCommandRefused(t, s, id, refusalCase{exit: exitRun, code: resume.CodeUncertainNodes, message: decided})
+	before := logBytes(t, s, id)
+	code, out, errout := resumeCLI(t, s, id, "--retry", "ask")
+	if code != exitGraph || out != "" || !strings.Contains(errout, decided) ||
+		!strings.Contains(errout, `node "ask" needs a decision`) || !strings.Contains(errout, "--approve ask or --reject ask") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, out, errout)
+	}
+	if after := logBytes(t, s, id); after != before {
+		t.Fatalf("a refusal changed the log:\n%q", after)
+	}
+}
+
 // The tests run without a terminal.
 func TestRunsResumeAfterAnApprovalNeedsNoTerminal(t *testing.T) {
 	s, id := approvedRun(t)
@@ -347,11 +379,11 @@ func TestRunsResumeAfterAnApprovalNeedsNoTerminal(t *testing.T) {
 	}
 }
 
-func TestRunsResumeOfAHumanNodeStillToAskNamesATerminal(t *testing.T) {
+func TestRunsResumeOfAHumanNodeStillToAskNamesAWayToDecide(t *testing.T) {
 	s, id := approvedRun(t)
 	cutLog(t, s, id, events.NodeFinished, "w")
 	code, _, errout := resumeCLI(t, s, id)
-	if code != exitGraph || !strings.Contains(errout, "interactive terminal") || strings.Contains(errout, "--approve") {
+	if code != exitGraph || !strings.Contains(errout, "interactive terminal") || !strings.Contains(errout, "--approve ask or --reject ask") {
 		t.Fatalf("code=%d %q", code, errout)
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -153,7 +154,7 @@ func (r resumeRequest) compose(s store.Store, held *store.Reopening, loaded load
 // that announce it.
 func resumedComposition(loaded loadedResume, planned plannedResume, out runOutput) (runComposition, error) {
 	def, launch := loaded.graph.def, loaded.launch
-	decisions, err := resumeDecisions(def, planned.plan, out)
+	decisions, err := resumeDecisions(def, out)
 	if err != nil {
 		return runComposition{}, err
 	}
@@ -174,21 +175,16 @@ func resumedComposition(loaded loadedResume, planned plannedResume, out runOutpu
 	return composition, nil
 }
 
-// resumeDecisions is the decision provider of a resume, which takes no decision
-// from the command line yet (T5). When no human node is left to ask, one without
-// decisions satisfies the preflight, also without a terminal (F3.3 FR3).
-func resumeDecisions(def *graph.Definition, plan resume.Plan, out runOutput) (runtime.DecisionProvider, error) {
-	for _, id := range slices.Concat(plan.Pending, plan.Retried, plan.Waiting) {
-		if def.Nodes[id].Type == humanNodeType {
-			return decisionProvider(def, nil, nil, stdinInteractive(), os.Stdin, out.stderr)
-		}
-	}
-	return cliDecisions{out: out.stderr}, nil
+// resumeDecisions is the provider for the human nodes that --approve and
+// --reject do not name: the prompt on a terminal, else none. The named ones are
+// applied by the runtime from the plan.
+func resumeDecisions(def *graph.Definition, out runOutput) (runtime.DecisionProvider, error) {
+	return decisionProvider(def, nil, nil, stdinInteractive(), os.Stdin, out.stderr)
 }
 
 // resumeStart calls the runtime and words what it refuses for this command.
 func resumeStart(loaded loadedResume, planned plannedResume) func(context.Context, runtime.Executor, runtime.Options) (run.Result, error) {
-	resumption := runtime.Resumption{Log: loaded.log, Plan: planned.plan, Inputs: planned.inputs, Outputs: planned.outputs}
+	resumption := runtime.Resumption{Log: loaded.log, Plan: planned.plan, Inputs: planned.inputs, Outputs: planned.outputs, DecisionComment: decidedByFlag}
 	return func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
 		result, err := runtime.Resume(ctx, loaded.graph.def, resumption, executor, opts)
 		if err != nil && ctx.Err() != nil {
@@ -196,13 +192,21 @@ func resumeStart(loaded loadedResume, planned plannedResume) func(context.Contex
 		}
 		var preflight *run.PreflightError
 		if errors.As(err, &preflight) {
-			for i, diagnostic := range preflight.Diagnostics.Diagnostics {
-				if diagnostic.Code == "E_HUMAN_NO_PROVIDER" {
-					preflight.Diagnostics.Diagnostics[i].Suggestion = "repeat the command in an interactive terminal"
-				}
-			}
+			suggestDecisionFlags(preflight.Diagnostics.Diagnostics)
 		}
 		return result, err
+	}
+}
+
+// suggestDecisionFlags words each human node that no one can answer: what it
+// needs, and the flags of this command that give it.
+func suggestDecisionFlags(diagnostics []graph.Diagnostic) {
+	for i, diagnostic := range diagnostics {
+		if diagnostic.Code == "E_HUMAN_NO_PROVIDER" {
+			node := shellQuote(diagnostic.Location.NodeID)
+			diagnostics[i].Message = fmt.Sprintf("node %q needs a decision and nothing here can ask for one", diagnostic.Location.NodeID)
+			diagnostics[i].Suggestion = "repeat the command with --approve " + node + " or --reject " + node + ", or in an interactive terminal"
+		}
 	}
 }
 

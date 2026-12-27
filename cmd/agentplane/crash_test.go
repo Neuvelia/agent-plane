@@ -132,6 +132,17 @@ type crashChild struct {
 // reads end-of-file when the test ends, however it ends, and not before.
 func startCrashChild(t *testing.T, helperTest, mode string, onStderr bool, args ...string) *crashChild {
 	t.Helper()
+	in, held, err := os.Pipe() // not StdinPipe: Wait would close it
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = errors.Join(in.Close(), held.Close()) })
+	return startCrashChildOn(t, in, helperTest, mode, onStderr, args...)
+}
+
+// startCrashChildOn is startCrashChild with stdin as the child's standard input.
+func startCrashChildOn(t *testing.T, stdin *os.File, helperTest, mode string, onStderr bool, args ...string) *crashChild {
+	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^" + helperTest + "$", "--"}, args...)...)
 	cmd.Env = append(os.Environ(), crashHelperEnv+"="+mode)
 	var pipe io.ReadCloser
@@ -144,12 +155,7 @@ func startCrashChild(t *testing.T, helperTest, mode string, onStderr bool, args 
 	if err != nil {
 		t.Fatal(err)
 	}
-	in, held, err := os.Pipe() // not StdinPipe: Wait would close it
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd.Stdin = in
-	t.Cleanup(func() { _ = errors.Join(in.Close(), held.Close()) })
+	cmd.Stdin = stdin
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

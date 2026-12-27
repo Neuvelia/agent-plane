@@ -165,6 +165,9 @@ For a resumed run (F3.4 O6): `runs resume` reads `resumeProcessFacts` while the
 `Reopening` is held, plans with them, then takes its `DeferredWriter` and passes
 that to `recordProcesses`.
 
+`--approve` / `--reject` of a resume go to the runtime in the plan;
+`cliDecisions` only prompts for the other human nodes.
+
 `runs resume` appends nothing before every precondition passed, and treats the
 manifest as untrusted: a new launch setting needs its check in `restoreLaunch`.
 It changes the process working directory to the recorded workspace, so resolve

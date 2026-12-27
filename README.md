@@ -140,9 +140,11 @@ retry is also refused while files that the interrupted node changed outside its 
 that the execution policy had blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run. It
 takes the launch settings of the first process (workspace directory, adapters, `--redact-env` names, whose variables
 must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
-the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. Not yet resumable: graphs with
-`isolation: worktree`, waiting human nodes and decisions given with `--approve` / `--reject`, and, without a terminal,
-a run in which a human node has yet to ask. A secret that was changed since the first process is not noticed: its old
+the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. A human node that waited
+keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the prompt on a terminal. The flags also
+decide, in advance, a human node that has yet to ask, or one named in `--retry`; without a terminal every human node
+that the resume asks needs one. Not yet resumable: graphs with
+`isolation: worktree`. A secret that was changed since the first process is not noticed: its old
 value can reach the log and the command's output.
 
 `runs orphans` reports the processes a stored run may have left behind after its runner died

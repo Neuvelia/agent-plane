@@ -83,6 +83,7 @@ const (
 	WarnSecretsNotCompared  WarningCode = "secrets_not_compared"
 	WarnLeftoversRestored   WarningCode = "leftovers_restored"
 	WarnLeftoversIncomplete WarningCode = "leftovers_incomplete"
+	WarnDecisionNotFinished WarningCode = "decision_not_finished"
 )
 
 // Warning is one finding that does not stop a resume. Text names the finding and
@@ -200,6 +201,21 @@ func processWarnings(findings []ProcessFinding) []Warning {
 			text += " (" + pidList(pids) + ")"
 		}
 		warnings = append(warnings, Warning{Code: w.code, PIDs: pids, Text: text})
+	}
+	return warnings
+}
+
+// decisionWarnings names each retried node that already holds a decision: the
+// retry asks again, and the person may not expect that.
+func decisionWarnings(retried []string, decided map[string]string) []Warning {
+	warnings := []Warning{}
+	for _, id := range retried {
+		if decision, ok := decided[id]; ok {
+			warnings = append(warnings, Warning{
+				Code: WarnDecisionNotFinished, PIDs: []int{},
+				Text: fmt.Sprintf("node %q was already decided (%s), but its end is not recorded; the retry asks for a decision again", id, decision),
+			})
+		}
 	}
 	return warnings
 }

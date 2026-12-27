@@ -65,10 +65,12 @@ type preflightRequest struct {
 	executor   Executor
 	options    Options
 	bind       bindRun
+	// asks lists the human nodes that need Options.Decisions.
+	asks []string
 }
 
 func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (runPreparation, error) {
-	return preflight(ctx, preflightRequest{definition: definition, inputs: inputs, executor: executor, options: options, bind: compileRunBindings})
+	return preflight(ctx, preflightRequest{definition: definition, inputs: inputs, executor: executor, options: options, bind: compileRunBindings, asks: firstHumanNode(definition)})
 }
 
 func preflight(ctx context.Context, request preflightRequest) (runPreparation, error) {
@@ -149,7 +151,7 @@ func (p *runPreparation) checkNodes(ctx context.Context, request preflightReques
 	if err != nil {
 		return err
 	}
-	return preflightHuman(definition, options.Decisions)
+	return preflightHuman(definition, options.Decisions, request.asks)
 }
 
 // admitAndResolveSecrets is F3.9 requirement 9: the policy stage decides and

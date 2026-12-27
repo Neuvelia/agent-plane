@@ -210,43 +210,6 @@ cat >/dev/null
 printf '{"summary":"done","artifacts":[]}' >"$result"
 `
 
-// humanRun is a finished resumable run of w, then a human node.
-func humanRun(t *testing.T) (store.Store, string) {
-	t.Helper()
-	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
-	path := graphFile(t, `schema_version: 0
-id: resumed-human
-inputs: {}
-nodes:
-  w:
-    type: shell
-    config: {command: /bin/sh, args: [-c, "printf w"]}
-    outputs: {stdout: {type: string}}
-  ask:
-    type: human
-    inputs: {in: {type: string, required: true}}
-    config: {prompt: ok}
-    outputs: {decision: {type: string}}
-edges: [{from: w.outputs.stdout, to: ask.inputs.in}]
-outputs: {}
-`)
-	dir := t.TempDir()
-	if code, _, errout := cli(t, "run", path, "--store-dir", dir, "--resumable", "--approve", "ask"); code != exitOK {
-		t.Fatalf("code=%d %s", code, errout)
-	}
-	id, _ := onlyRun(t, dir)
-	return store.Store{Dir: dir}, id
-}
-
-// What the runtime cannot resume yet (T5) is refused without an E_RESUME code.
-func TestRunsResumeRefusesWaitingAndDecidedHumanNodes(t *testing.T) {
-	s, id := humanRun(t)
-	cutLog(t, s, id, events.ApprovalRequested, "ask")
-	requireCommandRefused(t, s, id, refusalCase{exit: exitRun, message: "waiting human nodes is not supported yet: ask"})
-	cutLog(t, s, id, events.NodeFinished, "w")
-	requireCommandRefused(t, s, id, refusalCase{args: []string{"--approve", "ask"}, exit: exitRun, message: "decisions given in advance is not supported yet: ask"})
-}
-
 func TestRunsResumeRefusesIsolatedNodes(t *testing.T) {
 	f := newShellIsolationFixture(t)
 	node := shellIsolationNode("iso", "", "echo made > made.txt")
