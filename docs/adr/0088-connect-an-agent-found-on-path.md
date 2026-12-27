@@ -47,6 +47,10 @@ Rejected. ADR-0025 keeps paths out of the capability report.
 
 - One click and one confirmation connect an installed agent.
 - A program found on PATH is run by the engine (version check and runs) once the person has confirmed it.
+- "Found" does not mean "can start". The search checks only that a regular executable file is there, and the adapters
+  probe and run it without PATH. A program that is a script starting with `#!/usr/bin/env node` (an npm install of
+  Codex, Gemini CLI or GitHub Copilot CLI; ADR-0054, ADR-0056) usually fails its first check right after Connect.
+  Settings, Agents then says that a standalone program is needed.
 - The PATH is the app's own. An app started from a desktop launcher may have a shorter PATH than a terminal; then the
   engine does not report the agent as found either, and "Choose program" still works.
 - The confirmation's two languages live in Electron main, chosen by the system language, not by the in-app language.

@@ -876,6 +876,7 @@ export const pl: Record<MessageKey, string> = {
   'settings.agents.absent': 'Nie widać programu {agent} na tym komputerze. Zainstaluj go albo użyj „Wybierz program…”, jeśli wiesz, gdzie jest.',
   'settings.agents.connect': 'Podłącz',
   'settings.agents.found': '{agent} jest już na tym komputerze. Podłącz go, żeby Twoje grafy mogły z niego korzystać.',
+  'settings.agents.standalone': 'Aplikacja potrzebuje samodzielnego programu agenta. Niektóre instalacje z npm uruchamiają się przez Node.js, a takich aplikacja nie potrafi uruchomić.',
   'settings.agents.notFound': 'Tego programu już tam nie ma. Wskaż go samodzielnie przyciskiem „Wybierz program…”.',
   'settings.agents.missingKey': 'Ten agent potrzebuje jeszcze klucza: {names}. Ustaw go jako zmienną środowiskową i uruchom aplikację ponownie. Jak to zrobić, pokazują „Zaawansowane”.',
   'settings.agents.or': 'lub',

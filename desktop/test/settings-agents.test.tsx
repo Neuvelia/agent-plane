@@ -385,6 +385,13 @@ describe('Settings, Agents: Connect (F2.14 requirement 1a, ADR-0088)', () => {
     expect(q('agent-notice-claude')?.textContent).toContain('Choose program')
   })
 
+  it('[F2.14-AC11] says that a standalone program is needed when a connected one does not start', async () => {
+    capabilities = report([{ id: 'claude', kind: 'agent_adapter', status: 'error', reason: 'probe_failed' }])
+    bridge.agentSettings.mockResolvedValue(view(table({ claude: { file: 'claude', source: 'chosen' } })))
+    await openAgents()
+    expect(q('agent-claude')?.textContent).toContain('standalone program')
+  })
+
   it('[F2.14-AC11] offers Connect only for a found program, nothing chosen, on a system with agents', () => {
     const line = (reason: string, over: Partial<AgentRow> = {}) => ({ id: 'claude', tool: { ...found, kind: 'agent_adapter' as const, status: 'not_configured' as const, version: '', reason }, config: row('claude', 'Claude Code', over) })
     expect(canConnect(line('found_on_path'), 'linux')).toBe(true)

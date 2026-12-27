@@ -1,4 +1,5 @@
 import type { AgentConfig, AgentEntry, CatalogueRow } from './agents.cjs'
+import type { RestartGate } from './agentSidecar.cjs'
 
 /** Why the login shell could not be read (ADR-0080 decision 3). */
 export type LoginShellReason = 'no_shell' | 'unsupported_shell' | 'timed_out' | 'exit_failed' | 'unreadable'
@@ -21,9 +22,9 @@ export interface AgentRowView {
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]
-  /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080). */
   /** The provider's key names; any one of them signs the agent in. */
   providerNames?: string[]
+  /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080). */
   env: AgentEnvView[]
   /** serve refused this row's configuration at the last start (exit 2); it runs without it. */
   invalid: boolean
@@ -64,6 +65,9 @@ export interface AgentSettings {
   setExtraNames(id: unknown, names: unknown): AgentChange
 }
 
+export type AppliedChange = Exclude<AgentChange, { ok: true }> | { ok: true; applied: 'restarted' | 'pending' | 'failed'; settings: AgentSettingsView }
+
+export function applyChange(settings: Pick<AgentSettings, 'markPending' | 'view'>, gate: Pick<RestartGate, 'requestRestart'>, result: AgentChange): Promise<AppliedChange>
 export function createAgentSettings(file: string, deps: AgentSettingsDeps): AgentSettings
 export function binaryOf(row: CatalogueRow, entry: AgentEntry | undefined, env: Record<string, string | undefined>): { path: string | null; source: AgentBinarySource }
 export function agentNamesOf(row: CatalogueRow, entry: AgentEntry | undefined): string[]
