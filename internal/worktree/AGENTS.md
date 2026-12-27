@@ -20,7 +20,8 @@ sandbox.
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
 | Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
-| Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
+| Three-way integration with `merge-tree --write-tree`, conflict paths, refusal of a unit outside its rules | `integrate.go` |
+| What integration would deliver, read without writing the index (F3.9a T7) | `delivered.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Refusal of configured filter and merge drivers | `drivers.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
@@ -94,6 +95,13 @@ sandbox.
   may reach 256). `Snapshot` and `Integrate` validate refs against the exact
   pattern before use, refuse a symbolic ref, and every `update-ref` uses
   `--no-deref`.
+- `Delivered` writes no object and never the worktree's index: it works on a
+  private copy, keeping its modification time. It compares with the base commit,
+  never `HEAD`, without rename detection.
+- A `Unit` with rules is refused before `update-ref` when a path outside them
+  differs between the base and the unit, or between the tip and the merged tree.
+  Keep both comparisons: a merge follows renames of other units. nil rules
+  restrict nothing; empty rules allow no change.
 - `Snapshot` never moves a branch and never touches the source index or working
   tree; it excludes ignored files and rejects nested repositories. `Integrate`
   uses `merge-tree`, so it needs no working tree, never auto-resolves a
@@ -126,6 +134,7 @@ Read `docs/features/F3.1-workspace-isolation.md`,
   for the parser and real bind mounts. Mount only throwaway directories, through
   `testenv.BindMount`, which unmounts before temporary directories are deleted.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
+- Delivered changes and the refusal of out-of-rules units: `delivered_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Windows owner, access list and path limit: `root_windows_test.go`, `names_test.go`.
 - Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.

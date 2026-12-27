@@ -534,3 +534,36 @@ func TestUnreadableChangesAfterAGreenGatePublishNothing(t *testing.T) {
 		t.Fatal("an unchecked attempt was accepted")
 	}
 }
+
+// Requirement 18: a path that spells a redacted value is redacted in the
+// evidence of the attempt's check and of the refused integration.
+//
+// roadmap: F3.9-AC11
+func TestContainedViolationEvidenceHoldsNoRedactedValue(t *testing.T) {
+	const value = "s3cretvalue"
+	for name, lateAt := range map[string]int{"attempt": 1, "integration": 2} {
+		t.Run(name, func(t *testing.T) {
+			d, a := oneWriter(t, writtenRepo(t), func(*testing.T, string) {})
+			workspaces := newGitWorkspaces(t)
+			calls := 0
+			late := deliveredSeam{gitWorkspaces: workspaces, delivered: func(ctx context.Context, w runtime.Workspace) ([]string, error) {
+				calls++
+				if calls == lateAt && lateAt == 1 {
+					isoWrite(t, w.Path(), value+".txt", "x\n")
+				}
+				seen, err := workspaces.Delivered(ctx, w)
+				if calls == lateAt && lateAt == 2 {
+					isoWrite(t, w.Path(), value+".txt", "x\n")
+				}
+				return seen, err
+			}}
+			options := containedOptions(late, graph.PolicyModeEnforce)
+			options.LogRedactions = []string{value}
+			result := runContained(t, d, compose(a), options)
+			violations := violationsOf(result.Events, "a")
+			if len(violations) != 1 || len(violations[0].Evidence) != 1 || strings.Contains(violations[0].Evidence[0], value) {
+				t.Fatalf("violations = %+v", violations)
+			}
+		})
+	}
+}

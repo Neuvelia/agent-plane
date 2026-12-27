@@ -775,7 +775,7 @@ secrets:
 
 ## Execution policy (F3.9a T1, ADR-0029)
 
-**A policy is evaluated but not yet enforced by any mechanism.** Since F3.9a T4
+**A policy is not a sandbox: only the permissions named below are enforced.** Since F3.9a T4
 every run evaluates a declared policy before `run_started`: it decides each
 permission's enforcement state on this machine, admits or denies secret grants,
 prints the permissions report (`agentplane run`) and records one
@@ -785,17 +785,38 @@ run a sidecar starts; the effective mode is the stronger of the runner's and
 the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
 this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events; under `serve`, `POST /runs`
-refuses the run with 422 and writes no store entry): today that is every Shell request
-(launcher enforcement is T5, kernel confinement F3.9b) and every Agent request
-(`paths.write` under `isolation: worktree` becomes `contained` with the
-integration refusal of T7). A node holding a secret in
+refuses the run with 422 and writes no store entry). Enforced today: Shell
+`shell` and `commands` (the launcher, F3.9a T6a) and Agent `paths.write` under
+`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `paths.write` and
+`network` (kernel mechanisms, F3.9b), Agent `paths.write` without
+`isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`), and a node
 that fails policy preflight has its grants denied (`secret_policy_denied`);
 nothing is resolved for a denied grant. A `paths.write` pattern whose directory
 leaves the node's root through a symbolic link fails preflight in enforce mode
 (`policy_root_escapes`); in audit mode it is a warning in the report and the
-permission is recorded `unenforceable`. Violations are T6; the integration refusal for isolated
-Agents is T7. A `policy` holding only `human_gate_at` (below) is not an execution
+permission is recorded `unenforceable`.
+
+**`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
+`config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the
+two may differ. The Agent can still write anywhere in its worktree. After each
+attempt, and again after a green Gate, the runtime lists what integration would
+deliver compared with the run's base commit: changed, committed, deleted and
+untracked files and both names of a rename, without staging anything. A path
+outside the patterns ends the node at once as `policy_blocked` (a `blocked`
+`policy_violation` with reason `out_of_scope_write`, a red `execution_policy`
+check, no retry, nothing integrated). The integration step repeats the check,
+also against what the merge would change on the integration tip, because a merge
+follows renames that other units made; a refusal there withdraws the node's
+accepted outputs, while its `attempt_finished` and `return_envelope` events,
+recorded before it, stay in the trace. In `audit` mode an out-of-scope Agent
+write is one `recorded` violation over the node's scan window, in a shared
+workspace (a Git work tree root) or a worktree, and changes nothing.
+
+Limits: the worktree is no sandbox, and a write to an absolute path outside it
+is not seen; files ignored by Git are not checked in `enforce` because they are
+not integrated, while the `audit` window includes them; the blast radius does
+not read these violations yet (F3.9d T5). A `policy` holding only `human_gate_at` (below) is not an execution
 policy: it draws no report and no event.
 
 A graph may declare an optional top-level `policy` and a Shell or Agent node an
