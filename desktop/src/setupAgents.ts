@@ -94,7 +94,6 @@ export function foldAgents(states: readonly AgentState[]): { shown: AgentState[]
   return { shown: states.filter((s) => !folded.includes(s)), folded }
 }
 
-/** Agents run on Linux and macOS only; elsewhere the step says so instead of listing failures. */
 /**
  * The agents whose bundled graph setup may offer: connected, with the key that graph names. Claude Code's
  * template names ANTHROPIC_API_KEY only, so a subscription token alone would stop its first run.
