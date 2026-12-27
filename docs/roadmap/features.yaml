@@ -306,6 +306,8 @@ features:
         evidence:
           - "cmd/agentplane/adapter_test.go::TestCLIExplicitCodexAdapterAgentAndShell"
           - "internal/agent/codex/adapter_test.go::TestFakeExecutionGitEvidenceAndSafeProgress"
+          - "internal/agent/codex/guard_test.go::TestGitControlFileChangeFailsTheRun"
+          - "internal/agent/codex/guard_test.go::TestIgnoreRulesIsPassedWhenListed"
           - "docs/validation/F1.2-codex-smoke.md"
       - id: F1.2-AC2
         text: "Brak zainstalowanego CLI daje actionable error, nie panic."
@@ -781,6 +783,12 @@ features:
           - "desktop/test/settings.test.tsx::F2.10-AC3"
           - "desktop/src/screens.stories.tsx"
           - "internal/runtime/desktop_diff_fixture_test.go::TestDesktopAgentDiffApprovalFixture"
+      - id: F2.10-AC4
+        text: "Widoki zatwierdzenia pokazują ukryte znaki jako widoczne znaczniki, oznaczają uciętą wartość kontekstu i pozwalają rozwinąć wszystkie zmienione pliki (poza dozwolonymi ścieżkami najpierw)."
+        status: met
+        evidence:
+          - "desktop/test/approval-text.test.tsx::F2.10-AC4"
+          - "desktop/src/screens.stories.tsx"
     out_of_scope:
       - "Granularne role użytkowników dopiero Team."
       - "Model blast radius: F3.9d (ADR-0071)."
@@ -812,7 +820,7 @@ features:
         note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); uruchomienie agenta nadal wymaga AGENTPLANE_CODEX_BIN i CLI (F2.14)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
-    decisions: ["ADR-0025", "ADR-0048"]
+    decisions: ["ADR-0025", "ADR-0048", "ADR-0087"]
     divergences:
       - text: "Brak agentów w silniku desktopu: starter agentowy uruchamia się tylko przez CLI. Część dotycząca workspace zamknięta przez F2.13 (wybór repozytorium w szablonie, F2.13-AC6)."
         issue: 283
@@ -845,9 +853,27 @@ features:
       - id: F2.12-AC3
         text: "Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows)."
         status: open
+      - id: F2.12-AC4
+        text: "Wbudowane grafy z agentem nie nazywają żadnego produktu; adapter jest wartością do uzupełnienia."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestTemplatesNameNoAgent"
+      - id: F2.12-AC5
+        text: "Wybór agenta przy tworzeniu grafu (i w ostatnim kroku setupu) uzupełnia adapter i nazwy zmiennych, nigdy wartości; uzupełniony graf przechodzi walidację i reguły bezpieczeństwa."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules"
+          - "desktop/test/template-agent.test.tsx::F2.12-AC5"
+          - "desktop/test/setup.test.tsx::F2.12-AC5"
+      - id: F2.12-AC6
+        text: "Każdy graf ma jedną nazwę po angielsku i po polsku, tę samą w wyborze i w setupie; nowy graf dostaje nazwę w języku aplikacji."
+        status: met
+        evidence:
+          - "desktop/test/templates.test.tsx::F2.12-AC6"
+          - "desktop/test/template-agent.test.tsx::F2.12-AC6"
     out_of_scope:
       - "Publiczny marketplace poza MVP."
-    decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089"]
     divergences: []
     tasks: []
   - id: F3.1
@@ -1140,6 +1166,7 @@ features:
           - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
+          - "internal/runtime/redaction_shapes_test.go::TestResolvedMultiLineSecretIsMaskedInCommonRenderings"
         note: "YAML: a graph holding the resolved value is refused before the store copies it, and a clean graph's stored graph.yaml snapshot holds no form of it. SQLite reads as the JSONL run store (ADR-0027, D11): a Shell node that echoes its env-provider secret leaves no form of it in events.jsonl or graph.yaml. Standard export (F3.7 T5, ADR-0075): the JSON and CSV export of such a run, with and without --record-values and for a failed node, holds no raw, escaped, hex, percent-encoded or Base64 form; a negative control splices the value into the same export documents as a JSON-escaped string, a CSV-quoted cell and Base64 and the scan reports each. Redaction is best effort: a value the runner does not know is not covered (F3.8 requirement 10)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
@@ -2251,9 +2278,11 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json or .cursor/hooks.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json and .cursor/hooks.json are skipped (owner decision A, ADR-0053)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json or .claude/settings.local.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json and .claude/settings.local.json are skipped (owner decision A, ADR-0053)."
         status: met
         evidence:
+          - "internal/agent/cursor/permissions_test.go::TestHookAndSandboxConfigStopsTheChild"
+          - "internal/agent/cursor/permissions_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/cursor/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/cursor/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/cursor/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
@@ -2367,9 +2396,10 @@ features:
         evidence:
           - "internal/agent/grok/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2e-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok or .env entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok is skipped, owner decision A, ADR-0055)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok, .env, .mcp.json, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json or .cursor/mcp.json entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json and .cursor/mcp.json are skipped, owner decision A, ADR-0055)."
         status: met
         evidence:
+          - "internal/agent/grok/adapter_test.go::TestCompatibilityConfigFailsClosed"
           - "internal/agent/grok/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/grok/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/grok/adapter_test.go::TestWorkspaceConfigFailsClosed"
@@ -2414,9 +2444,10 @@ features:
           - "internal/agent/grok/progress_test.go::TestOversizedOptionalRecordIsSkipped"
           - "internal/agent/grok/adapter_test.go::TestBadFinalResultNeverAccepted"
       - id: F1.2e-AC8
-        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME."
+        text: "argv never contains a forbidden flag (--permission-mode bypassPermissions, --permission-mode auto, --sandbox off, any --dangerously-*) or task text; the environment equals environment_refs plus the private HOME and the Claude and Cursor compatibility switches set to false."
         status: met
         evidence:
+          - "internal/agent/grok/adapter_test.go::TestCompatibilityScannersAreSwitchedOff"
           - "internal/agent/grok/adapter_test.go::TestArgvAndEnvironment"
       - id: F1.2e-AC9
         text: "The correction loop passes feedback on stdin."
@@ -2475,9 +2506,11 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot in an ancestor that is the real user home is skipped (owner decision A)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
         status: met
         evidence:
+          - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
           - "internal/agent/copilot/adapter_test.go::TestWorkspaceConfigFilesFailClosed"
@@ -4080,14 +4113,15 @@ features:
           - "desktop/e2e/demo.cjs::F2.13-AC5"
         note: "Main half in desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx; inspector and template halves (non-ready entries not offered); engine half: an unreadable folder is not_accessible (internal/api). e2e (slice D): a deleted folder shows missing after Check again, stays in the file and the list, and is a disabled option in the inspector's workspace picker and New run's repository choice. not_accessible (chmod 000) is not exercised in the e2e: the agent container runs as root, which reads the folder anyway; the Go and vitest halves cover it."
       - id: F2.13-AC6
-        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so with an agent chosen too the placeholder diagnostic is gone without hand-editing; Choose later sends no workspace edit."
         status: met
         evidence:
-          - "cmd/agentplane/templates_test.go::TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic"
+          - "cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules"
+          - "cmd/agentplane/templates_test.go::TestTemplateRepositoryFillAloneLeavesTheAgentToChoose"
           - "desktop/test/template-repository.test.tsx::F2.13-AC6"
           - "desktop/test/no-graph-rules.test.ts::the template repository fill reads only the index"
           - "desktop/e2e/demo.cjs::F2.13-AC6"
-        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation leaves only the declared warnings, sets every workspace to the root and changes only the placeholder lines (the # FILL: comment is kept). Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Fill in later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Fill in later and an empty list send no edit and keep the draft byte-identical. e2e (slice D): agent-scoped-approval created with a listed repository chosen shows no issue, saves a file that differs from the template only in the id and the workspace line (the # FILL: comment kept), and the CLI reports no E_NODE_CONFIG_INVALID."
+        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation changes only that line (the # FILL: comment is kept); with the agent chosen too (ADR-0089) only the declared warnings remain. Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Choose later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Choose later and an empty list send no edit and keep the draft byte-identical. e2e (slice D): agent-scoped-approval created with a listed repository chosen saves a file that differs from the template only in the id and the workspace line (the # FILL: comment kept); that engine has no agent connected, so the one diagnostic left is the adapter's (changed with ADR-0089, not yet run)."
       - id: F2.13-AC7
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: met

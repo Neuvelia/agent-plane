@@ -73,6 +73,18 @@ shared workspace; `runs resume` starts only the adapter binaries its own flags n
 command Gates run with the user's rights and can write any store, so this does not cover them. The log and the launch
 manifest are not signed.
 
+## Run store and Git
+
+A run store directory that the runner creates gets a `.gitignore` holding `*`, so Git does not offer run history
+for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
+add the ignore rule yourself. This is not access control: every process running as the user can read the store.
+
+## Redaction forms
+
+Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,
+Base64, JSON-escaped, line-ending and per-line forms (ADR-0029). Redaction is best effort: other transformations
+are not recognized. The workspace scan looks for raw values in the content and names of changed files.
+
 ## Future blast radius model
 
 Expected classes:

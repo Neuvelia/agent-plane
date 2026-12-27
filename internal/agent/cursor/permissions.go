@@ -36,26 +36,31 @@ var (
 )
 
 // workspaceConfigFiles are workspace files the CLI may read that could widen
-// permissions or add MCP servers, which the private configuration must not be
-// overridable by. A workspace, or any ancestor directory of it up to the
+// permissions or the sandbox, add MCP servers or set hooks: a repository does
+// not configure the CLI (ADR-0053, amendment 2026-12-26). The Claude Code
+// settings files are here because the CLI can load their hooks. A workspace, or any ancestor directory of it up to the
 // filesystem root, holding one fails with cursor_workspace_config.
-// ASSUMED(spike): the list itself, that `.cursor/hooks.json` can run commands,
+// ASSUMED(spike): the list itself, that the CLI loads hooks from
+// `.cursor/hooks.json` and the Claude settings files in print mode,
 // and that the CLI may look for these files in ancestor directories of the
 // working directory. `.cursor/environment.json` and `.cursor/` directories
 // nested below the workspace root are not checked (open items in ADR-0053 D4).
 // Rules files and AGENTS.md are not here because they are untrusted context,
 // not configuration.
-var workspaceConfigFiles = []string{".cursor/cli.json", ".cursor/mcp.json", ".cursor/hooks.json"}
+var workspaceConfigFiles = []string{
+	".cursor/cli.json", ".cursor/mcp.json", ".cursor/hooks.json", ".cursor/sandbox.json",
+	".claude/settings.json", ".claude/settings.local.json",
+}
 
 // userLevelConfigFiles are the workspaceConfigFiles the CLI also reads from
-// $HOME (global MCP servers and hooks). The adapter gives the CLI a private
+// $HOME (global MCP servers, hooks and sandbox settings). The adapter gives the CLI a private
 // HOME, so in the real home directory they are not read through HOME, and the
 // ancestor walk skips them there (owner decision A, ADR-0053 D4).
 // `.cursor/cli.json` is project configuration and is still checked in the
 // home directory. ASSUMED(spike): the CLI does not also read these files from
 // the real home by another path (its own ancestor lookup, an absolute path or
 // a variable other than HOME); if it does, this skip lets them steer the run.
-var userLevelConfigFiles = []string{".cursor/mcp.json", ".cursor/hooks.json"}
+var userLevelConfigFiles = []string{".cursor/mcp.json", ".cursor/hooks.json", ".cursor/sandbox.json", ".claude/settings.json", ".claude/settings.local.json"}
 
 // configWalk bounds the ancestor walk of the configuration check.
 type configWalk struct {
@@ -153,7 +158,7 @@ func checkConfigDir(dir, where string, home cliproc.UserHome) error {
 		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
 		switch {
 		case err == nil:
-			return fail("workspace_config", where+" holds a Cursor configuration file ("+rel+") that could widen permissions or add MCP servers; remove it or use another workspace", nil)
+			return fail("workspace_config", where+" holds a Cursor configuration file ("+rel+") that could widen permissions, add MCP servers or set hooks; remove it or use another workspace", nil)
 		case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
 			return fail("workspace_config", "cannot inspect "+where+" for Cursor configuration files", err)
 		}

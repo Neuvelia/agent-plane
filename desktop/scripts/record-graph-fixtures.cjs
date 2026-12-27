@@ -296,15 +296,15 @@ outputs: {}
       write('graph-edit-add-next.json', preview)
     }
     if (process.env.AP_RECORD === 'add-next') return
-    // F2.12: the engine's answer for a draft of the agent template, whose workspace is the one value to fill.
+    // F2.12: the engine's answer for a draft of the agent template, whose agent and workspace are the values to fill.
     // AP_RECORD=templates records only this.
     const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: new-graph')
     if (process.env.AP_RECORD !== 'editor-v2') write('graph-validate-template-agent-scoped-approval.json', (await call('POST', '/graphs/validate', { text: template })).body)
     if (process.env.AP_RECORD === 'templates') return
     // F2.5e: New run's answers for a saved graph with an Agent node and a required input
-    // (the fix-issue template with its workspace filled). AP_RECORD=newrun records only this.
+    // (the fix-issue template with its agent and workspace filled). AP_RECORD=newrun records only this.
     const fixIssue = path.join(dir, 'fix-issue.yaml')
-    fs.writeFileSync(fixIssue, fs.readFileSync(path.join(root, '.agents', 'templates', 'fix-issue.yaml'), 'utf8').replace(/^(\s*workspace:) "".*$/m, '$1 /work/repo'))
+    fs.writeFileSync(fixIssue, fs.readFileSync(path.join(root, '.agents', 'templates', 'fix-issue.yaml'), 'utf8').replace(/^(\s*adapter:) "".*$/m, '$1 codex').replace(/^(\s*workspace:) "".*$/m, '$1 /work/repo'))
     const fixGrant = (await call('POST', '/graphs/grants', { path: fixIssue, mode: 'open' })).body.grant
     write('graph-open-fix-issue.json', (await call('POST', '/graphs/open', { grant: fixGrant })).body)
     write('graph-validate-fix-issue.json', (await call('POST', '/graphs/validate', { grant: fixGrant })).body)

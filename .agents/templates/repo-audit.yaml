@@ -1,22 +1,21 @@
-# Template: a read-only repository audit by a coding agent. The task text is fixed
-# in the graph, so no input is needed. The agent may not change any file:
-# allowed_paths is empty, so the reported_file_scope gate rejects every reported
-# change and the loop retries at most 3 times. A person approves before the agent
-# call and reads the report afterwards.
-# Fill the workspace before running. Agent nodes run through
-#   agentplane run FILE --adapter codex --codex-bin /absolute/path/to/codex
-# Codex authentication needs a named environment reference (for example
-# CODEX_HOME) under config.environment_refs; add it deliberately, it is left out here.
-# The shell node only prints text. Nothing is staged, committed, pushed or sent.
+# Template: an AI agent looks over the whole project and changes nothing. The task
+# text is fixed in the graph, so no input is needed. allowed_paths is empty, so the
+# reported_file_scope gate rejects every reported change and the agent is tried at
+# most 3 times. A person approves before the agent call and reads the report
+# afterwards. The shell node only prints text.
+# Choose the AI agent and fill the workspace before running. "New graph" in the
+# app fills both for you. From the command line, pass --adapter for the agent in
+# config.adapter and the flag for its program. Name the variables the agent needs
+# to sign in under config.environment_refs, and pass --redact-env for each.
 schema_version: 0
 id: repo-audit
-name: Read-only repository audit
+name: AI looks over the whole project
 inputs: {}
 nodes:
   confirm_start:
     type: human
     config:
-      prompt: Start the audit agent on this repository? This may use a paid model.
+      prompt: Start the AI agent on this repository? This may use a paid model.
     outputs:
       decision: {type: string, required: true}
   audit:
@@ -24,7 +23,7 @@ nodes:
     inputs:
       start: {type: string, required: true}
     config:
-      adapter: codex
+      adapter: "" # FILL: id of the AI agent to use
       workspace: "" # FILL: absolute path of the Git repository to audit
       allowed_paths: [] # REVIEW: empty means the auditor must not change any file
       task: Audit this repository without changing any file. Report structure, risky areas, missing tests and unclear documentation as a prioritized list. # REVIEW: the audit instructions
@@ -46,7 +45,7 @@ nodes:
   read_report:
     type: human
     config:
-      prompt: Read the audit report. Acknowledge it? A model audit is advice, not proof.
+      prompt: Read the audit report. Acknowledge it? An AI report is advice, not proof.
       context_inputs: [summary]
     inputs:
       summary: {type: string, required: true}

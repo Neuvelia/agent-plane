@@ -1,4 +1,4 @@
-// Package secretscan looks for granted secret values in the content of named
+// Package secretscan looks for granted secret values in the names and content of
 // workspace files (F3.8 requirement 13, ADR-0029). It is a file adapter only:
 // it receives root-relative paths and decides nothing about which paths matter,
 // whether a hit is an error or what a run does about it. It reports facts as
