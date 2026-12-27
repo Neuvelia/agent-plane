@@ -133,8 +133,18 @@ func TestImportResolvesARelativeCwdAgainstWorkdir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(document), "a path of this machine") || strings.Contains(string(document), filepath.Base(filepath.Dir(workdir))+string(filepath.Separator)+"sub") {
+	if !strings.Contains(string(document), "a path of this machine") {
 		t.Fatalf("report %s", document)
+	}
+	// JSON escapes the separators of a Windows path.
+	escaped, err := json.Marshal(workdir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leaked := range []string{strings.Trim(string(escaped), `"`), "sub"} {
+		if strings.Contains(string(document), leaked) {
+			t.Errorf("report names %q: %s", leaked, document)
+		}
 	}
 }
 
