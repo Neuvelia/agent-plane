@@ -136,7 +136,8 @@ API (ADR-0060); `agentplane adapters --json` lists the adapter table as names on
 `runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
 not offered on Windows yet). Succeeded nodes are not run again. A node that started without a recorded end may have had
 side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
-retry is also refused while files that the interrupted node changed outside its allowed paths still differ. It
+retry is also refused while files that the interrupted node changed outside its allowed paths still differ. A node
+that the execution policy had blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run. It
 takes the launch settings of the first process (workspace directory, adapters, `--redact-env` names, whose variables
 must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
 the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. Not yet resumable: graphs with
