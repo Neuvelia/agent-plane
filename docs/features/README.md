@@ -18,7 +18,7 @@ Implementation should not begin for a non-trivial roadmap feature until its spec
 - `F0.6-event-model.md`
 - `F0.7-cli-runner.md`
 
-Derived draft: `F0.1a-agentctl-graph-import.md` (ADR-0069 accepted 2026-12-21; one-way import of agentctl YAML v1 graphs, #206).
+Derived, implemented: `F0.1a-agentctl-graph-import.md` (ADR-0069 accepted 2026-12-21; one-way import of agentctl YAML v1 graphs, #206).
 
 ## Phase 1 - Agent Loop
 

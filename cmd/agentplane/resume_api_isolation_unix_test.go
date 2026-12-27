@@ -37,6 +37,7 @@ func crashedIsolatedServe(t *testing.T, f isolatedRun) string {
 	if err := child.cmd.Wait(); err == nil {
 		t.Fatal("the server was not killed")
 	}
+	awaitRecordedEnd(t, f.dir) // the node that killed the server dies right after it
 	return started.RunID
 }
 

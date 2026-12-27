@@ -63,8 +63,8 @@ type ExecutionObservation struct {
 	// for nodes without assignment and for a loop's embedded Gate, prints only a
 	// count and refuses serialization; only the process launcher reads it.
 	SecretEnv secrets.Env
-	// Launch holds the launcher restrictions of a Shell node run (F3.9a T6a).
-	// It is empty for every other node type and for a loop's embedded Gate.
+	// Launch holds the launcher restrictions of a Shell node run or of a loop's
+	// test_command Gate (F3.9a T6a). It is empty for every other invocation.
 	Launch LaunchRestrictions
 }
 type ObservedExecutor interface {
@@ -256,7 +256,8 @@ type runMachine struct {
 	grants map[string]secrets.Env
 	// policy holds the policy_evaluated payload of each node that gets one.
 	policy map[string]events.PolicyEvaluatedPayload
-	// launch holds the launcher rules of each Shell node that has any; read
+	// launch holds the launcher rules of each Shell node, and of each node with a
+	// test_command Gate, that has any; read
 	// only by launchFor.
 	launch map[string]LaunchRestrictions
 	// writes holds the paths.write rules of each Shell node whose writes the

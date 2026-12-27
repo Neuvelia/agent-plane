@@ -117,7 +117,7 @@ or downloads, no auto-update (the app makes no update request).
 
 ```text
 agentplane graph validate PATH [--json]
-agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json]
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
 agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
 agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
@@ -136,7 +136,8 @@ API (ADR-0060); `agentplane adapters --json` lists the adapter table as names on
 `runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
 not offered on Windows yet, and the desktop app has no resume control). Nodes recorded as succeeded are not run again; results are recorded when all nodes running together have ended, so a node that finished beside one still running counts as started without a recorded end (whether to record each node as it ends is an open owner question). A node that started without a recorded end may have had
 side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
-retry is also refused while files that the interrupted node changed outside its allowed paths still differ. It
+retry is also refused while files that the interrupted node changed outside its allowed paths still differ. A node
+that the execution policy had blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run. It
 takes the launch settings of the first process (workspace directory, adapters, `--redact-env` names, whose variables
 must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
 the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. A human node that waited
@@ -198,8 +199,10 @@ explicit graph and edge bindings, and a deterministic final graph output. Its
 Shell nodes map selected string inputs to child environment variables with
 `input_env`; the dependent output includes both branch values. The example
 uses `go run` for a portable helper process, so run it from the repository
-root with the Go toolchain installed. Other graphs may use any available
-executable and do not require Go at execution time.
+root with the Go toolchain installed: the version on the `go` line of `go.mod`
+or newer, because these examples set `GOTOOLCHAIN=local` and an older `go`
+does not download another toolchain for them. Other graphs may use any
+available executable and do not require Go at execution time.
 
 Human status and diagnostics go to stderr. Node stdout goes to stdout and
 node stderr goes to stderr, each labeled with node ID and stream. Default mode
@@ -453,6 +456,16 @@ See [the example graph](docs/examples/scoped-retry.yaml),
 [ADR-0015](docs/adr/0015-return-envelope-and-unit-acceptance.md) and the
 [real-Codex demo](docs/validation/F1.7-real-codex-demo.md), executed once on
 2026-11-17 against Codex 0.169.0.
+
+## Test command as a loop check (F1.4b)
+
+A loop's embedded Gate with `kind: test_command` runs a command and is green on
+exit 0. It runs with your rights in the workspace the node wrote, so a node that
+may edit the tests or the check script can change what is checked. To limit this,
+keep the check program (and, if possible, the tests) outside the node's workspace
+and name them by absolute path, or put a Human node after the loop and review the
+changed files. A node's `policy` `shell` and `commands` also govern this command.
+See [F1.4b](docs/features/F1.4b-test-command-loop-check.md).
 
 ## Changed-files scope check (F1.8)
 

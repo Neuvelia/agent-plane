@@ -139,6 +139,15 @@
 .react-flow__handle.v2-port.ed-ok{border-color:var(--ok);background:var(--ok-soft)}
 .react-flow__handle.v2-port.ed-bad{border-color:var(--bad);opacity:.55}
 .react-flow__handle.v2-port.connectionindicator{cursor:crosshair}
+.v2-plus{position:absolute;left:calc(100% + 22px);top:50%;z-index:5;display:flex;align-items:center;transform:translateY(-50%);transition:opacity var(--t-fast)}
+.v2-plus.end{left:100%;padding-left:7px}
+.v2-plus::before{content:"";width:11px;height:1.5px;background:var(--muted)}
+.v2-plus.end::before{margin-right:0}
+.v2-plus button{width:24px;height:24px;padding:0;border:1.5px solid var(--muted);border-radius:50%;background:var(--bg);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color var(--t-fast),background-color var(--t-fast),color var(--t-fast)}
+.v2-plus button:hover,.v2-plus.open button{border-color:var(--brand);background:var(--brand-wash);color:var(--brand-text)}
+.v2-plus button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.v2-plus.used{opacity:0}
+.v2-card:hover .v2-plus.used,.v2-card:focus-within .v2-plus.used,.v2-card.sel .v2-plus.used,.v2-plus.used.open{opacity:1}
 
 /* ---- edges --------------------------------------------------------------------- */
 .er-cv .react-flow__edge-path{stroke:var(--muted);stroke-width:1.5;transition:stroke var(--t-fast),stroke-width var(--t-fast)}

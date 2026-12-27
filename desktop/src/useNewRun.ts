@@ -17,7 +17,7 @@ const bridgePorts = (): NewRunPorts => ({
   validate: validateGraph,
   document: async (grant) => {
     const r = await openDocument(grant)
-    return r.ok ? { text: r.doc.text, hash: r.doc.hash, definition: r.doc.definition ?? null } : null
+    return r.ok ? { text: r.doc.text, hash: r.doc.hash, definition: r.doc.definition ?? null, ...(r.doc.version ? { version: r.doc.version } : {}) } : null
   },
   repositories: async () => (await window.agentplane.repositories()).items,
   edit: editDocument,

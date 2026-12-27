@@ -17,6 +17,7 @@ import type { SelectionOwner } from './selection'
 import { CanvasCtx, StepCard, type CanvasState, type StepData } from './StepCard'
 import { edgeTypes, type StepEdgeData } from './StepEdge'
 import { StepMenu, type StepMenuAnchor } from './StepMenu'
+import { useAddAfter } from './useAddAfter'
 import type { Definition, Op, QueryResult } from './types'
 import type { GraphDocument } from './useGraphDocument'
 import { useResolvedTheme } from '../theme'
@@ -95,6 +96,18 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
   const [minimap, setMinimap] = useState(false)
   const [menu, setMenu] = useState<StepMenuAnchor | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  const [connecting, setConnecting] = useState(false)
+
+  const run = useCallback(
+    async (ops: Op[]) => {
+      setNotice(null)
+      const r = await g.applyOps(ops)
+      if (!r.ok) setResetKey((k) => k + 1) // put dragged nodes back where the file says they are
+      return r
+    },
+    [g],
+  )
+  const addAfter = useAddAfter({ g, doc, run, onAdded: (id) => setSel({ kind: 'node', id }), notify: setNotice })
 
   const desired = useMemo(() => (def ? desiredNodes(def, placements(def)) : []), [def])
   useEffect(() => {
@@ -112,8 +125,8 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
   }, [setSel])
   const ariaLabels = useFlowAriaLabels()
   const ctx = useMemo<CanvasState>(
-    () => ({ def, nodeTypes: doc.analysis.nodeTypes, selectedNode: outlined, badges, focusPort, readOnly, reasons, menuFor: menu?.id ?? null, openMenu }),
-    [def, doc.analysis.nodeTypes, outlined, badges, focusPort, readOnly, reasons, menu?.id, openMenu],
+    () => ({ def, nodeTypes: doc.analysis.nodeTypes, selectedNode: outlined, badges, focusPort, readOnly, reasons, menuFor: menu?.id ?? null, openMenu, connecting, addFor: addAfter.openKey, openAdd: addAfter.open }),
+    [def, doc.analysis.nodeTypes, outlined, badges, focusPort, readOnly, reasons, menu?.id, openMenu, connecting, addAfter.openKey, addAfter.open],
   )
 
   // An issue was chosen (the editor already selected its element): outline its port.
@@ -154,16 +167,6 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
     [def, sel, badges, t],
   )
 
-  const run = useCallback(
-    async (ops: Op[]) => {
-      setNotice(null)
-      const r = await g.applyOps(ops)
-      if (!r.ok) setResetKey((k) => k + 1) // put dragged nodes back where the file says they are
-      return r
-    },
-    [g],
-  )
-
   // ---- operations -------------------------------------------------------------
   const addNode = (type: string) => {
     if (!def) return
@@ -199,6 +202,8 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
   // The engine's verdicts for the output being dragged; a drop can arrive before they do.
   const pending = useRef<{ from: string; verdicts: Promise<Record<string, QueryResult>> } | null>(null)
   const onConnectStart: OnConnectStart = (_, p) => {
+    setConnecting(true)
+    addAfter.close()
     if (p.handleType !== 'source' || !p.nodeId || !p.handleId?.startsWith('out:')) return
     const from = makeRef(p.nodeId, 'outputs', p.handleId.slice(4))
     setReasons({})
@@ -223,6 +228,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
   const onConnectEnd = (_: unknown, state: { isValid: boolean | null; toHandle: { nodeId: string; id?: string | null } | null }) => {
     const drag = pending.current
     pending.current = null
+    setConnecting(false)
     setReasons({})
     if (state.isValid !== false || !drag || !state.toHandle?.id?.startsWith('in:')) return
     const to = makeRef(state.toHandle.nodeId, 'inputs', state.toHandle.id.slice(3))
@@ -318,10 +324,14 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
               setSel({ kind: 'edge', from: a, to: b })
             }}
             onPaneClick={() => setSel(null)}
-            onMoveStart={() => setMenu(null)}
+            onMoveStart={() => {
+              setMenu(null)
+              addAfter.close()
+            }}
             onNodeDragStart={() => {
               dragging.current = true
               setMenu(null)
+              addAfter.close()
             }}
             onNodeDragStop={(_, n) => {
               dragging.current = false
@@ -335,7 +345,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
             {minimap && <MiniMap className="v2-minimap" pannable zoomable ariaLabel={t('editor.v2.minimap')} nodeBorderRadius={6} />}
-            <FitOnResize target={wrap} />
+            <FitOnResize target={wrap} reveal={addAfter.reveal} />
           </ReactFlow>
         </CanvasCtx.Provider>
       </div>
@@ -476,6 +486,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
         </>
       )}
 
+      {addAfter.view}
       <StepMenu
         open={menu}
         onClose={() => setMenu(null)}
@@ -497,18 +508,41 @@ function placementsAuto(def: Definition): Record<string, Point> {
 
 // fitView only runs once, when React Flow mounts; the container can still be
 // resizing then (view switch). Refit whenever its size changes.
-function FitOnResize({ target }: { target: React.RefObject<HTMLDivElement | null> }) {
-  const { fitView } = useReactFlow()
+function FitOnResize({ target, reveal }: { target: React.RefObject<HTMLDivElement | null>; reveal: React.RefObject<string | null> }) {
+  const { fitView, getNode, getViewport, setCenter } = useReactFlow()
+  const size = useRef('')
   // Cards have no fixed size: React Flow measures them, and only then can the view fit them.
   const measured = useNodesInitialized()
   useEffect(() => {
-    if (measured) void fitView({ padding: 0.2, maxZoom: 1 })
-  }, [measured, fitView])
+    if (!measured) return
+    const added = reveal.current ? getNode(reveal.current) : undefined
+    if (!added) {
+      void fitView({ padding: 0.2, maxZoom: 1 })
+      return
+    }
+    // A step added from a plus: keep the zoom, and move only if it is off screen.
+    reveal.current = null
+    const el = target.current
+    if (!el) return
+    // Measured, so visible: the keyboard continues from the new step.
+    el.querySelector<HTMLElement>(`[data-testid="step-menu-${added.id}"]`)?.focus({ preventScroll: true })
+    const { x, y, zoom } = getViewport()
+    const w = added.measured?.width ?? NODE_W
+    const h = added.measured?.height ?? 160
+    const left = added.position.x * zoom + x
+    const top = added.position.y * zoom + y
+    if (left >= 0 && top >= 0 && left + w * zoom <= el.clientWidth && top + h * zoom <= el.clientHeight) return
+    void setCenter(added.position.x + w / 2, added.position.y + h / 2, { zoom, duration: 300 })
+  }, [measured, fitView, getNode, getViewport, setCenter, reveal, target])
   useEffect(() => {
     const el = target.current
     if (!el || !measured) return
     let frame = 0
     const ro = new ResizeObserver(() => {
+      // Observing again reports the current size; only a real change refits.
+      const now = `${el.clientWidth}x${el.clientHeight}`
+      if (size.current === now) return
+      size.current = now
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => void fitView({ padding: 0.2, maxZoom: 1 }))
     })
