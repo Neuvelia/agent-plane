@@ -21,7 +21,7 @@ phases:
     exit_evidence:
       - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "Spełnione z gate'em typu diff, nie testem; test command jako check to F1.4b (ADR-0037, #183)."
+    note: "Spełnione z gate'em typu diff, nie testem. Test command jako check w pętli jest gotowy (F1.4b, ADR-0042); dowód z agentem i testem obejmuje demo B."
   - id: 2
     name: "Local IDE"
     release: "v0.3"
@@ -30,7 +30,7 @@ phases:
     exit_status: partial
     exit_evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output (F2.7)."
+    note: "E2e obejmuje grafy shell + human oraz node Agent uruchomiony z desktopu na atrapie CLI (F2.14); node detail pokazuje input i output (F2.7). Czy to spełnia exit: decyzja AUD-2026-12-21-Q4."
   - id: 3
     name: "Local Production Ready"
     release: "v0.4"
@@ -77,7 +77,7 @@ demos:
     evidence:
       - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "Odrzucenie przez gate typu diff, nie test (F1.4b, #183)."
+    note: "F1.4b jest gotowe. Unit agenta odrzucany przez diff i poprawiany bez powtarzania rodzeństwa ma dowód; pętla agenta z test_command jest nagrana tylko do wyczerpania prób (cmd/agentplane/run_inspector_fixture_test.go). Brak dowodu, że po czerwonym teście drugi attempt agenta przechodzi, a zaakceptowane node'y nie ruszają ponownie (#497)."
   - id: C
     name: "Debugger zamiast terminali"
     text: "Run Inspector pokazuje input, output, diff, check, attempts i human gate. Użytkownik potrafi wyjaśnić failure bez przeszukiwania surowych logów."
@@ -85,7 +85,7 @@ demos:
     status: partial
     evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Brak input/output w node detail (F2.7)."
+    note: "Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Czy demo jest spełnione: decyzja AUD-2026-12-21-Q4."
   - id: D
     name: "Produkcyjność lokalna"
     text: "W połowie runa proces runnera zostaje zabity. Po restarcie accepted work nie jest powtarzany, niepewny side effect wymaga decyzji, a trace zachowuje historię sprzed awarii."

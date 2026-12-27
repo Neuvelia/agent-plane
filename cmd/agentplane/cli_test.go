@@ -181,6 +181,29 @@ func TestRunJSONAndHuman(t *testing.T) {
 	}
 }
 
+// The usage text names the termination flags of each command that takes them (F3.4).
+func TestUsageNamesTheTerminationFlags(t *testing.T) {
+	code, _, stderr := invoke(t, context.Background())
+	if code != 2 {
+		t.Fatalf("exit=%d", code)
+	}
+	for command, flags := range map[string][]string{
+		"agentplane run PATH": {"[--run-timeout D]", "[--cancel-grace D]"},
+		"agentplane serve ":   {"[--cancel-grace D]"},
+	} {
+		_, rest, found := strings.Cut(stderr, command)
+		text, _, _ := strings.Cut(rest, " | agentplane ")
+		if !found {
+			t.Fatalf("usage lacks %q", command)
+		}
+		for _, name := range flags {
+			if !strings.Contains(text, name) {
+				t.Errorf("usage of %q lacks %s: %s", command, name, text)
+			}
+		}
+	}
+}
+
 func TestJSONUsageErrorIsParseable(t *testing.T) {
 	path := graphFile(t, oneNode)
 	code, stdout, stderr := invoke(t, context.Background(), "run", path, "--json", "--unknown")

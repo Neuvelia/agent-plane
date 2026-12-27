@@ -25,6 +25,27 @@ needs_decision:
   - id: F3.11-Q3
     feature: F3.11
     text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
+  - id: AUD-2026-12-21-Q1
+    feature: F2.14
+    text: "F2.14 has every criterion met and stays in_progress only for the removal of the AGENTPLANE_CODEX_BIN fallback: done with a follow-up issue [recommended], or in_progress until then? (#495, D1)"
+  - id: AUD-2026-12-21-Q2
+    feature: F2.11
+    text: "F2.14 closed the first divergence and the status diverged has no ADR: partial until F2.15 [recommended], done, or an ADR? (#495, D2)"
+  - id: AUD-2026-12-21-Q3
+    feature: F1.5
+    text: "The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)"
+  - id: AUD-2026-12-21-Q4
+    feature: F2.2
+    text: "Are the phase 2 exit and demo C met on the desktop e2e with a fake agent CLI [recommended], or only after macOS (#24)? And does F2.2 stay partial until F3.9c delivers the permissions section [recommended]? (#495, D3 and D4)"
+  - id: AUD-2026-12-21-Q5
+    feature: F3.9
+    text: "Should F3.9a and F3.9b be derived entries [recommended], or stay task groups of F3.9? (#495, D5)"
+  - id: AUD-2026-12-21-Q6
+    feature: F3.4
+    text: "Only Windows is left of F3.4 and it has its own entry F3.4a: F3.4 done [recommended], or partial until F3.4a is done? (#495, D6)"
+  - id: AUD-2026-12-21-Q8
+    feature: F3.10
+    text: "Does F3.10-AC1 stay met although the UI never shows real usage [recommended], or reopen until it shows a recorded usage value? (#495, D7)"
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -204,9 +225,8 @@ features:
       - "internal/shell/executor_test.go::TestExecuteBoundsCapturedOutputWithExplicitOmissionMarker"
       - "internal/shell/executor_test.go::TestExecuteFailsADeclaredStreamOutputThatWasTruncated"
     divergences:
-      - text: "Pełny log ponad limit 1 MiB jako artifact."
+      - text: "Pełny log ponad limit 1 MiB tylko jako opcjonalny artifact (--keep-shell-logs, F3.5, ADR-0074)."
         adr: ADR-0045
-        deferred_to: F3.5
     tasks: [181]
     note: "#181: przechwycony stdout/stderr ograniczony do 1 MiB ze znacznikiem; zadeklarowany port stdout/stderr/json z uciętym strumieniem kończy node błędem output (ADR-0045)."
   - id: F0.6
@@ -422,9 +442,9 @@ features:
       - "Brak uniwersalnego confidence score w kryterium przejścia."
     decisions: ["ADR-0013"]
     divergences:
-      - text: "scope oznacza checked inputs; pełny output jako artifact odroczony."
+      - text: "scope oznacza checked inputs; pełny output jako artifact odroczony; F3.5 (done) go nie dostarcza, nowy cel czeka na decyzję."
         adr: ADR-0013
-        deferred_to: F3.5
+        issue: 496
     tasks: []
   - id: F1.6
     name: "Correction Loop + maxAttempts"
@@ -562,7 +582,7 @@ features:
     divergences:
       - text: "Brak sekcji permissions w inspectorze."
         issue: 184
-        deferred_to: F3.9
+        deferred_to: F3.9c
     tasks: [184]
   - id: F2.3
     name: "Edge/Data Mapping Editor"
@@ -820,7 +840,7 @@ features:
           - "cmd/agentplane/templates_test.go::TestRunnableTemplatesRunUnedited"
           - "cmd/agentplane/selfcheck_test.go::TestSelfCheckPassesAndWritesNothing"
         issue: 188
-        note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); uruchomienie agenta nadal wymaga AGENTPLANE_CODEX_BIN i CLI (F2.14)"
+        note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); agent uruchamia się z desktopu po wskazaniu lub połączeniu CLI w Settings → Agents (F2.14); AGENTPLANE_CODEX_BIN to tylko przestarzały fallback (F2.14-AC7)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
     decisions: ["ADR-0025", "ADR-0048", "ADR-0087"]
@@ -1125,7 +1145,7 @@ features:
     out_of_scope:
       - "Pełna deterministyczna reprodukcja LLM outputu nie jest możliwa i nie jest obiecywana."
     decisions: ["ADR-0044"]
-    divergences:
+    divergences: []
     tasks: [186]
     note: "#186: run_started zapisuje repo_name, repo_id, branch, commit i runtime_version (schema 15, ADR-0044). #186 pozostaje otwarte tylko dla zakresu F2.9 (lista runów per repo/graph); część F3.6 jest dostarczona."
   - id: F3.7
@@ -1186,6 +1206,8 @@ features:
           - "cmd/agentplane/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
           - "internal/runtime/redaction_shapes_test.go::TestResolvedMultiLineSecretIsMaskedInCommonRenderings"
+          - "cmd/agentplane/shelllogs_test.go::TestKeepShellLogsNeverStoresARedactedValue"
+          - "internal/runtime/shelllog_test.go::TestShellLogsStoreOnlyRedactedBytesAcrossWritesAndTheFinalFlush"
         note: "YAML: a graph holding the resolved value is refused before the store copies it, and a clean graph's stored graph.yaml snapshot holds no form of it. SQLite reads as the JSONL run store (ADR-0027, D11): a Shell node that echoes its env-provider secret leaves no form of it in events.jsonl or graph.yaml. Standard export (F3.7 T5, ADR-0075): the JSON and CSV export of such a run, with and without --record-values and for a failed node, holds no raw, escaped, hex, percent-encoded or Base64 form; a negative control splices the value into the same export documents as a JSON-escaped string, a CSV-quoted cell and Base64 and the scan reports each. Redaction is best effort: a value the runner does not know is not covered (F3.8 requirement 10)."
       - id: F3.8-AC2
         text: "Brak secret_ref daje czytelny preflight error."
@@ -1401,7 +1423,7 @@ features:
         text: "Bundle nie zawiera repo contents ani sekretów domyślnie."
         status: open
         evidence: []
-        note: "jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON"
+        note: "są tylko GET /capabilities i Copy diagnostics w oknie About (wersje i liczba runów, bez ścieżek; desktop/src/ui/dialogs.tsx); brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON"
     out_of_scope:
       - "Remote support tooling później."
     decisions: ["ADR-0025", "ADR-0076"]
@@ -2889,7 +2911,7 @@ features:
     decisions: ["ADR-0046"]
     divergences: []
     tasks: [247]
-    note: "Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. F2.10 is partial only for its own panel gaps (no blast radius or diff content, #187; on_reject continue limits); the Inbox uses the F2.10 decision rules and approval context that are met and inherits those gaps, it adds none. ADR-0046 awaits owner acceptance."
+    note: "Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. The Inbox uses the F2.10 decision rules and approval context; F2.10 is done and its blast radius moved to F3.9d (ADR-0071). ADR-0046 is accepted."
   - id: F2.5c
     name: "Profile menu, light theme, Keyboard shortcuts and About (desktop)"
     kind: derived

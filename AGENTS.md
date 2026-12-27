@@ -49,11 +49,11 @@ workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
 and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
 `docs/validation/F1.2e-grok-build-smoke.md`).
 F1.2f adds an installed GitHub
-Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
+Copilot CLI adapter (ADR-0056, accepted; file tools only, shell and MCP denied,
 token auth) in the same state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2f-copilot-cli-spike.md`,
 `docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
-adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
+adapter (ADR-0057, accepted; one `--opencode-model` per run,
 private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
 fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
 `docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
@@ -83,7 +83,7 @@ F3.3 (ADR-0070, event schema 21) continues an interrupted `--resumable` run with
 `POST /runs/{id}/resume` (Linux and macOS): nodes recorded as succeeded are not run again and a node with uncertain side effects
 needs `--retry`. There is no Windows or desktop resume, and resume has not been tried with a real agent CLI.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
-nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, while the Attempt Compare diff panel is not implemented. Blast radius is the derived entry F3.9d.
+nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, and Attempt Compare shows each attempt's recorded diff. Blast radius is the derived entry F3.9d.
 F1.4c (ADR-0067, event schema 23) adds opt-in `loop.baseline: {require: red}`: a loop's
 `test_command` check runs once before attempt 1, and a check that already passes or cannot run
 fails the node without starting the producer; `golden_patch` is refused as not implemented.
@@ -103,7 +103,7 @@ step cards, graph and step menus, a tool dock and a problems drawer. A plus at e
 adds the next step, connected, in one batch of existing operations. F2.5g (ADR-0072, presentation
 only) revises the run inspector: a verdict, one "What happened" timeline with attempts nested and the
 selected attempt told as changed, checked, told; it reduces `attempt_diff` (schema 12) in the desktop,
-and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run is drawn disabled (no route). Slice E6 of F2.3 adds
+and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run sends `POST /runs/{id}/cancel` (F2.14, ADR-0079). Slice E6 of F2.3 adds
 opt-in, bounded and redacted `value_recorded` events (event schema 10,
 ADR-0023 accepted, `--record-values`) and a desktop Settings switch that
 starts the sidecar with it; the E5b.1 values reducer and run picker and the E5b.2 edge inspector (the recorded value of a selected edge or graph input binding, shown as text only) are implemented in the renderer. The graph

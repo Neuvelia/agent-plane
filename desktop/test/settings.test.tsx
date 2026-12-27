@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
+import nodeTypes from './fixtures/node-types.json'
 import type { CapabilityReport, CapabilityTool, CapabilityView } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { ThemeProvider } from '../src/theme'
@@ -62,7 +63,10 @@ describe('rows without a backing contract', () => {
     const concurrency = rows.find((r) => r.includes('data-testid="settings-concurrency-row"')) ?? ''
     expect(concurrency).not.toContain('Soon')
     expect(out).toMatch(/data-testid="settings-concurrency"[\s\S]*?<button[^>]*disabled=""[\s\S]*?>2<[\s\S]*?<button[^>]*disabled=""/)
-    expect(out).toMatch(/data-testid="settings-retry">3 attempts</)
+    // The engine's own loop default: node-types.json is pinned to the Go catalogue by cmd/agentplane/catalogue_test.go.
+    const attempts = nodeTypes.shell.loop.fields.find((f) => f.key === 'max_attempts')?.default
+    expect(attempts).toBeTypeOf('number')
+    expect(out).toContain(`data-testid="settings-retry">${attempts} attempts<`)
   })
 })
 
