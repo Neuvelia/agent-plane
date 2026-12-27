@@ -27,7 +27,7 @@ const deferred: NavEntry[] = [
   { id: 'runners', icon: 'runners', label: 'nav.runners' },
   { id: 'docs', icon: 'docs', label: 'nav.docs' },
 ]
-const footer: NavEntry[] = [{ id: 'welcome', icon: 'welcome', label: 'nav.welcome' }, { id: 'settings', icon: 'settings', label: 'nav.settings' }]
+const footer: NavEntry[] = [{ id: 'settings', icon: 'settings', label: 'nav.settings' }]
 
 const summary = (events: ApEvent[], status: string) => ({ summary: summaryOf(events, status), graph: demoGraph, yaml: demoYaml, events, ending: 'end' as const })
 const frame = (children: ReactNode) => <div style={{ width: 224, height: 'calc(100vh - 16px)', display: 'flex', flexDirection: 'column' }}>{children}</div>

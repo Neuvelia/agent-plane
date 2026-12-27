@@ -87,12 +87,15 @@ export const FAILURE_TEXT: Record<RowAction, Record<RowFailure, MessageKey>> = {
   names: { invalid: 'settings.agents.invalid.names', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter', not_found: 'settings.agents.notFound' },
 }
 
+/** Agents run on Linux and macOS only. */
+export const agentsRunOn = (os: string) => os === 'linux' || os === 'darwin'
+
 /**
  * "Connect" (F2.14 requirement 1a, ADR-0088): the engine saw the agent's program on this computer, nothing is
  * chosen for it yet, and agents run on this system.
  */
 export function canConnect(line: AgentLine, os: string): boolean {
-  return (os === 'linux' || os === 'darwin') && line.tool?.reason === 'found_on_path' && line.config?.source === 'none'
+  return agentsRunOn(os) && line.tool?.reason === 'found_on_path' && line.config?.source === 'none'
 }
 
 /**

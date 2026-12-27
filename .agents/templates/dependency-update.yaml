@@ -1,22 +1,22 @@
-# Template: update dependencies with a coding agent, limited to manifest files.
-# A person approves before any agent call; "update" runs Codex in a bounded loop
-# whose reported_file_scope gate rejects changes outside allowed_paths; a person
-# approves the result, because changed dependencies are hard to review at a glance.
-# Fill the workspace before running. Agent nodes run through
-#   agentplane run FILE --adapter codex --codex-bin /absolute/path/to/codex --input scope=...
-# Codex authentication needs a named environment reference (for example
-# CODEX_HOME) under config.environment_refs; add it deliberately, it is left out here.
-# The shell node only prints text. Nothing is staged, committed, pushed or sent.
+# Template: update libraries with an AI agent, limited to manifest files.
+# A person approves before any agent call; "update" runs the AI agent up to
+# 3 times, and the reported_file_scope gate rejects changes outside allowed_paths;
+# a person approves the result, because library changes are hard to review at a
+# glance. The shell node only prints text.
+# Choose the AI agent and fill the workspace before running. "New graph" in the
+# app fills both for you. From the command line, pass --adapter for the agent in
+# config.adapter and the flag for its program. Name the variables the agent needs
+# to sign in under config.environment_refs, and pass --redact-env for each.
 schema_version: 0
 id: dependency-update
-name: Dependency update
+name: AI updates your libraries
 inputs:
   scope: {type: string, required: true}
 nodes:
   confirm_start:
     type: human
     config:
-      prompt: Start the coding agent on this dependency update? This may use a paid model.
+      prompt: Start the AI agent on this library update? This may use a paid model.
       context_inputs: [scope]
     inputs:
       scope: {type: string, required: true}
@@ -28,7 +28,7 @@ nodes:
       task: {type: string, required: true}
       start: {type: string, required: true}
     config:
-      adapter: codex
+      adapter: "" # FILL: id of the AI agent to use
       workspace: "" # FILL: absolute path of the Git repository the agent may edit
       allowed_paths: ["package.json", "package-lock.json"] # REVIEW: the manifest and lock files of your project
     outputs:
