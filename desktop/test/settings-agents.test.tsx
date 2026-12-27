@@ -98,12 +98,12 @@ describe('Settings, Agents rows', () => {
     bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'chosen' } })))
     await openAgents()
     expect(cards()).toEqual(['agent-codex', 'agent-claude', 'agent-opencode', 'agent-newagent'])
-    expect(q('agent-status-codex')?.textContent).toContain('Available')
+    expect(q('agent-status-codex')?.textContent).toContain('Ready')
     expect(q('agent-codex')?.textContent).toContain('0.169.0')
     expect(q('agent-file-codex')?.textContent).toBe('codex')
     // The engine reports an adapter it was started without as the plain CLI: shown as not configured.
-    expect(q('agent-status-claude')?.textContent).toContain('Not configured')
-    expect(q('agent-claude')?.textContent).toContain('Claude Code was found on PATH, but no program is chosen')
+    expect(q('agent-status-claude')?.textContent).toContain('Not connected')
+    expect(q('agent-claude')?.textContent).toContain('Claude Code is installed. Connect it in Settings, Agents.')
     expect(q('agent-file-claude')?.textContent).toBe('Not chosen')
   })
 
@@ -118,7 +118,7 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-file-claude')?.textContent).toBe('claude')
     expect(q('agents-restart-applied')).not.toBeNull()
     expect(capabilityReads()).toBe(before + 1)
-    expect(q('agent-status-claude')?.textContent).toContain('Available')
+    expect(q('agent-status-claude')?.textContent).toContain('Ready')
     expect(q('agent-choose-claude')?.textContent).toBe('Change…')
 
     bridge.clearAgentBinary.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table()) })

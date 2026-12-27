@@ -1424,9 +1424,9 @@ async function repositoryList(app, page, graphDir) {
     // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
     const codexNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
     await page
-      .waitForFunction((sel) => /Needs Codex: Not configured\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
+      .waitForFunction((sel) => /Needs Codex: Not connected\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
       .catch(() => undefined)
-    assert.match(await page.textContent(codexNotice), /Needs Codex: Not configured\./)
+    assert.match(await page.textContent(codexNotice), /Needs Codex: Not connected\./)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')

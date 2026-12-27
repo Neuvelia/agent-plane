@@ -11,6 +11,7 @@ import { I18nProvider } from '../src/i18n/context'
 import { offersRepository, repositoryFill, workspaceNodes } from '../src/templateFill'
 import { TEMPLATES, templateDraft } from '../src/templates'
 import type { RepositoryEntry } from '../src/types'
+import { allAvailable } from '../src/storybook/capabilityFixtures'
 import { Welcome } from '../src/welcome'
 
 // F2.13 requirement 11 / AC6 (desktop half): the "Repository" choice of an agent template in the
@@ -187,8 +188,9 @@ describe('template repository choice in setup', () => {
     await settle()
     return onCreate
   }
-  // The one agent template among setup's cards (setup.ts SETUP_TEMPLATES).
+  // An agent template among setup's cards; it is offered only with its agent connected.
   const setupAgent = entry('dependency-update')
+  beforeEach(() => request.mockResolvedValue({ status: 200, body: allAvailable }))
 
   it('[F2.13-AC6] fills the workspace of the setup agent template with the chosen root', async () => {
     setBridge([READY])

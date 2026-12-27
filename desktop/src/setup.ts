@@ -1,79 +1,68 @@
-import { statusOf, type CapabilityReport, type CapabilityView } from './capabilities'
+import type { CapabilityReport } from './capabilities'
 import type { MessageKey } from './i18n'
-import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, type Notice, type TemplateEntry } from './templates'
+import { SUGGESTED, TEMPLATES, templateDraft, type TemplateEntry } from './templates'
 
-// Pure model of the four-step setup (canvas "Setup, revised"). The views only
-// render what these functions decide; nothing here reads the bridge.
+// Pure model of the three-step setup (F2.11 requirements 9 to 11, ADR-0087).
+// The agent rows of step 2 are in setupAgents.ts.
 
-export const SETUP_STEPS = ['welcome', 'check', 'agents', 'graph'] as const
+export const SETUP_STEPS = ['welcome', 'agents', 'graph'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
 
-export interface Verdict {
-  tone: 'ok' | 'warn' | 'bad' | 'busy'
-  key: MessageKey
-}
-
 /**
- * The one-line answer above the rows. The desktop runs shell, gate and human
- * nodes; agent nodes run from the CLI in this version (F2.11 requirement 11), so
- * the verdict depends on the engine answering and on the shell row only.
+ * The graphs setup may offer, in card order. An id the build does not bundle is
+ * skipped, so the Windows twins appear once their templates are there.
  */
-export function verdictOf(view: CapabilityView): Verdict {
-  if (view.state === 'loading' || (view.state === 'loaded' && view.refreshing)) return { tone: 'busy', key: 'setup.check.checking' }
-  if (view.state === 'disconnected') return { tone: 'bad', key: 'setup.check.lost' }
-  if (view.state === 'failed') return { tone: 'bad', key: 'welcome.failed' }
-  return statusOf(view.report, 'shell')?.status === 'available' ? { tone: 'ok', key: 'setup.check.ready' } : { tone: 'warn', key: 'setup.check.noShell' }
-}
+export const SETUP_GRAPHS = ['parallel-shell', 'parallel-windows', 'human-approval', 'human-approval-windows', 'dependency-update', 'fix-issue-claude'] as const
 
-/** Everything in the check settles within this many seconds, the last 0.5 s pop included; strictly under the 3 s of ADR-0048 section 4. */
-const MOTION_BUDGET = 2.9
-const POP = 0.5
-const VERDICT_GAP = 0.3
-
-/**
- * Seconds after the rows mount at which row `i` of `rows` lands; the verdict lands after the last one.
- * The per-row stagger shrinks when there are many rows, so the whole scan still fits the budget.
- */
-export function scanDelay(i: number, rows: number) {
-  const room = MOTION_BUDGET - POP - VERDICT_GAP - 0.8
-  const k = Math.min(1, room / (0.18 * Math.max(1, rows - 1)))
-  return { row: 0.2 + i * 0.12 * k, settle: 0.8 + i * 0.18 * k }
-}
-export const verdictDelay = (rows: number) => scanDelay(Math.max(0, rows - 1), rows).settle + VERDICT_GAP
-
-/** Onboarding cards: the suggested graph, one agent graph, one human graph and Blank. */
-export const SETUP_TEMPLATES = [SUGGESTED, 'dependency-update', 'human-approval'] as const
+/** Start from scratch: the empty graph, always offered. */
 export const BLANK = 'blank'
+
+/** The title and the one sentence of a card, by template id. */
+export const SETUP_GRAPH_TEXT: Record<string, { title: MessageKey; text: MessageKey }> = {
+  'parallel-shell': { title: 'setup.graph.parallel.title', text: 'setup.graph.parallel.text' },
+  'parallel-windows': { title: 'setup.graph.parallel.title', text: 'setup.graph.parallel.text' },
+  'human-approval': { title: 'setup.graph.approval.title', text: 'setup.graph.approval.text' },
+  'human-approval-windows': { title: 'setup.graph.approval.title', text: 'setup.graph.approval.text' },
+  'dependency-update': { title: 'setup.graph.deps.title', text: 'setup.graph.deps.text' },
+  'fix-issue-claude': { title: 'setup.graph.fix.title', text: 'setup.graph.fix.text' },
+  [BLANK]: { title: 'setup.graph.blank.title', text: 'setup.graph.blank.text' },
+}
 
 export interface SetupCard {
   id: string
   /** Node types in file order; empty for Blank. */
   flow: string[]
-  /** Suggested, and its commands run on the engine's system. */
   recommended: boolean
+  /** The person has to choose a folder before it runs. */
   placeholders: number
-  agent: boolean
-  /** False when the report says the engine's system cannot run this template's commands. */
-  platformOk: boolean
-  /** The F2.12 "Needs <tool>: <status>" notices. They inform; nothing is disabled. */
-  needs: Extract<Notice, { kind: 'requires' }>[]
+}
+
+/** The template's tools are all usable here: Git from the report, an agent only when connected. */
+function usable(e: TemplateEntry, report: CapabilityReport, connected: ReadonlySet<string>): boolean {
+  if (!e.platforms.includes(report.engine.os)) return false
+  return e.requires.every((id) => (id === 'git' ? report.tools.some((t) => t.id === 'git' && t.status === 'available') : connected.has(id)))
 }
 
 /**
- * The cards of the last step, with the same notices as the F2.12 picker from the
- * capability report (null while there is none). The agent-only notice is left
- * out: every agent card already says its agent runs from the CLI.
+ * The cards of the last step: only graphs that run on the engine's system and,
+ * for an agent graph, only with its agent connected. Blank is always last.
+ * Without a report nothing is known about the system, so only Blank is offered.
  */
-export function setupCards(report: CapabilityReport | null = null, templates: readonly TemplateEntry[] = TEMPLATES): SetupCard[] {
-  const cards = SETUP_TEMPLATES.flatMap((id): SetupCard[] => {
+export function setupCards(report: CapabilityReport | null, connected: ReadonlySet<string> = new Set(), templates: readonly TemplateEntry[] = TEMPLATES): SetupCard[] {
+  const cards = SETUP_GRAPHS.flatMap((id): SetupCard[] => {
     const e = templates.find((t) => t.id === id)
-    if (!e) return []
-    const notices = noticesFor(e, report)
-    const platformOk = !notices.some((n) => n.kind === 'platform')
-    const needs = notices.filter((n): n is Extract<Notice, { kind: 'requires' }> => n.kind === 'requires')
-    return [{ id, flow: e.flow, recommended: id === SUGGESTED && platformOk, placeholders: e.placeholders, agent: e.flow.includes('agent'), platformOk, needs }]
+    if (!e || !report || !usable(e, report, connected)) return []
+    return [{ id, flow: e.flow, recommended: false, placeholders: e.placeholders }]
   })
-  return [...cards, { id: BLANK, flow: [], recommended: false, placeholders: 0, agent: false, platformOk: true, needs: [] }]
+  const first = cards[0]
+  if (first && (first.id === SUGGESTED || first.id === 'parallel-windows')) first.recommended = true
+  return [...cards, { id: BLANK, flow: [], recommended: false, placeholders: 0 }]
+}
+
+/** The picked card: the person's choice while it is offered, else the recommended graph, else Blank. */
+export function chosenCard(picked: string | null, cards: readonly SetupCard[]): string {
+  if (picked && cards.some((c) => c.id === picked)) return picked
+  return cards.find((c) => c.recommended)?.id ?? BLANK
 }
 
 /** What the last step creates: Blank (no draft maker) or the picked template's draft. */
@@ -90,10 +79,3 @@ export function setupDraft(choice: string, templates: readonly TemplateEntry[] =
   if (!entry || templateDraft(entry, 'probe.yaml') === null) return { usable: false }
   return { usable: true, make: (label) => templateDraft(entry, label) }
 }
-
-/**
- * The command shown on the Agents step: run a graph with the Codex adapter from
- * the CLI. `--redact-env` names each set variable an Agent node's
- * `environment_refs` lists; `run --adapter` refuses one that is missing (ADR-0058).
- */
-export const CLI_COMMAND = 'agentplane run <graph.yaml> --adapter codex --codex-bin <path> --redact-env <NAME>'

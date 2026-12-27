@@ -30,3 +30,27 @@ export const shellMissing = withRows(linux, { shell: { status: 'missing', versio
 
 /** A report whose engine states its max concurrency (ADR-0064). */
 export const withMaxConcurrency = withRows(linux, {}, { max_concurrency: { default: 4, limit: 4 } })
+
+const row = (id: string, status: string, version = '', reason = '', kind = 'agent_adapter'): CapabilityTool => ({ id, kind, status, version, reason })
+const allAgents = (rows: CapabilityTool[]): CapabilityReport => ({ ...linux, tools: [...linux.tools.filter((t) => t.id === 'git'), ...rows, ...linux.tools.filter((t) => t.id === 'shell' || t.id === 'docker')] })
+
+/** Setup's rows: one agent connected, one connected without its key, one installed, four not installed. */
+export const setupMixed = allAgents([
+  row('codex', 'available', '0.163.0'),
+  row('copilot', 'not_configured', '', 'no_binary_configured'),
+  row('claude', 'available', '2.1.355'),
+  row('cursor-agent', 'detected_no_adapter', '', '', 'agent_cli'),
+  row('gemini', 'missing', '', '', 'agent_cli'),
+  row('grok', 'missing', '', '', 'agent_cli'),
+  row('opencode', 'missing', '', '', 'agent_cli'),
+])
+
+/** A computer with no agent at all. */
+export const setupNoAgents = allAgents([
+  row('codex', 'not_configured', '', 'no_binary_configured'),
+  row('copilot', 'not_configured', '', 'no_binary_configured'),
+  ...['claude', 'cursor-agent', 'gemini', 'grok', 'opencode'].map((id) => row(id, 'missing', '', '', 'agent_cli')),
+])
+
+/** The engine on Windows, with every agent row as it reports them there. */
+export const setupWindows = withRows(windows, {}, {})

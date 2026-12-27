@@ -544,8 +544,8 @@ main:focus{outline:none}
 .st-actions{display:flex;align-items:center;gap:var(--space-12)}
 
 /* Setup (welcome) is full-bleed: no bars, no page padding. */
-.app.setup-mode{padding:0;gap:0}
-.app.setup-mode>.col{gap:0;border-left:1px solid var(--hairline)}
+.app.setup-mode{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+.app.setup-mode>.col{gap:0}
 main.setup-host{padding:0;overflow:hidden;display:flex;flex-direction:column}
 main.setup-host>.su{flex:1}
 /* The canvas toolbar goes below the title as a whole when it does not fit beside it. */

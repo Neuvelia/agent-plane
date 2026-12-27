@@ -6,21 +6,20 @@ import type { CreateChoice } from './editor/TemplatePicker'
 import { formatDateTime } from './i18n'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
+import { useAgentSettings } from './settings/useAgentSettings'
 import { useEngineReport } from './settings/useEngineReport'
 import { readyRoot, useListedRepositories } from './repositoryList'
-import { BLANK, SETUP_STEPS, setupCards, setupDraft, type SetupStep } from './setup'
-import { CapabilityPanel } from './setupCheck'
+import { chosenCard, setupCards, setupDraft, SETUP_STEPS, type SetupStep } from './setup'
+import { agentStates, agentsRunOn } from './setupAgents'
+import { AgentsStep } from './setupAgentsStep'
 import { Arrow } from './setupIcons'
-import { AgentsStep, GraphStep, StepHead, WelcomeStep } from './setupSteps'
+import { GraphStep, LanguageSwitch, WelcomeStep } from './setupSteps'
 import { offersRepository, repositoryFill } from './templateFill'
-import { SUGGESTED } from './templates'
 
-export { CapabilityPanel } from './setupCheck'
-
-// F2.11 welcome screen as the four-step setup of the canvas "Setup, revised":
-// Welcome, Check this computer, Agent nodes, First graph. Skip is always in the
-// header, the check never blocks Next, and every progress segment jumps to its
-// step. Creating or opening a graph, or skipping, marks setup completed.
+// F2.11 first start as three steps in the whole window (ADR-0087): Welcome,
+// Connect an agent, First graph. Skip is always in the header, the check never
+// blocks Next, and every progress segment jumps to its step. Creating or opening
+// a graph, or skipping, ends setup for good.
 
 export interface WelcomeActions {
   /** Create a new graph: Blank (undefined) or a template's draft, with the edits that fill its workspace (F2.13). */
@@ -33,19 +32,26 @@ export interface WelcomeActions {
   initialStep?: SetupStep
 }
 
-const LABELS: Record<SetupStep, MessageKey> = { welcome: 'setup.step.welcome', check: 'setup.step.check', agents: 'setup.step.agents', graph: 'setup.step.graph' }
-const HINTS: Partial<Record<SetupStep, MessageKey>> = { agents: 'setup.hint.optional', graph: 'setup.hint.graph' }
+const LABELS: Record<SetupStep, MessageKey> = { welcome: 'setup.step.welcome', agents: 'setup.step.agents', graph: 'setup.step.graph' }
 
 export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 'welcome' }: WelcomeActions) {
   const { t } = useI18n()
   const [step, setStep] = useState(SETUP_STEPS.indexOf(initialStep))
-  const [choice, setChoice] = useState<string>(SUGGESTED)
+  const [picked, setPicked] = useState<string | null>(null)
   const check = useCapabilities()
-  const repository = useRepositoryChoice(choice)
+  const agents = useAgentSettings(check.recheck)
   const title = useRef<HTMLHeadingElement>(null)
   const stepHead = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
   const name = SETUP_STEPS[step]!
+
+  const report = check.view.state === 'loaded' ? check.view.report : null
+  const cards = useMemo(() => {
+    const states = report && agentsRunOn(report.engine.os) ? agentStates(report, agents.settings) : []
+    return setupCards(report, new Set(states.filter((s) => s.kind === 'connected').map((s) => s.id)))
+  }, [report, agents.settings])
+  const choice = chosenCard(picked, cards)
+  const repository = useRepositoryChoice(choice)
 
   // The screen opens on its title; each later step change moves focus to that step's heading.
   useEffect(() => {
@@ -57,14 +63,11 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
     setStep(Math.min(SETUP_STEPS.length - 1, Math.max(0, n)))
   }
 
-  const report = check.view.state === 'loaded' ? check.view.report : null
-  const cards = useMemo(() => setupCards(report), [report])
   const draft = setupDraft(choice)
   const create = () => {
     if (draft.usable) onCreate(draft.make, repository?.fill ?? [])
   }
   const last = step === SETUP_STEPS.length - 1
-  const hint = name === 'check' && check.view.state !== 'loaded' ? 'setup.hint.continue' : HINTS[name]
 
   return (
     <section className="su" data-testid="welcome" data-step={name}>
@@ -88,7 +91,8 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
             {t('topbar.lost')}
           </span>
         )}
-        <button type="button" className="su-btn ghost" title={t('setup.skipHint')} onClick={onSkip} data-testid="welcome-skip">
+        <LanguageSwitch />
+        <button type="button" className="su-btn ghost" onClick={onSkip} data-testid="welcome-skip">
           {t('setup.skip')}
         </button>
       </header>
@@ -100,14 +104,8 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
       {/* Keyed by step: a new step mounts fresh, so its entrance plays from the start. */}
       <div className="su-stage" key={name}>
         {name === 'welcome' && <WelcomeStep headRef={stepHead} onNext={() => go(1)} />}
-        {name === 'check' && (
-          <div className="su-col" data-testid="setup-step-check">
-            <StepHead n={2} title={t('setup.check.title')} headRef={stepHead} />
-            <CapabilityPanel view={check.view} appVersion={appVersion()} onCheck={check.recheck} onRetry={check.load} />
-          </div>
-        )}
-        {name === 'agents' && <AgentsStep headRef={stepHead} />}
-        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setChoice} onOpen={onOpen} repository={repository?.state} />}
+        {name === 'agents' && <AgentsStep headRef={stepHead} view={check.view} settings={agents.settings} appVersion={appVersion()} onCheck={() => { check.recheck(); agents.reload() }} onRetry={check.load} />}
+        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setPicked} onOpen={onOpen} repository={repository?.state} />}
       </div>
       <footer className="su-foot">
         {step > 0 && (
@@ -116,15 +114,14 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
           </button>
         )}
         <span className="su-sp" />
-        {hint && <span className="hint">{t(hint)}</span>}
         {last ? (
           <button type="button" className="su-btn pr" onClick={create} disabled={!draft.usable} data-testid="welcome-template">
-            {choice === BLANK ? t('setup.createBlank') : t('setup.create', { name: choice })}
+            {t('setup.create')}
             <Arrow />
           </button>
         ) : (
           <button type="button" className="su-btn pr" onClick={() => go(step + 1)} data-testid="setup-next">
-            {t(step === 0 ? 'setup.next.check' : 'setup.next')}
+            {t('setup.next')}
             <Arrow />
           </button>
         )}

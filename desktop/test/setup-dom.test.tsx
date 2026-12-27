@@ -2,13 +2,17 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../src/App'
+import { WELCOME_KEY, type CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
+import { createBridge } from '../src/storybook/bridge'
+import { allAvailable, linux, setupMixed, setupWindows } from '../src/storybook/capabilityFixtures'
 import * as templates from '../src/templates'
+import { ThemeProvider } from '../src/theme'
 import { Welcome } from '../src/welcome'
-import recorded from './fixtures/capabilities-linux.json'
 
-// The four-step setup in a DOM (jsdom, as palette-dom.test.tsx): the Create button (F2.11) and
-// the capability read, which must not repeat when only the language changes.
+// First start in a DOM (jsdom, as palette-dom.test.tsx): the whole-window shell,
+// the agent rows and their actions, the Create button and the report reads.
 
 // templateDraft is spied on, not replaced through vi.mock with importOriginal: that path loads the
 // ../../.agents/templates/*.yaml?raw imports outside this package root and vite denies them on CI.
@@ -21,9 +25,16 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root: Root
 let host: HTMLDivElement
 const request = vi.fn()
+const writeText = vi.fn()
+const answer = (report: CapabilityReport) => request.mockImplementation(async (_method: string, path: string) => (path.startsWith('/capabilities') ? { status: 200, body: report } : { status: 200, body: path === '/runs' ? { runs: [] } : { approvals: [] } }))
+
 beforeEach(() => {
-  request.mockReset().mockResolvedValue({ status: 200, body: recorded })
-  Object.assign(window, { agentplane: { request } })
+  request.mockReset()
+  answer(linux)
+  writeText.mockReset().mockResolvedValue(undefined)
+  Object.assign(window, { agentplane: { request, appVersion: '1.2.3' } })
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  localStorage.clear()
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -34,7 +45,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const click = (testId: string) => act(() => void host.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click())
+const q = <T extends HTMLElement = HTMLElement>(testId: string) => host.querySelector<T>(`[data-testid="${testId}"]`)
+const click = (testId: string) => act(async () => q(testId)!.click())
 const renderWelcome = async (onCreate = vi.fn(), locale: 'en' | 'pl' = 'en') => {
   const ui = (l: 'en' | 'pl') => (
     <I18nProvider locale={l}>
@@ -44,92 +56,134 @@ const renderWelcome = async (onCreate = vi.fn(), locale: 'en' | 'pl' = 'en') => 
   await act(async () => root.render(ui(locale)))
   return { onCreate, rerender: (l: 'en' | 'pl') => act(async () => root.render(ui(l))) }
 }
+const renderApp = () => {
+  // The whole app needs the whole bridge; the stories' substitute provides it.
+  Object.assign(window, { agentplane: createBridge({ runs: [], capabilities: { report: linux } }) })
+  return act(async () =>
+    root.render(
+      <I18nProvider>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </I18nProvider>,
+    ),
+  )
+}
+const press = (key: string, extra: KeyboardEventInit = {}) => act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, ...extra })))
 
-describe('setup Create button', () => {
-  it('creates the picked template through its draft maker', async () => {
-    const { onCreate } = await renderWelcome()
-    click('setup-progress-graph')
-    click('welcome-template')
-    expect(onCreate).toHaveBeenCalledTimes(1)
-    const make = onCreate.mock.calls[0]![0] as (label: string) => string | null
-    expect(typeof make).toBe('function')
-    expect(make('my-graph')).toEqual(expect.stringContaining('my-graph'))
+describe('first start takes the whole window (F2.11, ADR-0087)', () => {
+  it('renders no sidebar, profile row or global bar, and no shortcut leaves setup [F2.11-AC1]', async () => {
+    await renderApp()
+    expect(q('welcome')).not.toBeNull()
+    expect(host.querySelector('nav.side, .side-me, .global-bar, [data-testid="profile"]')).toBeNull()
+    expect(q('nav-inbox')).toBeNull()
+    expect(q('nav-settings')).toBeNull()
+    for (const key of ['k', 'n', 'o', ',', '/']) await press(key)
+    await press('a', { shiftKey: true })
+    expect(q('welcome')).not.toBeNull()
+    expect(document.querySelector('dialog')).toBeNull()
   })
-
-  it('creates Blank with no draft maker', async () => {
-    const { onCreate } = await renderWelcome()
-    click('setup-progress-graph')
-    click('setup-template-blank')
-    click('welcome-template')
-    expect(onCreate).toHaveBeenCalledTimes(1)
-    expect(onCreate).toHaveBeenCalledWith(undefined, [])
+  it('switches the language from its header', async () => {
+    await renderApp()
+    await click('setup-lang-pl')
+    expect(host.querySelector('h2')!.textContent).toBe('Witaj w Tarmind')
+    await click('setup-lang-en')
+    expect(host.querySelector('h2')!.textContent).toBe('Welcome to Tarmind')
   })
-
-  it('does nothing while the picked template has no usable draft', async () => {
-    const { onCreate } = await renderWelcome()
-    click('setup-progress-graph')
-    vi.spyOn(templates, 'templateDraft').mockReturnValue(null)
-    await act(async () => root.render(<I18nProvider locale="en"><Welcome onCreate={onCreate} onOpen={() => undefined} onSkip={() => undefined} initialStep="graph" /></I18nProvider>))
-    const button = host.querySelector<HTMLButtonElement>('[data-testid="welcome-template"]')!
-    expect(button.disabled).toBe(true)
-    click('welcome-template')
-    expect(onCreate).not.toHaveBeenCalled()
+  it('ends for good on Skip, with no way back from the sidebar', async () => {
+    await renderApp()
+    await click('welcome-skip')
+    expect(localStorage.getItem(WELCOME_KEY)).toBe('done')
+    expect(q('welcome')).toBeNull()
+    expect(q('nav-inbox')).not.toBeNull()
+    expect(q('nav-welcome')).toBeNull()
+    expect(host.textContent).not.toContain('Welcome and setup')
   })
 })
 
-describe('setup accessibility', () => {
-  // The text a screen reader composes from aria-labelledby / aria-describedby (an img's aria-label counts as its text).
-  const compose = (ids: string | null) =>
-    (ids ?? '')
-      .split(' ')
-      .filter(Boolean)
-      .map((id) => {
-        const el = document.getElementById(id)
-        expect(el, id).not.toBeNull()
-        return (el!.getAttribute('aria-label') ?? el!.textContent ?? '').replace(/\s+/g, ' ').trim()
-      })
-  const radio = (id: string) => host.querySelector<HTMLInputElement>(`[data-testid="setup-template-${id}"]`)!
-  const idsUnique = () => {
-    const all = [...host.querySelectorAll('[id]')].map((e) => e.id)
-    expect(new Set(all).size).toBe(all.length)
+describe('setup agent rows', () => {
+  const toAgents = async (report: CapabilityReport) => {
+    answer(report)
+    await renderWelcome()
+    await click('setup-progress-agents')
   }
 
-  it('names a recommended template by its file name and badge, and describes it by its steps and meta line', async () => {
-    await renderWelcome()
-    click('setup-progress-graph')
-    const input = radio('parallel-shell')
-    const card = host.querySelector('[data-testid="setup-tpl-parallel-shell"]')!
-    expect(card.querySelector('.su-rec')).not.toBeNull()
-    expect(compose(input.getAttribute('aria-labelledby'))).toEqual(['parallel-shell', 'Recommended'])
-    const described = compose(input.getAttribute('aria-describedby'))
-    expect(described).toHaveLength(2)
-    expect(described[0]).toMatch(/^Steps: /)
-    expect(described[1]).toBe(card.querySelector('.su-meta')!.textContent!.replace(/\s+/g, ' ').trim())
-    idsUnique()
+  it('shows each state with its one action, and folds the not installed ones', async () => {
+    await toAgents(setupMixed)
+    expect(q('setup-agent-codex')!.dataset.state).toBe('connected')
+    expect(q('setup-agent-codex')!.textContent).toContain('Connected, version 0.163.0')
+    expect(q('setup-agent-codex')!.querySelector('button')).toBeNull()
+    expect(q('setup-agent-cursor-agent')!.textContent).toContain('Installed')
+    expect(q('setup-other-agents')!.querySelectorAll('[data-state="missing"]')).toHaveLength(4)
+    expect((q('setup-other-agents') as HTMLDetailsElement).open).toBe(false)
   })
+  it('opens How to install inside the row, copies the command and checks again without running it', async () => {
+    await toAgents(setupMixed)
+    await click('setup-agent-action-gemini')
+    const help = q('setup-agent-help-gemini')!
+    expect(help.textContent).toContain('npm install -g @google/gemini-cli')
+    expect(help.textContent).toContain('GEMINI_API_KEY')
+    expect(q('setup-agent-action-gemini')!.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => help.querySelector<HTMLElement>('[data-testid="setup-copy"]')!.click())
+    expect(writeText).toHaveBeenCalledWith('npm install -g @google/gemini-cli')
+    request.mockClear()
+    await click('setup-agent-check-gemini')
+    expect(request.mock.calls.map((c) => c[1])).toEqual(['/capabilities/check'])
+  })
+  it('says one calm sentence on Windows instead of a list of failures', async () => {
+    await toAgents(setupWindows)
+    expect(q('setup-no-agents')!.textContent).toBe("Agents don't run on Windows yet. You can still build graphs, run commands and approve steps.")
+    expect(q('setup-agent-list')).toBeNull()
+    expect(q('setup-part')).toBeNull()
+  })
+  it('keeps the full report under closed technical details', async () => {
+    await toAgents(linux)
+    expect((q('setup-technical') as HTMLDetailsElement).open).toBe(false)
+    expect(q('setup-technical-text')!.textContent).toContain('app 1.2.3\nengine 0.0.0-dev linux/amd64\ngit available 2.43.0')
+  })
+  it('offers one Try again when the check fails', async () => {
+    request.mockResolvedValue({ status: 503, body: {} })
+    await renderWelcome()
+    await click('setup-progress-agents')
+    expect(q('cap-failed')!.textContent).toContain('Tarmind could not check your computer.')
+    answer(linux)
+    await click('cap-retry')
+    expect(q('setup-agent-list')).not.toBeNull()
+  })
+})
 
-  it('also describes a template that needs something by its warnings, and names it without a badge', async () => {
-    await renderWelcome()
-    click('setup-progress-graph')
-    const input = radio('dependency-update')
-    const card = host.querySelector('[data-testid="setup-tpl-dependency-update"]')!
-    const needs = card.querySelector('[data-testid="setup-needs"]')!
-    expect(needs.textContent).toMatch(/\S/)
-    expect(compose(input.getAttribute('aria-labelledby'))).toEqual(['dependency-update'])
-    const described = compose(input.getAttribute('aria-describedby'))
-    expect(described).toHaveLength(3)
-    expect(described[2]).toBe(needs.textContent!.replace(/\s+/g, ' ').trim())
-    // Blank: translated name, steps summary and meta, nothing else.
-    expect(compose(radio('blank').getAttribute('aria-labelledby'))).toEqual(['Blank graph'])
-    expect(compose(radio('blank').getAttribute('aria-describedby'))).toHaveLength(2)
-    idsUnique()
+describe('setup Create button', () => {
+  it('creates the recommended template through its draft maker', async () => {
+    const { onCreate } = await renderWelcome()
+    await click('setup-progress-graph')
+    await click('welcome-template')
+    const make = onCreate.mock.calls[0]![0] as (label: string) => string | null
+    expect(make('my-graph')).toEqual(expect.stringContaining('my-graph'))
   })
-  it('shows Check again without an entrance delay, so a keyboard user never lands on it invisible', async () => {
+  it('creates Blank with no draft maker', async () => {
+    const { onCreate } = await renderWelcome()
+    await click('setup-progress-graph')
+    await click('setup-template-blank')
+    await click('welcome-template')
+    expect(onCreate).toHaveBeenCalledWith(undefined, [])
+  })
+  it('does nothing while the picked template has no usable draft', async () => {
+    const { onCreate } = await renderWelcome()
+    vi.spyOn(templates, 'templateDraft').mockReturnValue(null)
+    await click('setup-progress-graph')
+    expect(q<HTMLButtonElement>('welcome-template')!.disabled).toBe(true)
+  })
+  it('names each card by its title and describes it by its sentence', async () => {
+    answer(allAvailable)
     await renderWelcome()
-    click('setup-progress-check')
-    await act(async () => undefined)
-    const button = host.querySelector<HTMLElement>('[data-testid="check-again"]')!
-    expect(button.style.animationDelay).toBe('')
+    await click('setup-progress-graph')
+    const text = (ids: string | null) => (ids ?? '').split(' ').map((id) => document.getElementById(id)!.textContent)
+    const input = q('setup-template-parallel-shell')!
+    expect(text(input.getAttribute('aria-labelledby'))).toEqual(['Do two things at once', 'Recommended'])
+    expect(text(input.getAttribute('aria-describedby'))).toEqual(['Two commands run side by side, then a third one puts their results together.'])
+    expect(text(q('setup-template-dependency-update')!.getAttribute('aria-describedby'))).toContain('You choose the folder it works in.')
+    const ids = [...host.querySelectorAll('[id]')].map((e) => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })
 
@@ -139,11 +193,8 @@ describe('setup capability read', () => {
     expect(request).toHaveBeenCalledTimes(1)
     await rerender('pl')
     expect(request).toHaveBeenCalledTimes(1)
-    const announce = host.querySelector('[data-testid="cap-announce"]')!.textContent!
-    expect(announce).toMatch(/^Sprawdzanie zakończone o .*\d/)
-    expect(announce).not.toContain('Check finished')
+    expect(q('cap-announce')!.textContent).toMatch(/^Sprawdzono o .*\d/)
     await rerender('en')
-    expect(request).toHaveBeenCalledTimes(1)
-    expect(host.querySelector('[data-testid="cap-announce"]')!.textContent).toMatch(/^Check finished at .*\d/)
+    expect(q('cap-announce')!.textContent).toMatch(/^Checked at .*\d/)
   })
 })

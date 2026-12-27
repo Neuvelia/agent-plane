@@ -4,74 +4,94 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
-import { BLANK, CLI_COMMAND, scanDelay, setupCards, setupDraft, verdictDelay, verdictOf, type SetupStep } from '../src/setup'
+import { BLANK, chosenCard, setupCards, setupDraft, SETUP_GRAPH_TEXT, SETUP_GRAPHS, type SetupStep } from '../src/setup'
+import { AGENT_GUIDES, agentState, agentStates, foldAgents, partProblems } from '../src/setupAgents'
 import { createOutcome } from '../src/setupCreate'
-import { windows } from '../src/storybook/capabilityFixtures'
+import { allAvailable, linux, setupMixed, setupNoAgents, setupWindows, gitMissing, shellMissing } from '../src/storybook/capabilityFixtures'
 import { SUGGESTED, TEMPLATES, templateDraft } from '../src/templates'
+import type { AgentRow, AgentSettings } from '../src/types'
 import { Welcome } from '../src/welcome'
-import recorded from './fixtures/capabilities-linux.json'
+import providerEnv from '../electron/knownProviderEnv.json'
 
-const report = recorded as CapabilityReport
-const withShell = (status: string): CapabilityReport => ({ ...report, tools: report.tools.map((t) => (t.id === 'shell' ? { ...t, status } : t)) })
+const row = (id: string, names: [string, boolean][], extra: Partial<AgentRow> = {}): AgentRow => ({ id, display: id, file: id, source: 'chosen', option: null, model: null, extraNames: [], env: names.map(([name, set]) => ({ name, set })), invalid: false, ...extra })
+const settings = (...adapters: AgentRow[]): AgentSettings => ({ catalogue: 'ok', ignored: false, pending: false, adapters })
+const tool = (id: string, status: string, reason = '', kind = 'agent_adapter') => ({ id, kind, status, version: status === 'available' ? '1.0.0' : '', reason })
+const withTool = (base: CapabilityReport, id: string, status: string): CapabilityReport => ({ ...base, tools: base.tools.map((t) => (t.id === id ? { ...t, status } : t)) })
 
-describe('setup verdict', () => {
-  it('is ready for shell, gate and human graphs when the shell is available, whatever Codex says', () => {
-    expect(verdictOf({ state: 'loaded', report: withShell('available'), refreshing: false })).toEqual({ tone: 'ok', key: 'setup.check.ready' })
+describe('setup agent rows (F2.11 requirement 10)', () => {
+  it('gives each report state one row state and at most one action', () => {
+    expect(agentState(tool('codex', 'available'), undefined)).toMatchObject({ kind: 'connected', action: null, version: '1.0.0' })
+    expect(agentState(tool('claude', 'detected_no_adapter', '', 'agent_cli'), undefined)).toMatchObject({ kind: 'installed', action: 'connect' })
+    expect(agentState(tool('codex', 'not_configured', 'found_on_path'), undefined)).toMatchObject({ kind: 'installed', action: 'connect' })
+    expect(agentState(tool('codex', 'not_configured', 'no_binary_configured'), undefined)).toMatchObject({ kind: 'missing', action: 'install' })
+    expect(agentState(tool('gemini', 'missing', '', 'agent_cli'), undefined)).toMatchObject({ kind: 'missing', action: 'install' })
+    expect(agentState(tool('claude', 'missing', 'not_executable'), undefined)).toMatchObject({ kind: 'problem', problem: 'setup.problem.gone', action: 'reconnect' })
+    expect(agentState(tool('codex', 'unsupported_version'), undefined)).toMatchObject({ kind: 'problem', action: 'update' })
+    expect(agentState(tool('codex', 'error', 'probe_failed'), undefined)).toMatchObject({ kind: 'problem', action: 'check' })
+    expect(agentState(tool('codex', 'brand_new'), undefined).kind).toBe('problem')
   })
-  it('warns when the shell is missing or unreported', () => {
-    expect(verdictOf({ state: 'loaded', report: withShell('missing'), refreshing: false }).tone).toBe('warn')
-    expect(verdictOf({ state: 'loaded', report: { ...report, tools: [] }, refreshing: false }).tone).toBe('warn')
+  it('asks for a key only when none of the accepted names is set, and for a model when the agent needs one', () => {
+    const claude = tool('claude', 'available')
+    expect(agentState(claude, row('claude', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', false]]))).toMatchObject({ kind: 'no_key', action: 'key' })
+    expect(agentState(claude, row('claude', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', true]])).kind).toBe('connected')
+    expect(agentState(tool('codex', 'available'), row('codex', [])).kind).toBe('connected')
+    expect(agentState(tool('opencode', 'available'), row('opencode', [], { option: { placeholder: 'p/m' } }))).toMatchObject({ kind: 'problem', action: 'model' })
+    expect(agentState(claude, row('claude', [], { invalid: true }))).toMatchObject({ kind: 'problem', action: 'reconnect' })
   })
-  it('is busy while a check runs, even with an older report on screen', () => {
-    expect(verdictOf({ state: 'loading' }).tone).toBe('busy')
-    expect(verdictOf({ state: 'loaded', report, refreshing: true }).tone).toBe('busy')
+  it('names exactly the key variables the adapters accept', () => {
+    expect(Object.values(AGENT_GUIDES).flatMap((g) => g.keys).sort()).toEqual([...providerEnv.provider_env].sort())
   })
-  it('is an error when the engine is gone or the check failed', () => {
-    expect(verdictOf({ state: 'disconnected' })).toEqual({ tone: 'bad', key: 'setup.check.lost' })
-    expect(verdictOf({ state: 'failed', status: 503 })).toEqual({ tone: 'bad', key: 'welcome.failed' })
+  it('orders connected, installed, needs attention, not installed', () => {
+    const states = agentStates(setupMixed, settings(row('claude', [['ANTHROPIC_API_KEY', false]])))
+    expect(states.map((s) => s.kind)).toEqual(['connected', 'installed', 'no_key', 'missing', 'missing', 'missing', 'missing'])
+  })
+  it('folds more than three not installed agents, keeping the two with a bundled graph when nothing else is there', () => {
+    const none = foldAgents(agentStates(setupNoAgents, null))
+    expect(none.shown.map((s) => s.id)).toEqual(['codex', 'claude'])
+    expect(none.folded).toHaveLength(5)
+    const mixed = foldAgents(agentStates(setupMixed, null))
+    expect(mixed.folded.every((s) => s.kind === 'missing')).toBe(true)
+    expect(mixed.shown.some((s) => s.kind === 'missing')).toBe(false)
+    expect(foldAgents(agentStates(linux, null).slice(0, 3)).folded).toEqual([])
+  })
+  it('mentions another part only when something is wrong with it, never Docker', () => {
+    expect(partProblems(linux)).toEqual([])
+    expect(partProblems(gitMissing)).toEqual(['setup.part.git'])
+    expect(partProblems(shellMissing)).toEqual(['setup.part.shell'])
+    expect(partProblems(setupWindows)).toEqual([])
+  })
+})
+
+describe('setup graph cards (F2.11 requirement 11)', () => {
+  const ids = (report: CapabilityReport | null, connected: string[] = []) => setupCards(report, new Set(connected)).map((c) => c.id)
+  it('offers graphs that run on this system, an agent graph only with its agent connected, Blank last', () => {
+    expect(ids(linux)).toEqual([SUGGESTED, 'human-approval', BLANK])
+    expect(ids(allAvailable, ['codex'])).toEqual([SUGGESTED, 'human-approval', 'dependency-update', BLANK])
+    expect(ids(allAvailable, ['claude'])).toEqual([SUGGESTED, 'human-approval', 'fix-issue-claude', BLANK])
+    expect(ids(withTool(allAvailable, 'git', 'missing'), ['codex', 'claude'])).toEqual([SUGGESTED, 'human-approval', BLANK])
+    expect(ids(null)).toEqual([BLANK])
+  })
+  it('never offers a card the system cannot run', () => {
+    for (const c of setupCards(setupWindows, new Set(['codex', 'claude'])).filter((x) => x.id !== BLANK)) expect(TEMPLATES.find((t) => t.id === c.id)!.platforms).toContain('windows')
+  })
+  it('has a title and a sentence for every id it may offer, including the Windows ones', () => {
+    for (const id of [...SETUP_GRAPHS, BLANK]) expect(SETUP_GRAPH_TEXT[id], id).toBeDefined()
+    expect(SETUP_GRAPHS).toContain('parallel-windows')
+    expect(SETUP_GRAPHS).toContain('human-approval-windows')
+  })
+  it('keeps the picked card while it is offered, else the recommended one, else Blank', () => {
+    const cards = setupCards(linux)
+    expect(chosenCard(null, cards)).toBe(SUGGESTED)
+    expect(chosenCard('human-approval', cards)).toBe('human-approval')
+    expect(chosenCard('dependency-update', cards)).toBe(SUGGESTED)
+    expect(chosenCard(null, setupCards(null))).toBe(BLANK)
   })
 })
 
 describe('setup motion', () => {
-  it('lands rows in order and the verdict after the last row, in under 3 seconds for the recorded report', () => {
-    const rows = report.tools.length + 1
-    expect(scanDelay(1, rows).settle).toBeGreaterThan(scanDelay(0, rows).settle)
-    expect(verdictDelay(rows)).toBeGreaterThan(scanDelay(rows - 1, rows).settle)
-    expect(verdictDelay(rows)).toBeLessThan(3)
-  })
-  it('compresses the stagger so the last pop ends within 3 seconds however many rows there are (ADR-0048 section 4)', () => {
-    for (const rows of [3, 9, 20, 60]) {
-      const last = scanDelay(rows - 1, rows)
-      expect(last.settle, `${rows} rows`).toBeLessThanOrEqual(verdictDelay(rows))
-      expect(verdictDelay(rows) + 0.5, `${rows} rows`).toBeLessThan(3)
-      expect(last.row).toBeLessThan(last.settle)
-      expect(scanDelay(1, rows).settle).toBeGreaterThan(scanDelay(0, rows).settle)
-    }
-  })
   it('turns every animation off under reduced motion', () => {
     const css = readFileSync(join(__dirname, '..', 'src', 'setup.css'), 'utf8')
     expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\s*\.su \*,\.su \*::before,\.su \*::after\{animation:none !important;transition:none !important\}/)
-  })
-})
-
-describe('setup template cards', () => {
-  it('offer the suggested graph first, one agent graph, one human graph and Blank last', () => {
-    const cards = setupCards()
-    expect(cards.map((c) => c.id)).toEqual([SUGGESTED, 'dependency-update', 'human-approval', BLANK])
-    expect(cards[0]!.recommended).toBe(true)
-    expect(cards.filter((c) => c.recommended)).toHaveLength(1)
-  })
-  it('draw each template from its file, and say when an agent or a value to fill is involved', () => {
-    for (const c of setupCards().filter((x) => x.id !== BLANK)) {
-      const e = TEMPLATES.find((t) => t.id === c.id)!
-      expect(c.flow).toEqual(e.flow)
-      expect(c.placeholders).toBe(e.placeholders)
-      expect(c.agent).toBe(e.flow.includes('agent'))
-    }
-    expect(setupCards().find((c) => c.id === BLANK)).toMatchObject({ flow: [], placeholders: 0, agent: false })
-  })
-  it('skip a template the build does not contain instead of inventing it', () => {
-    expect(setupCards(null, []).map((c) => c.id)).toEqual([BLANK])
   })
 })
 
@@ -114,25 +134,6 @@ describe('setup create outcome', () => {
   })
 })
 
-describe('setup template notices (F2.12 requirement 7)', () => {
-  it('without a report, says nothing about the platform and marks tools not checked', () => {
-    const cards = setupCards(null)
-    expect(cards.every((c) => c.platformOk)).toBe(true)
-    expect(cards.find((c) => c.id === 'dependency-update')!.needs.map((n) => [n.id, n.checked])).toEqual([['git', false], ['codex', false]])
-  })
-  it('on a system the commands do not support, drops Recommended and says so', () => {
-    const cards = setupCards(windows)
-    const suggested = cards.find((c) => c.id === SUGGESTED)!
-    expect(suggested.platformOk).toBe(false)
-    expect(suggested.recommended).toBe(false)
-    expect(cards.find((c) => c.id === BLANK)!.platformOk).toBe(true)
-  })
-  it('reports each tool a template needs with the status the engine gave', () => {
-    const needs = setupCards(windows).find((c) => c.id === 'dependency-update')!.needs
-    expect(needs.map((n) => [n.id, n.tool?.status])).toEqual([['git', 'unsupported_platform'], ['codex', 'unsupported_platform']])
-  })
-})
-
 describe('setup screen', () => {
   afterEach(() => vi.unstubAllGlobals())
   const html = (step: SetupStep, locale: 'en' | 'pl' = 'en', lost = false) => {
@@ -143,56 +144,43 @@ describe('setup screen', () => {
       </I18nProvider>,
     )
   }
-  it('has one h1, a progress nav whose current segment is marked, and Skip setup in the header', () => {
+  it('has one h1, three progress segments, a language switch and Skip in the header [F2.11-AC1]', () => {
     const out = html('agents')
     expect(out.match(/<h1/g)).toHaveLength(1)
-    expect(out).toMatch(/<nav class="su-prog" aria-label="Setup progress">/)
+    expect(out.match(/data-testid="setup-progress-/g)).toHaveLength(3)
     expect(out.match(/aria-current="step"/g)).toHaveLength(1)
-    expect(out).toContain('aria-label="Step 3: Agent nodes"')
+    expect(out).toContain('aria-label="Step 2: Connect an agent"')
+    expect(out).toContain('data-testid="setup-lang-pl"')
     expect(out).toContain('data-testid="welcome-skip"')
   })
-  it('opens on the welcome step with one primary action and no Back', () => {
+  it('opens on the welcome step with one quiet line, no chips and Next', () => {
     const out = html('welcome')
-    expect(out).toContain('data-testid="setup-step-welcome"')
     expect(out).not.toContain('data-testid="setup-back"')
-    expect(out).toContain('Check this computer')
+    expect(out).toContain('Tarmind runs on your computer. You don&#x27;t need an account.')
+    expect(out).toContain('Read the issue')
+    expect(out).not.toContain('su-chip')
+    expect(html('welcome', 'pl')).toContain('Witaj w Tarmind')
   })
-  it('shows the check step as busy until the report arrives, and never blocks Next', () => {
-    const out = html('check')
-    expect(out).toContain('aria-busy="true"')
-    expect(out).toContain('You can continue without it.')
+  it('never blocks Next while the computer is still being checked', () => {
+    const out = html('agents')
+    expect(out).toContain('data-testid="setup-checking"')
     expect(out).toMatch(/data-testid="setup-next"(?![^>]*disabled)/)
   })
-  it('types the real CLI command on the agents step', () => {
-    expect(html('agents')).toContain(CLI_COMMAND.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
-  })
-  it('names every CLI-only agent adapter on the agents step, in the Settings order, in both languages', () => {
-    const names = (out: string) => [...out.matchAll(/<span class="c">([^<]*)<\/span>/g)].map((m) => m[1])
-    const expected = ['Claude Code', 'Cursor CLI', 'Gemini CLI', 'Grok Build', 'GitHub Copilot CLI', 'OpenCode']
-    expect(names(html('agents'))).toEqual(expected)
-    expect(names(html('agents', 'pl'))).toEqual(expected)
-  })
-  it('preselects the suggested graph and names it in the primary action', () => {
+  it('offers only Start from scratch and Open a file until the report is read', () => {
     const out = html('graph')
-    expect(out).toMatch(new RegExp(`data-testid="setup-template-${SUGGESTED}"[^>]*checked=""|checked=""[^>]*data-testid="setup-template-${SUGGESTED}"`))
-    expect(out).toContain(`Create and open ${SUGGESTED}`)
+    expect(out.match(/data-testid="setup-tpl-/g)).toHaveLength(1)
+    expect(out).toContain('Start from scratch')
     expect(out).toContain('data-testid="welcome-open"')
+    expect(out).toContain('Create graph')
   })
   it('says in its header when the engine connection is lost, on every step', () => {
-    for (const step of ['welcome', 'check', 'agents', 'graph'] as const) {
-      expect(html(step, 'en', true), step).toMatch(/data-testid="setup-connection-lost"[^>]*>.*Connection lost/)
+    for (const step of ['welcome', 'agents', 'graph'] as const) {
+      expect(html(step, 'en', true), step).toMatch(/data-testid="setup-connection-lost"/)
       expect(html(step), step).not.toContain('setup-connection-lost')
     }
   })
-  it('names the Blank card in words, while template cards keep their file ids', () => {
-    const en = html('graph')
-    expect(en).toMatch(/<span id="su-tpl-blank-name" class="nm word">Blank graph<\/span>/)
-    expect(en).toContain(`<span id="su-tpl-${SUGGESTED}-name" class="nm">${SUGGESTED}</span>`)
-    expect(en).not.toMatch(/>blank</)
-    expect(html('graph', 'pl')).toMatch(/<span id="su-tpl-blank-name" class="nm word">Pusty graf<\/span>/)
-  })
   it('marks finished steps and the current step differently', () => {
-    const out = html('agents')
+    const out = html('graph')
     expect(out.match(/class="done"/g)).toHaveLength(2)
     expect(out.match(/class="cur"/g)).toHaveLength(1)
     const css = readFileSync(join(__dirname, '..', 'src', 'setup.css'), 'utf8')
@@ -200,18 +188,15 @@ describe('setup screen', () => {
     expect(css).toContain('.su-prog .cur i{height:6px;border-radius:3px}')
   })
   it('keeps the check announcement region on every step, so a check that ends early is still announced', () => {
-    for (const step of ['welcome', 'check', 'agents', 'graph'] as const) {
+    for (const step of ['welcome', 'agents', 'graph'] as const) {
       const out = html(step)
       expect(out.match(/data-testid="cap-announce"/g), step).toHaveLength(1)
       expect(out, step).toMatch(/role="status" aria-live="polite" data-testid="cap-announce"/)
     }
   })
-  it('shows what a template needs on its card before the report arrives', () => {
-    expect(html('graph')).toContain('Needs Codex: not checked.')
-  })
   it('is translated into Polish', () => {
     const out = html('graph', 'pl')
     expect(out).toContain('Wybierz pierwszy graf')
-    expect(out).toContain('Pomiń konfigurację')
+    expect(out).toContain('Pomiń')
   })
 })
