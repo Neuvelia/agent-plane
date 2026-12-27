@@ -4,12 +4,13 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addAfterOps, layoutFor, offer, sourceOf, spotAfter, type Preview } from '../src/editor/addAfter'
+import { addAfterOps, layoutFor, offer, PreviewFailed, sourceOf, spotAfter, type Preview } from '../src/editor/addAfter'
 import { AddPlus } from '../src/editor/AddPlus'
 import { edited, fromNew, undo, type DocState } from '../src/editor/doc'
 import { CanvasCtx, StepCard, type CanvasState } from '../src/editor/StepCard'
 import type { Definition, NodeTypeDescriptor, Op, OpenResponse } from '../src/editor/types'
 import { useAddAfter } from '../src/editor/useAddAfter'
+import { useGraphDocument, type GraphDocument } from '../src/editor/useGraphDocument'
 import { I18nProvider } from '../src/i18n/context'
 import type { Diagnostic } from '../src/types'
 import fixture from './fixtures/add-after-batches.json'
@@ -32,11 +33,16 @@ const STARTER: Record<string, Record<string, unknown>> = { shell: { command: '' 
 const engine =
   (diagnostics: Diagnostic[] = [], refuse = false): Preview =>
   async (ops) => {
-    if (refuse) return { ok: false, message: 'refused' }
+    if (refuse) return { ok: false, refused: true, message: 'refused' }
     const add = ops[0] as Extract<Op, { op: 'add_node' }>
     const definition = { ...def, nodes: { ...def.nodes, [add.id]: { type: add.type, config: STARTER[add.type] } } }
     return { ok: true, doc: { text: 't', definition, diagnostics, node_types: nodeTypes } as unknown as OpenResponse }
   }
+
+/** An engine that gives no verdict on the batches `lost` picks. */
+const unreachable =
+  (lost: (ops: Op[]) => boolean): Preview =>
+  async (ops) => (lost(ops) ? { ok: false, refused: false, message: 'the engine could not be reached' } : engine()(ops))
 
 describe('the batch behind the plus', () => {
   it.each(fixture.cases)('is one add, port, edge and layout batch: $name [F2.1b-AC7]', async (c) => {
@@ -71,10 +77,15 @@ describe('the batch behind the plus', () => {
     expect((await offer(def, text, 'human', engine()))!.show).toBe('context_inputs')
     expect((await offer(def, data, 'human', engine()))!.show).toBeUndefined() // the setting takes text only
     expect((await offer(def, text, 'shell', engine()))!.show).toBeUndefined()
-    const refusing: Preview = async (ops) => (ops.some((o) => o.op === 'set_config') ? { ok: false, message: 'refused' } : engine()(ops))
+    const refusing: Preview = async (ops) => (ops.some((o) => o.op === 'set_config') ? { ok: false, refused: true, message: 'refused' } : engine()(ops))
     const plan = (await offer(def, text, 'human', refusing))!
     expect(plan.show).toBeUndefined()
     expect(addAfterOps(plan, {}).map((o) => o.op)).not.toContain('set_config')
+  })
+
+  it('reports a preview without a verdict instead of leaving the shown input out', async () => {
+    const text = sourceOf(def, nodeTypes, 'read', 'stdout')!
+    await expect(offer(def, text, 'human', unreachable((ops) => ops.some((o) => o.op === 'set_config')))).rejects.toBeInstanceOf(PreviewFailed)
   })
 
   it('does not name an input after a setting the new step already has', async () => {
@@ -148,8 +159,11 @@ describe('the menu behind the plus', () => {
   const start = fromNew('g', 'a.yaml', 'before')
   const doc = { ...start, analysis: { ...start.analysis, definition: def, nodeTypes } }
 
+  const notify = vi.fn()
+  beforeEach(() => notify.mockClear())
+
   function Harness({ run, preview, onAdded }: { run: (ops: Op[]) => Promise<{ ok: boolean }>; preview: Preview; onAdded: (id: string) => void }) {
-    const add = useAddAfter({ g: { previewOps: preview } as never, doc, run, onAdded })
+    const add = useAddAfter({ g: { previewOps: preview } as never, doc, run, onAdded, notify })
     return (
       <>
         <AddPlus node="build" open={add.openKey === 'build|'} onOpen={add.open} />
@@ -215,5 +229,35 @@ describe('the menu behind the plus', () => {
     const button = await mount(async () => ({ ok: true }), undefined, engine([], true))
     await act(async () => button.click())
     expect(menu()!.textContent).toContain('No new step can use this result.')
+    expect(notify).not.toHaveBeenCalledWith(expect.any(String))
+  })
+
+  it.each([
+    ['every kind', () => true],
+    ['one kind', (ops: Op[]) => ops[0]?.op === 'add_node' && ops[0].type === 'agent'],
+  ])('shows a notice and no menu when the engine gives no verdict on %s [F2.1b-AC7]', async (_, lost) => {
+    const button = await mount(async () => ({ ok: true }), undefined, unreachable(lost))
+    await act(async () => button.click())
+    expect(items()).toHaveLength(0)
+    expect(document.body.textContent).not.toContain('No new step can use this result.')
+    expect(notify).toHaveBeenLastCalledWith('Could not ask the engine which steps can follow: the engine could not be reached')
+  })
+
+  it('a preview tells a refused operation from a request that failed', async () => {
+    const request = vi.fn()
+    Object.assign(window, { agentplane: { request, recentGraphs: async () => [], closeGraph: async () => undefined, newGraph: async () => ({ ok: true, grant: 'g', label: 'a.yaml' }) } })
+    let g!: GraphDocument
+    const Probe = () => {
+      g = useGraphDocument()
+      return null
+    }
+    await act(async () => root.render(<Probe />))
+    await act(async () => g.create())
+    request.mockResolvedValue({ status: 422, body: { error: { code: 'E_X', message: 'no' }, detail: { code: 'E_X', message: 'no', op_index: 0 } } })
+    expect(await g.previewOps([])).toEqual({ ok: false, refused: true, message: 'no' })
+    request.mockResolvedValue({ status: 500, body: { error: { code: 'internal', message: 'the edit failed' } } })
+    expect(await g.previewOps([])).toMatchObject({ ok: false, refused: false })
+    request.mockRejectedValue(new Error('the engine could not be reached'))
+    expect(await g.previewOps([])).toEqual({ ok: false, refused: false, message: 'the engine could not be reached' })
   })
 })

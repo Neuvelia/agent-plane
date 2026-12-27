@@ -25,9 +25,11 @@ interface Args {
   doc: DocState
   run: (ops: Op[]) => Promise<{ ok: boolean }>
   onAdded: (id: string) => void
+  /** Shows why the engine could not be asked; null clears an earlier notice. */
+  notify: (message: string | null) => void
 }
 
-export function useAddAfter({ g, doc, run, onAdded }: Args) {
+export function useAddAfter({ g, doc, run, onAdded, notify }: Args) {
   const { t } = useI18n()
   const flow = useReactFlow()
   const [menu, setMenu] = useState<Open | null>(null)
@@ -49,12 +51,20 @@ export function useAddAfter({ g, doc, run, onAdded }: Args) {
       const source = def && sourceOf(def, doc.analysis.nodeTypes, node, port)
       if (!def || !source) return
       const mine = ++asked.current
-      void Promise.all(NODE_TYPES.map((kind) => offer(def, source, kind, g.previewOps, doc.analysis.diagnostics))).then((plans) => {
-        if (mine !== asked.current) return
-        setMenu({ source, focus, anchor: { kind: 'element', el, align: 'start' }, plans: plans.filter((p): p is Plan => p !== null) })
-      })
+      notify(null)
+      // One kind without a verdict fails the whole question: a shorter menu would read as the engine's answer.
+      void Promise.all(NODE_TYPES.map((kind) => offer(def, source, kind, g.previewOps, doc.analysis.diagnostics))).then(
+        (plans) => {
+          if (mine !== asked.current) return
+          setMenu({ source, focus, anchor: { kind: 'element', el, align: 'start' }, plans: plans.filter((p): p is Plan => p !== null) })
+        },
+        (e: unknown) => {
+          if (mine !== asked.current) return
+          notify(t('editor.v2.addAfterFailed', { message: e instanceof Error ? e.message : String(e) }))
+        },
+      )
     },
-    [def, doc.analysis.nodeTypes, doc.analysis.diagnostics, g.previewOps],
+    [def, doc.analysis.nodeTypes, doc.analysis.diagnostics, g.previewOps, notify, t],
   )
 
   const add = (plan: Plan) => {

@@ -50,6 +50,7 @@ export const pl: Record<MessageKey, string> = {
   'editor.leave.cancel': 'Anuluj',
   'editor.dismiss': 'Zamknij komunikat',
   'editor.v2.addAfter': 'Dodaj krok po „{step}”',
+  'editor.v2.addAfterFailed': 'Nie udało się zapytać silnika, które kroki mogą być następne: {message}',
   'editor.v2.addAfterNone': 'Żaden nowy krok nie może użyć tego wyniku.',
   'editor.v2.addAfterPort': 'Dodaj krok po „{step}” z wynikiem {port}',
   'editor.v2.addStep': 'Dodaj krok',

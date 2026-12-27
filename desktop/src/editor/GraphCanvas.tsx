@@ -107,7 +107,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
     },
     [g],
   )
-  const addAfter = useAddAfter({ g, doc, run, onAdded: (id) => setSel({ kind: 'node', id }) })
+  const addAfter = useAddAfter({ g, doc, run, onAdded: (id) => setSel({ kind: 'node', id }), notify: setNotice })
 
   const desired = useMemo(() => (def ? desiredNodes(def, placements(def)) : []), [def])
   useEffect(() => {

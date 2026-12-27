@@ -2,6 +2,7 @@ import type { Diagnostic } from '../types'
 import { activeFields } from './inspector/model'
 import { NODE_W, makeRef, readLayout, suggestId, type Point, type Rect } from './layout'
 import type { Definition, FieldDescriptor, NodeTypeDescriptor, Op, OpenResponse } from './types'
+import type { PreviewResult } from './useGraphDocument'
 
 // "Add a step after" (F2.1b requirement 6): the plus at the end of a step adds a
 // step, its input port and the edge in one batch. Which kinds can take the output
@@ -57,7 +58,18 @@ export function addAfterOps({ source, kind, id, input, show }: Plan, layout: Rec
   ]
 }
 
-export type Preview = (ops: Op[]) => Promise<{ ok: true; doc: OpenResponse } | { ok: false; message: string }>
+export type Preview = (ops: Op[]) => Promise<PreviewResult>
+
+/** The engine gave no verdict on a preview, so nothing is known about what can follow. */
+export class PreviewFailed extends Error {}
+
+/** The previewed document, or null when the engine refuses the batch; throws PreviewFailed when it gave no verdict. */
+async function verdict(preview: Preview, ops: Op[]): Promise<OpenResponse | null> {
+  const r = await preview(ops)
+  if (r.ok) return r.doc
+  if (!r.refused) throw new PreviewFailed(r.message)
+  return null
+}
 
 /** Input names the starter's settings already stand for (an Agent's `task`). */
 function takenInputs(fields: FieldDescriptor[], config: Record<string, unknown>): string[] {
@@ -93,22 +105,23 @@ async function withShown(plan: Plan, fields: FieldDescriptor[], preview: Preview
   const show = showsInputs(fields, plan.source.type)
   if (!show) return plan
   const shown = { ...plan, show }
-  const r = await preview(addAfterOps(shown, { [plan.id]: { x: 0, y: 0 } }))
-  return r.ok && newErrors(without, r.doc.diagnostics).length === 0 ? shown : plan
+  const doc = await verdict(preview, addAfterOps(shown, { [plan.id]: { x: 0, y: 0 } }))
+  return doc && newErrors(without, doc.diagnostics).length === 0 ? shown : plan
 }
 
 /**
  * The plan for one kind, or null when the engine refuses it, when it would add an
  * error elsewhere in the graph, or when the new step cannot use the output.
+ * Rejects with PreviewFailed when the engine could not be asked.
  */
 export async function offer(def: Definition, source: Source, kind: string, preview: Preview, before: Diagnostic[] = []): Promise<Plan | null> {
   let plan = planFor(def, source, kind)
   for (;;) {
-    const r = await preview(addAfterOps(plan, { [plan.id]: { x: 0, y: 0 } }))
-    if (!r.ok || breaks(before, r.doc.diagnostics, plan.id)) return null
-    const config = r.doc.definition?.nodes[plan.id]?.config ?? {}
-    const fields = activeFields(r.doc.node_types?.[kind]?.config ?? [], config)
-    if (!takenInputs(fields, config).includes(plan.input)) return takesType(fields, source.type) ? withShown(plan, fields, preview, r.doc.diagnostics) : null
+    const doc = await verdict(preview, addAfterOps(plan, { [plan.id]: { x: 0, y: 0 } }))
+    if (!doc || breaks(before, doc.diagnostics, plan.id)) return null
+    const config = doc.definition?.nodes[plan.id]?.config ?? {}
+    const fields = activeFields(doc.node_types?.[kind]?.config ?? [], config)
+    if (!takenInputs(fields, config).includes(plan.input)) return takesType(fields, source.type) ? withShown(plan, fields, preview, doc.diagnostics) : null
     if (plan.input !== source.port) return null
     plan = { ...plan, input: `input_${source.port}` }
   }

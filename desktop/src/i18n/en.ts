@@ -50,6 +50,7 @@ export const en = {
   'editor.leave.cancel': 'Cancel',
   'editor.dismiss': 'Dismiss',
   'editor.v2.addAfter': 'Add a step after {step}',
+  'editor.v2.addAfterFailed': 'Could not ask the engine which steps can follow: {message}',
   'editor.v2.addAfterNone': 'No new step can use this result.',
   'editor.v2.addAfterPort': 'Add a step after {step}, using {port}',
   'editor.v2.addStep': 'Add step',
