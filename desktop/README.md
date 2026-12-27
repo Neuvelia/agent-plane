@@ -40,7 +40,9 @@ the sidecar with it through `-ldflags -X agentplane/internal/version.current`,
 while `make build` leaves `0.0.0-dev`, so a packaged app refuses an engine from
 a plain build. The package configuration is `electron-builder.cjs`
 (`electron-builder` is a pinned development-only dependency, ADR-0030;
-`test/package-config.test.ts`).
+`test/package-config.test.ts`). It also sets Electron fuses: the packaged binary
+is not a Node interpreter, takes no `NODE_OPTIONS` or `--inspect` switch and loads
+code from `app.asar` only (ADR-0030).
 
 Verified platforms:
 
