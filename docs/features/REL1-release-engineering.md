@@ -231,11 +231,15 @@ acceptance of REL1 as a whole):
   which a renderer request hook does not see) and fails when a launch left no log
   events or when any entry names a host other than `127.0.0.1`, `localhost` or
   `::1` in a request URL, a host lookup or a socket's remote address (#389).
+- REL1-AC7: the package configuration implements requirement 15 with Electron
+  fuses: `runAsNode`, `NODE_OPTIONS` and the inspector arguments off, the app
+  loaded only from `app.asar`, ASAR integrity validation (macOS and Windows; Electron
+  has none on Linux) on (ADR-0030, amendment 2026-12-26).
 
 Left for later REL1 steps (still open above): the `tarmind` rename, the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
 universal build; Linux `AppImage` and `.deb`; Developer ID signing and
-notarization; Electron fuses (requirement 15); the license files in the package
+notarization; the license files in the package
 (requirement 1); the packet-capture check of requirement 8 in the release smoke
 test. Observed while checking this step on Linux (2026-12-22) and fixed by #389
 (REL1-AC6): the unpacked Linux app, like `npm start`, connected to

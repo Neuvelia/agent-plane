@@ -24,6 +24,7 @@ import (
 type calls struct {
 	mu   sync.Mutex
 	list []string
+	open func() bool // the question of an entry whose settle found no proof yet
 }
 
 func (c *calls) note(call string) {
@@ -40,8 +41,32 @@ func (c *calls) Track(empty func() bool) func() {
 	return func() {
 		if empty() {
 			c.note("settled")
+			return
 		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.open = empty
 	}
+}
+
+// requireSettled requires the calls of a child that was started and settled. A
+// killed descendant can stay a zombie for a while, and while other programs fork
+// the group is then not proven empty when Run returns. An entry left open for
+// that reason is asked again, as the store does at close.
+func (c *calls) requireSettled(t *testing.T) {
+	t.Helper()
+	c.mu.Lock()
+	open := c.open
+	c.mu.Unlock()
+	if open != nil {
+		for deadline := time.Now().Add(10 * time.Second); !open(); {
+			if time.Now().After(deadline) {
+				t.Fatal("the group was never proven empty")
+			}
+		}
+		c.note("settled")
+	}
+	c.require(t, "starting", "started", "ended", "settled")
 }
 
 func (c *calls) require(t *testing.T, want ...string) {
@@ -81,7 +106,7 @@ func TestRecordedGitThatExitsNonZeroSettlesItsEntry(t *testing.T) {
 	if !errors.As(err, &exit) || exit.Class != RunExit || exit.ExitCode != 3 {
 		t.Fatalf("err %v", err)
 	}
-	c.require(t, "starting", "started", "ended", "settled")
+	c.requireSettled(t)
 }
 
 func TestRecordedGitThatTimesOutSettlesItsEntry(t *testing.T) {
@@ -90,7 +115,7 @@ func TestRecordedGitThatTimesOutSettlesItsEntry(t *testing.T) {
 	done := runFake(context.Background(), RunOptions{Timeout: 500 * time.Millisecond, Recorder: &c})
 	readPID(t, fifo)
 	requireClass(t, awaitRun(t, done), RunTimeout)
-	c.require(t, "starting", "started", "ended", "settled")
+	c.requireSettled(t)
 }
 
 func TestRecordedGitThatIsCancelledSettlesItsEntry(t *testing.T) {
@@ -101,7 +126,7 @@ func TestRecordedGitThatIsCancelledSettlesItsEntry(t *testing.T) {
 	readPID(t, fifo)
 	cancel()
 	requireClass(t, awaitRun(t, done), RunCancelled)
-	c.require(t, "starting", "started", "ended", "settled")
+	c.requireSettled(t)
 }
 
 func TestRecordedGitThatCannotStartEndsItsEntryWithoutAStart(t *testing.T) {
@@ -153,7 +178,7 @@ func TestRecordedGitOverItsOutputLimitSettlesItsEntry(t *testing.T) {
 	if !errors.As(err, &limit) || limit.Class != RunOutputLimit {
 		t.Fatalf("err %v", err)
 	}
-	c.require(t, "starting", "started", "ended", "settled")
+	c.requireSettled(t)
 }
 
 // A helper that Git leaves in its group is swept before the entry ends.
@@ -172,5 +197,5 @@ func TestRecordedGitThatLeavesAHelperSettlesItsEntryOnceTheHelperIsGone(t *testi
 		t.Cleanup(func() { _ = syscall.Kill(helper, syscall.SIGKILL) })
 		t.Errorf("helper %d outlived Run", helper)
 	}
-	c.require(t, "starting", "started", "ended", "settled")
+	c.requireSettled(t)
 }

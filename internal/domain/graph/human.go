@@ -6,10 +6,10 @@ import (
 	"agentplane/internal/fields"
 )
 
-// HumanPromptLimit mirrors events.MaxApprovalPrompt; the graph package does
-// not import events.
+// HumanPromptLimit bounds a human prompt in bytes. It mirrors
+// events.MaxApprovalPrompt; the graph package does not import events.
 const (
-	humanPromptLimit  = 1024
+	HumanPromptLimit  = 1024
 	humanContextLimit = 8
 )
 
@@ -60,8 +60,8 @@ func (v *definitionValidator) validateHumanNodes() {
 				v.validateHumanOnReject(id, value, loc)
 			case "prompt":
 				s, isString := value.(string)
-				if !isString || len(s) > humanPromptLimit {
-					fail(fmt.Sprintf("human prompt must be a string of at most %d bytes", humanPromptLimit), "shorten config.prompt")
+				if !isString || len(s) > HumanPromptLimit {
+					fail(fmt.Sprintf("human prompt must be a string of at most %d bytes", HumanPromptLimit), "shorten config.prompt")
 				}
 			case "context_inputs":
 				names, isList := stringItems(value)
