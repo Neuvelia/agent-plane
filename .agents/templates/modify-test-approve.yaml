@@ -5,7 +5,7 @@
 # for real, replace the "modify" and "test" scripts with your own commands.
 schema_version: 0
 id: modify-test-approve
-name: Modify, test, approve
+name: Change, check, approve
 inputs: {}
 nodes:
   modify:

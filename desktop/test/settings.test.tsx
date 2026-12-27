@@ -186,6 +186,13 @@ describe('Agents', () => {
     expect(out).not.toContain('data-testid="agent-git"')
     expect(out).toContain('newagent')
   })
+  it('says once on Windows that agents do not run, and invites to connect nothing', () => {
+    const report = { ...withTools([{ id: 'codex', kind: 'agent_adapter', status: 'unsupported_platform' }, { id: 'claude', status: 'detected_no_adapter' }]), engine: { ...linux.engine, os: 'windows' } }
+    const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
+    expect(out.split('Agents don&#x27;t run on Windows yet.')).toHaveLength(2)
+    expect(out).not.toContain('Connect the ones')
+    expect(out).not.toContain('Choose program')
+  })
   it('lists the probe checks and the sign-in note for an available Codex [F2.5f-AC4]', () => {
     const report = withTools([{ id: 'codex', kind: 'agent_adapter', status: 'available', version: '0.169.0' }, { id: 'claude', status: 'detected_no_adapter' }])
     const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
@@ -222,6 +229,11 @@ describe('connection lost after a good read (#241)', () => {
   })
   it('Agents still shows the report while connected', () => {
     expect(render(<AgentsPane view={loaded} onCheck={noop} onRetry={noop} />)).toContain('data-testid="agent-codex"')
+  })
+  it('shows the Git version, which setup only mentions when something is wrong (ADR-0087)', () => {
+    vi.stubGlobal('window', {})
+    const git = /data-testid="about-git">([^<]*)</.exec(render(<AboutPane view={loaded} />))?.[1]
+    expect(git).toBe(linux.tools.find((t) => t.id === 'git')!.version)
   })
   it('About shows the engine row as a dash, not the stale version', () => {
     vi.stubGlobal('window', {})

@@ -86,7 +86,7 @@ func terminationOf(t *testing.T, err error) *proctree.Outcome {
 }
 
 func TestCancelledExecutionCarriesGracefulTermination(t *testing.T) {
-	pid, err := cancelWithGrandchild(t, Adapter{}, `/bin/sh -c 'echo $$ >"$PID_FILE"; printf ready >"$READY"; while :; do /bin/sleep 1; done'`)
+	pid, err := cancelWithGrandchild(t, Adapter{Workspaces: testWorkspaces{}}, `/bin/sh -c 'echo $$ >"$PID_FILE"; printf ready >"$READY"; while :; do /bin/sleep 1; done'`)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel=%v", err)
 	}
@@ -104,7 +104,7 @@ func TestCancelledExecutionCarriesGracefulTermination(t *testing.T) {
 }
 
 func TestCodexForcedKillAfterGraceWithDescendant(t *testing.T) {
-	a := Adapter{Termination: proctree.Policy{Grace: 200 * time.Millisecond}}
+	a := Adapter{Workspaces: testWorkspaces{}, Termination: proctree.Policy{Grace: 200 * time.Millisecond}}
 	pid, err := cancelWithGrandchild(t, a, `/bin/sh -c 'trap "" TERM; echo $$ >"$PID_FILE"; printf ready >"$READY"; while :; do /bin/sleep 1; done'`)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel=%v", err)

@@ -1,21 +1,21 @@
-# Template: a coding agent with a scope check and two human approvals.
-# "confirm_start" asks before any agent call; "implement" runs Codex in a
-# bounded loop whose reported_file_scope gate rejects changes outside
+# Template: an AI agent with a check of the files it may change and two human
+# approvals. "confirm_start" asks before any agent call; "implement" runs the AI
+# agent up to 3 times, and the reported_file_scope gate rejects changes outside
 # allowed_paths; "approve" asks before the result is accepted.
-# Fill the workspace before running. Agent nodes run through
-#   agentplane run FILE --adapter codex --codex-bin /absolute/path/to/codex --input task=...
-# Codex authentication needs a named environment reference (for example
-# CODEX_HOME) under config.environment_refs; add it deliberately, it is left out here.
+# Choose the AI agent and fill the workspace before running. "New graph" in the
+# app fills both for you. From the command line, pass --adapter for the agent in
+# config.adapter and the flag for its program. Name the variables the agent needs
+# to sign in under config.environment_refs, and pass --redact-env for each.
 schema_version: 0
 id: agent-scoped-approval
-name: Agent with scope check and approval
+name: Give AI a task
 inputs:
   task: {type: string, required: true}
 nodes:
   confirm_start:
     type: human
     config:
-      prompt: Start the coding agent on this task? This may use a paid model.
+      prompt: Start the AI agent on this task? This may use a paid model.
       context_inputs: [task]
     inputs:
       task: {type: string, required: true}
@@ -27,7 +27,7 @@ nodes:
       task: {type: string, required: true}
       start: {type: string, required: true}
     config:
-      adapter: codex
+      adapter: "" # FILL: id of the AI agent to use
       workspace: "" # FILL: absolute path of the Git repository the agent may edit
       allowed_paths: ["src/"] # REVIEW: the paths the agent is meant to change
     outputs:

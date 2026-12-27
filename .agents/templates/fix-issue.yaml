@@ -1,21 +1,22 @@
-# Template: fix an issue with a coding agent. A person approves before any agent
-# call; "fix" runs Codex in a bounded loop whose reported_file_scope gate rejects
-# changes outside allowed_paths; a person approves the result before it is recorded.
-# Fill the workspace before running. Agent nodes run through
-#   agentplane run FILE --adapter codex --codex-bin /absolute/path/to/codex --input issue=...
-# Codex authentication needs a named environment reference (for example
-# CODEX_HOME) under config.environment_refs; add it deliberately, it is left out here.
-# The shell node only prints text. Nothing is staged, committed, pushed or sent.
+# Template: fix a bug with an AI agent. A person approves before any agent call;
+# "fix" runs the AI agent up to 3 times, and the reported_file_scope gate rejects
+# changes outside allowed_paths; a person approves the result before it is
+# recorded. The shell node only prints text. Nothing is staged, committed, pushed
+# or sent by the graph itself.
+# Choose the AI agent and fill the workspace before running. "New graph" in the
+# app fills both for you. From the command line, pass --adapter for the agent in
+# config.adapter and the flag for its program. Name the variables the agent needs
+# to sign in under config.environment_refs, and pass --redact-env for each.
 schema_version: 0
 id: fix-issue
-name: Fix an issue
+name: AI fixes a bug
 inputs:
   issue: {type: string, required: true}
 nodes:
   confirm_start:
     type: human
     config:
-      prompt: Start the coding agent on this issue? This may use a paid model.
+      prompt: Start the AI agent on this bug? This may use a paid model.
       context_inputs: [issue]
     inputs:
       issue: {type: string, required: true}
@@ -27,7 +28,7 @@ nodes:
       task: {type: string, required: true}
       start: {type: string, required: true}
     config:
-      adapter: codex
+      adapter: "" # FILL: id of the AI agent to use
       workspace: "" # FILL: absolute path of the Git repository the agent may edit
       allowed_paths: ["src/", "tests/"] # REVIEW: the paths the fix is meant to change
     outputs:

@@ -3,6 +3,7 @@ import { recordedConcurrency } from './concurrency'
 import type { CriticalPath } from './criticalPath'
 import { formatDateTime, type Locale, type MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
+import { SafeText } from './safeText'
 import { agentTime, formatDuration, runKpis } from './insight'
 import { filterCounts, filterUnavailable, NODE_FILTERS, type NodeFilter } from './nodeFilter'
 import { outcomeSummary } from './outcome'
@@ -160,11 +161,11 @@ export function OutcomeCard({ run, onOpen }: { run: RunView; onOpen: (nodeId: st
               <Tag key={c}>{c}</Tag>
             ))}
           </span>
-          {f.reason && <span className="mu">{t('outcome.reason', { reason: f.reason })}</span>}
+          {f.reason && <span className="mu"><SafeText text={t('outcome.reason', { reason: f.reason })} /></span>}
           {f.decision && (
             <span className="mu" data-testid={`outcome-decision-${f.nodeId}`}>
               {t('outcome.rejected')}
-              {f.decision.comment ? `: ${f.decision.comment}` : ''}
+              {f.decision.comment ? <SafeText text={`: ${f.decision.comment}`} /> : ''}
             </span>
           )}
         </button>
