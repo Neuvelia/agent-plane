@@ -12,7 +12,7 @@ const { createRecordingSettings } = require('./recording.cjs')
 const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
-const { createAgentSettings } = require('./agentSettings.cjs')
+const { applyChange, createAgentSettings } = require('./agentSettings.cjs')
 const { connectDialog, CONFIRM } = require('./findAgent.cjs')
 const { activeRuns, agentEnvNames, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
 const { createLoginShell } = require('./loginShell.cjs')
@@ -264,13 +264,7 @@ ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runI
 // ADR-0088) and no environment value leaves main.
 // A saved change restarts the sidecar at once when no run is active, else it
 // applies after restart (ADR-0060 decision 6).
-async function applyAgentChange(result) {
-  if (!result.ok) return result
-  const restart = await restartGate.requestRestart()
-  if (!restart.ok) agentSettings.markPending()
-  const applied = restart.ok ? 'restarted' : restart.reason === 'failed' ? 'failed' : 'pending'
-  return { ok: true, applied, settings: agentSettings.view() }
-}
+const applyAgentChange = (result) => applyChange(agentSettings, restartGate, result)
 ipcMain.handle('ap:agentSettings', () => agentSettings.view())
 ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await agentSettings.chooseBinary(id)))
 ipcMain.handle('ap:connectFoundAgent', async (_e, id) => applyAgentChange(await agentSettings.connectFound(id)))

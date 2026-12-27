@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseCatalogue } from '../electron/agents.cjs'
-import { createAgentSettings } from '../electron/agentSettings.cjs'
+import { applyChange, createAgentSettings } from '../electron/agentSettings.cjs'
 import { activeRuns, createRestartGate } from '../electron/agentSidecar.cjs'
 import { CONFIRM, connectDialog, findOnPath } from '../electron/findAgent.cjs'
 
@@ -113,11 +113,8 @@ describe('connect a found agent in main', () => {
     const { s, file } = settings()
     const restart = vi.fn(async () => {})
     const gate = createRestartGate({ activeRuns: () => activeRuns(async () => ({ status: 200, body: { runs: [{ status: 'running' }] } }), () => true), restart })
-    expect(await s.connectFound('claude')).toEqual({ ok: true })
-    expect(await gate.requestRestart()).toEqual({ ok: false, reason: 'runs_active' })
-    s.markPending()
+    expect(await applyChange(s, gate, await s.connectFound('claude'))).toMatchObject({ ok: true, applied: 'pending', settings: { pending: true } })
     expect(restart).not.toHaveBeenCalled()
-    expect(s.view().pending).toBe(true)
     expect(existsSync(file)).toBe(true)
   })
 
@@ -129,6 +126,16 @@ describe('connect a found agent in main', () => {
     const pl = connectDialog('Claude Code', '/opt/agents/claude', 'pl')
     expect(pl).toMatchObject({ buttons: ['Anuluj', 'Połącz'], defaultId: 0, cancelId: 0 })
     expect(pl.detail).toContain('/opt/agents/claude')
+  })
+
+  it.skipIf(!posixHost)('[F2.14-AC11] a confirmed program restarts the engine at once when nothing runs, and a refusal restarts nothing', async () => {
+    const { s } = settings()
+    const restart = vi.fn(async () => {})
+    const gate = createRestartGate({ activeRuns: async () => 'none', restart })
+    expect(await applyChange(s, gate, { ok: false, reason: 'cancelled' })).toEqual({ ok: false, reason: 'cancelled' })
+    expect(restart).not.toHaveBeenCalled()
+    expect(await applyChange(s, gate, await s.connectFound('claude'))).toMatchObject({ ok: true, applied: 'restarted' })
+    expect(restart).toHaveBeenCalledTimes(1)
   })
 
   it('[F2.14-AC11] main saves only for the confirm button and applies it like a chosen program', () => {

@@ -156,4 +156,16 @@ function createAgentSettings(file, deps) {
   }
 }
 
-module.exports = { createAgentSettings, binaryOf, agentNamesOf }
+/**
+ * Applies the result of a change on `settings` through the restart gate: a refused change is returned as it is; a
+ * saved one restarts the sidecar now, or is marked pending when `gate` refuses (ADR-0060 decision 6).
+ */
+async function applyChange(settings, gate, result) {
+  if (!result.ok) return result
+  const restart = await gate.requestRestart()
+  if (!restart.ok) settings.markPending()
+  const applied = restart.ok ? 'restarted' : restart.reason === 'failed' ? 'failed' : 'pending'
+  return { ok: true, applied, settings: settings.view() }
+}
+
+module.exports = { applyChange, createAgentSettings, binaryOf, agentNamesOf }

@@ -1,5 +1,5 @@
 import { cancelOutcome, type CancelOutcome } from './cancelModel'
-import type { AgentChangeResult, ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
+import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
 // network: the main process owns the sidecar address and token.
@@ -18,9 +18,6 @@ async function getList<K extends string, T>(path: string, key: K): Promise<T[]> 
   if (r.status !== 200 || !Array.isArray(list)) throw new ApiError(r.status, path)
   return list
 }
-
-/** Connects an agent found on this computer; main asks the person to confirm (ADR-0088). */
-export const connectFoundAgent = (id: string): Promise<AgentChangeResult> => bridge().connectFoundAgent(id)
 
 export const listRuns = (): Promise<RunSummary[]> => getList<'runs', RunSummary>('/runs', 'runs')
 

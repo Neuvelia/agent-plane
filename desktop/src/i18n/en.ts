@@ -876,6 +876,7 @@ export const en = {
   'settings.agents.absent': 'We didn\'t find {agent} on this computer. Install it first, or use “Choose program…” if you know where it is.',
   'settings.agents.connect': 'Connect',
   'settings.agents.found': '{agent} is already on this computer. Connect it so your graphs can use it.',
+  'settings.agents.standalone': 'The app needs the agent\'s standalone program. Some npm installs start through Node.js, and the app can\'t start those.',
   'settings.agents.notFound': 'The program isn\'t there anymore. Use “Choose program…” to point to it yourself.',
   'settings.agents.missingKey': 'This agent still needs a key: {names}. Set it as an environment variable and restart the app. “Advanced” shows how.',
   'settings.agents.or': 'or',
