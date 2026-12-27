@@ -22,6 +22,8 @@ export interface AgentRowView {
   model: string | null
   extraNames: string[]
   /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080). */
+  /** The provider's key names; any one of them signs the agent in. */
+  providerNames?: string[]
   env: AgentEnvView[]
   /** serve refused this row's configuration at the last start (exit 2); it runs without it. */
   invalid: boolean
@@ -37,11 +39,14 @@ export interface AgentSettingsView {
   adapters: AgentRowView[]
 }
 
-export type AgentChange = { ok: true } | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'invalid' | 'no_option' | 'not_saved' }
+export type AgentChange = { ok: true } | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'not_found' | 'invalid' | 'no_option' | 'not_saved' }
 
 export interface AgentSettingsDeps {
   env: Record<string, string | undefined>
   pickBinary(): Promise<{ canceled: boolean; filePaths: string[] }>
+  platform?: string
+  stat?: (file: string) => { isFile(): boolean; mode: number }
+  confirmConnect?(display: string, path: string): Promise<boolean>
   loginShell?: { lookup(name: string): { set: boolean; reason: LoginShellReason | null } }
   fs?: typeof import('node:fs')
 }
@@ -53,6 +58,7 @@ export interface AgentSettings {
   markPending(): void
   view(): AgentSettingsView
   chooseBinary(id: unknown): Promise<AgentChange>
+  connectFound(id: unknown): Promise<AgentChange>
   clearBinary(id: unknown): AgentChange
   setModel(id: unknown, model: unknown): AgentChange
   setExtraNames(id: unknown, names: unknown): AgentChange

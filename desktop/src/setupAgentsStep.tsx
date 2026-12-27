@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode, type RefObject } from 'react'
 import { toolName, type CapabilityReport, type CapabilityView } from './capabilities'
 import { copyDisplayed } from './clipboard'
+import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
 import { diagnosticsText } from './settings/about'
 import { AGENT_GUIDES, agentStates, agentsRunOn, foldAgents, partProblems, type AgentAction, type AgentState } from './setupAgents'
@@ -18,11 +19,13 @@ export interface AgentsStepProps {
   appVersion: string
   onCheck: () => void
   onRetry: () => void
-  /** Connects an agent found on this computer; main asks the person to confirm the program. */
-  onConnect?: (id: string) => void
-  busy?: boolean
-  /** A sentence about the last connect that did not work, by adapter id. */
-  notice?: { id: string; text: string } | null
+  /** Connects an agent found on this computer; main asks the person to confirm the program (ADR-0088). */
+  onConnect: (id: string) => void
+  busy: boolean
+  /** Why the last connect of one agent did not work. */
+  failed: { id: string; key: MessageKey } | null
+  /** The choice is saved but the part that runs graphs has not restarted with it yet. */
+  needsRestart: boolean
 }
 
 export function AgentsStep(p: AgentsStepProps) {
@@ -31,6 +34,11 @@ export function AgentsStep(p: AgentsStepProps) {
     <div className="su-col" data-testid="setup-step-agents">
       <StepHead n={2} title={t('setup.agents.title')} sub={t('setup.agents.sub')} headRef={p.headRef} />
       <Body {...p} />
+      {p.needsRestart && (
+        <p className="su-part" role="status" data-testid="setup-needs-restart">
+          {t('setup.connect.restart')}
+        </p>
+      )}
     </div>
   )
 }
@@ -107,7 +115,7 @@ function statusText(t: ReturnType<typeof useI18n>['t'], s: AgentState): string {
   return t(s.problem)
 }
 
-function AgentRowView({ state, onCheck, onConnect, busy = false, notice }: AgentsStepProps & { state: AgentState }) {
+function AgentRowView({ state, onCheck, onConnect, busy, failed }: AgentsStepProps & { state: AgentState }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const panel = useId()
@@ -116,12 +124,11 @@ function AgentRowView({ state, onCheck, onConnect, busy = false, notice }: Agent
   const label = 'key' in name ? t(name.key) : name.raw
   const action: AgentAction | null = state.action
   const opens = action === 'install' || action === 'update' || action === 'key' || action === 'model'
-  // Connect needs main's bridge method; without it the row only says the agent is installed.
-  const connects = (action === 'connect' || action === 'reconnect') && onConnect !== undefined
+  const connects = action === 'connect' || action === 'reconnect'
   const run = () => {
     if (opens) setOpen((v) => !v)
     else if (action === 'check') onCheck()
-    else if (!busy) onConnect?.(state.id)
+    else if (!busy) onConnect(state.id)
   }
   return (
     <li className="su-agent" data-testid={`setup-agent-${state.id}`} data-state={state.kind}>
@@ -130,15 +137,15 @@ function AgentRowView({ state, onCheck, onConnect, busy = false, notice }: Agent
         <span className={`stt ${state.kind === 'connected' ? 'su-ok' : state.kind === 'no_key' || state.kind === 'problem' ? 'su-wn' : 'su-mu'}`} data-testid="setup-agent-status">
           {statusText(t, state)}
         </span>
-        {action && (opens || connects || action === 'check') && (
+        {action && (
           <button type="button" className={`su-btn${connects ? ' pr' : ''}`} onClick={run} aria-expanded={opens ? open : undefined} aria-controls={opens && open ? panel : undefined} aria-disabled={(connects && busy) || undefined} aria-describedby={nameId} data-testid={`setup-agent-action-${state.id}`}>
             {t(ACTION_KEY[action])}
           </button>
         )}
       </div>
-      {notice?.id === state.id && (
-        <p className="su-notice" role="alert">
-          {notice.text}
+      {failed?.id === state.id && (
+        <p className="su-notice" role="alert" data-testid={`setup-agent-failed-${state.id}`}>
+          {t(failed.key)}
         </p>
       )}
       {opens && open && (

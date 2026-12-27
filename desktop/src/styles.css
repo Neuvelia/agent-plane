@@ -493,6 +493,8 @@ main:focus{outline:none}
 .st .btn{height:var(--size-control);padding:0 var(--space-12);border:1px solid var(--card-line);border-radius:var(--radius-8);background:var(--raised);transition:background-color .15s,transform .1s}
 .st .btn.sm{height:var(--size-control-sm);padding:0 10px;font-size:12px}
 .st .btn:hover:not(:disabled){filter:none;background:var(--raised-hover)}
+.st .btn.primary{background:var(--primary-bg);border-color:transparent}
+.st .btn.primary:hover:not(:disabled){background:var(--primary-hover)}
 .st-names{display:flex;gap:var(--space-8);align-items:center;flex:1 1 260px;max-width:340px}
 .st-names input.st-text{flex:1;min-width:0;font:400 13px/1 var(--font-sans)}
 .st-unsaved{flex-basis:100%;text-align:right;color:var(--warn);font-size:12px}
@@ -539,6 +541,8 @@ main:focus{outline:none}
 .st-env-reason{flex-basis:100%;color:var(--muted);font-size:11px;line-height:1.55}
 .st-env-set{color:var(--ok)}.st-env-unset{color:var(--muted)}
 .st-agent-env .st-more{flex-basis:100%;padding-left:142px;font-size:11px}
+.st-agent-config p.st-missing{color:var(--fg)}
+.st-adv .st-more-body{display:flex;flex-direction:column;gap:var(--space-8);padding-top:var(--space-8)}
 .st-about{padding:0 16px}
 .st-about .st-kv:first-child{border-top:0}
 .st-actions{display:flex;align-items:center;gap:var(--space-12)}

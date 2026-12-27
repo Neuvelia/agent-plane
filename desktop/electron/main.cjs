@@ -13,6 +13,7 @@ const { createArtifactReader } = require('./artifacts.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { createAgentSettings } = require('./agentSettings.cjs')
+const { connectDialog, CONFIRM } = require('./findAgent.cjs')
 const { activeRuns, agentEnvNames, createRestartGate, sidecarPlan, startWithFallback } = require('./agentSidecar.cjs')
 const { createLoginShell } = require('./loginShell.cjs')
 const { applyMaxConcurrency, createExecutionSettings } = require('./execution.cjs')
@@ -49,6 +50,8 @@ const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'ag
   env: process.env,
   loginShell,
   pickBinary: () => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, { title: 'Choose the agent CLI', properties: ['openFile'] }),
+  platform: process.platform,
+  confirmConnect: async (display, file) => (await dialog.showMessageBox(BrowserWindow.getFocusedWindow() ?? undefined, connectDialog(display, file, app.getLocale()))).response === CONFIRM,
 })
 // Default max concurrency (F2.5i, ADR-0064 amendment): execution.json holds the
 // value; it is bounded by this computer's logical cores and read at each start.
@@ -257,7 +260,8 @@ const artifacts = createArtifactReader({
 })
 ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runId, artifactId))
 // Settings, Agents (F2.14): ids, names and booleans cross the bridge; a binary
-// path only enters from the native dialog and no environment value leaves main.
+// path only enters from a native dialog (chosen, or found on PATH and confirmed,
+// ADR-0088) and no environment value leaves main.
 // A saved change restarts the sidecar at once when no run is active, else it
 // applies after restart (ADR-0060 decision 6).
 async function applyAgentChange(result) {
@@ -269,6 +273,7 @@ async function applyAgentChange(result) {
 }
 ipcMain.handle('ap:agentSettings', () => agentSettings.view())
 ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await agentSettings.chooseBinary(id)))
+ipcMain.handle('ap:connectFoundAgent', async (_e, id) => applyAgentChange(await agentSettings.connectFound(id)))
 ipcMain.handle('ap:clearAgentBinary', (_e, id) => applyAgentChange(agentSettings.clearBinary(id)))
 ipcMain.handle('ap:setAgentModel', (_e, id, model) => applyAgentChange(agentSettings.setModel(id, model)))
 ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agentSettings.setExtraNames(id, names)))

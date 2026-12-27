@@ -567,7 +567,8 @@ async function loginShellKeys(app, page) {
     await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
     await page.click('[data-testid="nav-settings"]')
     await page.click('[data-testid="settings-nav-agents"]')
-    await page.waitForSelector('[data-testid="agent-env-claude"]', { timeout: 20000 })
+    // The variable list sits under the closed "Advanced" section: present, not visible.
+    await page.waitForSelector('[data-testid="agent-env-claude"]', { state: 'attached', timeout: 20000 })
   }
   delete env.ANTHROPIC_API_KEY
   env.SHELL = fakeShell(path.join(work, 'login-ok'), `echo "Last login: noise"\nexport ANTHROPIC_API_KEY='${marker}'\nshift 2\n/bin/sh "$@"\nstatus=$?\necho "noise after"\nexit $status`)
@@ -595,7 +596,7 @@ async function loginShellKeys(app, page) {
   await closeApp(app, 'login shell keys: restart with a login shell that never finishes')
   ;({ app, page } = await launch())
   await openAgents()
-  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { timeout: 20000 })
+  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { state: 'attached', timeout: 20000 })
   assert.deepEqual(await keyRow(), ['false'])
   assert.match(await page.textContent('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]'), /did not finish within 5 seconds/)
   await until('the hung login shell to be killed', () => fs.existsSync(pidFile) && !alive(Number(fs.readFileSync(pidFile, 'utf8').trim())))

@@ -6,7 +6,7 @@ import type { CreateChoice } from './editor/TemplatePicker'
 import { formatDateTime } from './i18n'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
-import { useAgentSettings } from './settings/useAgentSettings'
+import { useAgentSettings, type RowNotice } from './settings/useAgentSettings'
 import { useEngineReport } from './settings/useEngineReport'
 import { readyRoot, useListedRepositories } from './repositoryList'
 import { chosenCard, setupCards, setupDraft, SETUP_STEPS, type SetupStep } from './setup'
@@ -104,7 +104,23 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
       {/* Keyed by step: a new step mounts fresh, so its entrance plays from the start. */}
       <div className="su-stage" key={name}>
         {name === 'welcome' && <WelcomeStep headRef={stepHead} onNext={() => go(1)} />}
-        {name === 'agents' && <AgentsStep headRef={stepHead} view={check.view} settings={agents.settings} appVersion={appVersion()} onCheck={() => { check.recheck(); agents.reload() }} onRetry={check.load} />}
+        {name === 'agents' && (
+          <AgentsStep
+            headRef={stepHead}
+            view={check.view}
+            settings={agents.settings}
+            appVersion={appVersion()}
+            onCheck={() => {
+              check.recheck()
+              agents.reload()
+            }}
+            onRetry={check.load}
+            onConnect={agents.connectFound}
+            busy={agents.busy}
+            failed={connectFailure(agents.rowNotice)}
+            needsRestart={agents.restart === 'failed' || agents.settings?.pending === true}
+          />
+        )}
         {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setPicked} onOpen={onOpen} repository={repository?.state} />}
       </div>
       <footer className="su-foot">
@@ -140,6 +156,12 @@ function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fi
   const [value, setValue] = useState('')
   if (!offersRepository(choice)) return undefined
   return { state: { items, value, onChange: setValue }, fill: repositoryFill(choice, readyRoot(items, value)) }
+}
+
+/** Setup's own words for a connect that did not work: it has no "Choose program" to point to. */
+function connectFailure(notice: RowNotice | null): { id: string; key: MessageKey } | null {
+  if (!notice) return null
+  return { id: notice.id, key: notice.failure === 'not_found' ? 'setup.connect.notFound' : 'setup.connect.failed' }
 }
 
 function appVersion(): string {
