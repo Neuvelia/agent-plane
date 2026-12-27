@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listRuns } from '../api'
 import { copyDisplayed } from '../clipboard'
-import type { CapabilityReport, CapabilityView } from '../capabilities'
+import { rowText, type CapabilityReport, type CapabilityView } from '../capabilities'
 import { useI18n } from '../i18n/context'
 import { Button } from '../ui/primitives'
 
@@ -30,6 +30,9 @@ export function AboutPane({ view: reported, lost = false }: { view: CapabilityVi
   const runs = useRunCount()
   const [copy, setCopy] = useState<Copy>({ result: 'idle', n: 0 })
   const doCopy = () => void copyDisplayed(diagnosticsText(appVersion, report)).then((ok) => setCopy((prev) => ({ result: ok ? 'copied' : 'failed', n: prev.n + 1 })))
+  const git = report?.tools.find((tool) => tool.id === 'git')
+  const gitStatus = git ? rowText(git).status : undefined
+  const gitText = git?.status === 'available' && git.version ? git.version : gitStatus ? ('key' in gitStatus ? t(gitStatus.key) : gitStatus.raw) : view.state === 'loading' ? t('welcome.checking') : '—'
   const engine = report ? `${report.engine.version} · ${report.engine.os}/${report.engine.arch}` : view.state === 'loading' ? t('welcome.checking') : '—'
   return (
     <div className="st-body" data-testid="settings-about">
@@ -46,6 +49,12 @@ export function AboutPane({ view: reported, lost = false }: { view: CapabilityVi
           <span className="k">{t('settings.about.engine')}</span>
           <span className="v mono" data-testid="about-engine">
             {engine}
+          </span>
+        </div>
+        <div className="st-kv">
+          <span className="k">{t('settings.about.git')}</span>
+          <span className="v" data-testid="about-git">
+            {gitText}
           </span>
         </div>
         <div className="st-kv">

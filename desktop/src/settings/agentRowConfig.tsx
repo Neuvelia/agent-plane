@@ -63,7 +63,23 @@ function Advanced({ row, agents }: { row: AgentRow; agents: AgentSettingsState }
   )
 }
 
-function ProgramLine({ row, agents, describedBy, connect }: { row: AgentRow; agents: AgentSettingsState; describedBy: string; connect: boolean }) {
+/** The row where agents do not run: the chosen program and Disconnect, nothing that invites to connect. */
+export function ProgramOnly({ row, agents, describedBy }: { row: AgentRow; agents: AgentSettingsState; describedBy: string }) {
+  const { t } = useI18n()
+  const notice = agents.rowNotice?.id === row.id ? agents.rowNotice : null
+  return (
+    <div className="st-agent-config" data-testid={`agent-config-${row.id}`}>
+      <ProgramLine row={row} agents={agents} describedBy={describedBy} connect={false} canChoose={false} />
+      {notice && (
+        <p className="st-notice err" role="alert" data-testid={`agent-notice-${row.id}`}>
+          {t(FAILURE_TEXT[notice.action][notice.failure])}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function ProgramLine({ row, agents, describedBy, connect, canChoose = true }: { row: AgentRow; agents: AgentSettingsState; describedBy: string; connect: boolean; canChoose?: boolean }) {
   const { t } = useI18n()
   const busy = agents.busy || undefined
   return (
@@ -90,9 +106,11 @@ function ProgramLine({ row, agents, describedBy, connect }: { row: AgentRow; age
           {t('settings.agents.connect')}
         </Button>
       )}
-      <Button size="sm" onClick={() => !agents.busy && agents.chooseBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-choose-${row.id}`}>
-        {row.source === 'chosen' ? t('settings.agents.change') : t('settings.agents.choose')}
-      </Button>
+      {canChoose && (
+        <Button size="sm" onClick={() => !agents.busy && agents.chooseBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-choose-${row.id}`}>
+          {row.source === 'chosen' ? t('settings.agents.change') : t('settings.agents.choose')}
+        </Button>
+      )}
       {row.source === 'chosen' && (
         <Button size="sm" onClick={() => !agents.busy && agents.clearBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-clear-${row.id}`}>
           {t('settings.agents.clear')}

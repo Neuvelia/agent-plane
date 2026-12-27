@@ -31,12 +31,6 @@ const STROKED = {
       <path d="M8.5 6.5 15.5 11M8.5 17.5 15.5 13" />
     </>
   ),
-  welcome: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5M12 8h.01" />
-    </>
-  ),
   settings: (
     <>
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
