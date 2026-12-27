@@ -120,7 +120,8 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		WorkspaceCount:     countWorkspace,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	server.Start = starter(runStore, serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode, warnings: stderr})
+	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode, warnings: stderr}
+	server.Start, server.Resume = starter(runStore, config), resumer(runStore, config)
 	if onServe != nil {
 		onServe(server)
 	}

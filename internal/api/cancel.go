@@ -108,7 +108,8 @@ func writeCancelFailure(w http.ResponseWriter, id string, err error) {
 
 // writeLiveFinished answers a cancel that arrived after the runtime decided the
 // run's end: it waits for that run_finished to reach the hub, which follows at
-// once, and reports it. A run whose end could not be stored recorded nothing.
+// once, and reports it. A run whose end could not be stored recorded nothing,
+// and a withdrawn resume never ran.
 func writeLiveFinished(ctx context.Context, w http.ResponseWriter, live *LiveRun) {
 	finished, ok := awaitRunFinished(ctx, live)
 	switch {
@@ -116,6 +117,11 @@ func writeLiveFinished(ctx context.Context, w http.ResponseWriter, live *LiveRun
 		writeRunFinished(w, live.id, finished)
 	case live.Err() != "":
 		writeError(w, http.StatusInternalServerError, codeCancelNotRecorded, "the run stopped because it could not be stored")
+	default:
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error": map[string]string{"code": codeRunNotActive, "message": "this run is not executed by this server"},
+			"run":   inactiveRun{ID: live.id, Status: "interrupted"},
+		})
 	}
 }
 

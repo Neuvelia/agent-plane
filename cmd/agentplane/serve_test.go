@@ -102,15 +102,28 @@ func startServe(t *testing.T, extra ...string) *servedAPI {
 
 func (s *servedAPI) call(t *testing.T, method, path, body string) (int, string) {
 	t.Helper()
-	req, _ := http.NewRequest(method, s.base+path, strings.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+s.token)
-	resp, err := http.DefaultClient.Do(req)
+	status, text, err := s.send(method, path, body)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return status, text
+}
+
+// send is call for a goroutine other than the one of the test, which must not
+// end the test itself.
+func (s *servedAPI) send(method, path, body string) (int, string, error) {
+	req, err := http.NewRequest(method, s.base+path, strings.NewReader(body))
+	if err != nil {
+		return 0, "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return 0, "", err
+	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, string(b)
+	b, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b), err
 }
 
 func TestServeRunsTheDemoThroughTheAPIAndPersistsIt(t *testing.T) {
@@ -399,5 +412,27 @@ func TestServeStopCancelsRunsWithTheInterruptCause(t *testing.T) {
 	}
 	if !strings.Contains(finished, `"reason":"interrupt"`) {
 		t.Fatalf("run_finished must carry reason interrupt: %q", finished)
+	}
+}
+
+// awaitServedEnd waits until the hub holds the run's end.
+func awaitServedEnd(t *testing.T, s *servedAPI, id string) {
+	t.Helper()
+	live, ok := s.hub.Live(id)
+	if !ok {
+		t.Fatalf("run %s is not live", id)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	for {
+		_, done, changed := live.From(0)
+		if done {
+			return
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			t.Fatal("the cancelled run did not end")
+		}
 	}
 }

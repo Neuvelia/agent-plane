@@ -52,16 +52,6 @@ func atTheTerminal(t *testing.T, args ...string) *crashChild {
 	return child
 }
 
-// recordedOf returns the events of one type.
-func recordedOf(t *testing.T, s store.Store, id string, kind events.Type) []events.Event {
-	t.Helper()
-	record, err := s.Read(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return slices.DeleteFunc(record.Events, func(e events.Event) bool { return e.Type != kind })
-}
-
 // killedWhileAsking is a `run --resumable` of humanDoc killed at its prompt.
 func killedWhileAsking(t *testing.T) (store.Store, string, string) {
 	t.Helper()
