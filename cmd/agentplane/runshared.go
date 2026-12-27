@@ -172,6 +172,12 @@ func (o runOutput) start(ctx context.Context, job runJob) finishedRun {
 	return done
 }
 
+// The status words a command reports when it could not run or finish a run.
+const (
+	statusError   = "error"
+	statusInvalid = "invalid"
+)
+
 // startFailure maps what the runtime returns when it appended nothing, or, with
 // *runtime.ResumeStoppedError, started nothing.
 func startFailure(err error) runFailure {
@@ -182,11 +188,11 @@ func startFailure(err error) runFailure {
 	case errors.As(err, &interrupted):
 		return runFailure{exit: exitInterrupted, status: "cancelled", problem: &cliError{Kind: "interrupted", Message: err.Error()}}
 	case errors.As(err, &preflight):
-		return runFailure{exit: exitGraph, status: "invalid", diagnostics: preflight.Diagnostics.Diagnostics}
+		return runFailure{exit: exitGraph, status: statusInvalid, diagnostics: preflight.Diagnostics.Diagnostics}
 	case errors.As(err, &stopped):
-		return runFailure{exit: exitRun, status: "error", problem: &cliError{Kind: resumeErrorKind, Message: err.Error()}}
+		return runFailure{exit: exitRun, status: statusError, problem: &cliError{Kind: resumeErrorKind, Message: err.Error()}}
 	}
-	return runFailure{exit: exitInternal, status: "error", problem: &cliError{Kind: "internal", Message: err.Error()}}
+	return runFailure{exit: exitInternal, status: statusError, problem: &cliError{Kind: "internal", Message: err.Error()}}
 }
 
 // watchView is the --watch rendering of one run; finish is nil without it.
