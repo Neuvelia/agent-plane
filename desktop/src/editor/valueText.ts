@@ -11,10 +11,10 @@ export interface TextPart {
 
 // Controls other than newline, tab and the CR of a CR LF pair (C0, DEL, C1), the
 // line and paragraph separators, every Unicode bidirectional control (marks,
-// embeddings, overrides, isolates and the Arabic letter mark) and the characters
-// that take no space: zero-width space and joiners, word joiner and invisible
-// operators, the byte order mark, the soft hyphen and the tag characters.
-const HIDDEN = /\r(?!\n)|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu
+// embeddings, overrides, isolates and the Arabic letter mark) and every character
+// Unicode says to ignore in display: zero-width space and joiners, fillers,
+// variation selectors, the byte order mark, the soft hyphen, tag characters.
+const HIDDEN = /\r(?!\n)|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u2028\u2029\p{Bidi_Control}\p{Default_Ignorable_Code_Point}]/gu
 
 // ZWNJ and ZWJ shape emoji sequences and the letters of some scripts: beside one
 // of those they are part of the text and stay unmarked.
@@ -26,6 +26,17 @@ function shapes(text: string, i: number): boolean {
   const before = Array.from(text.slice(Math.max(0, i - 2), i)).at(-1) ?? ''
   const after = String.fromCodePoint(text.codePointAt(i + 1) ?? 0)
   return JOINABLE.test(before) || JOINABLE.test(after)
+}
+
+// The text and emoji variation selectors choose the look of the emoji before
+// them; after a digit, # or * they do so only in a keycap sequence.
+const VARIATION = /[\uFE0E\uFE0F]/
+const VARIED = /(?:\p{Extended_Pictographic}|[0-9#*](?=[\uFE0E\uFE0F]\u20E3))[\uFE0E\uFE0F]/uy
+
+/** Whether the variation selector at `i` follows a character it can vary. */
+function varies(text: string, i: number): boolean {
+  VARIED.lastIndex = i - (Array.from(text.slice(Math.max(0, i - 2), i)).at(-1)?.length ?? 0)
+  return VARIED.test(text)
 }
 
 const escapeOf = (char: string): string => {
@@ -40,6 +51,7 @@ export function visibleParts(text: string): TextPart[] {
   let from = 0
   for (const m of text.matchAll(HIDDEN)) {
     if (JOINERS.test(m[0]) && shapes(text, m.index)) continue
+    if (VARIATION.test(m[0]) && varies(text, m.index)) continue
     if (m.index > from) parts.push({ text: text.slice(from, m.index), mark: false })
     parts.push({ text: escapeOf(m[0]), mark: true })
     from = m.index + m[0].length

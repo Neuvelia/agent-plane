@@ -3,7 +3,7 @@ import { displayText, visibleParts } from '../src/editor/valueText'
 import { withoutCR } from '../src/diffView'
 
 describe('characters that take no space', () => {
-  it.each(['\u200B', '\u200C', '\u200D', '\u2060', '\u2061', '\u2062', '\u2063', '\u2064', '\uFEFF', '\u00AD'])('[F2.10-AC4] marks %j between Latin letters', (c) => {
+  it.each(['\u200B', '\u200C', '\u200D', '\u2060', '\u2061', '\u2062', '\u2063', '\u2064', '\u2065', '\u206A', '\uFEFF', '\u00AD', '\u034F', '\u115F', '\u180E', '\u3164', '\uFE00', '\uFE0E', '\uFE0F', '\uFFA0'])('[F2.10-AC4] marks %j between Latin letters', (c) => {
     const escape = `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`
     expect(displayText(`a${c}b`)).toBe(`a${escape}b`)
   })
@@ -15,6 +15,20 @@ describe('characters that take no space', () => {
       { text: '\\u{E007F}', mark: true },
       { text: 'b', mark: false },
     ])
+  })
+
+  it('[F2.10-AC4] marks a supplementary variation selector and one after a plain digit', () => {
+    expect(displayText('a\u{E0100}b')).toBe('a\\u{E0100}b')
+    expect(displayText('v1\uFE0F.sh')).toBe('v1\\uFE0F.sh')
+    expect(displayText('\uFE0Fa')).toBe('\\uFE0Fa')
+  })
+
+  it.each([
+    ['a keycap', '1\uFE0F\u20E3'],
+    ['a symbol in text style', '\u25B6\uFE0E'],
+    ['an emoji with a variation selector at the end', 'a \u2764\uFE0F b'],
+  ])('keeps the variation selector of %s', (_name, text) => {
+    expect(displayText(text)).toBe(text)
   })
 
   it.each([

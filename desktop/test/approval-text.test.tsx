@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { act, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApprovalBox } from '../src/approvalBox'
 import { MAX_CONTEXT_FILES, approvalContext } from '../src/approvalContext'
 import { I18nProvider } from '../src/i18n/context'
@@ -82,6 +82,35 @@ describe('files of earlier attempts', () => {
   })
 })
 
+describe('a scope check that recorded only some of the paths outside', () => {
+  const limited = events.map((e) => {
+    if (e.type !== 'gate_check' || e.payload.kind !== 'changed_files_scope') return e
+    const evidence = [...(e.payload.evidence as unknown[]), { kind: 'changed_files_scope', source: 'git', omitted: 5, reference: { kind: 'diff', state: 'unavailable', reason: 'paths_exceed_evidence_limit' } }]
+    return { ...e, payload: { ...e.payload, evidence } }
+  }) as typeof events
+
+  it.each([
+    ['en', en],
+    ['pl', pl],
+  ] as const)('[F2.10-AC4] says that some files have no label (%s)', (locale, text) => {
+    expect(approvalContext(reduceAll(limited), ['work'])[0]).toMatchObject({ outside: 2, unlabelled: true })
+    expect(stepMarkup(reduceAll(limited), agentDiffGraph, 'approve', locale)).toContain(text['approval.context.unlabelled'])
+    expect(stepMarkup(reduceAll(events), agentDiffGraph, 'approve', locale)).not.toContain(text['approval.context.unlabelled'])
+  })
+
+  it('[F2.10-AC4] says so in the Inbox', async () => {
+    window.agentplane = createBridge({ runs: [{ summary: summaryOf(limited, 'running'), events: limited, graph: agentDiffGraph, yaml: '', ending: 'open' }], approvals: pending })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    await act(async () => root.render(<I18nProvider locale="en">{views[1]![1]}</I18nProvider>))
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(host.querySelector('[data-testid="context-files-unlabelled"]')?.textContent).toBe(en['approval.context.unlabelled'])
+    })
+    act(() => root.unmount())
+  })
+})
+
 describe('the approval panel of the run inspector', () => {
   const panel = (locale: Locale) => stepMarkup(reduceAll(events), agentDiffGraph, 'approve', locale)
 
@@ -127,8 +156,9 @@ describe.each(views)('the %s screen', (_name, view) => {
     await act(async () => {
       root.render(<I18nProvider locale={locale}>{view}</I18nProvider>)
     })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 80))
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(host.querySelector('[data-testid="context-cut"]')).not.toBeNull()
     })
   }
 
@@ -157,8 +187,9 @@ describe('the Inbox file list', () => {
     await act(async () => {
       root.render(<I18nProvider locale="en">{views[1]![1]}</I18nProvider>)
     })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 80))
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(host.querySelector('[data-testid="context-files-toggle"]')).not.toBeNull()
     })
     const listed = () => [...host.querySelectorAll('[data-testid="context-file"]')].map((e) => e.textContent!)
     const toggle = () => host.querySelector<HTMLButtonElement>('[data-testid="context-files-toggle"]')!

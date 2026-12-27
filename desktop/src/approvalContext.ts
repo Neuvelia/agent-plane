@@ -26,6 +26,8 @@ export interface UpstreamContext {
   incomplete: boolean
   /** How many leading entries of `files` are outside the allowed paths, as far as the check recorded it. */
   outside: number
+  /** Some scope check recorded only the first paths it found outside, so others may be listed without that label. */
+  unlabelled: boolean
   /** The recorded diff of that same last attempt (attempt_diff, ADR-0026). Undefined: not recorded. */
   diff?: UpstreamDiff
 }
@@ -40,7 +42,7 @@ export function approvalContext(run: RunView, upstream: readonly string[]): Upst
   return [...new Set(upstream)].map((id) => {
     const n = nodeView(run, id)
     const last = n.attempts[n.attempts.length - 1]
-    const outside = outsidePaths(n)
+    const { paths: outside, unlabelled } = outsidePaths(n)
     const { files, incomplete } = changedFiles(n, outside)
     const first = files?.filter((p) => outside.has(p)) ?? []
     return {
@@ -49,15 +51,16 @@ export function approvalContext(run: RunView, upstream: readonly string[]): Upst
       files: files && [...first, ...files.filter((p) => !outside.has(p))],
       incomplete,
       outside: first.length,
+      unlabelled,
       diff: attemptDiff(last, MAX_CONTEXT_FILES, outside),
     }
   })
 }
 
-/** The paths the scope check of any attempt (or of the node) recorded as outside the allowed paths. */
-function outsidePaths(n: NodeView): Set<string> {
-  const scopes = [n.check, ...n.attempts.map((a) => a.check)].map(scopeOf)
-  return new Set(scopes.flatMap((scope) => (scope.kind === 'checked' ? scope.paths : [])))
+/** The paths the scope check of any attempt (or of the node) recorded as outside the allowed paths, and whether one left some out. */
+function outsidePaths(n: NodeView): { paths: Set<string>; unlabelled: boolean } {
+  const scopes = [n.check, ...n.attempts.map((a) => a.check)].map(scopeOf).filter((scope) => scope.kind === 'checked')
+  return { paths: new Set(scopes.flatMap((scope) => scope.paths)), unlabelled: scopes.some((scope) => scope.omitted > 0) }
 }
 
 /**
