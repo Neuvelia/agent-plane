@@ -4,8 +4,8 @@ import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n/context'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
-import { agentLines, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
-import { AgentRowConfig } from './agentRowConfig'
+import { agentLines, agentsRunOn, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
+import { AgentRowConfig, ProgramOnly } from './agentRowConfig'
 import type { AgentSettingsState } from './useAgentSettings'
 
 export { agentRows } from './agentOrder'
@@ -26,12 +26,20 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
   // A report read before the connection was lost is out of date: show the disconnected card instead.
   const view: CapabilityView = lost ? { state: 'disconnected' } : reported
   const busy = view.state === 'loaded' && view.refreshing
+  // Said once: where agents do not run, only a program chosen earlier is left to act on.
+  const windows = view.state === 'loaded' && !agentsRunOn(view.report.engine.os)
   const lines = agentLines(agents?.settings ?? null, view.state === 'loaded' ? view.report : null)
   return (
     <div className="st-body" data-testid="settings-agents">
       <h1>{t('settings.nav.agents')}</h1>
-      <p className="st-lede">{t('settings.agents.lede')}</p>
-      {agents && <AgentsNotices agents={agents} />}
+      {windows ? (
+        <p className="st-card-state" data-testid="agents-windows">
+          {t('setup.agents.windows')}
+        </p>
+      ) : (
+        <p className="st-lede">{t('settings.agents.lede')}</p>
+      )}
+      {agents && <AgentsNotices agents={agents} windows={windows} />}
       {view.state === 'loading' && (
         <p className="st-card-state mu" role="status" data-testid="agents-loading">
           {t('welcome.checking')}
@@ -52,16 +60,21 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
               {t('welcome.refreshing')}
             </p>
           )}
-          {lines.map((line) => (
+          {windows && agents && lines.map((line) => line.config?.source === 'chosen' && <ChosenCard key={line.id} row={line.config} agents={agents} />)}
+          {!windows && lines.map((line) => (
             <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
           ))}
-          {lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
+          {!windows && lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
       )}
-      <p className="st-note">{t('settings.agents.order')}</p>
-      <p className="st-note" id={checkAllId}>
-        {t('settings.agents.checkAll')}
-      </p>
+      {!windows && (
+        <>
+          <p className="st-note">{t('settings.agents.order')}</p>
+          <p className="st-note" id={checkAllId}>
+            {t('settings.agents.checkAll')}
+          </p>
+        </>
+      )}
     </div>
   )
 }
@@ -73,10 +86,12 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
  * One Restart engine action, enabled whenever main may restart the engine;
  * main refuses it while a run is active (ADR-0060 decision 6).
  */
-function AgentsNotices({ agents }: { agents: AgentSettingsState }) {
+function AgentsNotices({ agents, windows }: { agents: AgentSettingsState; windows: boolean }) {
   const { t } = useI18n()
   const { settings, restart } = agents
-  const table = settings && tableNotice(settings)
+  const notice = settings && tableNotice(settings)
+  // The "ignored file" notice asks to connect again, which is not possible here.
+  const table = windows && notice === 'settings.agents.ignored' ? null : notice
   const offerRestart = !!settings && (settings.pending || settings.catalogue === 'failed')
   return (
     <div className="st-agents-notices">
@@ -109,6 +124,21 @@ function AgentsNotices({ agents }: { agents: AgentSettingsState }) {
         </div>
       )}
     </div>
+  )
+}
+
+function ChosenCard({ row, agents }: { row: AgentRow; agents: AgentSettingsState }) {
+  const { t } = useI18n()
+  const headId = useId()
+  return (
+    <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${row.id}`}>
+      <div className="st-agent-head">
+        <b id={headId}>{word(t, nameOf(row.id, row))}</b>
+      </div>
+      <div className="st-agent-body">
+        <ProgramOnly row={row} agents={agents} describedBy={headId} />
+      </div>
+    </section>
   )
 }
 

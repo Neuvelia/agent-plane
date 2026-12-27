@@ -2,7 +2,7 @@
 # "done" runs only after approval. The commands only print text.
 schema_version: 0
 id: human-approval
-name: Human approval
+name: Wait for my approval
 inputs: {}
 nodes:
   summarize:

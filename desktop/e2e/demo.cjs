@@ -788,7 +788,8 @@ async function repositoryList(app, page, graphDir) {
   assert.equal(doomedEntry?.status, 'ready')
 
   // roadmap: F2.13-AC6 (e2e note)
-  // agent-scoped-approval created with the repository chosen: the placeholder diagnostic is gone without a keystroke.
+  // agent-scoped-approval created with the repository chosen: the workspace is filled without a keystroke. This engine
+  // has no agent connected, so the agent stays to be chosen and its diagnostic stays (F2.12 requirement 12).
   const filled = path.join(graphDir, 'repo-filled')
   await inMain(app, 'save dialog stub', ({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
   await page.click('[data-testid="nav-editor"]')
@@ -797,8 +798,8 @@ async function repositoryList(app, page, graphDir) {
   await page.selectOption('[data-testid="template-repository-select"]', entry.id)
   await page.click('[data-testid="picker-create"]')
   await page.waitForFunction((p) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(p), marked)
-  await page.waitForSelector('[data-testid="issues-empty"]', { state: 'attached', timeout: 15000 })
-  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 0)
+  await page.waitForFunction(() => /adapter/.test(document.querySelector('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]')?.textContent ?? ''), null, { timeout: 15000 })
+  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 1)
   await page.click('[data-testid="editor-save"]')
   await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
   const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: repo-filled').split('\n')
@@ -807,7 +808,7 @@ async function repositoryList(app, page, graphDir) {
   assert.equal(changed.length, 1, 'only the workspace line differs from the template')
   assert.ok(changed[0][0].includes(marked) && changed[0][0].includes('# FILL:') && /workspace: ""/.test(changed[0][1]), changed[0][0])
   const cli = require('node:child_process').spawnSync(engine, ['graph', 'validate', `${filled}.yaml`, '--json'], { encoding: 'utf8', timeout: 60000 })
-  assert.equal(JSON.parse(cli.stdout).diagnostics.some((d) => d.code === 'E_NODE_CONFIG_INVALID'), false, cli.stdout)
+  assert.deepEqual(JSON.parse(cli.stdout).diagnostics.filter((d) => d.code === 'E_NODE_CONFIG_INVALID').map((d) => d.message), ['config.adapter must be a nonempty string'], cli.stdout)
   await graphMenu('editor-close')
 
   // roadmap: F2.13-AC3
@@ -909,50 +910,29 @@ async function repositoryList(app, page, graphDir) {
     const leaked = await page.evaluate(() => ({ require: typeof require, process: typeof process, token: JSON.stringify(window.agentplane).includes('token') }))
     assert.deepEqual(leaked, { require: 'undefined', process: 'undefined', token: false })
 
-    // F2.11: a first launch opens setup on its title; Next leads to the engine's capability report, keyboard only.
+    // F2.11: a first launch opens setup over the whole window; Next leads to the agents, keyboard only.
     stepReached('F2.11 setup')
     await page.waitForSelector('[data-testid="welcome"]')
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1')
     assert.equal(await page.isVisible('[data-testid="setup-step-welcome"]'), true)
+    assert.equal(await page.$$eval('nav.side, .global-bar', (els) => els.length), 0, 'setup has no sidebar and no global bar')
     await page.focus('[data-testid="setup-next"]')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('[data-testid="cap-engine"]')
+    await page.waitForSelector('[data-testid="setup-agent-list"], [data-testid="setup-no-agents"]')
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'setup-heading', 'a new step moves focus to its heading')
+    // The engine's report is under the closed technical details, with the sidecar's version.
     const engineVersion = require('node:child_process').execFileSync(env.AGENTPLANE_BIN, ['version'], { encoding: 'utf8', ...syncBound }).trim()
-    assert.ok((await page.textContent('[data-testid="cap-engine-version"]')).includes(engineVersion.split(/\s+/).pop()), 'Engine row shows the sidecar version')
-    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cap-list"] > li')].map((li) => [li.dataset.testid, li.dataset.status]))
-    // The engine's row order (cmd/agentplane TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs):
-    // git, the adapter rows in adapter-table order (adapters not in capability.AgentCLIs, so codex and copilot),
-    // the PATH-only agent CLIs in capability.AgentCLIs order, then the shell and Docker.
-    const adapters = ['codex', 'copilot']
-    const agentCLIs = ['claude', 'cursor-agent', 'gemini', 'grok', 'opencode']
-    const ids = ['engine', 'git', ...adapters, ...agentCLIs, 'shell', 'docker']
-    assert.deepEqual(rows.map((r) => r[0]), ids.map((id) => `cap-${id}`))
-    const statusOf = Object.fromEntries(rows.map(([id, st]) => [id.replace(/^cap-/, ''), st]))
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.git), `git status ${statusOf.git}`)
-    // The desktop engine is started without adapter binaries.
-    for (const id of adapters) assert.equal(statusOf[id], 'not_configured', `${id} status`)
-    for (const id of agentCLIs) assert.ok(['missing', 'detected_no_adapter'].includes(statusOf[id]), `${id} status ${statusOf[id]}`)
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.shell), `shell status ${statusOf.shell}`)
-    assert.ok(['available', 'missing'].includes(statusOf.docker), `docker status ${statusOf.docker}`)
-    const firstCheck = await page.textContent('[data-testid="cap-announce"]')
-    assert.match(firstCheck, /Check finished/)
-    await page.keyboard.press('Tab')
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'check-again')
-    await page.keyboard.press('Enter')
-    await page.waitForFunction(() => /Check finished/.test(document.querySelector('[data-testid="cap-announce"]')?.textContent || '') && !document.querySelector('[data-testid="check-again"]')?.disabled)
-    assert.equal(await page.getAttribute('[data-testid="cap-announce"]', 'aria-live'), 'polite')
-    await page.focus('[data-testid="check-again"]')
-    for (const id of ['setup-back', 'setup-next']) {
-      await page.keyboard.press('Tab')
-      assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), id)
-    }
+    const technical = await page.textContent('[data-testid="setup-technical-text"]')
+    assert.ok(technical.includes(engineVersion.split(/\s+/).pop()), 'technical details show the sidecar version')
+    // The desktop engine is started without adapter binaries, so no agent row says it is connected.
+    assert.equal(await page.$$eval('[data-testid^="setup-agent-"][data-state="connected"]', (els) => els.length), 0)
+    assert.match(await page.textContent('[data-testid="cap-announce"]'), /^Checked at /)
     await shot(page, '0-welcome')
-    // The last step offers the suggested graph first; Skip setup is always in the header.
+    // The last step offers only what can run here, the suggested graph first; Skip is always in the header.
     await page.click('[data-testid="setup-progress-graph"]')
     assert.deepEqual(
       await page.$$eval('[data-testid^="setup-tpl-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('setup-tpl-', ''))),
-      ['parallel-shell', 'dependency-update', 'human-approval', 'blank'],
+      ['parallel-shell', 'human-approval', 'blank'],
     )
     assert.equal(await page.isChecked('[data-testid="setup-template-parallel-shell"]'), true)
     await page.focus('[data-testid="welcome-skip"]')
@@ -1378,11 +1358,12 @@ async function repositoryList(app, page, graphDir) {
     await inGraphMenu('editor-close')
     await page.click('[data-testid="nav-inbox"]')
 
-    // ADR-0048: the last setup step creates the picked template directly.
-    await page.click('[data-testid="nav-welcome"]')
+    // ADR-0048: the last setup step creates the picked template directly. ADR-0087: setup has no entry
+    // in the app, so it is opened again by forgetting that it was finished.
+    await page.evaluate(() => localStorage.removeItem('agentplane.welcome.v1'))
+    await page.reload()
     await page.click('[data-testid="setup-progress-graph"]')
-    await page.click('[data-testid="setup-template-dependency-update"]')
-    assert.match(await page.textContent('[data-testid="welcome-template"]'), /dependency-update/)
+    await page.click('[data-testid="setup-template-human-approval"]')
     // A cancelled save dialog leaves the person on setup, not on an empty editor.
     await inMain(app, 'cancelled save dialog stub', ({ dialog }) => {
       globalThis.cancelledSaves = 0
@@ -1403,8 +1384,8 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(fs.existsSync(path.join(graphDir, 'from-setup.yaml')), false, 'nothing is written before the first save')
     await page.click('[data-testid="editor-save"]')
     await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
-    const dependencyUpdate = fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', 'dependency-update.yaml'), 'utf8')
-    assert.equal(fs.readFileSync(path.join(graphDir, 'from-setup.yaml'), 'utf8'), dependencyUpdate.replace(/^id: dependency-update$/m, 'id: from-setup'))
+    const picked = fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', 'human-approval.yaml'), 'utf8')
+    assert.equal(fs.readFileSync(path.join(graphDir, 'from-setup.yaml'), 'utf8'), picked.replace(/^id: human-approval$/m, 'id: from-setup'))
     await inGraphMenu('editor-close')
     await page.waitForSelector('[data-testid="editor-empty"]')
     await page.click('[data-testid="nav-inbox"]')
@@ -1419,15 +1400,18 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
     assert.deepEqual(
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude', 'parallel-windows', 'human-approval-windows'],
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'],
     )
-    // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
-    // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
-    const codexNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    // With no agent connected the agent entry says so; the report is the engine's, so this is Linux only. The picker
+    // never waits for GET /capabilities (it says nothing until the answer), so the step does.
+    const agentNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
     await page
-      .waitForFunction((sel) => /Needs Codex: Not configured\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
+      .waitForFunction((sel) => /This graph needs an AI agent\./.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
       .catch(() => undefined)
-    assert.match(await page.textContent(codexNotice), /Needs Codex: Not configured\./)
+    assert.match(await page.textContent(agentNotice), /This graph needs an AI agent\./)
+    // The graphs of other systems are folded at the end of the list.
+    assert.equal(await page.isVisible('[data-testid="template-parallel-windows"]'), false)
+    assert.equal(await page.getAttribute('[data-testid="picker-other"]', 'open'), null)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
@@ -1461,7 +1445,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-editor"]')
     await inGraphMenu('editor-close').catch(() => {})
 
-    // The agent template has one placeholder: one blocking issue on "implement", and Run stays disabled with the reason.
+    // With no agent chosen the agent template has one blocking issue on "implement", and Run stays disabled with the reason.
     await stubSave(path.join(graphDir, 'agent-draft'))
     await inGraphMenu('editor-new')
     await page.check('[data-testid="template-agent-scoped-approval"]')
