@@ -831,7 +831,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: done
+    status: partial
     owner_package: ui
     spec: docs/features/F2.12-graph-templates.md
     depends_on: ["F2.1", "F2.4"]
@@ -842,6 +842,15 @@ features:
         evidence:
           - "desktop/test/templates.test.tsx::F2.12-AC1"
           - "cmd/agentplane/templates_test.go::TestTemplateDraftsOpenEditableAndRoundTrip"
+      - id: F2.12-AC2
+        text: "Na Windows są wbudowane grafy robiące to samo co ich odpowiedniki dla Linuksa i macOS, tylko wypisujące tekst; wybór pokazuje najpierw grafy dla bieżącego systemu."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestWindowsTemplatesMirrorTheirCounterparts"
+          - "desktop/test/templates.test.tsx::F2.12-AC2"
+      - id: F2.12-AC3
+        text: "Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows)."
+        status: open
     out_of_scope:
       - "Publiczny marketplace poza MVP."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]

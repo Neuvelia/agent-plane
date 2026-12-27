@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 6/9 (66%) +2 diverged | 2/3 (66%) +1 diverged | - | partial |
+| 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
 | 3 | Local Production Ready | 4/9 (44%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -70,7 +70,7 @@ Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu;
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 3/3 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | diverged | 1/1 | #188, #85 |
-| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 1/1 |  |
+| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | partial | 2/3 |  |
 
 ## Phase 3 - Local Production Ready (v0.4)
 
@@ -217,6 +217,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
+| F2.12-AC3 | Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows). |  |  |
 | F3.3-AC1 | Po restarcie run z trzema zakończonymi node'ami nie wykonuje ich drugi raz. |  |  |
 | F3.3-AC2 | Niepewny command z side effect nie jest automatycznie replayowany. |  |  |
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu, którego ta kompilacja nie umie zablokować; samo blokowanie zapisu wymaga T5-T7 i F3.9b. |
