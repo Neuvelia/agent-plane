@@ -360,7 +360,7 @@ in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed
 `observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
 (`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
 NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundled template
-`.agents/templates/fix-issue-claude.yaml` (ADR-0052) and ADR-0051.
+`.agents/templates/fix-issue.yaml` with Claude Code chosen (ADR-0089) and ADR-0051.
 
 ```yaml
     config:
