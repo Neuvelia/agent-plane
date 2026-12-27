@@ -6,21 +6,22 @@ import type { CreateChoice } from './editor/TemplatePicker'
 import { formatDateTime } from './i18n'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n/context'
+import { useAgentSettings, type RowNotice } from './settings/useAgentSettings'
 import { useEngineReport } from './settings/useEngineReport'
 import { readyRoot, useListedRepositories } from './repositoryList'
-import { BLANK, SETUP_STEPS, setupCards, setupDraft, type SetupStep } from './setup'
-import { CapabilityPanel } from './setupCheck'
+import { chosenCard, setupCards, setupDraft, SETUP_GRAPH_TEXT, SETUP_STEPS, type SetupStep } from './setup'
+import { agentsRunOn } from './settings/agentConfig'
+import { AgentsStep } from './setupAgentsStep'
+import { toolName } from './capabilities'
 import { Arrow } from './setupIcons'
-import { AgentsStep, GraphStep, StepHead, WelcomeStep } from './setupSteps'
-import { offersRepository, repositoryFill } from './templateFill'
-import { SUGGESTED } from './templates'
+import { GraphStep, LanguageSwitch, WelcomeStep } from './setupSteps'
+import { readyAgent, templateAgents } from './templateAgent'
+import { agentFill, offersRepository, repositoryFill, titleFill } from './templateFill'
 
-export { CapabilityPanel } from './setupCheck'
-
-// F2.11 welcome screen as the four-step setup of the canvas "Setup, revised":
-// Welcome, Check this computer, Agent nodes, First graph. Skip is always in the
-// header, the check never blocks Next, and every progress segment jumps to its
-// step. Creating or opening a graph, or skipping, marks setup completed.
+// F2.11 first start as three steps in the whole window (ADR-0087): Welcome,
+// Connect an agent, First graph. Skip is always in the header, the check never
+// blocks Next, and every progress segment jumps to its step. Creating or opening
+// a graph, or skipping, ends setup for good.
 
 export interface WelcomeActions {
   /** Create a new graph: Blank (undefined) or a template's draft, with the edits that fill its workspace (F2.13). */
@@ -33,19 +34,25 @@ export interface WelcomeActions {
   initialStep?: SetupStep
 }
 
-const LABELS: Record<SetupStep, MessageKey> = { welcome: 'setup.step.welcome', check: 'setup.step.check', agents: 'setup.step.agents', graph: 'setup.step.graph' }
-const HINTS: Partial<Record<SetupStep, MessageKey>> = { agents: 'setup.hint.optional', graph: 'setup.hint.graph' }
+const LABELS: Record<SetupStep, MessageKey> = { welcome: 'setup.step.welcome', agents: 'setup.step.agents', graph: 'setup.step.graph' }
 
 export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 'welcome' }: WelcomeActions) {
   const { t } = useI18n()
   const [step, setStep] = useState(SETUP_STEPS.indexOf(initialStep))
-  const [choice, setChoice] = useState<string>(SUGGESTED)
+  const [picked, setPicked] = useState<string | null>(null)
   const check = useCapabilities()
-  const repository = useRepositoryChoice(choice)
+  const agents = useAgentSettings(check.recheck)
   const title = useRef<HTMLHeadingElement>(null)
   const stepHead = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
   const name = SETUP_STEPS[step]!
+
+  const report = check.view.state === 'loaded' ? check.view.report : null
+  const agent = useMemo(() => readyAgent(templateAgents(report, agents.settings)), [report, agents.settings])
+  const cards = useMemo(() => setupCards(report, agent), [report, agent])
+  const choice = chosenCard(picked, cards)
+  const label = (s: SetupStep) => t(s === 'agents' && report && !agentsRunOn(report.engine.os) ? 'setup.step.agentsWindows' : LABELS[s])
+  const repository = useRepositoryChoice(choice)
 
   // The screen opens on its title; each later step change moves focus to that step's heading.
   useEffect(() => {
@@ -57,14 +64,13 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
     setStep(Math.min(SETUP_STEPS.length - 1, Math.max(0, n)))
   }
 
-  const report = check.view.state === 'loaded' ? check.view.report : null
-  const cards = useMemo(() => setupCards(report), [report])
   const draft = setupDraft(choice)
   const create = () => {
-    if (draft.usable) onCreate(draft.make, repository?.fill ?? [])
+    if (!draft.usable) return
+    const title = SETUP_GRAPH_TEXT[choice]!.title
+    onCreate(draft.make, [...agentFill(choice, agent), ...(repository?.fill ?? []), ...titleFill(choice, t(title))])
   }
   const last = step === SETUP_STEPS.length - 1
-  const hint = name === 'check' && check.view.state !== 'loaded' ? 'setup.hint.continue' : HINTS[name]
 
   return (
     <section className="su" data-testid="welcome" data-step={name}>
@@ -74,7 +80,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
         </h1>
         <nav className="su-prog" aria-label={t('setup.progress')}>
           {SETUP_STEPS.map((s, i) => (
-            <button key={s} type="button" className={i < step ? 'done' : i === step ? 'cur' : ''} aria-label={t('setup.stepLabel', { n: i + 1, label: t(LABELS[s]) })} aria-current={i === step ? 'step' : undefined} title={t(LABELS[s])} onClick={() => go(i)} data-testid={`setup-progress-${s}`}>
+            <button key={s} type="button" className={i < step ? 'done' : i === step ? 'cur' : ''} aria-label={t('setup.stepLabel', { n: i + 1, label: label(s) })} aria-current={i === step ? 'step' : undefined} title={label(s)} onClick={() => go(i)} data-testid={`setup-progress-${s}`}>
               <i>
                 <b />
               </i>
@@ -88,7 +94,8 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
             {t('topbar.lost')}
           </span>
         )}
-        <button type="button" className="su-btn ghost" title={t('setup.skipHint')} onClick={onSkip} data-testid="welcome-skip">
+        <LanguageSwitch />
+        <button type="button" className="su-btn ghost" onClick={onSkip} data-testid="welcome-skip">
           {t('setup.skip')}
         </button>
       </header>
@@ -100,14 +107,24 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
       {/* Keyed by step: a new step mounts fresh, so its entrance plays from the start. */}
       <div className="su-stage" key={name}>
         {name === 'welcome' && <WelcomeStep headRef={stepHead} onNext={() => go(1)} />}
-        {name === 'check' && (
-          <div className="su-col" data-testid="setup-step-check">
-            <StepHead n={2} title={t('setup.check.title')} headRef={stepHead} />
-            <CapabilityPanel view={check.view} appVersion={appVersion()} onCheck={check.recheck} onRetry={check.load} />
-          </div>
+        {name === 'agents' && (
+          <AgentsStep
+            headRef={stepHead}
+            view={check.view}
+            settings={agents.settings}
+            appVersion={appVersion()}
+            onCheck={() => {
+              check.recheck()
+              agents.reload()
+            }}
+            onRetry={check.load}
+            onConnect={agents.connectFound}
+            busy={agents.busy}
+            failed={connectFailure(agents.rowNotice)}
+            needsRestart={agents.restart === 'failed' || agents.settings?.pending === true}
+          />
         )}
-        {name === 'agents' && <AgentsStep headRef={stepHead} />}
-        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setChoice} onOpen={onOpen} repository={repository?.state} />}
+        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setPicked} onOpen={onOpen} repository={repository?.state} agentName={agent ? agentName(t, agent.id) : ''} />}
       </div>
       <footer className="su-foot">
         {step > 0 && (
@@ -116,15 +133,14 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
           </button>
         )}
         <span className="su-sp" />
-        {hint && <span className="hint">{t(hint)}</span>}
         {last ? (
           <button type="button" className="su-btn pr" onClick={create} disabled={!draft.usable} data-testid="welcome-template">
-            {choice === BLANK ? t('setup.createBlank') : t('setup.create', { name: choice })}
+            {t('setup.create')}
             <Arrow />
           </button>
         ) : (
           <button type="button" className="su-btn pr" onClick={() => go(step + 1)} data-testid="setup-next">
-            {t(step === 0 ? 'setup.next.check' : 'setup.next')}
+            {t('setup.next')}
             <Arrow />
           </button>
         )}
@@ -135,7 +151,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
 
 /**
  * The F2.13 repository choice of the last step: offered only for a template with
- * a workspace placeholder (undefined otherwise), "Fill in later" by default, and
+ * a workspace placeholder (undefined otherwise), "Choose later" by default, and
  * the edits a chosen ready repository makes to the new draft.
  */
 function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fill: Op[] } | undefined {
@@ -143,6 +159,17 @@ function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fi
   const [value, setValue] = useState('')
   if (!offersRepository(choice)) return undefined
   return { state: { items, value, onChange: setValue }, fill: repositoryFill(choice, readyRoot(items, value)) }
+}
+
+/** Setup's own words for a connect that did not work: it has no "Choose program" to point to. */
+function connectFailure(notice: RowNotice | null): { id: string; key: MessageKey } | null {
+  if (!notice) return null
+  return { id: notice.id, key: notice.failure === 'not_found' ? 'setup.connect.notFound' : 'setup.connect.failed' }
+}
+
+function agentName(t: ReturnType<typeof useI18n>['t'], id: string): string {
+  const name = toolName(id)
+  return 'key' in name ? t(name.key) : name.raw
 }
 
 function appVersion(): string {

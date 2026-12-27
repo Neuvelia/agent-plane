@@ -4,10 +4,16 @@ import (
 	"context"
 
 	"agentplane/internal/agent"
+	"agentplane/internal/agent/cliproc"
 	"agentplane/internal/gitstate"
 )
 
 type gitSnapshot = gitstate.Snapshot
+
+// evidence binds the shared Git guard handling to codex_* errors.
+func (a Adapter) evidence() cliproc.GitEvidence {
+	return cliproc.GitEvidence{Workspaces: a.Workspaces, Fail: fail}
+}
 
 func canonicalWorkspace(ctx context.Context, workspace string) (string, error) {
 	root, err := gitstate.CanonicalWorkspace(ctx, workspace)
