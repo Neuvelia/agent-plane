@@ -11,12 +11,14 @@ to say so; each records what it replaces.
 **Amendment (2026-12-22, owner decisions F3.3-Q6 = a, Q7.1 = a, Q7.2 = a, in chat):** a run with a pending cancel is
 finished `cancelled` by resume (decision 3); a resumable run also stores its graph input values and launch context
 (decision 4); every run started without `--resumable` is refused (decision 4, Consequences, Compatibility).
-**Amendment (2026-12-23, F3.3-Q9 = a, Q10 = a, Q11 = a):** a run whose log holds a failed node is only finished
+**Amendment (2026-12-23, F3.3-Q9 = a, Q11 = a):** a run whose log holds a failed node is only finished
 `failed` (decision 3); a resume that only finishes the run checks no value, workspace or integration ref and leaves the
-ref as it is (decisions 4 and 5). Q9 narrows the Q6 amendment to logs without a failed node. Q10 confirms that `--approve` / `--reject` decide a waiting node only.
+ref as it is (decisions 4 and 5). Q9 narrows the Q6 amendment to logs without a failed node.
 **Amendment (2026-12-23, F3.3-Q12 and the worktree of an uncertain unit):** a run whose nodes all succeeded and that
 has a graph output without a recorded value is finished `failed` (decision 3); a finishing resume keeps or removes an
 uncertain unit's worktree by the recorded retention setting (decision 5).
+**Amendment (2026-12-23, owner decision F3.3-Q10 = b, in chat):** `--approve` / `--reject` also decide, in advance, a
+human node that has yet to ask (decision 3). This replaces Q10 = a, recorded earlier the same day.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -81,10 +83,16 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    fail-fast, so planning the remaining nodes would run work that the
    uninterrupted run would never have run.
 
-   *Amendment 2026-12-23 (F3.3-Q10 = a):* `--approve` / `--reject` decide only
-   a waiting node. For a pending human node, or an uncertain one named in
-   `--retry`, they are a usage error. Reason: only a request the operator could
-   have seen is decided. No behaviour changes.
+   *Amendment 2026-12-23 (owner decision F3.3-Q10 = b):* `--approve` /
+   `--reject` decide a waiting node and, in advance, a pending human node or an
+   uncertain one named in `--retry`. For any other node they are a usage error.
+   This replaces Q10 = a (waiting nodes only, because only a request the
+   operator could have seen should be decided), which was never released.
+   Reason: `agentplane run` accepts decisions in advance and, without a
+   terminal, requires one for every human node (ADR-0017). The decisions of the
+   first launch are not recorded, so under (a) such a run could not be resumed
+   without a terminal. Accepted trade-off: the operator approves a request
+   whose context they have not seen, as with `agentplane run`.
 
    *Amendment 2026-12-23 (F3.3-Q12):* if every node succeeded and a graph output
    reads a port with no `value_ref` entry, resume only finishes the run
