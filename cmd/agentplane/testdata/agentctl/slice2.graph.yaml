@@ -1,0 +1,133 @@
+schema_version: 0
+id: release
+metadata:
+    import:
+        blast_radius:
+            approve: L3
+        format: agentctl-v1
+        name: Release
+        source_sha256: 28f59da9c9afe23531d2c4b64f101587b87a206e1b9960bf033ed592f639ff51
+inputs:
+    version:
+        type: string
+        required: true
+nodes:
+    approve:
+        type: human
+        inputs:
+            after_build_2:
+                type: number
+                required: true
+            after_build_darwin-arm64:
+                type: number
+                required: true
+            after_build_linux:
+                type: number
+                required: true
+        config:
+            prompt: |
+                Publish the builds?
+        outputs:
+            decision:
+                type: string
+                required: true
+    build_2:
+        type: shell
+        inputs:
+            input_version:
+                type: string
+                required: true
+        config:
+            args:
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  echo 2 "for 2" "${AP_INPUT_VERSION}"
+            command: /bin/bash
+            input_env:
+                input_version: AP_INPUT_VERSION
+        outputs:
+            exit_code:
+                type: number
+    build_darwin-arm64:
+        type: shell
+        inputs:
+            input_version:
+                type: string
+                required: true
+        config:
+            args:
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  echo darwin-arm64 "for darwin-arm64" "${AP_INPUT_VERSION}"
+            command: /bin/bash
+            input_env:
+                input_version: AP_INPUT_VERSION
+        outputs:
+            exit_code:
+                type: number
+    build_linux:
+        type: shell
+        inputs:
+            input_version:
+                type: string
+                required: true
+        config:
+            args:
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  echo linux "for linux" "${AP_INPUT_VERSION}"
+            command: /bin/bash
+            input_env:
+                input_version: AP_INPUT_VERSION
+        outputs:
+            exit_code:
+                type: number
+    publish:
+        type: shell
+        inputs:
+            after_approve:
+                type: string
+                required: true
+            after_build_2:
+                type: number
+                required: true
+            after_build_darwin-arm64:
+                type: number
+                required: true
+            after_build_linux:
+                type: number
+                required: true
+        config:
+            args:
+                - -c
+                - "true"
+            command: /bin/sh
+edges:
+    - from: build_2.outputs.exit_code
+      to: approve.inputs.after_build_2
+    - from: build_darwin-arm64.outputs.exit_code
+      to: approve.inputs.after_build_darwin-arm64
+    - from: build_linux.outputs.exit_code
+      to: approve.inputs.after_build_linux
+    - from: approve.outputs.decision
+      to: publish.inputs.after_approve
+    - from: build_2.outputs.exit_code
+      to: publish.inputs.after_build_2
+    - from: build_darwin-arm64.outputs.exit_code
+      to: publish.inputs.after_build_darwin-arm64
+    - from: build_linux.outputs.exit_code
+      to: publish.inputs.after_build_linux
+graph_input_bindings:
+    - from: inputs.version
+      to: build_2.inputs.input_version
+    - from: inputs.version
+      to: build_darwin-arm64.inputs.input_version
+    - from: inputs.version
+      to: build_linux.inputs.input_version
+outputs: {}
