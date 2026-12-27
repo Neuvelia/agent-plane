@@ -92,7 +92,7 @@ func inheritedFindings(node Node) []finding {
 	facts := producer{node: node, changes: node.Inherited.ChangedFiles}
 	facts.rules, facts.declared = declaredScope(node)
 	var found []finding
-	for _, match := range [...]row{scopeViolation, scopeUndeclared, writesInScope} {
+	for _, match := range [...]row{scopeViolation, scopeUndeclared, inheritedMissing, writesInScope} {
 		if found = match(facts); found != nil {
 			break
 		}
@@ -108,6 +108,15 @@ func inheritedFindings(node Node) []finding {
 		found = append(found, finding{level: L3, reason: Reason{Code: CodeScopeViolation, NodeID: node.ID, Path: path}})
 	}
 	return found
+}
+
+// inheritedMissing: an abandoned node run left changes unobserved, so the
+// observed ones cannot be said to be all there is (L2).
+func inheritedMissing(facts producer) []finding {
+	if !facts.node.Inherited.Incomplete {
+		return nil
+	}
+	return single(L2, CodeFactsMissing, facts.node.ID)
 }
 
 // producer holds the facts of an Agent or Shell node that the rows read.

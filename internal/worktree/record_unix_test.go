@@ -94,24 +94,6 @@ func commands(t *testing.T, log string, recorded []int) []string {
 	return out
 }
 
-func unitRef(t *testing.T, node string) string {
-	t.Helper()
-	ref, err := UnitRef("run", node)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ref
-}
-
-func tipRef(t *testing.T) string {
-	t.Helper()
-	ref, err := IntegratedRef("run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ref
-}
-
 // lifeCycle runs one unit from Create to Remove with seen as its recorder.
 func lifeCycle(t *testing.T, f fixture, seen proctree.Recorder) {
 	t.Helper()
@@ -126,7 +108,7 @@ func lifeCycle(t *testing.T, f fixture, seen proctree.Recorder) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.mgr.Integrate(ctx, src, tipRef(t), unit.Commit); err != nil {
+	if _, err := f.mgr.Integrate(ctx, src, tipRef(t), "", unit.Commit); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.mgr.Remove(ctx, h); err != nil {
@@ -143,11 +125,11 @@ func TestOnlyTheMutatingGitCommandsOfAUnitAreRecorded(t *testing.T) {
 	lifeCycle(t, f, &seen)
 	want := []string{
 		// Create
-		"recorded: worktree add", "rev-parse", "rev-parse",
+		"config", "recorded: worktree add", "config", "recorded: reset", "rev-parse", "rev-parse",
 		// Snapshot
-		"recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"config", "recorded: add", "ls-files", "recorded: write-tree", "recorded: commit-tree", "symbolic-ref", "recorded: update-ref", "diff-tree",
 		// Integrate
-		"rev-parse", "recorded: merge-tree", "recorded: commit-tree", "recorded: update-ref", "diff-tree",
+		"symbolic-ref", "rev-parse", "config", "config", "recorded: merge-tree", "recorded: commit-tree", "diff-tree", "recorded: update-ref",
 		// Remove
 		"recorded: worktree remove",
 	}
@@ -178,16 +160,17 @@ func TestAConflictingMergeSettlesItsEntry(t *testing.T) {
 		}
 		units = append(units, unit.Commit)
 	}
-	if _, err := f.mgr.Integrate(ctx, src, tip, units[0]); err != nil {
+	first, err := f.mgr.Integrate(ctx, src, tip, "", units[0])
+	if err != nil {
 		t.Fatal(err)
 	}
 	log := loggedGit(t)
 	before := len(seen.started)
-	result, err := f.mgr.Integrate(ctx, src, tip, units[1])
+	result, err := f.mgr.Integrate(ctx, src, tip, first.TipCommit, units[1])
 	if err != nil || !result.Conflict {
 		t.Fatalf("%+v %v", result, err)
 	}
-	if got := commands(t, log, seen.started[before:]); !slices.Equal(got, []string{"rev-parse", "recorded: merge-tree"}) {
+	if got := commands(t, log, seen.started[before:]); !slices.Equal(got, []string{"symbolic-ref", "rev-parse", "config", "config", "recorded: merge-tree"}) {
 		t.Fatalf("commands %q", got)
 	}
 	if !slices.Equal(seen.started, seen.ended) {

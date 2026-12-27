@@ -62,8 +62,8 @@ func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref s
 	return runtime.WorkspaceSnapshot{Commit: res.Commit, ChangedPaths: res.ChangedPaths}, err
 }
 
-func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unit string) (runtime.WorkspaceIntegration, error) {
-	res, err := g.mgr.Integrate(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, tipRef, unit)
+func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recorded, unit string) (runtime.WorkspaceIntegration, error) {
+	res, err := g.mgr.Integrate(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, tipRef, recorded, unit)
 	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
 }
 

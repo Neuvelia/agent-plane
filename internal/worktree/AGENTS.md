@@ -16,11 +16,13 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
 | Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths | `integrate.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
+| Refusal of configured filter and merge drivers | `drivers.go` |
 | Safe ref names under `refs/agentplane/` | `refs.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
@@ -35,10 +37,16 @@ sandbox.
   forward the caller's environment, and never put Git's stderr in an error,
   event or terminal message; it is repository-controlled text.
 - Refuse, in `Preflight`, repositories that configure `filter.*.smudge|clean|
-  process` (including through `include.path`). Checkout executes them even with
-  a cleaned environment and hooks disabled, and an unknown driver cannot be
-  overridden safely. Report driver names only, never commands. `Create` trusts
-  that `Preflight` ran. Hooks stay disabled by the runner.
+  process` or `merge.*.driver` (including through `include.path`). Checkout and
+  merge execute them even with a cleaned environment and hooks disabled, and an
+  unknown driver cannot be overridden safely. Repeat the refusal (`drivers.go`)
+  directly before every Git command that would run one: the two steps of
+  `Create` (in the source, then in the new worktree), `add` in `Snapshot`,
+  `merge-tree` in `Integrate`. Report driver names only, never commands. Hooks
+  stay disabled by the runner.
+- A `Create` that fails after `worktree add` removes the worktree (`discard`),
+  also under a cancelled context. Merge, commit, staging and diff commands of a
+  unit run without `refs/replace` (`Source.stored()`).
 - Preflight is read-only and creates nothing. It rejects a dirty tracked source
   (worktrees start from HEAD), submodules, bare or missing-HEAD repositories,
   Git older than 2.38, and a worktree root that resolves inside the source.
@@ -55,6 +63,9 @@ sandbox.
   missing directory is not a replacement. A process still running can defeat the
   check. It does not see changed metadata in the source's `.git/worktrees/<id>`
   or a mount inside the worktree.
+- `Remove` hands a worktree to Git only while its `.git` file and the `gitdir`
+  and `commondir` of its metadata directory are as stored at creation or
+  adoption, and that directory is a plain one at its place (`links.go`).
 - `Remove` refuses a worktree with a mount in it, over its root or in its
   `.git/worktrees/<id>` (as recorded by `Create`), and one whose mounts cannot be
   listed: Git deletes both directories through a mount. Keep `refuseMounts`
@@ -77,12 +88,14 @@ sandbox.
   `UnitRef`/`IntegratedRef`. A unit ref is a sanitized prefix plus a hash of the
   raw node ID (a ref path component is limited to 255 bytes; enrolled node IDs
   may reach 256). `Snapshot` and `Integrate` validate refs against the exact
-  pattern before use.
+  pattern before use, refuse a symbolic ref, and every `update-ref` uses
+  `--no-deref`.
 - `Snapshot` never moves a branch and never touches the source index or working
   tree; it excludes ignored files and rejects nested repositories. `Integrate`
   uses `merge-tree`, so it needs no working tree, never auto-resolves a
-  conflict, reports at most 64 sorted paths plus an omitted count, and advances
-  the tip with compare-and-swap.
+  conflict, reports at most 64 sorted paths plus an omitted count. It builds
+  only on the tip its caller last recorded and advances the ref with
+  compare-and-swap as its last step.
 - `Remove` accepts only a live `*Handle` created or adopted by the same
   `Manager`. It never takes a path. `Adopt` derives the directory from the run and
   node-run IDs and returns a removable handle only when the metadata in the

@@ -206,7 +206,7 @@ to the old one through that node's last `node_started` before `run_resumed`. `no
 map from each accepted output port to the lowercase hex SHA-256 of its private
 value file; it appears only on a succeeded node of a resumable run and never
 holds a value. A reader rejects both below schema 21 and any unknown field; a
-log written before 21 decodes without them. No writer emits them yet. The
+log written before 21 decodes without them. `run --resumable` writes `value_ref` and a resume writes `run_resumed`. The
 terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
 and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
 append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner

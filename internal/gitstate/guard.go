@@ -57,6 +57,9 @@ func guardError(message string, cause error) error {
 //     isolated nodes);
 //   - hooks directories and files the local config names (ControlPaths).
 //
+// A `.git` entry that appears anywhere below the workspace, ignored folders
+// included, fails the run too (nestedGitEntries).
+//
 // It also resolves the locations again after the run: if Git now reads a
 // different directory, the run fails even when no fingerprint changed.
 type Guard struct {
@@ -64,6 +67,7 @@ type Guard struct {
 	root    string
 	control ControlPaths
 	before  map[string]string
+	nested  map[string]bool // the .git entries below root before the run
 }
 
 // MaxGuardFiles is the most files the guard fingerprints before it fails closed.
@@ -80,11 +84,16 @@ func NewGuard(ctx context.Context, root string, resolve GuardResolver) (*Guard, 
 	if err != nil {
 		return nil, guardError(guardFailure(err), err)
 	}
-	return &Guard{resolve: resolve, root: root, control: control, before: before}, nil
+	nested, err := nestedGitEntries(ctx, root, maxWorkspaceEntries)
+	if err != nil {
+		return nil, guardError(guardFailure(err), err)
+	}
+	return &Guard{resolve: resolve, root: root, control: control, before: before, nested: nested}, nil
 }
 
 // Verify fails with a *GuardError when Git would now read other locations, or
-// when any guarded entry was added, changed, removed or had its mode changed.
+// when any guarded entry was added, changed, removed or had its mode changed,
+// or when a `.git` entry appeared below the workspace.
 // It runs even when the caller's context was cancelled: a cancelled run must
 // still report what it left behind. The message names no path.
 func (g *Guard) Verify(ctx context.Context) error {
@@ -99,10 +108,24 @@ func (g *Guard) Verify(ctx context.Context) error {
 	if err != nil {
 		return guardError(guardFailure(err), err)
 	}
+	if err := g.verifyNested(context.WithoutCancel(ctx)); err != nil {
+		return err
+	}
 	before := maps.Clone(g.before)
 	dropTransientWorktrees(before, after)
 	if !maps.Equal(before, after) {
 		return guardError("Git configuration, hooks, exclude rules or other Git files changed during execution; output rejected", nil)
+	}
+	return nil
+}
+
+func (g *Guard) verifyNested(ctx context.Context) error {
+	nested, err := nestedGitEntries(ctx, g.root, maxWorkspaceEntries)
+	if err != nil {
+		return guardError(guardFailure(err), err)
+	}
+	if appeared(g.nested, nested) {
+		return guardError("a new .git entry appeared below the workspace during execution; output rejected. Look for new .git entries, ignored folders included, and delete them before you run again", nil)
 	}
 	return nil
 }
@@ -119,6 +142,9 @@ func resolveControl(ctx context.Context, resolve GuardResolver, root string) (Co
 }
 
 func guardFailure(err error) string {
+	if errors.Is(err, errWorkspaceBudget) {
+		return "the workspace holds too many files to search for new Git directories; output rejected"
+	}
 	if errors.Is(err, errGuardBudget) {
 		return "Git directory holds too many or too large files to guard; output rejected"
 	}
