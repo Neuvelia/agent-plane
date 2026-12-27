@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GraphGrantResult, RecentGraph } from '../types'
 import type { Op, OpenResponse, OpResult } from './types'
-import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
+import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, shownVersion, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
 import { editDocument, openDocument, runGrant, recentGraphs, saveDocument, statDocument, validateText } from './api'
 
 /** How long typing pauses before the text is validated (spec F2.1, requirement 12). */
@@ -220,7 +220,7 @@ export function useGraphDocument(): GraphDocument {
         if (!(await saveWith(current.savedHash))) return null
       }
       setBusy('starting')
-      const r = await runGrant(current.grant, inputs)
+      const r = await runGrant(current.grant, inputs, shownVersion(current.analysis))
       setBusy(null)
       if (!r.ok) {
         setError({ kind: 'run', message: r.message })

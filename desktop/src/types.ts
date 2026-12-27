@@ -84,6 +84,8 @@ export type WorkspaceState = { status: 'counted'; modified: number; untracked: n
 export interface ValidationResult {
   status: string
   diagnostics: Diagnostic[]
+  /** Semantic version of the validated bytes; absent when they do not parse. */
+  version?: string
   node_info?: Record<string, { workspace_state?: WorkspaceState; [other: string]: unknown }>
 }
 
@@ -238,6 +240,8 @@ export interface AgentRow {
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]
+  /** The provider's key names; any one of them signs the agent in. */
+  providerNames?: string[]
   /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080 decision 3). */
   env: AgentEnvName[]
   /** The engine refused this row's configuration at the last start; it runs without it. */
@@ -253,7 +257,7 @@ export interface AgentSettings {
 
 export type AgentChangeResult =
   | { ok: true; applied: 'restarted' | 'pending' | 'failed'; settings: AgentSettings }
-  | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'invalid' | 'no_option' | 'not_saved' }
+  | { ok: false; reason: 'unknown_adapter' | 'cancelled' | 'not_found' | 'invalid' | 'no_option' | 'not_saved' }
 
 export type EngineRestartResult = ({ ok: true } | { ok: false; reason: 'busy' | 'runs_active' | 'unknown' | 'failed' }) & { settings: AgentSettings }
 
@@ -303,6 +307,8 @@ declare global {
       readArtifact: (runId: string, artifactId: string) => Promise<ArtifactRead>
       agentSettings: () => Promise<AgentSettings>
       chooseAgentBinary: (id: string) => Promise<AgentChangeResult>
+      /** Main finds the agent on PATH, the person confirms it in a native dialog (ADR-0088). */
+      connectFoundAgent: (id: string) => Promise<AgentChangeResult>
       clearAgentBinary: (id: string) => Promise<AgentChangeResult>
       setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
       setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>

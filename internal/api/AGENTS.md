@@ -27,7 +27,8 @@ document or event contract.
 - The API observes and steers runs; `runtime` owns scheduling, retries and
   state transitions. `StartFunc` and `ValidateDefinition` are composition
   seams. Keep execution decisions and concrete executor wiring out of this
-  package. `POST /runs` accepts exactly one of `graph_path` and `graph_grant`;
+  package. `POST /runs` accepts exactly one of `graph_path` and `graph_grant`, and with
+  a grant an optional `graph_version` that the start must match (ADR-0021);
   a grant resolves to the saved file, not unsaved editor text. Its optional
   `max_concurrency` (ADR-0064, `concurrency.go`) may only lower
   `Server.MaxConcurrency` (the `serve --max-concurrency` value): 400 for a

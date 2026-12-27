@@ -225,9 +225,10 @@ outside the palette (G I only when no text field has focus). Spec:
   with no adapter and main still removes every name of
   `electron/knownProviderEnv.json`, a copy of the catalogue's names that a Go
   test pins to the engine's table. The bridge methods `agentSettings`,
-  `chooseAgentBinary`, `clearAgentBinary`, `setAgentModel`, `setAgentExtraNames`
-  and `restartEngine` carry ids, names and set/not-set flags only. The Settings,
-  Agents screen is not built yet.
+  `chooseAgentBinary`, `connectFoundAgent`, `clearAgentBinary`, `setAgentModel`,
+  `setAgentExtraNames` and `restartEngine` carry ids, names and set/not-set flags
+  only. `connectFoundAgent` (ADR-0088, `electron/findAgent.cjs`) looks the program
+  up on `PATH` by stat and saves it only after a native confirmation.
 - **Local only.** The sidecar binds `127.0.0.1`, requires a bearer token and
   exits when the app closes its stdin.
 
