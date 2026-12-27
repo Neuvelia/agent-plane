@@ -69,7 +69,7 @@ type RunResult struct {
 // Run is the single hardened way this repository starts Git: the git
 // found on PATH (ResolveGit), structured argv, a minimal fixed environment (no system or global config, no
 // inherited GIT_* variables), hooks and fsmonitor disabled, bounded time and
-// stdout, stderr discarded. Callers pass any `-c key=value` they need (for
+// stdout, stderr discarded, no remote contacted. Callers pass any `-c key=value` they need (for
 // example a commit identity) as leading arguments. It does not make the
 // repository's own local configuration trustworthy; callers that create
 // checkouts must additionally refuse repositories that configure filter
@@ -124,12 +124,15 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	return result, &RunError{Class: RunStart, ExitCode: -1, cause: err}
 }
 
-// fixedConfig is the configuration every invocation gets. Without
+// fixedConfig is the configuration every invocation gets.
+// safe.bareRepository=explicit keeps Git from treating a folder that merely
+// holds Git files as a repository; only a .git directory or file is discovered,
+// so linked worktrees and submodules work. Without
 // core.longpaths Git for Windows fails on a path over MAX_PATH, or leaves an
 // untracked one out of its listing and still exits 0; other systems ignore the
 // key, so it is passed on Windows only.
 func fixedConfig(gitPath string) []string {
-	config := []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath)}
+	config := []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath), "-c", "safe.bareRepository=explicit"}
 	if runtime.GOOS == windowsOS {
 		config = append(config, "-c", "core.longpaths=true")
 	}

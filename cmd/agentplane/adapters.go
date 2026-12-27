@@ -10,6 +10,7 @@ import (
 	"agentplane/internal/proctree"
 	"agentplane/internal/runtime"
 	"agentplane/internal/shell"
+	"agentplane/internal/store"
 )
 
 // Composition belongs at the caller boundary, never inside the scheduler.
@@ -18,6 +19,8 @@ type nodeExecutor struct {
 	// policy stops the process trees of Shell and Gate nodes; adapters carry
 	// their own copy.
 	policy proctree.Policy
+	// record is the owned-process record of the run; the zero value has none.
+	record processRecorders
 }
 
 func (e nodeExecutor) ExecuteNode(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value) (map[string]graph.Value, error) {
@@ -26,12 +29,12 @@ func (e nodeExecutor) ExecuteNode(ctx context.Context, id string, n graph.NodeDe
 }
 func (e nodeExecutor) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 	if n.Type == "gate" {
-		return (gate.Executor{Termination: e.policy}).ExecuteNodeObserved(ctx, id, n, in, o)
+		return (gate.Executor{Termination: e.policy, Recorder: e.record.nodes(store.ProcessGate)}).ExecuteNodeObserved(ctx, id, n, in, o)
 	}
 	if n.Type == "agent" {
-		return e.agents.ExecuteNodeObserved(ctx, id, n, in, o)
+		return e.agents.ExecuteNodeObserved(e.record.agent(ctx, id), id, n, in, o)
 	}
-	values, err := (shell.Executor{Policy: e.policy}).Run(ctx, shell.Request{NodeID: id, Node: n, Inputs: in, Observe: o.Log, Attempt: o.AttemptNumber, Secrets: o.SecretEnv, Launch: enforcedLaunch(o.Launch), Audit: auditedLaunch(o.Launch)})
+	values, err := (shell.Executor{Policy: e.policy, Recorder: e.record.nodes(store.ProcessShell)}).Run(ctx, shell.Request{NodeID: id, Node: n, Inputs: in, Observe: o.Log, Attempt: o.AttemptNumber, Secrets: o.SecretEnv, Launch: enforcedLaunch(o.Launch), Audit: auditedLaunch(o.Launch)})
 	return values, nil, err
 }
 

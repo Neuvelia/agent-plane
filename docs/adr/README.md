@@ -59,7 +59,7 @@ F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 
 amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278; amended 2026-12-22, #412),
 amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
 extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting);
-D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1, O2 and O4 implemented; no run writes a record before O3; O3 and O5-O7 not): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
+D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1-O4 implemented; O5-O7 not): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414),
@@ -102,7 +102,7 @@ Desktop presentation:
 [ADR-0046 - The Inbox triage queue replaces the Dashboard](0046-inbox-replaces-dashboard.md) (F2.5b),
 [ADR-0047 - Desktop light theme and profile menu](0047-desktop-light-theme-and-profile-menu.md) (F2.5c),
 [ADR-0048 - Welcome and setup as a four-step setup](0048-four-step-setup.md) (F2.11, F2.12; proposed 2026-11-27),
-F2.11: [ADR-0087 - First start: the whole window, once, with agents connected in place](0087-first-start-full-window-once.md) (proposed 2026-12-27; amends ADR-0048).
+F2.11: [ADR-0087 - First start: the whole window, once, with agents connected in place](0087-first-start-full-window-once.md) (accepted 2026-12-27 by the owner; amends ADR-0048).
 [ADR-0049 - New run with a live preflight](0049-new-run-with-preflight.md) (F2.5e),
 [ADR-0050 - Graph editor v2 layout](0050-graph-editor-v2.md) (F2.1b; proposed 2026-11-27),
 [ADR-0072 - Run inspector, revised: the run told as a story](0072-run-inspector-as-a-story.md) (F2.5g; proposed 2026-11-29; accepted 2026-12-19, D2; amended 2026-12-19, D1: timeline selection and `CheckCard` replace F2.7 FR4 attempt tabs and `CheckResultView`, with the F2.7 check facts kept (2026-12-20); numbered 0051 before the merge with `main`; renumbered to 0072 to avoid a clash with another open PR),
@@ -144,6 +144,6 @@ Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the
 [ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
 [ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3, 4 and 6 amended 2026-12-22, F3.3-Q6 to Q8: a pending run cancel is finished `cancelled`, a resumable run stores its launch context, a run without `--resumable` and an uncertain node without `--retry` refuse the resume; decisions 3, 4 and 5 amended 2026-12-23, F3.3-Q9 to Q11: a failed node only finishes the run `failed`, also over a pending run cancel, `--approve` / `--reject` decide a waiting human node and one that has yet to ask (Q10 = b), and a finishing resume checks no value, workspace or ref and leaves the ref; F3.3-Q12: a run whose nodes all succeeded and that has a graph output without a recorded value is finished `failed`; an uncertain unit's worktree in a finishing resume follows `--retain-worktrees`).
 
-F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0088-connect-an-agent-found-on-path.md) (proposed 2026-12-27).
+F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0088-connect-an-agent-found-on-path.md) (accepted 2026-12-27 by the owner).
 
 F2.12: [ADR-0089 - Agent templates name no agent; the person's choice fills it in](0089-agent-templates-name-no-agent.md) (proposed 2026-12-27; amends ADR-0052 and ADR-0087 decision 7).

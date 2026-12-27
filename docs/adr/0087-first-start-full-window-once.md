@@ -1,6 +1,6 @@
 # ADR-0087 - First start: the whole window, once, with agents connected in place
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-27)
 **Date:** 2026-12-27
 **Features:** F2.11 (onboarding), F2.14 (agents in the desktop)
 **Amended by:** [ADR-0089](0089-agent-templates-name-no-agent.md) (2026-12-27): decision 7, which agent graph is offered.

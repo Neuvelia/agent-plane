@@ -20,7 +20,7 @@ func TestRunsExportLeavesOutTheProcessRecord(t *testing.T) {
 	storeDir := t.TempDir()
 	stored := readStoredFixture(t)
 	var warnings bytes.Buffer
-	writer := store.Store{Dir: storeDir}.NewRecordingWriter([]byte(fixtureGraph), &warnings)
+	writer := recordingWriter(store.Store{Dir: storeDir}, []byte(fixtureGraph), &warnings)
 	for _, event := range stored {
 		if err := writer.Append(event); err != nil {
 			t.Fatal(err)

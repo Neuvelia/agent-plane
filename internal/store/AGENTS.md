@@ -11,11 +11,11 @@ it does not execute graphs or define event payloads.
 | JSONL writer, directory layout, permissions and fsync | `store.go`: `Writer`, `Append`, `open`, `Close` |
 | Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `read_log.go`: `readableLog`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
-| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer` |
+| Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer`; `reopen_deferred.go`: `DeferredWriter`, which proceeds on the first event |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
-| Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `NewRecordingWriter`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
+| Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `Writer.RecordProcesses`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
 | Read-only run IDs, lock probe and status for the process reports (ADR-0083) | `process_scan.go` |
 | Resumable runs (F3.3 T1, ADR-0070): value files `values/<sha256>.json`, launch manifest `resume.json`, their readers | `value_file.go`: `KeepValue`, `ReadValue`; `manifest.go`: `NewResumableWriter`, `ReadManifest` |
 | Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
@@ -65,9 +65,15 @@ it does not execute graphs or define event payloads.
   only once), then only this run's events with rising sequences (gaps stay
   valid) up to `run_finished`; `Proceed` refuses a log that changed; a refused
   event writes nothing and latches. `Summary.ResumeCount` counts `run_resumed`;
-  `RuntimeVersion` stays the version that started the run.
+  `RuntimeVersion` stays the version that started the run. For a run with a
+  manifest the reopened writer also keeps values (`KeepValue`), so a resumed run
+  can be resumed again; the manifest and input values are not rewritten.
   A reopened writer has no owned-process record: `processes.jsonl` stays as it
-  is until F3.4 task O6 continues it (ADR-0083 decision 7).
+  is until F3.4 task O6 continues it (ADR-0083 decision 7). `Proceed` looks for
+  the manifest before it truncates and fails when the answer is not yes or no.
+  A caller that may still refuse after choosing its writer uses
+  `DeferredWriter`: nothing changes before the first event, `KeepValue` is an
+  error until then, and `Close` without an event leaves the log as it was.
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and
   `serve` default to `.agentplane/runs`, and the server stores every run.
   `Check` probes writability before execution. The writer latches the first
@@ -109,9 +115,11 @@ it does not execute graphs or define event payloads.
   version and run ID; the caller validates each setting like a flag. A new manifest
   field needs a new `ManifestVersion`, because the reader refuses unknown fields.
 - The owned-process record (ADR-0083) is a crash aid, never run state: derive no
-  status from it. Only `NewRecordingWriter` creates one, and no production code
-  calls it before F3.4 task O3, because a record without entries says that the run
-  started nothing. Rules:
+  status from it. Only `Writer.RecordProcesses` creates one. A record without
+  entries says that the run started nothing, so whoever switches it on passes it
+  every Shell, agent CLI and command Gate process of the run
+  (`cmd/agentplane/processrecord.go`); Git helpers are missing until F3.4 task O7.
+  Rules:
   - A line is written only under the run lock. `Writer.fail` ends the record
     (`incomplete`) before it releases the lock; after that `Close` takes the lock
     again, for at most about 2 s, and changes nothing if it does not get it or if
@@ -119,6 +127,11 @@ it does not execute graphs or define event payloads.
   - Recording never fails a run and never returns an error. It stops for good at
     the first failed write, a failed log or 3 MiB of entries, and prints at most one
     line per run. That line carries no path: only the reason and the system error.
+  - A stderr that nobody reads must never hold a run. The line is written by one
+    goroutine per record, started by `notify`; `Writer.Close` waits `noticeWait`
+    for it, without `mu` and without the run lock, then gives up. A blocked write
+    can outlive `Close` and ends with the process. Never write `warnings` on the
+    caller's goroutine.
   - `closed` is written only after this writer's own `runner` line and, if recording
     stopped, its `incomplete` line; otherwise it would describe another runner or
     hide the gap.

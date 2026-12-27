@@ -65,6 +65,7 @@ func StartRecorded(cmd *exec.Cmd, prepare Prepare, recorder Recorder) (*Tree, er
 	// Before the goroutine below, the only one that reaps the child: until then
 	// an exited child is a zombie, which keeps its pid and start time.
 	t.record.started(cmd.Process.Pid)
+	t.record.track(recorder, t.Empty)
 	go func() {
 		t.waitErr = cmd.Wait()
 		close(t.done)
@@ -103,6 +104,16 @@ func (t *Tree) terminateOnce(ctx context.Context, p Policy) (Outcome, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.terminate(ctx, p)
+}
+
+// Settle looks once, without a signal, whether the group of a recorded process
+// is empty and tells its Tracker. Call it after Wait and after any Terminate; a
+// member that is left is not touched. Without a Tracker it does nothing, so no
+// process table is read, and a nil Tree is valid.
+func (t *Tree) Settle() {
+	if t != nil && t.record.settle != nil {
+		t.record.settle()
+	}
 }
 
 // Empty reports whether the tree provably has no member left that can run, and
