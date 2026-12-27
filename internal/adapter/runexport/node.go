@@ -11,7 +11,6 @@ import (
 type nodeAccumulator struct {
 	node     Node
 	firstSeq uint64
-	started  bool
 	// runs are the node runs in log order. There is more than one only when a
 	// resume gave the node a new run (F3.3, ADR-0070); every run but the last
 	// is then abandoned.
@@ -22,6 +21,7 @@ type nodeAccumulator struct {
 // nodeRun is what one node run recorded.
 type nodeRun struct {
 	id       events.NodeRunID
+	started  bool
 	attempts []*attemptAccumulator
 	level    nodeLevel
 }
@@ -59,7 +59,7 @@ func (n *nodeAccumulator) apply(e events.Event, segment int) {
 	case events.NodeReadyPayload:
 		n.ready()
 	case events.NodeStartedPayload:
-		n.started = true
+		r.started = true
 	case events.NodeFinishedPayload:
 		n.nodeFinished(p)
 	case events.NodeTerminatedPayload:
@@ -216,9 +216,10 @@ func (r *nodeRun) resolve(synthetic Attempt) []Attempt {
 
 // abandoned returns the attempts of a node run that a later one replaced. An
 // attempt that recorded no outcome can never get one, so it reads cancelled.
-// A node run that recorded no attempt and no node-level fact has none.
+// One without attempt events is one cancelled attempt, unless it never started
+// and recorded no node-level fact: then nothing ran and it has none.
 func (r *nodeRun) abandoned() []Attempt {
-	if len(r.attempts) == 0 && r.level.empty() {
+	if !r.started && len(r.attempts) == 0 && r.level.empty() {
 		return nil
 	}
 	for _, a := range r.attempts {
@@ -247,12 +248,13 @@ func (l nodeLevel) attachTo(a *Attempt) {
 	}
 }
 
-// lastObservedStatus names the state of a node without a terminal event.
+// lastObservedStatus names the state of a node without a terminal event. Only
+// its current node run can be running; an abandoned one has ended.
 func (n *nodeAccumulator) lastObservedStatus(status string) string {
 	switch {
 	case status != "" && status != statusReady:
 		return status
-	case n.started:
+	case len(n.runs) > 0 && n.runs[len(n.runs)-1].started:
 		return statusRunning
 	case status == "":
 		return statusPending

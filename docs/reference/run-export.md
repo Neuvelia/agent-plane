@@ -106,6 +106,8 @@ A run can be continued by another process (`runs resume`, F3.3). The export has 
 that was retried has one node run for each try, listed in the order of the log: all attempts of the earlier
 node run, then those of the later one, each numbered from 1. An attempt of an abandoned node run that recorded
 no outcome is `cancelled`, has no duration and does not take the node's `failure_kind` as its `reason_code`.
+An abandoned node run that started without attempt events (a node without a loop) is one such `cancelled`
+attempt `1`; one that never started is not listed, unless it recorded a check, decision or usage.
 A check, decision or usage stays with the node run that recorded it. No duration contains the time between two
 processes: a duration that would is omitted. `started_at` and `finished_at` are wall-clock times and do span it.
 

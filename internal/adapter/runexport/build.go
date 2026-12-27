@@ -24,7 +24,8 @@ var ErrRunning = errors.New("runexport: run is still running")
 
 // Build derives the export model from the events of one run. It is
 // deterministic: nodes follow the sequence of their first event; attempts
-// follow their node run in log order, then their number. Events of unknown type and fields it does not read are ignored.
+// follow their node run in log order, then their number. Events of unknown type
+// and fields it does not read are ignored.
 func Build(in Input) (Run, error) {
 	if len(in.Events) == 0 {
 		return Run{}, ErrNoEvents

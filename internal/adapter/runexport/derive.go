@@ -42,8 +42,8 @@ func (a Attempt) Verdict() string {
 
 // ReasonCode is the reason of the check Verdict uses, else the node's
 // failure kind (never for an attempt of an abandoned node run), else empty. It
-// is empty when the check is green and the node
-// succeeded, and is cut at MaxReasonCodeBytes on a UTF-8 boundary.
+// is empty when the check is green and the node succeeded, and is cut at
+// MaxReasonCodeBytes on a UTF-8 boundary.
 func (n Node) ReasonCode(a Attempt) string {
 	reason := n.FailureKind
 	if a.abandoned {

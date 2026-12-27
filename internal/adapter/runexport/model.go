@@ -70,7 +70,7 @@ type Node struct {
 	Attempts []Attempt
 }
 
-// Attempt is one produce/check cycle, or the synthetic attempt 1 of a node
+// Attempt is one produce/check cycle, or the synthetic attempt 1 of a node run
 // without attempt events.
 type Attempt struct {
 	Number int
