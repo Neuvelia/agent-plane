@@ -44,6 +44,7 @@ func TestInheritedFactsAreIncompleteWhenAnAttemptRecordedNone(t *testing.T) {
 	started := func(attempt events.AttemptID) events.Event {
 		return events.Event{NodeID: "work", AttemptID: attempt, Payload: events.AttemptStartedPayload{}}
 	}
+	nodeStarted := events.Event{NodeID: "work", Payload: events.NodeStartedPayload{}}
 	seen := func(attempt events.AttemptID) events.Event {
 		return events.Event{NodeID: "work", AttemptID: attempt, Payload: events.NodeEvidencePayload{}}
 	}
@@ -54,10 +55,13 @@ func TestInheritedFactsAreIncompleteWhenAnAttemptRecordedNone(t *testing.T) {
 		log  []events.Event
 		want bool
 	}{
-		"every attempt recorded":       {[]events.Event{started("a"), seen("a"), started("b"), seen("b")}, false},
-		"the last one was cut off":     {[]events.Event{started("a"), seen("a"), started("b")}, true},
-		"an earlier one recorded none": {[]events.Event{started("a"), started("b"), seen("b")}, true},
-		"a check could not run":        {[]events.Event{started("a"), seen("a"), check(scopeIndeterminate), check("changed_files_within_scope")}, true},
+		"every attempt recorded":            {[]events.Event{started("a"), seen("a"), started("b"), seen("b")}, false},
+		"the last one was cut off":          {[]events.Event{started("a"), seen("a"), started("b")}, true},
+		"an earlier one recorded none":      {[]events.Event{started("a"), started("b"), seen("b")}, true},
+		"a node without a loop was cut off": {[]events.Event{nodeStarted}, true},
+		"a node without a loop recorded":    {[]events.Event{nodeStarted, seen("")}, false},
+		"the attempt stands for its node":   {[]events.Event{nodeStarted, started("a"), seen("a")}, false},
+		"a check could not run":             {[]events.Event{started("a"), seen("a"), check(scopeIndeterminate), check("changed_files_within_scope")}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var facts blastFacts

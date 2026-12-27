@@ -12,8 +12,8 @@ import (
 // never removes a fact.
 type abandonedFacts struct {
 	changed []string
-	// open holds the started attempts that recorded no node_evidence.
-	open map[events.AttemptID]bool
+	// open holds the started executions that recorded no node_evidence.
+	open map[execution]bool
 	// unchecked reports a scope check that could not run.
 	unchecked bool
 	// outside reports a recorded change outside the scope: of a red scope check
@@ -22,16 +22,27 @@ type abandonedFacts struct {
 	stray   []string
 }
 
+// execution is one attempt of a loop, or a whole node run while it has no
+// attempt: a node without a loop never gets one.
+type execution struct {
+	nodeRun events.NodeRunID
+	attempt events.AttemptID
+}
+
 // inherit records one event of an abandoned node run.
 func (f *blastFacts) inherit(event events.Event) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch payload := event.Payload.(type) {
+	case events.NodeStartedPayload:
+		f.abandoned(event.NodeID).open[execution{nodeRun: event.NodeRunID}] = true
 	case events.AttemptStartedPayload:
-		f.abandoned(event.NodeID).open[event.AttemptID] = true
+		facts := f.abandoned(event.NodeID)
+		delete(facts.open, execution{nodeRun: event.NodeRunID})
+		facts.open[execution{event.NodeRunID, event.AttemptID}] = true
 	case events.NodeEvidencePayload:
 		facts := f.abandoned(event.NodeID)
-		delete(facts.open, event.AttemptID)
+		delete(facts.open, execution{event.NodeRunID, event.AttemptID})
 		for _, file := range payload.ChangedFiles {
 			if blastradius.Provenance(file.Provenance) == blastradius.ProvenanceObserved {
 				facts.changed = append(facts.changed, file.Path)
@@ -68,7 +79,7 @@ func (f *blastFacts) abandoned(id string) *abandonedFacts {
 		f.inherited = map[string]*abandonedFacts{}
 	}
 	if f.inherited[id] == nil {
-		f.inherited[id] = &abandonedFacts{open: map[events.AttemptID]bool{}}
+		f.inherited[id] = &abandonedFacts{open: map[execution]bool{}}
 	}
 	return f.inherited[id]
 }
