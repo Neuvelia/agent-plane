@@ -54,7 +54,8 @@ func (v *definitionValidator) reportPolicyProblems(problems []policyProblem, sub
 }
 
 // rejectEmbeddedGatePolicy refuses config.policy in a loop's embedded Gate: a
-// Gate runs a fixed check, not author commands (A3).
+// Gate has no permissions of its own (A3). The command of a test_command Gate
+// is held to the shell and commands of the node that carries the loop.
 func (v *definitionValidator) rejectEmbeddedGatePolicy(nodeID string, node NodeDefinition) {
 	if node.Loop == nil {
 		return

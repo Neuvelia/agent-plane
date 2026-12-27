@@ -53,8 +53,10 @@ contextBridge.exposeInMainWorld('agentplane', {
   // Settings, Agents (F2.14): rows are addressed by adapter id. The binary is
   // chosen in main's native dialog; no method takes or returns a path or an
   // environment value, only base names, names and set/not-set flags.
+  // connectFoundAgent: main finds the program on PATH and asks the person to confirm it.
   agentSettings: () => ipcRenderer.invoke('ap:agentSettings'),
   chooseAgentBinary: (id) => ipcRenderer.invoke('ap:chooseAgentBinary', id),
+  connectFoundAgent: (id) => ipcRenderer.invoke('ap:connectFoundAgent', id),
   clearAgentBinary: (id) => ipcRenderer.invoke('ap:clearAgentBinary', id),
   setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
   setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),

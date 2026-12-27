@@ -115,3 +115,9 @@ older files read as off.
   (`[F2.10-AC3]`) for the switch and the serve flags.
 - Stories `InspectorWaitingForHumanDiff` and `InboxApprovalWithDiff` assert the
   rendered diff in the story smoke.
+
+## Amendment 2026-12-26 (changed files span all attempts)
+
+In decision 1 the recorded diff stays that of the last attempt, but the changed
+files beside it are those of every attempt of the node (ADR-0078 amendment
+2026-12-26). Implemented as recommended; owners may object in review.

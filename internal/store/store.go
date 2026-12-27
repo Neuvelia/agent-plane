@@ -66,6 +66,8 @@ type Store struct {
 	parsed       func(runID string)  // test hook: called for every log List parses
 	afterLstat   func()              // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
 	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
+	// statManifest is a test hook: how Proceed looks for the launch manifest.
+	statManifest func(string) (os.FileInfo, error)
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the
@@ -245,11 +247,10 @@ func (w *Writer) Append(e events.Event) error {
 // it may only be written under that lock.
 func (w *Writer) fail(err error) error {
 	w.err = err
-	notice := w.processes.logFailed(w.summary.RunID)
+	w.processes.logFailed(w.summary.RunID)
 	if lerr := w.lock.release(); lerr != nil {
 		w.err = errors.Join(err, lerr)
 	}
-	w.processes.warn(notice)
 	return w.err
 }
 
@@ -354,6 +355,8 @@ func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 // Close flushes and closes the log and ends the process record, whose problems
 // are not part of the result. It is safe to call without any Append.
 func (w *Writer) Close() error {
+	// Runs last, with the run lock released.
+	defer w.processes.awaitNotice()
 	if w.file == nil {
 		w.closeProcesses()
 		return w.err

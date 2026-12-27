@@ -80,6 +80,22 @@
       "platforms": ["linux", "darwin"],
       "placeholders": [{"path": "nodes.fix.config.workspace", "marker": "FILL"}],
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.fix.config"}]
+    },
+    {
+      "id": "parallel-windows",
+      "file": "parallel-windows.yaml",
+      "requires": [],
+      "platforms": ["windows"],
+      "placeholders": [],
+      "expected_diagnostics": []
+    },
+    {
+      "id": "human-approval-windows",
+      "file": "human-approval-windows.yaml",
+      "requires": [],
+      "platforms": ["windows"],
+      "placeholders": [],
+      "expected_diagnostics": []
     }
   ]
 }
