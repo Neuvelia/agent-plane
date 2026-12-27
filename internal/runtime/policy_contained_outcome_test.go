@@ -146,6 +146,10 @@ func TestTimedOutAttemptThatCannotBeCheckedIsNotRetried(t *testing.T) {
 	if len(a.calls) != 1 || !slices.Equal(attemptOutcomes(result), []string{"execution_error"}) {
 		t.Fatalf("%d calls, outcomes %v", len(a.calls), attemptOutcomes(result))
 	}
+	node, _ := nodeOf(result, "a")
+	if node.Failure == nil || node.Failure.Kind != run.FailureExecutor || finishedNode(t, result).Reason != "" {
+		t.Fatalf("failure = %+v, want the unreadable check, not the timeout", node.Failure)
+	}
 }
 
 // An abandoned executor is still writing, so its worktree is not read.
