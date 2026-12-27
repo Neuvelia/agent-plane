@@ -212,27 +212,37 @@ type forcedResume struct {
 	calls               atomic.Int32
 	bothIn, firstOpen   chan struct{}
 	firstMayReturn      chan struct{}
+	// testOver frees the handlers of a test that failed, for which the server
+	// would wait when it closes.
+	testOver chan struct{}
+}
+
+func (f *forcedResume) await(signal <-chan struct{}) {
+	select {
+	case <-signal:
+	case <-f.testOver:
+	}
 }
 
 func (f *forcedResume) resume(_ context.Context, _ ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
 	refusal := &StartError{Status: http.StatusConflict, Code: "refused", Message: "m"}
 	if f.calls.Add(1) == 1 {
-		<-f.bothIn
+		f.await(f.bothIn)
 		resumed.Open(recordedLog(), nil)
 		if f.withdraws { // before the run lock is released
 			resumed.Withdraw()
 		}
 		close(f.firstOpen)
-		<-f.firstMayReturn
+		f.await(f.firstMayReturn)
 		return refusal
 	}
 	close(f.bothIn)
-	<-f.firstOpen
+	f.await(f.firstOpen)
 	resumed.Open(recordedLog(), nil)
 	if f.accepted {
 		return resumed.Sink(events.Event{Type: events.RunFinished, RunID: runID, Sequence: 3, Payload: events.RunFinishedPayload{Status: "succeeded"}})
 	}
-	<-f.firstMayReturn // the first resume has answered
+	f.await(f.firstMayReturn) // the first resume has answered
 	resumed.Withdraw()
 	return refusal
 }
@@ -247,8 +257,9 @@ func TestARefusedResumeLeavesTheEntryOfTheNextOne(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &forcedResume{withdraws: c.withdraws, accepted: c.accepted,
-				bothIn: make(chan struct{}), firstOpen: make(chan struct{}), firstMayReturn: make(chan struct{})}
+				bothIn: make(chan struct{}), firstOpen: make(chan struct{}), firstMayReturn: make(chan struct{}), testOver: make(chan struct{})}
 			s, ts := resumeServer(t, f.resume)
+			t.Cleanup(func() { close(f.testOver) })
 			first := postFirst(t, ts, f)
 			second := postInBackground(ts)
 			if c.accepted {
@@ -256,7 +267,11 @@ func TestARefusedResumeLeavesTheEntryOfTheNextOne(t *testing.T) {
 				close(f.firstMayReturn)
 				awaitAnswer(t, first)
 			} else {
-				<-f.firstOpen
+				select {
+				case <-f.firstOpen:
+				case err := <-second:
+					t.Fatalf("the second resume ended first: %v", err)
+				}
 				close(f.firstMayReturn)
 				awaitAnswer(t, first)
 				awaitAnswer(t, second)
