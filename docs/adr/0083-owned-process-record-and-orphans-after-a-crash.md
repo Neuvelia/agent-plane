@@ -1,6 +1,6 @@
 # ADR-0083 - Owned-process record and orphans after a runner crash
 
-**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); tasks O1, O2 and O4 implemented, O3 and O5-O7 not
+**Status:** accepted (owner, 2026-12-22, #190: Q1-Q5 = A, as recommended); tasks O1-O4 implemented, O5-O7 not
 **Date:** 2026-12-22
 **Amended:** 2026-12-22 by the owner (option A): a `runner` line may carry pid 1. Decision 6 below was edited to say
 so and records what it replaces.

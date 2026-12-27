@@ -60,6 +60,9 @@ func TestCLIHelperProcess(t *testing.T) {
 		for {
 			time.Sleep(time.Hour)
 		}
+	case "wait-stdin":
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		os.Exit(0)
 	case "ignore-term-wait":
 		waitIgnoringTerm()
 	case "write-wait":

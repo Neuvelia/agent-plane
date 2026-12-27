@@ -84,11 +84,11 @@ func TestPolicyReachesEveryExecutorAndAdapter(t *testing.T) {
 		}
 	}
 	shellGraph := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell"}}}
-	if exec, ok := selectExecutor(shellGraph, nil, policy).(shell.Executor); !ok || exec.Policy != policy {
+	if exec, ok := selectExecutor(shellGraph, nil, policy, processRecorders{}).(shell.Executor); !ok || exec.Policy != policy {
 		t.Errorf("plain Shell executor policy = %+v", exec.Policy)
 	}
 	mixed := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "gate"}}}
-	if exec, ok := selectExecutor(mixed, nil, policy).(nodeExecutor); !ok || exec.policy != policy {
+	if exec, ok := selectExecutor(mixed, nil, policy, processRecorders{}).(nodeExecutor); !ok || exec.policy != policy {
 		t.Errorf("composed executor policy = %+v", exec.policy)
 	}
 }
