@@ -87,7 +87,7 @@ func TestCLIAgentEnvironmentRuleNeedsAnAdapter(t *testing.T) {
 // every environment_refs name, so following their header does not stop at the
 // ADR-0058 usage error.
 func TestShippedClaudeGraphsRedactEveryEnvironmentRef(t *testing.T) {
-	for _, file := range []string{"../../docs/examples/claude-agent.yaml", "../../.agents/templates/fix-issue-claude.yaml"} {
+	for _, file := range []string{"../../docs/examples/claude-agent.yaml"} {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

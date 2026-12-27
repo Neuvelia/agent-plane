@@ -190,3 +190,22 @@ behavior is unchanged. The capability report gains a `grok` row (additive in ver
 - Deterministic: fake CLI tests mapped in `docs/features/F1.2e-grok-build-adapter.md`.
 - Pending spike: `docs/validation/F1.2e-grok-build-spike.md` (NOT RUN).
 - Pending real smoke: AC10 (`docs/validation/F1.2e-grok-build-smoke.md`, NOT RUN). Without it F1.2e stays `in_progress`.
+
+## Amendment 2026-12-26: Claude Code and Cursor files and scanners
+
+Implemented as recommended; owners may object in review.
+
+A repository does not configure the CLI. The vendor's settings reference
+(<https://docs.grok.com/build/settings/reference>) says the CLI also scans Claude Code and Cursor files, with every
+compatibility scanner on by default. So:
+
+- The workspace configuration list also holds `.claude/settings.json`, `.claude/settings.local.json`,
+  `.cursor/hooks.json`, `.cursor/mcp.json` and `.mcp.json` (root and ancestors, before and after the child). In the
+  real user home the two Claude files, `.cursor/hooks.json` and `.cursor/mcp.json` are skipped (owner decision A);
+  `.mcp.json` and `.env` are still checked there.
+- The child environment also sets `GROK_{CLAUDE,CURSOR}_{SKILLS,RULES,AGENTS,MCPS,HOOKS}_ENABLED=false`, the ten
+  variables that page names, and `environment_refs` may not name them. So the CLI no longer reads `CLAUDE.md` or
+  Cursor rules as compatibility context.
+
+Still assumed, since no spike or smoke ran: that the CLI honours these variables in this invocation, and which files
+each scanner reads.
