@@ -150,14 +150,14 @@ function AgentRowView({ state, onCheck, onConnect, busy, failed }: AgentsStepPro
       )}
       {opens && open && (
         <div className="su-help" id={panel} data-testid={`setup-agent-help-${state.id}`}>
-          <Help id={state.id} name={label} action={action} onCheck={onCheck} />
+          <Help id={state.id} name={label} action={action} keyName={state.kind === 'no_key' ? state.name : undefined} onCheck={onCheck} />
         </div>
       )}
     </li>
   )
 }
 
-function Help({ id, name, action, onCheck }: { id: string; name: string; action: AgentAction; onCheck: () => void }) {
+function Help({ id, name, action, keyName, onCheck }: { id: string; name: string; action: AgentAction; keyName?: string; onCheck: () => void }) {
   const { t } = useI18n()
   const guide = AGENT_GUIDES[id]
   const check = (
@@ -167,12 +167,11 @@ function Help({ id, name, action, onCheck }: { id: string; name: string; action:
   )
   if (action === 'model') return <p>{t('setup.help.model')}</p>
   if (action === 'key') {
-    const key = guide?.keys[0]
     return (
       <>
         {guide && <p>{t(guide.signIn)}</p>}
         <p>{t('setup.help.keyWhere')}</p>
-        {key && <Command text={`export ${key}=…`} />}
+        {keyName && <Command text={`export ${keyName}=…`} />}
         <p>{t('setup.help.keyThen')}</p>
       </>
     )

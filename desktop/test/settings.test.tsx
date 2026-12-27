@@ -223,6 +223,11 @@ describe('connection lost after a good read (#241)', () => {
   it('Agents still shows the report while connected', () => {
     expect(render(<AgentsPane view={loaded} onCheck={noop} onRetry={noop} />)).toContain('data-testid="agent-codex"')
   })
+  it('shows the Git version, which setup only mentions when something is wrong (ADR-0087)', () => {
+    vi.stubGlobal('window', {})
+    const git = /data-testid="about-git">([^<]*)</.exec(render(<AboutPane view={loaded} />))?.[1]
+    expect(git).toBe(linux.tools.find((t) => t.id === 'git')!.version)
+  })
   it('About shows the engine row as a dash, not the stale version', () => {
     vi.stubGlobal('window', {})
     const engine = (out: string) => /data-testid="about-engine">([^<]*)</.exec(out)?.[1]

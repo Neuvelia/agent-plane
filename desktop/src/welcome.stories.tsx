@@ -31,9 +31,9 @@ const click = (selector: string): S['play'] => async ({ canvasElement }) => {
   canvasElement.querySelector<HTMLElement>(selector)?.click()
 }
 
-const agent = (id: string, display: string, names: [string, boolean][]): AgentRow => ({ id, display, file: id, source: 'chosen', option: null, model: null, extraNames: [], env: names.map(([name, set]) => ({ name, set })), invalid: false })
+const agent = (id: string, display: string, names: [string, boolean][]): AgentRow => ({ id, display, file: id, source: 'chosen', option: null, model: null, extraNames: [], env: names.map(([name, set]) => ({ name, set })), providerNames: names.map(([name]) => name), invalid: false })
 // Claude Code is connected, but neither of the names it accepts is set.
-const keyMissing: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [agent('claude', 'Claude Code', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', false]])] }
+const keyMissing: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [agent('claude', 'Claude Code', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', false]]), { ...agent('cursor-agent', 'Cursor CLI', []), file: null, source: 'none' }] }
 const mixed = { report: setupMixed }
 
 export const StepWelcome: S = story({ report: linux }, {}, 'welcome')

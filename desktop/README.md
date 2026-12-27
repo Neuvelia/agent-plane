@@ -194,19 +194,15 @@ outside the palette (G I only when no text field has focus). Spec:
   one through `readArtifact(runId, artifactId)`: main validates both ids, sends
   its own `Range` for the first MiB and returns at most 1 MiB as text
   (`electron/artifacts.cjs`); the content route is not on the generic allowlist.
-- **Welcome and capability list (F2.11, ADR-0025).** On first launch (no
-  `agentplane.welcome.v1` in renderer `localStorage`) the app opens "Welcome and
-  setup", also reachable from the sidebar. It lists the engine (with the engine
-  and app versions; preload exposes the read-only `appVersion`), Git, Codex and
-  the agent CLIs without an adapter (Claude Code, Cursor Agent, Gemini CLI), as
-  reported by `GET /capabilities`; "Check again" calls `POST /capabilities/check`.
-  The CLIs are only looked up on the engine's `PATH`, never run. Main passes
-  `--codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` only when `agents.json`
-  has no Codex path (deprecated fallback, F2.14 requirement 5;
-  `electron/capabilities.cjs`, `electron/agentSettings.cjs`). The screen is a four-step setup (ADR-0048):
-  Welcome, Check this computer (the list above), Agent nodes (the CLI command)
-  and First graph, whose primary action creates the picked template directly;
-  "Skip setup" is always in its header.
+- **First start (F2.11, ADR-0025, ADR-0087).** On first launch (no
+  `agentplane.welcome.v1` in renderer `localStorage`) the app opens setup over the
+  whole window, with no sidebar and no app shortcuts, and never shows it again
+  once finished or skipped. Three steps: Welcome, Connect an agent (one row per
+  agent from `GET /capabilities` and main's agent settings, with Connect or the
+  install command to copy; the app runs no installer and opens no web page), and
+  the first graph. The report is also under Settings, Agents and About.
+  `serve --codex-bin` is passed only from `AGENTPLANE_CODEX_BIN` (see
+  `electron/capabilities.cjs`, `electron/agentSettings.cjs`).
 - **Agent adapters (F2.14 main slice, ADR-0060, ADR-0062).** Before each
   sidecar start main runs `agentplane adapters --json` (empty environment, 10 s,
   64 KiB) and reads `agents.json` from user data (`electron/agents.cjs`). For each

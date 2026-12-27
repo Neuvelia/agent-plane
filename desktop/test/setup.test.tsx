@@ -11,7 +11,6 @@ import { allAvailable, linux, setupMixed, setupNoAgents, setupWindows, gitMissin
 import { SUGGESTED, TEMPLATES, templateDraft } from '../src/templates'
 import type { AgentRow, AgentSettings } from '../src/types'
 import { Welcome } from '../src/welcome'
-import providerEnv from '../electron/knownProviderEnv.json'
 
 const row = (id: string, names: [string, boolean][], extra: Partial<AgentRow> = {}): AgentRow => ({ id, display: id, file: id, source: 'chosen', option: null, model: null, extraNames: [], env: names.map(([name, set]) => ({ name, set })), invalid: false, ...extra })
 const settings = (...adapters: AgentRow[]): AgentSettings => ({ catalogue: 'ok', ignored: false, pending: false, adapters })
@@ -19,30 +18,33 @@ const tool = (id: string, status: string, reason = '', kind = 'agent_adapter') =
 const withTool = (base: CapabilityReport, id: string, status: string): CapabilityReport => ({ ...base, tools: base.tools.map((t) => (t.id === id ? { ...t, status } : t)) })
 
 describe('setup agent rows (F2.11 requirement 10)', () => {
+  const state = (t: ReturnType<typeof tool>, config?: AgentRow, os = 'linux') => agentState(t, config, os)
+  const unchosen = (id: string) => row(id, [], { file: null, source: 'none' })
   it('gives each report state one row state and at most one action', () => {
-    expect(agentState(tool('codex', 'available'), undefined)).toMatchObject({ kind: 'connected', action: null, version: '1.0.0' })
-    expect(agentState(tool('claude', 'detected_no_adapter', '', 'agent_cli'), undefined)).toMatchObject({ kind: 'installed', action: 'connect' })
-    expect(agentState(tool('codex', 'not_configured', 'found_on_path'), undefined)).toMatchObject({ kind: 'installed', action: 'connect' })
-    expect(agentState(tool('codex', 'not_configured', 'no_binary_configured'), undefined)).toMatchObject({ kind: 'missing', action: 'install' })
-    expect(agentState(tool('gemini', 'missing', '', 'agent_cli'), undefined)).toMatchObject({ kind: 'missing', action: 'install' })
-    expect(agentState(tool('claude', 'missing', 'not_executable'), undefined)).toMatchObject({ kind: 'problem', problem: 'setup.problem.gone', action: 'reconnect' })
-    expect(agentState(tool('codex', 'unsupported_version'), undefined)).toMatchObject({ kind: 'problem', action: 'update' })
-    expect(agentState(tool('codex', 'error', 'probe_failed'), undefined)).toMatchObject({ kind: 'problem', action: 'check' })
-    expect(agentState(tool('codex', 'brand_new'), undefined).kind).toBe('problem')
+    expect(state(tool('codex', 'available'))).toMatchObject({ kind: 'connected', action: null, version: '1.0.0' })
+    expect(state(tool('claude', 'detected_no_adapter', '', 'agent_cli'), unchosen('claude'))).toMatchObject({ kind: 'installed', action: 'connect' })
+    expect(state(tool('codex', 'not_configured', 'found_on_path'), unchosen('codex'))).toMatchObject({ kind: 'installed', action: 'connect' })
+    expect(state(tool('codex', 'not_configured', 'found_on_path'), unchosen('codex'), 'windows')).toMatchObject({ kind: 'installed', action: null })
+    expect(state(tool('codex', 'not_configured', 'found_on_path'))).toMatchObject({ kind: 'installed', action: null })
+    expect(state(tool('codex', 'not_configured', 'no_binary_configured'))).toMatchObject({ kind: 'missing', action: 'install' })
+    expect(state(tool('gemini', 'missing', '', 'agent_cli'))).toMatchObject({ kind: 'missing', action: 'install' })
+    expect(state(tool('claude', 'missing', 'not_executable'))).toMatchObject({ kind: 'problem', problem: 'setup.problem.gone', action: 'reconnect' })
+    expect(state(tool('codex', 'unsupported_version'))).toMatchObject({ kind: 'problem', action: 'update' })
+    expect(state(tool('codex', 'error', 'probe_failed'))).toMatchObject({ kind: 'problem', action: 'check' })
+    expect(state(tool('codex', 'brand_new')).kind).toBe('problem')
   })
-  it('asks for a key only when none of the accepted names is set, and for a model when the agent needs one', () => {
+  it('asks for a key by the Settings rule, and for a model when the agent needs one', () => {
     const claude = tool('claude', 'available')
-    expect(agentState(claude, row('claude', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', false]]))).toMatchObject({ kind: 'no_key', action: 'key' })
-    expect(agentState(claude, row('claude', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', true]])).kind).toBe('connected')
-    expect(agentState(tool('codex', 'available'), row('codex', [])).kind).toBe('connected')
-    expect(agentState(tool('opencode', 'available'), row('opencode', [], { option: { placeholder: 'p/m' } }))).toMatchObject({ kind: 'problem', action: 'model' })
-    expect(agentState(claude, row('claude', [], { invalid: true }))).toMatchObject({ kind: 'problem', action: 'reconnect' })
-  })
-  it('names exactly the key variables the adapters accept', () => {
-    expect(Object.values(AGENT_GUIDES).flatMap((g) => g.keys).sort()).toEqual([...providerEnv.provider_env].sort())
+    const providerNames = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']
+    expect(state(claude, row('claude', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', false]], { providerNames }))).toMatchObject({ kind: 'no_key', action: 'key', name: 'ANTHROPIC_API_KEY' })
+    expect(state(claude, row('claude', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', true]], { providerNames })).kind).toBe('connected')
+    expect(state(tool('codex', 'available'), row('codex', [['HOME', false]], { extraNames: ['HOME'] }))).toMatchObject({ kind: 'no_key', name: 'HOME' })
+    expect(state(tool('codex', 'available'), row('codex', [])).kind).toBe('connected')
+    expect(state(tool('opencode', 'available'), row('opencode', [], { option: { placeholder: 'p/m' } }))).toMatchObject({ kind: 'problem', action: 'model' })
+    expect(state(claude, row('claude', [], { invalid: true }))).toMatchObject({ kind: 'problem', action: 'reconnect' })
   })
   it('orders connected, installed, needs attention, not installed', () => {
-    const states = agentStates(setupMixed, settings(row('claude', [['ANTHROPIC_API_KEY', false]])))
+    const states = agentStates(setupMixed, settings(row('claude', [['ANTHROPIC_API_KEY', false]], { providerNames: ['ANTHROPIC_API_KEY'] })))
     expect(states.map((s) => s.kind)).toEqual(['connected', 'installed', 'no_key', 'missing', 'missing', 'missing', 'missing'])
   })
   it('folds more than three not installed agents, keeping the two with a bundled graph when nothing else is there', () => {

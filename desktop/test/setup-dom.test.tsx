@@ -29,6 +29,15 @@ const writeText = vi.fn()
 const answer = (report: CapabilityReport) => request.mockImplementation(async (_method: string, path: string) => (path.startsWith('/capabilities') ? { status: 200, body: report } : { status: 200, body: path === '/runs' ? { runs: [] } : { approvals: [] } }))
 
 beforeEach(() => {
+  // jsdom has no modal dialog; the palette only needs it to open and close.
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute('open')
+    },
+  })
   request.mockReset()
   answer(linux)
   writeText.mockReset().mockResolvedValue(undefined)
@@ -71,6 +80,8 @@ const renderApp = () => {
 }
 const press = (key: string, extra: KeyboardEventInit = {}) => act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, ...extra })))
 
+const chordK = () => act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })))
+
 describe('first start takes the whole window (F2.11, ADR-0087)', () => {
   it('renders no sidebar, profile row or global bar, and no shortcut leaves setup [F2.11-AC1]', async () => {
     await renderApp()
@@ -98,6 +109,15 @@ describe('first start takes the whole window (F2.11, ADR-0087)', () => {
     expect(q('nav-inbox')).not.toBeNull()
     expect(q('nav-welcome')).toBeNull()
     expect(host.textContent).not.toContain('Welcome and setup')
+    await chordK()
+    expect(document.querySelector('[data-testid="palette-item-go-inbox"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="palette-item-go-welcome"]')).toBeNull()
+  })
+  it('opens no command palette while setup is on screen', async () => {
+    await renderApp()
+    await chordK()
+    expect(document.querySelector('[data-testid="palette-input"]')).toBeNull()
+    expect(q('welcome')).not.toBeNull()
   })
 })
 
@@ -132,7 +152,8 @@ describe('setup agent rows', () => {
   })
   it('connects an installed agent by id only, reads the report again and says when it failed', async () => {
     const connectFoundAgent = vi.fn().mockResolvedValue({ ok: false, reason: 'not_found' })
-    const agentSettings = async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [] })
+    const found = { id: 'cursor-agent', display: 'Cursor CLI', file: null, source: 'none', option: null, model: null, extraNames: [], env: [], invalid: false }
+    const agentSettings = async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [found] })
     Object.assign(window, { agentplane: { request, appVersion: '1.2.3', agentSettings, connectFoundAgent } })
     await toAgents(setupMixed)
     await click('setup-agent-action-cursor-agent')

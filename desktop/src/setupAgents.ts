@@ -1,5 +1,6 @@
 import type { CapabilityReport, CapabilityTool } from './capabilities'
 import type { MessageKey } from './i18n'
+import { canConnect, missingKeys, settingsTool } from './settings/agentConfig'
 import { agentRows } from './settings/agentOrder'
 import type { AgentRow, AgentSettings } from './types'
 
@@ -10,8 +11,6 @@ import type { AgentRow, AgentSettings } from './types'
 export interface AgentGuide {
   /** The vendor's install command, or null when none is confirmed. Never run by the app. */
   install: string | null
-  /** The environment names the adapter accepts as its key (ADR-0062 decision 2); any one is enough. */
-  keys: readonly string[]
   /** How to sign in through Tarmind, as the adapter's ADR allows it. */
   signIn: MessageKey
 }
@@ -20,13 +19,13 @@ export interface AgentGuide {
 export const INSTALL_COMMANDS_READ = '2026-12-27'
 
 export const AGENT_GUIDES: Readonly<Record<string, AgentGuide>> = {
-  codex: { install: 'npm install -g @openai/codex', keys: [], signIn: 'setup.signIn.codex' },
-  claude: { install: 'npm install -g @anthropic-ai/claude-code@latest', keys: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'], signIn: 'setup.signIn.claude' },
-  'cursor-agent': { install: null, keys: ['CURSOR_API_KEY'], signIn: 'setup.signIn.cursor-agent' },
-  gemini: { install: 'npm install -g @google/gemini-cli', keys: ['GEMINI_API_KEY'], signIn: 'setup.signIn.gemini' },
-  grok: { install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', keys: ['XAI_API_KEY'], signIn: 'setup.signIn.grok' },
-  copilot: { install: 'npm install -g @github/copilot', keys: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN'], signIn: 'setup.signIn.copilot' },
-  opencode: { install: 'npm install -g @opencode/cli', keys: [], signIn: 'setup.signIn.opencode' },
+  codex: { install: 'npm install -g @openai/codex', signIn: 'setup.signIn.codex' },
+  claude: { install: 'npm install -g @anthropic-ai/claude-code@latest', signIn: 'setup.signIn.claude' },
+  'cursor-agent': { install: null, signIn: 'setup.signIn.cursor-agent' },
+  gemini: { install: 'npm install -g @google/gemini-cli', signIn: 'setup.signIn.gemini' },
+  grok: { install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', signIn: 'setup.signIn.grok' },
+  copilot: { install: 'npm install -g @github/copilot', signIn: 'setup.signIn.copilot' },
+  opencode: { install: 'npm install -g @opencode/cli', signIn: 'setup.signIn.opencode' },
 }
 
 /** What the person can do on a row. `update` and `install` open the same panel under another name. */
@@ -34,9 +33,9 @@ export type AgentAction = 'connect' | 'reconnect' | 'install' | 'update' | 'key'
 
 export type AgentState = { id: string; version: string } & (
   | { kind: 'connected'; action: null }
-  | { kind: 'installed'; action: 'connect' }
+  | { kind: 'installed'; action: 'connect' | null }
   | { kind: 'missing'; action: 'install' }
-  | { kind: 'no_key'; action: 'key' }
+  | { kind: 'no_key'; action: 'key'; name: string }
   | { kind: 'problem'; problem: MessageKey; action: AgentAction }
 )
 
@@ -46,24 +45,25 @@ function setupGap(tool: CapabilityTool, config: AgentRow | undefined): AgentStat
   if (!config) return null
   if (config.invalid) return { ...base, kind: 'problem', problem: 'setup.problem.invalid', action: 'reconnect' }
   if (config.option && !config.model) return { ...base, kind: 'problem', problem: 'setup.problem.model', action: 'model' }
-  const keys = AGENT_GUIDES[tool.id]?.keys ?? []
-  if (keys.length > 0 && !config.env.some((e) => e.set && keys.includes(e.name))) return { ...base, kind: 'no_key', action: 'key' }
-  return null
+  // The same rule as Settings, Agents; the first name of the first missing key is the one to add.
+  const name = missingKeys(config)[0]?.[0]
+  return name ? { ...base, kind: 'no_key', action: 'key', name } : null
 }
 
-export function agentState(tool: CapabilityTool, config: AgentRow | undefined): AgentState {
+/** `os` is the engine's system: Connect is offered by the same rule as in Settings (`canConnect`). */
+export function agentState(reported: CapabilityTool, config: AgentRow | undefined, os: string): AgentState {
+  const tool = settingsTool(reported)
   const base = { id: tool.id, version: tool.version }
   const problem = (key: MessageKey, action: AgentAction): AgentState => ({ ...base, kind: 'problem', problem: key, action })
   switch (tool.status) {
     case 'available':
       return setupGap(tool, config) ?? { ...base, kind: 'connected', action: null }
-    case 'detected_no_adapter':
-      return { ...base, kind: 'installed', action: 'connect' }
     case 'not_configured':
-      return tool.reason === 'found_on_path' ? { ...base, kind: 'installed', action: 'connect' } : { ...base, kind: 'missing', action: 'install' }
+      if (tool.reason !== 'found_on_path') return { ...base, kind: 'missing', action: 'install' }
+      return { ...base, kind: 'installed', action: canConnect({ id: tool.id, tool, config }, os) ? 'connect' : null }
     case 'missing':
       // An adapter row is a program the person chose earlier and that is gone now.
-      return tool.kind === 'agent_adapter' ? problem('setup.problem.gone', 'reconnect') : { ...base, kind: 'missing', action: 'install' }
+      return problem('setup.problem.gone', 'reconnect')
     case 'unsupported_version':
       return problem('setup.problem.old', 'update')
     default:
@@ -76,7 +76,7 @@ const RANK: Record<AgentState['kind'], number> = { connected: 0, installed: 1, n
 /** One row per agent of the report: connected, installed, needs attention, not installed. */
 export function agentStates(report: CapabilityReport, settings: AgentSettings | null): AgentState[] {
   return agentRows(report)
-    .map((tool) => agentState(tool, settings?.adapters.find((a) => a.id === tool.id)))
+    .map((tool) => agentState(tool, settings?.adapters.find((a) => a.id === tool.id), report.engine.os))
     .map((s, i) => ({ s, i }))
     .sort((a, b) => RANK[a.s.kind] - RANK[b.s.kind] || a.i - b.i)
     .map(({ s }) => s)
