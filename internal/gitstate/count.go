@@ -162,9 +162,10 @@ func requireWorktreeRoot(ctx context.Context, root string) error {
 // rejectFilterDrivers refuses to run status in a repository whose configuration
 // (included files too) defines a clean, smudge or process filter: status runs
 // the clean filter of any file whose stat data changed, which executes a command
-// named by the repository. Such repositories (Git LFS included) are unknown.
+// named by the repository. A driver may have an empty name (`[filter ""]`).
+// Such repositories (Git LFS included) are unknown.
 func rejectFilterDrivers(ctx context.Context, root string) error {
-	_, err := Run(ctx, root, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, "config", "--get-regexp", `^filter\..+\.(clean|process|smudge)$`)
+	_, err := Run(ctx, root, RunOptions{Timeout: countTimeout, StdoutLimit: countStdoutLimit}, "config", "--get-regexp", `^filter\..*\.(clean|process|smudge)$`)
 	if err == nil {
 		return &CountError{Reason: CountFilterDriver}
 	}

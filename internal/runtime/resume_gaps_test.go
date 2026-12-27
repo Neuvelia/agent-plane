@@ -7,44 +7,9 @@ import (
 	"testing"
 
 	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/runtime"
 )
-
-// Facts of the node run that --retry abandons are not inherited. This pins the
-// known limit of F3.3-Q14; its answer may change the expected level.
-func TestResumeReadsNoFactsOfAnAbandonedNodeRun(t *testing.T) {
-	definition := radiusGraph()
-	evidence := &events.NodeEvidencePayload{AdapterID: "fake", AdapterVersion: "1", ChangedFiles: []events.ChangedFile{{Path: "main.go", Provenance: "observed"}}}
-	executor := func(evidence *events.NodeEvidencePayload) composition {
-		return composition{hook: func(context.Context, string, graph.NodeDefinition, map[string]graph.Value, runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
-			return map[string]graph.Value{"value": graph.NewStringValue("done")}, evidence, nil
-		}}
-	}
-	levels := func(with *events.NodeEvidencePayload) (*events.BlastRadius, []events.Event, *valueShelf) {
-		log, values := &failingLog{}, &valueShelf{}
-		options := baseOptions(log, values)
-		options.Decisions = approveAll{}
-		if _, err := runtime.Run(context.Background(), definition, nil, executor(with), options); err != nil {
-			t.Fatal(err)
-		}
-		return approvalRadius(t, log.accepted), log.accepted, values
-	}
-	bare, _, _ := levels(nil)
-	abandoned, log, values := levels(evidence)
-	i := slices.IndexFunc(log, func(e events.Event) bool { return e.Type == events.NodeEvidence })
-	c := crashed{definition: definition, log: log[:i+1], values: values}
-	resumed := &failingLog{}
-	options := baseOptions(resumed, values)
-	options.Decisions = approveAll{}
-	if _, err := runtime.Resume(context.Background(), definition, c.retry(t, "work"), executor(nil), options); err != nil {
-		t.Fatal(err)
-	}
-	if got := approvalRadius(t, resumed.accepted); got.Level != bare.Level || got.Level == abandoned.Level {
-		t.Fatalf("level after the retry = %s, without evidence %s, with the abandoned evidence %s", got.Level, bare.Level, abandoned.Level)
-	}
-}
 
 // A cancelled node with no failed node and no run cancel stops the resume.
 func TestResumeRefusesASettledNodeWithoutARecordedCause(t *testing.T) {

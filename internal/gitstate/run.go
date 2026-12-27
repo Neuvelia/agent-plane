@@ -60,6 +60,8 @@ type RunOptions struct {
 	// find one that outlived this one (ADR-0083). Only a caller of a command
 	// that changes something sets it; nil records nothing.
 	Recorder proctree.Recorder
+	// extraEnv is added to Environment; it only ever narrows what Git may do.
+	extraEnv []string
 }
 
 // RunResult carries the output of a Git process that actually ran. ExitCode is
@@ -96,7 +98,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	argv := append(fixedConfig(gitPath), args...)
 	cmd := exec.Command(gitPath, argv...)
 	cmd.Dir = dir
-	cmd.Env = Environment(gitPath)
+	cmd.Env = append(Environment(gitPath), opts.extraEnv...)
 	var out limitedBuffer
 	out.limit = limit
 	// limitedBuffer embeds bytes.Buffer, whose promoted ReadFrom would let

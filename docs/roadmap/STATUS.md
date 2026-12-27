@@ -208,8 +208,6 @@ Note: Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegze
 - **F3.11-Q1** (F3.11): Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1).
 - **F3.11-Q2** (F3.11): Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2).
 - **F3.11-Q3** (F3.11): Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3).
-- **F3.3-Q14** (F3.3): Before T4b-2 offers runs resume: what a retried node takes over from its abandoned node run. A new baseline lets a recorded red changed_files_scope turn green and lowers the approval level. Recommended: inherit the recorded violations and changed paths, and refuse --retry after a red scope check until the workspace is cleaned (docs/features/F3.3-resume-recovery.md).
-- **F3.3-Q15** (F3.3): Before T4b-2 offers runs resume: a secret whose value changed between the two processes is no longer redacted, while value files still feed the old value to later nodes. Recommended for the first version: warn and document; a keyed fingerprint that refuses the resume can follow (docs/features/F3.3-resume-recovery.md).
 
 ## Open criteria
 

@@ -39,6 +39,12 @@ type Facts struct {
 	Workspace bool
 	// Integration is the state of the run's integration ref.
 	Integration IntegrationRef
+	// Leftovers holds, by node ID, what Git shows of the entries of
+	// RetryLeftovers. A retried node with an entry and no observation is an
+	// error.
+	Leftovers map[string]LeftoverState
+	// Redacted reports that the manifest has --redact-env names.
+	Redacted bool
 }
 
 // ValueFileState is the result of reading one value file. The zero value means
