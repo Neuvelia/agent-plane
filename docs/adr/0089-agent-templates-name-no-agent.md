@@ -1,6 +1,6 @@
 # ADR-0089 - Agent templates name no agent; the person's choice fills it in
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-27)
 **Date:** 2026-12-27
 **Features:** F2.12 (graph templates), F2.11 (setup)
 **Amends:** F2.12 requirement 7; ADR-0087 decision 7, only for which agent graph setup offers; ADR-0052 (rules S3

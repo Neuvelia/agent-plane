@@ -110,7 +110,7 @@ versioned operations (ADR-0020, ADR-0021) served by `POST /graphs/open`, `/graph
 descriptors owned by the validators (`internal/fields`). F2.11 adds the read-only
 capability report (`GET /capabilities`, `POST /capabilities/check`, ADR-0025) and the
 desktop welcome screen; F2.12 adds bundled graph templates and the template picker
-(agent templates name no agent, ADR-0089, proposed: the person's choice fills it in);
+(agent templates name no agent, ADR-0089: the person's choice fills it in);
 two templates run on Windows through PowerShell (not yet run on real Windows).
 F2.3b (ADR-0040, graph schema v1, event schema 16) adds an optional RFC 6901 JSON
 Pointer `select` on edges and graph input bindings from a `json` source: only the
