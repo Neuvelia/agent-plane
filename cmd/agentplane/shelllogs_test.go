@@ -161,7 +161,8 @@ func TestWithoutKeepShellLogsAStoredRunHasNoArtifacts(t *testing.T) {
 	}
 }
 
-// F3.5 criterion 9 (future F3.8-AC1 evidence): a --redact-env value printed
+// roadmap: F3.8-AC1
+// F3.5 criterion 9: a --redact-env value printed
 // in two writes and again at the end of the stream never reaches the file.
 func TestKeepShellLogsNeverStoresARedactedValue(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")

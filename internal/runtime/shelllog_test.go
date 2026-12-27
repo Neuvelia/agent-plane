@@ -106,7 +106,8 @@ func writes(stream string, chunks ...string) streamingExecutorFunc {
 	}
 }
 
-// F3.5 criterion 9 (runtime part; future F3.8-AC1 evidence): a secret split
+// roadmap: F3.8-AC1
+// F3.5 criterion 9 (runtime part): a secret split
 // across two writes and one held until the final flush never reaches the
 // artifact, and the artifact holds exactly the log_chunk bytes.
 func TestShellLogsStoreOnlyRedactedBytesAcrossWritesAndTheFinalFlush(t *testing.T) {

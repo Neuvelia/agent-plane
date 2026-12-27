@@ -38,7 +38,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 
 **Exit criterion (met):** Agent modyfikuje repo, deterministyczny gate wykrywa błąd, runtime zwraca reason/evidence/scope i agent poprawia tylko swoją jednostkę w maksymalnie trzech próbach.
 
-Note: Spełnione z gate'em typu diff, nie testem; test command jako check to F1.4b (ADR-0037, #183).
+Note: Spełnione z gate'em typu diff, nie testem. Test command jako check w pętli jest gotowy (F1.4b, ADR-0042); dowód z agentem i testem obejmuje demo B.
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Note: Spełnione z gate'em typu diff, nie testem; test command jako check to F1.
 
 **Exit criterion (partial):** Developer projektuje graph, uruchamia go, obserwuje live execution, analizuje reason/evidence, obsługuje human gate i wraca do starszego runa bez używania terminala poza uruchomieniem aplikacji.
 
-Note: Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output (F2.7).
+Note: E2e obejmuje grafy shell + human oraz node Agent uruchomiony z desktopu na atrapie CLI (F2.14); node detail pokazuje input i output (F2.7). Czy to spełnia exit: decyzja AUD-2026-12-21-Q4.
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
@@ -145,8 +145,8 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | Demo | Name | Status | Features | Note |
 | --- | --- | --- | --- | --- |
 | A | Graph naprawdę ma znaczenie | met | F0.3, F0.4, F2.6 |  |
-| B | Loop naprawia unit, nie batch | partial | F1.4, F1.5, F1.6, F1.7, F1.4b | Odrzucenie przez gate typu diff, nie test (F1.4b, #183). |
-| C | Debugger zamiast terminali | partial | F2.6, F2.7, F2.8, F2.10 | Brak input/output w node detail (F2.7). |
+| B | Loop naprawia unit, nie batch | partial | F1.4, F1.5, F1.6, F1.7, F1.4b | F1.4b jest gotowe. Unit agenta odrzucany przez diff i poprawiany bez powtarzania rodzeństwa ma dowód; pętla agenta z test_command jest nagrana tylko do wyczerpania prób (cmd/agentplane/run_inspector_fixture_test.go). Brak dowodu, że po czerwonym teście drugi attempt agenta przechodzi, a zaakceptowane node'y nie ruszają ponownie (#497). |
+| C | Debugger zamiast terminali | partial | F2.6, F2.7, F2.8, F2.10 | Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Czy demo jest spełnione: decyzja AUD-2026-12-21-Q4. |
 | D | Produkcyjność lokalna | partial | F3.2, F3.3 | Zabity runner, resume bez powtarzania zapisanej pracy i decyzja --retry dla niepewnego side effectu działają z CLI (Linux). Ograniczenie: node, który skończył się obok jeszcze działającego, nie ma zapisanego końca i wymaga --retry (F3.3-Q16). |
 | E | Cloud nie musi mieć repo | not_met | F4.3, F4.4, F4.6, F4.7, F4.8 |  |
 
@@ -165,7 +165,7 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | [F2.3-E6](../../docs/features/F2.3-E6-recorded-run-values.md) | Recorded run values (value_recorded) | derived | F2.3 | done |  |
 | [F2.1b](../../docs/features/F2.1b-graph-editor-v2.md) | Graph editor v2 (desktop) | derived | F2.1 | done |  |
 | [F2.5a](../../docs/features/F2.5a-desktop-redesign.md) | Desktop redesign (Tarmind design system, PL/EN) | derived | F2.5 | done | Scope creep względem roadmapy (prezentacja), patrz audyt II.2.2. |
-| [F2.5b](../../docs/features/F2.5b-inbox-redesign.md) | Inbox: triage queue (desktop redesign, step 1) | derived | F2.5 | done | Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. F2.10 is partial only for its own panel gaps (no blast radius or diff content, #187; on_reject continue limits); the Inbox uses the F2.10 decision rules and approval context that are met and inherits those gaps, it adds none. ADR-0046 awaits owner acceptance. |
+| [F2.5b](../../docs/features/F2.5b-inbox-redesign.md) | Inbox: triage queue (desktop redesign, step 1) | derived | F2.5 | done | Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. The Inbox uses the F2.10 decision rules and approval context; F2.10 is done and its blast radius moved to F3.9d (ADR-0071). ADR-0046 is accepted. |
 | [F2.5c](../../docs/features/F2.5c-profile-menu-and-light-theme.md) | Profile menu, light theme, Keyboard shortcuts and About (desktop) | derived | F2.5 | done | Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon. |
 | [F2.5d](../../docs/features/F2.5d-command-palette.md) | Command palette and global shortcuts (desktop) | derived | F2.5 | done | Prezentacja (jak F2.5a): bez zmian API, zdarzeń i store; dodaje dev-zależność jsdom do testów DOM palety. |
 | [F2.5e](../../docs/features/F2.5e-new-run-preflight.md) | New run with preflight (desktop redesign) | derived | F2.5 | done | Presentation only, except the max_concurrency key of POST /runs in Electron main's allow-list (ADR-0064); the Agent workspace switch is read-only, decided (#210): the graph file is the contract, no per-run override (POST /runs and the allow-list refuse agent_workspace: internal/api/agent_workspace_test.go, desktop/test/allowlist.test.ts). #209: ADR-0064 accepted; slice A reports engine.max_concurrency in GET /capabilities (Settings > Execution shows it read only); slice B landed: POST /runs takes an optional lower-only max_concurrency (400 non-integer or below 1, 422 max_concurrency_above_limit above serve --max-concurrency, checked before the grant lookup; internal/api/concurrency_test.go: TestStartPassesTheRequestedMaxConcurrency, TestStartRefusesAnInvalidMaxConcurrencyBeforeStarting, TestStartChecksMaxConcurrencyBetweenTheGraphFieldsAndTheGrant) and run and serve record the effective value in run_started.max_concurrency at event schema 19 (internal/domain/events/concurrency_test.go, internal/runtime TestRunStartedRecordsTheEffectiveMaxConcurrency, cmd/agentplane/serve_concurrency_test.go, internal/store/testdata/schemas/v19.jsonl); the desktop slice landed: the New run stepper chooses a value from 1 to the limit, POST /runs carries it when it differs from the default, the typed 422 re-reads the report, and the run overview shows the recorded value or 'not recorded' below schema 19 (desktop/test/new-run-concurrency.test.tsx). #211 is done: the engine returns node_info.workspace_state on a granted POST /graphs/validate (ADR-0073) and the New run preflight shows the count per shared Agent node (advisory, never blocks a run). |
@@ -209,6 +209,13 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 - **F3.11-Q1** (F3.11): Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1).
 - **F3.11-Q2** (F3.11): Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2).
 - **F3.11-Q3** (F3.11): Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3).
+- **AUD-2026-12-21-Q1** (F2.14): F2.14 has every criterion met and stays in_progress only for the removal of the AGENTPLANE_CODEX_BIN fallback: done with a follow-up issue [recommended], or in_progress until then? (#495, D1)
+- **AUD-2026-12-21-Q2** (F2.11): F2.14 closed the first divergence and the status diverged has no ADR: partial until F2.15 [recommended], done, or an ADR? (#495, D2)
+- **AUD-2026-12-21-Q3** (F1.5): The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)
+- **AUD-2026-12-21-Q4** (F2.2): Are the phase 2 exit and demo C met on the desktop e2e with a fake agent CLI [recommended], or only after macOS (#24)? And does F2.2 stay partial until F3.9c delivers the permissions section [recommended]? (#495, D3 and D4)
+- **AUD-2026-12-21-Q5** (F3.9): Should F3.9a and F3.9b be derived entries [recommended], or stay task groups of F3.9? (#495, D5)
+- **AUD-2026-12-21-Q6** (F3.4): Only Windows is left of F3.4 and it has its own entry F3.4a: F3.4 done [recommended], or partial until F3.4a is done? (#495, D6)
+- **AUD-2026-12-21-Q8** (F3.10): Does F3.10-AC1 stay met although the UI never shows real usage [recommended], or reopen until it shows a recorded usage value? (#495, D7)
 
 ## Open criteria
 
@@ -221,7 +228,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.9-AC14 | A19: in audit mode an out-of-scope Agent write in a shared workspace records a policy_violation with outcome recorded, reusing the F1.8 changed-files result. | #448 | Owner decision 4 = A on #448: assigned to T7 (spec acceptance map row A19); not implemented. |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
-| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | jest tylko GET /capabilities; brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON |
+| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | są tylko GET /capabilities i Copy diagnostics w oknie About (wersje i liczba runów, bez ścieżek; desktop/src/ui/dialogs.tsx); brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2b-AC15 | Ręczny test z prawdziwym CLI: token z claude setup-token, ANTHROPIC_API_KEY nieustawiony, graf z docs/validation/F2.14-desktop-agents.md z environment_refs [CLAUDE_CODE_OAUTH_TOKEN] kończy się sukcesem, a token nie występuje w store ani w workspace. |  | Nie wykonany: wymaga konta Claude i prawdziwego CLI na komputerze właściciela (#382). Odczyt statyczny pakietu 2.1.355 (addendum w docs/validation/F1.2b-claude-code-spike.md) nie zastępuje uruchomienia. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
@@ -247,12 +254,12 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | Feature | Divergence | ADR | Issue | Deferred to |
 | --- | --- | --- | --- | --- |
 | F0.1 | Wersja grafu to obliczany hash graph_version, bez pola autorskiego. | ADR-0033 |  |  |
-| F0.5 | Pełny log ponad limit 1 MiB jako artifact. | ADR-0045 |  | F3.5 |
+| F0.5 | Pełny log ponad limit 1 MiB tylko jako opcjonalny artifact (--keep-shell-logs, F3.5, ADR-0074). | ADR-0045 |  |  |
 | F0.6 | Wykrycie przerwanego runa działa przez opcjonalny store (F2.9/F3.2). | ADR-0027 |  |  |
 | F1.3 | Surowy event providera nie jest dołączany jako debug payload; limity pamięci dotyczą progressu, nie logów Shell. | ADR-0011 |  |  |
 | F1.4 | Test command tylko jako Gate w pętli (test_command); samodzielny Gate zostaje read-only (diff). | ADR-0042 |  |  |
-| F1.5 | scope oznacza checked inputs; pełny output jako artifact odroczony. | ADR-0013 |  | F3.5 |
-| F2.2 | Brak sekcji permissions w inspectorze. |  | #184 | F3.9 |
+| F1.5 | scope oznacza checked inputs; pełny output jako artifact odroczony; F3.5 (done) go nie dostarcza, nowy cel czeka na decyzję. | ADR-0013 | #496 |  |
+| F2.2 | Brak sekcji permissions w inspectorze. |  | #184 | F3.9c |
 | F2.3 | Wartość na edge'u tylko przy włączonym --record-values. | ADR-0023 |  |  |
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej). | ADR-0043 |  |  |

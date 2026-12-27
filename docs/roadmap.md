@@ -60,7 +60,7 @@ Goal: move graph authoring and execution debugging from terminal to a local IDE.
 | F2.4 | Graph Validation UI | P0 | F2.1-F2.3, F0.2 |
 | F2.5 | Live Execution Map | P0 | F1.3, F2.1 |
 | F2.6 | Run Inspector - Overview | P0 | F0.6, F1.5 (spec: implemented in the renderer; gap spec) |
-| F2.7 | Run Inspector - Node Detail | P0 | F2.6, F1.6 (spec: accepted for implementation, remaining gap only) |
+| F2.7 | Run Inspector - Node Detail | P0 | F2.6, F1.6 (spec: implemented) |
 | F2.8 | Attempt Compare | P1 | F2.7, F1.6 |
 | F2.9 | Local Run History + SQLite (implemented as JSONL; SQLite rejected, ADR-0019, ADR-0027) | P0 | F0.6, F2.6 |
 | F2.10 | Human Gate UI | P0 | F2.5, F2.6; local pause/approval contract |
@@ -95,7 +95,7 @@ Goal: make long-running local execution durable and safer.
 | F3.7 | Export JSON/CSV | P0 | F3.2 (F3.5 moved to F3.7b, ADR-0075 decision 9) |
 | F3.7b | Run Export: Artifact Bundle and Content | P1 | F3.5, F3.7; includes `runs artifact` deferred by F3.5 (ADR-0074 D5, ADR-0075) |
 | F3.7c | Run Export in the API and Run Inspector | P1 | F3.7 (ADR-0075 decision 6) |
-| F3.8 | Secrets References | P0 | F1.1, F3.1; spec: implemented for the `env` provider and Shell nodes (ADR-0029 proposed; Agent `secret_env` and keychain not included) |
+| F3.8 | Secrets References | P0 | F1.1, F3.1; spec: implemented for the `env` provider and Shell nodes (ADR-0029 accepted; Agent `secret_env` and keychain not included) |
 | F3.9 | Permissions / Execution Policy v0 | P0 | F1.2, F3.1, F3.8 |
 | F3.10 | Cost/Usage Metadata | P1 | F1.1, F3.2 |
 | F3.11 | Local Diagnostics | P1 | F3.2, F3.4 |
@@ -105,7 +105,7 @@ Exit: a run can stop and resume after restart, parallel nodes use isolated
 workspaces, trace/artifacts are durable, and secrets and permissions have an
 explicit model. F3.1 (implemented, opt-in per node) establishes
 file-level isolation that F1.7 does not promise; it is not a sandbox (F3.9),
-downstream nodes do not yet see upstream files (F3.1b), and only loop Shell nodes listed in `units` can be isolated besides Agents (F3.1c, ADR-0041). Proposed follow-ups with named IDs: F3.9c requested permissions UI (ADR-0039), F2.3b JSON field selection (ADR-0040). Design F3.8 and F3.9 together so secret resolution never bypasses
+downstream nodes do not yet see upstream files (F3.1b), and only loop Shell nodes listed in `units` can be isolated besides Agents (F3.1c, ADR-0041). F2.3b JSON field selection is implemented (ADR-0040). Proposed follow-up with a named ID: F3.9c requested permissions UI (ADR-0039). Design F3.8 and F3.9 together so secret resolution never bypasses
 the execution policy.
 
 ## Phase 4 - Connected Control Plane
