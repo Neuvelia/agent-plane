@@ -157,8 +157,10 @@ explicit graph and edge bindings, and a deterministic final graph output. Its
 Shell nodes map selected string inputs to child environment variables with
 `input_env`; the dependent output includes both branch values. The example
 uses `go run` for a portable helper process, so run it from the repository
-root with the Go toolchain installed. Other graphs may use any available
-executable and do not require Go at execution time.
+root with the Go toolchain installed: the version on the `go` line of `go.mod`
+or newer, because these examples set `GOTOOLCHAIN=local` and an older `go`
+does not download another toolchain for them. Other graphs may use any
+available executable and do not require Go at execution time.
 
 Human status and diagnostics go to stderr. Node stdout goes to stdout and
 node stderr goes to stderr, each labeled with node ID and stream. Default mode

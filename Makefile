@@ -21,8 +21,9 @@ roadmap:
 verify-changes:
 	go run ./scripts/verifychanges
 
-# Needs golangci-lint v2 (development-only; not in go.mod). `make check` does not
-# require it. Findings on code that a change touches fail; legacy findings are
+# Needs golangci-lint v2 built with Go 1.26 or newer, such as 2.16.0 (an older
+# build refuses this module's Go line; development-only, not in go.mod).
+# `make check` does not require it. Findings on code that a change touches fail; legacy findings are
 # tolerated until stage 6 of the clean-architecture refactor plan.
 lint:
 	golangci-lint run ./cmd/... ./internal/...
