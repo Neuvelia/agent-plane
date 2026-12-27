@@ -8,6 +8,8 @@ interface PackageConfig {
   extraResources: { from: string; to: string }[]
   publish: unknown
   mac: { target: { target: string; arch: string[] }[]; identity: string; notarize: boolean }
+  asar: boolean
+  electronFuses?: Record<string, boolean>
 }
 
 const config = createRequire(import.meta.url)('../electron-builder.cjs') as PackageConfig
@@ -33,5 +35,17 @@ describe('desktop package configuration', () => {
     for (const pattern of included) expect(allowed.some((prefix) => pattern.startsWith(prefix)), pattern).toBe(true)
     expect(config.files).toContain('!**/*.map')
     expect(config.files).toContain('!node_modules/**')
+  })
+
+  // roadmap: REL1-AC7
+  it('[REL1-AC7] starts the packaged binary only as this app, loaded from its checked app.asar', () => {
+    expect(config.asar).toBe(true)
+    expect(config.electronFuses).toEqual({
+      runAsNode: false,
+      enableNodeOptionsEnvironmentVariable: false,
+      enableNodeCliInspectArguments: false,
+      enableEmbeddedAsarIntegrityValidation: true,
+      onlyLoadAppFromAsar: true,
+    })
   })
 })

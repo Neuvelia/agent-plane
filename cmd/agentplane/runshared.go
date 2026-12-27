@@ -109,11 +109,11 @@ func (c runComposition) options(o runOutput) (runtime.Options, *shownReport, err
 
 // composeExecutor is the executor of a command that selects adapters by flag or,
 // for a resume, by the launch manifest.
-func composeExecutor(def *graph.Definition, chosen *adapterFlags, table adapterTable, policy proctree.Policy, record processRecorders) runtime.Executor {
+func composeExecutor(def *graph.Definition, chosen *adapterFlags, policy proctree.Policy, record processRecorders) runtime.Executor {
 	if adapters := chosen.adapters(); adapters != nil {
 		return nodeExecutor{agents: agent.Executor{Adapters: adapters, Remedy: chosen.remedy}, policy: policy, record: record}
 	}
-	return selectExecutor(def, table.cliRemedy, policy, record)
+	return selectExecutor(def, chosen.table.cliRemedy, policy, record)
 }
 
 // runJob is one composed execution.

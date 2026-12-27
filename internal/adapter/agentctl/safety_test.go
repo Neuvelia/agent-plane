@@ -68,7 +68,7 @@ func TestScannerRefusesWhereShellsReadTheQuotesOtherwise(t *testing.T) {
 }
 
 func TestReportDoesNotPromiseThatAValueCannotBeExecuted(t *testing.T) {
-	_, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, run: \"if [[ {{ nodes.a.output.stdout }} -gt 0 ]]; then echo {{ inputs.k }}; fi\", strict: true}\n  c: {type: shell, run: x}\n"))
+	_, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, run: \"if [[ {{ nodes.a.output.stdout }} -gt 0 ]]; then echo {{ inputs.k }}; fi\", strict: true}\n  c: {type: shell, run: x}\n"), Options{})
 	var again []string
 	for _, w := range report.Warnings {
 		if strings.Contains(w.Message, "evaluates its argument again") {
@@ -102,7 +102,7 @@ func warningsWith(report Report, text string) []string {
 }
 
 func TestReportSaysAnUnquotedValueIsNowOneWord(t *testing.T) {
-	_, report := Import(source("  a: {type: shell, run: \"for f in {{ inputs.k }}; do echo $f; done\"}\n  b: {type: shell, run: \"echo \\\"{{ inputs.k }}\\\"\"}\n  c: {type: shell, run: x}\n"))
+	_, report := Import(source("  a: {type: shell, run: \"for f in {{ inputs.k }}; do echo $f; done\"}\n  b: {type: shell, run: \"echo \\\"{{ inputs.k }}\\\"\"}\n  c: {type: shell, run: x}\n"), Options{})
 	for _, lost := range []string{"split", "file name", "brace", "pattern", "regular expression", "empty value"} {
 		if got := warningsWith(report, lost); !slices.Equal(got, []string{"a.run"}) {
 			t.Errorf("warnings naming %q at %q, want one for a.run", lost, got)
@@ -111,7 +111,7 @@ func TestReportSaysAnUnquotedValueIsNowOneWord(t *testing.T) {
 }
 
 func TestReportSaysStdoutKeepsItsTrailingNewline(t *testing.T) {
-	_, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, run: x}\n  c: {type: shell, depends_on: [a, b], run: \"[ -d {{ nodes.a.output.stdout }} ] && echo \\\"{{ nodes.a.output.stdout }} {{ nodes.b.output.stdout }}\\\"\"}\n  d: {type: shell, run: \"echo {{ inputs.k }}\"}\n"))
+	_, report := Import(source("  a: {type: shell, run: x}\n  b: {type: shell, run: x}\n  c: {type: shell, depends_on: [a, b], run: \"[ -d {{ nodes.a.output.stdout }} ] && echo \\\"{{ nodes.a.output.stdout }} {{ nodes.b.output.stdout }}\\\"\"}\n  d: {type: shell, run: \"echo {{ inputs.k }}\"}\n"), Options{})
 	for _, of := range []string{"stdout of a ", "stdout of b "} {
 		if got := warningsWith(report, of+"keeps its trailing newline"); !slices.Equal(got, []string{"c.run"}) {
 			t.Errorf("%q: warnings at %q, want one for c.run", of, got)
@@ -123,7 +123,7 @@ func TestReportSaysStdoutKeepsItsTrailingNewline(t *testing.T) {
 }
 
 func TestReportNamesEveryDecisionWithoutAPlaceholder(t *testing.T) {
-	_, report := Import(source("  a: {type: shell, run: \"  x\"}\n  b: {type: shell, run: x, depends_on: [a], timeout_s: 30, cwd: " + strconv.Quote(t.TempDir()) + ", network: true}\n  c: {type: shell, run: \"echo {{ nodes.a.output.stdout }}\"}\n"))
+	_, report := Import(source("  a: {type: shell, run: \"  x\"}\n  b: {type: shell, run: x, depends_on: [a], timeout_s: 30, cwd: "+strconv.Quote(t.TempDir())+", network: true}\n  c: {type: shell, run: \"echo {{ nodes.a.output.stdout }}\"}\n"), Options{})
 	for _, want := range []Translation{
 		{Location: "a.run", Source: "leading blank space", Target: "removed"},
 		{Location: "b.timeout_s", Source: "timeout_s: 30", Target: "timeout_seconds 30"},
@@ -157,7 +157,7 @@ func TestCycleReportIsBounded(t *testing.T) {
 		}
 		nodes.WriteString("]}\n")
 	}
-	definition, report := Import(source(nodes.String()))
+	definition, report := Import(source(nodes.String()), Options{})
 	total := 0
 	for _, u := range report.Unsupported {
 		total += len(u.Reason)
@@ -177,7 +177,7 @@ func TestTrimmingDoesNotTurnAScriptIntoAnOption(t *testing.T) {
 	for _, run := range []string{" -v; echo x", "\\n+x; echo x"} {
 		wantRefused(t, source("  a: {type: shell, run: \""+run+"\"}\n"), "a.run", "read as an option")
 	}
-	if definition, report := Import(source("  a: {type: shell, run: \"-v; echo x\"}\n")); definition == nil {
+	if definition, report := Import(source("  a: {type: shell, run: \"-v; echo x\"}\n"), Options{}); definition == nil {
 		t.Errorf("an untrimmed script is refused: %q", refusals(report))
 	}
 }
@@ -194,7 +194,7 @@ func TestLeadingUnicodeLineSeparatorIsRefused(t *testing.T) {
 	for _, run := range []string{`\u2028\n0`, `\u2029\n\t`, ` \n\u2028echo x`} {
 		wantRefused(t, source("  a: {type: shell, run: \""+run+"\"}\n"), "a.run", "Unicode line separator")
 	}
-	if definition, report := Import(source("  a: {type: shell, run: \"echo x\\u2028y\"}\n")); definition == nil {
+	if definition, report := Import(source("  a: {type: shell, run: \"echo x\\u2028y\"}\n"), Options{}); definition == nil {
 		t.Errorf("a separator inside a script is refused: %q", refusals(report))
 	}
 }
@@ -208,7 +208,7 @@ func TestAFilterIsNotPartOfAName(t *testing.T) {
 	}
 	data := source("  a: {type: shell, run: x}\n  b: {type: shell, run: \"echo {{ nodes.a|upper.output.stdout }}\", depends_on: [a]}\n")
 	wantRefused(t, data, "b.run", "a node the source does not define")
-	if definition, report := Import(source("  a: {type: shell, run: \"echo {{ inputs.A-b_c.2 }}\"}\n")); definition == nil {
+	if definition, report := Import(source("  a: {type: shell, run: \"echo {{ inputs.A-b_c.2 }}\"}\n"), Options{}); definition == nil {
 		t.Errorf("a plain input name is refused: %q", refusals(report))
 	}
 }

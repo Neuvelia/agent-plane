@@ -104,7 +104,7 @@ func entriesOf(nodeID string, retried map[string]bool, checks []redCheck, accept
 	}
 	// own is the node's first incomplete check, or -1.
 	own := slices.IndexFunc(found, func(e RetryLeftover) bool { return e.NodeID == nodeID && !e.Complete })
-	assigned := assignPaths(nodeID, retried, checks, found, accepted, own)
+	assigned := workspaceChecks{checks: checks, found: found, retried: retried, accepted: accepted}.assignPaths(nodeID, own)
 	entries := []RetryLeftover{}
 	for i, entry := range found {
 		widens := !entry.Complete && own >= 0 && i <= own
@@ -125,30 +125,43 @@ func entriesOf(nodeID string, retried map[string]bool, checks []redCheck, accept
 	return entries
 }
 
-// assignPaths gives every path that the node's own checks cover to the oldest
-// check that can give its baseline, by the index of that check.
-func assignPaths(nodeID string, retried map[string]bool, checks []redCheck, found []RetryLeftover, accepted []acceptedRun, own int) map[int][]string {
+// workspaceChecks are the red checks of one workspace, oldest first, with what
+// decides which of them gives the baseline of a path.
+type workspaceChecks struct {
+	checks []redCheck
+	found  []RetryLeftover // the entry of each check, by the same index
+	// retried holds every retried node.
+	retried  map[string]bool
+	accepted []acceptedRun
+}
+
+// assignPaths gives every path that the checks of nodeID cover to the oldest
+// check that can give its baseline, by the index of that check. own is the
+// node's first incomplete check, or -1.
+func (w workspaceChecks) assignPaths(nodeID string, own int) map[int][]string {
 	paths := map[string]bool{}
-	for _, entry := range found {
+	for _, entry := range w.found {
 		for _, path := range entry.Paths {
-			if entry.NodeID == nodeID || own >= 0 && !allows(found[own].AllowedPaths, path) {
+			if entry.NodeID == nodeID || own >= 0 && !allows(w.found[own].AllowedPaths, path) {
 				paths[path] = true
 			}
 		}
 	}
 	assigned := map[int][]string{}
 	for path := range paths {
-		i := baselineCheck(path, retried, checks, found, lastAccepted(accepted, path))
+		i := w.baselineCheck(path)
 		assigned[i] = append(assigned[i], path)
 	}
 	return assigned
 }
 
 // baselineCheck is the index of the oldest check that covers path and is one of
-// a retried node's or newer than since. One of the node's own covers the path.
-func baselineCheck(path string, retried map[string]bool, checks []redCheck, found []RetryLeftover, since int) int {
-	for i, entry := range found {
-		if covers(entry, path) && (retried[entry.NodeID] || checks[i].at > since) {
+// a retried node's or newer than the last accepted node run that may have changed
+// the path. One of the node's own covers the path.
+func (w workspaceChecks) baselineCheck(path string) int {
+	since := lastAccepted(w.accepted, path)
+	for i, entry := range w.found {
+		if covers(entry, path) && (w.retried[entry.NodeID] || w.checks[i].at > since) {
 			return i
 		}
 	}

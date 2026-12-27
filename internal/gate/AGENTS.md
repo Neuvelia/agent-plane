@@ -12,7 +12,7 @@ node state, retry and event emission.
 | Gate config, required ports, supported kinds and path rules | `config.go` |
 | Verdict execution, predicate and reported-file comparison | `executor.go` |
 | Restricted read-only `/usr/bin/diff` comparison | `command.go` (shared), `command_unix.go` (diff process), `command_windows.go` (in-process compare), `command_other.go` (fail closed) |
-| Test command loop check and its side-effect policy | `test_command.go` |
+| Test command loop check, its side-effect policy and the `Launcher` port for the node's `shell`/`commands` rules (F3.9 requirement 12) | `test_command.go` |
 | Git-observed changed-file scope, warn/deny and evidence budget | `changed_files.go` |
 | `changed_files_scope` rule grammar and path matching (F1.8, shared with policy) | `internal/domain/scope` |
 | Shared Git baseline capture and path observation | `internal/gitstate/AGENTS.md` |
@@ -68,7 +68,11 @@ node state, retry and event emission.
   `cmd/agentplane/validation.go` rejects it standalone). `side_effects` is a
   required, unenforced declaration echoed in the Check Result reason. Command,
   args, cwd and environment are literal (empty env plus allowlist/explicit
-  values); bound inputs never reach them. Process lifecycle is shared with the
+  values); bound inputs never reach them. When `ExecutionObservation.Launch`
+  restricts the node, `Executor.Launcher` checks the command and returns the
+  absolute path to start. A refusal is a `runtime.LaunchViolation`, never a
+  verdict; without a `Launcher` a restricted command fails and never starts.
+  The composition root wires the Shell launcher. Process lifecycle is shared with the
   diff command through `runOwned`.
 - `json_predicate` reads a required JSON object input, follows literal
   object keys and compares a scalar/null with `eq` or `ne`. A missing field
@@ -113,6 +117,9 @@ behavior read `docs/features/F1.6-correction-loop.md` and
 
 ## Choose regression tests
 
+- Launcher rules on `test_command`: `test_command_launch_test.go`,
+  `internal/runtime/policy_gate_launch_test.go`,
+  `cmd/agentplane/policy_gate_launch_test.go`.
 - Config, exact predicate numbers, reported paths, fixed diff process,
   cancellation and Check Result integration: `executor_test.go`; whole-tree
   termination and the evidence bound: `command_tree_test.go`.
