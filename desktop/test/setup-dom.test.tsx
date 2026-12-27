@@ -6,7 +6,7 @@ import App from '../src/App'
 import { WELCOME_KEY, type CapabilityReport } from '../src/capabilities'
 import { I18nProvider } from '../src/i18n/context'
 import { createBridge } from '../src/storybook/bridge'
-import { allAvailable, claudeConnected, linux, setupMixed, setupWindows } from '../src/storybook/capabilityFixtures'
+import { allAvailable, claudeConnected, linux, setupMixed, setupNoAgents, setupWindows } from '../src/storybook/capabilityFixtures'
 import * as templates from '../src/templates'
 import { ThemeProvider } from '../src/theme'
 import { Welcome } from '../src/welcome'
@@ -138,17 +138,25 @@ describe('setup agent rows', () => {
     expect((q('setup-other-agents') as HTMLDetailsElement).open).toBe(false)
   })
   it('opens How to install inside the row, copies the command and checks again without running it', async () => {
+    await toAgents(setupNoAgents)
+    await click('setup-agent-action-claude')
+    const help = q('setup-agent-help-claude')!
+    expect(help.textContent).toContain('npm install -g @anthropic-ai/claude-code@latest')
+    expect(help.textContent).toContain('ANTHROPIC_API_KEY')
+    expect(q('setup-agent-action-claude')!.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => help.querySelector<HTMLElement>('[data-testid="setup-copy"]')!.click())
+    expect(writeText).toHaveBeenCalledWith('npm install -g @anthropic-ai/claude-code@latest')
+    request.mockClear()
+    await click('setup-agent-check-claude')
+    expect(request.mock.calls.map((c) => c[1])).toEqual(['/capabilities/check'])
+  })
+  it('shows no command for an agent without a confirmed one, and asks for the standalone program', async () => {
     await toAgents(setupMixed)
     await click('setup-agent-action-gemini')
     const help = q('setup-agent-help-gemini')!
-    expect(help.textContent).toContain('npm install -g @google/gemini-cli')
+    expect(help.querySelector('code')).toBeNull()
+    expect(help.textContent).toContain('standalone program')
     expect(help.textContent).toContain('GEMINI_API_KEY')
-    expect(q('setup-agent-action-gemini')!.getAttribute('aria-expanded')).toBe('true')
-    await act(async () => help.querySelector<HTMLElement>('[data-testid="setup-copy"]')!.click())
-    expect(writeText).toHaveBeenCalledWith('npm install -g @google/gemini-cli')
-    request.mockClear()
-    await click('setup-agent-check-gemini')
-    expect(request.mock.calls.map((c) => c[1])).toEqual(['/capabilities/check'])
   })
   it('connects an installed agent by id only, reads the report again and says when it failed', async () => {
     const connectFoundAgent = vi.fn().mockResolvedValue({ ok: false, reason: 'not_found' })
