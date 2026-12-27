@@ -34,8 +34,9 @@ function isAllowed(method, requestPath) {
 // forwarded only when the renderer sent none (ADR-0079 decision 1: the client
 // chooses nothing about a cancel; even `{}` or `null` would be a body).
 const BODY_RULES = [
+  // graph_version: the reviewed graph; the engine refuses another one (ADR-0021).
   // max_concurrency: the per-run, lower-only bound of ADR-0064; the engine checks its value.
-  ['POST', /^\/runs$/, ['graph_grant', 'inputs', 'max_concurrency']],
+  ['POST', /^\/runs$/, ['graph_grant', 'graph_version', 'inputs', 'max_concurrency']],
   ['POST', /^\/graphs\/validate$/, ['grant', 'text']],
   ['POST', new RegExp(`^/runs/${ID}/cancel$`), []],
 ]

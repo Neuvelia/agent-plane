@@ -47,7 +47,7 @@ export function agentLines(settings: AgentSettings | null, report: CapabilityRep
 }
 
 /** What a row action tells the person when it did not save. */
-export type RowFailure = 'invalid' | 'not_saved' | 'unknown_adapter'
+export type RowFailure = 'invalid' | 'not_saved' | 'unknown_adapter' | 'not_found'
 
 /** The field a failed change was about, so the notice can name it. */
 export type RowAction = 'binary' | 'model' | 'names'
@@ -63,7 +63,7 @@ export function changeOutcome(result: AgentChangeResult | null): ChangeOutcome {
   if (!result) return { kind: 'row', failure: 'not_saved' }
   if (result.ok) return { kind: 'saved', restart: result.applied === 'restarted' ? 'applied' : result.applied === 'failed' ? 'failed' : null }
   if (result.reason === 'cancelled') return { kind: 'none' }
-  if (result.reason === 'invalid' || result.reason === 'not_saved') return { kind: 'row', failure: result.reason }
+  if (result.reason === 'invalid' || result.reason === 'not_saved' || result.reason === 'not_found') return { kind: 'row', failure: result.reason }
   return { kind: 'row', failure: 'unknown_adapter' }
 }
 
@@ -82,9 +82,28 @@ export const RESTART_TEXT: Record<RestartNotice, MessageKey> = {
 }
 
 export const FAILURE_TEXT: Record<RowAction, Record<RowFailure, MessageKey>> = {
-  binary: { invalid: 'settings.agents.invalid.binary', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter' },
-  model: { invalid: 'settings.agents.invalid.model', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter' },
-  names: { invalid: 'settings.agents.invalid.names', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter' },
+  binary: { invalid: 'settings.agents.invalid.binary', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter', not_found: 'settings.agents.notFound' },
+  model: { invalid: 'settings.agents.invalid.model', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter', not_found: 'settings.agents.notFound' },
+  names: { invalid: 'settings.agents.invalid.names', not_saved: 'settings.agents.notSaved', unknown_adapter: 'settings.agents.unknownAdapter', not_found: 'settings.agents.notFound' },
+}
+
+/**
+ * "Connect" (F2.14 requirement 1a, ADR-0088): the engine saw the agent's program on this computer, nothing is
+ * chosen for it yet, and agents run on this system.
+ */
+export function canConnect(line: AgentLine, os: string): boolean {
+  return (os === 'linux' || os === 'darwin') && line.tool?.reason === 'found_on_path' && line.config?.source === 'none'
+}
+
+/**
+ * The keys an agent still needs, each entry a list of names of which any one is enough: the provider's names
+ * when none of them is set, and every extra name that is not set.
+ */
+export function missingKeys(row: AgentRow): string[][] {
+  const set = new Set(row.env.filter((e) => e.set).map((e) => e.name))
+  const providers = row.providerNames ?? []
+  const signIn = providers.length > 0 && !providers.some((n) => set.has(n)) ? [providers] : []
+  return [...signIn, ...row.extraNames.filter((n) => !set.has(n) && !providers.includes(n)).map((n) => [n])]
 }
 
 /** The pane-level notice about the table and the file, most severe first. */

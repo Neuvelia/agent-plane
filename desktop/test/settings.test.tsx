@@ -190,11 +190,11 @@ describe('Agents', () => {
     const report = withTools([{ id: 'codex', kind: 'agent_adapter', status: 'available', version: '0.169.0' }, { id: 'claude', status: 'detected_no_adapter' }])
     const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
     const codex = /data-testid="agent-codex"[\s\S]*?<\/section>/.exec(out)?.[0] ?? ''
-    expect(codex).toContain('The file exists and can be run')
+    expect(codex).toContain('The program is there and can start')
     expect(codex).toContain('version 0.169.0')
-    expect(codex).toContain('cannot check that you are signed in')
+    expect(codex).toContain('see whether you')
     const claude = /data-testid="agent-claude"[\s\S]*?<\/section>/.exec(out)?.[0] ?? ''
-    expect(claude).not.toContain('The file exists and can be run')
+    expect(claude).not.toContain('The program is there and can start')
   })
   it('draws a missing adapter as a warning and a missing agent CLI as neutral, as Welcome does (#220 D1) [F2.5f-AC6]', () => {
     const report = withTools([{ id: 'codex', kind: 'agent_adapter', status: 'missing' }, { id: 'claude', kind: 'agent_cli', status: 'missing' }, { id: 'gemini', kind: 'agent_cli', status: 'error' }])
@@ -254,7 +254,7 @@ describe('Settings screen-reader announcements (#239)', () => {
   it('describes each Check again button with the check-all note', () => {
     const report = withTools([{ id: 'codex' }, { id: 'claude' }])
     const out = render(<AgentsPane view={{ state: 'loaded', report, refreshing: false }} onCheck={noop} onRetry={noop} />)
-    const note = /<p class="st-note" id="([^"]+)">Check again checks every agent at once\.<\/p>/.exec(out)
+    const note = /<p class="st-note" id="([^"]+)">“Check again” looks at all your agents at once\.<\/p>/.exec(out)
     expect(note).not.toBeNull()
     for (const id of ['codex', 'claude']) {
       const button = new RegExp(`<button[^>]*aria-describedby="([^"]+)"[^>]*data-testid="agent-check-${id}"`).exec(out)

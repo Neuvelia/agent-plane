@@ -125,7 +125,8 @@ feature spec and, where root policy requires it, an ADR.
   refusal first. `LaunchRefusal.PolicyViolation` reports a refusal as a
   `policy_violation` payload without an outcome (the checked path as evidence);
   the runtime decides `blocked` (failure kind `policy_blocked`) or `recorded`
-  (F3.9a T6a).
+  (F3.9a T6a). `ResolveLaunch` applies the same checks to a command another
+  runner starts, the loop's `test_command` Gate, and returns the path to start.
 
 ## Choose regression tests
 

@@ -96,7 +96,8 @@ Dashboard with the Inbox triage queue: approvals, stopped and running runs besid
 selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
 profile menu at the foot of the sidebar, a System/Light/Dark theme with light
 values for every colour token, and the Keyboard shortcuts and About windows. F2.1b (ADR-0050, presentation only) adds the graph editor v2 layout:
-step cards, graph and step menus, a tool dock and a problems drawer. F2.5g (ADR-0072, presentation
+step cards, graph and step menus, a tool dock and a problems drawer. A plus at every end of the graph
+adds the next step, connected, in one batch of existing operations. F2.5g (ADR-0072, presentation
 only) revises the run inspector: a verdict, one "What happened" timeline with attempts nested and the
 selected attempt told as changed, checked, told; it reduces `attempt_diff` (schema 12) in the desktop,
 and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run is drawn disabled (no route). Slice E6 of F2.3 adds
@@ -109,7 +110,8 @@ versioned operations (ADR-0020, ADR-0021) served by `POST /graphs/open`, `/graph
 `internal/adapter/yamlgraph/edit`); inspector fields come from
 descriptors owned by the validators (`internal/fields`). F2.11 adds the read-only
 capability report (`GET /capabilities`, `POST /capabilities/check`, ADR-0025) and the
-desktop welcome screen; F2.12 adds bundled graph templates and the template picker.
+desktop welcome screen; F2.12 adds bundled graph templates and the template picker;
+two templates run on Windows through PowerShell (not yet run on real Windows).
 F2.3b (ADR-0040, graph schema v1, event schema 16) adds an optional RFC 6901 JSON
 Pointer `select` on edges and graph input bindings from a `json` source: only the
 selected member crosses the binding, with no conversion; a missing path or another
