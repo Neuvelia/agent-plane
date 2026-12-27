@@ -78,17 +78,18 @@ function failure(r: ApiResponse<ErrorBody>): ApiFailure {
 /** Validates the granted file as it is on disk. */
 export async function validateGraph(grant: string): Promise<ValidationResult | ApiFailure> {
   const r = await bridge().request<ValidationResult & ErrorBody>('POST', '/graphs/validate', { grant })
-  if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics, ...(r.body.node_info ? { node_info: r.body.node_info } : {}) }
+  if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics, ...(r.body.version ? { version: r.body.version } : {}), ...(r.body.node_info ? { node_info: r.body.node_info } : {}) }
   return failure(r as ApiResponse<ErrorBody>)
 }
 
 /**
- * Starts a run from the saved bytes of the granted file. `maxConcurrency` is sent only when given
+ * Starts a run from the saved bytes of the granted file. `graphVersion` is the reviewed version:
+ * the engine answers 409 `graph_changed` when the file holds another graph. `maxConcurrency` is sent only when given
  * (ADR-0064: absent means the engine default); the engine refuses a value above its limit with a
  * 422 whose `code` is `max_concurrency_above_limit`.
  */
-export async function startRun(grant: string, inputs: string[], maxConcurrency?: number): Promise<{ runId: string } | ApiFailure> {
-  const body = { graph_grant: grant, inputs, ...(maxConcurrency === undefined ? {} : { max_concurrency: maxConcurrency }) }
+export async function startRun(grant: string, inputs: string[], maxConcurrency?: number, graphVersion?: string): Promise<{ runId: string } | ApiFailure> {
+  const body = { graph_grant: grant, inputs, ...(maxConcurrency === undefined ? {} : { max_concurrency: maxConcurrency }), ...(graphVersion === undefined ? {} : { graph_version: graphVersion }) }
   const r = await bridge().request<{ run_id: string } & ErrorBody>('POST', '/runs', body)
   if (r.status === 202 && r.body && 'run_id' in r.body) return { runId: r.body.run_id }
   return failure(r as ApiResponse<ErrorBody>)

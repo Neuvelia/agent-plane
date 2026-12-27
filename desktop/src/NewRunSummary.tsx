@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { GRAPH_CHANGED } from './newRunSession'
 import { agentRefusal } from './agentRefusal'
 import type { ApiFailure } from './api'
 import { rowText, type CapabilityResult, type RowText } from './capabilities'
@@ -130,6 +131,7 @@ export function AgentSummary({ s }: { s: Screen }) {
 export function StartRefusalRow({ failure, fallbackTitle }: { failure: ApiFailure; fallbackTitle: string }) {
   const { t } = useI18n()
   const refusal = agentRefusal(failure)
+  if (failure.code === GRAPH_CHANGED) return <CheckRow tone="bad" title={t('newrun.check.start.changed')} detail={t('newrun.check.start.changedFix')} testId="start-error" />
   if (!refusal) return <CheckRow tone="bad" title={fallbackTitle} detail={failure.message} testId="start-error" />
   const detail = (
     <>

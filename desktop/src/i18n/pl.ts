@@ -744,6 +744,8 @@ export const pl: Record<MessageKey, string> = {
   'newrun.repo.optionNotReady': '{label} ({status})',
   'newrun.repo.saveFailed': 'Nie udało się zapisać: {message}. Nic nie zapisano.',
   'newrun.check.start.failed': 'Uruchomienie nie wystartowało',
+  'newrun.check.start.changed': 'Uruchomienie nie wystartowało: plik grafu zmienił się od czasu wyświetlenia',
+  'newrun.check.start.changedFix': 'Graf sprawdzono ponownie. Przejrzyj go i uruchom jeszcze raz; wpisane dane zostały zachowane.',
   'newrun.check.start.concurrency': 'Uruchomienie nie wystartowało: maks. współbieżność przekracza limit silnika, który odczytano ponownie',
   'newrun.summary.passed': '{count, plural, one {# kontrola zaliczona} few {# kontrole zaliczone} many {# kontroli zaliczonych} other {# kontroli zaliczonej}}',
   'newrun.summary.warnings': '{count, plural, one {# ostrzeżenie} few {# ostrzeżenia} many {# ostrzeżeń} other {# ostrzeżenia}}',
