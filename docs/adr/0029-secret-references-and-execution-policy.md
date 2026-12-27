@@ -203,3 +203,19 @@ workspace and its Check Result reason open, and enforce mode needs both settled 
 - Older binaries that read a log holding `permission: secrets` report it as an invalid event, as for any value they
   do not know; no such log could be written before. Since ADR-0086 (schema 24) an older binary reports such a log as an unsupported
   schema instead.
+
+## Amendment 2026-12-26: the launcher rules hold the test_command Gate
+
+Implemented as recommended; owners may object in review.
+
+**What changed.** The command of a loop's `test_command` Gate (ADR-0042) is held to the `shell` and `commands`
+permissions of the node that carries the loop, by the same launcher check as a Shell node's command, in an attempt
+and in the F1.4c run before attempt 1. Enforce mode never starts a refused command: `policy_violation` (blocked),
+a red `execution_policy` Check Result, `policy_blocked`, no retry. Audit mode records it, on Agent nodes too. A
+runner that cannot apply the check to the Gate fails enforce preflight with `policy_unenforceable`. A Gate still
+declares no policy of its own. No event or graph schema changes.
+
+**Why.** The permissions report and `policy_evaluated` state `shell` and `commands` as `prevented` for a Shell
+node, so the run has to apply them to every command it starts from the graph for that node.
+
+**Not covered.** `paths.write` and `network` of the Gate's process, and what it starts itself (F3.9f, ADR-0068).

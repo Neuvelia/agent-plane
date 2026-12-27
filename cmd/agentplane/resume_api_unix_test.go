@@ -330,11 +330,13 @@ func TestResumeAPIConcurrentResumes(t *testing.T) {
 	served := serveStore(t, s, "--max-concurrency", "4")
 	answers := make(chan resumeAnswer, 6)
 	for range cap(answers) {
-		go func() { answers <- postResume(t, served, id, `{}`) }()
+		go func() { answers <- sendResume(served, id, `{}`) }()
 	}
 	accepted := 0
 	for range cap(answers) {
 		switch answer := <-answers; {
+		case answer.err != nil:
+			t.Error(answer.err)
 		case answer.status == http.StatusAccepted:
 			accepted++
 		case answer.status != http.StatusConflict || answer.Error.Code != string(resume.CodeLocked):

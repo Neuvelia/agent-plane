@@ -34,7 +34,7 @@ func (e launchRunner) ExecuteNode(ctx context.Context, id string, n graph.NodeDe
 
 func (launchRunner) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 	if n.Type == "gate" {
-		return (gate.Executor{}).ExecuteNodeObserved(ctx, id, n, in, o)
+		return (gate.Executor{Launcher: testGateLauncher{}}).ExecuteNodeObserved(ctx, id, n, in, o)
 	}
 	request := shell.Request{NodeID: id, Node: n, Inputs: in, Observe: o.Log, Attempt: o.AttemptNumber, Secrets: o.SecretEnv,
 		Launch: shell.LaunchPolicy{Shell: o.Launch.Enforce.Shell, Commands: o.Launch.Enforce.Commands},
@@ -54,7 +54,20 @@ func (launchRunner) ValidateNodeConfig(id string, n graph.NodeDefinition) error 
 	return (shell.Executor{}).ValidateNodeConfig(id, n)
 }
 
-func (launchRunner) EnforcesLaunch(nodeType string) bool { return nodeType == "shell" }
+func (launchRunner) EnforcesLaunch(nodeType string) bool {
+	return nodeType == "shell" || nodeType == "gate"
+}
+
+// testGateLauncher checks a Gate's command as the CLI composition does.
+type testGateLauncher struct{}
+
+func (testGateLauncher) Launch(ctx context.Context, command, cwd string, r runtime.LaunchRestrictions) (string, error) {
+	audit := shell.LaunchAudit{Shell: r.Record.Shell, Commands: r.Record.Commands}
+	if r.Recorded != nil {
+		audit.Record = func(refusal *shell.LaunchRefusal) { r.Recorded(refusal) }
+	}
+	return shell.ResolveLaunch(ctx, command, cwd, shell.LaunchPolicy{Shell: r.Enforce.Shell, Commands: r.Enforce.Commands}, audit)
+}
 
 func (launchRunner) PreflightNode(context.Context, string, graph.NodeDefinition) error { return nil }
 

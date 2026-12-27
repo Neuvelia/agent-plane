@@ -15,6 +15,16 @@ import (
 	"agentplane/internal/gitstate"
 )
 
+// hostPaths returns slash paths in the form of this system, the one the check
+// compares: on Windows a mount point has backslashes too.
+func hostPaths(paths ...string) []string {
+	native := make([]string, len(paths))
+	for i, path := range paths {
+		native[i] = filepath.FromSlash(path)
+	}
+	return native
+}
+
 func (f fixture) mounted(points ...string) {
 	f.mgr.mountPoints = func() ([]string, error) { return points, nil }
 }
@@ -61,6 +71,7 @@ func TestRemoveRefusesAWorktreeWithAMount(t *testing.T) {
 			if metadata, found := strings.CutPrefix(below, "META"); found {
 				point = filepath.Join(f.src, ".git", "worktrees", filepath.Base(h.Path())) + metadata
 			}
+			point = filepath.FromSlash(point)
 			f.mounted("/", f.root, point)
 			refused := wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
 			if !strings.Contains(refused.CleanupAdvice(), nameMounts([]string{point})) {
@@ -74,7 +85,7 @@ func TestRemoveRefusesAWorktreeWithAMount(t *testing.T) {
 func TestRemoveIgnoresMountsOutsideTheWorktree(t *testing.T) {
 	f := newFixture(t)
 	h := f.create(t, nodeA)
-	f.mounted("/", filepath.Dir(f.root), f.root, h.Path()+"-other", h.Path()+"-other/sub", f.src, filepath.Join(f.src, ".git"), h.metadata+"1")
+	f.mounted("/", filepath.Dir(f.root), f.root, h.Path()+"-other", filepath.Join(h.Path()+"-other", "sub"), f.src, filepath.Join(f.src, ".git"), h.metadata+"1")
 	if err := f.mgr.Remove(context.Background(), h); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +126,7 @@ func TestRemoveNamesAMountOverARootThatNoLongerResolves(t *testing.T) {
 func TestRemoveChecksMountsAgainDirectlyBeforeGit(t *testing.T) {
 	f := newFixture(t)
 	h := f.create(t, nodeA)
-	f.mountedAfter(1, func() ([]string, error) { return []string{h.Path() + "/late"}, nil })
+	f.mountedAfter(1, func() ([]string, error) { return []string{filepath.Join(h.Path(), "late")}, nil })
 	wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
 	requireKept(t, f, h)
 }
@@ -141,9 +152,9 @@ func TestRemoveNamesAMountThatAppearsDuringTheRemoval(t *testing.T) {
 	f := newFixture(t)
 	h := f.create(t, nodeA)
 	remove(t, filepath.Join(f.src, ".git")) // makes Git fail
-	f.mountedAfter(2, func() ([]string, error) { return []string{"/", h.Path() + "/late"}, nil })
+	f.mountedAfter(2, func() ([]string, error) { return []string{"/", filepath.Join(h.Path(), "late")}, nil })
 	refused := wantCode(t, f.mgr.Remove(context.Background(), h), CodeMounted)
-	if !strings.Contains(refused.Message, "/late") {
+	if !strings.Contains(refused.Message, nameMounts([]string{filepath.Join(h.Path(), "late")})) {
 		t.Fatalf("the mount is not named: %s", refused.Message)
 	}
 	requireLeftoverAdvice(t, refused)
@@ -184,8 +195,9 @@ func TestRemoveKeepsTheGeneralAdviceWithoutAMount(t *testing.T) {
 }
 
 func TestMountsInsideListsTheLastMountedFirst(t *testing.T) {
-	got := mountsInside([]string{"/", "/w", "/w/t/a", "/w/tt", "/g/t/c", "/w/t", "/w/t/b", "/w/t/b"}, "/w/t", "/g/t")
-	if want := []string{"/w/t/b", "/w/t/b", "/w/t", "/g/t/c", "/w/t/a"}; !slices.Equal(got, want) {
+	points := hostPaths("/", "/w", "/w/t/a", "/w/tt", "/g/t/c", "/w/t", "/w/t/b", "/w/t/b")
+	got := mountsInside(points, hostPaths("/w/t", "/g/t")...)
+	if want := hostPaths("/w/t/b", "/w/t/b", "/w/t", "/g/t/c", "/w/t/a"); !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }

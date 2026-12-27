@@ -212,27 +212,37 @@ type forcedResume struct {
 	calls               atomic.Int32
 	bothIn, firstOpen   chan struct{}
 	firstMayReturn      chan struct{}
+	// testOver frees the handlers of a test that failed, for which the server
+	// would wait when it closes.
+	testOver chan struct{}
+}
+
+func (f *forcedResume) await(signal <-chan struct{}) {
+	select {
+	case <-signal:
+	case <-f.testOver:
+	}
 }
 
 func (f *forcedResume) resume(_ context.Context, _ ResumeRequest, resumed *ResumedRun, _ runtime.DecisionProvider) error {
 	refusal := &StartError{Status: http.StatusConflict, Code: "refused", Message: "m"}
 	if f.calls.Add(1) == 1 {
-		<-f.bothIn
+		f.await(f.bothIn)
 		resumed.Open(recordedLog(), nil)
 		if f.withdraws { // before the run lock is released
 			resumed.Withdraw()
 		}
 		close(f.firstOpen)
-		<-f.firstMayReturn
+		f.await(f.firstMayReturn)
 		return refusal
 	}
 	close(f.bothIn)
-	<-f.firstOpen
+	f.await(f.firstOpen)
 	resumed.Open(recordedLog(), nil)
 	if f.accepted {
 		return resumed.Sink(events.Event{Type: events.RunFinished, RunID: runID, Sequence: 3, Payload: events.RunFinishedPayload{Status: "succeeded"}})
 	}
-	<-f.firstMayReturn // the first resume has answered
+	f.await(f.firstMayReturn) // the first resume has answered
 	resumed.Withdraw()
 	return refusal
 }
@@ -247,22 +257,24 @@ func TestARefusedResumeLeavesTheEntryOfTheNextOne(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &forcedResume{withdraws: c.withdraws, accepted: c.accepted,
-				bothIn: make(chan struct{}), firstOpen: make(chan struct{}), firstMayReturn: make(chan struct{})}
+				bothIn: make(chan struct{}), firstOpen: make(chan struct{}), firstMayReturn: make(chan struct{}), testOver: make(chan struct{})}
 			s, ts := resumeServer(t, f.resume)
-			first, second := postInBackground(t, ts, f), make(chan int, 1)
-			go func() {
-				status, _ := postResume(t, ts, `{}`)
-				second <- status
-			}()
+			t.Cleanup(func() { close(f.testOver) })
+			first := postFirst(t, ts, f)
+			second := postInBackground(ts)
 			if c.accepted {
-				<-second
+				awaitAnswer(t, second)
 				close(f.firstMayReturn)
-				<-first
+				awaitAnswer(t, first)
 			} else {
-				<-f.firstOpen
+				select {
+				case <-f.firstOpen:
+				case err := <-second:
+					t.Fatalf("the second resume ended first: %v", err)
+				}
 				close(f.firstMayReturn)
-				<-first
-				<-second
+				awaitAnswer(t, first)
+				awaitAnswer(t, second)
 			}
 			live, listed := s.Hub.Live(runID)
 			if listed != c.accepted {
@@ -275,15 +287,38 @@ func TestARefusedResumeLeavesTheEntryOfTheNextOne(t *testing.T) {
 	}
 }
 
-// postInBackground sends the first resume and waits until it is in its
-// ResumeFunc, so that the next request is the second one.
-func postInBackground(t *testing.T, ts *httptest.Server, f *forcedResume) <-chan int {
-	t.Helper()
-	answered := make(chan int, 1)
+// postInBackground sends a resume from another goroutine, which must not end
+// the test: the channel always gets the failure of the request, or nil.
+func postInBackground(ts *httptest.Server) <-chan error {
+	answered := make(chan error, 1)
 	go func() {
-		status, _ := postResume(t, ts, `{}`)
-		answered <- status
+		request, err := http.NewRequest("POST", ts.URL+"/runs/"+runID+"/resume", strings.NewReader(`{}`))
+		if err != nil {
+			answered <- err
+			return
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
+		response, err := http.DefaultClient.Do(request)
+		if err == nil {
+			err = response.Body.Close()
+		}
+		answered <- err
 	}()
+	return answered
+}
+
+func awaitAnswer(t *testing.T, answered <-chan error) {
+	t.Helper()
+	if err := <-answered; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// postFirst sends the first resume and waits until it is in its ResumeFunc, so
+// that the next request is the second one.
+func postFirst(t *testing.T, ts *httptest.Server, f *forcedResume) <-chan error {
+	t.Helper()
+	answered := postInBackground(ts)
 	deadline := time.After(30 * time.Second)
 	for f.calls.Load() == 0 {
 		select {

@@ -31,6 +31,8 @@ export interface CardOutput {
   /** The engine reported a warning (and no error) on this output, e.g. "not used". */
   warning: boolean
   error: boolean
+  /** An edge or a graph output reads it. */
+  used: boolean
 }
 
 export interface CardModel {
@@ -95,8 +97,10 @@ export function cardModel(def: Definition, id: string, desc: NodeTypeDescriptor 
     return { name, required: p.required === true, source: sourceOf(def, ref), error: (badges.ports[ref]?.errors ?? 0) > 0 }
   })
   const outputs = Object.entries(node.outputs ?? {}).map(([name, p]): CardOutput => {
-    const b = badges.ports[makeRef(id, 'outputs', name)]
-    return { name, type: p.type, error: (b?.errors ?? 0) > 0, warning: (b?.errors ?? 0) === 0 && (b?.warnings ?? 0) > 0 }
+    const ref = makeRef(id, 'outputs', name)
+    const b = badges.ports[ref]
+    const used = def.edges.some((e) => e.from === ref) || Object.values(def.outputs).some((o) => o.from === ref)
+    return { name, used, type: p.type, error: (b?.errors ?? 0) > 0, warning: (b?.errors ?? 0) === 0 && (b?.warnings ?? 0) > 0 }
   })
   return { prompt: promptOf(desc, config), settings: keySettings(desc, config), inputs, outputs, retries: node.loop?.max_attempts }
 }
