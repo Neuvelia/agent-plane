@@ -58,8 +58,8 @@ func loadTemplateIndex(t *testing.T) templateIndex {
 	if err := d.Decode(&idx); err != nil {
 		t.Fatalf("index.json: %v", err)
 	}
-	if idx.Version != 1 || len(idx.Templates) != 10 {
-		t.Fatalf("index version %d with %d templates, want version 1 with 10", idx.Version, len(idx.Templates))
+	if idx.Version != 1 || len(idx.Templates) != 12 {
+		t.Fatalf("index version %d with %d templates, want version 1 with 12", idx.Version, len(idx.Templates))
 	}
 	return idx
 }
@@ -106,7 +106,11 @@ func TestTemplateIndexMatchesTheDirectory(t *testing.T) {
 				t.Errorf("%s: unknown requirement %q", e.ID, r)
 			}
 		}
-		if !reflect.DeepEqual(e.Platforms, []string{"linux", "darwin"}) {
+		want := []string{"linux", "darwin"}
+		if _, windows := windowsTemplates[e.ID]; windows {
+			want = []string{"windows"}
+		}
+		if !reflect.DeepEqual(e.Platforms, want) {
 			t.Errorf("%s: platforms %v", e.ID, e.Platforms)
 		}
 		for _, p := range e.Placeholders {
@@ -445,10 +449,10 @@ func safetyViolations(text []byte, def *graph.Definition) []string {
 		switch n.Type {
 		case "shell":
 			cmd, _ := n.Config["command"].(string)
-			if cmd != "/usr/bin/printf" && cmd != "/bin/sh" {
+			if cmd != "/usr/bin/printf" && cmd != "/bin/sh" && cmd != powershell {
 				bad["S1"] = true
 			}
-			if cmd == "/bin/sh" && !safeShellScript(n) {
+			if cmd == "/bin/sh" && !safeShellScript(n) || cmd == powershell && !safePowerShellScript(n) {
 				bad["S2"] = true
 			}
 			for _, k := range []string{"cwd", "env", "env_allowlist"} {
@@ -574,6 +578,43 @@ func safeShellScript(n graph.NodeDefinition) bool {
 	return shellCommandWordsAllowed(script)
 }
 
+// powershell is the one Windows executable S1 allows, by its full path.
+const powershell = `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+
+// psTerm is a single-quoted literal (PowerShell expands nothing in it) or a
+// reference to an environment variable.
+const psTerm = `(?:'[^'\r\n]*'|\$env:[A-Za-z_][A-Za-z0-9_]*)`
+
+var (
+	psScript = regexp.MustCompile(`^\[Console\]::Out\.Write\(` + psTerm + `(?: \+ ` + psTerm + `)*\)$`)
+	psTerms  = regexp.MustCompile(psTerm)
+)
+
+// safePowerShellScript is S2 for Windows: no profile is loaded and the script is
+// one write to standard output of literals and declared input variables.
+func safePowerShellScript(n graph.NodeDefinition) bool {
+	args, _ := n.Config["args"].([]any)
+	if len(args) != 4 || args[0] != "-NoProfile" || args[1] != "-NonInteractive" || args[2] != "-Command" {
+		return false
+	}
+	script, ok := args[3].(string)
+	if !ok || !psScript.MatchString(script) {
+		return false
+	}
+	declared := map[string]bool{}
+	for _, v := range asMap(n.Config["input_env"]) {
+		if s, ok := v.(string); ok {
+			declared["$env:"+s] = true
+		}
+	}
+	for _, term := range psTerms.FindAllString(script, -1) {
+		if strings.HasPrefix(term, "$") && !declared[term] {
+			return false
+		}
+	}
+	return true
+}
+
 // shBuiltins is the S2 allowlist. An empty child environment does not stop
 // /bin/sh from finding programs (dash falls back to a default PATH), so every
 // command word must be one of these builtins or keywords; anything else,
@@ -682,7 +723,17 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 	claude := func(extra string) string {
 		return strings.Replace(agent(extra), "adapter: codex", "adapter: claude", 1)
 	}
+	ps := func(args string) string {
+		return shell("      command: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'\n      args: [" + args + "]\n")
+	}
+	const flags = `"-NoProfile", "-NonInteractive", "-Command", `
 	cases := []struct{ rule, text string }{
+		{"S1", shell("      command: powershell.exe\n      args: [\"x\"]\n")},
+		{"S2", ps(`"-Command", "[Console]::Out.Write('x')"`)},
+		{"S2", ps(flags + `"Remove-Item x"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write('x'); Remove-Item x"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write($env:HOME)"`)},
+		{"S2", ps(flags + `"[Console]::Out.Write($(Remove-Item x))"`)},
 		{"S1", shell("      command: /bin/rm\n      args: [\"-rf\", \"x\"]\n")},
 		{"S1", shell("      command: printf\n      args: [\"x\"]\n")},
 		{"S2", shell("      command: /bin/sh\n      args: [\"-c\", \"printf x > out\"]\n")},
@@ -740,7 +791,71 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 	}
 }
 
+// windowsTemplates names each Windows template and the one it mirrors.
+var windowsTemplates = map[string]string{"parallel-windows": "parallel-shell", "human-approval-windows": "human-approval"}
+
+// A Windows template does what its counterpart does: the same nodes, ports,
+// edges, outputs and layout; only the command lines differ.
+// roadmap: F2.12-AC2
+func TestWindowsTemplatesMirrorTheirCounterparts(t *testing.T) {
+	byID := map[string]*graph.Definition{}
+	for _, tpl := range loadTemplates(t) {
+		byID[tpl.entry.ID] = tpl.def
+	}
+	for windows, posix := range windowsTemplates {
+		a, b := byID[windows], byID[posix]
+		if a == nil || b == nil {
+			t.Fatalf("%s or %s is missing", windows, posix)
+		}
+		if !reflect.DeepEqual(a.Edges, b.Edges) || !reflect.DeepEqual(a.Outputs, b.Outputs) || !reflect.DeepEqual(a.Metadata, b.Metadata) || len(a.Nodes) != len(b.Nodes) {
+			t.Errorf("%s: edges, outputs, layout or node count differ from %s", windows, posix)
+		}
+		for id, n := range a.Nodes {
+			m := b.Nodes[id]
+			if n.Type != m.Type || !reflect.DeepEqual(n.Inputs, m.Inputs) || !reflect.DeepEqual(n.Outputs, m.Outputs) || !reflect.DeepEqual(n.Config["input_env"], m.Config["input_env"]) || n.Config["prompt"] != m.Config["prompt"] {
+				t.Errorf("%s: node %q differs from %s", windows, id, posix)
+			}
+		}
+	}
+}
+
+// The Windows templates run unedited on Windows. Elsewhere there is no
+// PowerShell to run them with, so the test is skipped, not faked.
+// roadmap: F2.12-AC3
+func TestWindowsTemplatesRunUnedited(t *testing.T) {
+	if goruntime.GOOS != "windows" {
+		t.Skip("needs Windows PowerShell")
+	}
+	cases := []struct {
+		id, output string
+		extra      []string
+	}{
+		{"parallel-windows", `"left branch done + right branch done"`, nil},
+		{"human-approval-windows", "", []string{"--approve", "approve"}},
+	}
+	for _, c := range cases {
+		args := append([]string{"run", filepath.Join(templateDir, c.id+".yaml"), "--store-dir", t.TempDir(), "--json"}, c.extra...)
+		code, stdout, stderr := invoke(t, context.Background(), args...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d: %s", c.id, code, stderr)
+		}
+		var out struct {
+			Status  string `json:"status"`
+			Outputs []struct {
+				Value json.RawMessage `json:"value"`
+			} `json:"outputs"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &out); err != nil || out.Status != "succeeded" {
+			t.Fatalf("%s: status %q (%v)", c.id, out.Status, err)
+		}
+		if c.output != "" && (len(out.Outputs) != 1 || string(out.Outputs[0].Value) != c.output) {
+			t.Errorf("%s: outputs %+v, want %s", c.id, out.Outputs, c.output)
+		}
+	}
+}
+
 // The three templates without placeholders must run unedited (Linux and macOS).
+
 // roadmap: F2.11-AC1
 func TestRunnableTemplatesRunUnedited(t *testing.T) {
 	if goruntime.GOOS != "linux" && goruntime.GOOS != "darwin" {
