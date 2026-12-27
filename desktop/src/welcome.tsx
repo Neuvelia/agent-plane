@@ -9,13 +9,14 @@ import { useI18n } from './i18n/context'
 import { useAgentSettings, type RowNotice } from './settings/useAgentSettings'
 import { useEngineReport } from './settings/useEngineReport'
 import { readyRoot, useListedRepositories } from './repositoryList'
-import { chosenCard, setupCards, setupDraft, SETUP_STEPS, type SetupStep } from './setup'
+import { chosenCard, setupCards, setupDraft, SETUP_GRAPH_TEXT, SETUP_STEPS, type SetupStep } from './setup'
 import { agentsRunOn } from './settings/agentConfig'
-import { agentsForGraphs, agentStates } from './setupAgents'
 import { AgentsStep } from './setupAgentsStep'
+import { toolName } from './capabilities'
 import { Arrow } from './setupIcons'
 import { GraphStep, LanguageSwitch, WelcomeStep } from './setupSteps'
-import { offersRepository, repositoryFill } from './templateFill'
+import { readyAgent, templateAgents } from './templateAgent'
+import { agentFill, offersRepository, repositoryFill, titleFill } from './templateFill'
 
 // F2.11 first start as three steps in the whole window (ADR-0087): Welcome,
 // Connect an agent, First graph. Skip is always in the header, the check never
@@ -47,10 +48,8 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
   const name = SETUP_STEPS[step]!
 
   const report = check.view.state === 'loaded' ? check.view.report : null
-  const cards = useMemo(() => {
-    const states = report && agentsRunOn(report.engine.os) ? agentStates(report, agents.settings) : []
-    return setupCards(report, agentsForGraphs(states, agents.settings))
-  }, [report, agents.settings])
+  const agent = useMemo(() => readyAgent(templateAgents(report, agents.settings)), [report, agents.settings])
+  const cards = useMemo(() => setupCards(report, agent), [report, agent])
   const choice = chosenCard(picked, cards)
   const label = (s: SetupStep) => t(s === 'agents' && report && !agentsRunOn(report.engine.os) ? 'setup.step.agentsWindows' : LABELS[s])
   const repository = useRepositoryChoice(choice)
@@ -67,7 +66,9 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
 
   const draft = setupDraft(choice)
   const create = () => {
-    if (draft.usable) onCreate(draft.make, repository?.fill ?? [])
+    if (!draft.usable) return
+    const title = SETUP_GRAPH_TEXT[choice]!.title
+    onCreate(draft.make, [...agentFill(choice, agent), ...(repository?.fill ?? []), ...titleFill(choice, t(title))])
   }
   const last = step === SETUP_STEPS.length - 1
 
@@ -123,7 +124,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
             needsRestart={agents.restart === 'failed' || agents.settings?.pending === true}
           />
         )}
-        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setPicked} onOpen={onOpen} repository={repository?.state} />}
+        {name === 'graph' && <GraphStep headRef={stepHead} cards={cards} choice={choice} onChoice={setPicked} onOpen={onOpen} repository={repository?.state} agentName={agent ? agentName(t, agent.id) : ''} />}
       </div>
       <footer className="su-foot">
         {step > 0 && (
@@ -150,7 +151,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
 
 /**
  * The F2.13 repository choice of the last step: offered only for a template with
- * a workspace placeholder (undefined otherwise), "Fill in later" by default, and
+ * a workspace placeholder (undefined otherwise), "Choose later" by default, and
  * the edits a chosen ready repository makes to the new draft.
  */
 function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fill: Op[] } | undefined {
@@ -164,6 +165,11 @@ function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fi
 function connectFailure(notice: RowNotice | null): { id: string; key: MessageKey } | null {
   if (!notice) return null
   return { id: notice.id, key: notice.failure === 'not_found' ? 'setup.connect.notFound' : 'setup.connect.failed' }
+}
+
+function agentName(t: ReturnType<typeof useI18n>['t'], id: string): string {
+  const name = toolName(id)
+  return 'key' in name ? t(name.key) : name.raw
 }
 
 function appVersion(): string {

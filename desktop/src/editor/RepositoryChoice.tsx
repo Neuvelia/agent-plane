@@ -4,12 +4,12 @@ import type { RepositoryEntry } from '../types'
 import { Field } from '../ui/primitives'
 
 // F2.13 requirement 11: the "Repository" choice of an agent template, in the
-// New graph picker and in setup's first-graph step. "Fill in later" is the
+// New graph picker and in setup's first-graph step. "Choose later" is the
 // explicit default (no repository is preselected) and only `ready` entries are
 // offered. With no ready entry there is nothing to choose, so nothing is shown
 // and creating behaves exactly as F2.12.
 
-/** The choice's state: the list as read (null while unread), the chosen entry id ("" is Fill in later) and its setter. */
+/** The choice's state: the list as read (null while unread), the chosen entry id ("" is Choose later) and its setter. */
 export interface RepositoryChoiceState {
   items: RepositoryEntry[] | null
   value: string
@@ -25,7 +25,7 @@ export function RepositoryChoice({ items, value, onChange }: RepositoryChoiceSta
     <div className="repo-choice" data-testid="template-repository">
       <Field label={t('picker.repo.label')} htmlFor={id}>
         <select id={id} className="input" value={ready.some((e) => e.id === value) ? value : ''} aria-describedby={`${id}-hint`} onChange={(e) => onChange(e.target.value)} data-testid="template-repository-select">
-          <option value="">{t('picker.repo.later')}</option>
+          <option value="">{t('picker.later')}</option>
           {ready.map((e) => (
             <option key={e.id} value={e.id}>
               {e.label}

@@ -857,9 +857,27 @@ features:
       - id: F2.12-AC3
         text: "Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows)."
         status: open
+      - id: F2.12-AC4
+        text: "Wbudowane grafy z agentem nie nazywają żadnego produktu; adapter jest wartością do uzupełnienia."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestTemplatesNameNoAgent"
+      - id: F2.12-AC5
+        text: "Wybór agenta przy tworzeniu grafu (i w ostatnim kroku setupu) uzupełnia adapter i nazwy zmiennych, nigdy wartości; uzupełniony graf przechodzi walidację i reguły bezpieczeństwa."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules"
+          - "desktop/test/template-agent.test.tsx::F2.12-AC5"
+          - "desktop/test/setup.test.tsx::F2.12-AC5"
+      - id: F2.12-AC6
+        text: "Każdy graf ma jedną nazwę po angielsku i po polsku, tę samą w wyborze i w setupie; nowy graf dostaje nazwę w języku aplikacji."
+        status: met
+        evidence:
+          - "desktop/test/templates.test.tsx::F2.12-AC6"
+          - "desktop/test/template-agent.test.tsx::F2.12-AC6"
     out_of_scope:
       - "Publiczny marketplace poza MVP."
-    decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089"]
     divergences: []
     tasks: []
   - id: F3.1
@@ -4093,14 +4111,15 @@ features:
           - "desktop/e2e/demo.cjs::F2.13-AC5"
         note: "Main half in desktop/test/repositories.test.ts ([F2.13-AC5]: recheck keeps the entry listed with missing / not_accessible); UI half in desktop/test/settings-repositories.test.tsx; inspector and template halves (non-ready entries not offered); engine half: an unreadable folder is not_accessible (internal/api). e2e (slice D): a deleted folder shows missing after Check again, stays in the file and the list, and is a disabled option in the inspector's workspace picker and New run's repository choice. not_accessible (chmod 000) is not exercised in the e2e: the agent container runs as root, which reads the folder anyway; the Go and vitest halves cover it."
       - id: F2.13-AC6
-        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so the placeholder diagnostic is gone without hand-editing; Fill in later keeps the F2.12 draft byte-identical."
+        text: "Creating an agent template with a ready repository chosen fills every workspace placeholder through set_config, so with an agent chosen too the placeholder diagnostic is gone without hand-editing; Choose later sends no workspace edit."
         status: met
         evidence:
-          - "cmd/agentplane/templates_test.go::TestTemplateWorkspaceFillClearsThePlaceholderDiagnostic"
+          - "cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules"
+          - "cmd/agentplane/templates_test.go::TestTemplateRepositoryFillAloneLeavesTheAgentToChoose"
           - "desktop/test/template-repository.test.tsx::F2.13-AC6"
           - "desktop/test/no-graph-rules.test.ts::the template repository fill reads only the index"
           - "desktop/e2e/demo.cjs::F2.13-AC6"
-        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation leaves only the declared warnings, sets every workspace to the root and changes only the placeholder lines (the # FILL: comment is kept). Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Fill in later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Fill in later and an empty list send no edit and keep the draft byte-identical. e2e (slice D): agent-scoped-approval created with a listed repository chosen shows no issue, saves a file that differs from the template only in the id and the workspace line (the # FILL: comment kept), and the CLI reports no E_NODE_CONFIG_INVALID."
+        note: "Slice D2. Engine half: one set_config per workspace placeholder through the real edit operation changes only that line (the # FILL: comment is kept); with the agent chosen too (ADR-0089) only the declared warnings remain. Desktop half: the Repository choice in the New graph picker and setup's first-graph step (Choose later by default, ready entries only, absent with an empty list), the fill applied to the new draft as one edit before any save, a refused fill keeps the F2.12 draft; Choose later and an empty list send no edit and keep the draft byte-identical. e2e (slice D): agent-scoped-approval created with a listed repository chosen saves a file that differs from the template only in the id and the workspace line (the # FILL: comment kept); that engine has no agent connected, so the one diagnostic left is the adapter's (changed with ADR-0089, not yet run)."
       - id: F2.13-AC7
         text: "The inspector fills the Agent workspace from the list; New run names the listed repository an Agent node uses or warns it is not listed."
         status: met

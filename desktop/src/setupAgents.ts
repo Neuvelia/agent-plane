@@ -86,7 +86,7 @@ export function agentStates(report: CapabilityReport, settings: AgentSettings | 
     .map(({ s }) => s)
 }
 
-/** Shown without folding when no agent is on this computer at all: the two that have a bundled graph. */
+/** Shown without folding when no agent is on this computer at all. */
 const FIRST_CHOICES = ['codex', 'claude']
 
 /** The rows shown outright and those folded under "Other agents" (only when more than three are not installed). */
@@ -96,16 +96,6 @@ export function foldAgents(states: readonly AgentState[]): { shown: AgentState[]
   const rest = states.filter((s) => s.kind !== 'missing')
   const folded = rest.length > 0 ? missing : missing.filter((s) => !FIRST_CHOICES.includes(s.id))
   return { shown: states.filter((s) => !folded.includes(s)), folded }
-}
-
-/**
- * The agents whose bundled graph setup may offer: connected, with the key that graph names. Claude Code's
- * template names ANTHROPIC_API_KEY only, so a subscription token alone would stop its first run.
- */
-export function agentsForGraphs(states: readonly AgentState[], settings: AgentSettings | null): Set<string> {
-  const ready = (id: string, key: string) =>
-    states.some((s) => s.id === id && s.kind === 'connected') && !!settings?.adapters.find((a) => a.id === id)?.env.some((e) => e.name === key && e.set)
-  return new Set(ready('claude', 'ANTHROPIC_API_KEY') ? ['claude'] : [])
 }
 
 /** The one sentence about a part other than an agent that is wrong on this computer. */

@@ -35,7 +35,7 @@ const agent = (id: string, display: string, names: [string, boolean][]): AgentRo
 // Claude Code is connected, but neither of the names it accepts is set.
 const keyMissing: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [agent('claude', 'Claude Code', [['ANTHROPIC_API_KEY', false], ['CLAUDE_CODE_OAUTH_TOKEN', false]]), { ...agent('cursor-agent', 'Cursor CLI', []), file: null, source: 'none' }] }
 const mixed = { report: setupMixed }
-// Claude Code connected with its key: the one agent graph setup offers.
+// Claude Code connected with its key: setup offers the agent graph with it.
 const claudeReady: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [agent('claude', 'Claude Code', [['ANTHROPIC_API_KEY', true]])] }
 
 export const StepWelcome: S = story({ report: linux }, {}, 'welcome')
@@ -63,7 +63,7 @@ export const StepFirstGraph: S = story({ report: linux }, {}, 'graph')
 export const StepFirstGraphWithAgent: S = story({ report: claudeConnected }, { agents: { settings: claudeReady } }, 'graph')
 export const StepFirstGraphWindows: S = story({ report: setupWindows }, {}, 'graph')
 // F2.13 requirement 11: the agent card offers the "Repository" choice from the repository list.
-export const StepFirstGraphRepositoryChoice: S = story({ report: claudeConnected }, { agents: { settings: claudeReady }, repositories: { items: [{ id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' }] } }, 'graph', click('[data-testid="setup-template-fix-issue-claude"]'))
+export const StepFirstGraphRepositoryChoice: S = story({ report: claudeConnected }, { agents: { settings: claudeReady }, repositories: { items: [{ id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' }] } }, 'graph', click('[data-testid="setup-template-fix-issue"]'))
 export const StepFirstGraphBlankPicked: S = story({ report: linux }, {}, 'graph', click('[data-testid="setup-template-blank"]'))
 
 // The whole window on first launch: no sidebar and no bar.

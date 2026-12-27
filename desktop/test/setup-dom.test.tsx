@@ -227,9 +227,9 @@ describe('setup Create button', () => {
     await click('setup-progress-graph')
     const text = (ids: string | null) => (ids ?? '').split(' ').map((id) => document.getElementById(id)!.textContent)
     const input = q('setup-template-parallel-shell')!
-    expect(text(input.getAttribute('aria-labelledby'))).toEqual(['Do two things at once', 'Recommended'])
+    expect(text(input.getAttribute('aria-labelledby'))).toEqual(['Two steps at once', 'Recommended'])
     expect(text(input.getAttribute('aria-describedby'))).toEqual(['Two commands run side by side, then a third one puts their results together.'])
-    expect(text(q('setup-template-fix-issue-claude')!.getAttribute('aria-describedby'))).toContain('You choose the folder it works in.')
+    expect(text(q('setup-template-fix-issue')!.getAttribute('aria-describedby'))).toEqual(['You describe the problem, Claude Code fixes it, and you check the changes.', 'You choose the folder it works in.'])
     const ids = [...host.querySelectorAll('[id]')].map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
   })

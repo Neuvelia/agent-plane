@@ -2,7 +2,7 @@
  "definition": {
   "schema_version": 0,
   "id": "new-graph",
-  "name": "Agent with scope check and approval",
+  "name": "Give AI a task",
   "metadata": {
    "layout": {
     "nodes": {
@@ -69,7 +69,7 @@
      "context_inputs": [
       "task"
      ],
-     "prompt": "Start the coding agent on this task? This may use a paid model."
+     "prompt": "Start the AI agent on this task? This may use a paid model."
     },
     "outputs": {
      "decision": {
@@ -116,7 +116,7 @@
      }
     },
     "config": {
-     "adapter": "codex",
+     "adapter": "",
      "allowed_paths": [
       "src/"
      ],
@@ -181,7 +181,7 @@
   {
    "severity": "error",
    "code": "E_NODE_CONFIG_INVALID",
-   "message": "config.workspace must be an absolute local path",
+   "message": "config.adapter must be a nonempty string",
    "graph_id": "new-graph",
    "location": {
     "node_id": "implement",
@@ -281,6 +281,58 @@
       "none",
       "worktree"
      ]
+    },
+    {
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "key": "write",
+         "kind": "path_list",
+         "item": {
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string",
+          "format": "scope_pattern"
+         }
+        }
+       ]
+      },
+      {
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.commands",
+       "key": "commands",
+       "kind": "list",
+       "item": {
+        "id": "node.config.policy.commands.item",
+        "kind": "string",
+        "format": "command"
+       }
+      }
+     ]
     }
    ],
    "outputs": [
@@ -315,6 +367,22 @@
       "default": 3,
       "min": 1,
       "max": 10
+     },
+     {
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true,
+        "enum": [
+         "red"
+        ]
+       }
+      ]
      }
     ],
     "gate": [
@@ -685,6 +753,16 @@
      "kind": "string"
     },
     {
+     "id": "shell.config.isolation",
+     "key": "isolation",
+     "kind": "enum",
+     "default": "none",
+     "enum": [
+      "none",
+      "worktree"
+     ]
+    },
+    {
      "id": "shell.config.env_allowlist",
      "key": "env_allowlist",
      "kind": "list",
@@ -727,6 +805,58 @@
      "key": "stdout_json",
      "kind": "bool",
      "default": false
+    },
+    {
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "key": "write",
+         "kind": "path_list",
+         "item": {
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string",
+          "format": "scope_pattern"
+         }
+        }
+       ]
+      },
+      {
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.commands",
+       "key": "commands",
+       "kind": "list",
+       "item": {
+        "id": "node.config.policy.commands.item",
+        "kind": "string",
+        "format": "command"
+       }
+      }
+     ]
     }
    ],
    "outputs": [
@@ -763,6 +893,22 @@
       "default": 3,
       "min": 1,
       "max": 10
+     },
+     {
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true,
+        "enum": [
+         "red"
+        ]
+       }
+      ]
      }
     ],
     "gate": [
@@ -1016,5 +1162,5 @@
   }
  },
  "status": "invalid",
- "version": "sha256-v0:156dd3b46fbfaa14e275150424194da7ebd686a755335b185a19eca9834631f9"
+ "version": "sha256-v0:cde38871c74dc4772abedc99fd0dbfcbb0c893806ba1782131a6d4e50b873c3d"
 }
