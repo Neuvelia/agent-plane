@@ -134,7 +134,7 @@ func (h *Handle) prove(ctx context.Context) error {
 		return err
 	}
 	h.pointer, h.metadata = pointer, metadata
-	return h.readLock()
+	return h.readAdopted()
 }
 
 // proveWithoutPointer accepts an empty directory, and one that still has files
@@ -154,7 +154,7 @@ func (h *Handle) proveWithoutPointer(ctx context.Context) error {
 	}
 	h.pointer, h.metadata = []byte("gitdir: "+filepath.ToSlash(metadata)+"\n"), metadata
 	h.restorePointer = true
-	return h.readLock()
+	return h.readAdopted()
 }
 
 // registration is the only metadata directory of the node run in the source
@@ -234,6 +234,16 @@ func registers(metadata, path string) bool {
 	}
 	dir, err := canonpath.Resolve(filepath.Dir(name))
 	return err == nil && dir == path && filepath.Base(name) == gitPointer
+}
+
+// readAdopted records the links Remove compares, then accepts the lock.
+func (h *Handle) readAdopted() error {
+	links, err := readLinks(h.metadata)
+	if err != nil {
+		return notProven("the Git directory of the worktree cannot be read", err)
+	}
+	h.links = links
+	return h.readLock()
 }
 
 // readLock accepts only the lock of an interrupted add: any other was put there

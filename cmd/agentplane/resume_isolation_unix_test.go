@@ -99,11 +99,11 @@ type gitStep struct {
 var (
 	beforeAdd       = gitStep{pattern: `*"worktree add"*`}
 	afterAdd        = gitStep{pattern: `*"worktree add"*`, after: true}
-	afterUnitRef    = gitStep{pattern: `*"update-ref refs/agentplane/"*"/units/"*`, after: true}
-	beforeIntegrate = gitStep{pattern: `*"update-ref refs/agentplane/"*"/integrated "*`}
-	afterIntegrate  = gitStep{pattern: `*"update-ref refs/agentplane/"*"/integrated "*`, after: true}
-	beforeReset     = gitStep{pattern: `*"update-ref --no-deref"*`}
-	afterReset      = gitStep{pattern: `*"update-ref --no-deref"*`, after: true}
+	afterUnitRef    = gitStep{pattern: `*"update-ref --no-deref refs/agentplane/"*"/units/"*`, after: true}
+	beforeIntegrate = gitStep{pattern: `*"update-ref --no-deref refs/agentplane/"*"/integrated "*`}
+	afterIntegrate  = gitStep{pattern: `*"update-ref --no-deref refs/agentplane/"*"/integrated "*`, after: true}
+	beforeReset     = gitStep{pattern: `*"update-ref --no-deref"*"/integrated "*`}
+	afterReset      = gitStep{pattern: `*"update-ref --no-deref"*"/integrated "*`, after: true}
 	beforeRemove    = gitStep{pattern: `*"worktree remove"*`}
 	afterRemove     = gitStep{pattern: `*"worktree remove"*`, after: true}
 )

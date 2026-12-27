@@ -134,7 +134,7 @@ agentplane version
 API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
 
 `runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
-not offered on Windows yet). Succeeded nodes are not run again. A node that started without a recorded end may have had
+not offered on Windows yet, and the desktop app has no resume control). Nodes recorded as succeeded are not run again; results are recorded when all nodes running together have ended, so a node that finished beside one still running counts as started without a recorded end (whether to record each node as it ends is an open owner question). A node that started without a recorded end may have had
 side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
 retry is also refused while files that the interrupted node changed outside its allowed paths still differ. A node
 that the execution policy had blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run. A resume

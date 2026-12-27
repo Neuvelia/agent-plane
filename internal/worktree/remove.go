@@ -12,8 +12,9 @@ import (
 // Remove deletes a worktree this manager created, including untracked and
 // ignored files inside it. It never accepts a path, so a graph-controlled
 // string can never select what is deleted, and it refuses a path that now leads
-// somewhere else, such as the source checkout, and a worktree with a mount in
-// it. On failure the directory is left in place and stays tracked, so the caller
+// somewhere else, such as the source checkout, a worktree whose .git file or
+// metadata directory is not as it was at creation, and one with a mount in it.
+// On failure the directory is left in place and stays tracked, so the caller
 // can report its path and retry.
 //
 // Mounts are checked twice. The first check comes before anything touches the
@@ -28,6 +29,9 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	}
 	if redirected(h.path) {
 		return fail(CodeReplaced, "the worktree root was replaced and now leads somewhere else; nothing was deleted. Inspect it yourself, and do not delete it with git worktree remove --force: that can delete the files it leads to", nil)
+	}
+	if err := h.checkLinks(); err != nil {
+		return err
 	}
 	if err := m.refuseMounts(h); err != nil {
 		return err

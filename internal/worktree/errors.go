@@ -17,7 +17,7 @@ const (
 	CodeGitVersion   Code = "git_version"   // Git missing or older than 2.38
 	CodeDirtyTracked Code = "dirty_tracked" // tracked files have uncommitted changes
 	CodeSubmodule    Code = "submodule"     // source contains a gitlink
-	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter driver
+	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter or merge driver
 	CodeWorktreeRoot Code = "worktree_root" // unsafe or unusable worktree root
 	CodePathTooLong  Code = "path_too_long" // a tracked path does not fit below the worktree root (Windows)
 	CodeCreate       Code = "worktree_create"
@@ -65,6 +65,16 @@ func (e *Error) MountRefused() bool { return e.Code == CodeMounted || e.Code == 
 
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}
+}
+
+// annotate returns cause, keeping the code and message of the *Error in of,
+// with note added to the message.
+func annotate(cause, of error, note string) error {
+	var found *Error
+	if !errors.As(of, &found) {
+		return cause
+	}
+	return fail(found.Code, found.Message+"; "+note, cause)
 }
 
 func asRunError(err error, target **gitstate.RunError) bool { return errors.As(err, target) }
