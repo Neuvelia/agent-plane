@@ -23,7 +23,7 @@ func (w *Writer) closeProcesses() {
 		r.file = nil       // a second Close of the writer does nothing
 	}()
 	if !r.ownsPath() {
-		r.warn(r.noticeOnce("could not be closed: the file was moved or replaced"))
+		r.notify("could not be closed: the file was moved or replaced")
 		return
 	}
 	if w.lock.held() {
@@ -77,7 +77,7 @@ func (r *ProcessRecord) finish(nothingLeft bool) {
 		return
 	}
 	if err := r.write(processLine{Type: closedLine}, maxProcessRecordBytes); err != nil {
-		r.warn(r.noticeOnce("could not be closed" + causeText(err)))
+		r.notify("could not be closed" + causeText(err))
 	}
 }
 

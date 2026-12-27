@@ -25,6 +25,7 @@ graph semantics, scheduler transitions or event schemas.
 | `runs list/show` and stored-run replay | `runs.go` |
 | `runs orphans`, the `processes` report of `runs show`, the `serve` start line and the real process table (F3.4 O4, ADR-0083) | `orphans.go`, `orphansreport.go`, `orphansrender.go`, `orphansserve.go`, `hostprocesses.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
+| The owned-process record of a run and its recorders (F3.4 O3) | `processrecord.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
 | `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
 
@@ -142,6 +143,13 @@ text may claim that nothing else is running. Windows writes no record and says
 so. Classification is in `internal/app/orphans`; this package only maps the
 stored segments, supplies the process table and prints.
 
+`run` and `serve` also write the record (O3): `processrecord.go` switches it on
+for the run's writer before the first event and composes every executor with it.
+A new executor or process start of a run must get its recorder there, or a clean
+looking record hides it. Git helpers of worktree isolation are not recorded yet
+(O7). The record, the watch renderer and the other warnings share one locked
+stderr per command.
+
 ## Choose regression tests
 
 - Routing, errors, JSON shape, redaction and typed inputs: `cli_test.go`,
@@ -160,6 +168,8 @@ stored segments, supplies the process table and prints.
 - `runs prune`, its exit codes and the serve-start retention: `prune_test.go`.
 - Process reports: `orphans_test.go` (fake process table, store unchanged),
   `orphans_unix_test.go`, `orphans_linux_test.go` (real processes).
+- Which processes a run records: `processrecord_unix_test.go`,
+  `processrecord_test.go`, `processrecord_windows_test.go`.
 - Worktree isolation flags, JSON/human result, exit codes and the
   no-isolation golden guard: `isolation_test.go`; Shell units:
   `isolation_shell_test.go`.

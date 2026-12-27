@@ -450,7 +450,7 @@ func TestProcessStartedBeforeTheRunDirectoryMakesTheRecordIncomplete(t *testing.
 
 func TestRecordAcceptsNoWarningsWriter(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
-	w := s.NewRecordingWriter(nil, nil)
+	w := recordingWriter(s, nil, nil)
 	w.Processes().Recorder(ProcessShell, "early").Starting() // prints the one line
 	if err := w.Append(started(runA, time.Now().UTC())); err != nil {
 		t.Fatal(err)

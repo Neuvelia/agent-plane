@@ -150,7 +150,7 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	cmd.Env = testEnvironment(c)
 	cmd.WaitDelay = time.Second
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	waitErr, err := runOwned(bounded, cmd, e.Termination, "test command")
+	waitErr, err := runOwned(bounded, cmd, e.ownership(), "test command")
 	out, outOmitted := stdout.Finish()
 	errs, errOmitted := stderr.Finish()
 	if err != nil {

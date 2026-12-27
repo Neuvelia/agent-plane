@@ -29,6 +29,11 @@ type Executor struct {
 	TestBound time.Duration
 	// Termination tunes how an owned process tree is stopped on cancellation.
 	Termination proctree.Policy
+	// Recorder gives the owned-process record of the check command of the node
+	// nodeID (ADR-0083); nil records nothing.
+	Recorder func(nodeID string) proctree.Recorder
+	// recorder is Recorder's answer for the node being evaluated.
+	recorder proctree.Recorder
 	// diffPath replaces the fixed diff binary in tests only; it never comes
 	// from graph configuration.
 	diffPath string //nolint:unused,nolintlint // read only by command_unix.go (darwin || linux); test seam
@@ -48,6 +53,9 @@ func (e Executor) ExecuteNode(ctx context.Context, id string, n graph.NodeDefini
 
 // ExecuteNodeObserved evaluates the Gate and reports its Check Result to o.Check.
 func (e Executor) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	if e.Recorder != nil {
+		e.recorder = e.Recorder(id)
+	}
 	out, err := e.execute(ctx, n, in, o)
 	if err != nil {
 		return nil, nil, fmt.Errorf("gate node %q: %w", id, err)

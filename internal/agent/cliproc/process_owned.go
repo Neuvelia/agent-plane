@@ -27,7 +27,7 @@ func Run(ctx context.Context, spec Spec) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	tree, err := proctree.Start(cmd)
+	tree, err := proctree.StartRecorded(cmd, nil, recorderFrom(ctx))
 	if err != nil {
 		return newError(StageStart, err, nil)
 	}
@@ -40,6 +40,7 @@ func Run(ctx context.Context, spec Spec) error {
 		// The leader ended on its own; sweep descendants it left in the group.
 		c.outcome, c.err = tree.Terminate(context.Background(), spec.Policy)
 	}
+	tree.Settle()
 	return classify(ctx, waitErr, c)
 }
 
