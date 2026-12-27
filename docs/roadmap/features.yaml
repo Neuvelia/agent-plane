@@ -6,7 +6,7 @@ schema_version: 1
 needs_decision:
   - id: F1.6b-Q3
     feature: F1.6b
-    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
+    text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link, or an existing empty file, which no reply can edit)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
@@ -38,6 +38,8 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/validation_test.go::TestUnknownNodeTypeIsABlockingDiagnosticWithTheNodeAndPath"
+          - "internal/adapter/yamlgraph/bounds_test.go::TestParseBoundsAliasesAndNesting"
+          - "internal/api/docs_test.go::TestValidateAnswersASelfReferringMergeAndKeepsServing"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateReportsMissingInputAndOutput"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateDetectsTwoNodeCycle"
         issue: 178
@@ -823,7 +825,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: done
+    status: partial
     owner_package: ui
     spec: docs/features/F2.12-graph-templates.md
     depends_on: ["F2.1", "F2.4"]
@@ -834,6 +836,15 @@ features:
         evidence:
           - "desktop/test/templates.test.tsx::F2.12-AC1"
           - "cmd/agentplane/templates_test.go::TestTemplateDraftsOpenEditableAndRoundTrip"
+      - id: F2.12-AC2
+        text: "Na Windows są wbudowane grafy robiące to samo co ich odpowiedniki dla Linuksa i macOS, tylko wypisujące tekst; wybór pokazuje najpierw grafy dla bieżącego systemu."
+        status: met
+        evidence:
+          - "cmd/agentplane/templates_test.go::TestWindowsTemplatesMirrorTheirCounterparts"
+          - "desktop/test/templates.test.tsx::F2.12-AC2"
+      - id: F2.12-AC3
+        text: "Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows)."
+        status: open
     out_of_scope:
       - "Publiczny marketplace poza MVP."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0052"]
@@ -925,7 +936,7 @@ features:
     decisions: ["ADR-0070"]
     divergences: []
     tasks: [207]
-    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); run_resumed nic jeszcze nie emituje. T1 gotowe: run i serve --resumable zapisują wejścia grafu i zaakceptowane wyjścia w values/SHA256.json oraz manifest resume.json (0600, poza eksportem, bez redakcji wartości), node_finished niesie value_ref, a po błędzie zapisu zdarzeń taki run nie startuje node'a ani próby. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). T4a gotowe: store.Reopen i Proceed (blokada runu, walidacja logu, usunięcie urwanej ostatniej linii dopiero po preconditions, writer przyjmujący najpierw run_resumed) i resume_count w runs list/show; runs resume jeszcze nie istnieje. F3.3-Q9 do Q11 rozstrzygnięte 2026-12-23 (Q9 i Q11 opcja a, Q10 opcja b, która zastąpiła a; poprawka ADR-0070) i zastosowane w planerze: node failed w logu tylko kończy run jako failed bez --retry (ma pierwszeństwo przed zapisanym anulowaniem, co zawęża Q6), --approve/--reject dotyczą node'a human, który czeka, jest pending albo jest niepewny i podany w --retry, a resume, które tylko kończy run, nie sprawdza wartości, workspace ani refa integracji i nigdy go nie przesuwa. F3.3-Q12 i worktree niepewnego unitu rozstrzygnięte 2026-12-23: gdy wszystkie node'y się udały, a output grafu nie ma value_ref, resume tylko kończy run jako failed (graph_output); w resume, które tylko kończy run, o worktree niepewnego unitu decyduje zapisane --retain-worktrees. Przed T4b wymóg kompletnego logu: run z --resumable nie startuje node'a po błędzie zapisu zdarzeń (T1), a resume nie rusza, gdy pierwszy proces żyje (T4b, ADR-0083). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. T4b-1 gotowe: wejście runtime.Resume wykonuje plan przerwanego runu (run_resumed jako pierwsze zdarzenie, node'y kept nie są wykonywane, pozostały limit czasu runu, plan kończący run wg FR3); F3.3-Q14 = a i F3.3-Q15 = b rozstrzygnięte przez właściciela 2026-12-24 i zaimplementowane w domenie, Git i runtime: --retry jest odmawiane (E_RESUME_SCOPE_VIOLATION), dopóki ścieżki z czerwonego changed_files_scope porzuconego node runu różnią się od commita bazowego, fakty porzuconych node runów tylko podnoszą blast radius, a resume runu z redakcjami lub sekretami ostrzega secrets_not_compared (poprawka ADR-0070). T4b-1 odrzuca przed zapisem grafy z izolacją (T6) oraz (do T5) oczekujące node'y human i decyzje podane z góry. Otwarty attempt w kończącym resume zaimplementowano wg propozycji, do potwierdzenia przez właściciela. F3.4 O6 gotowe: resume.Build odmawia z E_RESUME_RUNNER_ALIVE i E_RESUME_ORPHAN_ALIVE, resztę znalezisk rekordu procesów zwraca jako ostrzeżenia planu, a wznowiony writer dopisuje własny segment rekordu; wywołuje to runs resume. Osierocony integrated.lock przeniesiony do T6. T4b-2 gotowe (2026-12-24): komenda agentplane runs resume (Linux i macOS) sprawdza wszystkie preconditions pod blokadą runu, odtwarza ustawienia z manifestu, wraca do katalogu workspace, ma kody wyjścia jak run, --json i --watch; komenda odmawia z E_RESUME_SCOPE_VIOLATION i podaje ścieżki, a resume z redakcjami lub sekretami ostrzega secrets_not_compared; otwarte: izolacja (T6), Windows (F3.4a). T5 gotowe (2026-12-24): oczekujący node human kontynuuje swój node run na zapisanym approval_requested, --approve/--reject decydują go oraz z góry node pending i ponawiany, a bez terminala decyzji wymaga tylko node, który to resume zapyta; kryterium 3 specyfikacji dowodzi TestResumeApprovesWaitingHumanNode (tylko Linux, pseudoterminal). Kryteria F3.3-AC1 i AC2 pozostają otwarte (T6 do T9)."
+    note: "Spec (draft) i ADR-0070 accepted przez właściciela 2026-12-21 (PR #208; analiza adopcji vs agent-control-plane). T0 (plan wdrożenia, mapa kryteriów, podział na zadania T1-T9) zapisane 2026-12-22. T2 gotowe: zdarzenie run_resumed i pole node_finished.value_ref w schemacie zdarzeń 21 (dekoder, walidator, fixture v21); run_resumed nic jeszcze nie emituje. T1 gotowe: run i serve --resumable zapisują wejścia grafu i zaakceptowane wyjścia w values/SHA256.json oraz manifest resume.json (0600, poza eksportem, bez redakcji wartości), node_finished niesie value_ref, a po błędzie zapisu zdarzeń taki run nie startuje node'a ani próby. T3 gotowe: czysty planer resume w internal/domain/resume (klasyfikacja node'ów z logu, oczekujące anulowanie runu, flagi --retry/--approve/--reject, czas działania zsumowany po segmentach, porównanie refa integracji, typowane odmowy E_RESUME_*); nic go jeszcze nie wywołuje (T4b). T4a gotowe: store.Reopen i Proceed (blokada runu, walidacja logu, usunięcie urwanej ostatniej linii dopiero po preconditions, writer przyjmujący najpierw run_resumed) i resume_count w runs list/show; runs resume jeszcze nie istnieje. F3.3-Q9 do Q11 rozstrzygnięte 2026-12-23 (Q9 i Q11 opcja a, Q10 opcja b, która zastąpiła a; poprawka ADR-0070) i zastosowane w planerze: node failed w logu tylko kończy run jako failed bez --retry (ma pierwszeństwo przed zapisanym anulowaniem, co zawęża Q6), --approve/--reject dotyczą node'a human, który czeka, jest pending albo jest niepewny i podany w --retry, a resume, które tylko kończy run, nie sprawdza wartości, workspace ani refa integracji i nigdy go nie przesuwa. F3.3-Q12 i worktree niepewnego unitu rozstrzygnięte 2026-12-23: gdy wszystkie node'y się udały, a output grafu nie ma value_ref, resume tylko kończy run jako failed (graph_output); w resume, które tylko kończy run, o worktree niepewnego unitu decyduje zapisane --retain-worktrees. Przed T4b wymóg kompletnego logu: run z --resumable nie startuje node'a po błędzie zapisu zdarzeń (T1), a resume nie rusza, gdy pierwszy proces żyje (T4b, ADR-0083). F3.3-Q8 rozstrzygnięte przez właściciela 2026-12-22 (na czacie, opcja a): runs resume z niepewnym node'em bez --retry odmawia z E_RESUME_UNCERTAIN_NODES przed jakimkolwiek zapisem i wymienia wszystkie niepewne node'y, a run zostaje interrupted (poprawka ADR-0070 decyzje 3 i 6). Q6, Q7.1 i Q7.2 rozstrzygnięte 2026-12-22 (na czacie, wszędzie opcja a): run z zapisanym anulowaniem resume kończy jako cancelled, run z --resumable zapisuje też wejścia grafu i manifest resume.json, a run bez --resumable jest odrzucany. T4b-1 gotowe: wejście runtime.Resume wykonuje plan przerwanego runu (run_resumed jako pierwsze zdarzenie, node'y kept nie są wykonywane, pozostały limit czasu runu, plan kończący run wg FR3); F3.3-Q14 = a i F3.3-Q15 = b rozstrzygnięte przez właściciela 2026-12-24 i zaimplementowane w domenie, Git i runtime: --retry jest odmawiane (E_RESUME_SCOPE_VIOLATION), dopóki ścieżki z czerwonego changed_files_scope porzuconego node runu różnią się od commita bazowego, fakty porzuconych node runów tylko podnoszą blast radius, a resume runu z redakcjami lub sekretami ostrzega secrets_not_compared (poprawka ADR-0070). Decyzja właściciela 2026-12-27 (poprawka ADR-0070): niepewny node, którego ostatni node run ma zapisany czerwony wynik execution_policy albo secret_in_workspace z trybu enforce, nie jest uruchamiany ponownie (E_RESUME_POLICY_BLOCKED, także z --retry); zapisy z trybu audit niczego nie blokują. T4b-1 odrzuca przed zapisem grafy z izolacją (T6) oraz (do T5) oczekujące node'y human i decyzje podane z góry. Otwarty attempt w kończącym resume zaimplementowano wg propozycji, do potwierdzenia przez właściciela. F3.4 O6 gotowe: resume.Build odmawia z E_RESUME_RUNNER_ALIVE i E_RESUME_ORPHAN_ALIVE, resztę znalezisk rekordu procesów zwraca jako ostrzeżenia planu, a wznowiony writer dopisuje własny segment rekordu; wywołuje to runs resume. Osierocony integrated.lock przeniesiony do T6. T4b-2 gotowe (2026-12-24): komenda agentplane runs resume (Linux i macOS) sprawdza wszystkie preconditions pod blokadą runu, odtwarza ustawienia z manifestu, wraca do katalogu workspace, ma kody wyjścia jak run, --json i --watch; komenda odmawia z E_RESUME_SCOPE_VIOLATION i podaje ścieżki, a resume z redakcjami lub sekretami ostrzega secrets_not_compared; otwarte: izolacja (T6), Windows (F3.4a). T5 gotowe (2026-12-24): oczekujący node human kontynuuje swój node run na zapisanym approval_requested, --approve/--reject decydują go oraz z góry node pending i ponawiany, a bez terminala decyzji wymaga tylko node, który to resume zapyta; kryterium 3 specyfikacji dowodzi TestResumeApprovesWaitingHumanNode (tylko Linux, pseudoterminal). Kryteria F3.3-AC1 i AC2 pozostają otwarte (T6 do T9)."
   - id: F3.4
     name: "Cancellation i Timeouts"
     kind: roadmap
@@ -1178,6 +1189,8 @@ features:
           - "internal/shell/launch_test.go::TestCommandOutsideAllowlistNeverStarts"
           - "internal/runtime/policy_launch_test.go::TestLaunchRefusalBlocksNodeWithRedCheck"
           - "cmd/agentplane/policy_launch_test.go::TestRunEnforceRefusedLaunchEndsPolicyBlocked"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
+          - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
         note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
       - id: F3.9-AC5
@@ -1196,6 +1209,9 @@ features:
         evidence:
           - "internal/runtime/policy_launch_test.go::TestAuditViolationIsRecordedAndOutcomeUnchanged"
           - "cmd/agentplane/policy_launch_test.go::TestRunAuditRecordsRefusedLaunchAndSucceeds"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommand"
+          - "cmd/agentplane/policy_gate_launch_test.go::TestRunAuditRecordsRefusedGateCommandInBaselineAndAttempt"
+          - "internal/runtime/policy_gate_launch_test.go::TestAuditRecordsRefusedGateCommandOfAnAgentNode"
           - "internal/runtime/policy_workspace_test.go::TestAuditMarksUnobservablePermissions"
           - "internal/runtime/policy_workspace_test.go::TestEnforceSecretInWorkspaceBlocksNode"
           - "cmd/agentplane/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"
@@ -2736,6 +2752,12 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs::F2.1b-AC6"
+      - id: F2.1b-AC7
+        text: "Na każdym końcu grafu jest plus, który jedną paczką operacji dodaje połączony krok; jedno Cofnij go usuwa, odmowa niczego nie zmienia; ukryty w grafie tylko do odczytu; obsługiwany z klawiatury."
+        status: met
+        evidence:
+          - "desktop/test/add-after.test.tsx::F2.1b-AC7"
+          - "internal/adapter/yamlgraph/edit/add_after_test.go::F2.1b-AC7"
     out_of_scope: ["Test this step, Run from this step, komentarze na płótnie, kopiowanie i duplikowanie kroku (pokazane jako Soon)", "Zmiana nazwy, duplikowanie, pokazanie w folderze, kopiowanie ścieżki i usuwanie pliku grafu (pokazane jako Soon; ADR-0021)"]
     decisions: ["ADR-0050"]
     divergences: []
@@ -3677,19 +3699,23 @@ features:
       - id: F1.6b-AC4
         text: "Zdalny endpoint bez data_egress: remote kończy preflight błędem; fake serwer nie dostaje żadnego żądania."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
       - id: F1.6b-AC5
         text: "Sekret w plikach scope przy zdalnym endpoincie zatrzymuje node przed żądaniem; wartość nie trafia do eventów."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/scan_test.go::TestSecretInOutgoingContentStopsBeforeAnyRequest"
       - id: F1.6b-AC6
         text: "Usage od providera jest zapisane per attempt; brak usage nie jest zapisany jako zero."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/response_test.go::TestUsageIsOnlyWhatTheProviderReturned"
       - id: F1.6b-AC7
         text: "URL z poświadczeniami, klucz API, prompt i treść plików nie występują w eventach ani summary.json."
         status: open
-        evidence: []
+        evidence:
+          - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
       - id: F1.6b-AC8
         text: "Grafy bez loop.tiers zachowują semantic hash i zachowanie F1.6."
         status: met
@@ -3701,7 +3727,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku. Slice 3 (2026-12-23): prompt, kontrola egressu (zgoda i skan sekretów) i klient HTTP w internal/agent/model, nadal niepodpięte (żaden graf, flaga ani komenda nie wywoła żądania); dowody AC4-AC7 to tylko część biblioteczna, więc kryteria zostają open do czasu podpięcia."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
@@ -3810,8 +3836,9 @@ features:
     acceptance:
       - id: F0.1a-AC1
         text: "Syntetyczny korpus pokrywający tabelę mapowania importuje się bez błędów graph validate; ostrzeżenia zgadzają się z raportem."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/agentplane/graphimport_test.go::TestImportedCorpusValidatesAndWarningsMatchTheReport"
       - id: F0.1a-AC2
         text: "Dwie niezależne gałęzie shell zasilające trzeci node przez stdout dają po imporcie ten sam wynik co plik referencyjny i działają równolegle."
         status: met
@@ -3832,6 +3859,7 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/graphimport_test.go::TestImportIsDeterministic"
+          - "cmd/agentplane/graphimport_slice2_test.go::TestImportOfForeachAndHumanMatchesTheGoldenGraph"
       - id: F0.1a-AC6
         text: "Stdout upstream z $(touch pwned) trafia downstream jako dane; plik pwned nie powstaje."
         status: met
@@ -3842,7 +3870,7 @@ features:
     decisions: ["ADR-0069"]
     divergences: []
     tasks: [206]
-    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208)."
+    note: "Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0069 accepted przez właściciela 2026-12-21 (PR #208). Wycinki 1 i 2 zaimplementowane, AC1-AC6 spełnione; import prawdziwych grafów z sekcji Validation ADR-0069 nie został wykonany."
   - id: F3.9d
     name: "Blast radius v0"
     kind: derived
@@ -3929,6 +3957,9 @@ features:
         evidence:
           - "internal/domain/blastradius/covered_test.go::TestBlastRadiusChainsSurfaceTheProducer"
           - "internal/runtime/blastradius_chain_test.go::TestChainsBehindAReadOnlyNodeSurfaceTheProducerLevel"
+          - "internal/runtime/blastradius_attempts_test.go::TestBlastRadiusCoversEveryAttempt"
+          - "internal/runtime/blastradius_facts_internal_test.go::TestBlastFactsKeepEveryScopeCheck"
+          - "desktop/test/approval-context.test.tsx::F3.9d-AC7"
         issue: 368
         note: "T1: część domenowa; T3 (#368): runtime w prawdziwym repozytorium Git, zmiana poza zakresem obserwowana przez Git daje L3 ze ścieżką w obu łańcuchach."
       - id: F3.9d-AC8
@@ -4230,6 +4261,13 @@ features:
           - "desktop/test/run-cancel.test.tsx::F2.14-AC10"
           - "desktop/e2e/demo.cjs::F2.14-AC10"
         issue: 334
+      - id: F2.14-AC11
+        text: "Settings, Agents offers Connect for an agent the engine found, with nothing chosen, on Linux and macOS: main looks for the command named like the adapter id in the absolute PATH directories by stat only, saves it only after a native confirmation that shows the full path (Cancel is the default), applies it like a chosen program, and no path crosses the bridge (ADR-0088)."
+        status: met
+        evidence:
+          - "desktop/test/connect-found-agent.test.ts::F2.14-AC11"
+          - "desktop/test/settings-agents.test.tsx::F2.14-AC11"
+          - "cmd/agentplane/connect_command_test.go::TestAdapterCommandIsItsID"
     out_of_scope:
       - "Cloud or remote runners, agent marketplaces, usage/cost (F3.10), budgets (F5.11)."
       - "Policy language and keychain provider (F3.9); keys come only from the app's environment (ADR-0062; ADR-0080 adds the login shell for configured adapters, F2.14a)."
@@ -4237,7 +4275,7 @@ features:
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
       - "Per-run workspace override (decided (#210): the graph file is the contract, no per-run override) and the uncommitted-file count (#211)."
-    decisions: ["ADR-0060", "ADR-0062", "ADR-0079"]
+    decisions: ["ADR-0060", "ADR-0062", "ADR-0079", "ADR-0088"]
     divergences: []
     tasks: [283, 188, 333, 334, 370]
     note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run: rozstrzygnięte (#210 D1=A): kontraktem jest plik grafu, bez nadpisania per run; fragment #283 D4=A o worktree per run jest z tym sprzeczny i czeka na potwierdzenie właściciela (spec, Open questions 1). Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
@@ -4419,11 +4457,17 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::REL1-AC6"
         note: "Cause confirmed on Linux with --log-net-log (2026-12-22): the only request outside loopback was https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic (spellchecker dictionary); setSpellCheckerEnabled(false) alone still downloaded it, an empty language list stops it. Without the fix the e2e fails with redirector.gvt1.com; with it, desktop e2e: OK. Engine calls from main use Node's fetch and are outside the net-log; the release smoke test's packet capture of requirement 8 stays open."
+      - id: REL1-AC7
+        text: "The package configuration turns off the runAsNode, NODE_OPTIONS and inspector-argument fuses and turns on only-load-from-app.asar and embedded ASAR integrity validation (checked by Electron on macOS and Windows only) (REL1 requirement 15)."
+        status: met
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC7"
+        note: "ADR-0030 amendment 2026-12-26. Read back from an unpacked Linux x64 build on 2026-12-26 (electron-fuses read), which also started its bundled sidecar and ignored ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect. The macOS arm64 package was built, checked and started in CI on 2026-12-26; its fuses were not read back. Not run on Windows yet."
     out_of_scope: []
     decisions: ["ADR-0030"]
     divergences: []
     tasks: [384, 389]
-    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, fuses (wym. 15), licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler
