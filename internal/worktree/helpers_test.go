@@ -16,6 +16,16 @@ import (
 // It is the test's independent oracle; production code goes through gitstate.Run.
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
+	cmd := gitCommand(t, dir, args...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func gitCommand(t *testing.T, dir string, args ...string) *exec.Cmd {
+	t.Helper()
 	git, err := gitlocate.ResolveGit()
 	if err != nil {
 		t.Fatal(err)
@@ -23,11 +33,7 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	cmd := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
-	return strings.TrimSpace(string(out))
+	return cmd
 }
 
 func writeFile(t *testing.T, path, content string) {

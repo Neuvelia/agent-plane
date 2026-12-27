@@ -94,7 +94,8 @@ func permissionFields(prefix string) []fields.Field {
 // NodePolicyField describes config.policy of Shell and Agent nodes (F3.9a).
 // Both executors list it in their ConfigFields and check its value with
 // ReadNodePolicy, so the graph package owns its grammar. An absent key
-// restricts nothing; nothing enforces a declared key until F3.9a T4-T7.
+// restricts nothing; what a declared key enforces is F3.9a's decision table
+// (internal/app/permissions).
 func NodePolicyField() fields.Field {
 	return fields.Field{ID: "node.config.policy", Key: policyKey, Kind: fields.Group, Fields: permissionFields("node.config.policy")}
 }

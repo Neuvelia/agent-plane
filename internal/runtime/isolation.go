@@ -10,6 +10,7 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/domain/scope"
 	"agentplane/internal/gitstate"
 )
 
@@ -63,6 +64,20 @@ type WorkspaceIntegration struct {
 	Omitted       int
 	TipCommit     string
 	ChangedPaths  int
+	// OutOfScope lists, sorted, the paths outside the unit's rules. When it is
+	// not empty nothing was integrated.
+	OutOfScope []string
+	// OutOfScopeByMerge says that only merging with another unit's rename
+	// would put the unit's changes outside its rules.
+	OutOfScopeByMerge bool
+}
+
+// IntegrationUnit is one unit to integrate.
+type IntegrationUnit struct {
+	Commit string
+	// Rules, when set, are the only paths the unit may change (F3.9
+	// requirement 15); nil restricts nothing.
+	Rules *scope.Rules
 }
 
 // WorkspaceManager is the consumer-owned port to Git worktree isolation. The
@@ -73,9 +88,14 @@ type WorkspaceManager interface {
 	Preflight(ctx context.Context, sourceWorkspace string) (WorkspaceSource, error)
 	Create(ctx context.Context, source WorkspaceSource, runID, nodeRunID string) (Workspace, error)
 	Snapshot(ctx context.Context, workspace Workspace, unitRef string) (WorkspaceSnapshot, error)
+	// Delivered lists the paths, relative to the workspace root, that
+	// integrating the workspace now would change compared with the base commit.
+	// It changes nothing that a later command in the workspace can see.
+	Delivered(ctx context.Context, workspace Workspace) ([]string, error)
 	// Integrate builds only on recordedTip, the commit the run last recorded
-	// for tipRef (empty: none yet).
-	Integrate(ctx context.Context, source WorkspaceSource, tipRef, recordedTip, unitCommit string) (WorkspaceIntegration, error)
+	// for tipRef (empty: none yet). It integrates nothing of a unit that
+	// changes a path outside the unit's rules.
+	Integrate(ctx context.Context, source WorkspaceSource, tipRef, recordedTip string, unit IntegrationUnit) (WorkspaceIntegration, error)
 	// Remove deletes the workspace. Its error may be a cleanupRefusal, whose
 	// advice reaches the run result.
 	Remove(ctx context.Context, workspace Workspace) error
@@ -298,7 +318,8 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 // integration ref. It runs on the coordinator, in the sorted acceptance order,
 // after the unit's values are frozen. It reports whether the node may succeed;
 // on false the node has already been moved to its terminal state. Accepted
-// values are never rewritten and no unit is rerun.
+// values are never rewritten and no unit is rerun; a refusal under paths.write
+// withdraws the values of the refused unit (refuseIntegration).
 func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt events.AttemptID) bool {
 	state := m.worktrees[id]
 	fail := func(code, step string, err error) bool {
@@ -321,9 +342,12 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 		return fail("E_WORKSPACE_SNAPSHOT", "snapshotting the isolated workspace", err)
 	}
 	state.unitRef, state.unitCommit = unitRef, snapshot.Commit
-	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, m.tipCommit, snapshot.Commit)
+	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, m.tipCommit, m.integrationUnit(id, snapshot.Commit))
 	if err != nil {
 		return fail("E_WORKSPACE_INTEGRATE", "integrating the unit", err)
+	}
+	if len(result.OutOfScope) > 0 {
+		return m.refuseIntegration(id, attempt, result)
 	}
 	if result.Conflict {
 		return m.recordConflict(id, attempt, unitRef, snapshot.Commit, result, fail)

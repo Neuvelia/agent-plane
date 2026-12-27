@@ -368,7 +368,12 @@ scan window F3.9a T6b adds two policy facts: a red scan result is a `policy_viol
 (the fifth value, valid on `policy_violation` only; ADR-0029 amendment), `recorded` in audit mode and `blocked`
 in enforce mode, where it fails every grant holder whose window saw the value (isolated nodes are attributed
 exactly); and in audit mode a Shell node whose cwd is a Git work tree root records its writes outside
-`paths.write` as an `out_of_scope_write` violation. A window that could not be read (event schema 24, ADR-0086) blocks the
+`paths.write` as an `out_of_scope_write` violation. F3.9a T7 records the same for an Agent node, shared or
+isolated, in audit mode. In enforce mode an isolated Agent is held by a second path that needs no window: the worker
+asks the workspace manager what integration would deliver after each attempt and each Gate verdict, and
+`worktree.Manager.Integrate` refuses a unit that changes a path outside its rules, comparing both the unit with the
+base commit and the merged tree with the previous tip. Either gives a `blocked` `out_of_scope_write` violation and
+`policy_blocked`; the worktree is no sandbox, so a write outside it is not seen. A window that could not be read (event schema 24, ADR-0086) blocks the
 node in enforce mode (`scan_unobserved`, a red `execution_policy` Check Result, `policy_blocked`) and is recorded as a
 `scan_unobserved` violation in audit mode, while the F3.8 check stays green `secret_scan_unobserved`.
 

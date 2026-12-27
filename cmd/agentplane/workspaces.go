@@ -208,13 +208,13 @@ func (n nodeWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, r
 	return gitWorkspace{h}, nil
 }
 
-func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recordedTip, unitCommit string) (runtime.WorkspaceIntegration, error) {
+func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recordedTip string, unit runtime.IntegrationUnit) (runtime.WorkspaceIntegration, error) {
 	m, err := n.manager()
 	if err != nil {
 		return runtime.WorkspaceIntegration{}, err
 	}
-	res, err := m.Integrate(ctx, n.source(s), tipRef, recordedTip, unitCommit)
-	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
+	res, err := m.Integrate(ctx, n.source(s), tipRef, recordedTip, worktree.Unit(unit))
+	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope, OutOfScopeByMerge: res.OutOfScopeByMerge}, err
 }
 
 // ResetIntegration implements runtime.ResumeWorkspaces.
@@ -275,8 +275,8 @@ func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, r
 }
 
 // Integrate implements runtime.WorkspaceManager.
-func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recordedTip, unitCommit string) (runtime.WorkspaceIntegration, error) {
-	return nodeWorkspaces{gitWorkspaces: g}.Integrate(ctx, s, tipRef, recordedTip, unitCommit)
+func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recordedTip string, unit runtime.IntegrationUnit) (runtime.WorkspaceIntegration, error) {
+	return nodeWorkspaces{gitWorkspaces: g}.Integrate(ctx, s, tipRef, recordedTip, unit)
 }
 
 func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref string) (runtime.WorkspaceSnapshot, error) {
@@ -290,6 +290,20 @@ func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref s
 	}
 	res, err := m.Snapshot(ctx, gw.handle, ref)
 	return runtime.WorkspaceSnapshot{Commit: res.Commit, ChangedPaths: res.ChangedPaths}, err
+}
+
+// Delivered implements runtime.WorkspaceManager; it only reads, so it records
+// no Git process.
+func (g *gitWorkspaces) Delivered(ctx context.Context, w runtime.Workspace) ([]string, error) {
+	m, err := g.manager()
+	if err != nil {
+		return nil, err
+	}
+	gw, ok := w.(gitWorkspace)
+	if !ok {
+		return nil, errors.New("workspace was not created by this manager")
+	}
+	return m.Delivered(ctx, gw.handle)
 }
 
 func (g *gitWorkspaces) Remove(ctx context.Context, w runtime.Workspace) error {

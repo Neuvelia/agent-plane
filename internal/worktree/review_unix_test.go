@@ -68,12 +68,12 @@ func TestRunRefsAreWrittenWithoutDereferencing(t *testing.T) {
 func TestIntegrateDoesNotOverwriteARefThatMovedMeanwhile(t *testing.T) {
 	f := newFixture(t)
 	first, second := twoUnits(t, f)
-	merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", first)
+	merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", Unit{Commit: first})
 	if err != nil {
 		t.Fatal(err)
 	}
 	wrappedGit(t, `*merge-tree*`, `"$real" update-ref `+tipRef(t)+" "+f.pre.BaseSHA)
-	_, err = f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, second)
+	_, err = f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, Unit{Commit: second})
 	wantCode(t, err, CodeIntegrate)
 	if got := gitIn(t, f.src, "rev-parse", tipRef(t)); got != f.pre.BaseSHA {
 		t.Fatalf("the ref was overwritten with %s", got)

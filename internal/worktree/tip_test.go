@@ -24,7 +24,7 @@ func TestIntegrateRefusesATipItDidNotRecord(t *testing.T) {
 	gitIn(t, f.src, "update-ref", tipRef(t), other)
 
 	for name, recorded := range map[string]string{"no ref expected": "", "another commit expected": f.pre.BaseSHA} {
-		_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), recorded, unit.Commit)
+		_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), recorded, Unit{Commit: unit.Commit})
 		if refused := wantCode(t, err, CodeIntegrate); !strings.Contains(refused.Message, "last recorded") {
 			t.Fatalf("%s: not refused for the tip: %s", name, refused.Message)
 		}
@@ -33,6 +33,6 @@ func TestIntegrateRefusesATipItDidNotRecord(t *testing.T) {
 		}
 	}
 	gitIn(t, f.src, "update-ref", "-d", tipRef(t))
-	_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), other, unit.Commit)
+	_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), other, Unit{Commit: unit.Commit})
 	wantCode(t, err, CodeIntegrate) // a recorded ref that is gone
 }

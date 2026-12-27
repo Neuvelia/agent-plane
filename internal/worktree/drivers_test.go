@@ -105,14 +105,14 @@ func TestIntegrateRunsNoDriverConfiguredAfterCreate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			first, second := twoUnits(t, f)
-			merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", first)
+			merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", Unit{Commit: first})
 			if err != nil {
 				t.Fatal(err)
 			}
 			command, marker := canaryCommand(t)
 			appendTo(t, filepath.Join(f.src, ".git", "config"), strings.ReplaceAll(tc.config, "%s", command))
 			appendTo(t, filepath.Join(f.src, ".git", "info", "attributes"), tc.attribute)
-			_, err = f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, second)
+			_, err = f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, Unit{Commit: second})
 			wantCode(t, err, CodeFilterDriver)
 			wantNoMarker(t, marker)
 			if got := gitIn(t, f.src, "rev-parse", tipRef(t)); got != merged.TipCommit {

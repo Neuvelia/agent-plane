@@ -2,6 +2,7 @@ package permissions
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"agentplane/internal/domain/graph"
@@ -17,13 +18,13 @@ func admissionCodes(admission Admission) []string {
 
 // Requirements 9 and 10 on the fixture: in enforce the Shell node's write and
 // network requests are unenforceable without a built mechanism and its secret
-// is denied; the isolated Agent's write is unenforceable until T7 builds the
-// integration refusal; nodes that request nothing draw nothing.
+// is denied; without the integration refusal the isolated Agent's write is
+// unenforceable; nodes that request nothing draw nothing.
 func TestAdmitRefusesWhatEnforceCannotHonor(t *testing.T) {
 	admission := Admit(build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{ShellLauncherChecks: true}))
 	want := []string{
 		"build:policy_unenforceable", "build:policy_unenforceable", "build:secret_policy_denied",
-		"coder:policy_unenforceable", // paths.write, until the integration refusal (T7)
+		"coder:policy_unenforceable", // paths.write, without the integration refusal
 		"coder:policy_unenforceable", // network, until the Codex pin (T10)
 		"free:policy_unenforceable",  // network off from the defaults
 	}
@@ -63,7 +64,7 @@ func TestBuildForRunnerTakesTheStrongerMode(t *testing.T) {
 	}
 }
 
-// With the T7 integration refusal built, an isolated Agent's write is
+// With the integration refusal built, an isolated Agent's write is
 // contained and accepted in enforce; only its network is refused.
 func TestAdmitAcceptsContainedAgentWritesOnceIntegrationChecksExist(t *testing.T) {
 	admission := Admit(build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true}))
@@ -75,5 +76,25 @@ func TestAdmitAcceptsContainedAgentWritesOnceIntegrationChecksExist(t *testing.T
 	}
 	if !reflect.DeepEqual(coder, []string{"nodes.coder.config.policy.network"}) {
 		t.Fatalf("coder faults = %v, want only network", coder)
+	}
+}
+
+// An Agent without isolation has nothing that could refuse its change, so
+// enforce fails it and says to isolate it.
+//
+// roadmap: F3.9-AC1
+func TestEnforceAgentPathsWriteRequiresIsolation(t *testing.T) {
+	document := "schema_version: 0\nid: a\ninputs: {}\npolicy: {mode: enforce}\nnodes:\n  coder:\n    type: agent\n    config: {adapter: codex, workspace: /repo, task: t, policy: {paths: {write: [\"src/**\"]}}}\nedges: []\noutputs: {}\n"
+	for _, git := range []bool{true, false} {
+		report, err := BuildForRunner(parse(t, document), graph.PolicyModeEnforce, Machine{
+			Facts: Facts{GitEvidence: git}, Mechanisms: Mechanisms{AgentWorktreeIntegrationChecks: true}, WorkTrees: map[string]bool{"coder": true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		faults := Admit(report).Faults
+		if len(faults) != 1 || faults[0].Code != CodeUnenforceable || !strings.Contains(faults[0].Suggestion, "set isolation: worktree") {
+			t.Errorf("git %t: faults = %+v", git, faults)
+		}
 	}
 }

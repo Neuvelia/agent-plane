@@ -62,7 +62,7 @@ extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-rout
 D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1-O7 implemented; no `runs resume` command calls O6 yet): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
-[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414),
+[ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414; 2026-12-26 for the `test_command` Gate launch and the forms of a redacted value; 2026-12-27 for `paths.write` of an isolated Agent, F3.9a T7),
 [ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner),
 [ADR-0086 - Fail closed on an unobserved scan window; event schema 24 for the widened policy_violation](0086-fail-closed-on-an-unobserved-scan-and-schema-24.md) (F3.9, #448; accepted 2026-12-23 by the owner, decisions 1 and 2 = A; amends ADR-0029).
 

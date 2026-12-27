@@ -196,6 +196,9 @@ type completedNode struct {
 	// secret in the node's workspace (F3.9a T6b); the coordinator records it
 	// and fails the node as policy_blocked.
 	blocked *policyBlock
+	// unverified is set when the writes of the attempt could not be checked
+	// against its paths.write: nothing of it is accepted.
+	unverified bool
 }
 
 const maxEventLogChunk = 16 * 1024
@@ -260,9 +263,15 @@ type runMachine struct {
 	// test_command Gate, that has any; read
 	// only by launchFor.
 	launch map[string]LaunchRestrictions
-	// writes holds the paths.write rules of each Shell node whose writes the
-	// run detects (audit mode, state detected); read only by writeRulesFor.
+	// writes holds the paths.write rules of each node whose writes audit mode
+	// records; read only by writeRulesFor.
 	writes map[string]scope.Rules
+	// contained holds the paths.write rules of each isolated Agent node of an
+	// enforce-mode run (policy_contained.go). Read-only once the run started.
+	contained map[string]scope.Rules
+	// redaction is the run's redaction template, for evidence the coordinator
+	// records itself.
+	redaction *logRedactor
 	// scanner and scans serve the workspace scan of granted nodes and of nodes
 	// in writes (secret_scan.go).
 	scanner WorkspaceScanner

@@ -69,6 +69,9 @@ func TestPlanRefusesToRunABlockedNodeAgain(t *testing.T) {
 		"a refused launch": {newLog().start("a", "a1").evaluated("a", "a1", events.PolicyModeEnforce).
 			violation("a", "a1", events.PolicyPermissionCommands, events.PolicyReasonLaunchRefused, blocked, "/bin/sh"),
 			[]LeftoverPath{}, []string{`node a: launch_refused "/bin/sh"`, "Change the command or the policy"}},
+		"an out-of-scope write": {newLog().start("a", "a1").evaluated("a", "a1", events.PolicyModeEnforce).
+			violation("a", "a1", events.PolicyPermissionPathsWrite, events.PolicyReasonOutOfScopeWrite, blocked, "stray.txt"),
+			[]LeftoverPath{}, []string{`node a: out_of_scope_write "stray.txt"`, "Widen paths.write"}},
 		"an unreadable workspace": {newLog().start("a", "a1").evaluated("a", "a1", events.PolicyModeEnforce).
 			violation("a", "a1", events.PolicyPermissionSecrets, events.PolicyReasonScanUnobserved, blocked),
 			[]LeftoverPath{}, []string{"node a: scan_unobserved", "Git work tree"}},

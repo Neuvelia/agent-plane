@@ -100,7 +100,7 @@ func TestSnapshotAndIntegrateRefuseASymbolicRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitIn(t, f.src, "symbolic-ref", tipRef(t), "refs/heads/other")
-	_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), "", unit.Commit)
+	_, err = f.mgr.Integrate(ctx, f.pre, tipRef(t), "", Unit{Commit: unit.Commit})
 	wantCode(t, err, CodeIntegrate)
 	if got := gitIn(t, f.src, "rev-parse", "refs/heads/other"); got != f.pre.BaseSHA {
 		t.Fatalf("the target of a symbolic ref moved to %s", got)

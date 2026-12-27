@@ -108,7 +108,7 @@ func lifeCycle(t *testing.T, f fixture, seen proctree.Recorder) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.mgr.Integrate(ctx, src, tipRef(t), "", unit.Commit); err != nil {
+	if _, err := f.mgr.Integrate(ctx, src, tipRef(t), "", Unit{Commit: unit.Commit}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.mgr.Remove(ctx, h); err != nil {
@@ -160,13 +160,13 @@ func TestAConflictingMergeSettlesItsEntry(t *testing.T) {
 		}
 		units = append(units, unit.Commit)
 	}
-	first, err := f.mgr.Integrate(ctx, src, tip, "", units[0])
+	first, err := f.mgr.Integrate(ctx, src, tip, "", Unit{Commit: units[0]})
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := loggedGit(t)
 	before := len(seen.started)
-	result, err := f.mgr.Integrate(ctx, src, tip, first.TipCommit, units[1])
+	result, err := f.mgr.Integrate(ctx, src, tip, first.TipCommit, Unit{Commit: units[1]})
 	if err != nil || !result.Conflict {
 		t.Fatalf("%+v %v", result, err)
 	}

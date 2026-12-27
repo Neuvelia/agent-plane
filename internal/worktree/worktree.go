@@ -256,22 +256,8 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 
 // stageTree stages the contents of the worktree and returns their tree.
 func (h *Handle) stageTree(ctx context.Context) (string, error) {
-	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.stored()
-	// Staging runs a clean filter: one may have been configured since Preflight.
-	if err := rejectFilterDrivers(ctx, h.path); err != nil {
-		return "", err
-	}
-	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
-		return "", fail(CodeSnapshot, "git could not stage the worktree contents", err)
-	}
-	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
-	if err != nil {
-		return "", fail(CodeSnapshot, "git could not list the worktree contents", err)
-	}
-	if hasGitlink(staged.Stdout) {
-		return "", fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
-	}
-	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
+	write := h.src.stored()
+	if err := h.stage(ctx, write, gitstate.RunOptions{Timeout: mutateTimeout}); err != nil {
 		return "", err
 	}
 	tree, err := gitstate.Run(ctx, h.path, write, "write-tree")
@@ -279,6 +265,27 @@ func (h *Handle) stageTree(ctx context.Context) (string, error) {
 		return "", fail(CodeSnapshot, "git could not write the worktree tree", err)
 	}
 	return strings.TrimSpace(string(tree.Stdout)), nil
+}
+
+// stage stages the contents of the worktree into the index that write and read
+// name, and refuses what no unit may hold. Snapshot and Delivered both stage
+// with it, so that they see the same files.
+func (h *Handle) stage(ctx context.Context, write, read gitstate.RunOptions) error {
+	// Staging runs a clean filter: one may have been configured since Preflight.
+	if err := rejectFilterDrivers(ctx, h.path); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
+		return fail(CodeSnapshot, "git could not stage the worktree contents", err)
+	}
+	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
+	if err != nil {
+		return fail(CodeSnapshot, "git could not list the worktree contents", err)
+	}
+	if hasGitlink(staged.Stdout) {
+		return fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
+	}
+	return rejectFilesBehindLinks(h.path, staged.Stdout)
 }
 
 // recordUnit points the unit's ref at its snapshot commit.
@@ -341,17 +348,29 @@ func (s Source) commitTree(ctx context.Context, dir, tree, message string, paren
 
 // countChanged counts the paths that differ between two commits.
 func countChanged(ctx context.Context, dir, from, to string) (int, error) {
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects(), "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", from, to)
+	paths, err := changedBetween(ctx, dir, from, to)
+	return len(paths), err
+}
+
+// changedBetween lists the paths that differ between two tree-ish objects, in
+// tree order. A rename lists both of its names.
+func changedBetween(ctx context.Context, dir, from, to string) ([]string, error) {
+	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects(), "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", from, to)
 	if err != nil {
-		return 0, fail(CodeSnapshot, "git could not compare commits", err)
+		return nil, fail(CodeSnapshot, "git could not compare commits", err)
 	}
-	n := 0
-	for _, entry := range strings.Split(string(res.Stdout), "\x00") {
-		if entry != "" {
-			n++
+	return nulList(res.Stdout), nil
+}
+
+// nulList splits NUL-terminated names.
+func nulList(output []byte) []string {
+	var names []string
+	for _, name := range strings.Split(string(output), "\x00") {
+		if name != "" {
+			names = append(names, name)
 		}
 	}
-	return n, nil
+	return names
 }
 
 func (m *Manager) requireLive(h *Handle) error {
