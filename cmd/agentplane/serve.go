@@ -218,9 +218,9 @@ func (config serveRunOptions) runConcurrency(request api.StartRequest) int {
 func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 	return func(ctx context.Context, request api.StartRequest, persist func(events.Event) error, decisions runtime.DecisionProvider) error {
 		graphPath, inputs := request.GraphPath, request.Inputs
-		def, graphBytes, err := readDefinitionBytes(graphPath)
+		def, graphBytes, err := readReviewedDefinition(graphPath, request.GraphVersion)
 		if err != nil {
-			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
+			return err
 		}
 		if graphHoldsSecret(def, graphBytes, config.redactions) {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: errGraphHoldsSecret.Error()}

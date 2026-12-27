@@ -1,0 +1,420 @@
+{
+ "graph": "schema_version: 0\nid: add-after\ninputs: {}\nnodes:\n  build:\n    type: shell\n    config: {command: /usr/bin/true}\n  read:\n    type: shell\n    config: {command: /usr/bin/true, stdout_json: true}\n    outputs:\n      stdout: {type: string}\n      json: {type: json}\n  plan:\n    type: agent\n    config: {adapter: codex, workspace: /work/repo, task: Plan the change.}\n  check:\n    type: gate\n    inputs:\n      data: {type: json, required: true}\n    config: {check_id: ok, kind: json_predicate, input: data, field: [ok], operator: eq, expected: true}\n  ask:\n    type: human\n    config: {prompt: \"Ship it?\", on_reject: continue}\n    outputs:\n      decision: {type: string, required: true}\nedges:\n  - {from: read.outputs.json, to: check.inputs.data}\noutputs:\n  decision: {from: ask.outputs.decision}\n",
+ "definition": {
+  "id": "add-after",
+  "nodes": {
+   "build": {
+    "type": "shell",
+    "config": {
+     "command": "/usr/bin/true"
+    }
+   },
+   "read": {
+    "type": "shell",
+    "config": {
+     "command": "/usr/bin/true",
+     "stdout_json": true
+    },
+    "outputs": {
+     "stdout": {
+      "type": "string"
+     },
+     "json": {
+      "type": "json"
+     }
+    }
+   },
+   "plan": {
+    "type": "agent",
+    "config": {
+     "adapter": "codex",
+     "workspace": "/work/repo",
+     "task": "Plan the change."
+    }
+   },
+   "check": {
+    "type": "gate",
+    "inputs": {
+     "data": {
+      "type": "json",
+      "required": true
+     }
+    },
+    "config": {
+     "check_id": "ok",
+     "kind": "json_predicate",
+     "input": "data",
+     "field": [
+      "ok"
+     ],
+     "operator": "eq",
+     "expected": true
+    }
+   },
+   "ask": {
+    "type": "human",
+    "config": {
+     "prompt": "Ship it?",
+     "on_reject": "continue"
+    },
+    "outputs": {
+     "decision": {
+      "type": "string",
+      "required": true
+     }
+    }
+   }
+  },
+  "edges": [
+   {
+    "from": "read.outputs.json",
+    "to": "check.inputs.data"
+   }
+  ],
+  "outputs": {
+   "decision": {
+    "from": "ask.outputs.decision"
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "an output into a shell step",
+   "source": {
+    "node": "read",
+    "port": "stdout"
+   },
+   "kind": "shell",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "shell_1",
+     "type": "shell"
+    },
+    {
+     "op": "add_port",
+     "node": "shell_1",
+     "direction": "input",
+     "port": "stdout",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "read.outputs.stdout",
+     "to": "shell_1.inputs.stdout"
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "shell_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "an output into an agent step",
+   "source": {
+    "node": "read",
+    "port": "stdout"
+   },
+   "kind": "agent",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "agent_1",
+     "type": "agent"
+    },
+    {
+     "op": "add_port",
+     "node": "agent_1",
+     "direction": "input",
+     "port": "stdout",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "read.outputs.stdout",
+     "to": "agent_1.inputs.stdout"
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "agent_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "an output into an approval step",
+   "source": {
+    "node": "read",
+    "port": "stdout"
+   },
+   "kind": "human",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "human_1",
+     "type": "human"
+    },
+    {
+     "op": "add_port",
+     "node": "human_1",
+     "direction": "input",
+     "port": "stdout",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "read.outputs.stdout",
+     "to": "human_1.inputs.stdout"
+    },
+    {
+     "op": "set_config",
+     "node": "human_1",
+     "path": [
+      "context_inputs"
+     ],
+     "value": [
+      "stdout"
+     ]
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "human_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a json output into a check",
+   "source": {
+    "node": "read",
+    "port": "json"
+   },
+   "kind": "gate",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "gate_1",
+     "type": "gate"
+    },
+    {
+     "op": "add_port",
+     "node": "gate_1",
+     "direction": "input",
+     "port": "json",
+     "type": "json",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "read.outputs.json",
+     "to": "gate_1.inputs.json"
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "gate_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a shell step without outputs",
+   "source": {
+    "node": "build"
+   },
+   "kind": "shell",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "shell_1",
+     "type": "shell"
+    },
+    {
+     "op": "add_port",
+     "node": "build",
+     "direction": "output",
+     "port": "stdout",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_port",
+     "node": "shell_1",
+     "direction": "input",
+     "port": "stdout",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "build.outputs.stdout",
+     "to": "shell_1.inputs.stdout"
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "shell_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "an agent step without outputs",
+   "source": {
+    "node": "plan"
+   },
+   "kind": "human",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "human_1",
+     "type": "human"
+    },
+    {
+     "op": "add_port",
+     "node": "plan",
+     "direction": "output",
+     "port": "summary",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_port",
+     "node": "human_1",
+     "direction": "input",
+     "port": "summary",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "plan.outputs.summary",
+     "to": "human_1.inputs.summary"
+    },
+    {
+     "op": "set_config",
+     "node": "human_1",
+     "path": [
+      "context_inputs"
+     ],
+     "value": [
+      "summary"
+     ]
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "human_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a check without outputs",
+   "source": {
+    "node": "check"
+   },
+   "kind": "agent",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "agent_1",
+     "type": "agent"
+    },
+    {
+     "op": "add_port",
+     "node": "check",
+     "direction": "output",
+     "port": "verdict",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_port",
+     "node": "agent_1",
+     "direction": "input",
+     "port": "verdict",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "check.outputs.verdict",
+     "to": "agent_1.inputs.verdict"
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "agent_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "an approval that may only reach graph outputs",
+   "source": {
+    "node": "ask",
+    "port": "decision"
+   },
+   "kind": "shell",
+   "ops": [
+    {
+     "op": "add_node",
+     "id": "shell_1",
+     "type": "shell"
+    },
+    {
+     "op": "add_port",
+     "node": "shell_1",
+     "direction": "input",
+     "port": "decision",
+     "type": "string",
+     "required": true
+    },
+    {
+     "op": "add_edge",
+     "from": "ask.outputs.decision",
+     "to": "shell_1.inputs.decision"
+    },
+    {
+     "op": "set_layout",
+     "nodes": {
+      "shell_1": {
+       "x": 400,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "new_error": "E_HUMAN_REJECT_UNROUTED"
+  }
+ ]
+}

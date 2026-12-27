@@ -112,7 +112,7 @@ jobs:
       - name: Lint
         uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.5.0
+          version: v2.16.0
       # A lint failure must not hide test evidence: every later step still runs.
       - name: Check
         if: ${{ !cancelled() }}
