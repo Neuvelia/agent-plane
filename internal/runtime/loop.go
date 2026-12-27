@@ -165,6 +165,7 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 		return request.isolated.checked(ctx, m.invoke(ctx, e, id, n, in, aid, number, f, baseline, baselineError, r))
 	})
 	work.baseline = baseline
+	work = m.checkContained(ctx, request, work)
 	if n.Loop == nil {
 		return work
 	}
@@ -174,6 +175,9 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 		work.check = nil
 		work.checkInvalid = true
 		return work
+	}
+	if work.blocked != nil {
+		return work // the Gate never runs on a change the policy refuses
 	}
 	if work.err != nil {
 		work.evidence = nil
@@ -211,6 +215,9 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 	}
 	work.check = gate.check
 	work.err = gate.err
+	if work.err == nil && work.blocked == nil && work.check.Verdict == events.CheckGreen {
+		work = m.checkContained(ctx, request, work) // the Gate's command can write too
+	}
 	return work
 }
 

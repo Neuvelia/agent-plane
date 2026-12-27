@@ -273,6 +273,8 @@ func (machine *runMachine) configure(definition *graph.Definition, options Optio
 	machine.policy = prepared.policy.evaluated
 	machine.launch = prepared.policy.launch
 	machine.writes = prepared.policy.writes
+	machine.contained = prepared.policy.contained
+	machine.redaction = prepared.redactionTemplate
 	machine.scanner = options.WorkspaceScanner
 }
 

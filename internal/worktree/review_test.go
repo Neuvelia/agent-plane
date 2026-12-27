@@ -79,12 +79,12 @@ func emptyCommit(t *testing.T, src, commit string) string {
 func TestIntegrateMergesTheStoredObjects(t *testing.T) {
 	f := newFixture(t)
 	first, second := twoUnits(t, f)
-	merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", first)
+	merged, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), "", Unit{Commit: first})
 	if err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t, f.src, "replace", merged.TipCommit, emptyCommit(t, f.src, merged.TipCommit))
-	result, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, second)
+	result, err := f.mgr.Integrate(context.Background(), f.pre, tipRef(t), merged.TipCommit, Unit{Commit: second})
 	if err != nil || result.Conflict || result.ChangedPaths != 1 {
 		t.Fatalf("%+v %v", result, err)
 	}

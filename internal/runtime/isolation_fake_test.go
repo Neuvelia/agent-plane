@@ -94,7 +94,13 @@ func (f *fakeWorkspaces) Snapshot(_ context.Context, _ runtime.Workspace, ref st
 	return runtime.WorkspaceSnapshot{Commit: fakeCommit(len(f.snapshots)), ChangedPaths: 1}, nil
 }
 
-func (f *fakeWorkspaces) Integrate(_ context.Context, _ runtime.WorkspaceSource, _, _, unit string) (runtime.WorkspaceIntegration, error) {
+// Delivered reports no change: these fakes have no files.
+func (*fakeWorkspaces) Delivered(context.Context, runtime.Workspace) ([]string, error) {
+	return nil, nil
+}
+
+func (f *fakeWorkspaces) Integrate(_ context.Context, _ runtime.WorkspaceSource, _, _ string, integration runtime.IntegrationUnit) (runtime.WorkspaceIntegration, error) {
+	unit := integration.Commit
 	if f.integrateErr != nil {
 		return runtime.WorkspaceIntegration{}, f.integrateErr
 	}

@@ -92,6 +92,15 @@ func (r unitRegistry) publish(p events.ReturnEnvelopePayload, check events.Check
 	}
 	return nil
 }
+
+// revoke withdraws what unit id accepted, when the policy then refused to
+// deliver it.
+func (r unitRegistry) revoke(id string) {
+	if u := r[id]; u != nil {
+		u.accepted, u.values = "", nil
+	}
+}
+
 func (r unitRegistry) acceptedValues(id string) (map[string]graph.Value, []run.PortValue, error) {
 	u := r[id]
 	if u == nil || u.accepted == "" {

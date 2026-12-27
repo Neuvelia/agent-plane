@@ -14,10 +14,10 @@ import (
 // F3.9a T6b). Both run over the F3.8 scan window of a node run: one Git
 // observation before the first attempt and one after the last.
 //
-//   - A Shell node whose paths.write the run only detects (audit mode, state
-//     detected: its cwd is a Git work tree root) gets a recorded
-//     policy_violation listing the changed files outside its patterns
-//     (criterion A15).
+//   - A node whose paths.write audit mode observes (a Shell or shared-workspace
+//     Agent node in a Git work tree root, an isolated Agent node) gets a
+//     recorded policy_violation listing the changed files outside its patterns
+//     (criteria A15 and A19).
 //   - A red secret_in_workspace check is a policy_violation of permission
 //     secrets: recorded in audit mode; in enforce mode it blocks the node as
 //     policy_blocked with a red execution_policy Check Result (criterion A4).
@@ -45,40 +45,63 @@ type workspaceScan struct {
 	unobserved  []string
 }
 
-// writePlans returns the paths.write rules of every Shell node whose writes
-// the run detects: requested, state detected and therefore not applied (audit
-// mode; enforce mode reports such a node unenforceable and never starts it).
-// Values come from the definition, never from the report, whose values may be
-// scrubbed for display.
-func writePlans(definition *graph.Definition, report permissions.Report) (map[string]scope.Rules, error) {
-	plans := map[string]scope.Rules{}
+// writePlans returns the paths.write rules of every node whose writes the run
+// checks. Values come from the definition, never from the report, whose values
+// may be scrubbed for display.
+//
+// recorded holds the nodes whose out-of-scope writes audit mode records over
+// the scan window: a Shell node that detects them, and an Agent node that
+// detects or (isolated) would contain them. refused holds the isolated Agent
+// nodes of an enforce-mode run, whose out-of-scope change is never integrated
+// (F3.9a T7). A node whose state is unobserved or unenforceable is in neither.
+func writePlans(definition *graph.Definition, report permissions.Report) (recorded, refused map[string]scope.Rules, err error) {
+	recorded, refused = map[string]scope.Rules{}, map[string]scope.Rules{}
 	for _, node := range report.Nodes {
-		if node.Type != nodeTypeShell || !detectsWrites(node.Permissions) {
+		plan := recorded
+		switch permission, ok := restrictedWrites(node.Permissions); {
+		case !ok:
+			continue
+		case permission.Applied && node.Type == nodeTypeAgent && permission.State == events.PolicyStateContained:
+			plan = refused
+		case permission.Applied || !observesWrites(node.Type, permission.State):
 			continue
 		}
 		effective, err := graph.NodePolicy(definition, node.ID)
 		if err != nil {
-			return nil, fmt.Errorf("read policy of node %q: %w", node.ID, err)
+			return nil, nil, fmt.Errorf("read policy of node %q: %w", node.ID, err)
 		}
-		plans[node.ID] = effective.WritePaths.Rules
+		plan[node.ID] = effective.WritePaths.Rules
 	}
-	return plans, nil
+	return recorded, refused, nil
 }
 
-func detectsWrites(reported []permissions.Permission) bool {
+// restrictedWrites is the node's paths.write, when the graph requests it.
+func restrictedWrites(reported []permissions.Permission) (permissions.Permission, bool) {
 	for _, permission := range reported {
 		if permission.Name == events.PolicyPermissionPathsWrite {
-			return permission.Request == permissions.RequestRestricted && permission.State == events.PolicyStateDetected && !permission.Applied
+			return permission, permission.Request == permissions.RequestRestricted
 		}
+	}
+	return permissions.Permission{}, false
+}
+
+// observesWrites reports whether audit mode sees the writes of a node of this
+// type in this state.
+func observesWrites(nodeType, state string) bool {
+	switch nodeType {
+	case nodeTypeShell:
+		return state == events.PolicyStateDetected
+	case nodeTypeAgent:
+		return state == events.PolicyStateDetected || state == events.PolicyStateContained
 	}
 	return false
 }
 
-// writeRulesFor returns the rules of the assigned Shell node invoked as itself;
-// a loop's embedded Gate shares the node ID but not the type.
+// writeRulesFor returns the recorded rules of the assigned node invoked as
+// itself; a loop's embedded Gate shares the node ID but not the type.
 func (m *runMachine) writeRulesFor(id string, node graph.NodeDefinition) (scope.Rules, bool) {
 	rules, ok := m.writes[id]
-	if !ok || node.Type != nodeTypeShell || m.definition.Nodes[id].Type != nodeTypeShell {
+	if !ok || node.Type != m.definition.Nodes[id].Type {
 		return nil, false
 	}
 	return rules, true

@@ -79,6 +79,13 @@ func (o RunOptions) WithoutReplaceObjects() RunOptions {
 	return o
 }
 
+// WithIndexFile returns the options of a command that reads and writes the
+// index at path instead of the worktree's own, which it then never touches.
+func (o RunOptions) WithIndexFile(path string) RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_INDEX_FILE="+path)
+	return o
+}
+
 // RunResult carries the output of a Git process that actually ran. ExitCode is
 // meaningful even when Run also returns an error (for example `merge-tree`
 // exits 1 and prints the conflicting paths).

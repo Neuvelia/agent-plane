@@ -49,7 +49,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			}
 			if work.check != nil && !work.checkInvalid {
 				machine.appendEvent(events.Event{Type: events.GateCheck, NodeID: work.id, NodeRunID: nodeResult.NodeRunID, AttemptID: work.attemptID, Payload: events.CloneGate(*work.check)})
-				if machine.units[work.id] != nil && work.blocked == nil {
+				if machine.units[work.id] != nil && work.blocked == nil && !work.unverified {
 					envelope, err := machine.units.envelope(work.id, work.attemptID, *work.check)
 					if err == nil {
 						err = machine.units.publish(envelope, *work.check, work.outputs)
@@ -79,7 +79,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			}
 			// A blocked attempt ends the loop at once: no retry, no acceptance
 			// (decision 2 of #414); its Gate check, if one ran, stays recorded.
-			if work.blocked != nil && outcome != "cancelled" {
+			if (work.blocked != nil || work.unverified) && outcome != "cancelled" {
 				outcome = "execution_error"
 			}
 			if work.evidence != nil {

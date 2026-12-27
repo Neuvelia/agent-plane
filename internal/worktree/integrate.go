@@ -6,11 +6,21 @@ import (
 	"sort"
 	"strings"
 
+	"agentplane/internal/domain/scope"
 	"agentplane/internal/gitstate"
 )
 
 // MaxConflictPaths bounds the conflicting paths reported for one integration.
 const MaxConflictPaths = 64
+
+// Unit is one unit to integrate.
+type Unit struct {
+	// Commit is the snapshot of the unit, a child of the base commit.
+	Commit string
+	// Rules, when set, are the only paths the unit may change (F3.9
+	// requirement 15). Empty rules allow no change; nil restricts nothing.
+	Rules *scope.Rules
+}
 
 // IntegrateResult is the outcome of merging one unit onto the run's tip.
 type IntegrateResult struct {
@@ -19,9 +29,12 @@ type IntegrateResult struct {
 	Omitted       int      // conflicting paths beyond MaxConflictPaths
 	TipCommit     string   // new tip on success; unchanged tip on conflict
 	ChangedPaths  int      // paths this unit changed relative to the previous tip
+	// OutOfScope lists, sorted, the paths outside the unit's rules. When it is
+	// not empty nothing was integrated and TipCommit is the unchanged tip.
+	OutOfScope []string
 }
 
-// Integrate three-way merges unitCommit onto the commit at tipRef with
+// Integrate three-way merges the unit's commit onto the commit at tipRef with
 // src.BaseSHA as merge base, using `git merge-tree --write-tree`. That needs no
 // working tree or index, so the user's checkout is never involved. recorded is
 // the commit the run last recorded for tipRef, empty when it recorded none and
@@ -29,7 +42,12 @@ type IntegrateResult struct {
 // success tipRef advances to a merge commit
 // (parents: previous tip, unit); on conflict nothing is written. There is no
 // automatic resolution.
-func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded, unitCommit string) (IntegrateResult, error) {
+//
+// A unit with rules is refused, and no ref moves, when it changes a path
+// outside them: compared with the base commit, or, because a merge follows
+// renames that other units made, by what it would change on the tip.
+func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded string, unit Unit) (IntegrateResult, error) {
+	unitCommit := unit.Commit
 	if err := validateIntegrateInput(src, tipRef, unitCommit, recorded); err != nil {
 		return IntegrateResult{}, err
 	}
@@ -44,12 +62,19 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded, uni
 	if err := rejectDrivers(ctx, src.Root); err != nil {
 		return IntegrateResult{}, annotate(err, err, "the unit was not integrated; its snapshot commit is kept at its unit ref")
 	}
+	// Before the merge, so that a unit that also conflicts is refused.
+	if refused, err := outOfScope(ctx, src, unit.Rules, src.BaseSHA, unitCommit); err != nil || len(refused) > 0 {
+		return IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
+	}
 	tree, conflict, err := mergeUnit(ctx, src, tip, unitCommit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
 	if conflict != nil {
 		return *conflict, nil
+	}
+	if refused, err := outOfScope(ctx, src, unit.Rules, tip, tree); err != nil || len(refused) > 0 {
+		return IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
 	}
 	commit, err := src.commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
 	if err != nil {
@@ -66,6 +91,25 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded, uni
 		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
 	}
 	return IntegrateResult{TipCommit: commit, ChangedPaths: changed}, nil
+}
+
+// outOfScope lists the paths that differ between two tree-ish objects and that
+// rules do not allow.
+func outOfScope(ctx context.Context, src Source, rules *scope.Rules, from, to string) ([]string, error) {
+	if rules == nil {
+		return nil, nil
+	}
+	changed, err := changedBetween(ctx, src.Root, from, to)
+	if err != nil {
+		return nil, err
+	}
+	var outside []string
+	for _, path := range changed {
+		if !rules.Allows(path) {
+			outside = append(outside, path)
+		}
+	}
+	return outside, nil
 }
 
 func validateIntegrateInput(src Source, tipRef, unitCommit, recorded string) error {

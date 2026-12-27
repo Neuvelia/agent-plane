@@ -292,13 +292,23 @@ func (s Source) recordUnit(ctx context.Context, ref, commit string) error {
 	return nil
 }
 
-// rejectFilesBehindLinks refuses staged files whose directory, below root, is a
-// link: they lie outside the worktree. Git never follows a symlinked directory,
-// but an agent can create a Windows junction, which Git may treat as a plain one.
+// rejectFilesBehindLinks refuses staged files (`git ls-files --stage -z`) whose
+// directory, below root, is a link: they lie outside the worktree. Git never
+// follows a symlinked directory, but an agent can create a Windows junction,
+// which Git may treat as a plain one.
 func rejectFilesBehindLinks(root string, stage []byte) error {
-	checked := map[string]bool{".": true}
-	for _, entry := range strings.Split(string(stage), "\x00") {
+	var files []string
+	for _, entry := range nulList(stage) {
 		_, file, _ := strings.Cut(entry, "\t")
+		files = append(files, file)
+	}
+	return rejectLinkedParents(root, files)
+}
+
+// rejectLinkedParents is rejectFilesBehindLinks for a list of file names.
+func rejectLinkedParents(root string, files []string) error {
+	checked := map[string]bool{".": true}
+	for _, file := range files {
 		for dir := path.Dir(file); !checked[dir]; dir = path.Dir(dir) {
 			checked[dir] = true
 			info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(dir)))
@@ -341,17 +351,29 @@ func (s Source) commitTree(ctx context.Context, dir, tree, message string, paren
 
 // countChanged counts the paths that differ between two commits.
 func countChanged(ctx context.Context, dir, from, to string) (int, error) {
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects(), "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", from, to)
+	paths, err := changedBetween(ctx, dir, from, to)
+	return len(paths), err
+}
+
+// changedBetween lists the paths that differ between two tree-ish objects, in
+// tree order. A rename lists both of its names.
+func changedBetween(ctx context.Context, dir, from, to string) ([]string, error) {
+	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects(), "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", from, to)
 	if err != nil {
-		return 0, fail(CodeSnapshot, "git could not compare commits", err)
+		return nil, fail(CodeSnapshot, "git could not compare commits", err)
 	}
-	n := 0
-	for _, entry := range strings.Split(string(res.Stdout), "\x00") {
-		if entry != "" {
-			n++
+	return nulList(res.Stdout), nil
+}
+
+// nulList splits NUL-terminated names.
+func nulList(output []byte) []string {
+	var names []string
+	for _, name := range strings.Split(string(output), "\x00") {
+		if name != "" {
+			names = append(names, name)
 		}
 	}
-	return n, nil
+	return names
 }
 
 func (m *Manager) requireLive(h *Handle) error {

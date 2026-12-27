@@ -110,6 +110,8 @@ func policyAdvice(reason string) string {
 		return "Remove the value of the secret from the named files, replace the secret if others could read them, and change the node so that it does not write it"
 	case events.PolicyReasonScanUnobserved:
 		return "Give the node a workspace that can be observed: a cwd at the root of a Git work tree that has a commit, or isolation: worktree"
+	case events.PolicyReasonOutOfScopeWrite:
+		return "Widen paths.write of the node, or change the node so that it writes only inside it"
 	case events.PolicyReasonLaunchRefused:
 		return "Change the command or the policy of the node"
 	}
