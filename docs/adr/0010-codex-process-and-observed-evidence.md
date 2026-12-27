@@ -155,5 +155,9 @@ Implemented as recommended; owners may object in review.
   missing guard stops the run before the child.
 - **Read boundary.** `--sandbox workspace-write` limits where commands write. It does not limit what they read: the
   agent can read any file the user can, including credentials, and repeat it in its output or the workspace.
+- **Project configuration.** Unlike the Cursor, Grok and Copilot adapters, this one does not refuse a workspace that
+  holds its CLI's configuration: it does not look at a project's `.codex/` directory, and `--ignore-user-config` names
+  user configuration only. Whether Codex loads `.codex/config.toml` from the workspace in this invocation is not
+  verified.
 
 Verified with fake CLIs only; no real Codex run exercised these changes.

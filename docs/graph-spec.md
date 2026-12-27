@@ -358,9 +358,9 @@ success evidence. See ADR-0010 for process ownership and protocol limits.
 `--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY` (ADR-0051 D6) or a
 Claude account token `CLAUDE_CODE_OAUTH_TOKEN` created with `claude setup-token` (ADR-0081), which
 must be named in `environment_refs` and in `--redact-env` (ADR-0058); naming both is refused, and naming the token
-replaces `--bare` with `--setting-sources ""`. In both modes a node fails with `claude_environment` when its
-workspace has `.claude/settings.json` or `.claude/settings.local.json`; in token mode also when the token is set but
-empty (ADR-0081 D6 and amendment 2026-12-26). No ambient environment is forwarded. Bash is disabled
+replaces `--bare` with `--setting-sources ""`. Until the spike verifies that flag, a node naming the token fails
+with `claude_environment` when its workspace has `.claude/settings.json` or `.claude/settings.local.json`, or when
+the token is set but empty (ADR-0081 D6). No ambient environment is forwarded. Bash is disabled
 in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed files come from Git with
 `observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
 (`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
@@ -443,8 +443,8 @@ only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`)
 GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
 `.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
 `.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `.claude/settings.json` or
-`.claude/settings.local.json`, or a parent directory holding one of these (except `.copilot` and `.claude/settings.json`
-in the real user home, owner decision A),
+`.claude/settings.local.json`, or a parent directory holding one of these (except `.copilot`, `.claude/settings.json` and
+`.claude/settings.local.json` in the real user home, owner decision A),
 fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
 one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
 assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)

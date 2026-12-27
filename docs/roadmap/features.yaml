@@ -2079,7 +2079,7 @@ features:
         status: open
         note: "Nie wykonany: wymaga konta Claude i prawdziwego CLI na komputerze właściciela (#382). Odczyt statyczny pakietu 2.1.355 (addendum w docs/validation/F1.2b-claude-code-spike.md) nie zastępuje uruchomienia."
       - id: F1.2b-AC16
-        text: "Do czasu, gdy spike potwierdzi, że CLI nie ładuje ustawień projektu (ADR-0081 D6 i poprawka 2026-12-26), węzeł w obu trybach uwierzytelnienia kończy się claude_environment przed startem procesu, przy każdej próbie, gdy katalog roboczy CLI (workspace albo połączony worktree) zawiera .claude/settings.json lub .claude/settings.local.json (dowolny typ wpisu albo .claude jako symlink), z nazwą wpisu względem workspace i bez jego treści; tryb tokenu konta kończy się też błędem, gdy CLAUDE_CODE_OAUTH_TOKEN jest ustawiony, ale pusty."
+        text: "Do czasu, gdy spike potwierdzi --setting-sources \"\" (ADR-0081 D6, decyzja właściciela 2026-12-22), węzeł w trybie tokenu konta kończy się claude_environment przed startem procesu, przy każdej próbie, gdy katalog roboczy CLI (workspace albo połączony worktree) zawiera .claude/settings.json lub .claude/settings.local.json (dowolny typ wpisu albo .claude jako symlink), z nazwą wpisu względem workspace i bez jego treści, albo gdy CLAUDE_CODE_OAUTH_TOKEN jest ustawiony, ale pusty; tryb klucza API z takim plikiem działa bez zmian."
         status: met
         evidence:
           - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenModeRefusesProjectSettings"
@@ -2087,7 +2087,7 @@ features:
           - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenGuardRefusesSettingsWrittenByAnEarlierAttempt"
           - "internal/agent/claudecode/settingsguard_test.go::TestEmptyAccountTokenIsRefused"
           - "internal/agent/claudecode/settingsguard_test.go::TestAccountTokenModeRunsInACleanWorkspace"
-          - "internal/agent/claudecode/settingsguard_test.go::TestAPIKeyModeRefusesProjectSettings"
+          - "internal/agent/claudecode/settingsguard_test.go::TestAPIKeyModeIgnoresTheAccountTokenGuard"
           - "cmd/agentplane/claude_token_test.go::TestCLIAccountTokenGuardFailsTheNodeWithAStructuredCode"
         note: "Wobec fałszywego CLI. Zabezpieczenie fail-closed; zdjęcie wymaga wyniku spike'u (docs/validation/F1.2b-claude-code-spike.md) i zmiany ADR-0081 D6."
     out_of_scope:
@@ -2239,7 +2239,7 @@ features:
         evidence:
           - "internal/agent/cursor/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2d-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json or .claude/settings.local.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json and .claude/settings.json are skipped (owner decision A, ADR-0053)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with cursor_git; a workspace (or an ancestor directory of it) with .cursor/cli.json, .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json or .claude/settings.local.json fails with cursor_workspace_config, also when one appears during the run; in an ancestor that is the real user home the user-level .cursor/mcp.json, .cursor/hooks.json, .cursor/sandbox.json, .claude/settings.json and .claude/settings.local.json are skipped (owner decision A, ADR-0053)."
         status: met
         evidence:
           - "internal/agent/cursor/permissions_test.go::TestHookAndSandboxConfigStopsTheChild"
@@ -2357,7 +2357,7 @@ features:
         evidence:
           - "internal/agent/grok/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2e-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok, .env, .mcp.json, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json or .cursor/mcp.json entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok, .claude/settings.json, .cursor/hooks.json and .cursor/mcp.json are skipped, owner decision A, ADR-0055)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with grok_git; a .grok, .env, .mcp.json, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json or .cursor/mcp.json entry in the workspace or an ancestor directory fails with grok_workspace_config, also when one appears during the run (in an ancestor that is the real user home the user-level .grok, .claude/settings.json, .claude/settings.local.json, .cursor/hooks.json and .cursor/mcp.json are skipped, owner decision A, ADR-0055)."
         status: met
         evidence:
           - "internal/agent/grok/adapter_test.go::TestCompatibilityConfigFailsClosed"
@@ -2467,7 +2467,7 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot and .claude/settings.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
         status: met
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"

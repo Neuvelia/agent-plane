@@ -310,7 +310,7 @@ node's `environment_refs` names must also be passed as `--redact-env NAME`, or
 paths under it in events. The supported protocol was
 verified against Codex CLI `0.163.0-alpha.10.2`; required flags are detected at
 run time. Codex uses `workspace-write` (it limits writes, not reads), approval policy `never`, no shared
-daemon, and ignored personal configuration while retaining execution rules.
+daemon and ignored personal configuration; saved execution rules are skipped when the CLI lists `--ignore-rules`.
 
 Changed paths compare working-file and index snapshots before/after execution;
 unchanged dirty/staged/untracked files are omitted. Evidence records observed
