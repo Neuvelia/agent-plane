@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -22,6 +23,8 @@ import (
 type resumeAnswer struct {
 	status int
 	body   string
+	// err is a request that failed or an answer that is not JSON.
+	err error
 
 	RunID    string       `json:"run_id"`
 	Warnings []cliWarning `json:"warnings"`
@@ -37,10 +40,23 @@ type resumeAnswer struct {
 
 func postResume(t *testing.T, s *servedAPI, id, body string) resumeAnswer {
 	t.Helper()
-	status, text := s.call(t, "POST", "/runs/"+id+"/resume", body)
-	answer := resumeAnswer{status: status, body: text}
+	answer := sendResume(s, id, body)
+	if answer.err != nil {
+		t.Fatal(answer.err)
+	}
+	return answer
+}
+
+// sendResume is postResume for a goroutine other than the one of the test: a
+// failure is in the answer.
+func sendResume(s *servedAPI, id, body string) resumeAnswer {
+	status, text, err := s.send("POST", "/runs/"+id+"/resume", body)
+	answer := resumeAnswer{status: status, body: text, err: err}
+	if err != nil {
+		return answer
+	}
 	if err := json.Unmarshal([]byte(text), &answer); err != nil {
-		t.Fatalf("%d %q: %v", status, text, err)
+		answer.err = fmt.Errorf("%d %q: %w", status, text, err)
 	}
 	return answer
 }

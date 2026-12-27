@@ -42,6 +42,17 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 1. **Resume is explicit and same-ID.** `agentplane runs resume RUN_ID` (and the
    API `POST /runs/{id}/resume`) applies only to a derived `interrupted` run.
    It appends to the same log; there is no new run ID and no automatic resume.
+   *Amendment 2026-12-27 (implemented as recommended; owners may object in
+   review):* the command and the route share the preconditions, but `serve` runs
+   several runs in one process, so its own settings are ceilings. The route
+   (1) resumes only a run whose recorded workspace is the directory `serve`
+   works in, except to only finish it; (2) runs Agent nodes only with its own
+   adapters and registered workspaces (ADR-0060); (3) uses the strictest of the
+   recorded, the logged and its own policy mode, the lower concurrency and both
+   redaction sets. So it resumes in enforce mode, with a warning, a run whose
+   manifest is weaker than its log, which the command refuses. Accepted
+   trade-off: after an enforcing `serve` resumed an `audit` run whose graph does
+   not enforce, only the route can resume it.
 2. **The graph must be identical.** The recorded graph file is re-read and its
    semantic `graph_version` must match. Otherwise resume is refused. Approvals
    and acceptance never carry over to a different graph.
