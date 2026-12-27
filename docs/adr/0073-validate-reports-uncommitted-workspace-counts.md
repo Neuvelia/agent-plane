@@ -78,3 +78,24 @@ de-duplication, grant-only, no path in the state, parallel counting within a bud
 `internal/gitstate/count_test.go` (real repositories: clean, modified, staged, untracked, ignored, deleted,
 renamed, no commits, not a repository, subdirectory, missing, Git failure, cancellation);
 `cmd/agentplane/workspacecount_test.go`.
+
+## Amendment 2026-12-26: Git never fetches and reads only real repositories
+
+Implemented as recommended; owners may object in review. Amends decision 4, for
+the count and for every other Git command started through `gitstate.Run`.
+
+- **What changed.** `gitstate.Environment` always sets `GIT_ALLOW_PROTOCOL=none`
+  and `GIT_NO_LAZY_FETCH=1` (the former also covers Git versions that do not know
+  the latter), and every call passes `-c safe.bareRepository=explicit`.
+- **Why.** Reading a workspace must depend only on what is already on disk. A
+  repository's own configuration must not make a read contact a remote or start
+  a transport program, and a folder that merely holds Git files is not a
+  repository the user chose.
+- **Effect on the count.** A partial clone that lacks an object `status` needs is
+  `unknown` with reason `git_failed` (the closed set is unchanged). A partial
+  clone that has what is needed is still counted. A folder holding Git files
+  without a `.git` entry is `not_a_repository`. Linked worktrees and submodules
+  use a `.git` file and are read as before.
+- **Effect elsewhere.** Snapshots, attempt diffs and worktree isolation fail on a
+  missing object instead of fetching it. Fetch the objects yourself first.
+  Git older than 2.38 ignores `safe.bareRepository`.
