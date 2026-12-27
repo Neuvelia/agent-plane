@@ -71,6 +71,21 @@ func appendTorn(t *testing.T, path, text string) {
 	}
 }
 
+// recordedFlags is what the operator of a run with Agent nodes types again:
+// the binary of each adapter the run was started with.
+func recordedFlags(t *testing.T, s store.Store, id string) []string {
+	t.Helper()
+	manifest, err := s.ReadManifest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var flags []string
+	for _, adapter := range manifest.Adapters {
+		flags = append(flags, "--"+adapter.ID+"-bin", adapter.Binary)
+	}
+	return flags
+}
+
 // cutRun is resumeDoc cut while b was running.
 func cutRun(t *testing.T) (store.Store, string, string) {
 	t.Helper()

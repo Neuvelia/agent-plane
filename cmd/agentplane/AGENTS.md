@@ -97,7 +97,9 @@ graph semantics, scheduler transitions or event schemas.
 - `--resumable` (F3.3 T1, `resumable.go`) is composed here for `run` and `serve`:
   the store writer with the launch manifest, and the runtime's `AcceptedValues`.
   A new launch flag that changes how a run executes belongs in `launchSettings`,
-  or a resume would silently drop it.
+  or a resume would silently drop it. Its store lies outside the workspace of
+  every shared Agent node (`storeplacement.go`, ADR-0070 amendment 2026-12-26),
+  and `runs resume` starts only binaries its own flags name.
 - Keep `serve` bound to loopback with the one-line JSON port/token handshake
   on stdout; do not log or put the token in a URL. The API package owns
   request authentication, route checks, replay and decisions. This package

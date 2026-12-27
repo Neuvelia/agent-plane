@@ -3,9 +3,11 @@ package resume
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The preconditions on processes (ADR-0083 decision 7): a free run lock does not
@@ -84,6 +86,8 @@ const (
 	WarnLeftoversRestored   WarningCode = "leftovers_restored"
 	WarnLeftoversIncomplete WarningCode = "leftovers_incomplete"
 	WarnDecisionNotFinished WarningCode = "decision_not_finished"
+	// WarnDecisionFromRecord names a decision taken over from the log.
+	WarnDecisionFromRecord WarningCode = "decision_from_record"
 )
 
 // Warning is one finding that does not stop a resume. Text names the finding and
@@ -201,6 +205,23 @@ func processWarnings(findings []ProcessFinding) []Warning {
 			text += " (" + pidList(pids) + ")"
 		}
 		warnings = append(warnings, Warning{Code: w.code, PIDs: pids, Text: text})
+	}
+	return warnings
+}
+
+// recordedDecisionWarnings names each decision this resume takes over from the
+// log: that of a node that ended and so is not asked again.
+func recordedDecisionWarnings(h *history, classes map[string]class) []Warning {
+	warnings := []Warning{}
+	for _, id := range slices.Sorted(maps.Keys(classes)) {
+		node := h.nodes[id]
+		if node.decision == "" || (classes[id] != classKept && classes[id] != classSettled) {
+			continue
+		}
+		warnings = append(warnings, Warning{
+			Code: WarnDecisionFromRecord, PIDs: []int{},
+			Text: fmt.Sprintf("node %q is not asked again: the run record holds the decision %s, recorded at %s", id, node.decision, node.decidedAt.UTC().Format(time.RFC3339)),
+		})
 	}
 	return warnings
 }

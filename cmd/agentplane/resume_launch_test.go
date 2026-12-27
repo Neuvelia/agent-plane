@@ -69,6 +69,19 @@ func TestResumeUsageErrors(t *testing.T) {
 	}
 }
 
+// A resume that starts an Agent node needs the adapter flags again, so the usage
+// text names them.
+func TestUsageNamesTheAdapterFlagsOfRunsResume(t *testing.T) {
+	_, _, errout := cli(t)
+	_, after, _ := strings.Cut(errout, "agentplane runs resume RUN_ID ")
+	usage, _, _ := strings.Cut(after, " | agentplane ")
+	for _, flag := range []string{"[--<id>-bin ABSOLUTE_PATH]...", "[--opencode-model PROVIDER/MODEL]"} {
+		if !strings.Contains(usage, flag) {
+			t.Errorf("%q lacks %q", usage, flag)
+		}
+	}
+}
+
 // ADR-0083 decision 8: the command is not offered on Windows. Nothing of the
 // store is touched, so a store that does not exist is not looked at.
 func TestRunsResumeIsNotOfferedOnWindows(t *testing.T) {
@@ -174,7 +187,7 @@ func TestResumeRefusesAMissingAdapterBinary(t *testing.T) {
 	if err := os.Remove(binary); err != nil {
 		t.Fatal(err)
 	}
-	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "agent"}, exit: exitRun, message: "adapter codex is not usable"})
+	requireCommandRefused(t, s, id, refusalCase{args: []string{"--retry", "agent", "--codex-bin", binary}, exit: exitRun, message: "adapter codex is not usable"})
 }
 
 // agentRun is a finished resumable run of one Agent node on a fake Codex CLI.
