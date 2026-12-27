@@ -59,10 +59,13 @@ export async function statDocument(grant: string): Promise<StatResponse | null> 
 
 export type RunOutcome = { ok: true; runId: string } | { ok: false; message: string }
 
-/** Starts a run from the SAVED bytes of the granted file; the sidecar never sees unsaved text. */
-export async function runGrant(grant: string, inputs: string[]): Promise<RunOutcome> {
+/**
+ * Starts a run from the SAVED bytes of the granted file; the sidecar never sees unsaved text.
+ * `graphVersion` is the version on screen: the engine starts nothing when the file holds another graph (ADR-0021).
+ */
+export async function runGrant(grant: string, inputs: string[], graphVersion?: string): Promise<RunOutcome> {
   try {
-    const r = await bridge().request<{ run_id?: string } & ErrorBody & { diagnostics?: { message: string }[] }>('POST', '/runs', { graph_grant: grant, inputs })
+    const r = await bridge().request<{ run_id?: string } & ErrorBody & { diagnostics?: { message: string }[] }>('POST', '/runs', { graph_grant: grant, inputs, ...(graphVersion === undefined ? {} : { graph_version: graphVersion }) })
     if (r.status === 202 && r.body?.run_id) return { ok: true, runId: r.body.run_id }
     const first = r.body?.diagnostics?.[0]?.message
     const base = failure(r).message

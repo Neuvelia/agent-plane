@@ -27,6 +27,9 @@ import fixIssueOpen from '../../test/fixtures/graph-open-editor-v2.json'
 import fixIssueValidate from '../../test/fixtures/graph-validate-editor-v2.json'
 import fixIssueErrorOpen from '../../test/fixtures/graph-open-editor-v2-error.json'
 import fixIssueErrorValidate from '../../test/fixtures/graph-validate-editor-v2-error.json'
+import plus4Open from '../../test/fixtures/graph-open-plus-4.json'
+import plus20Open from '../../test/fixtures/graph-open-plus-20.json'
+import addNext from '../../test/fixtures/graph-edit-add-next.json'
 import type { GraphStory } from '../storybook/bridge'
 import { EditorScreen } from './EditorScreen'
 import type { OpenResponse, ValidateResponse } from './types'
@@ -479,3 +482,29 @@ export const DesignEdgeSelected: S = story(fixIssue, async (root) => {
   await until(root, '[data-testid="edge-inspector"]')
   await wait(300)
 })
+
+// F2.1b requirement 6: the plus at the end of a step. The menu's answers are the engine's recorded previews.
+const plusStory = (opened: unknown): GraphStory => ({
+  ...base,
+  opened: opened as OpenResponse,
+  // The recorded answer, with the positions this batch asked for, so the new card lands where the app puts it.
+  edit: (ops) => {
+    const sent = ops as unknown as { op: string; type: keyof typeof addNext; nodes?: Record<string, unknown> }[]
+    const answer = addNext[sent[0]!.type]
+    const layout = sent.find((o) => o.op === 'set_layout')?.nodes
+    return { status: 200, body: { ...answer, definition: { ...answer.definition, metadata: { layout: { nodes: layout } } } } }
+  },
+})
+const plusMenu = async (root: Element) => {
+  await open(root)
+  // The cards are measured and fitted first: the menu is placed against the button.
+  await wait(600)
+  await click(root, 'add-after-read-issue.stderr')
+  await until(document.body, '[data-testid="add-after-menu"]')
+}
+export const PlusFourSteps: S = story(plusStory(plus4Open), open)
+export const PlusFourStepsLight: S = story(plusStory(plus4Open), open, 'light')
+export const PlusTwentySteps: S = story(plusStory(plus20Open), open)
+export const PlusTwentyStepsLight: S = story(plusStory(plus20Open), open, 'light')
+export const PlusMenu: S = story(plusStory(plus4Open), plusMenu)
+export const PlusMenuLight: S = story(plusStory(plus4Open), plusMenu, 'light')

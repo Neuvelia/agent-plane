@@ -5,9 +5,11 @@
 // extra names and `{name, set}` pairs, with the reason code of a failed login
 // shell read (ADR-0080) on a name that is not set. No path or environment value leaves
 // this module through `view()` or a change result; a path enters only from the
-// native dialog (deps.pickBinary).
+// native dialog (deps.pickBinary) or from main's own PATH search that the
+// person confirmed (deps.confirmConnect, ADR-0088).
 const path = require('node:path')
 const { codexBinFlags } = require('./capabilities.cjs')
+const { findOnPath } = require('./findAgent.cjs')
 const { fitsCatalogue, isSet, loadConfig, normalizeNames, saveConfig, validModel, validPath } = require('./agents.cjs')
 
 const CODEX = 'codex'
@@ -26,7 +28,9 @@ const agentNamesOf = (row, entry) => [...new Set([...row.providerEnv, ...((entry
 
 /**
  * deps.pickBinary(): the native file dialog, resolves { canceled, filePaths }.
- * deps.env: main's own environment, read for `set` flags and the fallback only.
+ * deps.env: main's own environment, read for `set` flags, the fallback and PATH.
+ * deps.platform and deps.stat: what the PATH search runs on.
+ * deps.confirmConnect(display, path): the native confirmation, resolves true only for its confirm button.
  * deps.loginShell: lookup(name) of loginShell.cjs, for names main's environment lacks (optional).
  * deps.fs: replaceable in tests.
  */
@@ -66,6 +70,7 @@ function createAgentSettings(file, deps) {
       option: row.option ? { placeholder: row.option.placeholder } : null,
       model: (row.option && entry && entry.model) || null,
       extraNames: [...((entry && entry.env) || [])],
+      providerNames: [...row.providerEnv],
       env: agentNamesOf(row, entry).map(envView),
       invalid: invalid.has(row.id),
     }
@@ -120,6 +125,16 @@ function createAgentSettings(file, deps) {
       if (!validPath(chosen)) return { ok: false, reason: 'invalid' }
       return update(id, (entry) => ({ ...entry, path: chosen }))
     },
+    /** ADR-0088: the program named like the adapter's id, found on PATH and confirmed by the person. */
+    async connectFound(id) {
+      const row = rowOf(id)
+      if (!row) return { ok: false, reason: 'unknown_adapter' }
+      const found = findOnPath(row.id, { env, platform: deps.platform, stat: deps.stat })
+      if (found === null) return { ok: false, reason: 'not_found' }
+      if ((await deps.confirmConnect(row.display, found)) !== true) return { ok: false, reason: 'cancelled' }
+      if (!validPath(found)) return { ok: false, reason: 'invalid' }
+      return update(id, (entry) => ({ ...entry, path: found }))
+    },
     clearBinary(id) {
       return update(id, ({ path: _dropped, ...rest }) => rest)
     },
@@ -141,4 +156,16 @@ function createAgentSettings(file, deps) {
   }
 }
 
-module.exports = { createAgentSettings, binaryOf, agentNamesOf }
+/**
+ * Applies the result of a change on `settings` through the restart gate: a refused change is returned as it is; a
+ * saved one restarts the sidecar now, or is marked pending when `gate` refuses (ADR-0060 decision 6).
+ */
+async function applyChange(settings, gate, result) {
+  if (!result.ok) return result
+  const restart = await gate.requestRestart()
+  if (!restart.ok) settings.markPending()
+  const applied = restart.ok ? 'restarted' : restart.reason === 'failed' ? 'failed' : 'pending'
+  return { ok: true, applied, settings: settings.view() }
+}
+
+module.exports = { applyChange, createAgentSettings, binaryOf, agentNamesOf }
