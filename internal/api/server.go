@@ -64,6 +64,10 @@ type StartRequest struct {
 	// The StartFunc passes it as runtime.Options.CancelHandle; a run started
 	// without it answers that route with 409 run_not_active.
 	Cancel *runtime.CancelHandle
+	// GraphVersion is the semantic version of the graph the client reviewed
+	// (ADR-0021). When set, a start runs only bytes of that version and refuses
+	// with 409 graph_changed otherwise; empty runs the file as it is.
+	GraphVersion string
 }
 
 // StartFunc runs one graph to completion, calling persist for every retained
@@ -112,6 +116,10 @@ type Server struct {
 	// nil answers 503.
 	Resume ResumeFunc
 
+	// readTimeout bounds reading one request and idleTimeout an idle
+	// connection (ADR-0019). Zero means the default; only tests set them.
+	readTimeout, idleTimeout time.Duration
+
 	docs     docState  // graph document grants (ADR-0021)
 	repos    repoState // repository grants (ADR-0063)
 	baseCtx  context.Context
@@ -154,7 +162,7 @@ func (s *Server) drainBound() time.Duration {
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 	s.baseCtx = ctx
 	s.ExpectHost(l.Addr().String())
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	srv := s.httpServer()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(l) }()
 	select {
@@ -306,6 +314,7 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 type startBody struct {
 	GraphPath      string           `json:"graph_path"`
 	GraphGrant     string           `json:"graph_grant"`
+	GraphVersion   string           `json:"graph_version"`
 	Inputs         []string         `json:"inputs"`
 	MaxConcurrency concurrencyField `json:"max_concurrency"`
 }
@@ -328,8 +337,8 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if (body.GraphPath == "") == (body.GraphGrant == "") {
-		writeError(w, http.StatusBadRequest, "bad_request", "exactly one of graph_path and graph_grant is required")
+	if problem := body.targetProblem(); problem != "" {
+		writeError(w, http.StatusBadRequest, "bad_request", problem)
 		return
 	}
 	// ADR-0064 decision 2: the value is checked before any grant is resolved
@@ -356,7 +365,7 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	// can see is already durable.
 	slot := s.Hub.NewSlot(nil)
 	slot.cancel = runtime.NewCancelHandle()
-	request := StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel}
+	request := StartRequest{GraphPath: graphPath, Inputs: body.Inputs, MaxConcurrency: concurrency, Cancel: slot.cancel, GraphVersion: body.GraphVersion}
 	s.dispatch(w, r, backgroundRun{
 		slot:     slot,
 		work:     func(ctx context.Context) error { return s.Start(ctx, request, slot.Sink, s.Hub) },
