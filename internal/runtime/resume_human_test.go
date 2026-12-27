@@ -195,7 +195,7 @@ func TestResumeCountsTheRecordedTimeOfAWaitingNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	finished := ofType(log.accepted, events.NodeFinished, "ask")[0].Payload.(events.NodeFinishedPayload)
-	if d := time.Duration(*finished.DurationMS) * time.Millisecond; d < time.Hour || d > 2*time.Hour {
+	if d := time.Duration(*finished.DurationMS) * time.Millisecond; d < time.Hour-time.Minute || d > 2*time.Hour { // a minute for a wall clock that steps back
 		t.Errorf("duration %s", d)
 	}
 }
