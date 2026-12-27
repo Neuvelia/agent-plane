@@ -78,7 +78,7 @@ func TestKillNineLeavesTheGitHelperOfAnIsolatedNodeConfirmedUntilItIsTerminated(
 	gone := false
 	killGroupUnless(t, identityOf(t, pid), pid, &gone)
 	id := onlyRunID(t, dir)
-	requireEntries(t, awaitRunning(t, dir, id, pid), "git staged ended", "shell staged ended", "gate staged ended", "git staged running")
+	requireEntries(t, awaitRunning(t, dir, id, pid), "git staged ended", "git staged ended", "shell staged ended", "gate staged ended", "git staged running")
 	runner.kill()
 
 	want := fmt.Sprintf(`git node "staged" pid %d`, pid)
@@ -114,10 +114,10 @@ func TestGitHelpersOfTwoIsolatedNodesCarryTheirOwnNodeID(t *testing.T) {
 	if err != nil || len(segments) != 1 {
 		t.Fatalf("code=%d %+v %v %s", run.code, segments, err, run.errOut)
 	}
-	// In record order: worktree add for a and b; then for a and for b stage,
+	// In record order: worktree add and checkout for a and b; then for a and b stage,
 	// write-tree, commit-tree, update-ref, merge-tree, commit-tree, update-ref;
 	// then worktree remove for each.
-	want := slices.Concat([]string{"a", "b"}, slices.Repeat([]string{"a"}, 7), slices.Repeat([]string{"b"}, 7), []string{"a", "b"})
+	want := slices.Concat([]string{"a", "a", "b", "b"}, slices.Repeat([]string{"a"}, 7), slices.Repeat([]string{"b"}, 7), []string{"a", "b"})
 	if got := kindsOf(segments[0].Entries, store.ProcessGit); !slices.Equal(got, want) {
 		t.Fatalf("git entries of %q, want %q\n%s", got, want, run.out)
 	}
@@ -148,8 +148,8 @@ func TestServedIsolatedRunRecordsItsGitHelpers(t *testing.T) {
 	id := postRun(t, s, graph)
 	pid := h.await(t, nil)
 	entries := awaitRunning(t, s.dir, id, pid)
-	// worktree add, add, write-tree, commit-tree, update-ref, merge-tree
-	if got := kindsOf(entries, store.ProcessGit); !slices.Equal(got, slices.Repeat([]string{"a"}, 6)) {
+	// worktree add, reset, add, write-tree, commit-tree, update-ref, merge-tree
+	if got := kindsOf(entries, store.ProcessGit); !slices.Equal(got, slices.Repeat([]string{"a"}, 7)) {
 		t.Fatalf("git entries of %q", got)
 	}
 	h.open(t)
@@ -168,7 +168,7 @@ func TestResumableIsolatedRunRecordsItsGitHelpers(t *testing.T) {
 	pid := h.await(t, run.done)
 	id := onlyRunID(t, dir)
 	entries := awaitRunning(t, dir, id, pid)
-	if got := kindsOf(entries, store.ProcessGit); !slices.Equal(got, slices.Repeat([]string{"a"}, 6)) {
+	if got := kindsOf(entries, store.ProcessGit); !slices.Equal(got, slices.Repeat([]string{"a"}, 7)) {
 		t.Fatalf("git entries of %q", got)
 	}
 	h.open(t)

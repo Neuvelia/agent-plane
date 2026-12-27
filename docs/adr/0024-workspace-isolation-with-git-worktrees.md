@@ -1,6 +1,6 @@
 # ADR-0024 - Workspace isolation with Git worktrees and deterministic integration
 
-**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434)
+**Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434); 2026-12-26 (what the run's Git commands may run and write)
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -453,3 +453,62 @@ class and the path of the worktree, not the mount point.
 - A worktree that is kept for another reason (`failed` or `always`) is not checked, and its report carries no warning
   about mounts: whoever deletes it by hand must look for them.
 - Git metadata a producer rewrites to name another directory is still not detected, as in the previous amendment.
+
+## Amendment 2026-12-26: what the run's Git commands may run and write
+
+Implemented as recommended; owners may object in review. It applies to isolated Agent and Shell nodes.
+
+**Why.** Preflight checks the repository once. Units, Gates and the user act on the same repository and its
+configuration afterwards, so each later Git command must hold its own preconditions.
+
+**Configured commands.**
+
+- The filter refusal of decision 7 is repeated directly before `Create` writes files, before `Snapshot` stages and
+  before `Integrate` merges. `Create` adds the worktree with `--no-checkout`, reads the configuration again from inside
+  it (a conditional include can give the worktree settings the source root does not have) and only then writes the files
+  with `reset --hard`. `Create` removes a worktree it cannot finish (a refusal, a failed or a cancelled checkout), also
+  when the run is being cancelled, bounded by the timeout of a mutating command; when that removal fails, the error
+  names the path.
+- Git never runs a configured merge driver. A `merge.<name>.driver` key is refused by preflight, so that no unit works
+  for a result that cannot be integrated, and again before `Integrate`. Plain Git has no option that ignores drivers
+  without knowing their names. A repository with a merge driver, accepted before, now needs `isolation: none`.
+- Both refusals use the code `filter_driver`. Driver names are read NUL-separated, so a name with a space is refused too.
+- A refused `Snapshot` or `Integrate` fails the node as before (`E_WORKSPACE_SNAPSHOT`, `E_WORKSPACE_INTEGRATE`), and
+  the worktree is retained.
+- The check and the Git command are two steps: a process still running can change the configuration in between.
+
+**Refs of a run.** Every `update-ref` of a run ref uses `--no-deref`, and `Snapshot` and `Integrate` refuse a ref of
+the run that is symbolic. The runner creates plain refs only.
+
+**Removal.** `Create` (and `Adopt`) store the worktree's `.git` file and the `gitdir` and `commondir` files of its
+metadata directory. `Remove` compares them, and that the metadata directory is still a plain directory at its place,
+before it asks Git to delete anything. On a difference the worktree is kept and reported (`directory_replaced`,
+with cleanup advice). A missing worktree directory or metadata directory is left to Git, which then deletes nothing
+of them. As with mounts, the check and the removal are two steps.
+
+**Integration tip.** `Integrate` is given the commit the run last recorded for the integration ref (none before the
+first unit; at a resume, the kept tip of the log) and builds on nothing else: a ref that is elsewhere, or gone, is
+refused and left unchanged, and the compare-and-swap expects that same value. The ref update is the last step of
+`Integrate`, so a failure before it leaves the ref where the log says it is. Accepted values and unit refs stay.
+
+**Nested `.git` entries (the Git control-file guard of ADR-0051, so also without isolation).** The guard also fails
+the run when a `.git` entry (any letter case) appears anywhere below the workspace, ignored folders included: it makes
+Git read another repository there. The walk lists directories only, follows no link, does not enter `.git`, passes over
+folders this user may not list, and fails closed above 2,000,000 entries (measured: about 40 ms for 55,000 entries on
+Linux ext4, twice per attempt). A `.git` that a concurrent Shell node or the user creates inside the workspace during a
+guarded attempt fails it too. Entries that existed before and were changed are not covered, and neither are adapters
+without the guard (Codex) or Shell nodes.
+
+**Stored objects.** The merge, commit, staging and comparison steps of `Snapshot` and `Integrate` run with
+`GIT_NO_REPLACE_OBJECTS=1`: they build on the objects the recorded ids name. Known limit: `Create` still checks out
+through `refs/replace`, because a repository may use replacements on purpose; where the base commit's objects are
+replaced, the unit's snapshot records the checked-out content as the unit's own change.
+
+**Owners may object in review.**
+
+- A merge driver that is defined and not used by any attribute is refused too. Deciding which drivers a merge would use
+  is not reliable before the merge. Only the repository's own configuration counts; global and system configuration are
+  not read.
+- The nested `.git` rule applies to every adapter that has the guard, with or without isolation. It holds for the attempt
+  that saw the entry appear: the entry stays on disk and the next run takes it as its baseline, so the failure message
+  asks to delete it before running again.
