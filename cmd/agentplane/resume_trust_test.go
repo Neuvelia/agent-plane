@@ -68,6 +68,43 @@ func TestRunResumableSeesThroughLinksToTheStore(t *testing.T) {
 	requireStorePlacementRefused(t, path, filepath.Join(out, "runs"), "a")
 }
 
+// A link that another link leads to counts where it lies: an Agent that works
+// there can point it elsewhere, although neither the spelled path nor the
+// resolved one is in its workspace.
+func TestRunResumableSeesALinkThatAnotherLinkLeadsTo(t *testing.T) {
+	testenv.RequireUnixPermissions(t)
+	workspace, outside, start := t.TempDir(), t.TempDir(), t.TempDir()
+	path := agentGraph(t, false, "a", workspace)
+	relative, err := filepath.Rel(start, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		filepath.Join(workspace, "out"):  outside,
+		filepath.Join(start, "absolute"): filepath.Join(workspace, "out"),
+		filepath.Join(start, "relative"): filepath.Join(relative, "out"),
+		filepath.Join(start, "third"):    "absolute",
+		filepath.Join(start, "loop"):     "loop",
+		filepath.Join(start, "direct"):   outside,
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("symlinks are unavailable here: %v", err)
+		}
+	}
+	for _, name := range []string{"absolute", "relative", "third"} {
+		t.Run(name, func(t *testing.T) {
+			requireStorePlacementRefused(t, path, filepath.Join(start, name, "runs"), "a")
+		})
+	}
+	for _, name := range []string{"loop", "direct"} {
+		t.Run(name, func(t *testing.T) {
+			if _, document := startResumable(t, path, filepath.Join(start, name, "runs")); document.Error != nil && document.Error.Code == storeInWorkspaceCode {
+				t.Fatalf("%+v", document.Error)
+			}
+		})
+	}
+}
+
 // An isolated Agent node and a Shell node do not refuse a store.
 func TestRunResumableAllowsAStoreNoSharedAgentWorksIn(t *testing.T) {
 	workspace := t.TempDir()

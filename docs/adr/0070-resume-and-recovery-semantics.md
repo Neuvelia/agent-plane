@@ -288,9 +288,9 @@ relative to the working directory, so it often lies inside the workspace that Ag
    starts a store directory that is equal to or inside the workspace of an Agent node without `isolation: worktree`
    (reason `store_in_workspace`, with a directory outside it as the remedy). `runs resume` and
    `POST /runs/{id}/resume` apply the same check to the graph (`E_RESUME_STORE_IN_WORKSPACE`), so a run stored
-   that way earlier cannot be resumed. Paths are compared by file identity, along both the spelled and the resolved
-   path, so links and letter case do not change the answer. A resume that only finishes the run starts nothing and
-   is not refused, like the other start checks.
+   that way earlier cannot be resumed. Paths are compared by file identity, along every directory the
+   path goes through with each link followed one hop at a time, so links and letter case do not change the answer.
+   A resume that only finishes the run starts nothing and is not refused, like the other start checks.
 2. **Adapter binaries.** `runs resume` starts only the binaries its own `--<id>-bin` flags name (the flags of
    `run`, `--opencode-model` included). A remaining Agent node without its flag is refused before any process
    starts, and the recorded path is never probed. Another path than the recorded one is allowed and announced

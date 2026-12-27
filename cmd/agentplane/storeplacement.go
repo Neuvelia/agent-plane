@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -59,10 +60,10 @@ func (c storeConflict) message() string {
 		strings.Join(quoted, ", ") + "); use a store directory outside it, for example --store-dir " + shellQuote(c.outside)
 }
 
-// pathChain describes dir and every directory above it, twice: as the path is
-// spelled, so that a link inside a workspace counts, and as it resolves, so
-// that a link into a workspace counts. A part that does not exist yet is left
-// out. Files are compared by identity, which covers letter case too.
+// pathChain describes every directory that leads to dir: those the system goes
+// through when it opens the path, and those above the place it resolves to. A
+// part that does not exist yet is left out. Files are compared by identity,
+// which covers letter case too.
 func pathChain(dir string) []os.FileInfo {
 	spelled := dir
 	if !filepath.IsAbs(spelled) {
@@ -70,51 +71,82 @@ func pathChain(dir string) []os.FileInfo {
 			spelled = cwd + string(filepath.Separator) + spelled
 		}
 	}
-	var chain []os.FileInfo
-	resolved := false
-	for _, start := range []string{spelled, filepath.Clean(spelled)} {
-		for path := start; path != ""; path = parentAsSpelled(path) {
-			info, err := os.Stat(path)
-			if err != nil {
-				continue
-			}
-			chain = append(chain, info)
-			if !resolved {
-				chain, resolved = append(chain, resolvedChain(path)...), true
-			}
-		}
-	}
-	return chain
+	chain, end := followedChain(spelled)
+	cleaned, _ := followedChain(filepath.Clean(spelled))
+	return slices.Concat(chain, cleaned, resolvedChain(end))
 }
 
-// parentAsSpelled drops the last element without cleaning the rest, so that
-// ".." after a link keeps its meaning. It returns "" above the root.
-func parentAsSpelled(path string) string {
-	parent, _ := filepath.Split(strings.TrimRightFunc(path, isSeparator))
-	if parent == path {
-		return ""
+// maxLinks is above the number of links every supported system follows in one
+// path, so a path with more of them cannot be opened.
+const maxLinks = 255
+
+// followedChain walks an absolute path element by element and follows each link
+// one hop at a time, so that a link reached through another link counts where it
+// lies: whoever works there can point it elsewhere. It also returns where the
+// path leads.
+func followedChain(path string) ([]os.FileInfo, string) {
+	at, rest := enterPath("", path)
+	chain := appendDirectory(nil, at)
+	for links := 0; len(rest) > 0; {
+		// at is free of links, so joining ".." to it gives its real parent.
+		next := filepath.Join(at, rest[0])
+		rest = rest[1:]
+		if target, err := os.Readlink(next); err == nil && links < maxLinks {
+			links++
+			var elements []string
+			at, elements = enterPath(at, target)
+			rest = slices.Concat(elements, rest)
+		} else {
+			at = next
+		}
+		chain = appendDirectory(chain, at)
 	}
-	return parent
+	return chain, at
+}
+
+// enterPath returns the directory that path, read in directory at, starts from
+// and the elements that follow. ".." is kept: after a link it is not the
+// directory the link lies in.
+func enterPath(at, path string) (string, []string) {
+	volume := filepath.VolumeName(path)
+	rest := path[len(volume):]
+	switch {
+	case volume != "":
+		at = volume + string(filepath.Separator)
+	case strings.IndexFunc(rest, isSeparator) == 0:
+		at = filepath.VolumeName(at) + string(filepath.Separator)
+	}
+	return at, strings.FieldsFunc(rest, isSeparator)
 }
 
 func isSeparator(r rune) bool { return r < utf8.RuneSelf && os.IsPathSeparator(uint8(r)) }
 
+func appendDirectory(chain []os.FileInfo, path string) []os.FileInfo {
+	if info, err := os.Stat(path); err == nil {
+		return append(chain, info)
+	}
+	return chain
+}
+
+// resolvedChain describes the directories above the canonical form of path, or
+// of the deepest part of it that exists. It adds what is not a link: on Windows
+// a substituted drive stands for a directory.
 func resolvedChain(path string) []os.FileInfo {
 	real, err := canonpath.Resolve(path)
-	if err != nil {
-		return nil
-	}
-	var chain []os.FileInfo
-	for {
-		if info, err := os.Stat(real); err == nil {
-			chain = append(chain, info)
+	for err != nil {
+		parent := filepath.Dir(path)
+		if parent == path {
+			return nil
 		}
-		if parent := filepath.Dir(real); parent != real {
-			real = parent
-			continue
-		}
-		return chain
+		path = parent
+		real, err = canonpath.Resolve(path)
 	}
+	chain := appendDirectory(nil, real)
+	for parent := filepath.Dir(real); parent != real; parent = filepath.Dir(real) {
+		real = parent
+		chain = appendDirectory(chain, real)
+	}
+	return chain
 }
 
 // holds reports that workspace is one of the directories of chain. A workspace
