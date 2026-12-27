@@ -26,7 +26,8 @@ with better names that are not aimed at one kind of AI.
      order. For Claude Code with both names set this is `ANTHROPIC_API_KEY`: the adapter refuses both (ADR-0081
      decision 3), the CLI itself prefers the API key, and that mode has no account-token guard;
    - OpenCode gets the names the person listed for it that are set, without the names its adapter reserves;
-   - Codex gets `HOME` or `CODEX_HOME` only when the person listed that name for Codex in Settings. Codex signs in
+   - Codex gets `HOME` or `CODEX_HOME` only when the person listed that name for Codex in Settings. With both
+     listed and set it gets `CODEX_HOME` alone, which names Codex's own folder and not the home folder. Codex signs in
      from a folder, and its templates deliberately named no folder (F1.2). Listing the name in Settings is the
      person saying that Codex may be given it; the app never adds it by itself. ADR-0058 then masks its value in
      the trace.

@@ -16,21 +16,22 @@ export interface TemplateAgent {
 }
 
 // ADR-0062 decision 2: Codex has no provider name; it signs in from its own
-// folder, and only when the person listed the name for Codex in Settings.
-const CODEX_HOMES = ['HOME', 'CODEX_HOME']
+// folder, and only when the person listed the name for Codex in Settings. With
+// both listed CODEX_HOME wins (ADR-0089): it names that folder and nothing else.
+const CODEX_HOMES = ['CODEX_HOME', 'HOME']
 // The OpenCode adapter owns these names and refuses a node that lists them (ADR-0057).
 const openCodeReserved = (name: string) => name === 'HOME' || name.startsWith('XDG_') || name.startsWith('OPENCODE_')
 
 /**
  * The provider's first name that is set, so exactly one (Claude Code refuses
- * both of its names, ADR-0081); for an agent without provider names, the set
- * names the person listed for it.
+ * both of its names, ADR-0081); for an agent without provider names, what the
+ * person listed for it and is set: one folder name for Codex, the key names for OpenCode.
  */
 export function signInNames(row: AgentRow): string[] {
   const set = new Set(row.env.filter((e) => e.set).map((e) => e.name))
   if (row.providerNames?.length) return row.providerNames.filter((n) => set.has(n)).slice(0, 1)
   const own = row.extraNames.filter((n) => set.has(n))
-  if (row.id === 'codex') return own.filter((n) => CODEX_HOMES.includes(n))
+  if (row.id === 'codex') return CODEX_HOMES.filter((n) => own.includes(n)).slice(0, 1)
   return own.filter((n) => !openCodeReserved(n))
 }
 

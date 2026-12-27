@@ -44,6 +44,8 @@ describe('what each agent signs in with', () => {
     ['opencode', row('opencode', [['OPENROUTER_API_KEY', true], ['HOME', true]], { extraNames: ['OPENROUTER_API_KEY', 'HOME'] }), ['OPENROUTER_API_KEY']],
     ['codex with HOME listed', row('codex', [['HOME', true], ['OTHER', true]], { extraNames: ['HOME', 'OTHER'] }), ['HOME']],
     ['codex with CODEX_HOME listed', row('codex', [['CODEX_HOME', true]], { extraNames: ['CODEX_HOME'] }), ['CODEX_HOME']],
+    ['codex with both listed takes only its own folder', row('codex', [['HOME', true], ['CODEX_HOME', true]], { extraNames: ['HOME', 'CODEX_HOME'] }), ['CODEX_HOME']],
+    ['codex with both listed but only HOME set', row('codex', [['HOME', true], ['CODEX_HOME', false]], { extraNames: ['HOME', 'CODEX_HOME'] }), ['HOME']],
     ['codex with nothing listed', row('codex', []), []],
   ]
   it.each(cases)('[F2.12-AC5] %s', (_name, r, want) => expect(signInNames(r)).toEqual(want))

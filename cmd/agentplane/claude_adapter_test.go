@@ -1,7 +1,6 @@
 package main
 
 import (
-	"agentplane/internal/adapter/yamlgraph/edit"
 	"bytes"
 	"context"
 	"flag"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"agentplane/internal/adapter/yamlgraph/edit"
 	"agentplane/internal/capability"
 	"agentplane/internal/testenv"
 )
