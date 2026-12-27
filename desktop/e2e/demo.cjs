@@ -925,7 +925,7 @@ async function repositoryList(app, page, graphDir) {
     assert.ok(technical.includes(engineVersion.split(/\s+/).pop()), 'technical details show the sidecar version')
     // The desktop engine is started without adapter binaries, so no agent row says it is connected.
     assert.equal(await page.$$eval('[data-testid^="setup-agent-"][data-state="connected"]', (els) => els.length), 0)
-    assert.match(await page.textContent('[data-testid="cap-announce"]'), /Check finished/)
+    assert.match(await page.textContent('[data-testid="cap-announce"]'), /^Checked at /)
     await shot(page, '0-welcome')
     // The last step offers only what can run here, the suggested graph first; Skip is always in the header.
     await page.click('[data-testid="setup-progress-graph"]')
