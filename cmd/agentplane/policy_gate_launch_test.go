@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"agentplane/internal/domain/events"
@@ -13,11 +14,12 @@ import (
 
 // launchGateGraphText is a Shell loop whose producer is /bin/echo and whose
 // test_command Gate creates marker when its process starts. With baseline the
-// Gate also runs before attempt 1.
+// Gate also runs before attempt 1, and is red until marker exists.
 func launchGateGraphText(dir, marker string, baseline bool) string {
-	before := ""
+	before, check := "", `touch "$0"`
 	if baseline {
 		before = "\n      baseline: {require: red}"
+		check = `test -e "$0" || { touch "$0"; exit 1; }`
 	}
 	return corpusHead + `inputs:
   task: {type: string, required: true}
@@ -31,7 +33,7 @@ nodes:
       max_attempts: 3` + before + `
       gate:
         inputs: {task: {type: string, required: true}, candidate: {type: json}}
-        config: {check_id: tests, kind: test_command, command: /bin/sh, args: [-c, 'touch "$0"', ` + quote(marker) + `], cwd: ` + quote(dir) + `, side_effects: workspace_writes, input: task}
+        config: {check_id: tests, kind: test_command, command: /bin/sh, args: [-c, '` + check + `', ` + quote(marker) + `], cwd: ` + quote(dir) + `, side_effects: workspace_writes, input: task}
       bindings:
         - {from: node.inputs.task, to: gate.inputs.task}
         - {from: candidate.outputs.json, to: gate.inputs.candidate}
@@ -88,5 +90,33 @@ func TestRunAuditRecordsRefusedGateCommand(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatalf("audit must not block the Gate: %v", err)
+	}
+}
+
+// Audit mode records the refusal of the run before attempt 1 on the node run
+// and the refusal of the attempt on the attempt; both start the Gate.
+//
+// roadmap: F3.9-AC6
+func TestRunAuditRecordsRefusedGateCommandInBaselineAndAttempt(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
+	testenv.RequireExecutable(t, "/bin/echo")
+	dir := t.TempDir()
+	path := writeGraph(t, launchGateGraphText(dir, filepath.Join(dir, "started"), true))
+	code, stdout, stderr := invoke(t, context.Background(), "run", path, "--input", "task=x", "--json")
+	if code != exitOK {
+		t.Fatalf("exit = %d, want %d: %s", code, exitOK, stderr)
+	}
+	var onAttempt []bool
+	for _, event := range *runDocument(t, stdout).Events {
+		if event.Type != events.PolicyViolation {
+			continue
+		}
+		if got := event.Payload.(events.PolicyViolationPayload).Outcome; got != events.PolicyOutcomeRecorded {
+			t.Fatalf("outcome = %q, want recorded", got)
+		}
+		onAttempt = append(onAttempt, event.AttemptID != "")
+	}
+	if !slices.Equal(onAttempt, []bool{false, true}) {
+		t.Fatalf("violations on an attempt = %v, want the baseline's then the attempt's", onAttempt)
 	}
 }
