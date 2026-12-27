@@ -9,7 +9,7 @@ import { PickerForm } from '../src/editor/TemplatePicker'
 import { catalogues } from '../src/i18n'
 import { I18nProvider } from '../src/i18n/context'
 import { windows as windowsReport } from '../src/storybook/capabilityFixtures'
-import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, TEMPLATE_ORDER } from '../src/templates'
+import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, TEMPLATE_ORDER, templatesFor } from '../src/templates'
 
 const repo = join(__dirname, '..', '..')
 const linux = recorded as CapabilityReport
@@ -18,7 +18,7 @@ const entry = (id: string) => TEMPLATES.find((t) => t.id === id)!
 const onDisk = (id: string) => readFileSync(join(repo, '.agents', 'templates', `${id}.yaml`), 'utf8')
 
 describe('bundled templates', () => {
-  it('are the ten index entries in the picker order, parallel-shell suggested first', () => {
+  it('are the twelve index entries in the picker order, parallel-shell suggested first', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual([
       'parallel-shell',
       'shell-check-loop',
@@ -30,6 +30,8 @@ describe('bundled templates', () => {
       'dependency-update',
       'repo-audit',
       'fix-issue-claude',
+      'parallel-windows',
+      'human-approval-windows',
     ])
     expect([...TEMPLATE_ORDER]).toEqual(TEMPLATES.map((t) => t.id))
     expect(SUGGESTED).toBe('parallel-shell')
@@ -73,6 +75,30 @@ describe('bundled templates', () => {
   })
 })
 
+describe('order by system', () => {
+  const ids = (os: string | undefined) => templatesFor(os).list.map((t) => t.id)
+
+  it('shows the graphs for this system first and suggests one of them [F2.12-AC2]', () => {
+    expect(ids('windows').slice(0, 2)).toEqual(['parallel-windows', 'human-approval-windows'])
+    expect(templatesFor('windows').suggested).toBe('parallel-windows')
+    for (const os of ['linux', 'darwin', undefined]) {
+      expect(ids(os), String(os)).toEqual([...TEMPLATE_ORDER])
+      expect(templatesFor(os).suggested, String(os)).toBe(SUGGESTED)
+    }
+  })
+
+  it('draws the picker in that order on Windows', () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider locale="en">
+        <PickerForm report={windows} choice="blank" onChoice={() => undefined} onSubmit={() => undefined} onCancel={() => undefined} />
+      </I18nProvider>,
+    )
+    const order = [...html.matchAll(/data-testid="picker-entry-([\w-]+)"/g)].map((m) => m[1])
+    expect(order.slice(0, 3)).toEqual(['blank', 'parallel-windows', 'human-approval-windows'])
+    expect(order).toHaveLength(TEMPLATE_ORDER.length + 1)
+  })
+})
+
 describe('template draft', () => {
   it('equals the template text with only the id line changed [F2.12-AC1]', () => {
     for (const t of TEMPLATES) {
@@ -110,7 +136,9 @@ describe('notices from the capability report', () => {
   })
 
   it('warn about the platform when the engine reports a system outside platforms', () => {
-    expect(noticesFor(entry('parallel-shell'), windows)).toEqual([{ kind: 'platform' }])
+    expect(noticesFor(entry('parallel-shell'), windows)).toEqual([{ kind: 'platform', windows: false }])
+    expect(noticesFor(entry('parallel-windows'), linux)).toEqual([{ kind: 'platform', windows: true }])
+    expect(noticesFor(entry('parallel-windows'), windows)).toEqual([])
     expect(noticesFor(entry('parallel-shell'), { ...linux, engine: { ...linux.engine, os: 'darwin' } })).toEqual([])
   })
 
@@ -175,7 +203,7 @@ describe('picker markup', () => {
   it('states which templates have values to fill', () => {
     const html = render('en', linux)
     expect(html.match(/1 value to fill before it can run/g)).toHaveLength(6)
-    expect(html.match(/runs as is/g)).toHaveLength(4)
+    expect(html.match(/runs as is/g)).toHaveLength(6)
   })
 })
 

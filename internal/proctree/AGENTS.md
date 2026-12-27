@@ -24,7 +24,7 @@ it and reaches Git only through `gitstate.Run`.
 | Refusal of a shifted time namespace by `ReadHost` | `timens_linux.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |
 | Windows kernel32 calls (job, snapshot, resume) | `job_windows.go` |
-| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `terminate_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `identity_darwin_test.go`, `recorded_test.go` (fake kernel), `recorded_unix_test.go`, `timens_linux_test.go`, `proctree_windows_test.go` |
+| Re-exec helper binary, tests | `helper_test.go`, `proctree_test.go`, `proctree_unix_test.go`, `thread_linux_test.go`, `terminate_linux_test.go`, `recorder_test.go`, `recorder_unix_test.go`, `identity_unix_test.go`, `identity_linux_test.go`, `fork_linux_test.go`, `released_linux_test.go`, `identity_darwin_test.go`, `recorded_test.go` (fake kernel), `recorded_unix_test.go`, `timens_linux_test.go`, `proctree_windows_test.go` |
 
 ## Preserve these contracts
 
@@ -101,6 +101,10 @@ it and reaches Git only through `gitstate.Run`.
   with an unchanged last process id (`/proc/loadavg`) around both; the argument is
   at `scanGroupTwice`. It gives up (error, `Empty` false) while other programs
   keep forking. On macOS such a list is not proof, and `Empty` does not use it.
+- A stat line with group `-1` belongs to a process released while it was read, often
+  a stranger. `readStat` reads such a line again instead of failing the listing or
+  skipping the id: after an exec by another thread the id names a live process. A
+  line that stays `-1`, or has no group, still fails the listing.
 - `ListGroups` must answer no more than `GroupMembers` would: its two scans and
   two readings of the last process id are shared by all asked groups, and a group
   they do not settle is asked again alone.

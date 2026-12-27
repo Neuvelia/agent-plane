@@ -20,6 +20,7 @@ const graphImportName = "graph import"
 // importRequest is the parsed command line of graph import.
 type importRequest struct {
 	from, source, output string
+	workdir              string
 	allowWeaker, json    bool
 }
 
@@ -46,7 +47,7 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return commandError(graphImportName, "error", "input", err, nil, req.json, jsonReportWriter(req, stdout, stderr), stderr, exitGraph)
 	}
-	definition, report := agentctl.Import(data)
+	definition, report := agentctl.Import(data, agentctl.Options{Workdir: req.workdir})
 	if len(report.Unsupported) > 0 || (len(report.Weakened) > 0 && !req.allowWeaker) {
 		return finishImport(req, report, "", exitGraph, stdout, stderr)
 	}
@@ -67,6 +68,7 @@ func parseImportArgs(args []string) (importRequest, error) {
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&req.from, "from", "", "source format: agentctl-v1")
 	fs.StringVar(&req.output, "output", "", "graph file to write instead of stdout")
+	fs.StringVar(&req.workdir, "workdir", "", "absolute directory that a relative cwd is resolved against")
 	fs.BoolVar(&req.allowWeaker, "allow-weaker", false, "import although source restrictions are dropped")
 	fs.BoolVar(&req.json, "json", false, "write the report as one JSON document")
 	var sources []string
@@ -87,7 +89,18 @@ func parseImportArgs(args []string) (importRequest, error) {
 	if req.from != agentctl.Format {
 		return req, fmt.Errorf("--from is required and must be %s", agentctl.Format)
 	}
-	return req, nil
+	return req, checkWorkdirFlag(fs, req.workdir)
+}
+
+// checkWorkdirFlag judges --workdir when it was given, also with no value.
+func checkWorkdirFlag(fs *flag.FlagSet, dir string) error {
+	var err error
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "workdir" {
+			err = agentctl.CheckWorkdir(dir)
+		}
+	})
+	return err
 }
 
 func sameFile(source, output string) bool {
@@ -122,8 +135,8 @@ func renderImport(definition *graph.Definition, report *agentctl.Report) ([]byte
 	if err != nil {
 		return nil, fmt.Errorf("importer defect: the graph does not parse back: %w", err)
 	}
-	if !sameScripts(definition, parsed) {
-		return nil, errors.New("importer defect: a script changed when the graph was serialized")
+	if !sameTexts(definition, parsed) {
+		return nil, errors.New("importer defect: a script, path or prompt changed when the graph was serialized")
 	}
 	for _, d := range validateGraph(parsed).Diagnostics {
 		if d.Severity == graph.SeverityError {
@@ -137,17 +150,32 @@ func renderImport(definition *graph.Definition, report *agentctl.Report) ([]byte
 	return data, nil
 }
 
+// expectedWarning reports a warning that the mapping itself causes.
 func expectedWarning(d graph.Diagnostic, definition *graph.Definition) bool {
-	edge := d.Location.EdgeIndex
-	return d.Code == "W_EDGE_INPUT_UNUSED" && edge != nil && agentctl.IsOrderingInput(definition.Edges[*edge])
+	switch d.Code {
+	case "W_EDGE_INPUT_UNUSED":
+		edge := d.Location.EdgeIndex
+		return edge != nil && agentctl.IsOrderingInput(definition.Edges[*edge])
+	case "W_DECLARED_OUTPUT_UNUSED":
+		// A human node must declare decision, also when no node waits for it.
+		return definition.Nodes[d.Location.NodeID].Type == humanNodeType
+	}
+	return false
 }
 
-func sameScripts(built, parsed *graph.Definition) bool {
+// sameTexts reports whether the source text the graph carries survived
+// serialization.
+func sameTexts(built, parsed *graph.Definition) bool {
 	for id, node := range built.Nodes {
 		want, _ := node.Config["args"].([]any)
 		got, _ := parsed.Nodes[id].Config["args"].([]any)
 		if !slices.Equal(want, got) {
 			return false
+		}
+		for _, key := range []string{"cwd", "prompt"} {
+			if node.Config[key] != parsed.Nodes[id].Config[key] {
+				return false
+			}
 		}
 	}
 	return true
