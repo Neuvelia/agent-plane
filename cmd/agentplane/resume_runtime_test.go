@@ -23,9 +23,8 @@ import (
 	"agentplane/internal/testenv"
 )
 
-// F3.3 T4b-1: the runtime entry over a real run and a real store. There is no
-// resume command yet, so the test composes the parts itself. A crash is a log
-// cut after a chosen event; a killed process is T8.
+// F3.3 T4b-1: the runtime entry over a real run and a real store, with the parts
+// composed by the test. A crash is a log cut after a chosen event.
 
 // resumeDoc is a -> b -> d with an independent node c. Every node appends to a
 // counter file of its own and prints what it read followed by its name.
@@ -101,7 +100,7 @@ func cutLog(t *testing.T, s store.Store, runID string, kind events.Type, node st
 	}
 }
 
-// resumeStored does what the command of T4b-2 will do: lock, read, plan, append.
+// resumeStored does what `runs resume` does: lock, read, plan, append.
 func resumeStored(t *testing.T, s store.Store, runID string, retry ...string) run.Result {
 	t.Helper()
 	result, err := attemptResume(t, s, runID, agentruntime.Options{}, nil, retry...)
