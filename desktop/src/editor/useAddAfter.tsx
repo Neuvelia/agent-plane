@@ -76,11 +76,15 @@ export function useAddAfter({ g, doc, run, onAdded }: Args) {
   }
 
   const openKey = menu ? `${menu.source.node}|${menu.source.create ? '' : menu.source.port}` : null
-  const label = menu ? t('editor.v2.addAfter', { step: menu.source.node }) : t('editor.v2.addStep')
+  // The items stay while the menu animates out.
+  const last = useRef<Open | null>(null)
+  if (menu) last.current = menu
+  const shown = last.current
+  const label = shown ? t('editor.v2.addAfter', { step: shown.source.node }) : t('editor.v2.addStep')
   const view = (
     <Menu open={!!menu} anchor={menu?.anchor ?? null} onClose={close} label={label} width={300} initialFocus={menu?.focus} testId="add-after-menu">
-      {menu && menu.plans.length === 0 && <p className="v2-mempty mu">{t('editor.v2.addAfterNone')}</p>}
-      {menu?.plans.map((plan) => {
+      {shown && shown.plans.length === 0 && <p className="v2-mempty mu">{t('editor.v2.addAfterNone')}</p>}
+      {shown?.plans.map((plan) => {
         const kind = plan.kind as (typeof NODE_TYPES)[number]
         return (
           <MenuItem
