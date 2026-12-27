@@ -61,7 +61,8 @@ const (
 type policyPreparation struct {
 	report    *permissions.Report
 	evaluated map[string]events.PolicyEvaluatedPayload
-	// launch holds the launcher rules of each Shell node that has any (T6a).
+	// launch holds the launcher rules of each Shell node, and of each node with
+	// a test_command Gate, that has any (T6a, F3.9 requirement 12).
 	launch map[string]LaunchRestrictions
 	// writes holds the paths.write rules of each Shell node whose writes the
 	// run detects over its scan window (T6b, criterion A15).

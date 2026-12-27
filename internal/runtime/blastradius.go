@@ -1,7 +1,9 @@
 package runtime
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 
@@ -21,13 +23,20 @@ const (
 	nodeTypeGate  = "gate"
 )
 
+// scopeOutside is the changed_files_scope reason of a check that found changes
+// outside the declared scope.
+const scopeOutside = "changed_files_outside_scope"
+
 // blastFacts keeps, per node, the recorded facts the blast radius of a later
-// approval request reads (F3.9d FR2): the newest node_evidence and the newest
-// changed_files_scope check of the node's own attempts. It reads the events as
+// approval request reads (F3.9d FR2), over every attempt of the node run: all
+// recorded changed files, every out-of-scope finding, and whether an attempt or
+// a scope check left a fact out. A later attempt never removes one. It reads the events as
 // they entered the trace, so paths are already redacted. Workers append
 // events concurrently, hence the mutex; it adds no event.
 type blastFacts struct {
-	mu       sync.Mutex
+	mu sync.Mutex
+	// open holds the started attempts that recorded no node_evidence.
+	open     map[string]map[events.AttemptID]bool
 	evidence map[string]events.NodeEvidencePayload
 	scope    map[string]events.GateCheckPayload
 }
@@ -37,20 +46,63 @@ func (f *blastFacts) observe(event events.Event) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch payload := event.Payload.(type) {
+	case events.AttemptStartedPayload:
+		f.opened(event.NodeID)[event.AttemptID] = true
 	case events.NodeEvidencePayload:
-		if f.evidence == nil {
-			f.evidence = map[string]events.NodeEvidencePayload{}
-		}
-		f.evidence[event.NodeID] = payload
+		delete(f.open[event.NodeID], event.AttemptID)
+		f.addChanges(event.NodeID, payload.ChangedFiles...)
 	case events.GateCheckPayload:
-		if payload.Kind != events.CheckChangedFilesScope || payload.ChangedFiles == nil {
-			return
+		if payload.Kind == events.CheckChangedFilesScope && payload.ChangedFiles != nil {
+			f.addScope(event.NodeID, payload)
 		}
-		if f.scope == nil {
-			f.scope = map[string]events.GateCheckPayload{}
-		}
-		f.scope[event.NodeID] = payload
 	}
+}
+
+// opened returns the open attempts of node id; the caller holds the mutex.
+func (f *blastFacts) opened(id string) map[events.AttemptID]bool {
+	if f.open == nil {
+		f.open = map[string]map[events.AttemptID]bool{}
+	}
+	if f.open[id] == nil {
+		f.open[id] = map[events.AttemptID]bool{}
+	}
+	return f.open[id]
+}
+
+// addChanges adds changed files to those of node id; the caller holds the mutex.
+func (f *blastFacts) addChanges(id string, files ...events.ChangedFile) {
+	if f.evidence == nil {
+		f.evidence = map[string]events.NodeEvidencePayload{}
+	}
+	recorded := f.evidence[id]
+	recorded.ChangedFiles = append(recorded.ChangedFiles, files...)
+	f.evidence[id] = recorded
+}
+
+// addScope keeps the newest scope check of node id, except that a check that
+// could not run stays so. The paths a check found outside the scope are
+// observed changes; a finding that lists none keeps an empty path. The caller
+// holds the mutex.
+func (f *blastFacts) addScope(id string, check events.GateCheckPayload) {
+	if check.Reason == scopeOutside {
+		var found []events.ChangedFile
+		for _, item := range check.Evidence {
+			if item.Path != "" {
+				found = append(found, events.ChangedFile{Path: item.Path, Provenance: string(blastradius.ProvenanceObserved)})
+			}
+		}
+		if len(found) == 0 {
+			found = []events.ChangedFile{{Provenance: string(blastradius.ProvenanceObserved)}}
+		}
+		f.addChanges(id, found...)
+	}
+	if f.scope == nil {
+		f.scope = map[string]events.GateCheckPayload{}
+	}
+	if previous, ok := f.scope[id]; ok && previous.Reason == scopeIndeterminate {
+		check.Reason = scopeIndeterminate
+	}
+	f.scope[id] = check
 }
 
 // observed returns the recorded evidence and scope check of node id; nil
@@ -60,10 +112,12 @@ func (f *blastFacts) observed(id string) (*blastradius.Evidence, *blastradius.Sc
 	defer f.mu.Unlock()
 	var evidence *blastradius.Evidence
 	if recorded, ok := f.evidence[id]; ok {
-		evidence = &blastradius.Evidence{ChangedFiles: make([]blastradius.ChangedFile, 0, len(recorded.ChangedFiles))}
+		evidence = &blastradius.Evidence{ChangedFiles: make([]blastradius.ChangedFile, 0, len(recorded.ChangedFiles)), Incomplete: len(f.open[id]) > 0}
 		for _, file := range recorded.ChangedFiles {
 			evidence.ChangedFiles = append(evidence.ChangedFiles, blastradius.ChangedFile{Path: file.Path, Provenance: blastradius.Provenance(file.Provenance)})
 		}
+		slices.SortFunc(evidence.ChangedFiles, compareChanges)
+		evidence.ChangedFiles = slices.Compact(evidence.ChangedFiles)
 	}
 	var check *blastradius.ScopeCheck
 	if recorded, ok := f.scope[id]; ok {
@@ -71,6 +125,11 @@ func (f *blastFacts) observed(id string) (*blastradius.Evidence, *blastradius.Sc
 		check = &blastradius.ScopeCheck{AllowedPaths: allowed, Ran: recorded.Reason != scopeIndeterminate}
 	}
 	return evidence, check
+}
+
+// compareChanges orders changed files by path, then provenance.
+func compareChanges(a, b blastradius.ChangedFile) int {
+	return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Provenance, b.Provenance))
 }
 
 // blastRadius computes the level of the approval request of Human node human

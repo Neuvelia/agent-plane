@@ -111,6 +111,13 @@ and desktop `npm run check`, Electron e2e and Storybook smoke in another (see
 before the full gate. Use `desktop/AGENTS.md` to choose the local browser story
 smoke and Electron e2e for the affected behavior.
 
+The `go` line of `go.mod` (Go 1.26, at a fixed patch release) is the minimum
+toolchain; CI installs exactly that version. An older `go` with the default
+`GOTOOLCHAIN=auto` downloads it. Raise the line when a later patch release
+fixes the standard library. `golangci-lint` must be a build made
+with Go 1.26 or newer, such as 2.16.0, here and in
+`.github/workflows/ci.yml`: an older build refuses the module.
+
 A green check is necessary, not sufficient. Acceptance criteria still need human and reviewer inspection.
 
 ## CI matrix
