@@ -256,22 +256,8 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 
 // stageTree stages the contents of the worktree and returns their tree.
 func (h *Handle) stageTree(ctx context.Context) (string, error) {
-	read, write := gitstate.RunOptions{Timeout: mutateTimeout}, h.src.stored()
-	// Staging runs a clean filter: one may have been configured since Preflight.
-	if err := rejectFilterDrivers(ctx, h.path); err != nil {
-		return "", err
-	}
-	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
-		return "", fail(CodeSnapshot, "git could not stage the worktree contents", err)
-	}
-	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
-	if err != nil {
-		return "", fail(CodeSnapshot, "git could not list the worktree contents", err)
-	}
-	if hasGitlink(staged.Stdout) {
-		return "", fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
-	}
-	if err := rejectFilesBehindLinks(h.path, staged.Stdout); err != nil {
+	write := h.src.stored()
+	if err := h.stage(ctx, write, gitstate.RunOptions{Timeout: mutateTimeout}); err != nil {
 		return "", err
 	}
 	tree, err := gitstate.Run(ctx, h.path, write, "write-tree")
@@ -279,6 +265,27 @@ func (h *Handle) stageTree(ctx context.Context) (string, error) {
 		return "", fail(CodeSnapshot, "git could not write the worktree tree", err)
 	}
 	return strings.TrimSpace(string(tree.Stdout)), nil
+}
+
+// stage stages the contents of the worktree into the index that write and read
+// name, and refuses what no unit may hold. Snapshot and Delivered both stage
+// with it, so that they see the same files.
+func (h *Handle) stage(ctx context.Context, write, read gitstate.RunOptions) error {
+	// Staging runs a clean filter: one may have been configured since Preflight.
+	if err := rejectFilterDrivers(ctx, h.path); err != nil {
+		return err
+	}
+	if _, err := gitstate.Run(ctx, h.path, write, "add", "--all"); err != nil {
+		return fail(CodeSnapshot, "git could not stage the worktree contents", err)
+	}
+	staged, err := gitstate.Run(ctx, h.path, read, "ls-files", "--stage", "-z")
+	if err != nil {
+		return fail(CodeSnapshot, "git could not list the worktree contents", err)
+	}
+	if hasGitlink(staged.Stdout) {
+		return fail(CodeNestedRepo, "the unit's worktree contains a nested Git repository or submodule; remove it before the unit can be integrated", nil)
+	}
+	return rejectFilesBehindLinks(h.path, staged.Stdout)
 }
 
 // recordUnit points the unit's ref at its snapshot commit.
@@ -292,23 +299,13 @@ func (s Source) recordUnit(ctx context.Context, ref, commit string) error {
 	return nil
 }
 
-// rejectFilesBehindLinks refuses staged files (`git ls-files --stage -z`) whose
-// directory, below root, is a link: they lie outside the worktree. Git never
-// follows a symlinked directory, but an agent can create a Windows junction,
-// which Git may treat as a plain one.
+// rejectFilesBehindLinks refuses staged files whose directory, below root, is a
+// link: they lie outside the worktree. Git never follows a symlinked directory,
+// but an agent can create a Windows junction, which Git may treat as a plain one.
 func rejectFilesBehindLinks(root string, stage []byte) error {
-	var files []string
-	for _, entry := range nulList(stage) {
-		_, file, _ := strings.Cut(entry, "\t")
-		files = append(files, file)
-	}
-	return rejectLinkedParents(root, files)
-}
-
-// rejectLinkedParents is rejectFilesBehindLinks for a list of file names.
-func rejectLinkedParents(root string, files []string) error {
 	checked := map[string]bool{".": true}
-	for _, file := range files {
+	for _, entry := range strings.Split(string(stage), "\x00") {
+		_, file, _ := strings.Cut(entry, "\t")
 		for dir := path.Dir(file); !checked[dir]; dir = path.Dir(dir) {
 			checked[dir] = true
 			info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(dir)))

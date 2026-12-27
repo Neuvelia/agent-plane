@@ -4,22 +4,24 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"agentplane/internal/gitstate"
 )
 
-// Delivered lists, sorted and unique, the paths that integrating the worktree
-// now would deliver compared with the base commit: files of the index, staged
-// or committed or only changed on disk, that differ from the base, deletions,
-// both names of a rename, and untracked files that are not ignored.
+// Delivered lists, sorted, the paths that integrating the worktree now would
+// deliver: what Snapshot would record, compared with the base commit. Both
+// names of a rename are listed.
 //
-// It stages nothing and never writes the worktree's index or an object: Git
-// works on a private copy of the index, so that whatever runs next in the
-// worktree sees the index as it was. It refuses what Snapshot refuses before a
-// Git command: a replaced root or .git file and a configured filter driver.
+// It stages as Snapshot does, but into a private copy of the index and a
+// private object directory that reads the repository's objects as alternates.
+// It writes nothing into the worktree, its Git metadata or the repository's
+// objects, so whatever runs next sees the worktree as it was. It refuses what
+// Snapshot refuses, a nested repository among it.
 func (m *Manager) Delivered(ctx context.Context, h *Handle) ([]string, error) {
 	if err := m.requireLive(h); err != nil {
 		return nil, err
@@ -27,59 +29,64 @@ func (m *Manager) Delivered(ctx context.Context, h *Handle) ([]string, error) {
 	if err := h.CheckDirectory("."); err != nil {
 		return nil, err
 	}
-	ctx = h.src.context(ctx)
-	if err := rejectFilterDrivers(ctx, h.path); err != nil {
-		return nil, err
-	}
 	scratch, err := os.MkdirTemp("", "agentplane-index-")
 	if err != nil {
 		return nil, fail(CodeSnapshot, "cannot create a directory to inspect the worktree", err)
 	}
-	defer func() { _ = os.RemoveAll(scratch) }() // holds only a copy of the index
-	index := filepath.Join(scratch, "index")
-	if err := copyIndex(filepath.Join(h.metadata, "index"), index); err != nil {
-		return nil, fail(CodeSnapshot, "cannot read the index of the worktree", err)
+	defer func() { _ = os.RemoveAll(scratch) }() // holds only copies
+	ctx = h.src.context(ctx)
+	options, err := h.privateOptions(ctx, scratch)
+	if err != nil {
+		return nil, err
 	}
-	return h.compareWithBase(ctx, index)
+	if err := h.stage(ctx, options, options); err != nil {
+		return nil, err
+	}
+	res, err := gitstate.Run(ctx, h.path, options, "diff-index", "--cached", "--no-renames", "--name-only", "-z", h.src.BaseSHA, "--")
+	if err != nil {
+		return nil, fail(CodeSnapshot, "git could not compare the worktree contents", err)
+	}
+	delivered := nulList(res.Stdout)
+	slices.Sort(delivered)
+	return delivered, nil
 }
 
-// compareWithBase compares the worktree, seen through the index at path, with
-// the base commit.
-func (h *Handle) compareWithBase(ctx context.Context, path string) ([]string, error) {
-	options := gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects().WithIndexFile(path)
-	list := func(args ...string) ([]string, error) {
-		res, err := gitstate.Run(ctx, h.path, options, args...)
-		if err != nil {
-			return nil, fail(CodeSnapshot, "git could not inspect the worktree contents", err)
-		}
-		return nulList(res.Stdout), nil
-	}
-	// Without a refresh a file rewritten with the same content counts as changed.
-	if _, err := list("update-index", "-q", "--unmerged", "--refresh"); err != nil {
-		return nil, err
-	}
-	// Submodules are not entered: inspecting one runs Git under its own
-	// configuration.
-	tracked, err := list("diff-index", "--no-renames", "--ignore-submodules=dirty", "--name-only", "-z", h.src.BaseSHA, "--")
+// privateOptions prepares, below scratch, the index and the object directory of
+// one inspection and returns the options of the Git commands that use them.
+func (h *Handle) privateOptions(ctx context.Context, scratch string) (gitstate.RunOptions, error) {
+	none := gitstate.RunOptions{}
+	// The source may itself be a linked worktree, so Git names the directory.
+	found, err := gitstate.Run(ctx, h.path, h.src.stored(), "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
-		return nil, err
+		return none, fail(CodeSnapshot, "git could not find the object directory of the repository", err)
 	}
-	untracked, err := list("ls-files", "--others", "--exclude-standard", "-z")
-	if err != nil {
-		return nil, err
+	shared := strings.TrimSuffix(string(found.Stdout), "\n")
+	objects := filepath.Join(scratch, "objects")
+	if err := os.MkdirAll(filepath.Join(objects, "info"), 0o700); err != nil {
+		return none, fail(CodeSnapshot, "cannot create a directory to inspect the worktree", err)
 	}
-	if err := rejectLinkedParents(h.path, untracked); err != nil {
-		return nil, err
+	// An alternates file holds one path a line, whatever characters it has.
+	if strings.ContainsAny(shared, "\n\r") {
+		return none, fail(CodeSnapshot, "the path of the repository's object directory holds a line break", nil)
 	}
-	delivered := slices.Concat(tracked, untracked)
-	slices.Sort(delivered)
-	return slices.Compact(delivered), nil
+	if err := os.WriteFile(filepath.Join(objects, "info", "alternates"), []byte(shared+"\n"), 0o600); err != nil {
+		return none, fail(CodeSnapshot, "cannot prepare a directory to inspect the worktree", err)
+	}
+	index := filepath.Join(scratch, "index")
+	if err := copyIndex(filepath.Join(h.metadata, "index"), index); err != nil {
+		return none, fail(CodeSnapshot, "cannot read the index of the worktree", err)
+	}
+	options := gitstate.RunOptions{Timeout: mutateTimeout}.WithoutReplaceObjects()
+	return options.WithIndexFile(index).WithObjectDirectory(objects), nil
 }
 
 // copyIndex copies the index file and its modification time, by which Git
 // tells whether an entry may have changed within the same instant.
 func copyIndex(from, to string) (err error) {
 	info, err := os.Lstat(from)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // Git starts from an empty index, as staging for a snapshot would
+	}
 	if err != nil {
 		return err
 	}

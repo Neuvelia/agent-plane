@@ -80,9 +80,20 @@ func (o RunOptions) WithoutReplaceObjects() RunOptions {
 }
 
 // WithIndexFile returns the options of a command that reads and writes the
-// index at path instead of the worktree's own, which it then never touches.
+// index at path instead of the worktree's own, which it then never touches. It
+// writes that index whole: a split index would add a shared part to the
+// repository's metadata.
 func (o RunOptions) WithIndexFile(path string) RunOptions {
-	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_INDEX_FILE="+path)
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_INDEX_FILE="+path,
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.splitIndex", "GIT_CONFIG_VALUE_0=false")
+	return o
+}
+
+// WithObjectDirectory returns the options of a command that writes new objects
+// below path instead of into the repository. The alternates file of path names
+// the object stores it reads from.
+func (o RunOptions) WithObjectDirectory(path string) RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_OBJECT_DIRECTORY="+path)
 	return o
 }
 
