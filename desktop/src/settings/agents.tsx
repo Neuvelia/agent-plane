@@ -4,7 +4,7 @@ import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n/context'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
-import { agentLines, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
+import { agentLines, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
 import { AgentRowConfig } from './agentRowConfig'
 import type { AgentSettingsState } from './useAgentSettings'
 
@@ -53,7 +53,7 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
             </p>
           )}
           {lines.map((line) => (
-            <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} busy={busy} onCheck={onCheck} />
+            <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
           ))}
           {lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
@@ -122,11 +122,14 @@ function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
   return 'key' in known || !config ? known : { raw: config.display }
 }
 
-function AgentCard({ line, agents, checkAllId, checkedAt, busy, onCheck }: { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; busy: boolean; onCheck: () => void }) {
+function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }) {
   const { t } = useI18n()
   // The id comes from the engine and may hold any character: not used in an element id.
   const headId = useId()
   const { tool, config } = line
+  const connect = !!agents && canConnect(line, os)
+  // Nothing was found and nothing is chosen: one sentence instead of the engine's explanation.
+  const absent = !!agents && config?.source === 'none' && tool?.reason === 'no_binary_configured'
   return (
     <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${line.id}`} data-status={tool?.status}>
       <div className="st-agent-head">
@@ -134,8 +137,11 @@ function AgentCard({ line, agents, checkAllId, checkedAt, busy, onCheck }: { lin
         {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
       </div>
       <div className="st-agent-body">
-        {tool && <ToolBody tool={tool} checkedAt={checkedAt} />}
-        {config && agents && <AgentRowConfig row={config} agents={agents} describedBy={headId} />}
+        {tool && connect && <p className="st-found">{t('settings.agents.found', { agent: word(t, nameOf(line.id, config)) })}</p>}
+        {tool && !connect && absent && <p>{t('settings.agents.absent', { agent: word(t, nameOf(line.id, config)) })}</p>}
+        {tool && !connect && !absent && <ToolBody tool={tool} checkedAt={checkedAt} />}
+        {config && agents && <AgentRowConfig row={config} agents={agents} describedBy={headId} connect={connect} />}
+        {tool?.reason && <Technical reason={tool.reason} />}
       </div>
     </section>
   )
@@ -151,7 +157,6 @@ function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: Capabilit
         {word(t, r.status)}
       </span>
       {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
-      {tool.reason && <span className="st-tg">{t('welcome.reason', { reason: tool.reason })}</span>}
       <span className="st-sp" />
       {/* aria-disabled, not disabled, while checking: keyboard focus stays on the button. */}
       <Button size="sm" onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-describedby={`${headId} ${checkAllId}`} data-testid={`agent-check-${tool.id}`}>
@@ -172,6 +177,19 @@ function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string
       {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(locale, checkedAt)} codex={tool.id === 'codex'} />}
       {r.still && <p className="st-note">{t(r.still)}</p>}
     </>
+  )
+}
+
+/** The engine's reason code, for whoever asks for help: never on the card itself. */
+function Technical({ reason }: { reason: string }) {
+  const { t } = useI18n()
+  return (
+    <details className="st-more">
+      <summary>{t('settings.agents.technical')}</summary>
+      <div className="st-more-body">
+        <p>{t('welcome.reason', { reason })}</p>
+      </div>
+    </details>
   )
 }
 

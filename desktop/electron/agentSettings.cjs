@@ -70,6 +70,7 @@ function createAgentSettings(file, deps) {
       option: row.option ? { placeholder: row.option.placeholder } : null,
       model: (row.option && entry && entry.model) || null,
       extraNames: [...((entry && entry.env) || [])],
+      providerNames: [...row.providerEnv],
       env: agentNamesOf(row, entry).map(envView),
       invalid: invalid.has(row.id),
     }

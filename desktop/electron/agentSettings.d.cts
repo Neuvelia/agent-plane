@@ -22,6 +22,8 @@ export interface AgentRowView {
   model: string | null
   extraNames: string[]
   /** `reason`: why the login shell gave nothing for a name that is not set (ADR-0080). */
+  /** The provider's key names; any one of them signs the agent in. */
+  providerNames?: string[]
   env: AgentEnvView[]
   /** serve refused this row's configuration at the last start (exit 2); it runs without it. */
   invalid: boolean
