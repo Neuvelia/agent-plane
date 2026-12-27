@@ -33,7 +33,7 @@ export function useListedRepositories(): RepositoryEntry[] | null {
 /** The entries that may be offered as a workspace: only `ready` ones (spec requirement 11, AC5). */
 export const readyRepositories = (items: readonly RepositoryEntry[] | null): RepositoryEntry[] => (items ?? []).filter((e) => e.status === 'ready')
 
-/** The canonical root of the chosen entry while it is ready; null for "Fill in later" or an entry that is gone or no longer ready. */
+/** The canonical root of the chosen entry while it is ready; null for "Choose later" or an entry that is gone or no longer ready. */
 export function readyRoot(items: readonly RepositoryEntry[] | null, id: string): string | null {
   return readyRepositories(items).find((e) => e.id === id)?.path ?? null
 }

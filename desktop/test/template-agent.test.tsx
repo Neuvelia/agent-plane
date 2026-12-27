@@ -174,4 +174,23 @@ describe('the choice on screen', () => {
     click('welcome-template')
     expect(onCreate.mock.calls[0]![1]).toEqual([...agentFill('fix-issue', { id: 'claude', envNames: ['ANTHROPIC_API_KEY'] }), { op: 'set_name', name: 'AI naprawia błąd' }])
   })
+
+  it('cannot fold the chosen graph of another system away', async () => {
+    await picker(connect('claude'), settings(claudeKey))
+    const other = () => q<HTMLDetailsElement>('picker-other')!
+    // The browser reports a toggle in a later task, so each click waits for it.
+    const toggle = () =>
+      act(async () => {
+        other().querySelector('summary')!.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    expect(other().open).toBe(false)
+    await toggle()
+    click('template-parallel-windows')
+    await toggle()
+    expect(other().open).toBe(true)
+    click('template-parallel-shell')
+    await toggle()
+    expect(other().open).toBe(false)
+  })
 })

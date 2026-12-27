@@ -383,20 +383,26 @@ main:focus{outline:none}
 .ins-yaml{margin:0;padding:6px 8px;border-radius:var(--radius-6);background:var(--bg);white-space:pre-wrap;word-break:break-word}
 .ins-preview ul{margin:4px 0 0;padding-left:18px}
 /* F2.12 New graph picker */
-.picker{max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 64px);overflow:auto;padding:var(--space-14) var(--space-14) 0;border:1px solid var(--card-line);border-radius:var(--radius-20);background:var(--surface);color:var(--fg)}
+.picker{max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 32px);overflow:hidden;padding:var(--space-14) var(--space-14) 0;border:1px solid var(--card-line);border-radius:var(--radius-20);background:var(--surface);color:var(--fg)}
+/* Only the list scrolls: the choices and the buttons stay in view under it. */
+.picker[open],.picker form{display:flex;flex-direction:column;min-height:0}
 .picker::backdrop{background:var(--scrim)}
 .picker h2{margin:0 0 var(--space-4);font-size:18px}
-.picker-list{border:0;margin:var(--space-8) 0;padding:0;display:flex;flex-direction:column;gap:var(--space-4)}
+.picker-scroll{flex:1 1 auto;min-height:96px;overflow:auto;margin:var(--space-8) 0;padding:2px}
+.picker-list{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+.picker-other summary{cursor:pointer;padding:var(--space-8) var(--space-10);color:var(--muted)}
+.picker-other-list{display:flex;flex-direction:column;gap:var(--space-4)}
+.picker-fill{flex:none;display:flex;flex-wrap:wrap;gap:0 var(--space-10);align-items:flex-start}
+.picker-fill .repo-choice{flex:1 1 220px;width:auto}
 .picker-entry{display:flex;gap:var(--space-10);align-items:flex-start;padding:var(--space-8) var(--space-10);border-radius:var(--radius-12);background:var(--fill-4);cursor:pointer}
 .picker-entry:has(input:checked){box-shadow:var(--ring-selected)}
 .picker-entry input{margin-top:2px;width:auto;height:auto;flex:none;padding:0}
 .picker-text,.picker-desc{display:flex;flex-direction:column;gap:2px}
 .picker-title{display:flex;gap:var(--space-8);align-items:center;font-weight:600}
-.picker-meta{display:flex;gap:var(--space-4);flex-wrap:wrap;margin-top:2px}
 .picker-notice{color:var(--warn)}
 /* F2.13 template "Repository" choice: in the picker and in setup's first-graph step. */
 .repo-choice{display:flex;flex-direction:column;gap:var(--space-4);margin:0 0 var(--space-8);text-align:left;width:100%}
-.picker-actions{justify-content:flex-end;position:sticky;bottom:0;margin:0 calc(-1 * var(--space-14));padding:var(--space-10) var(--space-14) var(--space-12);background:var(--surface);border-top:1px solid var(--hairline)}
+.picker-actions{flex:none;justify-content:flex-end;margin:0 calc(-1 * var(--space-14));padding:var(--space-10) var(--space-14) var(--space-12);background:var(--surface);border-top:1px solid var(--hairline)}
 .picker-entry input[type=radio]{appearance:none;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);display:inline-flex;align-items:center;justify-content:center;margin-top:3px}
 .picker-entry input[type=radio]:checked{border-color:var(--fg)}
 .picker-entry input[type=radio]:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--fg)}

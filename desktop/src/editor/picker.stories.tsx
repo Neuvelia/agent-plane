@@ -57,12 +57,19 @@ const repositories: BridgeData['repositories'] = {
 const agentTemplate = async (root: Element) => {
   await picker(root)
   await click(root, 'template-fix-issue')
-  ;(await until(root, '[data-testid="template-agent"]')).scrollIntoView({ block: 'center' })
+  await until(root, '[data-testid="template-agent"]')
 }
 
 export const Default: S = story({ report: allAvailable })
 export const WindowsReport: S = story({ report: windows })
 export const NoReport: S = story({ status: 503 })
+// The graphs of other systems are folded at the end of the list; this one opens them and scrolls there.
+export const OtherSystemsOpen: S = story({ report: windows }, async (root) => {
+  await picker(root)
+  const summary = (await until(root, '[data-testid="picker-other"] summary')) as HTMLElement
+  summary.click()
+  summary.scrollIntoView({ block: 'start' })
+})
 // F2.12 requirement 11 (ADR-0089): the agent choice. One connected agent is preselected; with none
 // there is only "Choose later"; on Windows the sentence says agents do not run there yet.
 export const AgentChoice: S = story({ report: claudeConnected }, agentTemplate, undefined, { ...connected, repositories })
@@ -78,7 +85,7 @@ export const AgentDraftShowsPlaceholder: S = story(
   },
   () => agentValidate as unknown as ValidateResponse,
 )
-// F2.13 requirement 11: an agent template offers the "Repository" choice, Fill in later by
+// F2.13 requirement 11: an agent template offers the "Repository" choice, Choose later by
 // default; only ready entries are listed (the missing one is left out).
 export const AgentRepositoryChoice: S = story(
   { report: linux },

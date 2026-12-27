@@ -151,7 +151,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
 
 /**
  * The F2.13 repository choice of the last step: offered only for a template with
- * a workspace placeholder (undefined otherwise), "Fill in later" by default, and
+ * a workspace placeholder (undefined otherwise), "Choose later" by default, and
  * the edits a chosen ready repository makes to the new draft.
  */
 function useRepositoryChoice(choice: string): { state: RepositoryChoiceState; fill: Op[] } | undefined {

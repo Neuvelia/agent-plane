@@ -48,13 +48,6 @@ describe('bundled templates', () => {
     }
   })
 
-  it('list the node types their file declares', () => {
-    for (const t of TEMPLATES) {
-      const declared = new Set([...t.text.matchAll(/^ {4}type: (\w+)\s*$/gm)].map((m) => m[1]!))
-      expect(new Set(t.nodeTypes), t.id).toEqual(declared)
-    }
-  })
-
   it('draw every node of their file, in file order', () => {
     for (const t of TEMPLATES) {
       const inOrder = [...t.text.matchAll(/^ {4}type: (\w+)\s*$/gm)].map((m) => m[1]!)
@@ -133,39 +126,40 @@ describe('template draft', () => {
 })
 
 describe('notices from the capability report', () => {
-  it('say nothing for a runnable template on Linux', () => {
-    expect(noticesFor(entry('parallel-shell'), linux)).toEqual([])
-    expect(noticesFor(entry('human-approval'), linux)).toEqual([])
+  const agentEntry = () => entry('agent-scoped-approval')
+
+  it('say nothing when nothing is wrong, or when nothing is known yet', () => {
+    expect(noticesFor(entry('parallel-shell'), linux, 0)).toEqual([])
+    expect(noticesFor(agentEntry(), linux, 1)).toEqual([])
+    expect(noticesFor(agentEntry(), linux, null)).toEqual([])
+    expect(noticesFor(agentEntry(), null, 0)).toEqual([])
+    expect(noticesFor(entry('parallel-windows'), windows, 0)).toEqual([])
   })
 
-  it('warn about the platform when the engine reports a system outside platforms', () => {
-    expect(noticesFor(entry('parallel-shell'), windows)).toEqual([{ kind: 'platform', windows: false }])
-    expect(noticesFor(entry('parallel-windows'), linux)).toEqual([{ kind: 'platform', windows: true }])
-    expect(noticesFor(entry('parallel-windows'), windows)).toEqual([])
-    expect(noticesFor(entry('parallel-shell'), { ...linux, engine: { ...linux.engine, os: 'darwin' } })).toEqual([])
+  it('say only the system for a graph of another system, even with no Git and no agent', () => {
+    expect(noticesFor(agentEntry(), windows, 0)).toEqual([{ kind: 'platform', windows: false }])
+    expect(noticesFor(entry('parallel-windows'), linux, 0)).toEqual([{ kind: 'platform', windows: true }])
+    expect(noticesFor(entry('parallel-shell'), { ...linux, engine: { ...linux.engine, os: 'darwin' } }, 0)).toEqual([])
   })
 
-  it('give the status of Git and one note that an AI agent is needed', () => {
-    const n = noticesFor(entry('agent-scoped-approval'), linux)
-    expect(n.map((x) => x.kind)).toEqual(['requires', 'agent'])
-    expect(n[0]).toMatchObject({ id: 'git', checked: true, tool: { id: 'git' } })
-  })
-
-  it('are "not checked" without a report, and "not reported" for a tool the report lacks', () => {
-    expect(noticesFor(entry('agent-scoped-approval'), null)).toEqual([{ kind: 'requires', id: 'git', tool: undefined, checked: false }, { kind: 'agent' }])
-    const n = noticesFor(entry('agent-scoped-approval'), { ...linux, tools: linux.tools.filter((t) => t.id !== 'git') })
-    expect(n[0]).toMatchObject({ id: 'git', tool: undefined, checked: true })
+  it('name a tool that is not ready or not reported, and note that no agent is connected', () => {
+    const noGit = { ...linux, tools: linux.tools.filter((t) => t.id !== 'git') }
+    expect(noticesFor(agentEntry(), noGit, 0)).toEqual([{ kind: 'requires', id: 'git', tool: undefined }, { kind: 'agent' }])
+    const broken = { ...linux, tools: linux.tools.map((t) => (t.id === 'git' ? { ...t, status: 'missing' } : t)) }
+    expect(noticesFor(agentEntry(), broken, 1)).toMatchObject([{ kind: 'requires', id: 'git', tool: { status: 'missing' } }])
   })
 })
 
 describe('picker markup', () => {
-  const render = (locale: 'en' | 'pl', report: CapabilityReport | null) =>
+  const agent = (count: number) => ({ agents: Array.from({ length: count }, () => ({ id: 'claude', envNames: [] })), value: '', onChange: () => undefined, status: 'ready' as const })
+  const render = (locale: 'en' | 'pl', report: CapabilityReport | null, connected = 0) =>
     renderToStaticMarkup(
       <I18nProvider locale={locale}>
-        <PickerForm report={report} choice="blank" onChoice={() => undefined} onSubmit={() => undefined} onCancel={() => undefined} />
+        <PickerForm report={report} choice="blank" onChoice={() => undefined} onSubmit={() => undefined} onCancel={() => undefined} agent={agent(connected)} />
       </I18nProvider>,
     )
   const entries = (html: string) => [...html.matchAll(/data-testid="picker-entry-([a-z-]+)"/g)].map((m) => m[1])
+  const folded = (html: string) => entries(html.split('data-testid="picker-other"')[1] ?? '')
 
   it('lists Blank graph and every template in order as one radio group with the first checked', () => {
     const html = render('en', linux)
@@ -174,16 +168,28 @@ describe('picker markup', () => {
     expect(html.match(/name="start"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
     expect(html.match(/checked=""/g)).toHaveLength(1)
     expect(html).toMatch(/Good one to start with/)
+    expect(html).not.toMatch(/class="picker-meta"/)
   })
 
-  it('shows localized notices from the report and "not checked" without one', () => {
-    expect(render('en', null)).toMatch(/Needs Git: not checked yet\./)
+  it('folds the graphs of other systems into one closed details, and keeps a plain list without a report', () => {
+    expect(folded(render('en', linux))).toEqual(['parallel-windows', 'human-approval-windows'])
+    expect(folded(render('en', windows))).toEqual(TEMPLATE_ORDER.filter((id) => !id.endsWith('-windows')))
+    expect(render('en', linux)).not.toMatch(/<details[^>]* open/)
+    expect(render('pl', linux)).toMatch(/<summary>Grafy na inne systemy<\/summary>/)
+    expect(render('en', null)).not.toMatch(/<details/)
+  })
+
+  it('shows only what is wrong or missing', () => {
+    expect(render('en', null)).not.toMatch(/data-testid="picker-notice"/)
+    expect(render('en', linux, 1)).not.toMatch(/Needs Git|needs an AI agent/)
+    expect(render('en', linux)).not.toMatch(/Needs Git/)
+    expect(render('en', linux)).toMatch(/class="mu" data-testid="picker-notice">This graph needs an AI agent\./)
+    expect(render('pl', linux)).toMatch(/Do tego grafu potrzebny jest agent AI\./)
     const win = render('en', windows)
     expect(win).toMatch(/This one runs on Linux and macOS only\./)
-    expect(render('en', linux)).toMatch(/You need an AI agent for this one\./)
-    expect(render('pl', linux)).toMatch(/Do tego grafu potrzebny jest agent AI\./)
-    expect(render('pl', null)).toMatch(/Potrzebne: Git \(jeszcze nie sprawdzone\)\./)
-    expect(render('pl', windows)).toMatch(/Działa tylko na Linuksie i macOS\./)
+    expect(win).not.toMatch(/Needs Git|needs an AI agent/)
+    const noGit = { ...linux, tools: linux.tools.filter((t) => t.id !== 'git') }
+    expect(render('en', noGit)).toMatch(/class="picker-notice" data-testid="picker-notice">Needs Git: no information\./)
   })
 
   it('[F2.12-AC6] names no product and uses no inner term in any picker text or graph description', () => {
@@ -196,14 +202,8 @@ describe('picker markup', () => {
     }
   })
 
-  it('never disables an entry for a notice', () => {
+  it('never disables an entry', () => {
     expect(render('en', windows)).not.toMatch(/<input[^>]*disabled/)
-  })
-
-  it('states which templates have values to fill', () => {
-    const html = render('en', linux)
-    expect(html.match(/2 things to fill in/g)).toHaveLength(5)
-    expect(html.match(/Ready to run/g)).toHaveLength(6)
   })
 })
 

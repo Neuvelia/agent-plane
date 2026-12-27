@@ -30,7 +30,7 @@ export function AgentChoice({ agents, value, onChange, status }: AgentChoiceStat
     <div className="repo-choice" data-testid="template-agent">
       <Field label={t('picker.agent.label')} htmlFor={id}>
         <select id={id} className="input" value={chosen?.id ?? ''} aria-describedby={note ? `${id}-note` : undefined} onChange={(e) => onChange(e.target.value)} data-testid="template-agent-select">
-          <option value="">{t('picker.agent.later')}</option>
+          <option value="">{t('picker.later')}</option>
           {agents.map((a) => (
             <option key={a.id} value={a.id}>
               {name(a.id)}

@@ -1402,13 +1402,16 @@ async function repositoryList(app, page, graphDir) {
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
       ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'],
     )
-    // The agent entry says an AI agent is needed, and Git has the engine's status; the report is the engine's, so
-    // this is Linux only. The picker never waits for GET /capabilities ("not checked yet" until it answers), so the step does.
+    // With no agent connected the agent entry says so; the report is the engine's, so this is Linux only. The picker
+    // never waits for GET /capabilities (it says nothing until the answer), so the step does.
     const agentNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
     await page
-      .waitForFunction((sel) => !/not checked yet/.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
+      .waitForFunction((sel) => /This graph needs an AI agent\./.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
       .catch(() => undefined)
-    assert.match(await page.textContent(agentNotice), /You need an AI agent for this one\./)
+    assert.match(await page.textContent(agentNotice), /This graph needs an AI agent\./)
+    // The graphs of other systems are folded at the end of the list.
+    assert.equal(await page.isVisible('[data-testid="template-parallel-windows"]'), false)
+    assert.equal(await page.getAttribute('[data-testid="picker-other"]', 'open'), null)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')

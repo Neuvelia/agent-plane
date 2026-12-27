@@ -16,7 +16,7 @@ import { Welcome } from '../src/welcome'
 
 // F2.13 requirement 11 / AC6 (desktop half): the "Repository" choice of an agent template in the
 // New graph picker and setup's first-graph step. A chosen ready repository becomes one set_config
-// per workspace placeholder, applied to the new draft before its first save; "Fill in later" (the
+// per workspace placeholder, applied to the new draft before its first save; "Choose later" (the
 // default), an empty list or a list without a ready entry leave the F2.12 draft byte-identical.
 // The engine half (the filled draft validates) is
 // cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules.
@@ -112,7 +112,7 @@ describe('template repository choice in the New graph picker', () => {
     }
   })
 
-  it('[F2.13-AC6] defaults to Fill in later: no repository is preselected and nothing is filled', async () => {
+  it('[F2.13-AC6] defaults to Choose later: no repository is preselected and nothing is filled', async () => {
     setBridge([READY])
     const onChoose = await renderPicker()
     click(`template-${AGENT}`)
@@ -121,7 +121,7 @@ describe('template repository choice in the New graph picker', () => {
     expect(onChoose.mock.calls[0]![1]).toEqual([])
   })
 
-  it('[F2.13-AC6] choosing Fill in later again after a repository fills nothing', async () => {
+  it('[F2.13-AC6] choosing Choose later again after a repository fills nothing', async () => {
     setBridge([READY])
     const onChoose = await renderPicker()
     click(`template-${AGENT}`)
@@ -146,7 +146,7 @@ describe('template repository choice in the New graph picker', () => {
     click(`template-${AGENT}`)
     const options = [...q<HTMLSelectElement>('template-repository-select')!.options].map((o) => [o.value, o.text])
     expect(options).toEqual([
-      ['', 'Fill in later'],
+      ['', 'Choose later'],
       [READY.id, READY.label],
     ])
     act(() => root.unmount())
@@ -209,7 +209,7 @@ describe('template repository choice in setup', () => {
     expect(make('mine.yaml')).toBe(templateDraft(setupAgent, 'mine.yaml'))
   })
 
-  it('[F2.13-AC6] fills only the agent with Fill in later', async () => {
+  it('[F2.13-AC6] fills only the agent with Choose later', async () => {
     setBridge([READY], connected)
     const onCreate = await renderWelcome()
     click(`setup-template-${setupAgent.id}`)
@@ -257,7 +257,7 @@ describe('creating a draft with fill edits', () => {
     expect(request.mock.calls.some((c) => c[0] === 'PUT')).toBe(false)
   })
 
-  it('[F2.13-AC6] Fill in later sends no edit and keeps the F2.12 draft byte-identical', async () => {
+  it('[F2.13-AC6] Choose later sends no edit and keeps the F2.12 draft byte-identical', async () => {
     await create([], { status: 200, body: null })
     await settle()
     expect(editCall()).toBeUndefined()

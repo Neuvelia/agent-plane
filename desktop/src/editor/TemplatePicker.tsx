@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { getCapabilities, rowText, toolName, type CapabilityReport } from '../capabilities'
 import { useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n'
@@ -16,8 +16,9 @@ import type { Op } from './types'
 
 // F2.12 "New graph" picker: Blank graph plus the bundled templates. A modal
 // <dialog> (focus stays inside; Escape and Cancel close it), entries as a native
-// radio group (arrow keys move the choice). Notices come from the F2.11 report
-// and only inform: no entry is disabled for them. An agent template also offers
+// radio group (arrow keys move the choice). Only the list scrolls; the choices and
+// the buttons stay under it. Graphs of other systems are folded at its end.
+// A notice says only what is wrong or missing and disables nothing. An agent template also offers
 // the "AI agent" choice (ADR-0089) and the F2.13 "Repository" choice. The
 // choices, and the title in the app's language, become the edits of
 // ../templateFill.ts, applied to the new draft before its first save.
@@ -120,6 +121,14 @@ export function PickerForm({ report, choice, onChoice, onSubmit, onCancel, repos
   const { t } = useI18n()
   const selected = TEMPLATES.find((x) => x.id === choice)
   const { list, suggested } = templatesFor(report?.engine.os)
+  const here = report ? list.filter((e) => e.platforms.includes(report.engine.os)) : list
+  const elsewhere = list.filter((e) => !here.includes(e))
+  const agentCount = agent?.status === 'ready' ? agent.agents.length : null
+  const listRef = useRef<HTMLDivElement>(null)
+  // The choices appear under the list and make it shorter: keep the chosen entry in view.
+  useEffect(() => {
+    listRef.current?.querySelector('input:checked')?.closest('label')?.scrollIntoView?.({ block: 'nearest' })
+  }, [choice, agent?.status, repository?.items])
   const submit = (ev: FormEvent) => {
     ev.preventDefault()
     onSubmit()
@@ -130,29 +139,35 @@ export function PickerForm({ report, choice, onChoice, onSubmit, onCancel, repos
       onSubmit()
     }
   }
+  const entry = (e: TemplateEntry) => <Entry key={e.id} entry={e} notices={noticesFor(e, report, agentCount)} suggested={e.id === suggested} checked={choice === e.id} onPick={() => onChoice(e.id)} onKey={onKey} />
   return (
     <form onSubmit={submit}>
       <h2 id="picker-title">{t('picker.title')}</h2>
       <p id="picker-intro" className="mu">
         {t('picker.intro')}
       </p>
-      <fieldset className="picker-list">
-        <legend className="sr-only">{t('picker.legend')}</legend>
-        <label className="picker-entry" data-testid="picker-entry-blank">
-          <input type="radio" name="start" value={BLANK} checked={choice === BLANK} onChange={() => onChoice(BLANK)} onKeyDown={onKey} aria-describedby="picker-blank-desc" data-testid="template-blank" />
-          <span className="picker-text">
-            <span className="picker-title">{t('picker.blank.title')}</span>
-            <span id="picker-blank-desc" className="mu">
-              {t('picker.blank.description')}
+      <div ref={listRef} className="picker-scroll" data-testid="picker-scroll">
+        <fieldset className="picker-list">
+          <legend className="sr-only">{t('picker.legend')}</legend>
+          <label className="picker-entry" data-testid="picker-entry-blank">
+            <input type="radio" name="start" value={BLANK} checked={choice === BLANK} onChange={() => onChoice(BLANK)} onKeyDown={onKey} aria-describedby="picker-blank-desc" data-testid="template-blank" />
+            <span className="picker-text">
+              <span className="picker-title">{t('picker.blank.title')}</span>
+              <span id="picker-blank-desc" className="mu">
+                {t('picker.blank.description')}
+              </span>
             </span>
-          </span>
-        </label>
-        {list.map((e) => (
-          <Entry key={e.id} entry={e} report={report} suggested={e.id === suggested} checked={choice === e.id} onPick={() => onChoice(e.id)} onKey={onKey} />
-        ))}
-      </fieldset>
-      {agent && selected && offersAgent(selected.id) && <AgentChoice {...agent} />}
-      {repository && selected && offersRepository(selected.id) && <RepositoryChoice {...repository} />}
+          </label>
+          {here.map(entry)}
+          {elsewhere.length > 0 && <OtherSystems holdsChoice={elsewhere.some((e) => e.id === choice)}>{elsewhere.map(entry)}</OtherSystems>}
+        </fieldset>
+      </div>
+      {selected && (agent || repository) && (
+        <div className="picker-fill">
+          {agent && offersAgent(selected.id) && <AgentChoice {...agent} />}
+          {repository && offersRepository(selected.id) && <RepositoryChoice {...repository} />}
+        </div>
+      )}
       <div className="row picker-actions">
         <Button onClick={onCancel} data-testid="picker-cancel">
           {t('picker.cancel')}
@@ -165,7 +180,19 @@ export function PickerForm({ report, choice, onChoice, onSubmit, onCancel, repos
   )
 }
 
-function Entry({ entry, report, suggested, checked, onPick, onKey }: { entry: TemplateEntry; report: CapabilityReport | null; suggested: boolean; checked: boolean; onPick: () => void; onKey: (e: KeyboardEvent<HTMLInputElement>) => void }) {
+/** The graphs of other systems, closed until asked for. It cannot close over the chosen entry. */
+function OtherSystems({ holdsChoice, children }: { holdsChoice: boolean; children: ReactNode }) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="picker-other" data-testid="picker-other" open={open || holdsChoice} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary onClick={(e) => holdsChoice && e.preventDefault()}>{t('picker.otherSystems')}</summary>
+      <div className="picker-other-list">{children}</div>
+    </details>
+  )
+}
+
+function Entry({ entry, notices, suggested, checked, onPick, onKey }: { entry: TemplateEntry; notices: Notice[]; suggested: boolean; checked: boolean; onPick: () => void; onKey: (e: KeyboardEvent<HTMLInputElement>) => void }) {
   const { t } = useI18n()
   const descId = `tpl-${entry.id}-desc`
   return (
@@ -178,13 +205,9 @@ function Entry({ entry, report, suggested, checked, onPick, onKey }: { entry: Te
         </span>
         <span id={descId} className="picker-desc">
           <span className="mu">{t(`templates.${entry.id}.description` as MessageKey)}</span>
-          <span className="picker-meta">
-            <span className="tag">{t('picker.nodes', { types: entry.nodeTypes.map((type) => t(`picker.type.${type}` as MessageKey)).join(', ') })}</span>
-            <span className="tag">{entry.placeholders > 0 ? t('picker.fill', { count: entry.placeholders }) : t('picker.noFill')}</span>
-          </span>
           {!usable(entry) && <span className="picker-notice">{t('picker.unavailable')}</span>}
-          {noticesFor(entry, report).map((n, i) => (
-            <span key={i} className="picker-notice" data-testid="picker-notice">
+          {notices.map((n, i) => (
+            <span key={i} className={n.kind === 'requires' ? 'picker-notice' : 'mu'} data-testid="picker-notice">
               <NoticeText n={n} />
             </span>
           ))}
@@ -194,14 +217,14 @@ function Entry({ entry, report, suggested, checked, onPick, onKey }: { entry: Te
   )
 }
 
-/** One picker notice as a sentence; setup's template cards show the same words. */
-export function NoticeText({ n }: { n: Notice }) {
+/** One picker notice as a sentence. */
+function NoticeText({ n }: { n: Notice }) {
   const { t } = useI18n()
   if (n.kind === 'platform') return <>{t(n.windows ? 'picker.platformWindows' : 'picker.platform')}</>
   if (n.kind === 'agent') return <>{t('picker.needsAgent')}</>
   const r = n.tool ? rowText(n.tool) : null
   const nm = toolName(n.id)
   const name = 'key' in nm ? t(nm.key) : nm.raw
-  const status = !n.checked ? t('picker.notChecked') : !r ? t('picker.notReported') : 'key' in r.status ? t(r.status.key) : r.status.raw
+  const status = !r ? t('picker.notReported') : 'key' in r.status ? t(r.status.key) : r.status.raw
   return <>{t('picker.requires', { tool: name, status })}</>
 }

@@ -25,8 +25,6 @@ export interface TemplateEntry {
   platforms: string[]
   /** Number of values the person must fill (the index's placeholders). */
   placeholders: number
-  /** Distinct node types, shown in the picker. */
-  nodeTypes: string[]
   /** Every node's type in file order, drawn as the setup card's path. */
   flow: string[]
 }
@@ -68,7 +66,7 @@ type IndexEntry = { id: string; requires: string[]; platforms: string[]; placeho
 export const TEMPLATES: TemplateEntry[] = TEMPLATE_ORDER.flatMap((id) => {
   const e = (index.templates as IndexEntry[]).find((t) => t.id === id)
   const text = TEXT[id]
-  return e && text !== undefined ? [{ id, text, requires: [...e.requires], platforms: [...e.platforms], placeholders: e.placeholders.length, nodeTypes: [...new Set(FLOW[id] ?? [])], flow: [...(FLOW[id] ?? [])] }] : []
+  return e && text !== undefined ? [{ id, text, requires: [...e.requires], platforms: [...e.platforms], placeholders: e.placeholders.length, flow: [...(FLOW[id] ?? [])] }] : []
 })
 
 /**
@@ -92,17 +90,22 @@ export function templatesFor(os: string | undefined): { list: TemplateEntry[]; s
   return { list: [...TEMPLATES.filter(here), ...TEMPLATES.filter((t) => !here(t))], suggested: os === 'windows' ? 'parallel-windows' : SUGGESTED }
 }
 
-export type Notice = { kind: 'platform'; windows: boolean } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined; checked: boolean } | { kind: 'agent' }
+/** Something that is wrong or missing for a template: another system, a tool that is not ready, no AI agent. */
+export type Notice = { kind: 'platform'; windows: boolean } | { kind: 'requires'; id: string; tool: CapabilityTool | undefined } | { kind: 'agent' }
 
 /**
- * Notices for a template from the capability report (null when none is
- * available). They inform; nothing is disabled. `agent` in `requires` is any AI
- * agent (ADR-0089), so it has no status of its own: the choice says what is
- * connected.
+ * The notices of one picker entry; nothing is disabled. A template of another
+ * system says only that. Otherwise a required tool that is not ready is named,
+ * and `agent` in `requires` (any AI agent, ADR-0089) is noted when `agents`,
+ * the number of connected ones, is zero. Nothing is said about what is not
+ * known: no report, or agents not read yet (null).
  */
-export function noticesFor(t: TemplateEntry, report: CapabilityReport | null): Notice[] {
-  const out: Notice[] = []
-  if (report && !t.platforms.includes(report.engine.os)) out.push({ kind: 'platform', windows: t.platforms.includes('windows') })
-  for (const id of t.requires) out.push(id === 'agent' ? { kind: 'agent' } : { kind: 'requires', id, tool: statusOf(report, id), checked: report !== null })
-  return out
+export function noticesFor(t: TemplateEntry, report: CapabilityReport | null, agents: number | null = null): Notice[] {
+  if (!report) return []
+  if (!t.platforms.includes(report.engine.os)) return [{ kind: 'platform', windows: t.platforms.includes('windows') }]
+  return t.requires.flatMap((id): Notice[] => {
+    if (id === 'agent') return agents === 0 ? [{ kind: 'agent' }] : []
+    const tool = statusOf(report, id)
+    return tool?.status === 'available' ? [] : [{ kind: 'requires', id, tool }]
+  })
 }

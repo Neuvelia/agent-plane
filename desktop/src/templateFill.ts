@@ -30,7 +30,7 @@ export const offersAgent = (templateId: string): boolean => placeholderNodes(tem
 
 /**
  * The edits that fill the template's workspace placeholders with a chosen
- * repository root: one `set_config` per placeholder. Empty for "Fill in later"
+ * repository root: one `set_config` per placeholder. Empty for "Choose later"
  * (null).
  */
 export function repositoryFill(templateId: string, root: string | null): Op[] {
