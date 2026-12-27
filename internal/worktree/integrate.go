@@ -62,19 +62,12 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded stri
 	if err := rejectDrivers(ctx, src.Root); err != nil {
 		return IntegrateResult{}, annotate(err, err, "the unit was not integrated; its snapshot commit is kept at its unit ref")
 	}
-	// Before the merge, so that a unit that also conflicts is refused.
-	if refused, err := outOfScope(ctx, src, unit.Rules, src.BaseSHA, unitCommit); err != nil || len(refused) > 0 {
-		return IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
-	}
-	tree, conflict, err := mergeUnit(ctx, src, tip, unitCommit)
+	tree, stopped, err := mergeWithinRules(ctx, src, tip, unit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
-	if conflict != nil {
-		return *conflict, nil
-	}
-	if refused, err := outOfScope(ctx, src, unit.Rules, tip, tree); err != nil || len(refused) > 0 {
-		return IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
+	if stopped != nil {
+		return *stopped, nil
 	}
 	commit, err := src.commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
 	if err != nil {
@@ -91,6 +84,26 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded stri
 		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
 	}
 	return IntegrateResult{TipCommit: commit, ChangedPaths: changed}, nil
+}
+
+// mergeWithinRules merges the unit onto tip, unless it has rules and leaves
+// them. A refusal and a conflict are normal results: stopped holds it, with
+// the unchanged tip.
+func mergeWithinRules(ctx context.Context, src Source, tip string, unit Unit) (tree string, stopped *IntegrateResult, err error) {
+	// Before the merge, so that a unit that also conflicts is refused.
+	refused, err := outOfScope(ctx, src, unit.Rules, src.BaseSHA, unit.Commit)
+	if err != nil || len(refused) > 0 {
+		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
+	}
+	tree, stopped, err = mergeUnit(ctx, src, tip, unit.Commit)
+	if err != nil || stopped != nil {
+		return "", stopped, err
+	}
+	refused, err = outOfScope(ctx, src, unit.Rules, tip, tree)
+	if err != nil || len(refused) > 0 {
+		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
+	}
+	return tree, nil, nil
 }
 
 // outOfScope lists the paths that differ between two tree-ish objects and that

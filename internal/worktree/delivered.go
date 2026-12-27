@@ -71,7 +71,7 @@ func (h *Handle) compareWithBase(ctx context.Context, path string) ([]string, er
 	if err := rejectLinkedParents(h.path, untracked); err != nil {
 		return nil, err
 	}
-	delivered := append(tracked, untracked...)
+	delivered := slices.Concat(tracked, untracked)
 	slices.Sort(delivered)
 	return slices.Compact(delivered), nil
 }

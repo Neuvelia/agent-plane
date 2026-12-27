@@ -1317,7 +1317,7 @@ features:
           - "internal/runtime/policy_preflight_test.go::TestPermissionsReportHoldsNoSecretValue"
           - "cmd/agentplane/permissions_test.go::TestGraphPermissionsHoldsNoSecretValue"
           - "internal/runtime/policy_workspace_test.go::TestPolicyViolationEvidenceHoldsNoSecretValue"
-          - "internal/runtime/policy_contained_test.go::TestContainedViolationEvidenceHoldsNoRedactedValue"
+          - "internal/runtime/policy_contained_failure_test.go::TestContainedViolationEvidenceHoldsNoRedactedValue"
           - "cmd/agentplane/policy_workspace_test.go::TestRunEnforceSecretInWorkspaceBlocksNode"
         issue: 414
         note: "Spec criterion 16 (T3, T4, T6). T6b adds policy_violation evidence: a path that spells the value (a file named after it) is redacted in both a secrets and an out_of_scope_write violation, and a CLI run that writes the value into the workspace leaves no form of it in the store, stdout or stderr, in enforce and audit mode. Launch-refusal evidence (T6a) passes the same redactor. T7's evidence passes it too, after an attempt and at integration."
