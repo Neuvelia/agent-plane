@@ -824,7 +824,7 @@ features:
         note: "szablony shell (w tym modify-test-approve) działają bez edycji; workspace startera agentowego wypełnia wybór repozytorium z listy (F2.13-AC6); uruchomienie agenta nadal wymaga AGENTPLANE_CODEX_BIN i CLI (F2.14)"
     out_of_scope:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
-    decisions: ["ADR-0025", "ADR-0048"]
+    decisions: ["ADR-0025", "ADR-0048", "ADR-0087"]
     divergences:
       - text: "Brak agentów w silniku desktopu: starter agentowy uruchamia się tylko przez CLI. Część dotycząca workspace zamknięta przez F2.13 (wybór repozytorium w szablonie, F2.13-AC6)."
         issue: 283
