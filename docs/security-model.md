@@ -89,6 +89,11 @@ later must treat them as untrusted. JSON stays exact on a terminal too, and JSON
 characters (such as C1 and bidirectional controls) unescaped. A line break is kept, so text can still hold a line
 that reads like a message of the CLI. A character device that is not a terminal is treated as one.
 
+This covers only what the CLI itself prints. It does not confine a node: a node process can still open the terminal
+directly (for example `/dev/tty`) and write control characters to it. A Windows terminal that gives the program a pipe
+instead of a console (Git Bash or mintty without ConPTY) is not recognised as a terminal, so its output is not
+escaped; this case is not tested.
+
 ## Redaction forms
 
 Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,

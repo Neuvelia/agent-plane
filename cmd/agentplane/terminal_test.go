@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"agentplane/internal/domain/events"
@@ -124,6 +125,17 @@ func TestMaskedJSONDocumentStaysExactOnATerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out.String() != "{\"status\":\"\u009b\"}\n" {
+		t.Fatalf("got %q", out.String())
+	}
+}
+
+// The installed table is plain ASCII, so only a made-up row shows the difference.
+func TestAdapterDocumentStaysExactOnATerminal(t *testing.T) {
+	var out bytes.Buffer
+	if err := writeAdapterDocument(forDisplay(&out, true), adapterTable{{id: "x", display: "a\u202e"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "\"a\u202e\"") {
 		t.Fatalf("got %q", out.String())
 	}
 }
