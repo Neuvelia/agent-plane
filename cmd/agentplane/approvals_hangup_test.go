@@ -79,3 +79,21 @@ func TestPromptEndOfInputWithoutASignalFailsTheRun(t *testing.T) {
 		t.Fatalf("waited %s, want %s", waited, hangupGrace)
 	}
 }
+
+// Only a complete line is an answer: what was typed before the terminal closed
+// must not decide anything.
+// roadmap: F3.4-AC1
+func TestPromptIgnoresAnAnswerCutByTheEndOfInput(t *testing.T) {
+	over := make(chan time.Time)
+	close(over)
+	for input, want := range map[string]struct{ decided, approve bool }{
+		"y": {}, "yes": {}, "n": {}, "maybe\ny": {},
+		"y\n": {true, true}, "n\n": {true, false},
+	} {
+		decisions := cliDecisions{prompt: bufio.NewReader(strings.NewReader(input)), out: io.Discard, turn: make(chan struct{}, 1), after: func(time.Duration) <-chan time.Time { return over }}
+		decision, err := decisions.Decide(context.Background(), run.ApprovalRequest{NodeID: "ask"})
+		if (err == nil) != want.decided || decision.Approve != want.approve {
+			t.Errorf("input %q: %+v, %v", input, decision, err)
+		}
+	}
+}

@@ -27,8 +27,9 @@ const decidedByFlag = "decided by command-line flag"
 
 // hangupGrace is how long the prompt waits for a cancellation after its input
 // ends. A closing terminal ends the input before its SIGHUP has cancelled the
-// run (#509), and a failed run, unlike a cancelled one, cannot be resumed.
-// Ctrl+D waits this long too.
+// run (#509); without the wait that run would be recorded as failed and exit 4
+// instead of cancelled and 130. Neither can be resumed. Ctrl+D waits this long
+// too.
 const hangupGrace = 250 * time.Millisecond
 
 // cliDecisions answers human nodes from --approve/--reject flags first and,
@@ -79,12 +80,12 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 		for {
 			fmt.Fprint(c.out, "Approve? [y/n] ")
 			line, err := c.prompt.ReadString('\n')
+			if err != nil {
+				return // a line cut by the end of the input is no answer
+			}
 			answer := strings.ToLower(strings.TrimSpace(line))
 			if answer == "y" || answer == "yes" || answer == "n" || answer == "no" {
 				answers <- answer
-				return
-			}
-			if err != nil {
 				return
 			}
 		}

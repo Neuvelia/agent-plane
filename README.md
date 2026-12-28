@@ -329,6 +329,11 @@ SIGHUP does not. A SIGHUP that was already ignored when the CLI started
 stack dump and exits without cancelling, so node processes can keep running
 (`runs orphans` lists the recorded ones).
 
+A hangup ends the run as `cancelled`, so `runs resume` refuses it
+(`E_RESUME_TERMINAL`), also for a run started with `--resumable`. To let a run
+survive a disconnect, start it under `nohup` or `setsid` with its output
+redirected to a file, or inside `tmux`.
+
 ## Current milestone
 
 `docs/roadmap.md` is the current engineering index. The historical Phase 0 and

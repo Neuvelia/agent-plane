@@ -47,7 +47,17 @@ type runFailure struct {
 	diagnostics []graph.Diagnostic
 }
 
+// fail reports f. An interrupted command exits 130 even when that cannot be
+// written, like an interrupted run (execute).
 func (o runOutput) fail(f runFailure) int {
+	code := o.reportFailure(f)
+	if f.exit == exitInterrupted {
+		return exitInterrupted
+	}
+	return code
+}
+
+func (o runOutput) reportFailure(f runFailure) int {
 	if o.jsonMode {
 		return o.write(cliDocument{Status: f.status, Diagnostics: nonNilDiagnostics(f.diagnostics), Error: f.problem}, f.exit)
 	}
