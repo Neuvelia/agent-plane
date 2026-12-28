@@ -33,7 +33,8 @@ const editorTheme = (theme: Theme) =>
       '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '22px', overflow: 'auto' },
       '.cm-content': { caretColor: 'var(--fg)', padding: '12px 0' },
       '.cm-line': { padding: '0 12px 0 4px' },
-      '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--muted)', border: 'none' },
+      // Opaque: the line numbers stay in place while long lines scroll sideways under them.
+      '.cm-gutters': { backgroundColor: 'var(--code-bg)', color: 'var(--muted)', border: 'none' },
       '.cm-lineNumbers .cm-gutterElement': { padding: '0 14px 0 12px', minWidth: '32px' },
       '.cm-activeLine': { backgroundColor: 'var(--fill-4)' },
       '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--fg)' },
