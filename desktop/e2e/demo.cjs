@@ -1521,12 +1521,13 @@ async function secondStart(previous) {
     await key('find-step')
     // Find moves the view for 300 ms. A menu opened before that starts stays open and ends beside its button.
     await page.waitForSelector('[data-testid="list-node-a"]')
-    await page.evaluate(() => {
+    const beforeMove = await page.evaluate(() => {
+      const before = document.querySelector('.react-flow__viewport').style.transform
       document.querySelector('[data-testid="list-node-a"]').click()
       document.querySelector('[data-testid="step-menu-a"]').click()
+      return before
     })
     const viewport = () => page.evaluate(() => document.querySelector('.react-flow__viewport').style.transform)
-    const beforeMove = await viewport()
     await page.waitForFunction((was) => document.querySelector('.react-flow__viewport').style.transform !== was, beforeMove)
     let settled = ''
     while (settled !== (settled = await viewport())) await page.waitForTimeout(100)
