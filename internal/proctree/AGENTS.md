@@ -90,7 +90,9 @@ it and reaches Git only through `gitstate.Run`.
 - The owner accepted the last rule and the early end of the grace, with these
   limitations, on 2026-12-22 (ADR-0059 amendment, points 3 and 4).
 - `Outcome.LeaderEnded` is true only with proof from before the first signal, and
-  false in doubt. An empty group is no such proof: the leader may have moved to
+  false in doubt. A SIGTERM that failed reached nobody, so a leader that ended
+  during the grace after it ended on its own as well: `already_exited`, no error. macOS answers
+  EPERM for a group whose last member is just exiting. An empty group is no such proof: the leader may have moved to
   another group. Callers use it to tell a completed child from a cancelled one,
   never the exit status alone.
 - Never hold `goneMu` while reading the process table: a signal would wait for it.
