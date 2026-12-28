@@ -13,7 +13,7 @@ changing behavior; verify older roadmap statements against current code.
 | Dependency versions and desktop commands | `package.json`, `package-lock.json` |
 | Renderer bundling, TypeScript and resource policy | `vite.config.ts`, `tsconfig.json`, `index.html` |
 | Sidecar lifecycle, IPC and grants | `electron/AGENTS.md` |
-| Event-derived views, design and localisation | `src/AGENTS.md` |
+| Event-derived views, design and texts | `src/AGENTS.md` |
 | Graph draft, canvas and validation UI | `src/editor/AGENTS.md` |
 | Runtime app icon assets (`build/`) | `build/`, `electron/appIcon.cjs` |
 | macOS arm64 `.dmg` package (REL1 first step, `make desktop-package`): `electron-builder` config, sidecar in `Contents/Resources/bin`, packaged sidecar resolution and version check | `electron-builder.cjs`, `electron/sidecar.cjs` |
@@ -43,8 +43,9 @@ changing behavior; verify older roadmap statements against current code.
   Every colour token needs a `light` value too (ADR-0047); the contrast test
   checks both themes.
   Preserve the documented overrides, local font files and licences. UI copy
-  belongs in both PL/EN catalogues; machine values and engine messages stay
-  untranslated. Use existing tests for token, catalogue and contrast parity.
+  is English only (ADR-0090) and belongs in `src/i18n/en.ts`; machine values and
+  engine messages are shown as received. Use existing tests for token, catalogue
+  and contrast parity.
 - Screen stories use real components and recorded event streams for detailed
   run/node state through the in-memory Storybook bridge; they do not contact
   the sidecar. Graph-document API responses are recorded too, while graph
@@ -69,9 +70,9 @@ changing behavior; verify older roadmap statements against current code.
   scan. The desktop CI job installs from the lockfile without dependency
   lifecycle scripts before running that command.
 - `npm run check` builds Storybook but does not run browser story smoke.
-  For changes to stories, shared UI, localisation or accessibility, run
+  For changes to stories, shared UI, UI texts or accessibility, run
   `make desktop-stories` when Chromium is available. It renders every story
-  in EN and PL, in the dark and light themes, with accessibility and
+  in the dark and light themes, with accessibility and
   no-external-request checks, and drives the profile menu (F2.5c).
 - For changes to Electron IPC, sidecar lifecycle, graph-file boundaries or
   end-to-end run flows, run `make desktop-e2e` when the required display is

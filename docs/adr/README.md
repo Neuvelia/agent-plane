@@ -147,3 +147,4 @@ Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the
 F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0088-connect-an-agent-found-on-path.md) (accepted 2026-12-27 by the owner).
 
 F2.12: [ADR-0089 - Agent templates name no agent; the person's choice fills it in](0089-agent-templates-name-no-agent.md) (accepted 2026-12-27 by the owner; amends ADR-0052 and ADR-0087 decision 7).
+F2.5a: [ADR-0090 - The desktop app is English only](0090-desktop-app-is-english-only.md) (proposed).

@@ -7,6 +7,8 @@
 and S7, and its `fix-issue-claude` template).
 **Related:** ADR-0020, ADR-0058, ADR-0062, ADR-0081
 
+> Since ADR-0090 the app is English only: decision 5 no longer renames a new draft.
+
 ## Context
 
 The five agent templates named Codex, and `fix-issue-claude` was a copy of `fix-issue` for Claude Code. A person

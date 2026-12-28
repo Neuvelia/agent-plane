@@ -93,8 +93,8 @@ events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, an
 F2.5 adds the loopback `serve` API plus the `desktop/` Electron shell
 (ADR-0019). The desktop UI observes and steers runs through that API; it never
 schedules, retries or decides state. F2.5a (presentation only) put the
-desktop UI on the Tarmind design system with PL/EN localisation and a dev-only
-Storybook; the API and event contracts are unchanged. F2.5b (ADR-0046, presentation only) replaces the
+desktop UI on the Tarmind design system with a dev-only Storybook (its PL/EN
+localisation was removed: the app is English only, ADR-0090); the API and event contracts are unchanged. F2.5b (ADR-0046, presentation only) replaces the
 Dashboard with the Inbox triage queue: approvals, stopped and running runs beside the
 selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
 profile menu at the foot of the sidebar, a System/Light/Dark theme with light

@@ -8,6 +8,8 @@
 storage change.
 **Related:** ADR-0025, ADR-0062, ADR-0081, ADR-0088
 
+> Since ADR-0090 the app is English only: the setup header has no language switch.
+
 ## Context
 
 ADR-0048 made setup a four-step screen inside the application: the sidebar stayed, a "Welcome and setup" entry led

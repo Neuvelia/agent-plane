@@ -77,11 +77,12 @@ describe('a language saved by an older version', () => {
   })
 })
 
+// roadmap: F2.5c-AC3
 describe('the profile menu with one submenu, by keyboard', () => {
   const focused = () => (document.activeElement as HTMLElement | null)?.dataset.testid
   const press = (key: string) => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
 
-  it('opens Appearance with ArrowRight or Enter, closes it with ArrowLeft or Escape, then closes itself', async () => {
+  it('[F2.5c-AC3] opens Appearance with ArrowRight or Enter, closes it with ArrowLeft or Escape, then closes itself', async () => {
     await render(<ProfileMenu appVersion="0.14.0" onSettings={noop} onShortcuts={noop} onAbout={noop} />)
     await click('profile')
     expect(focused()).toBe('profile-settings')

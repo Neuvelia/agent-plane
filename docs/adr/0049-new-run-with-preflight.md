@@ -7,6 +7,8 @@
 **Amends:** F2.5a requirement 17 (New run)
 **Feature:** F2.5e (`docs/features/F2.5e-new-run-preflight.md`)
 
+> Since ADR-0090 the app is English only: read "PL" or "both languages" below as historical.
+
 ## Context
 
 F2.5a requirement 17 made New run a stepped form: choose a file, press Validate, type inputs as
