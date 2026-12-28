@@ -25,6 +25,7 @@ interface Props {
 export function StepMenu({ open, onClose, readOnly, hasOutputs, onConnect, onRename, onDelete }: Props) {
   const { t } = useI18n()
   const act = (f: () => void) => () => {
+    if (!open) return // animating out: its step may not be the selected one any more
     onClose()
     f()
   }
