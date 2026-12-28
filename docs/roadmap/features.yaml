@@ -4569,10 +4569,10 @@ features:
           - "desktop/test/package-config.test.ts::REL1-AC7"
         note: "ADR-0030 amendment 2026-12-26. Read back from an unpacked Linux x64 build on 2026-12-26 (electron-fuses read), which also started its bundled sidecar and ignored ELECTRON_RUN_AS_NODE, NODE_OPTIONS and --inspect. The macOS arm64 package was built, checked and started in CI on 2026-12-26; its fuses were not read back. Not run on Windows yet."
     out_of_scope: []
-    decisions: ["ADR-0030"]
+    decisions: ["ADR-0030", "ADR-0091"]
     divergences: []
-    tasks: [384, 389]
-    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Otwarte (kolejne kroki REL1): rename na tarmind, workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
+    tasks: [384, 389, 500]
+    note: "LICENSE jest. Pierwszy krok (#384, ADR-0030 zaakceptowany 2026-12-22): lokalny, niepodpisany .dmg macOS arm64 (make desktop-package), wymagania 5-7 dla tego jednego celu. Zmiana nazwy na tarmind: ADR-0091 (#500). Otwarte (kolejne kroki REL1): workflow wydań z tagiem, archiwa CLI, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, podpis i notaryzacja, licencje w paczce (wym. 1), przechwycenie ruchu w smoke teście wydania (wym. 8). Pobieranie słowników spellcheckera z redirector.gvt1.com na Linuksie i Windows wyłączone (#389, REL1-AC6)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

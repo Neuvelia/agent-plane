@@ -14,10 +14,10 @@ semantics.
 
 ## Problem
 
-AgentPlane builds only from source. `LICENSE` exists (PolyForm Noncommercial 1.0.0); there is no release tag, the
+Tarmind builds only from source. `LICENSE` exists (PolyForm Noncommercial 1.0.0); there is no release tag, the
 version is a constant (`0.0.0-dev` in `internal/version`), nothing builds
 archives, and the desktop app cannot run outside a checkout: `desktop/electron/main.cjs`
-looks for `bin/agentplane` next to the repository (or in `AGENTPLANE_BIN`), so a
+looks for `bin/tarmind` next to the repository (or in `TARMIND_BIN`), so a
 packaged app would not find its engine. Nobody outside the repository can install it.
 
 Since the first step (#384, below) the version is a link-time variable (still
@@ -43,47 +43,30 @@ honest statement of limits.
 - Any cloud service, account, telemetry or crash reporting.
 - Windows artifacts, until the Windows gaps below are closed.
 
-## Prerequisite: rename `agentplane` to `tarmind` (decided)
+## Prerequisite: rename to `tarmind` (done, ADR-0091)
 
-Public artifacts use the product name Tarmind. The CLI binary, desktop app and
-bundle identifier must be named before the first tag, because a bundle id and an
-installed command are expensive to change once users have them. The rename is a
-separate change that lands **before** REL1's release workflow, and it must not mix
-with behavior changes.
+The code was written under the working name AgentPlane (`agentplane`). Public
+artifacts use the product name Tarmind, and a bundle id and an installed command are
+expensive to change once users have them, so everything was renamed before the first
+tag, in one change without behavior changes (#500):
 
-Measured footprint at the time of writing: 171 files mention `agentplane`, 87 Go
-files import `agentplane/...`, `cmd/agentplane/` is the entrypoint, and these
-environment variables exist: `AGENTPLANE_BIN`, `AGENTPLANE_STORE_DIR`,
-`AGENTPLANE_ATTEMPT` (injected into agent and shell processes, so it is a contract
-that graphs and scripts may read), plus test-only `AGENTPLANE_*` helpers.
+- the command and binary `tarmind`, `cmd/tarmind`, and the Go module path
+  `github.com/Neuvelia/tarmind`;
+- the environment variables `TARMIND_*`, including `TARMIND_ATTEMPT`, which Shell
+  nodes and loop checks see;
+- the default run store `.tarmind/runs`, the Git refs `refs/tarmind/<run>/...`, the
+  worktree and temporary-file prefixes and the author of the engine's commits;
+- the desktop package `tarmind-desktop` with its `userData` directory, the app and
+  image name Tarmind, the preload bridge and the `localStorage` keys;
+- living docs, prompts, examples, scripts and workflows.
 
-Required rename scope:
+There are no aliases for old names and nothing is migrated, because nobody used the
+product yet. Event and graph schema versions did not change. ADRs before ADR-0091,
+validation records, audits, plans and experiment logs keep the name they were written
+with. `internal/archtest` fails when the old name comes back anywhere else; it skips
+`.github/workflows/ci.yml` until an owner updates the macOS package job there.
 
-- CLI binary and command name `tarmind`; `cmd/agentplane` becomes `cmd/tarmind`;
-  Go module path; usage text and all error messages that name the command.
-- Environment variables `AGENTPLANE_*` become `TARMIND_*`. Because `AGENTPLANE_ATTEMPT`
-  is visible to user scripts, the engine sets both names for one release and
-  documents the old one as deprecated; reading `AGENTPLANE_BIN` and
-  `AGENTPLANE_STORE_DIR` is dropped (no public release exists yet to break).
-- Desktop: package name, window title, bundle identifier, Electron `userData`
-  directory name. The old directory is not migrated automatically (pre-release);
-  the runbook states where old local runs live.
-- Docs, ADR text, README, examples, `.github` workflows, Makefile targets.
-  Historical ADRs keep their original wording except for a one-line note that the
-  product was renamed; do not rewrite history.
-- The `.agents/` directory and `agentplane`-prefixed JSON or event field names:
-  **no change** unless a separate decision says so. Event and graph schemas are
-  durable contracts; the rename must not touch `schema_version` semantics.
-
-Sequencing: the rename touches almost every file, so it conflicts with every open
-branch (including the F3.1 stack and the clean-architecture refactor stack). Do it
-after those merge or rebase them onto it in one agreed step, as one mechanical PR
-(type-aware rewrite plus a verifying grep), reviewed separately from REL1.
-
-Acceptance for the rename: `grep -ri agentplane` returns only the allowed leftovers
-(historical ADR notes, the deprecated `AGENTPLANE_ATTEMPT` alias, the rename note);
-`make check` and `make desktop-e2e` pass unchanged; golden CLI tests differ only in
-the command name.
+The GitHub repository is renamed by the owner after this change is merged.
 
 ## Supported platforms for the first release
 
@@ -121,7 +104,7 @@ installer is published, and public copy must not claim Windows support.
    Linux `AppImage` and `.deb`). The Go sidecar for the same target is copied into
    the package resources.
 6. **Sidecar resolution.** In a packaged app the main process resolves the sidecar
-   only from `process.resourcesPath`. The `AGENTPLANE_BIN` override is honored only
+   only from `process.resourcesPath`. The `TARMIND_BIN` override is honored only
    when the app is not packaged, so an environment variable cannot swap the engine
    of an installed app.
 7. **Sidecar integrity.** The packaged app refuses to start a sidecar whose version
@@ -161,41 +144,41 @@ installer is published, and public copy must not claim Windows support.
 ## First step: local macOS arm64 package (#384)
 
 Owner decisions of 2026-12-22 on #384: 1 = A (a local packaging target only, no
-release workflow or tag, landing before the `tarmind` rename and renamed with
+release workflow or tag, landing before the rename and renamed with
 everything else), 2 = A (ADR-0030 accepted as written), 3 = A (macOS arm64 only).
 This step implements requirements 5-7 for that one target:
 
 - `make desktop-package` runs only on an Apple silicon Mac (it exits 2 elsewhere,
   because `hdiutil` makes the image). It builds the sidecar with `GOOS=darwin
   GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-X
-  agentplane/internal/version.current=<version>"`, then `npm ci --ignore-scripts`,
+  github.com/Neuvelia/tarmind/internal/version.current=<version>"`, then `npm ci --ignore-scripts`,
   the renderer build and `electron-builder --mac dmg --arm64 --publish never`
   (`desktop/electron-builder.cjs`). The output is
-  `desktop/release/AgentPlane-<version>-arm64.dmg` with `AgentPlane.app`; the sidecar
-  is `Contents/Resources/bin/agentplane`. `app.asar` holds only Electron main
+  `desktop/release/Tarmind-<version>-arm64.dmg` with `Tarmind.app`; the sidecar
+  is `Contents/Resources/bin/tarmind`. `app.asar` holds only Electron main
   (`electron/*.cjs`, `electron/*.json`), the built renderer (`dist/`, without source
   maps), `package.json` and the Linux window icon.
 - The app has an ad-hoc signature only (Apple silicon runs no unsigned code): no
   Developer ID, no hardened runtime, no notarization. It is "unsigned" in the sense
   of this spec. The bundle id is the decided `run.tarmind.desktop`; the app and
-  image are named AgentPlane until the rename. Electron's `userData` directory is
-  unchanged (`agentplane-desktop`), so the package and `npm start` share runs and
+  image are named Tarmind. Electron's `userData` directory is
+  `tarmind-desktop`, so the package and `npm start` share runs and
   settings.
 - **Version.** There is no release tag yet. "The app's version" is the `version`
   field of `desktop/package.json` (`0.0.0` today), which Electron reports as
   `app.getVersion()`. `make desktop-package` stamps the sidecar with that value;
-  "the sidecar's version" is the first line of `agentplane version`. A plain
+  "the sidecar's version" is the first line of `tarmind version`. A plain
   `go build` or `make build` still prints `0.0.0-dev`, so a packaged app refuses
   an engine from a plain build. Once release tags exist, requirement 2 replaces the
   source of both values with the tag.
 - **Resolution and integrity.** When `app.isPackaged` is true, main resolves
-  only `<process.resourcesPath>/bin/agentplane` (no environment variable is read,
-  no `PATH` lookup) and, before every sidecar start, runs `agentplane version`
+  only `<process.resourcesPath>/bin/tarmind` (no environment variable is read,
+  no `PATH` lookup) and, before every sidecar start, runs `tarmind version`
   with an empty environment and a 10 s bound. A different or unreadable version is
   refused with an error box naming the engine path, both versions and the fix
   (rebuild with `make desktop-package` or install again); the app then quits
-  without starting the sidecar. An unpackaged app keeps `AGENTPLANE_BIN` and the
-  repository's `bin/agentplane` and checks no version.
+  without starting the sidecar. An unpackaged app keeps `TARMIND_BIN` and the
+  repository's `bin/tarmind` and checks no version.
 - No network request is added and there is no updater.
 - An advisory CI job, `desktop package (macos-arm64)`, runs the target on the
   macOS arm64 runner and checks the package (not a required check; it publishes
@@ -205,19 +188,19 @@ Acceptance criteria of this step (registry IDs; the list above stays the
 acceptance of REL1 as a whole):
 
 - REL1-AC1: `make desktop-package` on an Apple silicon Mac builds an unsigned macOS
-  arm64 `.dmg` whose `AgentPlane.app` holds the darwin/arm64 sidecar at
-  `Contents/Resources/bin/agentplane`, reporting the app's version, and whose
+  arm64 `.dmg` whose `Tarmind.app` holds the darwin/arm64 sidecar at
+  `Contents/Resources/bin/tarmind`, reporting the app's version, and whose
   `app.asar` holds no sources, typings, tests, e2e, Storybook, source maps or
   `node_modules`; the package has no publish target and only the arm64 `dmg` target.
 - REL1-AC2: in a packaged app main resolves the sidecar only from
-  `process.resourcesPath`, also when `AGENTPLANE_BIN` names another binary; a
+  `process.resourcesPath`, also when `TARMIND_BIN` names another binary; a
   missing bundled sidecar is an error with no fallback; an unpackaged app keeps
-  `AGENTPLANE_BIN` and the repository default.
+  `TARMIND_BIN` and the repository default.
 - REL1-AC3: a packaged app refuses a sidecar whose `version` output differs from
   the app's version or cannot be read, with an error naming the engine path, both
   versions and the fix, and starts no sidecar.
-- REL1-AC4: `agentplane version` prints the version stamped at link time
-  (`-X agentplane/internal/version.current`) and `0.0.0-dev` without stamping.
+- REL1-AC4: `tarmind version` prints the version stamped at link time
+  (`-X github.com/Neuvelia/tarmind/internal/version.current`) and `0.0.0-dev` without stamping.
 - REL1-AC5: on an Apple silicon Mac the `.app` copied from the `.dmg` starts from the
   Finder or the Dock (after the one-time Gatekeeper approval for a quarantined
   copy) and runs its bundled sidecar; quitting it leaves no sidecar process; the
@@ -236,7 +219,7 @@ acceptance of REL1 as a whole):
   loaded only from `app.asar`, ASAR integrity validation (macOS and Windows; Electron
   has none on Linux) on (ADR-0030, amendment 2026-12-26).
 
-Left for later REL1 steps (still open above): the `tarmind` rename, the tagged
+Left for later REL1 steps (still open above): the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
 universal build; Linux `AppImage` and `.deb`; Developer ID signing and
 notarization; the license files in the package
@@ -290,7 +273,7 @@ spellchecker.
 - [ ] On each supported OS, CI installs or unpacks the desktop package, starts it
       headlessly where possible, and asserts: the sidecar listens on loopback only,
       the app reaches a running state, and quitting leaves no sidecar process.
-- [ ] With `AGENTPLANE_BIN` set to a different binary, a packaged app still starts
+- [ ] With `TARMIND_BIN` set to a different binary, a packaged app still starts
       the bundled sidecar (test).
 - [ ] A packaged app whose sidecar reports a different version shows the mismatch
       error and does not start runs (test).

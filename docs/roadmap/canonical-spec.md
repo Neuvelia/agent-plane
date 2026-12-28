@@ -19,7 +19,7 @@ contradict this file. Changing anything here needs an ADR.
 
 ## 1. CLI
 
-The binary is **`tarmind`** (ADR-0032). The architecture plan's `agentctl`
+The binary is **`tarmind`** (ADR-0091, which replaces the name in ADR-0032). The architecture plan's `agentctl`
 is superseded.
 
 ```text

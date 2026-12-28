@@ -70,6 +70,7 @@ linters:
           allow:
             - $gostd
             - github.com/Neuvelia/tarmind/internal/domain
+            - github.com/Neuvelia/tarmind/internal/fields # neutral layer, as in internal/archtest
         app:
           files:
             - "**/internal/app/**"
