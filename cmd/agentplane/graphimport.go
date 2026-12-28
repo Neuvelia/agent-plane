@@ -37,6 +37,11 @@ type importDocument struct {
 // (F0.1a, ADR-0069). It writes a complete graph or none.
 func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 	req, err := parseImportArgs(args)
+	var help *helpRequest
+	if errors.As(err, &help) {
+		// The report writer below may be stderr; help always goes to stdout.
+		return usageError(graphImportName, err, false, stdout, stderr)
+	}
 	if err == nil && sameFile(req.source, req.output) {
 		err = errors.New("--output must not be the source file")
 	}
@@ -64,16 +69,15 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 // parseImportArgs accepts the flags before and after the one SOURCE argument.
 func parseImportArgs(args []string) (importRequest, error) {
 	var req importRequest
-	fs := flag.NewFlagSet(graphImportName, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&req.from, "from", "", "source format: agentctl-v1")
-	fs.StringVar(&req.output, "output", "", "graph file to write instead of stdout")
-	fs.StringVar(&req.workdir, "workdir", "", "absolute directory that a relative cwd is resolved against")
+	fs := newFlagSet(graphImportName)
+	fs.StringVar(&req.from, "from", "", "source `FORMAT`: agentctl-v1")
+	fs.StringVar(&req.output, "output", "", "write the graph to `FILE` instead of stdout")
+	fs.StringVar(&req.workdir, "workdir", "", "resolve a relative cwd against the absolute `DIR`")
 	fs.BoolVar(&req.allowWeaker, "allow-weaker", false, "import although source restrictions are dropped")
 	fs.BoolVar(&req.json, "json", false, "write the report as one JSON document")
 	var sources []string
 	for {
-		if err := fs.Parse(args); err != nil {
+		if err := parseFlags(fs, args); err != nil {
 			return req, err
 		}
 		if fs.NArg() == 0 {

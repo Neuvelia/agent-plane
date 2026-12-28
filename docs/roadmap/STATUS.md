@@ -32,7 +32,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | [F0.4](../../docs/features/F0.4-dag-scheduler.md) | DAG Scheduler in-memory | P0 | done | 3/3 |  |
 | [F0.5](../../docs/features/F0.5-shell-node.md) | Shell Node | P0 | diverged | 3/3 | #181 |
 | [F0.6](../../docs/features/F0.6-event-model.md) | Event Model i Run/Node IDs | P0 | done | 3/3 |  |
-| [F0.7](../../docs/features/F0.7-cli-runner.md) | CLI Runner | P0 | done | 2/2 |  |
+| [F0.7](../../docs/features/F0.7-cli-runner.md) | CLI Runner | P0 | done | 3/3 |  |
 
 ## Phase 1 - Agent Loop (v0.2)
 

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,18 +14,11 @@ const defaultStoreDir = ".agentplane/runs"
 // runsCommand reads the local run store (ADR-0019). It never executes a graph.
 func runsCommand(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	name := "runs " + sub
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlagSet(name)
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
-	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
-	var runID string
-	if sub == "show" {
-		if len(args) == 0 || args[0] == "" || args[0][0] == '-' {
-			return usageError(name, errors.New("runs show requires a run ID first"), wantsJSON(args), stdout, stderr)
-		}
-		runID, args = args[0], args[1:]
-	}
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	dir := fs.String("store-dir", defaultStoreDir, "run store `DIR`")
+	runID, err := parseRunsArgs(fs, sub, args)
+	if err != nil || fs.NArg() != 0 {
 		return usageError(name, err, *jsonMode || wantsJSON(args), stdout, stderr)
 	}
 	request := runsRequest{name: name, store: store.Store{Dir: *dir}, jsonMode: *jsonMode}
@@ -34,6 +26,14 @@ func runsCommand(ctx context.Context, sub string, args []string, stdout, stderr 
 		return listRuns(request, stdout, stderr)
 	}
 	return showRun(ctx, request, runID, stdout, stderr)
+}
+
+// parseRunsArgs parses the flags; `runs show` takes a run ID first.
+func parseRunsArgs(fs *flag.FlagSet, sub string, args []string) (string, error) {
+	if sub != "show" {
+		return "", parseFlags(fs, args)
+	}
+	return parseOperand(fs, args, "runs show requires a run ID first")
 }
 
 // runsRequest is the parsed command line of `runs list` or `runs show`.

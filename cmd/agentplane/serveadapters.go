@@ -28,12 +28,12 @@ func registerServeAdapterFlags(fs *flag.FlagSet, table adapterTable) *serveAdapt
 	s := &serveAdapters{table: table, bins: adapterBins{}, options: map[agent.AdapterID]string{}}
 	for _, row := range table {
 		id := row.id
-		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path, registers the adapter and feeds capability detection", func(value string) error {
+		fs.Func(row.binFlag(), "`ABSOLUTE_PATH` to the "+row.display+" binary; registers the adapter and feeds capability detection", func(value string) error {
 			s.bins[id] = value
 			return nil
 		})
 		if row.option != nil {
-			fs.Func(row.option.flag, row.option.placeholder+" for --"+row.binFlag(), func(value string) error {
+			fs.Func(row.option.flag, "`"+row.option.placeholder+"` for --"+row.binFlag(), func(value string) error {
 				s.options[id] = value
 				return nil
 			})

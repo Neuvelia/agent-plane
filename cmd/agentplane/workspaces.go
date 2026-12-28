@@ -29,8 +29,8 @@ type isolationFlags struct {
 }
 
 func (f *isolationFlags) register(fs *flag.FlagSet) {
-	fs.StringVar(&f.root, "worktree-root", "", "absolute directory for isolated worktrees (default: the user cache directory)")
-	fs.StringVar(&f.retain, "retain-worktrees", string(runtime.RetainFailed), "which isolated worktrees to keep: never, failed or always")
+	fs.StringVar(&f.root, "worktree-root", "", "create isolated worktrees under `ABSOLUTE_PATH` (default: the user cache directory)")
+	fs.StringVar(&f.retain, "retain-worktrees", string(runtime.RetainFailed), "keep isolated worktrees `WHEN`: never, failed or always")
 }
 
 // policy validates the flags without touching the filesystem.
