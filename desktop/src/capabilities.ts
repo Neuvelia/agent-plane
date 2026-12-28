@@ -85,9 +85,9 @@ const GLYPHS: Record<string, Glyph> = {
 }
 
 export interface RowText {
-  /** Localized product name, or the id as received. */
+  /** Product name, or the id as received. */
   name: { key: MessageKey } | { raw: string }
-  /** Localized status word, or the status as received. */
+  /** Status word, or the status as received. */
   status: { key: MessageKey } | { raw: string }
   glyph: Glyph
   known: boolean

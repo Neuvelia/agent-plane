@@ -35,6 +35,9 @@ describe('Settings sections', () => {
     }
     expect(out).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-general"/)
   })
+  it('shows the default number of attempts of the engine', () => {
+    expect(render(<Settings />)).toContain('3 attempts')
+  })
   it('opened for the Recording group marks it as the current section (F2.7 Data tab link)', () => {
     expect(render(<Settings initialGroup="recording" />)).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-recording"/)
   })

@@ -93,6 +93,7 @@ describe('sidebar brand placement', () => {
   })
   it('is right-aligned only on macOS, clear of the traffic lights', () => {
     expect(rule('.mac .side-brand')).toBe('.mac .side-brand{justify-content:flex-end;padding:0 16px}')
-    expect(css.match(/side-brand[^{}]*\{[^}]*flex-end/g)).toHaveLength(1)
+    // The two rules above and the drag area; no later rule moves the name.
+    expect(css.match(/side-brand[^{}]*\{/g)).toHaveLength(3)
   })
 })

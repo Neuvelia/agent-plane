@@ -322,7 +322,7 @@ one visit to the inspector. The lists read fresh data on return.
 R3 adds loading and error states for every engine-backed screen (a failed read is
 an error with Retry, never an empty list), a skip link and focus-to-content on
 navigation, contrast-checked colours and reduced-motion support. F2.5a is
-implemented; screenshots are in `docs/validation/F2.5a-screenshots/`.
+implemented; screenshots are in `docs/validation/F2.5a-screenshots/en/`.
 
 Screens implemented from the Tarmind interface design: Runs (IA-01, list only),
 Run Inspector (IA-15/16) with live map, attempts, reason/evidence and log,

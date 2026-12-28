@@ -51,11 +51,14 @@ apart.
 - ADR-0047: the Language submenu and decision 3 (the "System" language choice);
   its story matrix is now dark and light only.
 - ADR-0087: the English / Polski switch in the setup header.
+- F2.5f requirement 2: the language row in Settings, General.
+- F2.11 requirements 9 and 13: the switch in the setup header, `pl.ts` and the
+  initial language.
 - ADR-0088: the confirmation's two languages.
 - ADR-0089 decision 5: a new draft is no longer renamed by a `set_name` edit;
   the template file's `name` is the only title.
 - Every "PL and EN" wording in feature specs, and in ADR-0046, ADR-0049,
-  ADR-0050 and ADR-0080: read it as English. Story runs and screenshots they
+  ADR-0050, ADR-0057 and ADR-0080: read it as English. Story runs and screenshots they
   record as evidence included both languages at the time and are not rewritten.
 
 ## Consequences

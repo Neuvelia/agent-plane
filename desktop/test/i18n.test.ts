@@ -8,7 +8,9 @@ describe('catalogue', () => {
   })
   it('plural messages use only the one and other forms', () => {
     for (const [k, v] of Object.entries(en)) {
-      const forms = [...v.matchAll(/(\w+) \{[^{}]*#[^{}]*\}/g)].map((m) => m[1]!)
+      if (!v.includes(', plural,')) continue
+      const forms = [...v.matchAll(/(\w+) \{[^{}]*\}/g)].map((m) => m[1]!)
+      expect(forms, k).toContain('other')
       for (const form of forms) expect(['one', 'other'], k).toContain(form)
     }
   })

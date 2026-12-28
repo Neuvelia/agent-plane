@@ -172,6 +172,7 @@ describe('picker markup', () => {
     expect(folded(render(linux))).toEqual(['parallel-windows', 'human-approval-windows'])
     expect(folded(render(windows))).toEqual(TEMPLATE_ORDER.filter((id) => !id.endsWith('-windows')))
     expect(render(linux)).not.toMatch(/<details[^>]* open/)
+    expect(render(linux)).toMatch(/<summary>Graphs for other systems<\/summary>/)
     expect(render(null)).not.toMatch(/<details/)
   })
 

@@ -39,21 +39,22 @@ const noLanguageControl = () => {
 }
 const noop = () => undefined
 
+// roadmap: F2.5c-AC3
 describe('no language choice', () => {
   it('has one message catalogue', () => {
     expect(readdirSync(join(desktop, 'src', 'i18n')).sort()).toEqual(['en.ts', 'index.ts'])
   })
-  it('offers none in the profile menu', async () => {
+  it('[F2.5c-AC3] offers none in the profile menu', async () => {
     await render(<ProfileMenu appVersion="0.14.0" initial="open" onSettings={noop} onShortcuts={noop} onAbout={noop} />)
     expect(host.querySelectorAll('[aria-haspopup="menu"][role="menuitem"]')).toHaveLength(1)
     noLanguageControl()
   })
-  it('offers none in Settings', async () => {
+  it('[F2.5c-AC3] offers none in Settings', async () => {
     await render(<Settings />)
     expect(q('settings-theme-system')).not.toBeNull()
     noLanguageControl()
   })
-  it('offers none in setup', async () => {
+  it('[F2.5c-AC3] offers none in setup', async () => {
     for (const step of ['welcome', 'agents', 'graph'] as const) {
       await render(<Welcome key={step} onCreate={noop} onOpen={noop} onSkip={noop} initialStep={step} />)
       expect(q('welcome-skip')).not.toBeNull()

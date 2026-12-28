@@ -102,7 +102,7 @@ describe('attempt diff in the approval context', () => {
 })
 
 describe('attempt diff in the approval panel', () => {
-  it('[F2.10-AC3] shows the patch of each file and why a file has none,', () => {
+  it('[F2.10-AC3] shows the patch of each file and why a file has none', () => {
     const html = panel(waiting)
     const m = en
     expect(html).toContain('data-testid="approval-diff"')

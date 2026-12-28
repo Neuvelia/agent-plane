@@ -168,7 +168,7 @@ describe('setup screen', () => {
       </>,
     )
   }
-  it('has one h1, three progress segments, Skip in the header [F2.11-AC1]', () => {
+  it('has one h1, three progress segments and Skip in the header [F2.11-AC1]', () => {
     const out = html('agents')
     expect(out.match(/<h1/g)).toHaveLength(1)
     expect(out.match(/data-testid="setup-progress-/g)).toHaveLength(3)

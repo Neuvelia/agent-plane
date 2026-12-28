@@ -192,7 +192,7 @@ async function checkBreakPoints(page, fail) {
 }
 
 /**
- * The setup screens once with motion on (English, dark): the pass above runs with reduced motion, so
+ * The setup screens once with motion on (dark): the pass above runs with reduced motion, so
  * axe never saw the normal-motion path (for example the checking-state row spinners). checkStory
  * waits for the finite animations to end before axe runs, so axe judges the settled frame; the setup
  * motion runs for up to about 3.3 s (ADR-0048 section 4), past the usual cap, so this pass waits longer.
