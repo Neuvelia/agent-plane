@@ -284,7 +284,9 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
             if ((await p.onCommit(obj([...rows, [key, typedValue]]))) === KEPT) return
             // Nor is the next entry erased when it was begun before the answer.
             const now = new FormData(form)
-            if (now.get('key') === typedKey && now.get('value') === typedValue) form.reset()
+            // A picked name leaves the list once it is in the map, so by then the list may already show none.
+            const sameKey = now.get('key') === typedKey || (keyPicker && !now.get('key'))
+            if (sameKey && now.get('value') === typedValue) form.reset()
           }}
         >
           {keyPicker ? (
