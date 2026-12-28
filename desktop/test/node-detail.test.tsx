@@ -6,7 +6,6 @@ import approveEvents from './fixtures/demo-approve.json'
 import agentEvents from './fixtures/agent-scope-retry.json'
 import progressEvents from './fixtures/agent-progress.json'
 import redEvents from './fixtures/standalone-gate-red.json'
-import { I18nProvider } from '../src/i18n/context'
 import { formatDateTime } from '../src/i18n'
 import { formatDuration } from '../src/insight'
 import { InspectorBody } from '../src/inspector/Body'
@@ -46,12 +45,12 @@ afterEach(() => {
   host.remove()
 })
 
-function render(run: RunView, graph: GraphSummary, locale: 'en' | 'pl') {
+function render(run: RunView, graph: GraphSummary) {
   act(() =>
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <InspectorBody run={run} graph={graph} yaml="" lost={false} />
-      </I18nProvider>,
+      </>,
     ),
   )
 }
@@ -62,14 +61,14 @@ const text = (id: string) => q(id)?.textContent ?? ''
 const click = (id: string) => act(() => (q(id) as HTMLElement).click())
 
 /** Shows a step chosen on the timeline. */
-function show(run: RunView, graph: GraphSummary, nodeId: string, locale: 'en' | 'pl' = 'en') {
-  render(run, graph, locale)
+function show(run: RunView, graph: GraphSummary, nodeId: string) {
+  render(run, graph)
   act(() => host.querySelector<HTMLElement>(`[data-testid="ri-step-${nodeId}"] > button`)!.click())
 }
 
 /** Shows attempt `n` of the only loop node of the graph, chosen on the timeline. */
-function showAttempt(run: RunView, graph: GraphSummary, n: number, locale: 'en' | 'pl' = 'en') {
-  render(run, graph, locale)
+function showAttempt(run: RunView, graph: GraphSummary, n: number) {
+  render(run, graph)
   click(`ri-attempt-${n}`)
 }
 
@@ -114,9 +113,9 @@ describe('facts header [F2.7 FR1]', () => {
     const started = progress.find((e) => e.type === 'node_started')!
     const finished = progress.find((e) => e.type === 'node_finished')!
     expect(text('fact-node-run')).toBe(started.node_run_id)
-    expect(text('fact-started')).toBe(formatDateTime('en', started.timestamp))
-    expect(text('fact-finished')).toBe(formatDateTime('en', finished.timestamp))
-    expect(text('fact-duration')).toBe(formatDuration(finished.payload.duration_ms as number, 'en'))
+    expect(text('fact-started')).toBe(formatDateTime(started.timestamp))
+    expect(text('fact-finished')).toBe(formatDateTime(finished.timestamp))
+    expect(text('fact-duration')).toBe(formatDuration(finished.payload.duration_ms as number))
     const evidence = progress.find((e) => e.type === 'node_evidence')!.payload
     expect(text('fact-adapter')).toBe(`${evidence.adapter_id} ${evidence.adapter_version}`)
   })
@@ -132,7 +131,7 @@ describe('facts header [F2.7 FR1]', () => {
 
 // F2.7 FR4 attempt tabs are replaced by attempts on the timeline (ADR-0072 amendment, owner decision 2026-12-19, D1).
 describe('attempt selection on the timeline [F2.7 FR4]', () => {
-  it('lists each attempt with its outcome in text in EN and PL, and marks the chosen one', () => {
+  it('lists each attempt with its outcome in text, and marks the chosen one', () => {
     showAttempt(reduceAll(scoped), agentScopeGraph, 2)
     expect(q('ri-attempt-1')!.getAttribute('data-state')).toBe('failed')
     expect(text('ri-attempt-1')).toContain('Attempt 1')
@@ -141,9 +140,6 @@ describe('attempt selection on the timeline [F2.7 FR4]', () => {
     expect(q('ri-attempt-2')!.getAttribute('aria-current')).toBe('step')
     expect(q('ri-attempt-1')!.getAttribute('aria-current')).toBeNull()
     expect(text('attempt')).toContain('Attempt 2 of 3')
-    showAttempt(reduceAll(scoped), agentScopeGraph, 1, 'pl')
-    expect(text('ri-attempt-1')).toContain('Próba 1')
-    expect(text('attempt')).toContain('Próba 1 z 3')
   })
 
   it('label an unfinished attempt of an interrupted run "interrupted"', () => {
@@ -309,7 +305,7 @@ describe('activity [F2.7 FR8-FR9]', () => {
 describe('attempt input summary [F2.7 FR15]', () => {
   it('shows the 12-character fingerprint prefix and the intended scope of each attempt', () => {
     const inputs = scoped.filter((e) => e.type === 'attempt_input').map((e) => e.payload as { task_fingerprint: string; intended_scope: string[] })
-    render(reduceAll(scoped), agentScopeGraph, 'en')
+    render(reduceAll(scoped), agentScopeGraph)
     for (const [i, input] of inputs.entries()) {
       click(`ri-attempt-${i + 1}`)
       click('tab-facts')

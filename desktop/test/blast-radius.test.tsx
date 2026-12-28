@@ -5,10 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ApprovalBox } from '../src/approvalBox'
 import { MAX_BLAST_REASONS, readBlastRadius, type BlastRadiusView } from '../src/blastRadius'
-import { I18nProvider } from '../src/i18n/context'
-import type { Locale } from '../src/i18n'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
 import type { InboxItem } from '../src/inbox'
 import { InboxDetail } from '../src/InboxDetail'
 import { nodeView, reduceAll } from '../src/reducer'
@@ -36,7 +33,7 @@ globalThis.ResizeObserver ??= class {
 const blastOf = (html: string) => /<div class="blast" data-testid="blast-radius"[^>]*>.*?<div class="mu">[^<]*<\/div><\/div>/.exec(html)?.[0] ?? ''
 const levelOf = (html: string) => /data-testid="blast-radius" data-level="([^"]*)"/.exec(html)?.[1]
 /** The inspector's detail of the waiting human node: the approval panel fed by the reducer. */
-const panel = (events: ApEvent[], graph: GraphSummary, locale: Locale = 'en') => stepMarkup(reduceAll(events), graph, 'approve', locale)
+const panel = (events: ApEvent[], graph: GraphSummary) => stepMarkup(reduceAll(events), graph, 'approve')
 
 describe('the recorded blast radius as read from the stream and the API', () => {
   it('[F3.9d-AC4] the reducer keeps the engine record as it is', () => {
@@ -85,10 +82,10 @@ describe('the approval panel', () => {
   })
 
   it('[F3.9d-AC4] shows the path of a scope violation and the reasons the engine did not list', () => {
-    const blast = blastOf(panel(blastL3Omitted, agentDiffGraph, 'pl'))
+    const blast = blastOf(panel(blastL3Omitted, agentDiffGraph))
     expect(blast.match(/data-testid="blast-reason"/g)).toHaveLength(8)
     expect(blast).toContain('<span class="mono" data-testid="blast-path">scripts/release.sh</span>')
-    expect(blast).toContain(pl['blast.omitted'].replace('{count}', '4'))
+    expect(blast).toContain(en['blast.omitted'].replace('{count}', '4'))
   })
 
   it('[F3.9d-AC3] renders "not computed" for a stream before schema 20 and for a request without the field', () => {
@@ -135,7 +132,7 @@ function serve(events: ApEvent[], graph: GraphSummary) {
 
 async function show(node: React.ReactNode) {
   await act(async () => {
-    root.render(<I18nProvider locale="en">{node}</I18nProvider>)
+    root.render(node)
   })
   await act(async () => {
     await new Promise((r) => setTimeout(r, 80))
@@ -222,12 +219,12 @@ describe('the level adds attention only (F3.9d FR7)', () => {
 })
 
 describe('wording', () => {
-  it('has EN and PL text for every level and reason code', () => {
+  it('has text for every level and reason code', () => {
     const keys = [...['L1', 'L2', 'L3'].flatMap((l) => [`blast.level.${l}`, `blast.levelHint.${l}`]), ...['read_only', 'contained', 'writes_in_scope', 'scope_violation', 'scope_undeclared', 'secret_assigned', 'environment_ref', 'permission_declared', 'permission_unknown', 'facts_missing', 'computation_failed'].map((c) => `blast.reason.${c}`)]
-    for (const key of keys) for (const catalogue of [en, pl] as Record<string, string>[]) expect(catalogue[key], key).toBeTruthy()
+    for (const key of keys) expect((en as Record<string, string>)[key], key).toBeTruthy()
   })
 
-  it('[F3.9d-AC3] a panel given no blast radius says "not computed" in Polish too', () => {
-    expect(renderToStaticMarkup(<I18nProvider locale="pl"><ApprovalBox runId="r" nodeRunId="n" prompt="" context={[]} /></I18nProvider>)).toContain(pl['blast.notComputed'])
+  it('[F3.9d-AC3] a panel given no blast radius says "not computed"', () => {
+    expect(renderToStaticMarkup(<><ApprovalBox runId="r" nodeRunId="n" prompt="" context={[]} /></>)).toContain(en['blast.notComputed'])
   })
 })

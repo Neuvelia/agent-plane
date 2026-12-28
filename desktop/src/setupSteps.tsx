@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type RefObject } from 'react'
-import { useI18n, type LocaleChoice } from './i18n/context'
+import { useI18n } from './i18n'
 import type { MessageKey } from './i18n'
 import { RepositoryChoice, type RepositoryChoiceState } from './editor/RepositoryChoice'
 import { useProfileNameField } from './profileName'
@@ -23,21 +23,6 @@ export function StepHead({ n, title, sub, headRef }: { n: number; title: string;
         {title}
       </h2>
       {sub && <p className="su-sub">{sub}</p>}
-    </div>
-  )
-}
-
-/** The header's language switch: the profile menu is hidden during setup. Language names are never translated. */
-export function LanguageSwitch() {
-  const { t, locale, setChoice } = useI18n()
-  const names: [Exclude<LocaleChoice, 'system'>, string][] = [['en', 'English'], ['pl', 'Polski']]
-  return (
-    <div className="su-lang" role="group" aria-label={t('setup.language')}>
-      {names.map(([id, name]) => (
-        <button key={id} type="button" lang={id} aria-pressed={locale === id} onClick={() => setChoice(id)} data-testid={`setup-lang-${id}`}>
-          {name}
-        </button>
-      ))}
     </div>
   )
 }

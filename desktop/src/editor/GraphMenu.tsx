@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { DocState } from './doc'
 import { Glyph } from './glyphs'
 import { MOD, Menu, MenuHeading, MenuItem, MenuSep, focusForKey } from './Menu'

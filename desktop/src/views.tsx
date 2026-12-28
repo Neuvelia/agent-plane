@@ -4,7 +4,7 @@ import { useConnectionReport } from './connection'
 import { EngineErrorState, LoadingState } from './states'
 import { usePoll } from './hooks'
 import { formatDateTime } from './i18n'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { ApprovalBox } from './approvalBox'
 import { readBlastRadius } from './blastRadius'
 import { formatDuration } from './insight'
@@ -21,7 +21,7 @@ export interface RunsSelection {
 }
 
 export function RunsList({ onOpen, initialSelection }: { onOpen: (id: string, selection: RunsSelection) => void; initialSelection?: RunsSelection }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { data: runs, status, retry } = usePoll(listRuns, 1500)
   const [filter, setFilter] = useState<RunFilter>(initialSelection?.filter ?? { repo: '', graph: '' })
   const [groupBy, setGroupBy] = useState<RunGroupBy>(initialSelection?.groupBy ?? 'none')
@@ -125,9 +125,9 @@ export function RunsList({ onOpen, initialSelection }: { onOpen: (id: string, se
                         <td className="mono" title={r.runtime_version ? `${r.repo_commit ?? ''} · v${r.runtime_version}` : r.repo_commit} data-testid="run-source">
                           {source ?? '—'}
                         </td>
-                        <td className="mono">{formatDateTime(locale, r.started_at)}</td>
+                        <td className="mono">{formatDateTime(r.started_at)}</td>
                         <td className="mono" data-testid="run-duration">
-                          {ms === undefined ? '—' : formatDuration(ms, locale)}
+                          {ms === undefined ? '—' : formatDuration(ms)}
                         </td>
                         <td className="mono">{r.event_count}</td>
                         <td className="mono mu">{r.run_id.slice(0, 8)}</td>

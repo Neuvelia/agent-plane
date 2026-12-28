@@ -1,7 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import { I18nProvider } from './i18n/context'
 import { ProfileNameProvider } from './profileName'
 import { applyTheme, initialTheme, ThemeProvider } from './theme'
 import './styles.css'
@@ -13,12 +12,10 @@ applyTheme(initialTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <I18nProvider>
-      <ThemeProvider>
-        <ProfileNameProvider>
-          <App />
-        </ProfileNameProvider>
-      </ThemeProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <ProfileNameProvider>
+        <App />
+      </ProfileNameProvider>
+    </ThemeProvider>
   </StrictMode>,
 )

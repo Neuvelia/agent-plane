@@ -22,7 +22,7 @@ export interface AgentRefusal {
 
 const TEXT: Record<AgentRefusalCode, { title: MessageKey; remedy: MessageKey; showMessage: boolean }> = {
   agent_environment_not_redacted: { title: 'newrun.refusal.notRedacted', remedy: 'newrun.refusal.notRedactedFix', showMessage: true },
-  // The message is the fixed remedy and names no path; the nodes and the localized remedy say it all.
+  // The message is the fixed remedy and names no path; the nodes and the remedy text say it all.
   workspace_not_registered: { title: 'newrun.refusal.workspace', remedy: 'newrun.refusal.workspaceFix', showMessage: false },
   adapter_not_registered: { title: 'newrun.refusal.notRegistered', remedy: 'newrun.refusal.notRegisteredFix', showMessage: true },
   adapter_unavailable: { title: 'newrun.refusal.unavailable', remedy: 'newrun.refusal.unavailableFix', showMessage: true },

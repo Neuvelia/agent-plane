@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { KindGlyph } from './glyphs'
 import { NODE_TYPES } from './layout'
 import { chord } from './Menu'

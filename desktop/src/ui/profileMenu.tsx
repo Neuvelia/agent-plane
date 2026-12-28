@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react'
-import { useI18n, type LocaleChoice } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
 import { closesSubmenu, modifierLabel, moveFocus, openFromButton } from './menuKeys'
 import { IDLE, matchShortcut } from '../palette'
@@ -25,12 +25,7 @@ interface Place {
   bottom: number
 }
 
-type Sub = 'language' | 'appearance'
-export type ProfileMenuState = 'closed' | 'open' | Sub
-
-/** Native language names are never translated; "System" is. */
-const LANGUAGE_NAME = { en: 'English', pl: 'Polski' } as const
-const LANGUAGE_CHOICES: LocaleChoice[] = ['system', 'en', 'pl']
+export type ProfileMenuState = 'closed' | 'open' | 'appearance'
 
 export interface ProfileMenuProps {
   onSettings: () => void
@@ -46,22 +41,19 @@ function platform(): string {
 }
 
 export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, initial = 'closed' }: ProfileMenuProps) {
-  const { t, choice: langChoice, setChoice: setLang } = useI18n()
+  const { t } = useI18n()
   const { choice: themeChoice, setChoice: setTheme } = useTheme()
   const me = useProfileDisplay()
   const [open, setOpen] = useState(initial !== 'closed')
-  const [sub, setSub] = useState<Sub | null>(initial === 'language' || initial === 'appearance' ? initial : null)
+  const [sub, setSub] = useState(initial === 'appearance')
   const menu = usePresence(open, MENU_EXIT_MS)
-  const submenu = usePresence(open && sub !== null, SUB_EXIT_MS)
-  // The submenu keeps its last content while it animates out.
-  const [shownSub, setShownSub] = useState<Sub | null>(sub)
-  if (sub !== null && sub !== shownSub) setShownSub(sub)
+  const submenu = usePresence(open && sub, SUB_EXIT_MS)
 
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const subRef = useRef<HTMLDivElement>(null)
-  const pendingFocus = useRef<'first' | 'last' | Sub | 'sub' | null>(null)
+  const pendingFocus = useRef<'first' | 'last' | 'trigger' | 'sub' | null>(null)
   const menuId = useId()
   const subId = useId()
   const [place, setPlace] = useState<Place | null>(null)
@@ -80,7 +72,7 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false)
-    setSub(null)
+    setSub(false)
     if (returnFocus) buttonRef.current?.focus()
   }, [])
 
@@ -120,7 +112,7 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
     if (!target) return
     pendingFocus.current = null
     if (target === 'sub') return focusChecked(subRef.current)
-    if (target === 'language' || target === 'appearance') return menuRef.current?.querySelector<HTMLElement>(`[data-sub="${target}"]`)?.focus()
+    if (target === 'trigger') return triggerOf(menuRef.current)?.focus()
     const items = itemsOf(menuRef.current)
     items[target === 'first' ? 0 : items.length - 1]?.focus()
   })
@@ -129,31 +121,31 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
     pendingFocus.current = focus
     setOpen(true)
   }
-  const openSub = (s: Sub, focus: boolean) => {
+  const openSub = (focus: boolean) => {
     // Already open (by pointer): no state changes and no render follows, so move focus now.
-    if (sub === s) {
+    if (sub) {
       if (focus) focusChecked(subRef.current)
       return
     }
     pendingFocus.current = focus ? 'sub' : null
-    setSub(s)
+    setSub(true)
   }
   const closeSub = () => {
-    pendingFocus.current = sub
-    setSub(null)
+    pendingFocus.current = 'trigger'
+    setSub(false)
   }
   // The button gets focus back first; a dialog opened by `run` then takes it and returns it on close.
   const act = (run: () => void) => () => {
     close(true)
     run()
   }
-  // Enter and Space reach a trigger as a click with no pointer (detail 0): that always opens the
+  // Enter and Space reach the trigger as a click with no pointer (detail 0): that always opens the
   // submenu and moves focus into it. A pointer click toggles it and leaves focus where it is.
-  const toggleSub = (s: Sub) => (e: MouseEvent) => {
-    if (e.detail === 0) return openSub(s, true)
-    if (sub !== s) return openSub(s, false)
+  const toggleSub = (e: MouseEvent) => {
+    if (e.detail === 0) return openSub(true)
+    if (!sub) return openSub(false)
     pendingFocus.current = null
-    setSub(null)
+    setSub(false)
   }
 
   const onButtonKey = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -170,12 +162,11 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
       e.preventDefault()
       return close(true)
     }
-    const s = (e.target as HTMLElement).dataset.sub as Sub | undefined
-    if (s && e.key === 'ArrowRight') {
+    if (e.key === 'ArrowRight' && e.target === triggerOf(menuRef.current)) {
       e.preventDefault()
-      return openSub(s, true)
+      return openSub(true)
     }
-    if (roveFocus(e, menuRef.current)) setSub(null)
+    if (roveFocus(e, menuRef.current)) setSub(false)
   }
   const onSubKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Tab') return close(false)
@@ -188,12 +179,7 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
     roveFocus(e, subRef.current)
   }
 
-  const languageName = (c: LocaleChoice) => (c === 'system' ? t('choice.system') : LANGUAGE_NAME[c])
-  const themeName = (c: ThemeChoice) => (c === 'system' ? t('choice.system') : t(c === 'light' ? 'theme.light' : 'theme.dark'))
-  const pickLanguage = (c: LocaleChoice) => {
-    setLang(c)
-    closeSub()
-  }
+  const themeName = (c: ThemeChoice) => t(c === 'system' ? 'theme.system' : c === 'light' ? 'theme.light' : 'theme.dark')
   const pickTheme = (c: ThemeChoice) => {
     setTheme(c)
     closeSub()
@@ -213,18 +199,17 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
           <Item icon="settings" label={t('profile.settings')} kbd={`${mod} ,`} onClick={act(onSettings)} testId="profile-settings" />
           <Item icon="shortcuts" label={t('profile.shortcuts')} kbd={`${mod} /`} onClick={act(onShortcuts)} testId="profile-shortcuts" />
           <hr />
-          <SubTrigger sub="language" icon="language" label={t('profile.language')} value={languageName(langChoice)} open={sub === 'language'} controls={subId} onToggle={toggleSub('language')} />
-          <SubTrigger sub="appearance" icon="appearance" label={t('profile.appearance')} value={themeName(themeChoice)} open={sub === 'appearance'} controls={subId} onToggle={toggleSub('appearance')} />
+          <SubTrigger icon="appearance" label={t('profile.appearance')} value={themeName(themeChoice)} open={sub} controls={subId} onToggle={toggleSub} />
           <hr />
           <Item icon="help" label={t('profile.help')} right={t('nav.soon')} disabled testId="profile-help" />
           <Item icon="about" label={t('profile.about')} right={appVersion || undefined} onClick={act(onAbout)} testId="profile-about" />
         </div>
       )}
-      {menu.mounted && submenu.mounted && shownSub && (
-        <SubMenu id={subId} label={t(shownSub === 'language' ? 'profile.language' : 'profile.appearance')} phase={submenu.phase} sub={shownSub} menuRef={menuRef} place={place} ref={subRef} onKeyDown={onSubKey}>
-          {shownSub === 'language'
-            ? LANGUAGE_CHOICES.map((c) => <Radio key={c} label={languageName(c)} checked={langChoice === c} onPick={() => pickLanguage(c)} testId={`profile-language-${c}`} />)
-            : THEME_CHOICES.map((c) => <Radio key={c} label={themeName(c)} checked={themeChoice === c} onPick={() => pickTheme(c)} testId={`profile-theme-${c}`} />)}
+      {menu.mounted && submenu.mounted && (
+        <SubMenu id={subId} label={t('profile.appearance')} phase={submenu.phase} menuRef={menuRef} place={place} ref={subRef} onKeyDown={onSubKey}>
+          {THEME_CHOICES.map((c) => (
+            <Radio key={c} label={themeName(c)} checked={themeChoice === c} onPick={() => pickTheme(c)} testId={`profile-theme-${c}`} />
+          ))}
         </SubMenu>
       )}
       <button
@@ -256,6 +241,11 @@ function isAppShortcut(e: Pick<globalThis.KeyboardEvent, 'key' | 'ctrlKey' | 'me
   return matchShortcut(IDLE, press, modifierLabel(platform()) === 'Cmd').command !== null
 }
 
+/** The one menu item with a submenu: Appearance. */
+function triggerOf(menu: HTMLElement | null): HTMLElement | null {
+  return menu?.querySelector<HTMLElement>('[aria-haspopup="menu"]') ?? null
+}
+
 function itemsOf(container: HTMLElement | null): HTMLElement[] {
   return container ? [...container.querySelectorAll<HTMLElement>('[role^="menuitem"]')] : []
 }
@@ -275,7 +265,7 @@ function roveFocus(e: KeyboardEvent<HTMLElement>, container: HTMLElement | null)
   return true
 }
 
-type MenuIcon = 'settings' | 'shortcuts' | 'language' | 'appearance' | 'help' | 'about'
+type MenuIcon = 'settings' | 'shortcuts' | 'appearance' | 'help' | 'about'
 
 // Stroke glyphs copied from the design's artboard; decorative, the label is beside them.
 const GLYPH: Record<MenuIcon, ReactNode> = {
@@ -290,12 +280,6 @@ const GLYPH: Record<MenuIcon, ReactNode> = {
     <>
       <rect x="3" y="6" width="18" height="12" rx="2.5" />
       <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
-    </>
-  ),
-  language: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
     </>
   ),
   appearance: (
@@ -350,9 +334,9 @@ function Item({ icon, label, kbd, right, onClick, disabled, testId }: { icon: Me
   )
 }
 
-function SubTrigger({ sub, icon, label, value, open, controls, onToggle }: { sub: Sub; icon: MenuIcon; label: string; value: string; open: boolean; controls: string; onToggle: (e: MouseEvent) => void }) {
+function SubTrigger({ icon, label, value, open, controls, onToggle }: { icon: MenuIcon; label: string; value: string; open: boolean; controls: string; onToggle: (e: MouseEvent) => void }) {
   return (
-    <button type="button" className="mi" role="menuitem" tabIndex={-1} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? controls : undefined} data-sub={sub} onClick={onToggle} data-testid={`profile-${sub}`}>
+    <button type="button" className="mi" role="menuitem" tabIndex={-1} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? controls : undefined} onClick={onToggle} data-testid="profile-appearance">
       <Glyph name={icon} />
       {label}
       <span className="r">
@@ -378,7 +362,6 @@ interface SubMenuProps {
   id: string
   label: string
   phase: string
-  sub: Sub
   menuRef: RefObject<HTMLDivElement | null>
   place: Place | null
   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void
@@ -387,18 +370,18 @@ interface SubMenuProps {
 }
 
 /** The submenu sits to the right of the menu; its last item lines up with the bottom of its trigger. */
-function SubMenu({ id, label, phase, sub, menuRef, place, onKeyDown, children, ref }: SubMenuProps) {
+function SubMenu({ id, label, phase, menuRef, place, onKeyDown, children, ref }: SubMenuProps) {
   const [own, setOwn] = useState<Place | null>(null)
   // Measured before paint from the menu's place and layout offsets, never from
   // getBoundingClientRect: the menu may still be scaling in, and its transform would skew it.
   useLayoutEffect(() => {
     const menu = menuRef.current
-    const anchor = menu?.querySelector<HTMLElement>(`[data-sub="${sub}"]`)
+    const anchor = triggerOf(menu)
     if (!menu || !anchor || !place) return
     const menuTop = window.innerHeight - place.bottom - menu.offsetHeight
     const anchorBottom = menuTop + menu.clientTop + anchor.offsetTop + anchor.offsetHeight
     setOwn({ left: place.left + menu.offsetWidth + GAP, bottom: window.innerHeight - anchorBottom - SUB_INSET })
-  }, [sub, menuRef, place])
+  }, [menuRef, place])
   return (
     <div className={`pm-sub ${phase}`} role="menu" id={id} aria-label={label} ref={ref} onKeyDown={onKeyDown} style={own ?? undefined} data-testid="profile-submenu">
       {children}

@@ -6,6 +6,8 @@
 looked up on `PATH` and executed"
 **Related:** ADR-0025, ADR-0060, ADR-0062, ADR-0063, ADR-0080, `docs/features/F2.14-agent-nodes-in-desktop.md`
 
+> Since ADR-0090 the confirmation is in English only.
+
 ## Context
 
 To use an agent CLI that is already installed, a person had to find its program file by hand in Settings, Agents. The

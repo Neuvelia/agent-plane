@@ -1,7 +1,7 @@
 import type { EscalationReason } from '../attemptTier'
 import { displayText } from '../editor/valueText'
 import type { MessageKey } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { Attempt } from '../reducer'
 
 const ESCALATION: Record<EscalationReason, MessageKey> = {

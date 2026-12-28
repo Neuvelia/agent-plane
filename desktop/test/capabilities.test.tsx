@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
 import { checkCapabilities, getCapabilities, markWelcomeDone, reasonKey, rowText, rowTone, welcomeDone, WELCOME_KEY, type CapabilityTool } from '../src/capabilities'
-import { catalogues } from '../src/i18n'
+import { en } from '../src/i18n/en'
 
 // The closed sets of internal/capability (F2.11 requirements 2 and 5).
 const STATUSES = ['available', 'missing', 'not_configured', 'unsupported_platform', 'unsupported_version', 'detected_no_adapter', 'error']
@@ -11,14 +11,14 @@ const REASONS = ['no_binary_configured', 'not_executable', 'probe_failed', 'prob
 const tool = (t: Partial<CapabilityTool>): CapabilityTool => ({ id: 'git', kind: 'tool', status: 'available', version: '', reason: '', ...t })
 
 describe('capability rows', () => {
-  it('every status and reason has EN and PL text', () => {
-    for (const s of STATUSES) for (const c of Object.values(catalogues)) expect(c[`cap.status.${s}` as keyof typeof c], s).toBeTruthy()
+  it('every status and reason has text', () => {
+    for (const s of STATUSES) expect(en[`cap.status.${s}` as keyof typeof en], s).toBeTruthy()
     for (const r of REASONS) {
       const k = reasonKey(r)
       expect(k, r).toBeDefined()
-      for (const c of Object.values(catalogues)) expect(c[k!], r).toBeTruthy()
+      expect(en[k!], r).toBeTruthy()
     }
-    for (const id of ['git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode', 'shell', 'docker']) expect(catalogues.pl[`cap.tool.${id}` as keyof typeof catalogues.pl], id).toBeTruthy()
+    for (const id of ['git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode', 'shell', 'docker']) expect(en[`cap.tool.${id}` as keyof typeof en], id).toBeTruthy()
   })
 
   it('maps the agent CLI and Codex states the owner decision names', () => {
@@ -49,7 +49,7 @@ describe('capability rows', () => {
     expect(rowText(tool({ status: 'available' })).still).toBeUndefined()
   })
 
-  it('maps the cursor-agent adapter row and names it Cursor CLI in both languages (F1.2d)', () => {
+  it('maps the cursor-agent adapter row and names it Cursor CLI (F1.2d)', () => {
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_cli', status: 'detected_no_adapter' }))).toMatchObject({ glyph: '◇', meaning: 'cap.meaning.cli.found', still: 'cap.still.cli' })
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'available' }))).toMatchObject({ glyph: '✓', meaning: 'cap.meaning.cursor-agent.available' })
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'not_configured', reason: 'found_on_path' })).meaning).toBe('cap.meaning.cursor-agent.foundOnPath')
@@ -57,10 +57,8 @@ describe('capability rows', () => {
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'missing' })).meaning).toBe('cap.meaning.cursor-agent.missing')
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'unsupported_version' })).meaning).toBe('cap.meaning.cursor-agent.version')
     expect(rowText(tool({ id: 'cursor-agent', kind: 'agent_adapter', status: 'unsupported_platform' })).meaning).toBe('cap.meaning.cursor-agent.platform')
-    for (const c of Object.values(catalogues)) {
-      expect(c['cap.tool.cursor-agent']).toBe('Cursor CLI')
-      for (const [key, text] of Object.entries(c)) if (key.startsWith('cap.meaning.cursor-agent.')) expect(text, key).not.toContain('Cursor Agent')
-    }
+    expect(en['cap.tool.cursor-agent']).toBe('Cursor CLI')
+    for (const [key, text] of Object.entries(en)) if (key.startsWith('cap.meaning.cursor-agent.')) expect(text, key).not.toContain('Cursor Agent')
   })
 
   it('maps the shell and optional Docker rows (#188)', () => {

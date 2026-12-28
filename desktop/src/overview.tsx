@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { recordedConcurrency } from './concurrency'
 import type { CriticalPath } from './criticalPath'
-import { formatDateTime, type Locale, type MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { formatDateTime, LOCALE, type MessageKey } from './i18n'
+import { useI18n } from './i18n'
 import { SafeText } from './safeText'
 import { agentTime, formatDuration, runKpis } from './insight'
 import { filterCounts, filterUnavailable, NODE_FILTERS, type NodeFilter } from './nodeFilter'
@@ -16,7 +16,7 @@ import { waitSummary } from './waits'
 // node filters. Each is a view of a pure function over the reduced run and the
 // graph summary; none of them decides run state.
 
-export const clockTime = (locale: Locale, iso: string) => new Intl.DateTimeFormat(locale, { timeStyle: 'medium' }).format(new Date(iso))
+export const clockTime = (iso: string) => new Intl.DateTimeFormat(LOCALE, { timeStyle: 'medium' }).format(new Date(iso))
 
 const VERSION_CHARS = 12
 
@@ -25,7 +25,7 @@ const VERSION_CHARS = 12
  * each is unknown when absent. A run below event schema 19 did not record its max concurrency (ADR-0064).
  */
 export function RunIdentity({ run }: { run: RunView }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const unknown = t('kpi.unknown')
   return (
     <div className="ov-line mu" data-testid="run-identity">
@@ -33,7 +33,7 @@ export function RunIdentity({ run }: { run: RunView }) {
         {t('run.id')}: <span className="mono ov-id" data-testid="run-id">{run.runId ?? unknown}</span>
       </span>
       <span>
-        {t('run.startedAt')}: <span data-testid="run-started">{run.startedAt ? formatDateTime(locale, run.startedAt) : unknown}</span>
+        {t('run.startedAt')}: <span data-testid="run-started">{run.startedAt ? formatDateTime(run.startedAt) : unknown}</span>
       </span>
       <span>
         {t('run.graphVersion')}: <span className="mono" data-testid="run-version">{run.graphVersion ? run.graphVersion.slice(0, VERSION_CHARS) : unknown}</span>
@@ -51,11 +51,11 @@ function concurrencyText(recorded: ReturnType<typeof recordedConcurrency>, notRe
 }
 
 export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph: GraphSummary | null; path: CriticalPath | undefined; lost: boolean }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const k = runKpis(run)
   const waits = useMemo(() => waitSummary(run), [run])
   const agent = useMemo(() => agentTime(run, graph), [run, graph])
-  const dur = (v: number | undefined) => (v === undefined ? undefined : formatDuration(v, locale))
+  const dur = (v: number | undefined) => (v === undefined ? undefined : formatDuration(v))
   const unknown = t('kpi.unknown')
   const soFar = (is: boolean) => (is ? <Tag>{t('kpi.soFar')}</Tag> : null)
   return (
@@ -71,7 +71,7 @@ export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph
           <HelpTip>{t('kpi.savedHelp')}</HelpTip>
         </span>
         <span className="kpi-with-tip" data-testid="kpi-agent">
-          <KPI label={t('kpi.agent')} value={agent.kind === 'notApplicable' ? t('kpi.notApplicable') : agent.kind === 'value' ? formatDuration(agent.ms, locale) : undefined} unknownLabel={unknown} />
+          <KPI label={t('kpi.agent')} value={agent.kind === 'notApplicable' ? t('kpi.notApplicable') : agent.kind === 'value' ? formatDuration(agent.ms) : undefined} unknownLabel={unknown} />
           <HelpTip>{t('kpi.agentHelp')}</HelpTip>
         </span>
         <span className="kpi-with-tip" data-testid="kpi-queued">
@@ -80,7 +80,7 @@ export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph
           {soFar(waits.queueSoFar)}
         </span>
         <span data-testid="kpi-human">
-          <KPI label={t('kpi.humanWait')} value={waits.humanWaitMs === undefined ? t('kpi.notApplicable') : formatDuration(waits.humanWaitMs, locale)} unknownLabel={unknown} />
+          <KPI label={t('kpi.humanWait')} value={waits.humanWaitMs === undefined ? t('kpi.notApplicable') : formatDuration(waits.humanWaitMs)} unknownLabel={unknown} />
           {soFar(waits.humanSoFar)}
         </span>
         <KPI label={t('kpi.retries')} value={k.retries} unknownLabel={unknown} />
@@ -96,7 +96,7 @@ export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph
             ? t('overview.longestNone')
             : waits.longest.map((w) => (
                 <span key={`${w.nodeId}:${w.kind}`}>
-                  {t('overview.longestItem', { node: w.nodeId, kind: t(w.kind === 'queue' ? 'overview.waitQueue' : 'overview.waitHuman'), duration: formatDuration(w.ms, locale) })} {soFar(w.soFar)}
+                  {t('overview.longestItem', { node: w.nodeId, kind: t(w.kind === 'queue' ? 'overview.waitQueue' : 'overview.waitHuman'), duration: formatDuration(w.ms) })} {soFar(w.soFar)}
                 </span>
               ))}
         </div>
@@ -108,18 +108,18 @@ export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph
         <CriticalPathLine hasGraph={graph !== null} path={path} wallClockMs={k.wallClockMs} />
         {lost && run.lastEventAt && (
           <div className="mu" role="status" data-testid="overview-lost">
-            {t('overview.lostNote', { time: clockTime(locale, run.lastEventAt) })}
+            {t('overview.lostNote', { time: clockTime(run.lastEventAt) })}
           </div>
         )}
       </div>
-      {run.status === 'running' && run.lastEventAt && <div className="mu small-print">{t('kpi.asOf', { time: clockTime(locale, run.lastEventAt) })}</div>}
+      {run.status === 'running' && run.lastEventAt && <div className="mu small-print">{t('kpi.asOf', { time: clockTime(run.lastEventAt) })}</div>}
     </Card>
   )
 }
 
 function CriticalPathLine({ hasGraph, path, wallClockMs }: { hasGraph: boolean; path: CriticalPath | undefined; wallClockMs: number | undefined }) {
-  const { t, locale } = useI18n()
-  const share = path && wallClockMs !== undefined && wallClockMs > 0 ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(path.totalMs / wallClockMs) : undefined
+  const { t } = useI18n()
+  const share = path && wallClockMs !== undefined && wallClockMs > 0 ? new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 }).format(path.totalMs / wallClockMs) : undefined
   return (
     <div className="ov-line" data-testid="critical-path">
       <b>{t('overview.critical')}</b>
@@ -131,7 +131,7 @@ function CriticalPathLine({ hasGraph, path, wallClockMs }: { hasGraph: boolean; 
       ) : (
         <>
           <span className="mono" data-testid="critical-path-nodes">{path.nodes.join(' → ')}</span>
-          <span>{share ? t('overview.criticalShare', { duration: formatDuration(path.totalMs, locale), share }) : t('overview.criticalTotal', { duration: formatDuration(path.totalMs, locale) })}</span>
+          <span>{share ? t('overview.criticalShare', { duration: formatDuration(path.totalMs), share }) : t('overview.criticalTotal', { duration: formatDuration(path.totalMs) })}</span>
           {path.soFar && <Tag>{t('kpi.soFar')}</Tag>}
         </>
       )}

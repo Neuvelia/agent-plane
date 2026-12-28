@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
 import type { CapabilityReport, CapabilityTool } from '../src/capabilities'
-import { I18nProvider } from '../src/i18n/context'
 import { Settings } from '../src/settings'
 import { ThemeProvider } from '../src/theme'
 import { agentLines, canConnect, changeOutcome, missingKeys, restartOutcome, settingsTool, tableNotice } from '../src/settings/agentConfig'
@@ -74,14 +73,14 @@ const type = async (input: HTMLElement | null, text: string) => {
   })
 }
 /** Opens Settings, Agents the way a person does. */
-const openAgents = async (locale: 'en' | 'pl' = 'en') => {
+const openAgents = async () => {
   await act(async () =>
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <ThemeProvider initialChoice="dark">
           <Settings />
         </ThemeProvider>
-      </I18nProvider>,
+      </>,
     ),
   )
   await click(q('settings-nav-agents'))
@@ -245,22 +244,20 @@ describe('Settings, Agents rows', () => {
     expect(help.indexOf('~/.zshrc')).toBeLessThan(help.indexOf('launchctl setenv NAME'))
     act(() => root.unmount())
     root = createRoot(host)
-    await openAgents('pl')
-    expect(q('agent-env-reason-claude-ANTHROPIC_API_KEY')?.textContent).toBe('Powłoka logowania nie skończyła w ciągu 5 sekund i została zatrzymana. Sprawdź pliki startowe powłoki.')
+    await openAgents()
+    expect(q('agent-env-reason-claude-ANTHROPIC_API_KEY')?.textContent).toBe('The login shell did not finish within 5 seconds and was stopped. Check your shell startup files.')
     expect(q('agent-env-help-claude')!.textContent).toContain('launchctl setenv NAME')
   })
 
-  it('[F2.14a-AC7] every login shell reason has its own text in EN and PL', async () => {
+  it('[F2.14a-AC7] every login shell reason has its own text', async () => {
     const reasons = ['no_shell', 'unsupported_shell', 'timed_out', 'exit_failed', 'unreadable'] as const
     bridge.agentSettings.mockResolvedValue(view(table({ claude: { env: reasons.map((reason) => ({ name: `K_${reason}`, set: false, reason })) } })))
-    for (const locale of ['en', 'pl'] as const) {
-      act(() => root.unmount())
-      root = createRoot(host)
-      await openAgents(locale)
-      const texts = reasons.map((r) => q(`agent-env-reason-claude-K_${r}`)?.textContent ?? '')
-      expect(texts.every((t) => t.length > 0 && !t.includes('settings.agents'))).toBe(true)
-      expect(new Set(texts).size).toBe(reasons.length)
-    }
+    act(() => root.unmount())
+    root = createRoot(host)
+    await openAgents()
+    const texts = reasons.map((r) => q(`agent-env-reason-claude-K_${r}`)?.textContent ?? '')
+    expect(texts.every((t) => t.length > 0 && !t.includes('settings.agents'))).toBe(true)
+    expect(new Set(texts).size).toBe(reasons.length)
   })
 
   it('says the adapter table could not be read and offers a restart (spec Failure behavior) [F2.14-AC1]', async () => {
@@ -297,12 +294,12 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-clear-codex')).not.toBeNull()
   })
 
-  it('is localised [F2.14-AC7]', async () => {
+  it('shows the fallback source, the pending restart and an unset variable together [F2.14-AC7]', async () => {
     bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'env_fallback' } }), { pending: true }))
-    await openAgents('pl')
-    expect(q('agent-fallback-codex')?.textContent).toBe('z AGENTPLANE_CODEX_BIN (przestarzałe)')
-    expect(q('agents-restart')?.textContent).toBe('Uruchom ponownie')
-    expect(q('agent-claude')?.textContent).toContain('nieustawiona w środowisku aplikacji')
+    await openAgents()
+    expect(q('agent-fallback-codex')?.textContent).toBe('from AGENTPLANE_CODEX_BIN (deprecated)')
+    expect(q('agents-restart')?.textContent).toBe('Restart now')
+    expect(q('agent-claude')?.textContent).toContain('not set in the app\'s environment')
   })
 
   it('sends only ids, the model text and names over the bridge [F2.14-AC1]', async () => {

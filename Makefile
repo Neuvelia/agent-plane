@@ -52,7 +52,7 @@ E2E_SHOTS ?=
 desktop-e2e: build
 	cd desktop && npm ci && npm run build && $(XVFB) node e2e/demo.cjs $(E2E_SHOTS)
 
-# Opens every Storybook story in a real browser (EN and PL): a11y, no network.
+# Opens every Storybook story in a real browser: a11y, no network.
 desktop-stories:
 	cd desktop && npm ci && (npx playwright install chromium || echo 'browser download failed; set AP_CHROMIUM=/path/to/chrome to use an installed one') && npm run build-storybook && npm run stories:test
 

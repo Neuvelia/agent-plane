@@ -1,7 +1,6 @@
 import { useId } from 'react'
 import type { CapabilityView } from '../capabilities'
-import { LOCALES } from '../i18n'
-import { useI18n, type LocaleChoice } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
 import { Button, SegmentedControl } from '../ui/primitives'
@@ -9,12 +8,10 @@ import { ConcurrencyNotices, ConcurrencyRow } from './execution'
 import { Group, Row } from './parts'
 import type { ExecutionSettingsState } from './useExecutionSettings'
 
-const NAME: Record<(typeof LOCALES)[number], string> = { en: 'English', pl: 'Polski' }
-
 /** The loop default of the engine (internal/domain/graph). */
 const ENGINE_DEFAULTS = Object.freeze({ maxAttempts: 3 })
 
-const THEME_LABEL = { system: 'choice.system', light: 'theme.light', dark: 'theme.dark' } as const satisfies Record<ThemeChoice, string>
+const THEME_LABEL = { system: 'theme.system', light: 'theme.light', dark: 'theme.dark' } as const satisfies Record<ThemeChoice, string>
 
 interface Ring {
   ring: number | null
@@ -22,20 +19,12 @@ interface Ring {
 }
 
 export function GeneralGroup({ ring, onRingEnd }: Ring) {
-  const { t, choice: languageChoice, setChoice: setLanguageChoice } = useI18n()
+  const { t } = useI18n()
   const { choice: themeChoice, setChoice: setThemeChoice } = useTheme()
-  // F2.5c: the same choices as the profile menu. System follows the operating
-  // system; then every catalogue language, Polski first as the design draws it,
-  // each name in its own language.
-  const ordered = [...LOCALES.filter((l) => l === 'pl'), ...LOCALES.filter((l) => l !== 'pl')]
-  const languages = [{ value: 'system' as LocaleChoice, label: t('choice.system'), testId: 'settings-language-system' }, ...ordered.map((l) => ({ value: l as LocaleChoice, label: <span lang={l}>{NAME[l]}</span>, testId: `language-${l}` }))]
   const themes = THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL[c]), testId: `settings-theme-${c}` }))
   return (
     <Group id="general" title={t('settings.nav.general')} description={t('settings.general.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-application">
       <ProfileNameRow />
-      <Row title={t('settings.language')} hint={t('settings.languageHint')}>
-        <SegmentedControl label={t('settings.language')} value={languageChoice} segments={languages} onChange={setLanguageChoice} />
-      </Row>
       <Row title={t('settings.appearance')} hint={t('settings.appearanceHint')}>
         <SegmentedControl label={t('settings.appearance')} value={themeChoice} segments={themes} onChange={setThemeChoice} />
       </Row>

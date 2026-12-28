@@ -1,7 +1,7 @@
 import type { UpstreamDiff } from './diffModel'
 import { displayText } from './editor/valueText'
 import type { MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import type { DiffFileView } from './reducer'
 import { SafeText } from './safeText'
 import { Tag } from './ui/primitives'
@@ -9,7 +9,7 @@ import { Tag } from './ui/primitives'
 // The recorded diff of one attempt (attempt_diff, ADR-0026), as plain text.
 // Patches come from the workspace and are untrusted: they are rendered as text
 // nodes only, never as markup, and the engine already bounds each file and
-// attempt. Every closed-vocabulary value is localized; anything else is shown as
+// attempt. Every closed-vocabulary value has a catalogue text; anything else is shown as
 // it came, so a newer engine never makes a file disappear from the view.
 
 const CHANGES: Record<string, MessageKey> = {

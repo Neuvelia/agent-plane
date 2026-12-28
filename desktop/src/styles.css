@@ -24,7 +24,7 @@ h2{font-size:17px;margin:0}
 main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 24px}
 /* Sidebar (F2.5b, Tarmind Dashboard UX canvas): one panel, full height, hairline on the right. */
 .side{display:flex;flex-direction:column;height:100%;min-height:0;overflow-y:auto;background:var(--inset);border-right:1px solid var(--hairline)}
-.side-brand{display:flex;align-items:center;justify-content:flex-end;height:44px;flex:none;padding:0 16px;font-weight:680;font-size:17px;letter-spacing:-.045em}
+.side-brand{display:flex;align-items:center;justify-content:flex-start;height:44px;flex:none;padding:0 16px 0 calc(var(--space-12) * 2 + 1px);font-weight:680;font-size:17px;letter-spacing:-.045em}
 .side-new{display:flex;align-items:center;gap:var(--space-8);height:var(--size-control-md);margin:var(--space-12) var(--space-12) var(--space-18);padding:0 var(--space-12);border:1px solid var(--card-line);border-radius:var(--radius-8);background:var(--bg);color:var(--fg);font:inherit;font-weight:600;cursor:pointer;transition:background-color .15s;box-shadow:var(--shadow-silver);flex:none}
 .side-new:hover,.side-new.on{background:var(--brand-soft);color:var(--brand-text);border-color:var(--brand)}
 .side-group{display:flex;flex-direction:column;gap:var(--space-6);padding:0 var(--space-12)}
@@ -81,9 +81,13 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
   .g-right{gap:6px}
 }
 .avatar{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--raised-hover),var(--raised));box-shadow:inset 0 0 0 1px var(--card-line);font:600 12px/1 var(--font-sans);letter-spacing:.02em}
-/* macOS: the window has no native title bar (see electron/main.cjs). The global
-   bar and the sidebar's brand strip are the drag area; the traffic lights sit in
-   the sidebar's top-left corner, which the right-aligned brand leaves free. */
+/* Sidebar brand: on Windows and Linux the window has a native title bar, so the
+   name is left-aligned, in line with the content of New run below it (margin,
+   1px border and padding of .side-new). macOS has no native title bar (see
+   electron/main.cjs): the traffic lights sit in the sidebar's top-left corner, so
+   the name moves to the right, and the brand strip and the global bar are the
+   drag area. */
+.mac .side-brand{justify-content:flex-end;padding:0 16px}
 .mac .global-bar,.mac .side-brand{-webkit-app-region:drag}
 .mac .global-bar :is(button,a,input,.seg){-webkit-app-region:no-drag}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);min-height:36px;padding:0 var(--space-6);flex-wrap:wrap}

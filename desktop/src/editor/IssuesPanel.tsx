@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button, SegmentedControl, StateMessage } from '../ui/primitives'
 import type { Analysis } from './doc'
 import { ErrorMark, Glyph, OkMark, WarnMark } from './glyphs'

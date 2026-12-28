@@ -20,7 +20,7 @@ before changing a document, operation or save flow.
 | Display positions and canvas-only helpers | `layout.ts` |
 | CodeMirror text editing and key bindings | `YamlEditor.tsx` |
 | Node inspector (F2.2): descriptor-driven fields, ports, loop, Advanced | `inspector/Inspector.tsx`, `inspector/model.ts`, `inspector/useEdits.ts` |
-| Field labels and help keyed by descriptor id (PL/EN) | `inspector/fieldText.ts` |
+| Field labels and help keyed by descriptor id | `inspector/fieldText.ts` |
 | Edge inspector (F2.3 E5b.2): state per requirement 17, value region, Copy | `edgeValue.ts`, `EdgeInspector.tsx`, `EdgeValueBox.tsx`, `valueText.ts` |
 | File grants and write safety | `desktop/electron/AGENTS.md`, `internal/api/AGENTS.md` |
 | Graph operation semantics and YAML fidelity | `internal/graph/edit/AGENTS.md` |
@@ -70,7 +70,7 @@ before changing a document, operation or save flow.
   unsaved editor text. Do not infer a run result from the start response;
   run state belongs to the event-derived renderer view.
 - Keep text, diagnostic and error output as untrusted display data. UI labels
-  belong in both PL/EN catalogues; preserve keyboard paths, focus, visible
+  belong in the catalogue (`../i18n/en.ts`); preserve keyboard paths, focus, visible
   read-only reasons and actionable conflict errors. Stories use recorded Go
   API responses alongside controlled failure cases through the in-memory
   bridge.

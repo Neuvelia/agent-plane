@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 
 // Building blocks of the Settings screen (F2.5f): a titled group, a list of
 // rows, and the controls the design draws inside rows. Every control is a

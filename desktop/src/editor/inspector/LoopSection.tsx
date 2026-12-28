@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
 import type { EdgeDef, NodeDef, NodeInfo, NodeTypeDescriptor, Op, QueryResult } from '../types'

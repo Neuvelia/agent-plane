@@ -890,14 +890,14 @@ features:
           - "desktop/test/template-agent.test.tsx::F2.12-AC5"
           - "desktop/test/setup.test.tsx::F2.12-AC5"
       - id: F2.12-AC6
-        text: "Każdy graf ma jedną nazwę po angielsku i po polsku, tę samą w wyborze i w setupie; nowy graf dostaje nazwę w języku aplikacji."
+        text: "Każdy graf ma jedną nazwę, tę samą w wyborze, w setupie i w polu name pliku; nowy graf jej nie zmienia (ADR-0090)."
         status: met
         evidence:
           - "desktop/test/templates.test.tsx::F2.12-AC6"
           - "desktop/test/template-agent.test.tsx::F2.12-AC6"
     out_of_scope:
       - "Publiczny marketplace poza MVP."
-    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089", "ADR-0090"]
     divergences: []
     tasks: []
   - id: F3.1
@@ -2825,7 +2825,7 @@ features:
         evidence:
           - "desktop/test/editor-v2-tokens.test.ts::F2.1b-AC4"
       - id: F2.1b-AC5
-        text: "Stories artboardów edytora v2 przechodzą smoke Storybooka w obu językach i motywach, z axe także na otwartych menu."
+        text: "Stories artboardów edytora v2 przechodzą smoke Storybooka w obu motywach, z axe także na otwartych menu."
         status: met
         evidence:
           - "desktop/test/stories.test.ts::F2.1b-AC5"
@@ -2846,7 +2846,7 @@ features:
     divergences: []
     tasks: []
   - id: F2.5a
-    name: "Desktop redesign (Tarmind design system, PL/EN)"
+    name: "Desktop redesign (Tarmind design system)"
     kind: derived
     parent: F2.5
     phase: 2
@@ -2858,10 +2858,10 @@ features:
     evidence:
       - "docs/features/F2.5a-desktop-redesign.md"
     out_of_scope: []
-    decisions: []
+    decisions: ["ADR-0090"]
     divergences: []
     tasks: []
-    note: "Scope creep względem roadmapy (prezentacja), patrz audyt II.2.2."
+    note: "Scope creep względem roadmapy (prezentacja), patrz audyt II.2.2. ADR-0090 removed the Polish interface and the language choice: the app is English only."
   - id: F2.5b
     name: "Inbox: triage queue (desktop redesign, step 1)"
     kind: derived
@@ -2884,7 +2884,7 @@ features:
         evidence:
           - "desktop/test/inbox.test.ts::F2.5b-AC2"
       - id: F2.5b-AC3
-        text: "Every Inbox and Sidebar state has a story; the story smoke renders each in EN and PL, waits for its play function (which asserts the state it drives) and fails on a play error or an axe violation."
+        text: "Every Inbox and Sidebar state has a story; the story smoke renders each, waits for its play function (which asserts the state it drives) and fails on a play error or an axe violation."
         status: met
         evidence:
           - "desktop/test/stories.test.ts::F2.5b-AC3"
@@ -2930,15 +2930,15 @@ features:
         evidence:
           - "desktop/test/profile-menu.test.tsx::F2.5c-AC1"
       - id: F2.5c-AC2
-        text: "The open menu shows the designed header and items in order: Settings, Keyboard shortcuts, Language, Appearance, Help (unavailable), About; no account entries."
+        text: "The open menu shows the designed header and items in order: Settings, Keyboard shortcuts, Appearance, Help (unavailable), About; no account entries."
         status: met
         evidence:
           - "desktop/test/profile-menu.test.tsx::F2.5c-AC2"
       - id: F2.5c-AC3
-        text: "Language submenu offers System, English, Polski with one checked; System removes the saved language."
+        text: "The app offers no language choice: the profile menu has one submenu, Appearance, which opens and closes by keyboard (ADR-0090)."
         status: met
         evidence:
-          - "desktop/test/profile-menu.test.tsx::F2.5c-AC3"
+          - "desktop/test/english-only.test.tsx::F2.5c-AC3"
       - id: F2.5c-AC4
         text: "Appearance submenu offers System, Light, Dark; a pick paints data-theme at once and persists across a reload."
         status: met
@@ -2980,7 +2980,7 @@ features:
           - "desktop/test/profile-menu.test.tsx::F2.5c-AC9"
           - "desktop/e2e/demo.cjs::F2.5c-AC9"
       - id: F2.5c-AC10
-        text: "Every story renders in EN/PL and dark/light with zero axe violations and zero external requests."
+        text: "Every story renders in dark and light with zero axe violations and zero external requests."
         status: met
         evidence:
           - "desktop/test/stories.test.ts::F2.5c-AC10"
@@ -2990,7 +2990,7 @@ features:
       - "Accounts, sign-in, Log out, plans and organisations."
       - "A Help/documentation surface (the item is unavailable)."
       - "Run-store path in About (the renderer never receives paths)."
-    decisions: ["ADR-0047"]
+    decisions: ["ADR-0047", "ADR-0090"]
     divergences: []
     tasks: [221]
     note: "Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon."
@@ -3198,7 +3198,7 @@ features:
           - "desktop/test/run-inspector.test.tsx::F2.5g-AC5"
           - "desktop/e2e/demo.cjs::F2.5g-AC5"
       - id: F2.5g-AC6
-        text: "Every inspector story renders in EN/PL and dark/light with zero axe violations."
+        text: "Every inspector story renders in dark and light with zero axe violations."
         status: met
         evidence:
           - "desktop/test/stories.test.ts::F2.5g-AC6"
@@ -3236,7 +3236,7 @@ features:
           - "desktop/test/profile-name.test.tsx::F2.5h-AC2"
           - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC2"
       - id: F2.5h-AC3
-        text: "Without a name, EN and PL show the neutral Local user / Użytkownik lokalny with a person icon instead of initials."
+        text: "Without a name, the neutral Local user with a person icon is shown instead of initials."
         status: met
         evidence:
           - "desktop/test/profile-name.test.tsx::F2.5h-AC3"
@@ -3254,7 +3254,7 @@ features:
         evidence:
           - "desktop/test/profile-name-dom.test.tsx::F2.5h-AC5"
       - id: F2.5h-AC6
-        text: "Tests and stories cover named, unnamed and long-name (ellipsis) states; every story passes axe in EN/PL and both themes."
+        text: "Tests and stories cover named, unnamed and long-name (ellipsis) states; every story passes axe in both themes."
         status: met
         evidence:
           - "desktop/test/profile-name.test.tsx::F2.5h-AC6"
@@ -3266,7 +3266,7 @@ features:
     decisions: []
     divergences: []
     tasks: [219]
-    note: "Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change."
+    note: "Presentation only: a renderer preference (agentplane.profileName) like theme, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change."
   - id: F2.5i
     name: "Default max concurrency in Settings (desktop)"
     kind: derived
@@ -3298,7 +3298,7 @@ features:
           - "desktop/test/settings-execution.test.tsx::F2.5i-AC3"
         issue: 360
       - id: F2.5i-AC4
-        text: "Settings > Execution shows an enabled Default max concurrency stepper (no Soon) with the saved value or the reported engine default, stepping from 1 to the core bound with buttons disabled at their bound, while busy and while the bound is unknown; restarted, pending (with Restart engine), failed, clamped, invalid-file, bound-unknown and refused-save notices render in EN and PL, with stories that pass the story smoke."
+        text: "Settings > Execution shows an enabled Default max concurrency stepper (no Soon) with the saved value or the reported engine default, stepping from 1 to the core bound with buttons disabled at their bound, while busy and while the bound is unknown; restarted, pending (with Restart engine), failed, clamped, invalid-file, bound-unknown and refused-save notices render, with stories that pass the story smoke."
         status: met
         evidence:
           - "desktop/test/settings-execution.test.tsx::F2.5i-AC4"
@@ -3320,7 +3320,7 @@ features:
           - "desktop/e2e/demo.cjs"
         issue: 360
       - id: F2.5i-AC7
-        text: "Owner decision 2026-12-21: with execution.json holding maxConcurrency 8 and a bound of 4, the sidecar start passes exactly --max-concurrency 4, executionSettings reports saved 8, used 4, clamped true, the file's bytes and mode are identical before and after the start, and Settings renders the clamped warning naming 8 and 4 in EN and PL (with a bound of 8 or more: --max-concurrency 8, clamped false, no warning)."
+        text: "Owner decision 2026-12-21: with execution.json holding maxConcurrency 8 and a bound of 4, the sidecar start passes exactly --max-concurrency 4, executionSettings reports saved 8, used 4, clamped true, the file's bytes and mode are identical before and after the start, and Settings renders the clamped warning naming 8 and 4 (with a bound of 8 or more: --max-concurrency 8, clamped false, no warning)."
         status: met
         evidence:
           - "desktop/test/execution-settings.test.ts::F2.5i-AC7"
@@ -3367,7 +3367,7 @@ features:
           - "desktop/src/screens.stories.tsx"
           - "desktop/e2e/demo.cjs::F2.5j-AC2"
       - id: F2.5j-AC3
-        text: "Both themes pass contrast checks. Navigation and selection respect reduced motion in PL and EN."
+        text: "Both themes pass contrast checks. Navigation and selection respect reduced motion."
         status: met
         evidence:
           - "desktop/test/contrast.test.ts::F2.5j-AC3"
@@ -4289,7 +4289,7 @@ features:
           - "cmd/agentplane/serve_adapters_test.go::TestDetectProbesRunConcurrentlyAndAreNotCached"
           - "cmd/agentplane/serve_adapters_test.go::TestStarterCreatesNoRunWhenTheRequestIsCancelledDuringDetect"
           - "desktop/test/new-run-summary.test.tsx::F2.14-AC3"
-        note: "Engine half done (ADR-0060 decisions 4.3 and 4.4 in the serve start path). Desktop half done: New run renders adapter_not_registered and adapter_unavailable by error.code (never the message text) with the refused node ids, a localized remedy and the engine's message as received, then reads the capability report and main's agent settings again."
+        note: "Engine half done (ADR-0060 decisions 4.3 and 4.4 in the serve start path). Desktop half done: New run renders adapter_not_registered and adapter_unavailable by error.code (never the message text) with the refused node ids, a remedy and the engine's message as received, then reads the capability report and main's agent settings again."
       - id: F2.14-AC4
         text: "Provider keys named in environment_refs reach only that node and appear in no event, store file, API response, log, bridge message or agents.json; the sidecar environment drops catalogue names of unconfigured adapters; a set but unredacted name is refused with 422 (ADR-0058 holds for serve)."
         status: met
@@ -4350,7 +4350,7 @@ features:
           - "internal/api/start_refusal_test.go::TestRegisteredRepositoriesIsASnapshotOfTheSet"
           - "internal/api/start_refusal_test.go::TestBeginRunAndAbandonDecideOnce"
           - "desktop/test/new-run-summary.test.tsx::F2.14-AC9"
-        note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set. Desktop half done: New run renders workspace_not_registered by its code with the sorted node ids from the body, the localized remedy and no path, and reads the repository list again."
+        note: "Engine half done: ADR-0060 decision 4.2 is enforced in the serve start path against the F2.13 registered set. Desktop half done: New run renders workspace_not_registered by its code with the sorted node ids from the body, the remedy and no path, and reads the repository list again."
       - id: F2.14-AC10
         text: "The desktop cancel control of ADR-0079 decision 6: Electron main allows exactly POST /runs/{id}/cancel (the decision route's id pattern) and forwards it only without a body; Stop run… on a running run in the run inspector and on a running Inbox item asks once (Keep running or Escape steps back, focus follows), sends one request on a double click, shows a 202 as pending and never as cancelled, renders each answer of the ADR-0079 table as a typed outcome by status and error.code (offering Stop again only after 500 cancel_not_recorded, another code or an unreachable engine), takes cancelled and its reason only from run_finished, and after a refresh shows a run with a run-scoped cancel_requested and no run_finished as stopping, with nothing to send."
         status: met
@@ -4425,7 +4425,7 @@ features:
           - "desktop/test/login-shell.test.ts::F2.14a-AC6"
         issue: 385
       - id: F2.14a-AC7
-        text: "Settings, Agents and the New run summary show each of the five reason codes under its name with a distinct text in EN and PL, and the remedies name the shell's startup file before launchctl setenv; the Settings story AgentsLoginShellTimedOut passes the story smoke."
+        text: "Settings, Agents and the New run summary show each of the five reason codes under its name with a distinct text, and the remedies name the shell's startup file before launchctl setenv; the Settings story AgentsLoginShellTimedOut passes the story smoke."
         status: met
         evidence:
           - "desktop/test/settings-agents.test.tsx::F2.14a-AC7"

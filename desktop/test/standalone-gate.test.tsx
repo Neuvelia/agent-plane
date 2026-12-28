@@ -10,7 +10,7 @@ import type { ApEvent } from '../src/types'
 const red = redEvents as unknown as ApEvent[]
 
 // The run inspector's detail of the gate step (F2.5g).
-const panel = (locale: 'en' | 'pl') => stepMarkup(reduceAll(red), standaloneGateGraph, 'accept', locale)
+const panel = () => stepMarkup(reduceAll(red), standaloneGateGraph, 'accept')
 
 describe('standalone gate check', () => {
   const event = red.find((e) => e.type === 'gate_check')!
@@ -32,14 +32,12 @@ describe('standalone gate check', () => {
   })
 
   it('shows the check with its evidence in the inspector step detail', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const html = panel(locale)
-      expect(html).toContain('data-testid="ri-check"')
-      expect(html).toContain('predicate mismatch')
-      expect(html).toContain('build-ready')
-      expect(html.match(/data-testid="check-evidence"/g)).toHaveLength(1)
-      expect(html).toContain('json_predicate')
-    }
+    const html = panel()
+    expect(html).toContain('data-testid="ri-check"')
+    expect(html).toContain('predicate mismatch')
+    expect(html).toContain('build-ready')
+    expect(html.match(/data-testid="check-evidence"/g)).toHaveLength(1)
+    expect(html).toContain('json_predicate')
   })
 
   it('leaves a shell node without a check', () => {

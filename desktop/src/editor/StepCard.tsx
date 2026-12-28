@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { createContext, memo, useContext } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { cardModel, type CardInput, type CardOutput } from './cardModel'
 import { ErrorMark, Glyph, KindGlyph, PlaySmall, WarnMark } from './glyphs'
 import type { Badges } from './issues'
@@ -47,7 +47,7 @@ export interface StepData extends Record<string, unknown> {
 const typeKey = (kind: string) => (NODE_TYPES as readonly string[]).includes(kind) ? (kind as (typeof NODE_TYPES)[number]) : null
 
 function StepCardView({ data }: NodeProps<Node<StepData>>) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const c = useContext(CanvasCtx)
   if (!c.def) return null
   const model = cardModel(c.def, data.id, c.nodeTypes?.[data.kind], c.badges)
@@ -107,7 +107,7 @@ function StepCardView({ data }: NodeProps<Node<StepData>>) {
       <dl className="v2-f">
         {model.settings.map((s) => (
           <div className="v2-row" key={s.key}>
-            <dt>{fieldText(locale, s.id, s.key).label}</dt>
+            <dt>{fieldText(s.id, s.key).label}</dt>
             <dd>
               <span className="mono">{s.value}</span>
             </dd>

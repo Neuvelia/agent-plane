@@ -2,8 +2,8 @@
 // node scripts/stories-smoke.cjs   (after `npm run build-storybook`)
 // AP_CHROMIUM=/path/to/chrome uses an installed browser instead of Playwright's.
 // AP_STORIES_WORKERS=n sets how many stories render at once (default: up to 4).
-// Opens every story in a real browser, in English and Polish and in the dark
-// and light themes (F2.5c), and fails on:
+// Opens every story in a real browser, in the dark and light themes (F2.5c),
+// and fails on:
 //   - a missing required story (screen states of F2.5a 6c, every primitive),
 //   - any request that is not served by the static Storybook itself,
 //   - a page error or console error, or a play function that fails or never finishes,
@@ -34,13 +34,13 @@ const REQUIRED = [
   'ui-data--outcomes', 'ui-data--events', 'ui-data--events-narrow-long-identifiers', 'ui-data--events-wide-long-identifiers', 'ui-data--timeline', 'ui-data--yaml',
   'ui-shell--sidebar-with-deferred-entries', 'ui-shell--sidebar-recent-runs', 'ui-shell--sidebar-recent-unavailable', 'ui-shell--sidebar-no-runs', 'ui-shell--rail', 'ui-shell--global-bar-connected', 'ui-shell--global-bar-lost', 'ui-shell--global-bar-with-search', 'ui-shell--breadcrumbs',
   'screens-command-palette--open', 'screens-command-palette--keyboard-navigation', 'screens-command-palette--filtered', 'screens-command-palette--actions-only', 'screens-command-palette--run-ids', 'screens-command-palette--nothing-matches', 'screens-command-palette--runs-loading', 'screens-command-palette--runs-unavailable',
-  'ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-menu-language', 'ui-shell--profile-menu-appearance', 'ui-shell--profile-menu-appearance-light', 'ui-shell--profile-menu-open-light',
+  'ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-menu-appearance', 'ui-shell--profile-menu-appearance-light', 'ui-shell--profile-menu-open-light',
   'ui-shell--profile-row-named', 'ui-shell--profile-menu-named', 'ui-shell--profile-menu-named-light', 'ui-shell--profile-menu-long-name',
   'ui-shell--keyboard-shortcuts', 'ui-shell--about-tarmind', 'ui-shell--about-engine-unreachable', 'ui-shell--about-tarmind-light',
   'screens--runs-list-empty', 'screens--runs-list-busy', 'screens--inbox-empty', 'screens--inbox-no-runs', 'screens--inbox-busy', 'screens--inbox-needs-attention', 'screens--inbox-failed-selected', 'screens--inbox-retries-used-up', 'screens--inbox-interrupted-selected', 'screens--inbox-running-selected', 'screens--inbox-filter-stopped', 'screens--inbox-filter-empty', 'screens--inbox-decided', 'screens--inbox-decided-here', 'screens--inbox-run-not-found', 'screens--inbox-stays-on-shown-item', 'screens--inbox-keyboard-focus', 'screens--inbox-decision-error', 'screens--inbox-connection-lost',
   'screens--inspector-running', 'screens--inspector-waiting-for-human', 'screens--inspector-failed-after-retries', 'screens--inspector-succeeded', 'screens--inspector-yaml-view', 'screens--inspector-split-view', 'screens--inspector-first-attempt', 'screens--inspector-compare-shell-attempts', 'screens--inspector-compare-agent-scope', 'screens--inspector-compare-scope-indeterminate', 'screens--compare-narrow-long-identifiers', 'screens--inspector-connection-lost', 'screens--inspector-run-not-found', 'screens--inspector-revised-failed', 'screens--inspector-revised-failed-light', 'screens--inspector-revised-running', 'screens--inspector-revised-running-light', 'screens--inspector-attempt-tiers', 'screens--inspector-attempt-tiers-running', 'screens--inspector-baseline-broken', 'screens--inspector-baseline-red', 'screens--inspector-waiting-for-human-untrusted-text', 'screens--inbox-approval-untrusted-text', 'screens--approvals-untrusted-text',
   'screens--approvals-empty', 'screens--approvals-one-pending', 'screens--approvals-many-pending', 'screens--approvals-decision-error',
-  'screens-settings--language', 'screens-settings--profile-name-set', 'screens-settings--recording-on', 'screens-settings--recording-missing-variable', 'screens-settings--recording-save-fails', 'screens-settings--recording-saved', 'screens-settings--recording-save-throws', 'screens-settings--recording-invalid-name', 'screens-settings--recording-unsaved-draft-kept', 'screens-settings--recording-load-fails', 'screens-settings--recording-details-open', 'screens-settings--jump-to-engine', 'screens-settings--engine-checking', 'screens-settings--engine-disconnected', 'screens-settings--agents-codex-available', 'screens-settings--agents-codex-not-configured', 'screens-settings--agents-codex-found-on-path', 'screens-settings--agents-codex-missing', 'screens-settings--agents-codex-unsupported-version', 'screens-settings--agents-detection-error', 'screens-settings--agents-rechecking', 'screens-settings--agents-request-failed', 'screens-settings--agents-engine-disconnected', 'screens-settings--about', 'screens-settings--about-engine-disconnected',
+  'screens-settings--general', 'screens-settings--profile-name-set', 'screens-settings--recording-on', 'screens-settings--recording-missing-variable', 'screens-settings--recording-save-fails', 'screens-settings--recording-saved', 'screens-settings--recording-save-throws', 'screens-settings--recording-invalid-name', 'screens-settings--recording-unsaved-draft-kept', 'screens-settings--recording-load-fails', 'screens-settings--recording-details-open', 'screens-settings--jump-to-engine', 'screens-settings--engine-checking', 'screens-settings--engine-disconnected', 'screens-settings--agents-codex-available', 'screens-settings--agents-codex-not-configured', 'screens-settings--agents-codex-found-on-path', 'screens-settings--agents-codex-missing', 'screens-settings--agents-codex-unsupported-version', 'screens-settings--agents-detection-error', 'screens-settings--agents-rechecking', 'screens-settings--agents-request-failed', 'screens-settings--agents-engine-disconnected', 'screens-settings--about', 'screens-settings--about-engine-disconnected',
   // F2.5i Default max concurrency: every state of the field and its notices.
   'screens-settings--execution-saved', 'screens-settings--execution-none', 'screens-settings--execution-clamped', 'screens-settings--execution-file-invalid', 'screens-settings--execution-pending', 'screens-settings--execution-bound-unknown', 'screens-settings--execution-one-core', 'screens-settings--execution-restarted', 'screens-settings--execution-pending-runs-active', 'screens-settings--execution-restart-failed', 'screens-settings--execution-save-refused',
   // F3.9d T4: the recorded blast radius in the approval panel and the Inbox, every level, many reasons and not computed.
@@ -88,7 +88,7 @@ const server = http.createServer((req, res) => {
   const workers = Math.max(1, Number(process.env.AP_STORIES_WORKERS) || Math.min(4, os.cpus().length))
   const themes = (process.env.AP_STORIES_THEMES || 'dark,light').split(',')
   // roadmap: F2.1b-AC5
-  for (const [locale, theme] of ['en', 'pl'].flatMap((l) => themes.map((t) => [l, t]))) {
+  for (const theme of themes) {
     // Reduced motion: axe judges each story's settled frame, not a fade caught halfway.
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
     const queue = [...ids]
@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
     const worker = async () => {
       const page = await context.newPage()
       let current = ''
-      const fail = (msg) => failures.push(`[${locale}/${theme}] ${current}: ${msg}`)
+      const fail = (msg) => failures.push(`[${theme}] ${current}: ${msg}`)
       page.on('request', (r) => {
         if (!r.url().startsWith(origin) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) fail(`external request ${r.url()}`)
       })
@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
       page.on('console', (m) => m.type() === 'error' && fail(`console error ${m.text()}`))
       while (queue.length) {
         current = queue.shift()
-        await checkStory(page, origin, current, `locale:${locale};theme:${theme}`, fail)
+        await checkStory(page, origin, current, `theme:${theme}`, fail)
       }
       await page.close()
     }
@@ -132,7 +132,7 @@ const server = http.createServer((req, res) => {
     console.error(failures.join('\n'))
     process.exit(1)
   }
-  console.log(`stories ok: ${ids.length} stories x 2 languages x ${themes.length} themes, zero axe violations, zero external requests, profile menu interactions ok`)
+  console.log(`stories ok: ${ids.length} stories x ${themes.length} themes, zero axe violations, zero external requests, profile menu interactions ok`)
 })().catch((e) => {
   console.error(e)
   process.exit(1)
@@ -192,7 +192,7 @@ async function checkBreakPoints(page, fail) {
 }
 
 /**
- * The setup screens once with motion on (English, dark): the pass above runs with reduced motion, so
+ * The setup screens once with motion on (dark): the pass above runs with reduced motion, so
  * axe never saw the normal-motion path (for example the checking-state row spinners). checkStory
  * waits for the finite animations to end before axe runs, so axe judges the settled frame; the setup
  * motion runs for up to about 3.3 s (ADR-0048 section 4), past the usual cap, so this pass waits longer.
@@ -220,7 +220,7 @@ async function checkWelcomeMotion(browser, origin, ids, fail) {
   page.on('console', (m) => m.type() === 'error' && failStory(`console error ${m.text()}`))
   for (const id of ids) {
     current = id
-    await checkStory(page, origin, id, 'locale:en;theme:dark', failStory, WELCOME_SETTLE_MS)
+    await checkStory(page, origin, id, 'theme:dark', failStory, WELCOME_SETTLE_MS)
   }
   await context.close()
 }
@@ -250,14 +250,14 @@ async function checkProfileMenu(browser, origin, fail) {
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName)
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
   const menuOpen = async () => (await page.$('[data-testid="profile-menu"]:not(.closing)')) !== null
-  const level = (sub) => page.evaluate((s) => [document.querySelector(`[data-sub="${s}"]`).getBoundingClientRect().bottom, [...document.querySelectorAll('.pm-sub .mi')].pop().getBoundingClientRect().bottom], sub)
-  // A story that starts with a submenu open places it on first mount, too.
-  await page.goto(`${origin}/iframe.html?id=ui-shell--profile-menu-language&viewMode=story&globals=locale:en;theme:dark`)
+  const level = () => page.evaluate(() => [document.querySelector('[data-testid="profile-appearance"]').getBoundingClientRect().bottom, [...document.querySelectorAll('.pm-sub .mi')].pop().getBoundingClientRect().bottom])
+  // A story that starts with the submenu open places it on first mount, too.
+  await page.goto(`${origin}/iframe.html?id=ui-shell--profile-menu-appearance&viewMode=story&globals=theme:dark`)
   await page.waitForSelector('[data-testid="profile-submenu"]')
   await settleAnimations(page)
-  const [lt, ll] = await level('language')
+  const [lt, ll] = await level()
   expect(Math.abs(lt - ll) <= 1, `on first mount the submenu's last item (${ll}) is not level with its trigger (${lt})`)
-  await page.goto(`${origin}/iframe.html?id=ui-shell--profile-menu-closed&viewMode=story&globals=locale:en;theme:dark`)
+  await page.goto(`${origin}/iframe.html?id=ui-shell--profile-menu-closed&viewMode=story&globals=theme:dark`)
   await page.waitForSelector('[data-testid="profile"]')
 
   // Open by click: the menu animates in and focus lands on its first item.
@@ -271,8 +271,8 @@ async function checkProfileMenu(browser, origin, fail) {
   expect((await focused()) === 'profile-about', `ArrowUp from the first item should wrap to About: ${await focused()}`)
   await page.keyboard.press('Home')
   expect((await focused()) === 'profile-settings', 'Home did not reach Settings')
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
-  expect((await focused()) === 'profile-appearance', `three ArrowDowns should reach Appearance: ${await focused()}`)
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown')
+  expect((await focused()) === 'profile-appearance', `two ArrowDowns should reach Appearance: ${await focused()}`)
   // ArrowRight opens the submenu on the checked choice; it lines up with its trigger.
   await page.keyboard.press('ArrowRight')
   await page.waitForSelector('[data-testid="profile-submenu"]')
@@ -287,7 +287,7 @@ async function checkProfileMenu(browser, origin, fail) {
     return hit !== null && el.contains(hit)
   }))
   expect(unclipped, 'the menu or its submenu is clipped or covered')
-  const [trigger, last] = await level('appearance')
+  const [trigger, last] = await level()
   expect(Math.abs(trigger - last) <= 1, `submenu's last item (${last}) is not level with its trigger (${trigger})`)
   // Picking Light paints it at once, closes the submenu and returns focus to its trigger; the menu stays open.
   await page.keyboard.press('ArrowUp')
@@ -302,26 +302,26 @@ async function checkProfileMenu(browser, origin, fail) {
   await page.keyboard.press('ArrowLeft')
   await page.waitForSelector('[data-testid="profile-submenu"]', { state: 'detached' })
   expect((await focused()) === 'profile-appearance', 'ArrowLeft did not return focus to the trigger')
-  // Review M1 (the story pins English, so English is checked): a submenu opened by pointer still takes the keyboard. ArrowRight and Enter on its
+  // Review M1: a submenu opened by pointer still takes the keyboard. ArrowRight and Enter on its
   // open trigger move focus to the checked choice; ArrowLeft brings it back.
-  await page.click('[data-testid="profile-language"]')
+  await page.click('[data-testid="profile-appearance"]')
   await page.waitForSelector('[data-testid="profile-submenu"]')
-  expect((await focused()) === 'profile-language', `a pointer click should leave focus on the trigger: ${await focused()}`)
+  expect((await focused()) === 'profile-appearance', `a pointer click should leave focus on the trigger: ${await focused()}`)
   await page.keyboard.press('ArrowRight')
-  expect((await focused()) === 'profile-language-en', `ArrowRight on a pointer-opened submenu should focus the checked choice: ${await focused()}`)
+  expect((await focused()) === 'profile-theme-light', `ArrowRight on a pointer-opened submenu should focus the checked choice: ${await focused()}`)
   await page.keyboard.press('ArrowLeft')
   await page.waitForSelector('[data-testid="profile-submenu"]', { state: 'detached' })
-  await page.click('[data-testid="profile-language"]')
+  await page.click('[data-testid="profile-appearance"]')
   await page.waitForSelector('[data-testid="profile-submenu"]')
   await page.keyboard.press('Enter')
   // Wait on the outcome, not a clock: focus reaches the checked choice (or the step fails).
-  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'profile-language-en', null, { timeout: 2000 }).catch(() => undefined)
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'profile-theme-light', null, { timeout: 2000 }).catch(() => undefined)
   expect((await page.$('[data-testid="profile-submenu"]:not(.closing)')) !== null, 'Enter on an open trigger closed its submenu')
-  expect((await focused()) === 'profile-language-en', `Enter on an open trigger should focus the checked choice: ${await focused()}`)
+  expect((await focused()) === 'profile-theme-light', `Enter on an open trigger should focus the checked choice: ${await focused()}`)
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-testid="profile-submenu"]', { state: 'detached' })
   await page.keyboard.press('Home')
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown')
   // Escape closes the menu (with an exit animation) and returns focus to the profile button.
   await page.keyboard.press('Escape')
   expect((await page.$('.pm.closing')) !== null, 'the menu left without an exit animation')
@@ -346,7 +346,7 @@ async function checkProfileMenu(browser, origin, fail) {
   // app shortcuts do nothing while a window is open; a window closed just before a shortcut
   // never closes the next one (review m1, m2).
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto(`${origin}/iframe.html?id=screens--full-app-shell&viewMode=story&globals=locale:en;theme:dark`)
+  await page.goto(`${origin}/iframe.html?id=screens--full-app-shell&viewMode=story&globals=theme:dark`)
   await page.waitForSelector('[data-testid="profile"]')
   const openAbout = async () => {
     await page.click('[data-testid="profile"]')
@@ -376,7 +376,7 @@ async function checkProfileMenu(browser, origin, fail) {
   await page.waitForSelector('[data-testid="shortcuts-dialog"]', { state: 'detached' })
 
   // Review N1: an app shortcut closes the menu even when focus is outside it.
-  await page.goto(`${origin}/iframe.html?id=screens--full-app-shell&viewMode=story&globals=locale:en;theme:dark`)
+  await page.goto(`${origin}/iframe.html?id=screens--full-app-shell&viewMode=story&globals=theme:dark`)
   await page.waitForSelector('[data-testid="profile"]')
   await page.click('[data-testid="profile"]')
   await page.waitForSelector('[data-testid="profile-menu"]')
@@ -389,7 +389,7 @@ async function checkProfileMenu(browser, origin, fail) {
 
   // Review m4: the YAML editor's CodeMirror base theme follows the app theme.
   const editorClasses = async (theme) => {
-    await page.goto(`${origin}/iframe.html?id=screens-editor--opened&viewMode=story&globals=locale:en;theme:${theme}`)
+    await page.goto(`${origin}/iframe.html?id=screens-editor--opened&viewMode=story&globals=theme:${theme}`)
     // The editor opens in the Visual view (F2.1b); Split puts the YAML on screen.
     await page.click('[data-testid="view-split"]')
     await page.waitForSelector('.cm-editor')
@@ -400,7 +400,7 @@ async function checkProfileMenu(browser, origin, fail) {
   expect(darkEditor !== lightEditor, `the YAML editor looks the same in both themes (${darkEditor})`)
 
   // Reduced motion: no animation, and the menu leaves at once.
-  await page.goto(`${origin}/iframe.html?id=ui-shell--profile-menu-closed&viewMode=story&globals=locale:en;theme:dark`)
+  await page.goto(`${origin}/iframe.html?id=ui-shell--profile-menu-closed&viewMode=story&globals=theme:dark`)
   await page.waitForSelector('[data-testid="profile"]')
   await page.click('[data-testid="profile"]')
   await page.waitForSelector('[data-testid="profile-menu"]')

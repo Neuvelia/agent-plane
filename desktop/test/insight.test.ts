@@ -60,15 +60,14 @@ describe('runKpis on recorded runs', () => {
 })
 
 describe('formatDuration', () => {
-  it('formats ms, seconds and minutes with the same units in both languages', () => {
-    expect(formatDuration(820, 'en')).toBe('820 ms')
-    expect(formatDuration(48300, 'en')).toBe('48.3s')
-    expect(formatDuration(48300, 'pl')).toBe('48,3s')
-    expect(formatDuration(72000, 'en')).toBe('1m 12s')
-    expect(formatDuration(120000, 'pl')).toBe('2m')
-    expect(formatDuration(7_500_000, 'en')).toBe('2h 5m')
-    expect(formatDuration(3_600_000, 'en')).toBe('1h')
-    expect(formatDuration(1_141_522_000, 'en')).toBe('13d 5h')
+  it('formats ms, seconds, minutes, hours and days', () => {
+    expect(formatDuration(820)).toBe('820 ms')
+    expect(formatDuration(48300)).toBe('48.3s')
+    expect(formatDuration(72000)).toBe('1m 12s')
+    expect(formatDuration(120000)).toBe('2m')
+    expect(formatDuration(7_500_000)).toBe('2h 5m')
+    expect(formatDuration(3_600_000)).toBe('1h')
+    expect(formatDuration(1_141_522_000)).toBe('13d 5h')
   })
 })
 

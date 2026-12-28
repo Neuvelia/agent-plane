@@ -45,9 +45,7 @@ describe('a node blocked by its execution policy (F3.9a T6a)', () => {
     expect(fast.check?.reason).toBe('launch_refused')
   })
 
-  it('renders the blocked step in both languages without a dedicated label', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      expect(stepMarkup(reduceAll(blocked), demoGraph, 'fast', locale)).toContain('launch_refused')
-    }
+  it('renders the blocked step without a dedicated label', () => {
+    expect(stepMarkup(reduceAll(blocked), demoGraph, 'fast')).toContain('launch_refused')
   })
 })

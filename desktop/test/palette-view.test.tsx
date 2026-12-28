@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { SHORTCUTS } from '../src/palette'
 import { CommandPalette, type PaletteCommand, type RunsState } from '../src/ui/CommandPalette'
 import { GlobalBar } from '../src/ui/shell'
@@ -14,11 +13,11 @@ const commands: PaletteCommand[] = [
   { id: 'go-settings', group: 'goto', label: 'Settings', hint: '', shortcut: SHORTCUTS.settings, icon: 'settings', perform: noop },
 ]
 
-function html({ query = '', runs = 'ready' as RunsState, mac = false, locale = 'en' as 'en' | 'pl' } = {}) {
+function html({ query = '', runs = 'ready' as RunsState, mac = false } = {}) {
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <CommandPalette commands={commands} runs={runs} mac={mac} onClose={noop} initialQuery={query} />
-    </I18nProvider>,
+    </>,
   )
 }
 
@@ -55,20 +54,14 @@ describe('CommandPalette', () => {
     expect(html({ runs: 'error' })).toMatch(/class="cmdk-note bad"[^>]*>Runs could not be loaded/)
     expect(html({ runs: 'error', query: '>' })).not.toContain('Runs could not be loaded')
   })
-  it('is translated', () => {
-    const out = html({ locale: 'pl' })
-    expect(out).toContain('aria-label="Paleta poleceń"')
-    expect(out).toContain('placeholder="Szukaj uruchomień, grafów i akcji"')
-    expect(out).toContain('>Akcje<')
-  })
 })
 
 describe('GlobalBar search', () => {
   it('[F2.5d-AC1] [F2.5j-AC1] offers the palette as a button that names its shortcut', () => {
     const out = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <GlobalBar lost={false} search={{ onOpen: noop, keys: 'Ctrl K', ariaKeys: 'Control+K' }} />
-      </I18nProvider>,
+      </>,
     )
     const button = /<button[^>]*data-testid="palette-open"[^>]*>.*?Search<\/button><kbd[^>]*>Ctrl K<\/kbd>/.exec(out)
     expect(button).not.toBeNull()
@@ -78,9 +71,9 @@ describe('GlobalBar search', () => {
   })
   it('has no search button without a trigger', () => {
     const out = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <GlobalBar lost={false} />
-      </I18nProvider>,
+      </>,
     )
     expect(out).not.toContain('palette-open')
   })

@@ -28,8 +28,8 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
-| Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and language | `ui/`, `design/`, `i18n/` |
-| Settings (F2.5f): section list, groups, Agents and About panes; language (System/PL/EN), appearance (System/Light/Dark) and the opt-in "Record run values", "Record file diffs" and "Keep full Shell logs" switches | `settings/` (recording preference held by Electron main; Settings, Agents rows (F2.14): main's agent settings joined with the report in `settings/agentConfig.ts` (pure), `settings/useAgentSettings.ts`, `settings/agentRowConfig.tsx`, by adapter id only, never a path or value; Connect for a found agent (`canConnect`, ADR-0088) and the missing-key sentence (`missingKeys`), with extra names and variables under a closed Advanced; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, also bounds the New run stepper) |
+| Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and texts | `ui/`, `design/`, `i18n/` |
+| Settings (F2.5f): section list, groups, Agents and About panes; appearance (System/Light/Dark) and the opt-in "Record run values", "Record file diffs" and "Keep full Shell logs" switches | `settings/` (recording preference held by Electron main; Settings, Agents rows (F2.14): main's agent settings joined with the report in `settings/agentConfig.ts` (pure), `settings/useAgentSettings.ts`, `settings/agentRowConfig.tsx`, by adapter id only, never a path or value; Connect for a found agent (`canConnect`, ADR-0088) and the missing-key sentence (`missingKeys`), with extra names and variables under a closed Advanced; capability report via `settings/useEngineReport.ts`, also used by Welcome; the engine's max concurrency, `engineMaxConcurrency` in `capabilities.ts`, also bounds the New run stepper) |
 | Settings, Execution, Default max concurrency (F2.5i): main's view (`ap:executionSettings`), the step that saves at once through `ap:setMaxConcurrency`, its notices and Restart engine; a restart it causes reads `GET /capabilities` again | `settings/executionModel.ts` (pure), `settings/useExecutionSettings.ts`, `settings/execution.tsx`; tests `desktop/test/settings-execution.test.tsx` |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
@@ -39,7 +39,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Edge inspector: states, safe value text, Copy, session recording hint (F2.3 E5b.2) | `editor/edgeValue.ts`, `editor/EdgeInspector.tsx`, `editor/EdgeValueBox.tsx`, `editor/valueText.ts`, `useSessionRecording.ts` |
 | JSON field select on bindings (F2.3b): the field for json sources, `set_edge_select`, the selected value on the target | `editor/selectable.ts`, `editor/SelectEditor.tsx`, `editor/AddBindingForm.tsx`, `selectedInputSlot` in `values.ts`; tests `desktop/test/select.test.tsx` |
 | First start (F2.11, ADR-0087): full-window three-step setup, shown once; pure card and draft rules; agent row states, install commands and sign-in table; agents step; other steps, icons, Create outcome, styles | `welcome.tsx`, `setup.ts`, `setupAgents.ts`, `setupAgentsStep.tsx`, `setupSteps.tsx`, `setupIcons.tsx`, `setupCreate.ts`, `setup.css`; capability report, the shared `CapabilityView` type, the one row-tone mapping `rowTone` and first-run flag in `capabilities.ts`; Connect and the missing-key rule from `settings/agentConfig.ts` |
-| New graph picker, bundled templates, draft and notices (F2.12); agent, repository and title edits of a new draft | `editor/TemplatePicker.tsx`, `editor/AgentChoice.tsx`, `templates.ts`, `templateAgent.ts`, `templateFill.ts` |
+| New graph picker, bundled templates, draft and notices (F2.12); agent and repository edits of a new draft | `editor/TemplatePicker.tsx`, `editor/AgentChoice.tsx`, `templates.ts`, `templateAgent.ts`, `templateFill.ts` |
 | Command palette and global shortcuts, one listener for every app chord (F2.5d) | `palette.ts` (pure model), `ui/CommandPalette.tsx`, `useShortcuts.ts`, wiring in `App.tsx` |
 | Story fixtures and bridge substitute | `screens.stories.tsx`, `storybook/bridge.tsx`, `storybook/fixtures.ts` |
 
@@ -79,7 +79,7 @@ spec before changing a screen, API wrapper or event view. The sibling
   `can_connect`; `editor/layout.ts` supplies visual positions, not graph
   validity. A canvas edit uses the engine's returned text. Treat graph text,
   diagnostics and logs as untrusted display data.
-- Put UI text in both `i18n/en.ts` and `i18n/pl.ts`; keep event types, IDs,
+- The app is English only (ADR-0090). Put UI text in `i18n/en.ts`; keep event types, IDs,
   paths, commands, YAML, diagnostic codes and engine messages as received.
   Use generated `design/tokens.css` and the documented overrides. Keep
   keyboard access, visible focus, non-colour status cues and reduced-motion
@@ -112,7 +112,7 @@ as implemented merely because the full spec describes it.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.
 - Welcome screen, capability text, the shared row tone and first-run flag: `desktop/test/capabilities.test.tsx`; the four-step setup (verdict, cards, draft, motion budget, CSS layering) in `desktop/test/setup.test.tsx`, and its DOM behaviour under jsdom (no sidebar or shortcuts, row actions, Connect, Create button, template radio names, one capability read) in `desktop/test/setup-dom.test.tsx`.
-- Template picker, draft (only the `id` line changes), notices and EN/PL keys: `desktop/test/templates.test.tsx`; the agent choice: `desktop/test/template-agent.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
+- Template picker, draft (only the `id` line changes), notices and template texts: `desktop/test/templates.test.tsx`; the agent choice: `desktop/test/template-agent.test.tsx`; no YAML parsing or graph rule in the picker: `desktop/test/no-graph-rules.test.ts`.
 - Attempt compare model and view: `desktop/test/compare.test.tsx`; identifier break points: `desktop/test/breakable.test.tsx`.
 - Node detail (F2.7: facts, check scope, files and diff summary, activity and its bounds, attempt input, log cut marker, replay equality): `desktop/test/node-detail.test.tsx` (jsdom), `desktop/test/node-detail-model.test.ts`; fixture `test/fixtures/agent-progress.json` is recorded by `internal/runtime/desktop_progress_fixture_test.go`. Data tab states: `desktop/test/node-data.test.tsx` (jsdom); values stay out of `reducer.ts`.
 - Command palette (F2.5d: filtering, `>`/`#` scopes, Tab, active row, shortcuts, dialog/combobox markup, states): `desktop/test/palette.test.ts`, `desktop/test/palette-view.test.tsx`, DOM behaviour under jsdom in `desktop/test/palette-dom.test.tsx` (the file opts in with `// @vitest-environment jsdom`; jsdom has no `<dialog>` methods, so the test stubs them), stories `ui/palette.stories.tsx`.
@@ -131,11 +131,12 @@ as implemented merely because the full spec describes it.
 - For rejected canvas connections, inspect `editor/GraphCanvas.tsx` and
   `editor/editor.stories.tsx`; add a focused behavior test when changing that
   path. The static no-graph-rules test does not test refusal UI behavior.
-- Profile menu, theme and language preferences, shortcuts and About (F2.5c):
+- Profile menu, theme preference, shortcuts and About (F2.5c):
   `desktop/test/profile-menu.test.tsx`, `desktop/test/shell-dialogs.test.tsx`;
   the menu's keyboard model runs in a real browser in `npm run stories:test`.
-- Local profile name (F2.5h: normalisation, storage that throws, initials, fallback in EN and PL, long-name ellipsis, no hard-coded identity, story coverage): `desktop/test/profile-name.test.tsx`; typing on the welcome screen and in Settings, Skip, live update of the sidebar row and menu header, reload: `desktop/test/profile-name-dom.test.tsx`. The name is renderer-only: it never goes through `api.ts` or `window.agentplane`; stories pin it with the `profileName` parameter.
-- Language, design, accessibility and stories: `desktop/test/i18n.test.ts`,
+- Local profile name (F2.5h: normalisation, storage that throws, initials, neutral fallback, long-name ellipsis, no hard-coded identity, story coverage): `desktop/test/profile-name.test.tsx`; typing on the welcome screen and in Settings, Skip, live update of the sidebar row and menu header, reload: `desktop/test/profile-name-dom.test.tsx`. The name is renderer-only: it never goes through `api.ts` or `window.agentplane`; stories pin it with the `profileName` parameter.
+- Texts, design, accessibility and stories: `desktop/test/i18n.test.ts`,
+  `desktop/test/english-only.test.tsx` (ADR-0090),
   `desktop/test/tokens.test.ts`, `desktop/test/contrast.test.ts`,
   `desktop/test/a11y-static.test.ts`, `desktop/test/stories.test.ts`.
 

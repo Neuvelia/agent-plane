@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { ValuePicker } from '../ValuePickerView'
 import type { ValuesPicker } from '../useRunValues'
 import { useSessionRecording } from '../useSessionRecording'

@@ -7,7 +7,6 @@ import { EdgeInspector } from '../src/editor/EdgeInspector'
 import { edgeValueView } from '../src/editor/edgeValue'
 import type { Definition } from '../src/editor/types'
 import type { GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 import type { ApEvent } from '../src/types'
 import type { RunValuesStream, ValuesPicker } from '../src/useRunValues'
 import { noChoice, pickerRuns, resolveRun } from '../src/valuePicker'
@@ -59,7 +58,7 @@ function picker(events: ApEvent[]): ValuesPicker {
   return { runs, runsStatus: 'ready', choice: noChoice, resolved: resolveRun(runs, noChoice), stream, choose: () => undefined, confirm: () => undefined }
 }
 
-const html = (node: ReactNode) => renderToStaticMarkup(<I18nProvider locale="en">{node}</I18nProvider>)
+const html = (node: ReactNode) => renderToStaticMarkup(node)
 const noDoc = {} as GraphDocument
 
 const view = (events: ApEvent[], from: string, to: string, select?: string) => {

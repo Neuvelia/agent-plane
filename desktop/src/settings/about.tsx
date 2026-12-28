@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { listRuns } from '../api'
 import { copyDisplayed } from '../clipboard'
 import { rowText, type CapabilityReport, type CapabilityView } from '../capabilities'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
 
 /** Plain-text diagnostics: versions and tool statuses only. No paths, no environment, no run content. */

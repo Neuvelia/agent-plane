@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { GraphIllustration } from '../ui/GraphIllustration'
 import { Button } from '../ui/primitives'
 import { GraphCanvas } from './GraphCanvas'

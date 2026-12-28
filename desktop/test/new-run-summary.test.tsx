@@ -12,7 +12,6 @@ import { verificationOf } from '../src/agentVerification'
 import { startRun } from '../src/api'
 import type { CapabilityReport, CapabilityTool } from '../src/capabilities'
 import type { Definition } from '../src/editor/types'
-import { I18nProvider } from '../src/i18n/context'
 import { NewRun } from '../src/NewRun'
 import { runSummary, shownVersion } from '../src/runSummaryModel'
 import type { AgentRow, AgentSettings, RepositoryEntry } from '../src/types'
@@ -163,13 +162,13 @@ afterEach(() => {
 const flush = async () => {
   for (let i = 0; i < 4; i++) await act(async () => void (await new Promise<void>((r) => setTimeout(r, 0))))
 }
-const mount = async (bridge: ReturnType<typeof makeBridge>, locale: 'en' | 'pl' = 'en') => {
+const mount = async (bridge: ReturnType<typeof makeBridge>) => {
   Object.assign(window, { agentplane: bridge.agentplane })
   await act(async () =>
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <NewRun onStarted={started} initialGraph={{ grant: 'G', label: 'fix-issue.yaml' }} />
-      </I18nProvider>,
+      </>,
     ),
   )
   await flush()
@@ -188,8 +187,8 @@ const fill = async () => {
   }
   await flush()
 }
-const openSummary = async (bridge: ReturnType<typeof makeBridge>, locale: 'en' | 'pl' = 'en') => {
-  await mount(bridge, locale)
+const openSummary = async (bridge: ReturnType<typeof makeBridge>) => {
+  await mount(bridge)
   await fill()
   await click('run')
 }
@@ -277,14 +276,6 @@ describe('[F2.14-AC2] New run confirms an Agent graph before it starts', () => {
     await openSummary(bridge)
     expect(q('summary-env-unknown-claude')!.textContent).toContain('could not be read')
     expect(q('agent-env-claude')).toBeNull()
-  })
-
-  it('shows the badge and its texts in Polish', async () => {
-    const bridge = makeBridge({ graph: agentGraph('claude') })
-    await openSummary(bridge, 'pl')
-    expect(q('summary-unverified-claude')!.textContent).toContain('Prawdziwe CLI jeszcze niezweryfikowane')
-    expect(q('summary-start')!.textContent).toBe('Start')
-    expect(q('summary-back')!.textContent).toBe('Wstecz')
   })
 
   it('a graph without Agent nodes starts at once, as in F2.5e', async () => {
@@ -417,13 +408,6 @@ describe('[F2.14-AC9] New run shows a workspace_not_registered refusal', () => {
     expect(q('refusal-message')).toBeNull()
     expect(host.textContent).not.toContain('/work/repo')
     expect(bridge.reads.repositories).toBe(reads.repositories + 1)
-  })
-
-  it('in Polish', async () => {
-    const bridge = makeBridge({ graph: agentGraph('claude'), answer: refused('workspace_not_registered', message, ['fix']) })
-    await openSummary(bridge, 'pl')
-    await click('summary-start')
-    expect(q('start-refusal')!.textContent).toContain('nie jest zarejestrowanym repozytorium')
   })
 })
 
