@@ -33,7 +33,7 @@ func tableNodes() []Node {
 	vary(func(*Node) {}, func(n *Node) { n.AllowedPaths = []string{"src/"} })
 	vary(func(*Node) {}, func(n *Node) { n.Evidence = evidence() }, func(n *Node) { n.Evidence = evidence("src/a.go") }, func(n *Node) { n.Evidence = evidence("out.go") })
 	vary(func(*Node) {}, func(n *Node) { n.ScopeCheck = &ScopeCheck{AllowedPaths: []string{"src/"}, Ran: true} }, func(n *Node) { n.ScopeCheck = &ScopeCheck{} })
-	vary(func(*Node) {}, func(n *Node) { n.Permissions = &Permissions{} }, func(n *Node) { n.SecretEnv = []string{"token"} })
+	vary(func(*Node) {}, func(n *Node) { n.Permissions = &Permissions{} }, func(n *Node) { n.Permissions = &Permissions{Unheld: true} }, func(n *Node) { n.OutOfScope = &OutOfScope{} }, func(n *Node) { n.SecretEnv = []string{"token"} })
 	return nodes
 }
 
@@ -42,6 +42,7 @@ func inheritances() []Inherited {
 		{}, {ChangedFiles: []string{"src/a.go"}}, {ChangedFiles: []string{"out.go"}},
 		{Incomplete: true}, {Incomplete: true, ChangedFiles: []string{"src/a.go"}},
 		{OutOfScope: true}, {OutOfScope: true, OutOfScopePaths: []string{"out.go"}},
+		{Permissions: &Permissions{Unheld: true}}, {Permissions: &Permissions{Network: true}},
 	}
 }
 

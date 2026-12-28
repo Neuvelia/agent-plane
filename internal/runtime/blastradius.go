@@ -39,6 +39,8 @@ type blastFacts struct {
 	open     map[string]map[events.AttemptID]bool
 	evidence map[string]events.NodeEvidencePayload
 	scope    map[string]events.GateCheckPayload
+	// policy holds the policy records of the node runs, by node ID.
+	policy map[string]*policyFacts
 	// inherited holds what abandoned node runs recorded, by node ID.
 	inherited map[string]*abandonedFacts
 }
@@ -57,6 +59,10 @@ func (f *blastFacts) observe(event events.Event) {
 		if payload.Kind == events.CheckChangedFilesScope && payload.ChangedFiles != nil {
 			f.addScope(event.NodeID, payload)
 		}
+	case events.PolicyEvaluatedPayload:
+		f.policyOf(event.NodeID).evaluated(permissionsOf(payload))
+	case events.PolicyViolationPayload:
+		f.policyOf(event.NodeID).violated(payload)
 	}
 }
 
@@ -136,8 +142,8 @@ func compareChanges(a, b blastradius.ChangedFile) int {
 
 // blastRadius computes the level of the approval request of Human node human
 // over its covered set (F3.9d FR3) and maps it to the recorded form. Only
-// facts the run holds are inputs; there is no F3.9 permission data yet (T5),
-// so Shell and Agent producers stay at least L2.
+// facts the run holds are inputs; the permissions are those the events of each
+// node run record, not the policy of this process.
 func (m *runMachine) blastRadius(human string) *events.BlastRadius {
 	humans := map[string]bool{}
 	for id, node := range m.definition.Nodes {
@@ -167,6 +173,7 @@ func (m *runMachine) blastNode(id string) blastradius.Node {
 		node.SecretEnv = configNames(definition.Config["secret_env"])
 	}
 	node.Evidence, node.ScopeCheck = m.facts.observed(id)
+	m.facts.recordedPolicy(&node)
 	return node
 }
 

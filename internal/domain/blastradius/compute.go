@@ -89,7 +89,11 @@ func withInherited(node Node, own []finding) []finding {
 // inheritedFindings applies the rows about changes to the inherited ones and
 // adds the recorded out-of-scope finding.
 func inheritedFindings(node Node) []finding {
-	facts := producer{node: node, changes: node.Inherited.ChangedFiles}
+	// The node's own violation is in its own findings; here it would hide the
+	// rows about the inherited changes.
+	own := node
+	own.OutOfScope = nil
+	facts := producer{node: own, changes: node.Inherited.ChangedFiles}
 	facts.rules, facts.declared = declaredScope(node)
 	var found []finding
 	for _, match := range [...]row{scopeViolation, scopeUndeclared, inheritedMissing, writesInScope} {
@@ -97,15 +101,9 @@ func inheritedFindings(node Node) []finding {
 			break
 		}
 	}
-	if !node.Inherited.OutOfScope {
-		return found
-	}
-	paths := node.Inherited.OutOfScopePaths
-	if len(paths) == 0 {
-		paths = []string{""}
-	}
-	for _, path := range paths {
-		found = append(found, finding{level: L3, reason: Reason{Code: CodeScopeViolation, NodeID: node.ID, Path: path}})
+	found = append(found, inheritedPermissions(facts)...)
+	if node.Inherited.OutOfScope {
+		found = append(found, recordedViolations(node.ID, node.Inherited.OutOfScopePaths)...)
 	}
 	return found
 }

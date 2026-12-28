@@ -20,6 +20,10 @@ type abandonedFacts struct {
 	// or an out-of-scope write (paths.write). stray are the recorded paths.
 	outside bool
 	stray   []string
+	// declared is what the policy records declare; unheld tells, per started
+	// node run, whether its permissions are not known to be held.
+	declared *blastradius.Permissions
+	unheld   map[events.NodeRunID]bool
 }
 
 // execution is one attempt of a loop, or a whole node run while it has no
@@ -35,9 +39,12 @@ func (f *blastFacts) inherit(event events.Event) {
 	defer f.mu.Unlock()
 	switch payload := event.Payload.(type) {
 	case events.NodeStartedPayload:
-		f.abandoned(event.NodeID).open[execution{nodeRun: event.NodeRunID}] = true
+		facts := f.abandoned(event.NodeID)
+		facts.open[execution{nodeRun: event.NodeRunID}] = true
+		facts.started(event.NodeRunID)
 	case events.AttemptStartedPayload:
 		facts := f.abandoned(event.NodeID)
+		facts.started(event.NodeRunID)
 		delete(facts.open, execution{nodeRun: event.NodeRunID})
 		facts.open[execution{event.NodeRunID, event.AttemptID}] = true
 	case events.NodeEvidencePayload:
@@ -52,13 +59,47 @@ func (f *blastFacts) inherit(event events.Event) {
 		if payload.Kind == events.CheckChangedFilesScope {
 			f.abandoned(event.NodeID).addCheck(payload)
 		}
+	case events.PolicyEvaluatedPayload:
+		f.abandoned(event.NodeID).evaluated(event.NodeRunID, permissionsOf(payload))
 	case events.PolicyViolationPayload:
-		if payload.Reason == events.PolicyReasonOutOfScopeWrite {
-			facts := f.abandoned(event.NodeID)
-			facts.outside = true
-			facts.stray = append(facts.stray, payload.Evidence...)
-		}
+		f.abandoned(event.NodeID).violated(payload)
 	}
+}
+
+// started marks a node run as having run; without a policy record its
+// permissions are not held.
+func (a *abandonedFacts) started(nodeRun events.NodeRunID) {
+	if _, known := a.unheld[nodeRun]; !known {
+		a.unheld[nodeRun] = true
+	}
+}
+
+// evaluated records the policy of one node run.
+func (a *abandonedFacts) evaluated(nodeRun events.NodeRunID, record blastradius.Permissions) {
+	a.unheld[nodeRun] = record.Unheld
+	record.Unheld = false // kept per node run
+	a.declared = mergePermissions(a.declared, record)
+}
+
+// violated records one violation as for a node's own run.
+func (a *abandonedFacts) violated(violation events.PolicyViolationPayload) {
+	facts := policyFacts{}
+	facts.violated(violation)
+	a.outside = a.outside || facts.outside
+	a.stray = append(a.stray, facts.stray...)
+	a.unchecked = a.unchecked || facts.unobserved
+}
+
+// permissions is what the abandoned node runs inherit; nil when none started.
+func (a *abandonedFacts) permissions() *blastradius.Permissions {
+	if a.declared == nil && len(a.unheld) == 0 {
+		return nil
+	}
+	record := blastradius.Permissions{}
+	for _, unheld := range a.unheld {
+		record.Unheld = record.Unheld || unheld
+	}
+	return mergePermissions(a.declared, record)
 }
 
 // addCheck records one changed_files_scope check.
@@ -79,7 +120,7 @@ func (f *blastFacts) abandoned(id string) *abandonedFacts {
 		f.inherited = map[string]*abandonedFacts{}
 	}
 	if f.inherited[id] == nil {
-		f.inherited[id] = &abandonedFacts{open: map[execution]bool{}}
+		f.inherited[id] = &abandonedFacts{open: map[execution]bool{}, unheld: map[events.NodeRunID]bool{}}
 	}
 	return f.inherited[id]
 }
@@ -95,6 +136,6 @@ func (f *blastFacts) inheritedBy(id string) *blastradius.Inherited {
 	}
 	return &blastradius.Inherited{
 		ChangedFiles: slices.Clone(facts.changed), OutOfScope: facts.outside, OutOfScopePaths: slices.Clone(facts.stray),
-		Incomplete: facts.unchecked || len(facts.open) > 0,
+		Incomplete: facts.unchecked || len(facts.open) > 0, Permissions: facts.permissions(),
 	}
 }

@@ -3,20 +3,38 @@ package blastradius
 // The producer rows of the F3.9d FR1 table, in evaluation order. Human and
 // Gate rows are in evaluate.
 
-// scopeViolation: an observed changed path lies outside the declared scope
-// (L3). One reason per such path, so the approver sees each of them.
+// scopeViolation: an observed changed path lies outside the declared scope, or
+// an out_of_scope_write violation was recorded (L3). The violation counts
+// whatever the declared scope allows, since paths.write may differ from it. One
+// reason per path, so the approver sees each of them.
 func scopeViolation(facts producer) []finding {
-	if !facts.declared {
-		return nil
-	}
 	var found []finding
 	for _, path := range facts.changes {
-		if !facts.rules.Allows(path) {
-			reason := Reason{Code: CodeScopeViolation, NodeID: facts.node.ID, Path: path}
-			found = append(found, finding{level: L3, reason: reason})
+		if facts.declared && !facts.rules.Allows(path) {
+			found = append(found, violationAt(facts.node.ID, path))
 		}
 	}
+	if recorded := facts.node.OutOfScope; recorded != nil {
+		found = append(found, recordedViolations(facts.node.ID, recorded.Paths)...)
+	}
 	return found
+}
+
+// recordedViolations is one finding per recorded path, and one without a path
+// when a violation recorded none.
+func recordedViolations(nodeID string, paths []string) []finding {
+	if len(paths) == 0 {
+		return []finding{violationAt(nodeID, "")}
+	}
+	found := make([]finding, 0, len(paths))
+	for _, path := range paths {
+		found = append(found, violationAt(nodeID, path))
+	}
+	return found
+}
+
+func violationAt(nodeID, path string) finding {
+	return finding{level: L3, reason: Reason{Code: CodeScopeViolation, NodeID: nodeID, Path: path}}
 }
 
 // scopeUndeclared: observed changes exist but no scope is declared (L3).
@@ -54,10 +72,10 @@ func permissionDeclared(facts producer) []finding {
 	return single(L3, CodePermissionDeclared, facts.node.ID)
 }
 
-// partial reports that an attempt or a scope check left changes unobserved, so
-// the observed ones cannot be said to be all there is.
+// partial reports that an attempt, a scope check or a paths.write scan left
+// changes unobserved, so the observed ones cannot be said to be all there is.
 func partial(node Node) bool {
-	return node.Evidence != nil && node.Evidence.Incomplete || node.ScopeCheck != nil && !node.ScopeCheck.Ran
+	return node.Unobserved || node.Evidence != nil && node.Evidence.Incomplete || node.ScopeCheck != nil && !node.ScopeCheck.Ran
 }
 
 // writesInScope: observed changes, all in scope, in the shared workspace (L2),
@@ -70,14 +88,15 @@ func writesInScope(facts producer) []finding {
 	return single(L2, CodeWritesInScope, facts.node.ID)
 }
 
-// factsMissing: no node_evidence, a scope check that could not run, or no F3.9
-// data (L2). It fails closed: a producer reaches an L1 row only past it.
+// factsMissing: no node_evidence, a check or scan that could not run, no F3.9
+// data, or permissions that nothing holds (L2). It fails closed: a producer
+// reaches an L1 row only past it.
 func factsMissing(facts producer) []finding {
 	node := facts.node
 	if node.Evidence == nil || partial(node) {
 		return single(L2, CodeFactsMissing, node.ID)
 	}
-	if node.Permissions == nil {
+	if node.Permissions == nil || node.Permissions.Unheld {
 		return single(L2, CodePermissionUnknown, node.ID)
 	}
 	return nil
