@@ -235,6 +235,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     openRecentGraph: async () => (data.graph?.opened ? { ok: true, grant: 'story-grant', label: data.graph.opened.label, exists: true } : { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }),
     touchRecent: async () => true,
     closeGraph: async () => true,
+    onGraphsLost: () => () => undefined,
     setUnsaved: () => undefined,
     onSaveBeforeLeave: () => () => undefined,
     // Repository list (F2.13): a copy of the story's entries; add and remove change it, never the story's parameters.

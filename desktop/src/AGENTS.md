@@ -52,8 +52,9 @@ spec before changing a screen, API wrapper or event view. The sibling
   allowed routes. Keep `api.ts` and `editor/api.ts` as thin bridge wrappers;
   coordinate any bridge or API shape change with their owning packages.
 - A bridge call can reject (no engine). Show `bridgeMessage(e)`, never the raw
-  message, and clear busy flags in `finally`. A graph grant dies with the engine
-  (#505 is open): say so and keep the text, do not register paths again.
+  message, and clear busy flags in `finally`. Main registers
+  open graphs again after a restart (#505): say a graph is cut off only when main
+  names its handle (`onGraphsLost`), and keep its text.
 - A commit with no verdict from the engine answers `KEPT`, never `false`: the
   typed text stays in its field (`data-unsaved`) with the reason. Leaving the
   graph and the cut-off banner count such fields.

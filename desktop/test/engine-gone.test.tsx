@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// With the engine gone, no click fails in silence or leaves a button disabled (#506), and an open
-// graph keeps its text and says that it can no longer be saved (#505 is left as it is).
+// With the engine gone, no click fails in silence or leaves a button disabled (#506). A graph the
+// restarted engine did not take back keeps its text and says that it can no longer be saved (#505).
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ const rejected = () => Promise.reject(new Error("Error invoking remote method 'a
 const request = vi.fn()
 const openGraph = vi.fn()
 let engine: (s: EngineStateName) => void
+let lose: (grants: string[]) => void
 let root: Root
 let host: HTMLDivElement
 let g: GraphDocument
@@ -32,6 +33,8 @@ beforeEach(async () => {
   openGraph.mockReset().mockResolvedValue({ ok: true, grant: 'g', label: 'a.yaml' })
   const listeners = new Set<(s: EngineStateName) => void>()
   engine = (s) => listeners.forEach((l) => l(s))
+  const lost = new Set<(grants: string[]) => void>()
+  lose = (grants) => lost.forEach((l) => l(grants))
   Object.assign(window, {
     agentplane: {
       request,
@@ -44,6 +47,7 @@ beforeEach(async () => {
       setUnsaved: () => undefined,
       onSaveBeforeLeave: (handler: () => Promise<boolean>) => ((saveBeforeLeave = handler), () => undefined),
       onEngineState: (l: (s: EngineStateName) => void) => (listeners.add(l), () => void listeners.delete(l)),
+      onGraphsLost: (l: (grants: string[]) => void) => (lost.add(l), () => void lost.delete(l)),
     },
   })
   host = document.createElement('div')
@@ -122,8 +126,21 @@ describe('a rejected bridge call in the editor', () => {
   })
 })
 
-describe('an open graph after the engine went away', () => {
+describe('an open graph the restarted engine did not take back', () => {
   const banner = () => host.querySelector('[data-testid="graph-disconnected"]')
+
+  it('a graph that came back is not cut off, and saves (#505)', async () => {
+    await mount(true)
+    await run(() => g.open())
+    await run(() => g.type(open.text + '# typed\n'))
+    await run(() => engine('stopped'))
+    await run(() => (engine('starting'), lose(['another graph']), engine('running')))
+    expect(banner()).toBeNull()
+    request.mockImplementation(async () => ({ status: 200, body: { hash: 'h2' } }))
+    await run(() => g.save())
+    await vi.waitFor(() => expect(g.doc!.savedText).toBe(open.text + '# typed\n'))
+    expect(request).toHaveBeenCalledWith('PUT', '/graphs/save', { grant: 'g', base_hash: open.hash, text: open.text + '# typed\n' })
+  })
 
   it('keeps the unsaved text, says it cannot be saved and copies it', async () => {
     const writeText = vi.fn(async (_text: string) => undefined)
@@ -133,7 +150,8 @@ describe('an open graph after the engine went away', () => {
     await run(() => g.type(open.text + '# typed\n'))
     expect(banner()).toBeNull()
     await run(() => engine('stopped'))
-    await run(() => (engine('starting'), engine('running')))
+    expect(banner()).toBeNull()
+    await run(() => (engine('starting'), lose(['g']), engine('running')))
     expect(banner()!.textContent).toContain('cannot be saved')
     expect(g.doc!.draft).toBe(open.text + '# typed\n')
     await run(() => host.querySelector<HTMLButtonElement>('[data-testid="graph-copy"]')!.click())
@@ -144,7 +162,7 @@ describe('an open graph after the engine went away', () => {
   it('a clean one is told to open the file again, and a graph opened afterwards is not', async () => {
     await mount(true)
     await run(() => g.open())
-    await run(() => engine('starting'))
+    await run(() => (engine('starting'), lose(['g'])))
     expect(banner()!.textContent).toContain('Open the file again')
     expect(banner()!.querySelector('button')).toBeNull()
     openGraph.mockResolvedValue({ ok: true, grant: 'g2', label: 'a.yaml' })

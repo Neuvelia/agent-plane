@@ -1,4 +1,4 @@
-import { useEngineChanges } from './engine'
+import { useEngineChanges, useGraphsLost } from './engine'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { startRun, validateGraph } from './api'
 import { getCapabilities } from './capabilities'
@@ -60,7 +60,8 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot)
   const mounts = useRef(0)
   useEffect(() => attachSession(session, window, mounts), [session])
-  useEngineChanges((state) => (state === 'running' ? session.reconnect() : session.disconnect()))
+  useGraphsLost((grants) => session.lost(grants))
+  useEngineChanges((state) => (state === 'running' ? session.reconnect() : session.stopped()))
   return {
     ...state,
     setValue: (name: string, value: string) => session.setValue(name, value),

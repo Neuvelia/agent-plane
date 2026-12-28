@@ -848,8 +848,8 @@ async function unsavedOnLeave(app, page, graphDir) {
 }
 
 // F2.5 requirement 11 (#506): the engine is killed, twice. The app says so, a click that needs the
-// engine says why nothing happened, Restart engine brings it back without a reload, and unsaved
-// text survives on screen with a way to save it (the grant itself does not survive: #505).
+// engine says why nothing happened, Restart engine brings it back without a reload, and an open
+// graph with unsaved edits can still be saved, also after a restart from Settings (#505).
 async function engineStops(app, page, graphDir) {
   stepReached('engine stops: a run is waiting')
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -859,11 +859,6 @@ async function engineStops(app, page, graphDir) {
   const notice = () => page.waitForSelector('[data-testid="engine-notice"]', { timeout: 15000 })
   const gone = () => page.waitForSelector('[data-testid="engine-notice"]', { state: 'detached', timeout: 30000 })
   const kill = () => process.kill(sidecarPid(app), 'SIGKILL') // only the engine below this app
-  const openGraph = async () => {
-    await stubOpenDialog(app, file)
-    await page.click('[data-testid="graph-menu"]')
-    await page.click('[data-testid="editor-open"]')
-  }
   await startDemo(app, page)
   await waitStatus(page, 'approve', 'waiting_human')
   kill()
@@ -917,38 +912,24 @@ async function engineStops(app, page, graphDir) {
   await page.waitForFunction(() => /Unsaved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
   kill()
   await notice()
-  await page.waitForSelector('[data-testid="graph-disconnected"]')
   await page.click('[data-testid="yaml-content"]')
   await page.keyboard.press(`${mod}+s`)
   await page.waitForSelector('[data-testid="editor-error"]')
-  assert.match(await page.textContent('[data-testid="editor-error"]'), /could not be saved/)
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /could not be saved: the app could not reach its engine/)
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
   await shot(page, '14-engine-stopped-unsaved')
   await page.click('[data-testid="engine-restart"]')
   await gone()
   assert.match(await page.textContent('[data-testid="yaml-content"]'), /# typed before the crash/)
-  // The check of the text runs again by itself, and the advice to restart is gone.
-  await page.waitForFunction(() => !/Out of date/.test(document.querySelector('[data-testid="editor"]')?.textContent ?? ''), null, { timeout: 15000 })
-  // The refused save stays said, truthfully: the file is still not connected, and no restart is advised.
-  assert.match(await page.textContent('[data-testid="editor-error"]'), /no longer connected to its file/)
-  assert.doesNotMatch(await page.textContent('[data-testid="editor-error"]'), /restart it/)
-  await shot(page, '15-engine-back-unsaved')
-
-  // What the banner tells the person to do, done: copy, open again, discard, paste, save.
-  stepReached('engine stops: the unsaved text is saved the way the banner says')
-  await page.click('[data-testid="graph-copy"]')
-  await page.waitForFunction(() => /Copied/.test(document.querySelector('[data-testid="graph-disconnected"]')?.textContent ?? ''))
-  await openGraph()
-  await page.click('[data-testid="leave-discard"]')
-  await page.waitForSelector('[data-testid="graph-disconnected"]', { state: 'detached' })
-  await page.waitForFunction(() => !document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('# typed'))
+  // The advice to restart is gone, and the graph is still connected to its file.
+  await page.waitForSelector('[data-testid="editor-error"]', { state: 'detached' })
+  assert.equal(await page.isVisible('[data-testid="graph-disconnected"]'), false)
   await page.click('[data-testid="yaml-content"]')
-  await page.keyboard.press(`${mod}+a`)
-  await page.keyboard.press(`${mod}+v`)
-  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('# typed before the crash'))
   await page.keyboard.press(`${mod}+s`)
-  await until('the pasted text in the file', () => fs.readFileSync(file, 'utf8') === original + '# typed before the crash\n')
+  await until('the unsaved text in the file', () => fs.readFileSync(file, 'utf8') === original + '# typed before the crash\n')
+  await shot(page, '15-engine-back-saved')
 
-  stepReached('engine stops: text typed into a step field stays, and Open asks first')
+  stepReached('engine stops: text typed into a step field is saved after the restart')
   await page.click('[data-testid="node-say"]')
   const command = '[data-testid="field-shell.config.command"] input'
   await page.fill(command, '/typed/before/the/crash')
@@ -956,12 +937,47 @@ async function engineStops(app, page, graphDir) {
   await notice()
   await page.click('[data-testid="engine-restart"]')
   await gone()
+  // The field stays disabled until the check made after "running" is answered; a key pressed before goes nowhere.
+  await page.waitForSelector(`${command}:not([disabled])`)
   assert.equal(await page.inputValue(command), '/typed/before/the/crash')
-  assert.match(await page.textContent('[data-testid="graph-disconnected"]'), /what you typed in a field cannot be added/)
-  await page.keyboard.press(`${mod}+o`)
-  await page.click('[data-testid="leave-cancel"]')
-  await page.focus(command)
-  await page.keyboard.press('Escape')
+  await page.press(command, 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/typed/before/the/crash'))
+  await page.click('[data-testid="editor-save"]')
+  await until('the field in the file', () => fs.readFileSync(file, 'utf8').includes('/typed/before/the/crash'))
+
+  stepReached('a restart from Settings keeps the open graph savable')
+  const saved = fs.readFileSync(file, 'utf8')
+  await page.fill(command, '/edited/before/the/restart')
+  await page.press(command, 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/edited/before/the/restart'))
+  const restartFromSettings = async (button, value) => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-execution"]')
+    await page.click(`[data-testid="${button}"]:not([disabled])`)
+    await page.waitForFunction((v) => document.querySelector('[data-testid="settings-concurrency-value"]')?.textContent === v && !!document.querySelector('[data-testid="concurrency-restarted"]') && document.querySelector('[data-testid="settings-concurrency-down"]') !== null, value, { timeout: 20000 })
+    await gone()
+    await page.click('[data-testid="nav-editor"]')
+  }
+  await restartFromSettings('settings-concurrency-down', '1')
+  assert.equal(fs.readFileSync(file, 'utf8'), saved, 'nothing is written by the restart')
+  assert.equal(await page.isVisible('[data-testid="graph-disconnected"]'), false)
+  await page.click('[data-testid="node-say"]')
+  await page.fill(command, '/edited/after/the/restart')
+  await page.press(command, 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/edited/after/the/restart'))
+  await page.click('[data-testid="editor-save"]')
+  await until('the edit in the file', () => fs.readFileSync(file, 'utf8') === saved.replace('/typed/before/the/crash', '/edited/after/the/restart'))
+  if ((await page.evaluate(() => window.agentplane.executionSettings())).cores >= 2) await restartFromSettings('settings-concurrency-up', '2')
+
+  stepReached('engine stops: a file that cannot be registered again is said to be cut off')
+  kill()
+  await notice()
+  fs.unlinkSync(file)
+  fs.mkdirSync(file)
+  await page.click('[data-testid="engine-restart"]')
+  await gone()
+  await page.waitForSelector('[data-testid="graph-disconnected"]')
+  assert.match(await page.textContent('[data-testid="graph-disconnected"]'), /no longer connected to its file/)
   await page.click('[data-testid="graph-menu"]')
   await page.click('[data-testid="editor-close"]')
   await page.click('[data-testid="nav-inbox"]')

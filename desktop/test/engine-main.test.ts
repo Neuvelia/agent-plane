@@ -1,6 +1,6 @@
 // F2.5 requirement 11, the wiring in Electron main itself: main.cjs is loaded with a fake
 // Electron and a fake engine process, and driven through its own IPC handlers.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -49,6 +49,12 @@ interface Main {
   /** The adapter table is read before every start; this lets it wait. */
   releaseCatalogue: () => void
   dir: string
+  /** What the fake engine was sent, and what the page was told, in order. */
+  log: unknown[][]
+  /** Set, a request for a graph grant waits for it. */
+  gate: { grants?: () => Promise<void> }
+  /** The page was replaced. */
+  navigate: () => void
 }
 
 const engineCount = (main: Main, n: number) => vi.waitFor(() => expect(main.engines).toHaveLength(n))
@@ -64,12 +70,24 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   const events = new Map<string, () => void>()
   const engines: Engine[] = []
   const sent: string[] = []
+  const log: unknown[][] = []
+  const contents = new Map<string, () => void>()
+  let grants = 0
+  const gate: Main['gate'] = {}
   const windows: unknown[] = []
   const quit = vi.fn()
   let release = () => {}
   const held = holdCatalogue ? new Promise<void>((r) => (release = r)) : Promise.resolve()
   class Window {
-    webContents = { send: (channel: string, value: string) => channel === 'ap:engine' && sent.push(value), on: () => undefined, setWindowOpenHandler: () => undefined, getURL: () => '' }
+    webContents = {
+      send: (channel: string, value: string) => {
+        if (channel === 'ap:engine') sent.push(value)
+        log.push([channel, value])
+      },
+      on: (name: string, fn: () => void) => void contents.set(name, fn),
+      setWindowOpenHandler: () => undefined,
+      getURL: () => '',
+    }
     constructor() {
       windows.push(this)
     }
@@ -84,7 +102,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   const electron = {
     app: { requestSingleInstanceLock: () => true, isPackaged: false, getPath: () => dir, getVersion: () => '0', whenReady: () => Promise.resolve(), on: (name: string, fn: () => void) => void events.set(name, fn), quit, dock: { setIcon: () => undefined } },
     BrowserWindow: Window,
-    dialog: { showErrorBox: vi.fn(), showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 1 }) },
+    dialog: { showErrorBox: vi.fn(), showOpenDialog: async () => ({ canceled: false, filePaths: [join(dir, 'a.yaml')] }), showMessageBox: async () => ({ response: 1 }) },
     ipcMain: { handle: (name: string, fn: (...a: unknown[]) => unknown) => void handlers.set(name, fn), on: () => undefined },
     nativeTheme: { shouldUseDarkColors: false },
   }
@@ -104,7 +122,15 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   }
   const env = process.env.AGENTPLANE_BIN
   process.env.AGENTPLANE_BIN = binary
-  vi.stubGlobal('fetch', async () => ({ status: 200, ok: true, text: async () => JSON.stringify({ runs: [] }) }))
+  writeFileSync(join(dir, 'a.yaml'), 'x')
+  vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    const body = options?.body === undefined ? undefined : JSON.parse(options.body)
+    log.push([options?.method, new URL(url).pathname, body])
+    const granting = options?.method === 'POST' && url.endsWith('/graphs/grants')
+    if (granting) await gate.grants?.()
+    const answer = granting ? { grant: `engine${++grants}`, label: 'a.yaml', exists: true } : { runs: [] }
+    return { status: granting ? 201 : 200, ok: true, text: async () => JSON.stringify(answer) }
+  })
   forget()
   nodeRequire('../electron/main.cjs')
   cleanup = () => {
@@ -124,6 +150,9 @@ function loadMain({ holdCatalogue = false } = {}): Main {
     emit: (name) => events.get(name)!(),
     releaseCatalogue: () => release(),
     dir,
+    log,
+    gate,
+    navigate: () => contents.get('did-navigate')!(),
   }
 }
 
@@ -211,6 +240,91 @@ describe('the limit on a start', () => {
     expect(main.engines[1]!.killed).toEqual(['SIGKILL'])
     expect(await restart).toMatchObject({ ok: false, reason: 'failed' })
     expect(await main.invoke('ap:engineState')).toBe('stopped')
+  })
+})
+
+describe('an open graph across a restart', () => {
+  const restarted = async (main: Main) => {
+    await died(main)
+    const restart = main.invoke('ap:restartEngine')
+    await engineCount(main, 2)
+    return { restart } // wrapped: it ends only once the test lets the engine announce itself
+  }
+
+  it('is registered again before "running", and requests name the new grant (#505)', async () => {
+    const main = loadMain()
+    await started(main)
+    const opened = await main.invoke<{ grant: string }>('ap:openGraph')
+    const { restart } = await restarted(main)
+    // Sent while the engine is still starting: it waits for the registration.
+    const save = main.invoke('ap:request', 'PUT', '/graphs/save', { grant: opened.grant, base_hash: 'h', text: 't' })
+    main.log.length = 0
+    main.engines[1]!.announce()
+    await restart
+    await save
+    const at = (match: (entry: unknown[]) => boolean) => main.log.findIndex(match)
+    const registered = at((e) => e[1] === '/graphs/grants')
+    expect(registered).toBeGreaterThanOrEqual(0)
+    expect(at((e) => e[0] === 'ap:engine' && e[1] === 'running')).toBeGreaterThan(registered)
+    expect(main.log.find((e) => e[1] === '/graphs/save')![2]).toMatchObject({ grant: 'engine2' })
+    expect(main.log.some((e) => e[0] === 'ap:graphsLost')).toBe(false)
+  })
+
+  it('is started by its new grant', async () => {
+    const main = loadMain()
+    await started(main)
+    const opened = await main.invoke<{ grant: string }>('ap:openGraph')
+    const { restart } = await restarted(main)
+    main.engines[1]!.announce()
+    await restart
+    await main.invoke('ap:request', 'POST', '/runs', { graph_grant: opened.grant, inputs: [] })
+    expect(main.log.at(-1)).toEqual(['POST', '/runs', { graph_grant: 'engine2', inputs: [] }])
+  })
+
+  it('a graph being opened meanwhile waits until the restart is over', async () => {
+    const main = loadMain()
+    await started(main)
+    await main.invoke('ap:openGraph')
+    const gates: (() => void)[] = []
+    main.gate.grants = () => new Promise((open) => gates.push(open))
+    const opening = main.invoke<{ ok: boolean }>('ap:openGraph')
+    await vi.waitFor(() => expect(gates).toHaveLength(1))
+    const { restart } = await restarted(main)
+    main.engines[1]!.announce()
+    await vi.waitFor(() => expect(gates).toHaveLength(2)) // the graph already open
+    gates[0]!() // the engine that is gone had answered
+    for (let turn = 0; turn < 20; turn++) await new Promise((r) => setImmediate(r))
+    expect(gates).toHaveLength(2)
+    main.gate.grants = undefined
+    gates[1]!()
+    await restart
+    expect(await opening).toMatchObject({ ok: true })
+  })
+
+  it('that did not come back is named before "running"', async () => {
+    const main = loadMain()
+    await started(main)
+    const opened = await main.invoke<{ grant: string }>('ap:openGraph')
+    const { restart } = await restarted(main)
+    rmSync(join(main.dir, 'a.yaml'))
+    mkdirSync(join(main.dir, 'a.yaml'))
+    vi.stubGlobal('fetch', async () => ({ status: 422, ok: false, text: async () => '{}' }))
+    main.log.length = 0
+    main.engines[1]!.announce()
+    await restart
+    expect(main.log.filter((e) => e[0] === 'ap:graphsLost' || e[1] === 'running')).toEqual([['ap:graphsLost', [opened.grant]], ['ap:engine', 'running']])
+  })
+
+  it('is not registered once the page that held it was replaced', async () => {
+    const main = loadMain()
+    await started(main)
+    await main.invoke('ap:openGraph')
+    main.navigate()
+    const { restart } = await restarted(main)
+    main.log.length = 0
+    main.engines[1]!.announce()
+    await restart
+    expect(main.log.some((e) => e[1] === '/graphs/grants')).toBe(false)
   })
 })
 

@@ -55,7 +55,7 @@ export interface NewRunState {
   validating: boolean
   /** Choosing a graph failed (dialog or recent entry); not a refused start. */
   pickError: string | null
-  /** The engine went away after this graph was chosen: its grant is gone and it must be chosen again. */
+  /** A restarted engine did not take this graph back: it must be chosen again (#505). */
   disconnected?: boolean
   startError: ApiFailure | null
   busy: boolean
