@@ -83,6 +83,13 @@ contextBridge.exposeInMainWorld('agentplane', {
   setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
   setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),
   restartEngine: () => ipcRenderer.invoke('ap:restartEngine'),
+  // Whether the engine is there (F2.5 requirement 10): 'running', 'starting' or 'stopped', nothing else.
+  engineState: () => ipcRenderer.invoke('ap:engineState'),
+  onEngineState: (listener) => {
+    const forward = (_e, state) => listener(state)
+    ipcRenderer.on('ap:engine', forward)
+    return () => ipcRenderer.removeListener('ap:engine', forward)
+  },
   // Settings, Execution (F2.5i): the default max concurrency, a number only;
   // main validates it against the core bound and keeps the file.
   executionSettings: () => ipcRenderer.invoke('ap:executionSettings'),

@@ -285,6 +285,8 @@ export type ExecutionSaveResult =
   | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown'; settings: ExecutionSettings }
   | { ok: false; code: ExecutionSaveRefusal }
 
+export type EngineStateName = 'running' | 'starting' | 'stopped'
+
 declare global {
   interface Window {
     agentplane: {
@@ -317,6 +319,10 @@ declare global {
       setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
       setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
       restartEngine: () => Promise<EngineRestartResult>
+      /** Whether the engine process is there (F2.5 requirement 10). Main knows; nothing else about it crosses. */
+      engineState: () => Promise<EngineStateName>
+      /** Every change of that state, including planned restarts; returns unsubscribe. */
+      onEngineState: (listener: (state: EngineStateName) => void) => () => void
       executionSettings: () => Promise<ExecutionSettings>
       setMaxConcurrency: (value: number) => Promise<ExecutionSaveResult>
     }
