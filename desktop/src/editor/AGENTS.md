@@ -120,6 +120,7 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 - The plus: `desktop/test/add-after.test.tsx`; the same batches against the edit package in
   `internal/adapter/yamlgraph/edit/add_after_test.go` (fixture `add-after-batches.json`). A preview without a
   verdict (`refused: false`) is a canvas notice, never a missing kind.
+- When an open step menu stays or closes (Find, minimap zoom, selection moving): `desktop/test/editor-step-menu.test.tsx`.
 - Template picker and draft text: `desktop/test/templates.test.tsx`, `desktop/test/template-agent.test.tsx`, stories in `picker.stories.tsx`.
 - Layout, ID suggestion and deletion counts: `desktop/test/editor-layout.test.ts`.
 - Guard against renderer graph rules: `desktop/test/no-graph-rules.test.ts`.
