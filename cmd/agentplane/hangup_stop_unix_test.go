@@ -244,7 +244,8 @@ func TestHangupDuringTheWorkspaceScan(t *testing.T) {
 //
 // roadmap: F3.4-AC2, F3.9-AC9, F3.3-AC2
 func TestHangupBetweenASecretAndItsScan(t *testing.T) {
-	testenv.RequireExecutable(t, "/usr/bin/setsid")
+	testenv.RequireExecutable(t, "/usr/bin/perl") // macOS has no setsid command
+	const ownSession = `/usr/bin/perl -MPOSIX=setsid -e "setsid() > 0 or die; exec @ARGV" /bin/sh`
 	t.Setenv(deliveryEnvName, deliveryValue)
 	// The runner waits a second for the output of a node that has ended. When the
 	// machine is slower than that the node was stopped, which proves nothing here.
@@ -252,7 +253,7 @@ func TestHangupBetweenASecretAndItsScan(t *testing.T) {
 		s, held, repo := store.Store{Dir: t.TempDir()}, newHold(t), scanRepo(t)
 		heir := filepath.Join(t.TempDir(), "heir.sh")
 		writeText(t, heir, "while kill -0 $1 2>/dev/null; do :; done; "+held.script()+"\n")
-		live := startCommand(t, nil, "run", leakingGraph(t, repo, "enforce", "/usr/bin/setsid /bin/sh '"+heir+"' $$ &"), "--store-dir", s.Dir, "--resumable")
+		live := startCommand(t, nil, "run", leakingGraph(t, repo, "enforce", ownSession+" '"+heir+"' $$ &"), "--store-dir", s.Dir, "--resumable")
 		held.await(t, nil)
 		_ = live.command.Process.Signal(syscall.SIGHUP) // it may have ended
 		id := onlyRunID(t, s.Dir)
