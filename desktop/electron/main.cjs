@@ -10,6 +10,7 @@ const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings } = require('./recording.cjs')
 const { createArtifactReader } = require('./artifacts.cjs')
+const { createLeaveGuard, revealWindow } = require('./leaveGuard.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { applyChange, createAgentSettings } = require('./agentSettings.cjs')
@@ -279,6 +280,48 @@ ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestR
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
 
+// Unsaved graph edits (F2.1 requirement 18): the guard of the one window. Only
+// its own renderer may answer, and only a save main asked for.
+let leaveGuard = null
+let guardedContents = null
+ipcMain.on('ap:savedBeforeLeave', (e, id, ok) => {
+  if (e.sender === guardedContents) leaveGuard.answerSave(id, ok)
+})
+ipcMain.on('ap:unsaved', (e, value) => {
+  if (e.sender === guardedContents) leaveGuard.setUnsaved(value)
+})
+
+function guardUnsaved(win) {
+  const contents = win.webContents
+  const alive = (act) => () => {
+    if (!win.isDestroyed()) act()
+  }
+  guardedContents = contents
+  leaveGuard = createLeaveGuard({
+    asking: () => contents.send('ap:leaveAsked'),
+    ask: (options) => {
+      revealWindow(win)
+      return dialog.showMessageBox(win, options)
+    },
+    requestSave: (id) => contents.send('ap:saveBeforeLeave', id),
+    close: alive(() => win.close()),
+    destroy: alive(() => win.destroy()),
+    reload: alive(() => contents.reload()),
+    // Stopping inside `did-start-navigation` crashes Electron 45.
+    stop: () => setImmediate(alive(() => contents.stop())),
+  })
+  const guard = leaveGuard
+  win.on('close', (event) => guard.closeRequested(event))
+  contents.on('will-prevent-unload', (event) => guard.preventUnload(event))
+  // A blocked link starts a navigation too, so only one to the shown page counts.
+  contents.on('did-start-navigation', (_e, url, inPlace, isMainFrame) => {
+    if (isMainFrame && !inPlace && url === contents.getURL()) guard.reloadStarted()
+  })
+  contents.on('did-stop-loading', () => guard.loadStopped())
+  contents.on('did-navigate', () => guard.pageGone())
+  contents.on('render-process-gone', () => guard.pageGone())
+}
+
 function createWindow() {
   const winIcon = windowIcon(process.platform)
   const win = new BrowserWindow({
@@ -304,12 +347,13 @@ function createWindow() {
       webSecurity: true,
     },
   })
+  guardUnsaved(win)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   // A reload drops the renderer's subscriptions without telling us; stop their
   // streams so they do not keep following runs for a page that no longer exists.
-  win.webContents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => {
-    if (!isMainFrame) return
+  // Only once the page is replaced: a navigation can be blocked or stopped.
+  win.webContents.on('did-navigate', () => {
     for (const [id, s] of streams) if (s.sender === win.webContents) s.controller.abort()
   })
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
@@ -338,7 +382,9 @@ if (process.platform !== 'darwin') {
   })
 }
 app.on('window-all-closed', () => app.quit())
-app.on('before-quit', () => {
+// Only here is leaving certain: `before-quit` also runs for a quit the person
+// then cancels, and the engine must keep running for them.
+app.on('will-quit', () => {
   for (const s of streams.values()) s.controller.abort()
   // Closing stdin makes `agentplane serve` cancel active runs and exit.
   sidecar?.stdin?.end()

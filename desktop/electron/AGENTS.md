@@ -13,6 +13,7 @@ spec before changing an IPC or API boundary.
 | Exact renderer request routes | `allowlist.cjs` |
 | The narrow `window.agentplane` bridge and subscriptions | `preload.cjs` |
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |
+| Unsaved graph edits on close, quit and reload: the question, Save, Discard (F2.1) | `leaveGuard.cjs` (wired in `main.cjs`, `setUnsaved` and `onSaveBeforeLeave` in `preload.cjs`; renderer half in `desktop/src/editor/useGraphDocument.ts`) |
 | Recent graph paths held in main-process user data | `recents.cjs` |
 | Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
@@ -156,8 +157,25 @@ spec before changing an IPC or API boundary.
   derived from the file against the value the running sidecar was started
   with. Only a number crosses the bridge; the core count comes back in the
   `ap:executionSettings` view.
-- Keep the sidecar's stdin connected for shutdown, cancel streams before
-  quit, and retain the bounded forced-kill fallback. Sidecar/API failures
+- Leaving with unsaved edits (F2.1 requirement 18). The renderer reports one
+  boolean (`setUnsaved`) and nothing else about the draft; while it is set main
+  stops the window's `close` and asks with an async native dialog (Cancel is
+  default and Escape) without consulting the page, because Chromium gives up on
+  `beforeunload` after about half a second unless a debugger is attached. A
+  navigation to the shown page that starts while the bit is set is a reload:
+  stop it (deferred; stopping inside `did-start-navigation` crashes Electron)
+  and ask. The menu is not changed. `beforeunload`, registered only while
+  unsaved, covers an edit whose bit has not arrived; never ask once an allowed
+  navigation is under way. The bit is forgotten on `did-navigate` and
+  `render-process-gone`, not on `did-start-navigation`, which a blocked link
+  also fires. Only an answer to the save in progress counts. Act on an answer
+  later than the handler's turn: Electron ignores a reload issued right after a
+  cancelled unload. Discard destroys the window, or for a reload permits it
+  until the page is replaced. Test a busy page without a debugger
+  (`desktop/e2e/busy-page.cjs`); Playwright always attaches one.
+- Keep the sidecar's stdin connected for shutdown, end it and cancel streams
+  only in `will-quit` (`before-quit` also runs for a quit that is then
+  cancelled), and retain the bounded forced-kill fallback. Sidecar/API failures
   must remain visible as connection or request errors rather than a guessed
   execution outcome.
 
@@ -183,6 +201,7 @@ requirements, when describing implemented behavior.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
 - Login shell read, precedence, parsing, failures and the value-free view: `desktop/test/login-shell.test.ts`.
 - `execution.json`, the core bound, the `--max-concurrency` argument and the save through the gate: `desktop/test/execution-settings.test.ts`.
+- Leaving with unsaved edits: `desktop/test/leave-guard.test.ts` (main), `desktop/test/unsaved-on-leave.test.tsx` and `unsaved-fields.test.tsx` (renderer), `desktop/e2e/demo.cjs` and `busy-page.cjs`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.
 - API auth, SSE and grant checks: `internal/api/server_test.go`,
   `internal/api/docs_test.go`.

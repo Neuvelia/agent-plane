@@ -42,6 +42,7 @@ export const en = {
   'editor.keepMine': 'Keep mine',
   'editor.reload': 'Reload',
   'editor.saveFailed': 'The file could not be saved: {message}',
+  'editor.saveFailed.notInGraph': 'something you typed is not in the graph yet. Finish or clear that field.',
   'editor.openFailed': 'The graph could not be opened: {message}',
   'editor.leave': 'You have unsaved changes.',
   'editor.leave.save': 'Save',

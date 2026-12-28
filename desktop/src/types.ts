@@ -298,6 +298,10 @@ declare global {
       openRecentGraph: (id: string) => Promise<GraphGrantResult>
       touchRecent: (grant: string) => Promise<boolean>
       closeGraph: (grant: string) => Promise<boolean>
+      /** Tells main whether something typed or edited is not in the file, so it can ask before leaving. */
+      setUnsaved: (value: boolean) => void
+      /** Registers the save main asks for, and the notice that it is asking the person; returns unregister. */
+      onSaveBeforeLeave: (save: () => Promise<boolean>, asked: () => void) => () => void
       repositories: () => Promise<RepositoryList>
       addRepository: () => Promise<RepositoryAddResult>
       removeRepository: (id: string) => Promise<RepositoryRemoveResult>

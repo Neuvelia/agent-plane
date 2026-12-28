@@ -59,7 +59,8 @@ function Shell({ lost }: { lost: boolean }) {
   const polledRuns = usePoll(listRuns, 3000)
   const pending = polled.data?.length ?? 0
   // The open graph lives here so it survives moving to another screen and back.
-  const editor = useGraphDocument()
+  const showEditor = useCallback(() => setRoute({ name: 'editor' }), [])
+  const editor = useGraphDocument({ onSaveRefused: showEditor })
   // Settings reports which of its panes shows, for the breadcrumb.
   // Choosing Settings in the sidebar always opens its main pane, also from one of its own panes
   // (`visit`), without remounting it, so a save in flight and a typed draft are kept.
@@ -177,7 +178,6 @@ function Shell({ lost }: { lost: boolean }) {
     markWelcomeDone()
     setRoute({ name: 'editor' })
   }, [])
-  const showEditor = useCallback(() => setRoute({ name: 'editor' }), [])
   const createFromSetup = useSetupCreate(editor, createdFromSetup, showEditor)
   const crumb = route.name === 'approvals' ? t('nav.approvals') : route.name === 'new' ? t('nav.new') : route.name === 'settings' ? t('nav.settings') : route.name === 'editor' ? t('nav.editor') : route.name === 'inbox' ? t('nav.inbox') : t('nav.runs')
   // Setup takes the whole window: no sidebar, profile or global bar, only its own header and footer.

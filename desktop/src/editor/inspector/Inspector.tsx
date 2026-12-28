@@ -96,10 +96,10 @@ export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
             className="mono"
             disabled={ro}
             onCommit={(s) => {
+              // A blank name goes to the engine too, so its refusal says why.
               const next = s.trim()
-              if (!next) return false
               return edits.apply([{ op: 'rename_node', id: nodeId, new_id: next }], 'rename').then((ok) => {
-                if (ok) onRenamed(next)
+                if (ok === true) onRenamed(next)
                 return ok
               })
             }}
@@ -128,7 +128,7 @@ export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
           </p>
         )}
         {edits.pending && (
-          <div className="banner warn ins-preview" role="alertdialog" aria-label={t('inspector.preview.title')} data-testid="port-preview">
+          <div className="banner warn ins-preview" role="alertdialog" aria-label={t('inspector.preview.title')} data-testid="port-preview" data-unsaved>
             <div>
               <b>{t('inspector.preview.title')}</b>
               <ul>

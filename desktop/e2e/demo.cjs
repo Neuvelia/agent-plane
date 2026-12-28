@@ -547,6 +547,297 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   return { app, page }
 }
 
+// F2.1 requirement 18: unsaved edits survive close, quit and reload. main's native
+// question is stubbed: it answers `leaveAnswer` and records what it asked.
+const CANCEL = 0
+const DISCARD = 1
+const SAVE = 2
+// A busy page with no debugger attached (e2e/busy-page.cjs): Chromium gives up on
+// its `beforeunload` after about half a second, which Playwright's debugger hides.
+function busyPage(file, original) {
+  const out = path.join(work, 'busy-page.json')
+  const run = (leave, answer, busyMs, extra) => {
+    stepReached(`unsaved on leave: busy page ${busyMs} ms, ${leave}, answer ${answer}`)
+    fs.writeFileSync(file, extra?.graph ?? original)
+    fs.rmSync(out, { force: true })
+    const args = ['-r', path.join(__dirname, 'busy-page.cjs'), path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user')}`]
+    const app = require('node:child_process').spawnSync(require('electron'), args, { env: { ...env, AP_SCENARIO: q({ file, out, leave, answer, busyMs, ...extra }) }, encoding: 'utf8', ...syncBound })
+    const cause = app.error ? app.error.message : app.signal ? `killed by ${app.signal}` : app.status ? `exit code ${app.status}` : ''
+    assert.ok(fs.existsSync(out), `${lastStep}: the app wrote no result (${cause || 'exit code 0'}): ${(app.stderr || '').slice(-2000)}`)
+    const result = JSON.parse(fs.readFileSync(out, 'utf8'))
+    assert.equal(result.error, undefined, lastStep)
+    assert.equal(cause, '', `${lastStep}: ${(app.stderr || '').slice(-2000)}`)
+    assert.equal(result.asked.length, 1, `${lastStep}: ${q(result)}`)
+    return { ...result, file: fs.readFileSync(file, 'utf8') }
+  }
+  for (const [leave, busyMs] of [['close', 700], ['quit', 2000], ['reload', 700], ['reload', 2000]]) {
+    const r = run(leave, CANCEL, busyMs)
+    assert.ok(r.text.includes('# typed') && !r.pageReplaced, `${lastStep}: Cancel kept the text: ${q(r)}`)
+    // A close or quit is asked about at once, not after the page is free again.
+    if (leave !== 'reload') assert.ok(r.asked[0].afterMs < 500, `${lastStep}: asked after ${r.asked[0].afterMs} ms`)
+  }
+  for (const leave of ['close', 'reload']) {
+    const r = run(leave, SAVE, 700)
+    assert.ok(r.file.includes('# typed'), `${lastStep}: the edit is in the file`)
+    assert.equal(leave === 'close' ? r.exited : r.pageReplaced, true, lastStep)
+  }
+  // One key press in a large clean graph, then a close while the page is still
+  // rendering it: the first moment an edit is unsaved (no busy loop here).
+  const nodes = Array.from({ length: 600 }, (_, i) => `  n${i}:\n    type: shell\n    config:\n      command: /usr/bin/true\n`).join('')
+  const large = `schema_version: 0\nid: large\ninputs: {}\nnodes:\n${nodes}edges: []\noutputs: {}\n`
+  for (const delay of [{ afterReportMs: 1 }, { afterReportMs: 20 }, { afterKeyMs: 130 }]) {
+    const r = run('close', CANCEL, 0, { ...delay, graph: large })
+    assert.ok(!r.exited && r.text.length > 0, `${lastStep}, ${q(delay)}: the app closed without the edit's question`)
+  }
+  const discarded = run('reload', DISCARD, 2000)
+  assert.equal(discarded.pageReplaced, true)
+  assert.equal(discarded.file, original)
+}
+
+async function unsavedOnLeave(app, page, graphDir) {
+  stepReached('unsaved on leave')
+  const file = path.join(graphDir, 'unsaved.yaml')
+  const original = 'schema_version: 0\nid: unsaved\ninputs: {}\nnodes:\n  build:\n    type: shell\n    config:\n      command: /usr/bin/true\n    outputs:\n      stdout: {type: string}\nedges: []\noutputs: {}\n'
+  fs.writeFileSync(file, original)
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const stubQuestion = () => inMain(app, 'leave question stub', ({ dialog }) => {
+    globalThis.asked = []
+    globalThis.leaveAnswer = 0
+    dialog.showMessageBox = async (win, options) => {
+      globalThis.asked.push(options.message)
+      globalThis.askedOnScreen = win.isVisible() && !win.isMinimized()
+      return { response: globalThis.leaveAnswer }
+    }
+  })
+  const answerWith = (answer) => inMain(app, 'leave answer', (_e, a) => { globalThis.leaveAnswer = a }, answer)
+  const asked = () => inMain(app, 'questions asked', () => globalThis.asked)
+  const questions = async (count) => {
+    for (const end = Date.now() + 10000; (await asked()).length < count; await new Promise((r) => setTimeout(r, 50))) {
+      assert.ok(Date.now() < end, `${lastStep}: no question number ${count}`)
+    }
+    // A question too many would be on its way: give it the time one takes.
+    await new Promise((r) => setTimeout(r, 300))
+    assert.equal((await asked()).length, count, `${lastStep}: asked ${JSON.stringify(await asked())}`)
+  }
+  // Leaving is started from a timer, so the evaluate answers before the app is gone.
+  // 'menu' is View > Reload of Electron's default menu (Ctrl/Cmd+R).
+  const leave = (how) => inMain(app, `ask to ${how}`, ({ app: electron, BrowserWindow, Menu }, h) => {
+    const [win] = BrowserWindow.getAllWindows()
+    const reloadItem = () => Menu.getApplicationMenu().items.flatMap((i) => i.submenu?.items ?? []).find((i) => i.role === 'reload')
+    const act = { close: () => win.close(), quit: () => electron.quit(), reload: () => win.webContents.reload(), menu: () => reloadItem().click(undefined, win, win.webContents) }
+    setTimeout(act[h], 0)
+  }, how)
+  const openFile = async () => {
+    await stubOpenDialog(app, file)
+    await page.click('[data-testid="nav-editor"]')
+    await page.click('[data-testid="editor-open"]')
+    await page.click('[data-testid="view-split"]')
+    await page.waitForSelector('[data-testid="yaml-content"]')
+  }
+  const typeMarker = async (text) => {
+    await page.click('[data-testid="yaml-content"]')
+    await page.keyboard.press(`${mod}+End`)
+    await page.keyboard.type(text)
+    await page.waitForFunction(() => /Unsaved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+  }
+  const onScreen = () => page.locator('[data-testid="yaml-content"]').textContent()
+  const relaunch = async () => {
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+    await stubQuestion()
+  }
+  // Runs `action` and waits for the app and its engine to be gone.
+  const exits = async (what, action) => {
+    stepReached(`unsaved on leave: ${what}`)
+    const engine = sidecarPid(app)
+    const gone = app.waitForEvent('close', { timeout: 15000 })
+    gone.catch(() => {}) // if the action throws, its error is the one to report
+    await action()
+    await gone
+    await until(`${what}: the engine to exit`, () => !alive(engine))
+  }
+  const stays = async (how, count) => {
+    stepReached(`unsaved on leave: ${how}, Cancel`)
+    const engine = sidecarPid(app)
+    const before = await onScreen()
+    await page.evaluate(() => (window.__samePage = true))
+    await leave(how)
+    await questions(count)
+    assert.equal(await onScreen(), before, 'Cancel keeps the text')
+    assert.equal(await page.evaluate(() => window.__samePage), true, 'Cancel keeps the page')
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).status, 200, 'Cancel keeps the engine answering')
+    assert.equal(sidecarPid(app), engine)
+    assert.equal(fs.readFileSync(file, 'utf8'), original)
+  }
+
+  await closeApp(app, 'unsaved on leave: restart')
+  await relaunch()
+  await openFile()
+  await typeMarker('# typed\n')
+  await stays('close', 1)
+  // A hidden window is brought back before the question is attached to it.
+  assert.equal(await inMain(app, 'hide the window', ({ BrowserWindow }) => {
+    const [w] = BrowserWindow.getAllWindows()
+    w.hide()
+    return w.isVisible()
+  }), false)
+  await stays('quit', 2)
+  assert.equal(await inMain(app, 'window shown for the question', () => globalThis.askedOnScreen), true, 'the question is on a window the person can see')
+  await stays('reload', 3)
+  await stays('menu', 4)
+  assert.deepEqual(await asked(), ['Save your changes before closing?', 'Save your changes before closing?', 'Save your changes before reloading?', 'Save your changes before reloading?'])
+  if (!win) {
+    stepReached('unsaved on leave: SIGTERM, Cancel')
+    process.kill(app.process().pid, 'SIGTERM')
+    await questions(5)
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).status, 200)
+  }
+
+  // Reload, Discard: a new page, the file untouched, nothing left to ask about.
+  stepReached('unsaved on leave: reload, Discard')
+  await answerWith(DISCARD)
+  await leave('reload')
+  await page.waitForFunction(() => !window.__samePage && !!document.querySelector('[data-testid="inbox"]'))
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+
+  // Reload, Save.
+  stepReached('unsaved on leave: reload, Save')
+  await openFile()
+  await typeMarker('# kept over reload\n')
+  await answerWith(SAVE)
+  await page.evaluate(() => (window.__samePage = true))
+  await leave('reload')
+  await page.waitForFunction(() => !window.__samePage && !!document.querySelector('[data-testid="inbox"]'))
+  const afterReload = original + '# kept over reload\n'
+  assert.equal(fs.readFileSync(file, 'utf8'), afterReload)
+
+  // Save refused because the file changed on disk: the app stays, on the editor, with the banner.
+  stepReached('unsaved on leave: close, Save refused')
+  await openFile()
+  await typeMarker('# mine\n')
+  await page.click('[data-testid="nav-inbox"]')
+  fs.writeFileSync(file, afterReload + '# theirs\n')
+  await answerWith(SAVE)
+  await leave('close')
+  await page.waitForSelector('[data-testid="conflict-banner"]')
+  assert.match(await onScreen(), /# mine/)
+  assert.equal(fs.readFileSync(file, 'utf8'), afterReload + '# theirs\n', 'a refused save overwrites nothing')
+
+  await answerWith(DISCARD)
+  await exits('close, Discard', () => leave('close'))
+  assert.equal(fs.readFileSync(file, 'utf8'), afterReload + '# theirs\n')
+
+  // A clean document: no question (the stub would answer Cancel and the app would stay).
+  fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await exits('clean, close', () => leave('close'))
+
+  await relaunch()
+  await openFile()
+  await typeMarker('# saved on close\n')
+  await answerWith(SAVE)
+  await exits('close, Save', () => leave('close'))
+  assert.equal(fs.readFileSync(file, 'utf8'), original + '# saved on close\n')
+
+  // Text still in an inspector field: it is committed, then saved.
+  fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await page.click('[data-testid="find-step"]')
+  await page.click('[data-testid="list-node-build"]')
+  await page.focus('[data-testid="field-shell.config.command"] input')
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.type('/usr/bin/printf')
+  await answerWith(SAVE)
+  await exits('uncommitted field, quit, Save', () => leave('quit'))
+  assert.match(fs.readFileSync(file, 'utf8'), /command: \/usr\/bin\/printf/)
+
+  // Text in a field that only its own button submits, and a name the engine refuses.
+  fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await page.click('[data-testid="find-step"]')
+  await page.click('[data-testid="list-node-build"]')
+  await page.fill('[data-testid="add-port-inputs-name"]', 'half')
+  await stays('close', 1)
+  stepReached('unsaved on leave: close, Save with a port name not added')
+  await answerWith(SAVE)
+  await leave('close')
+  await questions(2)
+  assert.equal(await page.textContent('[data-testid="editor-error"] span'), 'The file could not be saved: something you typed is not in the graph yet. Finish or clear that field.')
+  assert.equal(await page.inputValue('[data-testid="add-port-inputs-name"]'), 'half')
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+  await page.fill('[data-testid="add-port-inputs-name"]', '')
+
+  stepReached('unsaved on leave: a blank step name')
+  await page.fill('[data-testid="inspector-rename-input"]', ' ')
+  await page.press('[data-testid="inspector-rename-input"]', 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="inspector-rename-input"]')?.value === 'build' && !document.querySelector('[data-unsaved]'))
+  await answerWith(CANCEL)
+
+  // An engine that does not answer the save: the person is told and can choose again.
+  if (!win) {
+    stepReached('unsaved on leave: close, Save with a stopped engine')
+    await typeMarker('# not answered\n')
+    const engine = sidecarPid(app)
+    await answerWith(SAVE)
+    process.kill(engine, 'SIGSTOP')
+    try {
+      await leave('close')
+      await questions(3)
+      await answerWith(CANCEL)
+      await questions(4)
+      assert.equal((await asked())[3], 'Your changes are not saved yet.')
+    } finally {
+      process.kill(engine, 'SIGCONT')
+    }
+    await until('the save to land', () => fs.readFileSync(file, 'utf8').includes('# not answered'))
+  }
+
+  // A renderer that crashed closes without a question; one that hangs cannot
+  // stop the question, or a clean window from closing.
+  fs.writeFileSync(file, original)
+  await closeApp(app, 'unsaved on leave: restart before the crash')
+  await relaunch()
+  await openFile()
+  await typeMarker('# lost with the renderer\n')
+  await exits('crashed renderer, close', async () => {
+    await inMain(app, 'crash the renderer', ({ BrowserWindow }) => new Promise((resolve) => {
+      const [w] = BrowserWindow.getAllWindows()
+      w.webContents.once('render-process-gone', () => resolve())
+      w.webContents.forcefullyCrashRenderer()
+    }))
+    await leave('close')
+  })
+
+  const hang = async () => {
+    await page.evaluate(() => void setTimeout(() => { for (;;); }, 0))
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  await relaunch()
+  await openFile()
+  await typeMarker('# discarded with the renderer\n')
+  await answerWith(DISCARD)
+  await exits('hung renderer, close, Discard', async () => {
+    await hang()
+    await leave('close')
+  })
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+
+  await relaunch()
+  await openFile()
+  await exits('hung clean renderer, close', async () => {
+    await hang()
+    await leave('close')
+  })
+
+  busyPage(file, original)
+
+  await relaunch()
+  return { app, page }
+}
+
 // F2.14a (ADR-0080): with Claude Code configured and ANTHROPIC_API_KEY not in the app's environment,
 // main asks the login shell ($SHELL, here a fake `zsh` that prints noise around the real /bin/sh) for
 // it. Then a fake shell that never finishes: the name reads not set with the reason, and the shell's
@@ -2175,6 +2466,8 @@ async function repositoryList(app, page, graphDir) {
     if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
     if (!win) ({ app, page } = await loginShellKeys(app, page))
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
+
+    ;({ app, page } = await unsavedOnLeave(app, page, graphDir))
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.

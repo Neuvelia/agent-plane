@@ -293,6 +293,13 @@ it is not available is shown next to the toolbar. Graphs that declare inputs sho
 a `name=value` field. On window focus the editor looks at the file: a clean draft
 follows it silently, a dirty draft gets the conflict banner (Keep mine / Reload).
 
+Closing the window, quitting or reloading with unsaved edits asks Save /
+Discard / Cancel in a native dialog (`electron/leaveGuard.cjs`); Cancel is the
+default. A save that does not succeed keeps the app open and shows the editor.
+The question does not wait for a busy or hung page; a crashed one closes
+without it. A Windows shutdown or sign-out ends the app without a question
+(Electron's documentation; not tested).
+
 CodeMirror (`@codemirror/state`, `view`, `language`, `lang-yaml`, `commands`,
 `@lezer/highlight`, all MIT, exact-pinned) is a renderer-only, development-time
 bundle dependency: it makes no network requests and is loaded lazily, so the
