@@ -62,3 +62,13 @@ func TestAbsPathIsAbsoluteAndIdentityOnUnix(t *testing.T) {
 		t.Errorf("AbsPath(/ws) = %q, want forward slashes only", got)
 	}
 }
+
+func TestRequireNonRootUserSkipsOnlyForUserZero(t *testing.T) {
+	for _, c := range []struct{ euid, skip int }{{0, 1}, {1000, 0}} {
+		r := &recorder{TB: t}
+		requireNonRootUser(r, c.euid, "reason")
+		if r.skip != c.skip || r.fatal != 0 {
+			t.Fatalf("euid %d: skip %d fatal %d, want skip %d", c.euid, r.skip, r.fatal, c.skip)
+		}
+	}
+}

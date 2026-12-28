@@ -111,6 +111,31 @@ what the approver was accepting.
 No event or schema change. Implemented as recommended; owners may object in
 review.
 
+### Amendment 2026-12-28 (T5: permission inputs)
+
+Implemented as recommended; owners may object in review.
+
+- The permission rows read the `policy_evaluated` and `policy_violation` events
+  of the covered node run, not the policy of the asking process.
+- `permission_unknown` also covers a permission that is declared and not
+  applied, and a missing `network` or `paths.write`. A limit that nothing holds
+  says nothing about what the step did, so it cannot lead to L1. No producer
+  reaches L1 today. Only an isolated Agent can, once F3.9b holds its network: a
+  Shell node records no `node_evidence`, and a shared-workspace Agent never has
+  `paths.write` applied.
+- A recorded `out_of_scope_write` is `scope_violation` even for a path that
+  `allowed_paths` allows; `scan_unobserved` of `paths_write` is a missing fact.
+- A requested `paths_write` recorded `unenforceable` is a write limit that was
+  not held, so it is `permission_declared`. Runs of a CLI before #494 and builds
+  without the isolated Agent's integration check record it without any escaping
+  root; the record cannot tell these apart, and they overstate to L3. No event
+  or schema change.
+- The omitted count of a violation is added to `omitted_reasons`.
+- An approval already waiting keeps its recorded level after an upgrade.
+- Node runs a resume abandoned only raise the level.
+- Unchanged: validation, the static level (which does not read `network: on`),
+  blocking, retries and approvals.
+
 ## Alternatives considered
 
 ### Compute the level in the desktop

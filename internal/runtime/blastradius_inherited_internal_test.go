@@ -29,7 +29,7 @@ func TestInheritedFactsOfAbandonedNodeRuns(t *testing.T) {
 	} {
 		facts.inherit(event)
 	}
-	want := &blastradius.Inherited{ChangedFiles: []string{"seen.go"}, OutOfScope: true, OutOfScopePaths: []string{"corrected.go", "left.go", "stray.go"}}
+	want := &blastradius.Inherited{ChangedFiles: []string{"seen.go"}, OutOfScope: &blastradius.OutOfScope{Paths: []string{"corrected.go", "left.go", "stray.go"}}}
 	if got := facts.inheritedBy("work"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("inherited = %+v, want %+v", got, want)
 	}
