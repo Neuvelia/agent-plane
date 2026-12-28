@@ -1,3 +1,4 @@
+import { bridgeMessage } from './engine'
 import { useEffect, useState } from 'react'
 import { listApprovals, listRuns } from './api'
 import { useConnectionReport } from './connection'
@@ -89,10 +90,14 @@ function InboxEmpty({ onNewRun, onOpenGraph, onAllRuns }: { onNewRun: () => void
   const [openError, setOpenError] = useState<string | null>(null)
   async function openGraph() {
     setOpenError(null)
-    const picked = await window.agentplane.openGraph()
-    if ('canceled' in picked) return
-    if (picked.ok) onOpenGraph({ grant: picked.grant, label: picked.label })
-    else setOpenError(picked.message)
+    try {
+      const picked = await window.agentplane.openGraph()
+      if ('canceled' in picked) return
+      if (picked.ok) onOpenGraph({ grant: picked.grant, label: picked.label })
+      else setOpenError(picked.message)
+    } catch (e) {
+      setOpenError(t('editor.openFailed', { message: bridgeMessage(e) }))
+    }
   }
   return (
     <div className="inbox-empty" data-testid="inbox-empty">

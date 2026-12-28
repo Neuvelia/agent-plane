@@ -7,7 +7,7 @@ import { RESTART_TEXT } from './agentConfig'
 // (execution.json) and decides nothing here; the renderer only shows main's view.
 
 /** Why a saved change waits for a restart (the restart gate's refusal). */
-export type PendingReason = 'busy' | 'runs_active' | 'unknown'
+export type PendingReason = 'busy' | 'runs_active' | 'unknown' | 'stopped'
 
 /** What the last save or Restart engine told the person. */
 export type ExecutionOutcome =
@@ -60,18 +60,21 @@ export interface ExecutionNotice {
 const notice = (id: ExecutionNotice['id'], tone: ExecutionNotice['tone'], text: MessageKey, extra: Partial<ExecutionNotice> = {}): ExecutionNotice => ({ id, tone, text, ...extra })
 
 /** The outcome's notice; pending also shows from main's view alone, as after a reload. */
-function outcomeNotices(settings: ExecutionSettings | null, outcome: ExecutionOutcome | null): ExecutionNotice[] {
+function outcomeNotices(settings: ExecutionSettings | null, outcome: ExecutionOutcome | null, stopped: boolean): ExecutionNotice[] {
+  const waits = outcome?.kind === 'pending' || (!outcome && settings?.pending === true)
+  // With the engine stopped nothing is restarted and no run is going: say when the value is used.
+  if (waits && (stopped || (outcome?.kind === 'pending' && outcome.reason === 'stopped'))) return [notice('pending', 'status', 'settings.restart.stopped')]
   if (outcome?.kind === 'restarted') return [notice('restarted', 'status', 'settings.concurrency.restarted')]
   if (outcome?.kind === 'failed') return [notice('failed', 'alert', 'settings.agents.restart.failed')]
   if (outcome?.kind === 'refused') return [notice('refused', 'alert', 'settings.concurrency.refused')]
-  if (outcome?.kind === 'pending') return [notice('pending', 'status', 'settings.concurrency.pending', { reason: RESTART_TEXT[outcome.reason] })]
+  if (outcome?.kind === 'pending') return [notice('pending', 'status', 'settings.concurrency.pending', { reason: outcome.reason === 'stopped' ? undefined : RESTART_TEXT[outcome.reason] })]
   return settings?.pending ? [notice('pending', 'status', 'settings.concurrency.pending')] : []
 }
 
 /** Every notice of the row, in order: the last action's, then the standing warnings of main's view. */
-export function executionNotices(settings: ExecutionSettings | null, outcome: ExecutionOutcome | null, loadFailed: boolean): ExecutionNotice[] {
+export function executionNotices(settings: ExecutionSettings | null, outcome: ExecutionOutcome | null, loadFailed: boolean, stopped = false): ExecutionNotice[] {
   const out = loadFailed ? [notice('load-failed', 'alert', 'settings.concurrency.loadFailed')] : []
-  out.push(...outcomeNotices(settings, outcome))
+  out.push(...outcomeNotices(settings, outcome, stopped))
   if (!settings) return out
   if (settings.clamped && settings.saved !== null && settings.used !== null) out.push(notice('clamped', 'warning', 'settings.concurrency.clamped', { params: { saved: settings.saved, cores: settings.used } }))
   if (settings.file === 'invalid') out.push(notice('file-invalid', 'warning', 'settings.concurrency.fileInvalid'))

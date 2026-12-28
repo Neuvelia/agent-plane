@@ -847,6 +847,142 @@ async function unsavedOnLeave(app, page, graphDir) {
   return { app, page }
 }
 
+// F2.5 requirement 11 (#506): the engine is killed, twice. The app says so, a click that needs the
+// engine says why nothing happened, Restart engine brings it back without a reload, and an open
+// graph with unsaved edits can still be saved, also after a restart from Settings (#505).
+async function engineStops(app, page, graphDir) {
+  stepReached('engine stops: a run is waiting')
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const file = path.join(graphDir, 'engine-stops.yaml')
+  const original = `schema_version: 0\nid: engine-stops\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: ${shellConfig}\nedges: []\noutputs: {}\n`
+  fs.writeFileSync(file, original)
+  const notice = () => page.waitForSelector('[data-testid="engine-notice"]', { timeout: 15000 })
+  const gone = () => page.waitForSelector('[data-testid="engine-notice"]', { state: 'detached', timeout: 30000 })
+  const kill = () => process.kill(sidecarPid(app), 'SIGKILL') // only the engine below this app
+  await startDemo(app, page)
+  await waitStatus(page, 'approve', 'waiting_human')
+  kill()
+  await notice()
+  assert.match(await page.textContent('[data-testid="engine-notice"]'), /The engine stopped\./)
+  await shot(page, '12-engine-stopped-run')
+
+  stepReached('engine stops: restart from the keyboard, the open run settles by itself')
+  await page.focus('[data-testid="engine-restart"]')
+  await page.keyboard.press('Enter')
+  await gone()
+  await waitRunStatus(page, 'interrupted', 20000)
+  assert.notEqual(await status(page, 'approve'), 'running')
+  assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.some((r) => r.status === 'running'), false)
+  sidecarPid(app) // exactly one engine
+
+  stepReached('engine stops: Open graph says why, then works after Restart engine')
+  await page.click('[data-testid="nav-editor"]')
+  kill()
+  await notice()
+  await stubOpenDialog(app, file)
+  await page.click('[data-testid="editor-open"]')
+  await page.waitForSelector('[data-testid="editor-error"]')
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /could not be opened: the app could not reach its engine/)
+  assert.equal(await page.isDisabled('[data-testid="editor-open"]'), false)
+  await shot(page, '13-engine-stopped-open')
+  // A reload keeps saying it: the state is main's, not the page's.
+  await page.reload()
+  await notice()
+  // Every screen, those without the global bar too.
+  for (const screen of ['nav-inbox', 'nav-new', 'nav-settings', 'nav-editor']) {
+    await page.click(`[data-testid="${screen}"]`)
+    assert.equal(await page.isVisible('[data-testid="engine-restart"]'), true, screen)
+  }
+  await page.dblclick('[data-testid="engine-restart"]')
+  await gone()
+  assert.equal(await page.textContent('[data-testid="engine-announce"]'), 'The engine is running again.')
+  sidecarPid(app) // two clicks, one engine
+  await stubOpenDialog(app, file)
+  await page.click('[data-testid="editor-open"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="editor-save-run"]')?.disabled === false, null, { timeout: 15000 })
+  await page.click('[data-testid="editor-save-run"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+
+  stepReached('engine stops: a second crash with unsaved edits')
+  await page.click('[data-testid="nav-editor"]')
+  await page.click('[data-testid="view-split"]')
+  await page.click('[data-testid="yaml-content"]')
+  await page.keyboard.press(`${mod}+End`)
+  await page.keyboard.type('# typed before the crash\n')
+  await page.waitForFunction(() => /Unsaved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+  kill()
+  await notice()
+  await page.click('[data-testid="yaml-content"]')
+  await page.keyboard.press(`${mod}+s`)
+  await page.waitForSelector('[data-testid="editor-error"]')
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /could not be saved: the app could not reach its engine/)
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+  await shot(page, '14-engine-stopped-unsaved')
+  await page.click('[data-testid="engine-restart"]')
+  await gone()
+  assert.match(await page.textContent('[data-testid="yaml-content"]'), /# typed before the crash/)
+  // The advice to restart is gone, and the graph is still connected to its file.
+  await page.waitForSelector('[data-testid="editor-error"]', { state: 'detached' })
+  assert.equal(await page.isVisible('[data-testid="graph-disconnected"]'), false)
+  await page.click('[data-testid="yaml-content"]')
+  await page.keyboard.press(`${mod}+s`)
+  await until('the unsaved text in the file', () => fs.readFileSync(file, 'utf8') === original + '# typed before the crash\n')
+  await shot(page, '15-engine-back-saved')
+
+  stepReached('engine stops: text typed into a step field is saved after the restart')
+  await page.click('[data-testid="node-say"]')
+  const command = '[data-testid="field-shell.config.command"] input'
+  await page.fill(command, '/typed/before/the/crash')
+  kill()
+  await notice()
+  await page.click('[data-testid="engine-restart"]')
+  await gone()
+  // The field stays disabled until the check made after "running" is answered; a key pressed before goes nowhere.
+  await page.waitForSelector(`${command}:not([disabled])`)
+  assert.equal(await page.inputValue(command), '/typed/before/the/crash')
+  await page.press(command, 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/typed/before/the/crash'))
+  await page.click('[data-testid="editor-save"]')
+  await until('the field in the file', () => fs.readFileSync(file, 'utf8').includes('/typed/before/the/crash'))
+
+  stepReached('a restart from Settings keeps the open graph savable')
+  const saved = fs.readFileSync(file, 'utf8')
+  await page.fill(command, '/edited/before/the/restart')
+  await page.press(command, 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/edited/before/the/restart'))
+  const restartFromSettings = async (button, value) => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-execution"]')
+    await page.click(`[data-testid="${button}"]:not([disabled])`)
+    await page.waitForFunction((v) => document.querySelector('[data-testid="settings-concurrency-value"]')?.textContent === v && !!document.querySelector('[data-testid="concurrency-restarted"]') && document.querySelector('[data-testid="settings-concurrency-down"]') !== null, value, { timeout: 20000 })
+    await gone()
+    await page.click('[data-testid="nav-editor"]')
+  }
+  await restartFromSettings('settings-concurrency-down', '1')
+  assert.equal(fs.readFileSync(file, 'utf8'), saved, 'nothing is written by the restart')
+  assert.equal(await page.isVisible('[data-testid="graph-disconnected"]'), false)
+  await page.click('[data-testid="node-say"]')
+  await page.fill(command, '/edited/after/the/restart')
+  await page.press(command, 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/edited/after/the/restart'))
+  await page.click('[data-testid="editor-save"]')
+  await until('the edit in the file', () => fs.readFileSync(file, 'utf8') === saved.replace('/typed/before/the/crash', '/edited/after/the/restart'))
+  if ((await page.evaluate(() => window.agentplane.executionSettings())).cores >= 2) await restartFromSettings('settings-concurrency-up', '2')
+
+  stepReached('engine stops: a file that cannot be registered again is said to be cut off')
+  kill()
+  await notice()
+  fs.unlinkSync(file)
+  fs.mkdirSync(file)
+  await page.click('[data-testid="engine-restart"]')
+  await gone()
+  await page.waitForSelector('[data-testid="graph-disconnected"]')
+  assert.match(await page.textContent('[data-testid="graph-disconnected"]'), /no longer connected to its file/)
+  await page.click('[data-testid="graph-menu"]')
+  await page.click('[data-testid="editor-close"]')
+  await page.click('[data-testid="nav-inbox"]')
+}
+
 // F2.14a (ADR-0080): with Claude Code configured and ANTHROPIC_API_KEY not in the app's environment,
 // main asks the login shell ($SHELL, here a fake `zsh` that prints noise around the real /bin/sh) for
 // it. Then a fake shell that never finishes: the name reads not set with the reason, and the shell's
@@ -1421,6 +1557,11 @@ async function secondStart(previous) {
     // The editor opens in the Visual view; Split shows the YAML too, and the choice is remembered.
     await page.click('[data-testid="view-split"]')
     await page.waitForSelector('[data-testid="yaml-content"]')
+    // Long lines scroll sideways under the line numbers, so those need the editor's own solid background.
+    const backgroundOf = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+    const editorBackground = await backgroundOf('.cm-editor')
+    assert.match(editorBackground, /^rgb\(/, 'the YAML editor has a solid background')
+    assert.equal(await backgroundOf('.cm-gutters'), editorBackground, 'the line numbers cover text scrolled under them')
     await showProblems()
     assert.match(await page.textContent('[data-testid="doc-state"]'), /^Saved/i)
     await typeInEditor('\n# added in the editor\n')
@@ -1519,8 +1660,31 @@ async function secondStart(previous) {
     await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="node-a"]')
     await key('find-step')
-    await key('list-node-a')
-    await key('step-menu-a')
+    // Find moves the view for 300 ms. A menu opened before that starts stays open and ends beside its button.
+    await page.waitForSelector('[data-testid="list-node-a"]')
+    const viewport = () => page.evaluate(() => document.querySelector('.react-flow__viewport').style.transform)
+    const viewSettled = async () => {
+      let last = ''
+      for (let now = await viewport(); now !== last; now = await viewport()) {
+        last = now
+        await page.waitForTimeout(150)
+      }
+    }
+    await viewSettled() // opening the file fits the view, which would end Find's move
+    const beforeMove = await page.evaluate(() => {
+      const before = document.querySelector('.react-flow__viewport').style.transform
+      document.querySelector('[data-testid="list-node-a"]').click()
+      document.querySelector('[data-testid="step-menu-a"]').click()
+      return before
+    })
+    await page.waitForFunction((was) => document.querySelector('.react-flow__viewport').style.transform !== was, beforeMove)
+    await viewSettled()
+    const besideButton = () => page.evaluate(() => {
+      const button = document.querySelector('[data-testid="step-menu-a"]').getBoundingClientRect()
+      const menu = document.querySelector('[data-testid="step-menu"]')
+      return menu !== null && Math.abs(parseFloat(menu.style.left) - button.left) < 2
+    })
+    assert.equal(await besideButton(), true, 'the step menu is open beside its button after the view moved')
     await key('op-connect')
     await key('connect-out-stdout')
     await page.waitForSelector('[data-testid="connect-to-b.inputs.text"]:not([disabled])')
@@ -2555,6 +2719,11 @@ async function secondStart(previous) {
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
 
     ;({ app, page } = await unsavedOnLeave(app, page, graphDir))
+    // A fresh app: unsavedOnLeave ends on a page with its own dialog stubs.
+    await closeApp(app, 'engine stops: restart the app')
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+    await engineStops(app, page, graphDir)
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.

@@ -283,6 +283,13 @@ features:
         status: met
         evidence:
           - "cmd/agentplane/integration_test.go::TestBuiltBinaryExitAndJSON"
+      - id: F0.7-AC3
+        text: "Każda komenda ma pomoc z opisami flag (exit 0), a błąd w wierszu poleceń nazywa nieznaną komendę lub flagę."
+        status: met
+        evidence:
+          - "cmd/agentplane/help_test.go::TestEveryFlagHasADescription"
+          - "cmd/agentplane/help_test.go::TestEveryCommandIsListedByItsParent"
+          - "cmd/agentplane/help_test.go::TestCommandLineMistakesAreNamedAndHintAtHelp"
     out_of_scope:
       - "Interactive TUI pozostaje poza MVP."
     decisions: ["ADR-0007", "ADR-0032"]

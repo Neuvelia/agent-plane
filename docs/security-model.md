@@ -80,6 +80,20 @@ A run store directory that the runner creates gets a `.gitignore` holding `*`, s
 for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
 add the ignore rule yourself. This is not access control: every process running as the user can read the store.
 
+## Terminal output
+
+Node output, agent text, file names and graph text are untrusted. When stdout or stderr is a terminal, the CLI shows
+control, bidirectional and other invisible characters as escapes, so this text cannot move the cursor, clear the
+screen, rename the window or reorder a line. Pipes, files and JSON documents are byte-exact: whatever displays them
+later must treat them as untrusted. JSON stays exact on a terminal too, and JSON encoding leaves some of these
+characters (such as C1 and bidirectional controls) unescaped. A line break is kept, so text can still hold a line
+that reads like a message of the CLI. A character device that is not a terminal is treated as one.
+
+This covers only what the CLI itself prints. It does not confine a node: a node process can still open the terminal
+directly (for example `/dev/tty`) and write control characters to it. A Windows terminal that gives the program a pipe
+instead of a console (Git Bash or mintty without ConPTY) is not recognised as a terminal, so its output is not
+escaped; this case is not tested.
+
 ## Redaction forms
 
 Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,

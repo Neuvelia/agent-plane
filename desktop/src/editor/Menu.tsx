@@ -89,6 +89,22 @@ export function Menu({ open, anchor, onClose, label, width, id, testId, children
     target?.focus({ preventScroll: true })
   }, [open, width, initialFocus])
 
+  // The view can still be moving under an open menu (300 ms after Find): the menu follows its button.
+  useEffect(() => {
+    if (!open || last.current?.kind !== 'element') return
+    const at = last.current
+    let seen = at.el.getBoundingClientRect()
+    const follow = () => {
+      frame = requestAnimationFrame(follow)
+      const now = at.el.getBoundingClientRect()
+      if (!ref.current || !at.el.isConnected || (now.left === seen.left && now.top === seen.top)) return
+      seen = now
+      setStyle(place(at, width, ref.current.offsetHeight))
+    }
+    let frame = requestAnimationFrame(follow)
+    return () => cancelAnimationFrame(frame)
+  }, [open, width])
+
   useEffect(() => {
     if (!open) return
     const down = (e: PointerEvent) => {

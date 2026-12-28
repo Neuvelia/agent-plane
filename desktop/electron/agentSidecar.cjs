@@ -138,9 +138,10 @@ async function activeRuns(request, running) {
  */
 function createRestartGate(deps) {
   let busy = false
+  let booting = false
   let starting = 0
   async function requestRestart() {
-    if (busy) return { ok: false, reason: 'busy' }
+    if (busy || booting) return { ok: false, reason: 'busy' }
     if (starting > 0) return { ok: false, reason: 'runs_active' }
     busy = true
     try {
@@ -164,7 +165,16 @@ function createRestartGate(deps) {
       starting--
     }
   }
-  return { requestRestart, startRun }
+  /** Runs the app's first engine start: a restart asked for meanwhile is refused, so there is never a second engine. */
+  async function firstStart(run) {
+    booting = true
+    try {
+      return await run()
+    } finally {
+      booting = false
+    }
+  }
+  return { requestRestart, startRun, firstStart }
 }
 
 module.exports = { agentEnvNames, sidecarPlan, startWithFallback, activeRuns, createRestartGate, USAGE_EXIT }

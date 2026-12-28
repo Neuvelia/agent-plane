@@ -1,7 +1,7 @@
 import { useFlowAriaLabels } from '../flowLabels'
 import { Background, BackgroundVariant, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, applyNodeChanges, useNodesInitialized, useReactFlow, type Connection, type Edge, type Node, type NodeChange, type OnConnectStart } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
 import { sourceType } from './bindings'
@@ -245,6 +245,13 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
   const selectedId = sel?.kind === 'node' ? sel.id : null
   const selectedNode = selectedId && def ? def.nodes[selectedId] : undefined
   const impact = def && selectedId ? removalImpact(def, selectedId) : null
+  // The step menu acts on the selected step. It closes in the commit that moves the selection
+  // off its step (a layout effect), so no click can land on it in between.
+  useLayoutEffect(() => setMenu((m) => (m && m.id !== selectedId ? null : m)), [selectedId])
+  const closeMenus = () => {
+    setMenu(null)
+    addAfter.close()
+  }
 
   const startRename = () => {
     setRenameTo(selectedId ?? '')
@@ -324,14 +331,15 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
               setSel({ kind: 'edge', from: a, to: b })
             }}
             onPaneClick={() => setSel(null)}
-            onMoveStart={() => {
-              setMenu(null)
-              addAfter.close()
+            onMoveStart={(e) => {
+              // Null when the app moves the view itself (Find, Fit): an open menu stays and follows its button.
+              if (e) closeMenus()
             }}
+            // A wheel over the minimap zooms with a null move event too, and d3 stops it from bubbling.
+            onWheelCapture={closeMenus}
             onNodeDragStart={() => {
               dragging.current = true
-              setMenu(null)
-              addAfter.close()
+              closeMenus()
             }}
             onNodeDragStop={(_, n) => {
               dragging.current = false
@@ -384,7 +392,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
               onKeyDown={(e) => e.key === 'Escape' && setMode(null)}
             >
               <label htmlFor="rename-input">{t('editor.rename.label', { node: selectedId })}</label>
-              <input id="rename-input" className="er-in mono" value={renameTo} onChange={(e) => setRenameTo(e.target.value)} autoFocus data-testid="rename-input" />
+              <input id="rename-input" className="er-in mono" value={renameTo} onChange={(e) => setRenameTo(e.target.value)} autoFocus data-unsaved={renameTo !== selectedId || undefined} data-testid="rename-input" />
               <Button size="sm" variant="primary" type="submit" data-testid="rename-apply">
                 {t('editor.rename.apply')}
               </Button>

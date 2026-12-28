@@ -282,7 +282,9 @@ describe('agent bridge (F2.14 requirement 6)', () => {
       delete nodeRequire.cache[target]
     }
     const names = Object.keys(api).filter((k) => /agent|engine/i.test(k)).sort()
-    expect(names).toEqual(['agentSettings', 'chooseAgentBinary', 'clearAgentBinary', 'connectFoundAgent', 'restartEngine', 'setAgentExtraNames', 'setAgentModel'])
+    // The two engine-state methods (F2.5 requirement 11) take nothing to main and bring one word back.
+    expect(names).toEqual(['agentSettings', 'chooseAgentBinary', 'clearAgentBinary', 'connectFoundAgent', 'engineState', 'onEngineState', 'restartEngine', 'setAgentExtraNames', 'setAgentModel'])
+    api.engineState!('/secret/path')
     api.agentSettings!('/secret/path')
     api.chooseAgentBinary!('claude', '/secret/path')
     api.clearAgentBinary!('claude', '/secret/path')
@@ -291,6 +293,7 @@ describe('agent bridge (F2.14 requirement 6)', () => {
     api.setAgentModel!('opencode', 'a/b', '/secret/path')
     api.setAgentExtraNames!('codex', ['HOME'], '/secret/path')
     expect(invoked).toEqual([
+      ['ap:engineState'],
       ['ap:agentSettings'],
       ['ap:chooseAgentBinary', 'claude'],
       ['ap:clearAgentBinary', 'claude'],

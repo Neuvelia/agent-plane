@@ -38,7 +38,7 @@ func (f *runTimeoutFlag) Set(value string) error {
 // graph's limits.run_timeout_seconds, never extend it.
 func runTimeoutFlagOn(fs *flag.FlagSet) *runTimeoutFlag {
 	f := &runTimeoutFlag{}
-	fs.Var(f, "run-timeout", "cancel the run after this long (for example 10m); it can only shorten the graph's limits.run_timeout_seconds, a longer value has no effect")
+	fs.Var(f, "run-timeout", "cancel the run after duration `D` (for example 10m); it can only shorten the graph's limits.run_timeout_seconds, a longer value has no effect")
 	return f
 }
 

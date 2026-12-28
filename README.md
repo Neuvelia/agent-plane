@@ -117,19 +117,25 @@ or downloads, no auto-update (the app makes no update request).
 
 ```text
 agentplane graph validate PATH [--json]
+agentplane graph permissions PATH [--json]
 agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--watch | --json]
+agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
 agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 agentplane adapters [--json]
 agentplane runs list [--store-dir DIR] [--json]
 agentplane runs show RUN_ID [--store-dir DIR] [--json]
-agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--json | --watch]
+agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--json | --watch]
 agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
 agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
+agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
 agentplane self-check
 agentplane version
 ```
+
+`agentplane help [COMMAND]`, or `-h` or `--help` after any command, prints the commands or the flags of one
+command on stdout and exits 0. `agentplane --version` is the same as `agentplane version`. A command line that
+cannot be read exits 2 with a message on stderr that ends with the `--help` command to run.
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
 API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
@@ -215,6 +221,11 @@ renders retained events after completion; `--watch` renders a live sequence
 prefix immediately and replays its retained tail after completion. Labels are presentation and do not preserve the exact
 original byte stream. `--watch` displays partial log chunks immediately and
 cannot be combined with `--json`.
+
+On a terminal, control characters in the output are shown as escapes such as
+`\x1b` or `\r` instead of being obeyed, so colours from a node do not show
+either. Line breaks and tabs are kept. Redirect to a pipe or a file to get the
+text unchanged; `--json` is never changed.
 
 `--json` writes one JSON document to stdout, without human progress text. The
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,

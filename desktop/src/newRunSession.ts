@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { agentRefusal } from './agentRefusal'
 import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
@@ -40,6 +41,7 @@ export class NewRunSession {
   private pick = 0
   private inspection = 0
   private disposed = false
+  private engineAway = false
   private started = false
   private document: { text: string; hash: string } | null = null
   // The version of the graph on screen, sent with the start.
@@ -79,6 +81,31 @@ export class NewRunSession {
     if (this.disposed) return
     this.disposed = true
     if (this.state.graph) this.release(this.state.graph.grant)
+  }
+
+  /** The restarted engine did not take the chosen graph back: what is on screen stays, but it cannot be checked or started. */
+  lost(grants: string[]): void {
+    if (this.disposed || !this.state.graph || !grants.includes(this.state.graph.grant)) return
+    // An inspection still under way belongs to the old grant.
+    this.inspection++
+    this.set({ disconnected: true, validating: false, validation: null, validationError: translate('newrun.check.cut'), startError: null, reviewing: false, saving: false })
+  }
+
+  /** The engine is not running: nothing is checked again until it is. */
+  stopped(): void {
+    this.engineAway = true
+  }
+
+  /** The engine is running again: read what it knows, the chosen graph included. */
+  reconnect(): void {
+    if (this.disposed) return
+    this.engineAway = false
+    const g = this.state.graph
+    if (g && !this.state.disconnected && !this.state.busy) void this.inspect(g, true)
+    void this.refreshRecent()
+    void this.rereadCapabilities()
+    void this.refreshRepositories()
+    if (this.hasAgents()) void this.refreshAgentSettings()
   }
 
   setValue(name: string, value: string): void {
@@ -128,10 +155,11 @@ export class NewRunSession {
 
   /** Checks the chosen graph again (the file may have been saved meanwhile), keeping what is on screen until the answer arrives. */
   recheck(): void {
+    if (this.engineAway) return
     void this.refreshRepositories()
     if (this.hasAgents()) void this.refreshAgentSettings()
     const g = this.state.graph
-    if (g && !this.state.validating && !this.state.busy && !this.disposed) void this.inspect(g, true)
+    if (g && !this.state.disconnected && !this.state.validating && !this.state.busy && !this.disposed) void this.inspect(g, true)
   }
 
   /** Opens the confirmation summary of an Agent graph and reads what it shows again. Nothing starts. */
@@ -167,7 +195,7 @@ export class NewRunSession {
   }
 
   private mayStart(): boolean {
-    return !this.state.busy && !this.state.saving && !this.disposed && !hasPending(this.state.def, this.state.pending) && unlistedAgentNodes(this.state.def, this.state.repositories).length === 0
+    return !this.state.busy && !this.state.saving && !this.state.disconnected && !this.disposed && !hasPending(this.state.def, this.state.pending) && unlistedAgentNodes(this.state.def, this.state.repositories).length === 0
   }
 
   private hasAgents(): boolean {
@@ -253,7 +281,9 @@ export class NewRunSession {
     const previous = this.state.graph
     this.document = null
     this.reviewedVersion = undefined
-    this.set({ graph: chosen, source, values: {}, pickError: null, pending: {}, saveProblem: null, saving: false })
+    // Choosing the graph again after a restart keeps what was typed for it.
+    const values = this.state.disconnected && previous?.label === chosen.label ? this.state.values : {}
+    this.set({ graph: chosen, source, values, disconnected: false, pickError: null, pending: {}, saveProblem: null, saving: false })
     if (previous && previous.grant !== chosen.grant) this.release(previous.grant)
     void this.inspect(chosen, false)
   }
@@ -262,12 +292,14 @@ export class NewRunSession {
     const inspection = ++this.inspection
     if (!quiet) this.set({ validation: null, validationError: null, startError: null, def: null, validating: true })
     const [checked, doc] = await Promise.all([this.ports.validate(g.grant).catch(unreachable), this.ports.document(g.grant).catch(() => null)])
-    const def = doc?.definition ?? null
+    // A file that could not be read says nothing about it: the form and the picks on screen stay.
+    const def = doc ? doc.definition : this.state.def
     // Another graph was chosen meanwhile, the screen was left, or a newer check of this graph is under way.
     if (!this.isCurrent(g) || inspection !== this.inspection) return
-    this.document = doc ? { text: doc.text, hash: doc.hash } : null
-    // The summary shows the document's definition, so its version wins over validate's.
-    this.reviewedVersion = doc?.version ?? ('message' in checked ? undefined : checked.version)
+    if (doc) this.document = { text: doc.text, hash: doc.hash }
+    // The summary shows the document's definition, so its version wins over validate's; a kept
+    // definition keeps its own.
+    if (doc || !def) this.reviewedVersion = doc?.version ?? ('message' in checked ? undefined : checked.version)
     this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, pending: prunePending(def, this.state.pending) })
     if (agentWorkspace(def).agents === 0) return
     void this.readCapabilities()

@@ -1,3 +1,4 @@
+import { bridgeMessage } from '../engine'
 import type { RecentGraph } from '../types'
 import { sha256Hex } from './hash'
 import type { Op, OpError, OpenResponse, SaveOutcome, StatResponse, ValidateResponse } from './types'
@@ -18,9 +19,13 @@ const failure = (r: { status: number; body: ErrorBody | null }) => ({
 })
 
 export async function openDocument(grant: string): Promise<{ ok: true; doc: OpenResponse } | { ok: false; code: string; message: string }> {
-  const r = await bridge().request<OpenResponse & ErrorBody>('POST', '/graphs/open', { grant })
-  if (r.status === 200 && r.body) return { ok: true, doc: r.body }
-  return failure(r)
+  try {
+    const r = await bridge().request<OpenResponse & ErrorBody>('POST', '/graphs/open', { grant })
+    if (r.status === 200 && r.body) return { ok: true, doc: r.body }
+    return failure(r)
+  } catch (e) {
+    return { ok: false, code: 'unavailable', message: bridgeMessage(e) }
+  }
 }
 
 /** Validates unsaved text. Null means the engine could not be reached. */
@@ -44,7 +49,7 @@ export async function saveDocument(grant: string, baseHash: string | null, text:
     const f = failure(r)
     return { kind: 'failed', code: f.code, message: f.message }
   } catch (e) {
-    return { kind: 'failed', code: 'unavailable', message: e instanceof Error ? e.message : 'the engine could not be reached' }
+    return { kind: 'failed', code: 'unavailable', message: bridgeMessage(e) }
   }
 }
 
@@ -71,7 +76,7 @@ export async function runGrant(grant: string, inputs: string[], graphVersion?: s
     const base = failure(r).message
     return { ok: false, message: first ? `${base}: ${first}` : base }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : 'the engine could not be reached' }
+    return { ok: false, message: bridgeMessage(e) }
   }
 }
 
@@ -90,6 +95,6 @@ export async function editDocument(grant: string, text: string, ops: Op[]): Prom
     if (r.status === 200 && r.body) return { ok: true, doc: r.body }
     return { ...failure(r), detail: r.body?.detail }
   } catch (e) {
-    return { ok: false, code: 'unavailable', message: e instanceof Error ? e.message : 'the engine could not be reached' }
+    return { ok: false, code: 'unavailable', message: bridgeMessage(e) }
   }
 }

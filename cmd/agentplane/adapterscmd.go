@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"text/tabwriter"
@@ -48,15 +47,14 @@ func (t adapterTable) document() adaptersDocument {
 // environment value and writes nothing but its output. Without --json it
 // prints an aligned table of ids and display names only.
 func adaptersCommand(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("adapters", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlagSet("adapters")
 	jsonMode := fs.Bool("json", false, "emit the adapter table as one JSON document")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	if err := parseFlags(fs, args); err != nil || fs.NArg() != 0 {
 		return usageError("adapters", err, wantsJSON(args), stdout, stderr)
 	}
 	table := installedAdapters()
 	if *jsonMode {
-		if err := json.NewEncoder(stdout).Encode(table.document()); err != nil {
+		if err := writeAdapterDocument(stdout, table); err != nil {
 			return presentationError(err, stderr)
 		}
 		return exitOK
@@ -65,6 +63,12 @@ func adaptersCommand(args []string, stdout, stderr io.Writer) int {
 		return presentationError(err, stderr)
 	}
 	return exitOK
+}
+
+// writeAdapterDocument prints table as one JSON document, byte-exact also on a
+// terminal.
+func writeAdapterDocument(out io.Writer, table adapterTable) error {
+	return json.NewEncoder(exactBytes(out)).Encode(table.document())
 }
 
 // writeAdapterTable prints one aligned line per row: id and display name.

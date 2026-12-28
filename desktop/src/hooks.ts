@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getRun, lookupRun } from './api'
+import { useEngineBack } from './engine'
 import { watchLiveElsewhere } from './liveElsewhere'
 import { classifyEnd, initialRun, presentRun, reduceAll, streamLost, type RunView } from './reducer'
 import type { ApEvent, GraphSummary } from './types'
@@ -87,7 +88,8 @@ export function useRunStream(runId: string): RunStream {
       setGraph(d.summary)
       setYaml(d.graph)
       setStoreStatus(d.run.status)
-    })
+      // An engine that is not there ends the stream too, which says so.
+    }, () => undefined)
     const stop = window.agentplane.subscribe(
       runId,
       (e) => {
@@ -107,6 +109,9 @@ export function useRunStream(runId: string): RunStream {
       if (timer) clearTimeout(timer)
     }
   }, [runId, attempt])
+
+  // A restarted engine knows what became of the run: replay it (F2.5 requirement 11).
+  useEngineBack(() => setAttempt((n) => n + 1))
 
   // A run the store says is live in another process: when its writer finishes or
   // dies, replay the stored events by subscribing again (replays are idempotent).

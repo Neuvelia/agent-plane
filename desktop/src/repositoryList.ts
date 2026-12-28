@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useEngineBack } from './engine'
 import type { RepositoryEntry } from './types'
 
 // The F2.13 repository list as the places that choose a workspace read it (the
@@ -9,6 +10,8 @@ import type { RepositoryEntry } from './types'
 /** The repository list, read on mount and again when the window regains focus. Null while unread or unreadable. */
 export function useListedRepositories(): RepositoryEntry[] | null {
   const [items, setItems] = useState<RepositoryEntry[] | null>(null)
+  const [restarts, setRestarts] = useState(0)
+  useEngineBack(() => setRestarts((n) => n + 1))
   useEffect(() => {
     let live = true
     let n = 0
@@ -26,7 +29,7 @@ export function useListedRepositories(): RepositoryEntry[] | null {
       live = false
       window.removeEventListener('focus', load)
     }
-  }, [])
+  }, [restarts])
   return items
 }
 

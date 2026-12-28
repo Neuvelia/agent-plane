@@ -135,6 +135,20 @@ those scopes, arrows move, Enter opens, Escape closes. The shortcuts also work
 outside the palette (G I only when no text field has focus). Spec:
 `docs/features/F2.5d-command-palette.md`; stories: `Screens/Command palette`.
 
+## When the engine stops
+
+If `agentplane serve` exits while the app is open, every screen shows "The engine
+stopped." with a **Restart engine** button (F2.5 requirement 11); the app never
+restarts it because it stopped. Runs that were active are then `interrupted`. After a
+restart, from here or from Settings, the app registers the files of open graphs
+again, so unsaved changes can still be saved and New run keeps the chosen graph.
+Only the same file comes back: when its path now leads elsewhere, the engine
+refuses it or it does not answer within 5 seconds, that graph is no longer connected to its file. Its text stays on
+screen, with a **Copy text** button to carry unsaved changes into the reopened
+file. Text still in a step field is not part of that copy: it stays in the
+field, and Open, New and Close ask before dropping it. A setting saved while
+the engine is stopped is only saved; the next start uses it.
+
 ## Design system and texts (F2.5a)
 
 - `src/design/tokens.json` is a copy of the Tarmind design system's `tokens.json`;

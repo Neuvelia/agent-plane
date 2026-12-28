@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { copyDisplayed } from '../clipboard'
 import { useI18n } from '../i18n'
 import { GraphIllustration } from '../ui/GraphIllustration'
 import { Button } from '../ui/primitives'
@@ -6,7 +7,7 @@ import { GraphCanvas } from './GraphCanvas'
 import { HeaderBar, VIEWS, type EditorView } from './HeaderBar'
 import { ProblemsDrawer, StatusBar, issuesOf } from './IssuesPanel'
 import { firstError, issueCounts, type FocusReq, type Issue } from './issues'
-import { runBlock, type DocState } from './doc'
+import { isDirty, runBlock, type DocState } from './doc'
 import { Glyph } from './glyphs'
 import { selectionFor, useSelection } from './selection'
 import { SidePanel } from './SidePanel'
@@ -101,6 +102,7 @@ function Banners({ g }: { g: GraphDocument }) {
   const { t } = useI18n()
   return (
     <>
+      {g.disconnected && g.doc && <CutOff key={g.doc.grant} doc={g.doc} typed={g.typed} />}
       {g.error && (
         <div className="v2-banner bad" role="alert" data-testid="editor-error">
           <span>{t(g.error.kind === 'open' ? 'editor.openFailed' : g.error.kind === 'edit' ? 'editor.opFailed' : g.error.kind === 'run' ? 'editor.runFailed' : 'editor.saveFailed', { message: g.error.message })}</span>
@@ -126,6 +128,30 @@ function Banners({ g }: { g: GraphDocument }) {
         </div>
       )}
     </>
+  )
+}
+
+/** The restarted engine did not take the open graph back (#505): what that means for the text, and a way to keep it. */
+function CutOff({ doc, typed }: { doc: DocState; typed: boolean }) {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState<boolean | null>(null)
+  const unsaved = doc.isNew || isDirty(doc)
+  return (
+    <div className="v2-banner warn" data-testid="graph-disconnected">
+      {/* Not an alert: the engine notice above it already is one. */}
+      <span role="status">
+        {t(unsaved ? (doc.isNew ? 'editor.cut.new' : 'editor.cut.unsaved') : typed ? 'editor.cut.typed' : 'editor.cut.clean')}
+        {unsaved && typed && ` ${t('editor.cut.fields')}`}
+      </span>
+      {unsaved && (
+        <span className="row">
+          <span role="status">{copied === null ? '' : t(copied ? 'editor.cut.copied' : 'editor.cut.copyFailed')}</span>
+          <Button size="sm" variant="primary" onClick={() => void copyDisplayed(doc.draft).then(setCopied)} data-testid="graph-copy">
+            {t('editor.cut.copy')}
+          </Button>
+        </span>
+      )}
+    </div>
   )
 }
 

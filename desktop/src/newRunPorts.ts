@@ -55,6 +55,8 @@ export interface NewRunState {
   validating: boolean
   /** Choosing a graph failed (dialog or recent entry); not a refused start. */
   pickError: string | null
+  /** A restarted engine did not take this graph back: it must be chosen again (#505). */
+  disconnected?: boolean
   startError: ApiFailure | null
   busy: boolean
   capabilities: CapabilityResult | 'loading' | null
@@ -73,7 +75,7 @@ export interface NewRunState {
 }
 
 /** An error's message, or `fallback` for anything that is not an Error. */
-export const errorMessage = (e: unknown, fallback: string): string => (e instanceof Error ? e.message : fallback)
+export const errorMessage = (e: unknown, fallback: string): string => (e instanceof Error && !e.message.startsWith('Error invoking remote method') ? e.message : fallback)
 
 const unreachableText = 'the engine could not be reached'
 

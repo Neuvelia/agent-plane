@@ -235,6 +235,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     openRecentGraph: async () => (data.graph?.opened ? { ok: true, grant: 'story-grant', label: data.graph.opened.label, exists: true } : { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }),
     touchRecent: async () => true,
     closeGraph: async () => true,
+    onGraphsLost: () => () => undefined,
     setUnsaved: () => undefined,
     onSaveBeforeLeave: () => () => undefined,
     // Repository list (F2.13): a copy of the story's entries; add and remove change it, never the story's parameters.
@@ -265,6 +266,8 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     clearAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentModel: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentExtraNames: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    engineState: async () => 'running' as const,
+    onEngineState: () => () => undefined,
     restartEngine: async () => {
       if (data.execution?.settings) data.execution.settings = { ...data.execution.settings, used: data.execution.settings.saved, pending: false }
       return { ok: true, settings: structuredClone({ ...(data.agents?.settings ?? noAgents), pending: false }) }

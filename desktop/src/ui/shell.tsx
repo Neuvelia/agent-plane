@@ -134,15 +134,15 @@ export interface SearchTrigger {
 /** Bar above the page content: connection state and Search (F2.5d) at the right (the profile sits in the sidebar footer).
  *  On macOS the window has no native title bar, so this bar (with the sidebar's
  *  brand strip) is the drag area (see styles.css `.mac`). */
-export function GlobalBar({ lost, crumbs, search }: { lost: boolean; crumbs?: ReactNode[]; search?: SearchTrigger }) {
+export function GlobalBar({ lost, starting = false, crumbs, search }: { lost: boolean; starting?: boolean; crumbs?: ReactNode[]; search?: SearchTrigger }) {
   const { t } = useI18n()
   return (
     <header className="global-bar">
       {crumbs ? <TopBar crumbs={crumbs} /> : <span />}
       <div className="g-right">
-        <span className={`conn ${lost ? 'bad' : 'ok'}`} data-testid="connection-indicator">
+        <span className={`conn ${lost ? 'bad' : starting ? '' : 'ok'}`} data-testid="connection-indicator">
           <span className="dot sm" aria-hidden="true" />
-          {lost ? t('topbar.lost') : t('topbar.connected')}
+          {t(starting ? 'topbar.starting' : lost ? 'topbar.lost' : 'topbar.connected')}
         </span>
         {search && (
           <span className="search-trigger">

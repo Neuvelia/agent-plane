@@ -41,7 +41,7 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 		err = errors.New("--output must not be the source file")
 	}
 	if err != nil {
-		return usageError(graphImportName, err, wantsJSON(args), jsonReportWriter(req, stdout, stderr), stderr)
+		return importUsageError(req, err, args, stdout, stderr)
 	}
 	data, err := readImportSource(req.source)
 	if err != nil {
@@ -61,19 +61,28 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 	return finishImport(req, report, req.output, exitOK, stdout, stderr)
 }
 
+// importUsageError reports a command line graph import cannot use. Help goes to
+// stdout, although the report writer of an import may be stderr.
+func importUsageError(req importRequest, err error, args []string, stdout, stderr io.Writer) int {
+	var help *helpRequest
+	if errors.As(err, &help) {
+		return writeCommandHelp(help.flags, stdout, stderr)
+	}
+	return usageError(graphImportName, err, wantsJSON(args), jsonReportWriter(req, stdout, stderr), stderr)
+}
+
 // parseImportArgs accepts the flags before and after the one SOURCE argument.
 func parseImportArgs(args []string) (importRequest, error) {
 	var req importRequest
-	fs := flag.NewFlagSet(graphImportName, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&req.from, "from", "", "source format: agentctl-v1")
-	fs.StringVar(&req.output, "output", "", "graph file to write instead of stdout")
-	fs.StringVar(&req.workdir, "workdir", "", "absolute directory that a relative cwd is resolved against")
+	fs := newFlagSet(graphImportName)
+	fs.StringVar(&req.from, "from", "", "source `FORMAT`: agentctl-v1")
+	fs.StringVar(&req.output, "output", "", "write the graph to `FILE` instead of stdout")
+	fs.StringVar(&req.workdir, "workdir", "", "resolve a relative cwd against the absolute `DIR`")
 	fs.BoolVar(&req.allowWeaker, "allow-weaker", false, "import although source restrictions are dropped")
 	fs.BoolVar(&req.json, "json", false, "write the report as one JSON document")
 	var sources []string
 	for {
-		if err := fs.Parse(args); err != nil {
+		if err := parseFlags(fs, args); err != nil {
 			return req, err
 		}
 		if fs.NArg() == 0 {
@@ -206,7 +215,7 @@ func jsonReportWriter(req importRequest, stdout, stderr io.Writer) io.Writer {
 func finishImport(req importRequest, report agentctl.Report, path string, code int, stdout, stderr io.Writer) int {
 	var err error
 	if req.json {
-		err = json.NewEncoder(jsonReportWriter(req, stdout, stderr)).Encode(importJSON(report, path))
+		err = json.NewEncoder(exactBytes(jsonReportWriter(req, stdout, stderr))).Encode(importJSON(report, path))
 	} else {
 		_, err = io.WriteString(stderr, importText(report, code, req.allowWeaker))
 	}

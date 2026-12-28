@@ -1,0 +1,11 @@
+Usage: agentplane runs <command> [flags]
+
+Commands:
+  runs list     List stored runs
+  runs show     Show the events of a stored run
+  runs resume   Continue an interrupted run
+  runs orphans  Report or stop processes a run left behind
+  runs prune    Remove runs past the store's retention
+  runs export   Export a finished run as JSON or CSV
+
+Run "agentplane runs <command> --help" for the flags of a command.

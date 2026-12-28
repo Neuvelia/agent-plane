@@ -10,7 +10,12 @@ export interface GraphDeps {
   showOpen(options: object): Promise<{ canceled: boolean; filePaths: string[] }>
   showSave(options: object): Promise<{ canceled: boolean; filePath?: string }>
   recents: Recents
+  onLost?(handles: string[]): void
+  restarted?(): Promise<void>
 }
+
+/** How long one file may take to be registered again after a restart. */
+export const REGISTER_TIMEOUT_MS: number
 
 export function createGraphHandlers(deps: GraphDeps): {
   openGraph(): Promise<GraphResult>
@@ -19,4 +24,8 @@ export function createGraphHandlers(deps: GraphDeps): {
   openRecentGraph(id: unknown): Promise<GraphResult>
   touchRecent(grant: unknown): boolean
   closeGraph(grant: unknown): Promise<boolean>
+  translate(body: unknown): unknown
+  forgetGrants(): void
+  registerAll(): Promise<void>
+  closeAll(): Promise<void>
 }

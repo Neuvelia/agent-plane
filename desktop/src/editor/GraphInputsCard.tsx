@@ -5,7 +5,7 @@ import { AddBindingForm } from './AddBindingForm'
 import { removeOp } from './bindings'
 import { graphInputRows } from './graphData'
 import { describeChange, PORT_TYPES, type Change } from './inspector/model'
-import { TextCommit } from './inspector/TextCommit'
+import { KEPT, TextCommit } from './inspector/TextCommit'
 import type { Definition, Op } from './types'
 import type { GraphDocument } from './useGraphDocument'
 
@@ -38,11 +38,11 @@ export function GraphInputsCard({ g, def, readOnly }: Props) {
   const errorId = `${uid}-error`
 
   // Every change is one batch; a refusal is shown here and changes nothing.
-  const send = async (ops: Op[], done?: string): Promise<boolean> => {
+  const send = async (ops: Op[], done?: string): Promise<boolean | typeof KEPT> => {
     const r = await g.applyOps(ops, { quiet: true })
     setRefusal(r.ok ? null : r.message)
     if (r.ok && done) announce(done)
-    return r.ok
+    return r.ok || (r.kept ? KEPT : false)
   }
 
   // Removing an input that has bindings is previewed: the engine says what goes with it.
@@ -131,7 +131,7 @@ export function GraphInputsCard({ g, def, readOnly }: Props) {
               </ul>
             </div>
             <span className="row">
-              <Button size="sm" variant="primary" data-testid="graph-input-preview-apply" onClick={() => void send([{ op: 'remove_graph_input', id: removal.name }], t('editor.graphInputs.announce.removed', { name: removal.name })).then((ok) => ok && setRemoval(null))}>
+              <Button size="sm" variant="primary" data-testid="graph-input-preview-apply" onClick={() => void send([{ op: 'remove_graph_input', id: removal.name }], t('editor.graphInputs.announce.removed', { name: removal.name })).then((ok) => ok === true && setRemoval(null))}>
                 {t('editor.graphInputs.previewApply')}
               </Button>
               <Button size="sm" onClick={() => setRemoval(null)} data-testid="graph-input-preview-cancel">
@@ -147,7 +147,7 @@ export function GraphInputsCard({ g, def, readOnly }: Props) {
             onSubmit={(e) => {
               e.preventDefault()
               if (!name.trim()) return
-              void send([{ op: 'add_graph_input', id: name.trim(), type, required }], t('editor.graphInputs.announce.added', { name: name.trim() })).then((ok) => ok && setName(''))
+              void send([{ op: 'add_graph_input', id: name.trim(), type, required }], t('editor.graphInputs.announce.added', { name: name.trim() })).then((ok) => ok === true && setName(''))
             }}
           >
             <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphInputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphInputs.newName')} data-testid="add-graph-input-name" />

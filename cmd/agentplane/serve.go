@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -34,23 +33,22 @@ var serveStdin io.Reader = os.Stdin
 // line {"port":N,"token":"..."} on stdout for the parent process and nothing
 // else there; the token is never logged or placed in a URL.
 func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
-	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes per run")
+	fs := newFlagSet("serve")
+	dir := fs.String("store-dir", defaultStoreDir, "run store `DIR`")
+	concurrency := fs.Int("max-concurrency", 2, "run at most `N` nodes of a run at once")
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store")
 	resumable := fs.Bool("resumable", false, "store what a later resume needs: complete, unredacted graph input and accepted output values and the launch settings")
 	policyModeText := policyModeFlag(fs)
 	var redactEnv inputFlags
-	fs.Var(&redactEnv, "redact-env", "redact a named environment value from events and run results; repeatable")
+	fs.Var(&redactEnv, "redact-env", "redact the value of the environment variable `NAME` from events and run results; repeatable")
 	var isolation isolationFlags
 	isolation.register(fs)
 	grace := cancelGraceFlag(fs)
 	adapters := installedAdapters()
 	serveAgents := registerServeAdapterFlags(fs, adapters)
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	if err := parseFlags(fs, args); err != nil || fs.NArg() != 0 {
 		return usageError("serve", err, false, stdout, stderr)
 	}
 	term, err := parseTermination(*grace, escalation(ctx))

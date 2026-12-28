@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n'
+import { useEngineBack } from '../engine'
 import { useI18n } from '../i18n'
 import type { RecordingPreference, RecordingSaveResult, RecordingSettings } from '../types'
 import { Button } from '../ui/primitives'
@@ -97,6 +98,8 @@ export function useRecording(): Recording {
       alive.current = false
     }
   }, [])
+  // A restarted engine may record differently. Names being typed are not replaced.
+  useEngineBack(() => void window.agentplane.recordingSettings().then((s) => alive.current && setCurrent(s), () => undefined))
 
   const save = async (next: RecordingPreference, onSaved: (saved: string[]) => void) => {
     setBusy(true)

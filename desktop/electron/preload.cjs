@@ -59,6 +59,12 @@ contextBridge.exposeInMainWorld('agentplane', {
   openRecentGraph: (id) => ipcRenderer.invoke('ap:openRecentGraph', id),
   touchRecent: (grant) => ipcRenderer.invoke('ap:touchRecent', grant),
   closeGraph: (grant) => ipcRenderer.invoke('ap:closeGraph', grant),
+  // Open graphs whose file the restarted engine did not take back (#505): their handles.
+  onGraphsLost: (listener) => {
+    const handler = (_e, grants) => listener(grants)
+    ipcRenderer.on('ap:graphsLost', handler)
+    return () => ipcRenderer.removeListener('ap:graphsLost', handler)
+  },
   // Repository list (F2.13): the folder dialog runs in main and entries are addressed
   // by id. No method here takes a path; the renderer only reads each root as display text.
   repositories: () => ipcRenderer.invoke('ap:repositories'),
@@ -83,6 +89,14 @@ contextBridge.exposeInMainWorld('agentplane', {
   setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
   setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),
   restartEngine: () => ipcRenderer.invoke('ap:restartEngine'),
+  // Whether the engine is there (F2.5 requirement 11): 'running', 'starting' or 'stopped' ('recovering' as
+  // an answer only), nothing else.
+  engineState: () => ipcRenderer.invoke('ap:engineState'),
+  onEngineState: (listener) => {
+    const forward = (_e, state) => listener(state)
+    ipcRenderer.on('ap:engine', forward)
+    return () => ipcRenderer.removeListener('ap:engine', forward)
+  },
   // Settings, Execution (F2.5i): the default max concurrency, a number only;
   // main validates it against the core bound and keeps the file.
   executionSettings: () => ipcRenderer.invoke('ap:executionSettings'),
