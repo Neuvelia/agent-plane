@@ -1,7 +1,13 @@
 # ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API
 
-**Status:** proposed
+**Status:** withdrawn (2026-12-28); proposed 2026-11-27
 **Date:** 2026-11-27
+
+> **Withdrawn 2026-12-28.** The repository no longer has a funded Anthropic API
+> key, so every review ended in `api_error` and a red status. The workflow, its
+> instructions and `scripts/reviewwarrior` were removed; no pull request content
+> is sent to the Anthropic API by this repository's CI. The text below is kept as
+> the record of the decision; the paths it names exist only in Git history.
 
 ## Context
 
