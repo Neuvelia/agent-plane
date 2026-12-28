@@ -60,6 +60,22 @@ func RequireUnixPermissions(t testing.TB) {
 // bits; use it to guard a single assertion instead of skipping the whole test.
 func HasUnixPermissions() bool { return runtime.GOOS != "windows" }
 
+// RequireNonRootUser skips t when the effective user is root, which ignores
+// permission bits (a directory with mode 0 can still be read); reason says
+// what the test needs the permission bits to deny. Agent containers usually run
+// as root (#514).
+func RequireNonRootUser(t testing.TB, reason string) {
+	t.Helper()
+	requireNonRootUser(t, os.Geteuid(), reason)
+}
+
+func requireNonRootUser(t testing.TB, euid int, reason string) {
+	t.Helper()
+	if euid == 0 {
+		t.Skipf("root ignores permission bits: %s", reason)
+	}
+}
+
 // SkipOnWindows skips t with reason on Windows, for fixtures the platform
 // cannot create (file names or argv bytes its APIs reject or rewrite).
 func SkipOnWindows(t testing.TB, reason string) {
