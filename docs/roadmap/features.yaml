@@ -584,6 +584,7 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs"
+          - "desktop/test/edit-queue.test.tsx::F2.2-AC2"
     out_of_scope:
       - "Form builder dla dowolnych pluginów później."
     decisions: ["ADR-0020", "ADR-0021"]
