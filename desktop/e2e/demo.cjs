@@ -552,6 +552,37 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
 const CANCEL = 0
 const DISCARD = 1
 const SAVE = 2
+// A busy page with no debugger attached (e2e/busy-page.cjs): Chromium gives up on
+// its `beforeunload` after about half a second, which Playwright's debugger hides.
+function busyPage(file, original) {
+  const out = path.join(work, 'busy-page.json')
+  const run = (leave, answer, busyMs) => {
+    stepReached(`unsaved on leave: busy page ${busyMs} ms, ${leave}, answer ${answer}`)
+    fs.writeFileSync(file, original)
+    fs.rmSync(out, { force: true })
+    const args = ['-r', path.join(__dirname, 'busy-page.cjs'), path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user')}`]
+    require('node:child_process').spawnSync(require('electron'), args, { env: { ...env, AP_SCENARIO: q({ file, out, leave, answer, busyMs }) }, ...syncBound })
+    const result = JSON.parse(fs.readFileSync(out, 'utf8'))
+    assert.equal(result.error, undefined, lastStep)
+    assert.equal(result.asked.length, 1, `${lastStep}: ${q(result)}`)
+    return { ...result, file: fs.readFileSync(file, 'utf8') }
+  }
+  for (const [leave, busyMs] of [['close', 700], ['quit', 2000], ['reload', 700], ['reload', 2000]]) {
+    const r = run(leave, CANCEL, busyMs)
+    assert.ok(r.text.includes('# typed') && !r.pageReplaced, `${lastStep}: Cancel kept the text: ${q(r)}`)
+    // A close or quit is asked about at once, not after the page is free again.
+    if (leave !== 'reload') assert.ok(r.asked[0].afterMs < 500, `${lastStep}: asked after ${r.asked[0].afterMs} ms`)
+  }
+  for (const leave of ['close', 'reload']) {
+    const r = run(leave, SAVE, 700)
+    assert.ok(r.file.includes('# typed'), `${lastStep}: the edit is in the file`)
+    assert.equal(leave === 'close' ? r.exited : r.pageReplaced, true, lastStep)
+  }
+  const discarded = run('reload', DISCARD, 2000)
+  assert.equal(discarded.pageReplaced, true)
+  assert.equal(discarded.file, original)
+}
+
 async function unsavedOnLeave(app, page, graphDir) {
   stepReached('unsaved on leave')
   const file = path.join(graphDir, 'unsaved.yaml')
@@ -608,6 +639,7 @@ async function unsavedOnLeave(app, page, graphDir) {
     stepReached(`unsaved on leave: ${what}`)
     const engine = sidecarPid(app)
     const gone = app.waitForEvent('close', { timeout: 15000 })
+    gone.catch(() => {}) // if the action throws, its error is the one to report
     await action()
     await gone
     await until(`${what}: the engine to exit`, () => !alive(engine))
@@ -702,8 +734,52 @@ async function unsavedOnLeave(app, page, graphDir) {
   await exits('uncommitted field, quit, Save', () => leave('quit'))
   assert.match(fs.readFileSync(file, 'utf8'), /command: \/usr\/bin\/printf/)
 
-  // A renderer that crashed or hangs never answers: the window still closes.
+  // Text in a field that only its own button submits, and a name the engine refuses.
   fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await page.click('[data-testid="find-step"]')
+  await page.click('[data-testid="list-node-build"]')
+  await page.fill('[data-testid="add-port-inputs-name"]', 'half')
+  await stays('close', 1)
+  stepReached('unsaved on leave: close, Save with a port name not added')
+  await answerWith(SAVE)
+  await leave('close')
+  await questions(2)
+  await page.waitForFunction(() => /not in the graph yet/.test(document.body.textContent))
+  assert.equal(await page.inputValue('[data-testid="add-port-inputs-name"]'), 'half')
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+  await page.fill('[data-testid="add-port-inputs-name"]', '')
+
+  stepReached('unsaved on leave: a blank step name')
+  await page.fill('[data-testid="inspector-rename-input"]', ' ')
+  await page.press('[data-testid="inspector-rename-input"]', 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="inspector-rename-input"]')?.value === 'build' && !document.querySelector('[data-unsaved]'))
+  await answerWith(CANCEL)
+
+  // An engine that does not answer the save: the person is told and can choose again.
+  if (!win) {
+    stepReached('unsaved on leave: close, Save with a stopped engine')
+    await typeMarker('# not answered\n')
+    const engine = sidecarPid(app)
+    await answerWith(SAVE)
+    process.kill(engine, 'SIGSTOP')
+    try {
+      await leave('close')
+      await questions(3)
+      await answerWith(CANCEL)
+      await questions(4)
+      assert.equal((await asked())[3], 'Your changes are not saved yet.')
+    } finally {
+      process.kill(engine, 'SIGCONT')
+    }
+    await until('the save to land', () => fs.readFileSync(file, 'utf8').includes('# not answered'))
+  }
+
+  // A renderer that crashed closes without a question; one that hangs cannot
+  // stop the question, or a clean window from closing.
+  fs.writeFileSync(file, original)
+  await closeApp(app, 'unsaved on leave: restart before the crash')
   await relaunch()
   await openFile()
   await typeMarker('# lost with the renderer\n')
@@ -716,14 +792,28 @@ async function unsavedOnLeave(app, page, graphDir) {
     await leave('close')
   })
 
-  await relaunch()
-  await openFile()
-  await typeMarker('# lost with the renderer\n')
-  await exits('hung renderer, close', async () => {
+  const hang = async () => {
     await page.evaluate(() => void setTimeout(() => { for (;;); }, 0))
     await new Promise((r) => setTimeout(r, 300))
+  }
+  await relaunch()
+  await openFile()
+  await typeMarker('# discarded with the renderer\n')
+  await answerWith(DISCARD)
+  await exits('hung renderer, close, Discard', async () => {
+    await hang()
     await leave('close')
   })
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+
+  await relaunch()
+  await openFile()
+  await exits('hung clean renderer, close', async () => {
+    await hang()
+    await leave('close')
+  })
+
+  busyPage(file, original)
 
   await relaunch()
   return { app, page }
