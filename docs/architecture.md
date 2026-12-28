@@ -261,8 +261,10 @@ A run's durable state is exactly its append-only event log
 - Retention is explicit: `tarmind runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
-Larger artifacts (F3.5), graph versioning (F3.6) and export (F3.7) remain later
-work. Git still supplies graph and repository version context.
+Larger artifacts are stored beside the log (F3.5: full Shell logs with
+`--keep-shell-logs`), a run records the graph snapshot and version it ran (F3.6) and
+`runs export` writes a finished run as JSON or CSV (F3.7). Git supplies repository
+version context.
 
 ## Workspace isolation direction
 
@@ -272,7 +274,8 @@ The progression is:
    standalone Shell nodes use);
 2. Git worktree per unit/node: implemented by F3.1 as opt-in
    `isolation: worktree` on loop Agent units, and by F3.1c on loop Shell units (see "Workspace isolation facts");
-3. process-level restrictions (F3.9, not started);
+3. process-level restrictions (F3.9, in progress: some launches and changes are
+   refused or detected, see "Secret and policy facts"; processes are not confined);
 4. optional container isolation;
 5. ephemeral VM/sandbox for managed execution.
 
@@ -346,8 +349,8 @@ carries `method` (`graceful|forced|already_exited`), `grace_ms`, `elapsed_ms` an
 an optional field of `node_finished`, `node_terminated` and `run_finished`, valid
 only on a `cancelled` status or a `timeout` failure. `attempt_finished.outcome`
 gains `timeout`. Readers of schemas 1-11 are unchanged. The reason is derived from
-a typed `run.CancelCause` read with `run.ReasonOf`, never from error text. This
-change defines the shapes only; the runtime emits them in a later F3.4 task.
+a typed `run.CancelCause` read with `run.ReasonOf`, never from error text. The
+runtime emits these events (`internal/runtime/timeout.go`, `cancel_request.go`).
 
 ## Secret and policy facts (F3.8/F3.9)
 
