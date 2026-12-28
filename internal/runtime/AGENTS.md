@@ -77,7 +77,8 @@ The root `AGENTS.md` still applies. This file adds rules for
   refuses to rerun a node that an enforced policy had blocked), and
   `run_resumed` is its first event. Kept nodes are never executed. What a live run
   builds up from events must be restored in `resume.go`: node states and outputs,
-  the blast-radius facts of accepted node runs, those of abandoned ones beside
+  the blast-radius facts of accepted node runs (`blastradius.go`, the policy
+  records in `blastradius_policy.go`), those of abandoned ones beside
   them (`blastradius_inherited.go`: they only raise the level, F3.3-Q14),
   the per-run budgets and the graph inputs' `value_recorded` a cut log lacks. A new
   piece of run state that later nodes read needs a restore there and a test.
