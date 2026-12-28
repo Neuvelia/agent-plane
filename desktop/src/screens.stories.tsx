@@ -248,7 +248,7 @@ export const InspectorFilterSlow: S = { ...inspector(demoApprove, 'succeeded', '
 export const InspectorFilterFailed: S = { ...inspector(demoReject, 'failed', 'end'), play: openOverview('nodes-failed') }
 // Too few finished nodes: Slow is disabled and says why.
 export const InspectorSlowUnavailable: S = { ...inspector(runningParallel, 'running', 'open'), play: openOverview() }
-// #534: both attempts of "flaky" were recorded 5 s after they ended; the timeline shows a wait, not a long attempt.
+// #534: attempt 1 of "flaky" was recorded 5 s after it ended, because "fast" ran that long; the timeline shows a wait, not a long attempt.
 export const InspectorBatchWait: S = { ...inspector(demoBatchWait, 'succeeded', 'end'), play: openOverview() }
 // ADR-0079: Stop run on a running run, over the recorded cancel (test/fixtures/cancelled.yaml).
 const cancelRun = (events: ApEvent[], cancel?: CancelStory): BridgeRun => ({ ...recorded(events, 'running', cancelGraph, cancelYaml, 'open'), cancel })

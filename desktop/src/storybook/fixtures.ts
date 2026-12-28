@@ -227,19 +227,21 @@ export function withTiers(events: ApEvent[], tiers: { tier: number; adapter: str
 export const fixIssueTiers = withTiers(fixIssueFailed, [{ tier: 1, adapter: 'codex' }, { tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 export const fixIssueTiersRunning = withTiers(fixIssueRunning, [{ tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 
-/** #534: a recorded stream whose attempts keep their own time as duration_ms while each was recorded `waitMs` later, as when a slower node shares the batch. */
-export function withBatchWait(events: ApEvent[], waitMs: number): ApEvent[] {
-  let waited = 0
-  const started = new Map<string, number>()
-  return events.map((e) => {
+/** #534: the recorded demo with "fast" ending `waitMs` later. "flaky" shares its first batch, so attempt 1 keeps its own time and is recorded that much later. */
+export function withSlowPeer(events: ApEvent[], waitMs: number): ApEvent[] {
+  const slow = events.findIndex((e) => e.type === 'node_finished' && e.node_id === 'fast')
+  const longer = new Set(['fast', 'flaky', undefined])
+  const started = new Map(events.filter((e) => e.type === 'attempt_started').map((e) => [e.attempt_id, Date.parse(e.timestamp)]))
+  return events.map((e, i) => {
+    if (i < slow) return e
     const at = Date.parse(e.timestamp)
-    if (e.type === 'attempt_started') started.set(e.attempt_id!, at)
-    const own = e.type === 'attempt_finished' ? at - started.get(e.attempt_id!)! : undefined
-    if (own !== undefined) waited += waitMs
-    return { ...e, timestamp: new Date(at + waited).toISOString(), payload: own === undefined ? e.payload : { ...e.payload, duration_ms: own } }
+    const payload = { ...e.payload }
+    if (e.type === 'attempt_finished') payload.duration_ms = at - started.get(e.attempt_id)!
+    if ((e.type === 'node_finished' || e.type === 'run_finished') && longer.has(e.node_id)) payload.duration_ms = Number(payload.duration_ms) + waitMs
+    return { ...e, timestamp: new Date(at + waitMs).toISOString(), payload }
   })
 }
-export const demoBatchWait = withBatchWait(demoApprove, 5000)
+export const demoBatchWait = withSlowPeer(demoApprove, 5000)
 
 /** F1.4c: the recorded loop with a baseline_check before attempt 1 (the recording has no `loop.baseline`). A stopping one ends the run there. */
 export function withBaseline(events: ApEvent[], payload: Record<string, unknown>): ApEvent[] {

@@ -8,7 +8,7 @@ import { agentTime, MAX_TIMELINE_COLUMNS, timeline } from '../src/insight'
 import { filterCounts, filterUnavailable, matchingNodes, slowThresholdMs } from '../src/nodeFilter'
 import { outcomeSummary } from '../src/outcome'
 import { MAX_EVENT_ROWS, nodeView, reduceAll, settle, type RunView } from '../src/reducer'
-import { agentScopeGraph, demoGraph, exhaustedGraph } from '../src/storybook/fixtures'
+import { agentScopeGraph, demoBatchWait, demoGraph, exhaustedGraph } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
 import { humanWait, queuedWait, waitSummary } from '../src/waits'
 
@@ -284,22 +284,78 @@ describe('timeline segments', () => {
     expect(row.attempts).toBe(2)
   })
 
-  // Two 3 ms attempts, each recorded 5 s later because a slower node shares the batch.
-  it('shows each attempt at its own length, the batch wait as waiting, and keeps the retry tone [F2.6-AC2]', () => {
-    const loop = { node_id: 'loop', node_run_id: 'loop-run' }
-    const attempt = (n: number, at: number, outcome: string) => [
-      ev('attempt_started', at, { ...loop, attempt_id: `a${n}`, payload: { number: n, max_attempts: 3 } }),
-      ev('attempt_finished', at + 5.003, { ...loop, attempt_id: `a${n}`, payload: { outcome, duration_ms: 3 } }),
-    ]
-    const events = stream(ev('run_started', 0), ev('node_started', 0, loop), attempt(1, 0, 'rejected'), attempt(2, 5.004, 'accepted'), ev('node_finished', 10.008, { ...loop, payload: { status: 'succeeded' } }), ev('run_finished', 10.008, { payload: { status: 'succeeded' } }))
-    const row = timeline(reduceAll(events))!.rows[0]!
-    expect(row.segments.map((s) => [s.kind, s.attempt, s.startSeconds, s.endSeconds])).toEqual([
-      ['attempt', 1, 0, 0.003],
-      ['waiting', undefined, 0.003, 5.003],
-      ['attempt', 2, 5.004, 5.007],
-      ['waiting', undefined, 5.007, 10.007],
+  // A loop node whose attempts take `own` ms, each recorded `gap` ms later. Each peer is a node
+  // that starts with the first attempt and works for its own `ms`.
+  const loop = { node_id: 'loop', node_run_id: 'loop-run' }
+  const loopRow = (own: number, gap: number, peers: number[] = [], attempts = 1) => {
+    const step = (own + gap) / 1000
+    const parts = Array.from({ length: attempts }, (_, i) => [
+      ev('attempt_started', i * step, { ...loop, attempt_id: `a${i + 1}`, payload: { number: i + 1, max_attempts: 3 } }),
+      ev('attempt_finished', (i + 1) * step, { ...loop, attempt_id: `a${i + 1}`, payload: { outcome: i + 1 < attempts ? 'rejected' : 'accepted', duration_ms: own } }),
     ])
-    expect(row.cells).toEqual(['attempt', 'waiting', 'waiting', 'waiting', 'waiting', 'retry', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting'])
+    const end = attempts * step
+    const finished = { status: 'succeeded' }
+    const started = peers.map((_, i) => ev('node_started', 0, { node_id: `peer${i}`, node_run_id: `peer${i}-run` }))
+    const ended = peers.map((ms, i) => ev('node_finished', step, { node_id: `peer${i}`, node_run_id: `peer${i}-run`, payload: { ...finished, duration_ms: ms } }))
+    const events = stream(ev('run_started', 0), started, ev('node_started', 0, loop), parts[0]!, ended, parts.slice(1).flat(), ev('node_finished', end, { ...loop, payload: { ...finished, duration_ms: own } }), ev('run_finished', end, { payload: finished }))
+    return timeline(reduceAll(events))!.rows.find((r) => r.name === 'loop')!
+  }
+  const offsets = (row: ReturnType<typeof loopRow>) => row.segments.map((s) => [s.kind, s.startSeconds, s.endSeconds])
+
+  it('shows an attempt at its own length and the time another step worked on as waiting [F2.6-AC2]', () => {
+    const row = loopRow(3, 5000, [5003])
+    expect(offsets(row)).toEqual([['attempt', 0, 0.003], ['waiting', 0.003, 5.003]])
+    expect(row.cells).toEqual(['attempt', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting'])
+  })
+
+  it('shows no wait when no other step ran, and keeps the tone of a short retry [F2.6-AC2]', () => {
+    const row = loopRow(3, 4997, [], 2)
+    expect(offsets(row)).toEqual([['attempt', 0, 0.003], ['running', 0.003, 5], ['attempt', 5, 5.003], ['running', 5.003, 10]])
+    expect(row.cells).toEqual(['attempt', 'running', 'running', 'running', 'running', 'retry', 'running', 'running', 'running', 'running'])
+  })
+
+  it('counts only the time the other step itself worked, not until its end was recorded', () => {
+    expect(offsets(loopRow(1000, 4000, [500, 900]))).toEqual([['attempt', 0, 1], ['running', 1, 5]])
+    expect(offsets(loopRow(1000, 4000, [500, 3000]))).toEqual([['attempt', 0, 1], ['waiting', 1, 3], ['running', 3, 5]])
+  })
+
+  it('does not take a step that waits itself for one that works', () => {
+    const attempt = (id: string, outcome: string, own: number, recorded: number, from = 0) => {
+      const at = { node_id: id, node_run_id: `${id}-run`, attempt_id: `${id}-${from}` }
+      return [ev('attempt_started', from, { ...at, payload: { number: from ? 2 : 1, max_attempts: 3 } }), ev('attempt_finished', recorded, { ...at, payload: { outcome, duration_ms: own } })]
+    }
+    const [a, b] = [attempt('a', 'accepted', 1000, 5), attempt('b', 'rejected', 2000, 5)]
+    const events = stream(ev('run_started', 0), ev('node_started', 0, { node_id: 'a' }), ev('node_started', 0, { node_id: 'b' }), a[0]!, b[0]!, a[1]!, b[1]!, attempt('b', 'accepted', 3000, 8, 5), ev('run_finished', 8, { payload: { status: 'succeeded' } }))
+    const rows = timeline(reduceAll(events))!.rows
+    expect(offsets(rows.find((r) => r.name === 'a')!).slice(0, 3)).toEqual([['attempt', 0, 1], ['waiting', 1, 2], ['running', 2, 8]])
+    expect(offsets(rows.find((r) => r.name === 'b')!)).toEqual([['attempt', 0, 2], ['running', 2, 5], ['attempt', 5, 8]])
+  })
+
+  it('draws a wait and a running gap from 100 ms on, not at 99 ms', () => {
+    const kinds = (gap: number, peers: number[]) => loopRow(1000, gap, peers).segments.map((s) => s.kind)
+    expect([kinds(99, [1099]), kinds(100, [1100])]).toEqual([['attempt'], ['attempt', 'waiting']])
+    expect([kinds(99, []), kinds(100, [])]).toEqual([['attempt'], ['attempt', 'running']])
+    expect(offsets(loopRow(1000, 5000, [1099]))).toEqual([['attempt', 0, 1], ['running', 1, 6]]) // a wait of 99 ms in a longer gap
+  })
+
+  it('leaves out a gap below 100 ms between the attempts of an older log too', () => {
+    const older = (gap: number) => {
+      const at = (n: number) => ({ ...loop, attempt_id: `a${n}` })
+      const second = 1 + gap / 1000
+      const events = stream(ev('run_started', 0), ev('node_started', 0, loop),
+        ev('attempt_started', 0, { ...at(1), payload: { number: 1 } }), ev('attempt_finished', 1, { ...at(1), payload: { outcome: 'rejected' } }),
+        ev('attempt_started', second, { ...at(2), payload: { number: 2 } }), ev('attempt_finished', 3, { ...at(2), payload: { outcome: 'accepted' } }),
+        ev('node_finished', 3, { ...loop, payload: { status: 'succeeded' } }), ev('run_finished', 3, { payload: { status: 'succeeded' } }))
+      return timeline(reduceAll(events))!.rows[0]!.segments.map((s) => s.kind)
+    }
+    expect([older(99), older(100)]).toEqual([['attempt', 'attempt'], ['attempt', 'running', 'attempt']])
+  })
+
+  it('shows a wait on the recorded demo only while "fast" really ran on', () => {
+    const waits = (events: ApEvent[]) => timeline(reduceAll(events))!.rows.map((r) => [r.name, r.segments.filter((s) => s.kind === 'waiting').length])
+    expect(waits(demoBatchWait)).toEqual([['fast', 0], ['flaky', 1], ['approve', 0], ['apply', 0]])
+    const quick = demoBatchWait.map((e) => (e.type === 'node_finished' && e.node_id === 'fast' ? { ...e, payload: { ...e.payload, duration_ms: 1 } } : e))
+    expect(waits(quick).every(([, n]) => n === 0)).toBe(true)
   })
 
   it('never overlaps two segments of one row and keeps them in time order', () => {

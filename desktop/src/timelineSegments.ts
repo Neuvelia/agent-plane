@@ -1,10 +1,10 @@
 import { eventTimeMs } from './eventTime'
-import type { NodeView, RunView } from './reducer'
+import type { Attempt, NodeView, RunView } from './reducer'
 
 // Attempt-aware timeline segments (F2.6 requirement 6): for one node, the
 // non-overlapping intervals it spent queued, in each attempt, waiting for the
 // other nodes of its batch, waiting for a human, or otherwise running. Pure
-// function of the node's recorded timestamps and attempt durations.
+// function of the run's recorded timestamps and durations.
 
 export type SegmentKind = 'queued' | 'attempt' | 'waiting' | 'human' | 'running'
 
@@ -12,6 +12,8 @@ export type SegmentKind = 'queued' | 'attempt' | 'waiting' | 'human' | 'running'
  * The shortest wait or gap of a loop node that is drawn. Accepting a finished
  * attempt takes a few milliseconds of bookkeeping; 100 ms is well above that and
  * a tenth of the smallest dot, so a shorter interval says nothing about a batch.
+ * It holds for logs older than event schema 26 too: their gaps between attempts are
+ * bookkeeping as well, and one below this is not drawn.
  */
 export const MIN_WAIT_MS = 100
 
@@ -66,16 +68,50 @@ function gaps(from: number, to: number, taken: Piece[], provisional: boolean): P
   return out
 }
 
-function pieces(n: NodeView, nodeStart: number, nodeEnd: number, provisional: boolean): Piece[] {
+interface Interval {
+  from: number
+  to: number
+}
+
+/** When the attempt itself ended: its own time after its start, else its event, else `open`. */
+const attemptEnd = (a: Attempt, from: number, open: number): number => (a.durationMs !== undefined ? from + a.durationMs : (eventTimeMs(a.finishedAt) ?? open))
+
+/**
+ * When the node was really at work: a loop node in each of its attempts (the first interval starts
+ * with the node), any other node for its own duration. What an ended process left open has no known end.
+ */
+function workOf(n: NodeView, endMs: number): Interval[] {
+  const attempts = n.attempts.flatMap((a) => {
+    const from = eventTimeMs(a.startedAt)
+    return from === undefined || (a.nodeRunLost && a.durationMs === undefined) ? [] : [{ from, to: attemptEnd(a, from, endMs) }]
+  })
+  const started = eventTimeMs(n.startedAt)
+  if (started === undefined) return attempts
+  if (n.attempts.length > 0) return attempts.map((w, i) => (i === 0 ? { from: Math.min(started, w.from), to: w.to } : w))
+  const finished = eventTimeMs(n.finishedAt)
+  if (finished === undefined && n.lostAtSequence !== undefined && n.lostAtSequence > (n.startedSeq ?? 0)) return []
+  return [{ from: started, to: finished !== undefined && n.durationMs !== undefined ? started + n.durationMs : (finished ?? endMs) }]
+}
+
+/** Until when another node was at work in [from, to]; `from` when none was. */
+function othersWorkedUntil(run: RunView, self: NodeView, { from, to }: Interval, endMs: number): number {
+  const work = Object.values(run.nodes).flatMap((n) => (n.id === self.id ? [] : workOf(n, endMs)))
+  return Math.max(from, ...work.filter((w) => w.from < to && w.to > from).map((w) => Math.min(w.to, to)))
+}
+
+function pieces(run: RunView, n: NodeView, nodeStart: number, nodeEnd: number, endMs: number, provisional: boolean): Piece[] {
   const out: Piece[] = []
   for (const a of n.attempts) {
     const from = eventTimeMs(a.startedAt)
     if (from === undefined) continue
-    // attempt_finished is recorded after the whole batch; the attempt ended when its own time did.
+    // attempt_finished is recorded after the whole batch; the attempt ended when its own time did. What
+    // lies between is a wait only while another node worked; the rest is left to `gaps`, as running.
     const recorded = eventTimeMs(a.finishedAt)
-    const to = a.durationMs !== undefined ? from + a.durationMs : (recorded ?? nodeEnd)
+    const to = attemptEnd(a, from, nodeEnd)
     out.push({ kind: 'attempt', from, to, attempt: a.number, outcome: a.outcome, provisional: a.finishedAt === undefined && provisional })
-    if (recorded !== undefined && recorded - to >= MIN_WAIT_MS) out.push({ kind: 'waiting', from: to, to: recorded, provisional: false })
+    if (recorded === undefined || recorded - to < MIN_WAIT_MS) continue
+    const waited = othersWorkedUntil(run, n, { from: to, to: recorded }, endMs)
+    if (waited - to >= MIN_WAIT_MS) out.push({ kind: 'waiting', from: to, to: waited, provisional: false })
   }
   const asked = eventTimeMs(n.approvalRequestedAt)
   if (asked !== undefined) {
@@ -97,7 +133,7 @@ export function nodeSegments(run: RunView, n: NodeView, runStartMs: number, endM
   const provisional = finished === undefined && (run.status === 'running' || run.status === 'interrupted')
   const ready = eventTimeMs(n.readyAt)
   const queued: Piece[] = ready !== undefined && ready < started ? [{ kind: 'queued', from: ready, to: started, provisional: false }] : []
-  const taken = withoutOverlap(pieces(n, started, nodeEnd, provisional))
+  const taken = withoutOverlap(pieces(run, n, started, nodeEnd, endMs, provisional))
   const all = [...queued, ...taken, ...gaps(started, nodeEnd, taken, provisional)].sort((a, b) => a.from - b.from)
   return all.map((p) => ({
     kind: p.kind,
@@ -124,8 +160,8 @@ function attemptIn(segments: TimelineSegment[], from: number, to: number): Timel
 
 /**
  * One tone per column: the segment overlapping the column's bucket the most, the
- * earlier one on a tie. A wait never hides an attempt of the same bucket, so a
- * short retry keeps its ring.
+ * earlier one on a tie. What follows an attempt (a wait, or running) never hides
+ * an attempt of the same bucket, so a short retry keeps its ring.
  */
 export function cellsOf(segments: TimelineSegment[], columns: number, bucketSeconds: number): (CellTone | undefined)[] {
   return Array.from({ length: columns }, (_, c) => {
@@ -140,7 +176,7 @@ export function cellsOf(segments: TimelineSegment[], columns: number, bucketSeco
         bestOverlap = overlap
       }
     }
-    if (best?.kind === 'waiting') best = attemptIn(segments, from, to) ?? best
+    if (best?.kind === 'waiting' || best?.kind === 'running') best = attemptIn(segments, from, to) ?? best
     return best ? toneOf(best) : undefined
   })
 }
