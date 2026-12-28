@@ -10,7 +10,7 @@ implement.
 Read:
 1. AGENTS.md ("When a feature spec is required", "Roadmap discipline").
 2. The {{FEATURE_ID}} entry in docs/roadmap/features.yaml. Its acceptance criteria
-   are copied 1:1 from the roadmap; its out_of_scope, depends_on, decisions and
+   are the roadmap's, translated into English; its out_of_scope, depends_on, decisions and
    divergences also apply.
 3. The {{FEATURE_ID}} section of docs/reference/full-roadmap-features.md: the
    purpose ("Po co"), the functional scope ("Zakres funkcjonalny"), the

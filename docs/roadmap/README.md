@@ -76,7 +76,7 @@ CI runs the check through `scripts/check.sh` in the Go lane. Changes under
   owner_package: execution-core # roadmap §10 area; directories in canonical-spec.md §7
   spec: docs/features/F1.7-return-envelope-scoped-retry.md
   depends_on: [F1.5, F1.6]
-  acceptance:                   # copied 1:1 from the roadmap; derived entries may have none
+  acceptance:                   # translated from the Polish roadmap; derived entries may have none
     - id: F1.7-AC1
       text: "W teście A/B/C/D po błędzie C ponownie wykonuje się wyłącznie C."
       status: met               # open | met

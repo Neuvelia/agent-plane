@@ -23,7 +23,7 @@ const shipped = Object.entries(lock.packages)
 const listed = (prefix: string) =>
   [...notices.matchAll(new RegExp(`^${prefix} (\\S+ \\S+)`, 'gm'))].map((match) => match[1]).sort();
 
-describe('third-party notices', () => {
+describe('third-party notices [REL1-AC8]', () => {
   it('lists the Go modules go.mod requires', () => {
     const required = [...read('../go.mod').matchAll(/^\s+([a-z][\w./-]+) (v\S+)/gm)].map((m) => `${m[1]} ${m[2]}`);
     expect(required.length).toBeGreaterThan(0);
