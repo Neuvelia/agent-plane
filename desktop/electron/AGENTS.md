@@ -9,6 +9,7 @@ spec before changing an IPC or API boundary.
 | Concern | Start here |
 | --- | --- |
 | Sidecar lifecycle, token, API forwarding, SSE and window setup | `main.cjs` |
+| One app per user-data directory and what a second start does (F2.5 requirement 10) | `singleInstance.cjs` (claimed at the top of `main.cjs`) |
 | Sidecar binary: checkout (`AGENTPLANE_BIN`, `bin/`) or packaged (resources only, version must equal the app's; REL1 requirements 6 and 7) | `sidecar.cjs` |
 | Whether the engine is running, starting or stopped, and ending its process (F2.5 requirement 11) | `engineState.cjs` |
 | Exact renderer request routes | `allowlist.cjs` |
@@ -32,6 +33,17 @@ spec before changing an IPC or API boundary.
 | Go API routes, grant checks and run decisions | `internal/api/AGENTS.md` |
 
 ## Preserve these contracts
+
+- The single-instance claim stays first in `main.cjs`, followed at once by
+  `return`: nothing that reads or writes user data, spawns or shows anything may
+  run before it. A refused lock ends the start unless, on Linux, Chromium's
+  `SingletonLock` shows that nobody holds it; in doubt it is held, and a
+  directory this account cannot look into gets an error box and exit 1. Use `app.exit`, not `app.quit`, which lets the script and
+  `ready` go on. Ignore what the second start passes. Never open a blocking
+  dialog in main (`showErrorBox`, `show...Sync`) or otherwise block it: on Linux
+  a second start waits about 20 s, then kills the app that did not answer. Do
+  not release the lock during shutdown: a start made then waits and takes over,
+  and an earlier release would let two apps open one Chromium profile.
 
 - Electron main owns the `agentplane serve` process and its loopback port and
   bearer token. The renderer uses the preload bridge; do not expose the token,
@@ -215,6 +227,7 @@ requirements, when describing implemented behavior.
 - `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
 - PATH search, confirmation and `connectFoundAgent`: `desktop/test/connect-found-agent.test.ts`.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
+- Single instance: `desktop/test/single-instance.test.ts` and `desktop/e2e/demo.cjs`.
 - Login shell read, precedence, parsing, failures and the value-free view: `desktop/test/login-shell.test.ts`.
 - `execution.json`, the core bound, the `--max-concurrency` argument and the save through the gate: `desktop/test/execution-settings.test.ts`.
 - Stopped engine: `desktop/test/engine-state.test.ts` (main), `engine-notice.test.tsx` and `engine-gone.test.tsx` (renderer), `engineStops` in `desktop/e2e/demo.cjs`.

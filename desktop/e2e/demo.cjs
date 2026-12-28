@@ -88,10 +88,19 @@ function killTree(app) {
 // app.close() with a bound: on expiry the Electron process tree is killed, so later steps and cleanup do not hang.
 async function closeApp(app, step) {
   stepReached(step)
+  let proc
   try {
+    try {
+      proc = app.process()
+    } catch {
+      return // closed by an earlier call
+    }
     await bounded(step, app.close(), closeMs)
+    // A second app on one user-data directory exits at once (#507): the next launch needs this one gone.
+    await until(`${step}: the app process to exit`, () => proc.exitCode !== null || proc.signalCode !== null)
   } catch (err) {
-    killTree(app)
+    // app.process() throws once Playwright has closed the app: kill by the process kept above.
+    killTree(proc ? { process: () => proc } : app)
     throw err
   }
 }
@@ -1311,6 +1320,84 @@ async function repositoryList(app, page, graphDir) {
   assert.ok(fs.readFileSync(`${filled}.yaml`).equals(filledBytes), 'Remove does not change a graph file naming the root')
   assert.deepEqual((await relaunch()).map((e) => e.id), before.map((e) => e.id))
   assert.deepEqual(await ours(), [])
+  return { app, page }
+}
+
+// The command lines of the engines serving this run store, whichever process started them.
+function engines(storeDir) {
+  const run = require('node:child_process').execFileSync
+  const table = win
+    ? run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }'], { encoding: 'utf8', ...syncBound })
+    : run('ps', ['-e', '-ww', '-o', 'args='], { encoding: 'utf8', ...syncBound })
+  // The space keeps a directory from matching one that only starts with its name.
+  return table.split(/\r?\n/).filter((line) => `${line} `.includes(`serve --store-dir ${storeDir} `))
+}
+
+// roadmap: F2.5 requirement 10
+// One app per user-data directory (#507). A second start on the same one exits with code 0, runs no
+// engine, leaves the settings files alone and brings the first window back; a start on another
+// directory runs beside it.
+async function secondStart(previous) {
+  await closeApp(previous, 'second start: relaunch with a working engine')
+  const { app, page } = await launch()
+  stepReached('second start: same user-data directory')
+  const userData = path.join(work, 'user')
+  await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
+  await until('one engine for the first app', () => engines(env.AGENTPLANE_STORE_DIR).length === 1)
+  const settings = () => fs.readdirSync(userData).filter((f) => f.endsWith('.json')).sort().map((f) => {
+    const file = path.join(userData, f)
+    return [f, fs.statSync(file).mtimeMs, fs.readFileSync(file, 'utf8')]
+  })
+  const before = settings()
+  assert.ok(before.length > 0, 'the earlier steps left settings files')
+  // Hidden too: xvfb has no window manager, so minimize() alone does nothing there.
+  await inMain(app, 'minimise and hide the window', ({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0]
+    w.minimize()
+    w.hide()
+  })
+  assert.equal(await inMain(app, 'window is hidden', ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false)
+  // Any engine the second start runs, even `adapters --json`, is written down (POSIX).
+  const calls = path.join(work, 'second-engine-calls')
+  const tripwire = path.join(work, 'tripwire')
+  if (!win) fs.writeFileSync(tripwire, `#!/bin/sh\necho "$@" >>${q(calls)}\nexec ${q(engine)} "$@"\n`, { mode: 0o700 })
+  const second = require('node:child_process').spawn(require('electron'), [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${userData}`], { env: win ? env : { ...env, AGENTPLANE_BIN: tripwire }, stdio: 'ignore' })
+  const exited = new Promise((resolve) => second.once('exit', (code, signal) => resolve({ code, signal })))
+  try {
+    assert.deepEqual(await bounded('second start: the second app to exit', exited, 20000), { code: 0, signal: null })
+  } catch (err) {
+    if (second.exitCode === null) killTree({ process: () => second })
+    throw err
+  }
+  await bounded(`${lastStep}: the first window comes back`, app.evaluate(({ BrowserWindow }) => new Promise((resolve) => {
+    const w = BrowserWindow.getAllWindows()[0]
+    const check = () => (w.isVisible() && !w.isMinimized() && w.isFocused() ? resolve() : setTimeout(check, 50))
+    check()
+  })), mainEvaluateMs)
+  assert.equal(await inMain(app, 'count windows', ({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1)
+  assert.equal(engines(env.AGENTPLANE_STORE_DIR).length, 1, 'still exactly one agentplane serve')
+  assert.equal(fs.existsSync(calls), false, 'the second start ran no engine')
+  assert.deepEqual(settings(), before, 'the second start wrote no settings file')
+
+  stepReached('second start: another user-data directory')
+  const otherStore = path.join(work, 'runs-other')
+  const other = await _electron.launch({
+    executablePath: require('electron'),
+    args: [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user-other')}`, `--log-net-log=${path.join(work, `net-log-${netLogs++}.json`)}`],
+    env: { ...env, AGENTPLANE_STORE_DIR: otherStore },
+  })
+  liveApp = other
+  try {
+    const otherPage = await other.firstWindow()
+    await bounded(`${lastStep}: engine started`, otherPage.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
+    assert.equal(engines(otherStore).length, 1)
+    assert.equal(engines(env.AGENTPLANE_STORE_DIR).length, 1)
+    assert.notEqual(sidecarPid(other), sidecarPid(app))
+  } finally {
+    await closeApp(other, 'second start: close the other app')
+    liveApp = app
+  }
+  assert.deepEqual(page.external, [], 'no request may leave the app')
   return { app, page }
 }
 
@@ -2613,6 +2700,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-inbox"]')
     await page.waitForFunction(() => /Connection lost/.test(document.querySelector('[data-testid="connection-indicator"]')?.textContent || ''), null, { timeout: 15000 })
     assert.deepEqual(page.external, [], 'no request may leave the app')
+    ;({ app, page } = await secondStart(app))
     await noOutboundRequests(app)
     console.log('desktop e2e: OK')
   } catch (err) {

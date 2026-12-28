@@ -17,6 +17,15 @@ retried alone, then the graph stops at the `approve` human node until you press
 **Approve** (or **Reject**). Runs are stored under the app's user-data directory
 (`AGENTPLANE_STORE_DIR` overrides it) and survive restarts.
 
+Only one app runs per user-data directory (`electron/singleInstance.cjs`). Starting
+it again brings the open window to the front and exits, so `npm start` does
+nothing new while another copy on the same directory is open (on a Mac the
+packaged app may share it). To run a second copy, give it its own directory:
+`npx electron . --user-data-dir=/some/other/dir` after `npm run build`. A copy
+that cannot answer for about 20 seconds is taken for hung and ended by the next
+start (Linux): that includes one suspended with Ctrl-Z or stopped at a debugger
+breakpoint.
+
 ## Platforms and the sidecar binary
 
 Main resolves the sidecar in `electron/sidecar.cjs`: `AGENTPLANE_BIN` if set,

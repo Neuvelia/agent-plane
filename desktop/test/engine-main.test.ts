@@ -80,7 +80,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
     static getFocusedWindow = () => null
   }
   const electron = {
-    app: { isPackaged: false, getPath: () => dir, getVersion: () => '0', whenReady: () => Promise.resolve(), on: (name: string, fn: () => void) => void events.set(name, fn), quit, dock: { setIcon: () => undefined } },
+    app: { requestSingleInstanceLock: () => true, isPackaged: false, getPath: () => dir, getVersion: () => '0', whenReady: () => Promise.resolve(), on: (name: string, fn: () => void) => void events.set(name, fn), quit, dock: { setIcon: () => undefined } },
     BrowserWindow: Window,
     dialog: { showErrorBox: vi.fn(), showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 1 }) },
     ipcMain: { handle: (name: string, fn: (...a: unknown[]) => unknown) => void handlers.set(name, fn), on: () => undefined },

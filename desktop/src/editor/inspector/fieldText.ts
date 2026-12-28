@@ -32,7 +32,7 @@ const en: Record<string, FieldText> = {
   'agent.config.environment_refs': { label: 'Environment references', help: `Names of environment entries the agent may use. ${ENV_WARNING}` },
   'agent.config.environment_refs.item': { label: 'Reference', help: 'One environment reference, by name.' },
   'agent.config.isolation': { label: 'Isolation', help: 'none runs in the workspace itself. worktree runs a loop unit in its own Git worktree; this is a separate directory, not a sandbox.' },
-  'node.config.policy': { label: 'Policy', help: 'Permissions this node requests: write paths, network, shell and commands. Parsed and validated only: nothing enforces it yet. Edit it as YAML.' },
+  'node.config.policy': { label: 'Policy', help: 'Permissions this node requests: write paths, network, shell and commands. In audit mode, the default, nothing is blocked and only violations the engine can see are recorded; network use is not seen. In enforce mode (policy.mode of the graph) the engine blocks what it can check and refuses to start a run that asks for more. This is not a sandbox. Edit it as YAML.' },
   'node.config.policy.paths': { label: 'Paths', help: 'Path permissions. Only write is supported; reading is never restricted.' },
   'node.config.policy.paths.write': { label: 'Write paths', help: 'Workspace-relative patterns the node may write, such as out/**. An empty list means no writes. A node may only narrow the graph default.' },
   'node.config.policy.paths.write.item': { label: 'Write pattern', help: 'A relative path, or a directory followed by /**.' },
