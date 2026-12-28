@@ -556,14 +556,17 @@ const SAVE = 2
 // its `beforeunload` after about half a second, which Playwright's debugger hides.
 function busyPage(file, original) {
   const out = path.join(work, 'busy-page.json')
-  const run = (leave, answer, busyMs) => {
+  const run = (leave, answer, busyMs, extra) => {
     stepReached(`unsaved on leave: busy page ${busyMs} ms, ${leave}, answer ${answer}`)
-    fs.writeFileSync(file, original)
+    fs.writeFileSync(file, extra?.graph ?? original)
     fs.rmSync(out, { force: true })
     const args = ['-r', path.join(__dirname, 'busy-page.cjs'), path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user')}`]
-    require('node:child_process').spawnSync(require('electron'), args, { env: { ...env, AP_SCENARIO: q({ file, out, leave, answer, busyMs }) }, ...syncBound })
+    const app = require('node:child_process').spawnSync(require('electron'), args, { env: { ...env, AP_SCENARIO: q({ file, out, leave, answer, busyMs, ...extra }) }, encoding: 'utf8', ...syncBound })
+    const cause = app.error ? app.error.message : app.signal ? `killed by ${app.signal}` : app.status ? `exit code ${app.status}` : ''
+    assert.ok(fs.existsSync(out), `${lastStep}: the app wrote no result (${cause || 'exit code 0'}): ${(app.stderr || '').slice(-2000)}`)
     const result = JSON.parse(fs.readFileSync(out, 'utf8'))
     assert.equal(result.error, undefined, lastStep)
+    assert.equal(cause, '', `${lastStep}: ${(app.stderr || '').slice(-2000)}`)
     assert.equal(result.asked.length, 1, `${lastStep}: ${q(result)}`)
     return { ...result, file: fs.readFileSync(file, 'utf8') }
   }
@@ -577,6 +580,14 @@ function busyPage(file, original) {
     const r = run(leave, SAVE, 700)
     assert.ok(r.file.includes('# typed'), `${lastStep}: the edit is in the file`)
     assert.equal(leave === 'close' ? r.exited : r.pageReplaced, true, lastStep)
+  }
+  // One key press in a large clean graph, then a close while the page is still
+  // rendering it: the first moment an edit is unsaved (no busy loop here).
+  const nodes = Array.from({ length: 600 }, (_, i) => `  n${i}:\n    type: shell\n    config:\n      command: /usr/bin/true\n`).join('')
+  const large = `schema_version: 0\nid: large\ninputs: {}\nnodes:\n${nodes}edges: []\noutputs: {}\n`
+  for (const delay of [{ afterReportMs: 1 }, { afterReportMs: 20 }, { afterKeyMs: 130 }]) {
+    const r = run('close', CANCEL, 0, { ...delay, graph: large })
+    assert.ok(!r.exited && r.text.length > 0, `${lastStep}, ${q(delay)}: the app closed without the edit's question`)
   }
   const discarded = run('reload', DISCARD, 2000)
   assert.equal(discarded.pageReplaced, true)
