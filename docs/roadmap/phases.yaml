@@ -73,11 +73,12 @@ demos:
     name: "Loop naprawia unit, nie batch"
     text: "Agent wprowadza błąd, test go odrzuca, return envelope wskazuje reason/evidence/scope, a drugi attempt poprawia wyłącznie dany unit. Inne accepted node'y nie są uruchamiane ponownie."
     features: [F1.4, F1.5, F1.6, F1.7, F1.4b]
-    status: partial
+    status: met
     evidence:
       - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
+      - "cmd/agentplane/unit_test_command_test.go::TestCLIAgentUnitRejectedByTestIsCorrectedWithoutRerunningSiblings"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "F1.4b jest gotowe. Unit agenta odrzucany przez diff i poprawiany bez powtarzania rodzeństwa ma dowód; pętla agenta z test_command jest nagrana tylko do wyczerpania prób (cmd/agentplane/run_inspector_fixture_test.go). Brak dowodu, że po czerwonym teście drugi attempt agenta przechodzi, a zaakceptowane node'y nie ruszają ponownie (#497)."
+    note: "Spełnione z fake Codex: jednostka agenta odrzucona przez test_command (reason, evidence i scope w return envelope), drugi attempt dostaje feedback i przechodzi, zaakceptowane rodzeństwo uruchomione raz, node za nimi raz (#497). Real-Codex: docs/validation/F1.7-real-codex-demo.md."
   - id: C
     name: "Debugger zamiast terminali"
     text: "Run Inspector pokazuje input, output, diff, check, attempts i human gate. Użytkownik potrafi wyjaśnić failure bez przeszukiwania surowych logów."
