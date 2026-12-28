@@ -88,8 +88,8 @@ function killTree(app) {
 // app.close() with a bound: on expiry the Electron process tree is killed, so later steps and cleanup do not hang.
 async function closeApp(app, step) {
   stepReached(step)
+  let proc
   try {
-    let proc
     try {
       proc = app.process()
     } catch {
@@ -99,7 +99,8 @@ async function closeApp(app, step) {
     // A second app on one user-data directory exits at once (#507): the next launch needs this one gone.
     await until(`${step}: the app process to exit`, () => proc.exitCode !== null || proc.signalCode !== null)
   } catch (err) {
-    killTree(app)
+    // app.process() throws once Playwright has closed the app: kill by the process kept above.
+    killTree(proc ? { process: () => proc } : app)
     throw err
   }
 }
