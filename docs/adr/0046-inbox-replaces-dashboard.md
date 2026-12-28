@@ -5,6 +5,8 @@
 **Amends:** F2.5a requirement 11 (Dashboard) and requirement 4 (Sidebar and global bar)
 **Feature:** F2.5b (`docs/features/F2.5b-inbox-redesign.md`)
 
+> Since ADR-0090 the app is English only: read "PL" or "both languages" below as historical.
+
 ## Context
 
 F2.5a made a four-card Dashboard (Needs attention, Active runs, Outcomes, Quick actions) the

@@ -7,7 +7,6 @@ import fixIssueValidate from './fixtures/graph-validate-fix-issue.json'
 import demoOpen from './fixtures/graph-open-demo.json'
 import { engineMaxConcurrency, type CapabilityReport, type CapabilityResult } from '../src/capabilities'
 import type { Definition } from '../src/editor/types'
-import { I18nProvider } from '../src/i18n/context'
 import { agentWorkspace, graphShape, headline, inputFields, inputLines, preflightChecks, tally, type PreflightFacts } from '../src/newRunModel'
 import { NewRun, OptionsGroup } from '../src/NewRun'
 import type { NewRunPorts } from '../src/newRunPorts'
@@ -16,9 +15,9 @@ import { preflightState } from '../src/preflight'
 
 const render = (initialGraph?: { grant: string; label: string }) =>
   renderToStaticMarkup(
-    <I18nProvider locale="en">
+    <>
       <NewRun onStarted={() => undefined} initialGraph={initialGraph} />
-    </I18nProvider>,
+    </>,
   )
 
 // Recorded answers of the real engine (scripts/record-graph-fixtures.cjs).
@@ -151,9 +150,9 @@ describe('Max concurrency stepper starts at the engine value [#209] [F2.5e-AC3] 
   const report = (m: unknown): CapabilityResult => ({ kind: 'ok', report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
   const options = (caps: CapabilityResult | 'loading' | null, concurrency: number | null = null, locked = false) =>
     renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <OptionsGroup def={null} capabilities={caps} concurrency={concurrency} locked={locked} onStep={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
   const buttons = (out: string) => (/role="group" aria-labelledby="nr-conc">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? '').match(/<button[^>]*>/g) ?? []
   const disabled = (out: string) => buttons(out).map((b) => b.includes('disabled=""'))
@@ -219,9 +218,9 @@ describe('Agent workspace switch is read-only and shows what the graph file decl
   const mixed: Definition = { ...twoAgents, nodes: { ...isolated(twoAgents).nodes, fix_again: fix } }
   const buttons = (def: Definition) => {
     const out = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <OptionsGroup def={def} capabilities={null} concurrency={null} locked={false} onStep={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     const group = /role="group" aria-labelledby="nr-ws">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? ''
     return [...group.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].map(([, attrs = '', label]) => ({ label, pressed: attrs.includes('aria-pressed="true"'), disabled: attrs.includes('disabled=""') }))
@@ -272,9 +271,9 @@ describe('New run shows the engine max concurrency with no graph or a Shell-only
   }
   const shown = (s: NewRunSession) => {
     const out = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <OptionsGroup def={s.snapshot().def} capabilities={s.snapshot().capabilities} concurrency={s.snapshot().concurrency} locked={false} onStep={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     return /data-testid="nr-conc-value"[^>]*>([^<]*)</.exec(out)?.[1]
   }

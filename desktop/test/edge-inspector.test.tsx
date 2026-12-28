@@ -11,7 +11,6 @@ import { EdgeInspector } from '../src/editor/EdgeInspector'
 import { copyDisplayed } from '../src/clipboard'
 import type { Definition } from '../src/editor/types'
 import { carriedBytes, displayText, formatJson, visibleParts } from '../src/editor/valueText'
-import { I18nProvider } from '../src/i18n/context'
 import type { ApEvent, RunSummary } from '../src/types'
 import type { RunValuesStream, ValuesPicker } from '../src/useRunValues'
 import { noChoice, pickerRuns, resolveRun, choose, type RunChoice } from '../src/valuePicker'
@@ -134,12 +133,10 @@ describe('edge value states and their precedence', () => {
     expect(v).toEqual({ state: 'ambiguous', sequences: [10, 99] })
   })
 
-  it('every state of requirement 17 has its own heading in both languages', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const headings = EDGE_VALUE_STATES.map((state) => headingOf(state, locale))
-      expect(new Set(headings).size, locale).toBe(EDGE_VALUE_STATES.length)
-      for (const h of headings) expect(h, locale).not.toBe('')
-    }
+  it('every state of requirement 17 has its own heading', () => {
+    const headings = EDGE_VALUE_STATES.map((state) => headingOf(state))
+    expect(new Set(headings).size).toBe(EDGE_VALUE_STATES.length)
+    for (const h of headings) expect(h).not.toBe('')
   })
 })
 
@@ -159,17 +156,17 @@ const REACH: Record<EdgeValueState, [string, Setup]> = {
   value: [FAST, {}],
 }
 
-function html(from: string, s: Setup = {}, locale: 'en' | 'pl' = 'en', to = 'approve.inputs.summary', def: Definition = demo) {
+function html(from: string, s: Setup = {}, to = 'approve.inputs.summary', def: Definition = demo) {
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <EdgeInspector def={def} edge={{ kind: from.startsWith('inputs.') ? 'binding' : 'edge', from, to }} picker={picker(s)} />
-    </I18nProvider>,
+    </>,
   )
 }
 
-function headingOf(state: EdgeValueState, locale: 'en' | 'pl'): string {
+function headingOf(state: EdgeValueState): string {
   const [from, setup] = REACH[state]
-  const out = html(from, setup, locale)
+  const out = html(from, setup)
   const m = /data-testid="edge-value-heading">([^<]*)/.exec(out) ?? /data-testid="edge-value-state"[^>]*>([^<]*)/.exec(out)
   return m?.[1] ?? ''
 }
@@ -181,7 +178,7 @@ describe('edge inspector view', () => {
     expect(out).toContain('data-testid="edge-target">approve.inputs.summary')
     expect(out).toContain('data-testid="edge-type">string')
     const inputs = (bindingsOpen as unknown as { definition: Definition }).definition
-    const binding = html('inputs.topic', {}, 'en', 'c.inputs.seed', inputs)
+    const binding = html('inputs.topic', {}, 'c.inputs.seed', inputs)
     expect(binding).toContain('data-testid="edge-source">inputs.topic')
     expect(binding).toContain('data-testid="edge-type">string')
   })
@@ -227,7 +224,7 @@ describe('edge inspector view', () => {
     const empty = html(FAST, { events: patched(recorded, 'stdout', { value: '', size_bytes: 0 }) })
     expect(empty).toContain('data-testid="edge-value-empty"')
     expect(empty).not.toContain('data-testid="edge-value-copy"')
-    const nul = html(EVIDENCE, { events: patched(recorded, 'json', { value: 'null', size_bytes: 4 }) }, 'en', 'approve.inputs.evidence')
+    const nul = html(EVIDENCE, { events: patched(recorded, 'json', { value: 'null', size_bytes: 4 }) }, 'approve.inputs.evidence')
     expect(nul).toContain('data-testid="edge-value-empty"')
     expect(nul).toContain('state="value"')
     expect(html(FAST, REACH.not_recorded[1])).not.toContain('edge-value-empty')
@@ -277,13 +274,6 @@ describe('edge inspector view', () => {
     const out = html(FAST, { runs: [summary('sha256-v0:other')], choice: { runId: RUN, confirmed: [RUN] } })
     expect(out).toContain('different version')
     expect(out).toContain('state="value"')
-  })
-
-  it('is localised', () => {
-    const out = html(FAST, {}, 'pl')
-    expect(out).toContain('Wartość')
-    expect(out).toContain('Kopiuj')
-    expect(out).toContain('aria-label="Wartość fast.outputs.stdout"')
   })
 })
 

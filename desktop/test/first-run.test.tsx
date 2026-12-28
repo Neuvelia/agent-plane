@@ -2,16 +2,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App";
 import { WELCOME_KEY } from "../src/capabilities";
-import { I18nProvider } from "../src/i18n/context";
 import { ThemeProvider } from "../src/theme";
 
 const launch = () =>
   renderToStaticMarkup(
-    <I18nProvider locale="en">
+    <>
       <ThemeProvider>
         <App />
       </ThemeProvider>
-    </I18nProvider>,
+    </>,
   );
 
 // Static render runs no effects, so the screen is the one chosen at first paint.

@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { NodeStatus } from '../reducer'
 
 // Status is always a shape plus a word (the word is next to it or its label),

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { withoutCR } from '../diffView'
 import { displayText } from '../editor/valueText'
 import { SafeText } from '../safeText'

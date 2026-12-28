@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button, Pill } from '../ui/primitives'
 import type { ValuesPicker } from '../useRunValues'
 import { BindingsPanel } from './BindingsPanel'

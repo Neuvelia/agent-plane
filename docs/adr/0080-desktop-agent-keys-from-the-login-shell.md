@@ -8,6 +8,8 @@ implementation details the owner left open, proposed in the implementing PR
 raw-value and best effort), ADR-0028 (process-tree ownership), `docs/features/F2.14a-agent-keys-from-login-shell.md`,
 `docs/validation/F2.14-desktop-agents.md`
 
+> Since ADR-0090 the app is English only: read "PL" or "both languages" below as historical.
+
 ## Context
 
 ADR-0062 decision 1 makes Electron main's own process environment the only source of provider keys. An app started

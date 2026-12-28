@@ -9,7 +9,7 @@ import type { Definition, FieldDescriptor, NodeTypeDescriptor } from './types'
 // a summary: the inspector stays the place to edit.
 
 export interface CardSetting {
-  /** Descriptor id, for the field's label in the active language. */
+  /** Descriptor id, for the field's label. */
   id: string
   key: string
   value: string

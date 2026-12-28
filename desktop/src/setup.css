@@ -23,7 +23,7 @@
 .su-btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .su-btn.ghost:hover:not(:disabled){background:var(--fill-6);color:var(--fg)}
 
-/* Header: title, progress segments (each jumps to its step), language, Skip. */
+/* Header: title, progress segments (each jumps to its step), Skip. */
 .su-bar{min-height:56px;flex:none;display:flex;align-items:center;gap:var(--space-12);padding:var(--space-8) 16px var(--space-8) 24px;border-bottom:1px solid var(--hairline)}
 .su-bar h1{font-size:var(--type-lede-size);font-weight:600;letter-spacing:0}
 .su-bar h1:focus{outline:none}
@@ -72,11 +72,6 @@
 .su-name input:hover{background:var(--su-control-hover)}
 .su-name-hint{font-size:var(--type-small-size);color:var(--muted)}
 .su .su-local{color:var(--muted);margin-top:-8px}
-
-/* Header language switch */
-.su-lang{display:inline-flex;gap:2px;padding:2px;border-radius:var(--radius-8);background:var(--fill-6)}
-.su-lang button{height:var(--size-control-sm);padding:0 var(--space-10);border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:var(--type-small-size);cursor:pointer}
-.su-lang button[aria-pressed="true"]{background:var(--raised);color:var(--fg);box-shadow:var(--su-shadow)}
 
 /* Step 2: one row per agent */
 .su-agents,.su-more{width:100%;max-width:620px;text-align:left}

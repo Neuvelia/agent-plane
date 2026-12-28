@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { criticalPath } from '../criticalPath'
 import { GraphMap } from '../GraphMap'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { filterEvents, timeline, type EventFilter } from '../insight'
 import { matchingNodes, type NodeFilter } from '../nodeFilter'
 import { clockTime, NodeFilterBar, OutcomeCard, RunIdentity, RunSummaryCard } from '../overview'
@@ -19,11 +19,11 @@ import { Card, HelpTip, SegmentedControl } from '../ui/primitives'
 export type GraphView = 'map' | 'yaml' | 'split'
 
 function EventsCard({ run }: { run: RunView }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const [filter, setFilter] = useState<EventFilter>('all')
   const rows: EventRow[] = filterEvents(run.tail, filter).map((e) => ({
     sequence: e.sequence,
-    time: clockTime(locale, e.timestamp),
+    time: clockTime(e.timestamp),
     type: e.type,
     node: e.node,
     detail: e.detail,

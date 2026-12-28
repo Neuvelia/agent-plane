@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
-import { clearLocale, loadLocale, saveLocale } from '../src/i18n'
 import { THEME_FADE_MS, ThemeProvider, crossFade, loadThemeChoice, resolveTheme, saveThemeChoice, type ThemeChoice } from '../src/theme'
 import { closesSubmenu, modifierLabel, moveFocus, openFromButton } from '../src/ui/menuKeys'
 import { IDLE, matchShortcut } from '../src/palette'
@@ -11,13 +9,13 @@ import { Sidebar } from '../src/ui/shell'
 
 const noop = () => undefined
 
-function html(initial: ProfileMenuState, locale: 'en' | 'pl' = 'en', theme: ThemeChoice = 'dark') {
+function html(initial: ProfileMenuState, theme: ThemeChoice = 'dark') {
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <ThemeProvider initialChoice={theme}>
         <Sidebar entries={[]} deferred={[]} profile={<ProfileMenu appVersion="0.14.0" initial={initial} onSettings={noop} onShortcuts={noop} onAbout={noop} />} />
       </ThemeProvider>
-    </I18nProvider>,
+    </>,
   )
 }
 
@@ -58,7 +56,7 @@ describe('profile menu (F2.5c)', () => {
     expect(out).toContain('role="menu" id=')
     expect(out).toContain('aria-label="Profile"')
     expect(out).toContain('Local profile · stored on this computer')
-    expect(items(out, 'menuitem')).toEqual([`Settings ${key} ,`, `Keyboard shortcuts ${key} /`, 'Language English', 'Appearance Dark', 'Help and documentation Soon', 'About Tarmind 0.14.0'])
+    expect(items(out, 'menuitem')).toEqual([`Settings ${key} ,`, `Keyboard shortcuts ${key} /`, 'Appearance Dark', 'Help and documentation Soon', 'About Tarmind 0.14.0'])
     // One separator under the header and one between each of the three groups.
     expect((out.match(/<hr\/>/g) ?? []).length).toBe(3)
     for (const absent of ['Log out', 'Upgrade', 'Organisation', 'Sign']) expect(out).not.toContain(absent)
@@ -66,23 +64,11 @@ describe('profile menu (F2.5c)', () => {
   it('marks Help as unavailable rather than hiding it', () => {
     expect(html('open')).toMatch(/<button[^>]*aria-disabled="true"[^>]*data-testid="profile-help"/)
   })
-  it('is localised', () => {
-    vi.stubGlobal('navigator', { platform: 'Win32' })
-    const out = html('open', 'pl')
-    expect(items(out, 'menuitem')).toEqual(['Ustawienia Ctrl ,', 'Skróty klawiszowe Ctrl /', 'Język Polski', 'Wygląd Ciemny', 'Pomoc i dokumentacja Wkrótce', 'O aplikacji Tarmind 0.14.0'])
-  })
-  it('offers System, English and Polski in the Language submenu, one checked [F2.5c-AC3]', () => {
-    const out = html('language', 'pl')
-    expect(out).toMatch(/<button[^>]*aria-expanded="true"[^>]*data-sub="language"/)
-    expect(items(out, 'menuitemradio')).toEqual(['Systemowy', 'English', 'Polski'])
-    expect(out.match(/aria-checked="true"/g)?.length).toBe(1)
-    expect(out).toMatch(/aria-checked="true"[^>]*data-testid="profile-language-pl"/)
-  })
   it('offers System, Light and Dark in the Appearance submenu with the current choice checked [F2.5c-AC4]', () => {
-    const out = html('appearance', 'en', 'light')
+    const out = html('appearance', 'light')
     expect(items(out, 'menuitemradio')).toEqual(['System', 'Light', 'Dark'])
     expect(out).toMatch(/aria-checked="true"[^>]*data-testid="profile-theme-light"/)
-    expect(items(html('appearance', 'en', 'system'), 'menuitem')).toContain('Appearance System')
+    expect(items(html('appearance', 'system'), 'menuitem')).toContain('Appearance System')
   })
 })
 
@@ -128,7 +114,7 @@ describe('app shortcuts', () => {
   })
 })
 
-describe('appearance and language preferences', () => {
+describe('appearance preferences', () => {
   it('saves Light and Dark, and System removes the saved choice [F2.5c-AC4]', () => {
     const s = new MemoryStorage()
     expect(loadThemeChoice(s)).toBe('system')
@@ -152,39 +138,21 @@ describe('appearance and language preferences', () => {
     expect(resolveTheme('light', true)).toBe('light')
     expect(resolveTheme('dark', false)).toBe('dark')
   })
-  it('language System forgets the saved language [F2.5c-AC3]', () => {
-    const s = new MemoryStorage()
-    saveLocale('pl', s)
-    expect(loadLocale(s)).toBe('pl')
-    clearLocale(s)
-    expect(loadLocale(s)).toBeUndefined()
-  })
 })
 
 describe('Settings carries the same Appearance choice', () => {
   it('offers System, Light and Dark, pressed on the current choice [F2.5c-AC9]', async () => {
     const { Settings } = await import('../src/settings')
     const out = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <ThemeProvider initialChoice="light">
           <Settings />
         </ThemeProvider>
-      </I18nProvider>,
+      </>,
     )
     expect(out).toContain('Appearance')
     expect(out).toMatch(/aria-pressed="true"[^>]*data-testid="settings-theme-light"/)
     expect(out).toMatch(/aria-pressed="false"[^>]*data-testid="settings-theme-system"/)
-  })
-  it('offers the language System choice too, pressed when nothing is saved', async () => {
-    const { Settings } = await import('../src/settings')
-    const out = renderToStaticMarkup(
-      <I18nProvider>
-        <ThemeProvider initialChoice="dark">
-          <Settings />
-        </ThemeProvider>
-      </I18nProvider>,
-    )
-    expect(out).toMatch(/aria-pressed="true"[^>]*data-testid="settings-language-system"/)
   })
 })
 

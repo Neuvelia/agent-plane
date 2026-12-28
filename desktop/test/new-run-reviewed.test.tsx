@@ -4,7 +4,6 @@ import { isBodyAllowed } from '../electron/allowlist.cjs'
 import { startRun, validateGraph } from '../src/api'
 import { runGrant } from '../src/editor/api'
 import { shownVersion } from '../src/editor/doc'
-import { I18nProvider } from '../src/i18n/context'
 import { StartRefusalRow } from '../src/NewRunSummary'
 import { GRAPH_CHANGED } from '../src/newRunSession'
 
@@ -34,15 +33,14 @@ describe('the reviewed graph version over the bridge', () => {
     expect(sent).toEqual([{ graph_grant: 'g', inputs: [], graph_version: 'sha256-v0:aa' }, { graph_grant: 'g', inputs: [] }])
   })
 
-  it('shows its own text for a changed graph, in English and Polish', () => {
-    const shown = (locale: 'en' | 'pl') =>
+  it('shows its own text for a changed graph', () => {
+    const shown = () =>
       renderToStaticMarkup(
-        <I18nProvider locale={locale}>
+        <>
           <StartRefusalRow failure={{ code: GRAPH_CHANGED, message: 'engine text', diagnostics: [] }} fallbackTitle="x" />
-        </I18nProvider>,
+        </>,
       )
-    expect(shown('en')).toContain('the graph file changed since it was shown')
-    expect(shown('pl')).toContain('plik grafu zmienił się')
-    expect(shown('en')).not.toContain('engine text')
+    expect(shown()).toContain('the graph file changed since it was shown')
+    expect(shown()).not.toContain('engine text')
   })
 })

@@ -25,12 +25,12 @@ describe('stories', () => {
       expect(text, f).not.toMatch(/nodes:\s*\{[^}]*status:/)
     }
   })
-  it('render in both languages and both themes, with the profile menu states and its interaction check [F2.5c-AC10]', () => {
+  it('render in both themes, with the profile menu states and its interaction check [F2.5c-AC10]', () => {
     const smoke = readFileSync(fileURLToPath(new URL('../scripts/stories-smoke.cjs', import.meta.url)), 'utf8')
     expect(smoke).toContain("(process.env.AP_STORIES_THEMES || 'dark,light')")
-    expect(smoke).toContain("['en', 'pl'].flatMap")
+    expect(smoke).toContain('for (const theme of themes) {')
     expect(smoke).toContain('await checkProfileMenu(browser, origin')
-    for (const id of ['ui-shell--profile-menu-open', 'ui-shell--profile-menu-language', 'ui-shell--profile-menu-appearance', 'ui-shell--profile-menu-open-light', 'ui-shell--keyboard-shortcuts', 'ui-shell--about-tarmind']) expect(smoke).toContain(`'${id}'`)
+    for (const id of ['ui-shell--profile-menu-open', 'ui-shell--profile-menu-appearance', 'ui-shell--profile-menu-open-light', 'ui-shell--keyboard-shortcuts', 'ui-shell--about-tarmind']) expect(smoke).toContain(`'${id}'`)
     const preview = readFileSync(fileURLToPath(new URL('../.storybook/preview.tsx', import.meta.url)), 'utf8')
     expect(preview).toContain('<ThemeProvider key={theme} initialChoice={theme}>')
   })
@@ -47,7 +47,7 @@ describe('graph editor v2 stories (F2.1b)', () => {
 })
 
 describe('Inbox stories (F2.5b)', () => {
-  // The smoke renders each required story in EN and PL, waits for its play function (which
+  // The smoke renders each required story, waits for its play function (which
   // asserts the state it drives: decided rows, pinning, focus) and fails on a play error or axe.
   // roadmap: F2.5g-AC6
   it('the story smoke requires the revised run inspector boards, failed and running, in both themes [F2.5g-AC6]', () => {

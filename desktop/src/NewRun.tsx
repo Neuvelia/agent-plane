@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { CapabilityResult } from './capabilities'
 import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, shownConcurrency } from './concurrency'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, unlistedAgentNodes, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'

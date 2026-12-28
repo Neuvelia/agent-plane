@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
 import { addOp, providersOf, replaceOps, sourceChoices, type Binding } from './bindings'
 import { listConnections, type ConnectionAnswer } from './connections'

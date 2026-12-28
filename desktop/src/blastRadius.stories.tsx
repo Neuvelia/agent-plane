@@ -7,7 +7,7 @@ import type { ApEvent, GraphSummary } from './types'
 
 // F3.9d T4: the blast radius the engine recorded on an approval request, in the approval panel
 // (Approvals screen, from GET /approvals) and in the Inbox detail. Each story checks that the
-// recorded level is the one shown; the story smoke renders them in EN and PL, both themes, with axe.
+// recorded level is the one shown; the story smoke renders them in both themes, with axe.
 
 const meta: Meta = { title: 'Screens/Blast radius' }
 export default meta

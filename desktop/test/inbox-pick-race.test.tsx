@@ -2,7 +2,6 @@
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Inbox } from '../src/inboxView'
-import { I18nProvider } from '../src/i18n/context'
 import type { RunSummary } from '../src/types'
 
 // The Inbox keeps the shown item in `picked`. An effect pins the first item once the lists
@@ -45,9 +44,9 @@ describe('Inbox selection', () => {
       watch.observe(host, { childList: true, subtree: true })
     })
     root.render(
-      <I18nProvider locale="en">
+      <>
         <Inbox onOpenRun={() => undefined} onNewRun={() => undefined} onOpenGraph={() => undefined} onAllRuns={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     await clicked
     await new Promise((r) => setTimeout(r, 50))

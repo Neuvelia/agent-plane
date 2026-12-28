@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { engineMaxConcurrency, type CapabilityView } from '../capabilities'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
 import { executionNotices, offersRestart, shownDefault, stepperBounds, type ExecutionNotice } from './executionModel'
 import { Row, Stepper } from './parts'

@@ -1,4 +1,4 @@
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { Button, StateMessage } from './ui/primitives'
 
 export function LoadingState() {

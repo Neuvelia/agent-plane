@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { NO_REPO, filterRuns, groupRuns, repoLabels, runDurationMs, shortVersion, sortedUnique, repoOf, sourceLabel } from '../src/runsFilter'
-import { I18nProvider } from '../src/i18n/context'
 import { RunsList } from '../src/views'
 import type { RunSummary } from '../src/types'
 
@@ -80,9 +79,9 @@ describe('run list helpers (F2.9)', () => {
 describe('RunsList first render', () => {
   it('shows a loading state before runs arrive and no filters', () => {
     const out = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <RunsList onOpen={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     expect(out).not.toContain('data-testid="runs-filters"')
   })

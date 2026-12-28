@@ -9,7 +9,6 @@ import { ProblemsDrawer, StatusBar, issuesOf } from '../src/editor/IssuesPanel'
 import { issueCounts } from '../src/editor/issues'
 import type { OpenResponse } from '../src/editor/types'
 import type { GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 
 // The graph editor v2 chrome (F2.1b): one header row whose primary action
 // explains why it cannot run, and a status bar with counts that opens the drawer.
@@ -18,13 +17,13 @@ import { I18nProvider } from '../src/i18n/context'
 const doc = (open: unknown) => fromOpen('g', open as OpenResponse)
 const g = { busy: null, recent: [], undo: () => undefined, redo: () => undefined, save: async () => undefined, open: () => undefined, close: () => undefined, openRecent: () => undefined } as unknown as GraphDocument
 
-function header(open: unknown, locale: 'en' | 'pl' = 'en') {
+function header(open: unknown) {
   const d = doc(open)
   const block = runBlock(d.analysis)
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <HeaderBar g={g} doc={d} view="visual" onView={() => undefined} block={block} errorCount={issueCounts(issuesOf(d.analysis)).error} onShowFirstError={() => undefined} onRun={() => undefined} onNew={() => undefined} />
-    </I18nProvider>,
+    </>,
   )
 }
 
@@ -41,7 +40,6 @@ describe('graph editor v2 header', () => {
     const html = header(fixIssueError)
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="er-blk"[^>]*data-testid="editor-save-run"/)
     expect(html).toContain('1 error blocks run')
-    expect(header(fixIssueError, 'pl')).toContain('1 błąd blokuje uruchomienie')
   })
 
   it('an empty graph says to add a step', () => {
@@ -56,9 +54,9 @@ describe('graph editor v2 header', () => {
 describe('graph editor v2 status bar and drawer', () => {
   const bar = (open: unknown, expanded = false) =>
     renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <StatusBar analysis={doc(open).analysis} open={expanded} onToggle={() => undefined} version={doc(open).analysis.version} empty={false} />
-      </I18nProvider>,
+      </>,
     )
 
   it('always shows the counts, as a button that controls the drawer [F2.1b-AC3]', () => {
@@ -72,9 +70,9 @@ describe('graph editor v2 status bar and drawer', () => {
   it('a closed drawer is inert, an open one is not', () => {
     const drawer = (open: boolean) =>
       renderToStaticMarkup(
-        <I18nProvider locale="en">
+        <>
           <ProblemsDrawer analysis={doc(fixIssueError).analysis} open={open} onFocus={() => undefined} onRetry={() => undefined} />
-        </I18nProvider>,
+        </>,
       )
     expect(drawer(false)).toMatch(/<section id="er-probs"[^>]*inert=""/)
     expect(drawer(true)).not.toMatch(/<section id="er-probs"[^>]*inert/)

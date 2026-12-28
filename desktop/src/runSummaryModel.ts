@@ -53,7 +53,7 @@ export function summaryNodes(def: Definition | null, repos: readonly RepositoryE
     })
 }
 
-/** The localized product name, else the table's display name, else the id as received (as Settings, Agents names a card). */
+/** The catalogue's product name, else the table's display name, else the id as received (as Settings, Agents names a card). */
 function nameOf(id: string, row: AgentRow | null): RowText['name'] {
   const known = toolName(id)
   return 'key' in known || !row ? known : { raw: row.display }

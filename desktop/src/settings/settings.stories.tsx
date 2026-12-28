@@ -42,8 +42,8 @@ function type(input: HTMLInputElement, text: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-export const Language: S = story({})
-// F2.5h: the profile name field in General, with a name set (Language above has none: placeholder "Local user").
+export const General: S = story({})
+// F2.5h: the profile name field in General, with a name set (General above has none: placeholder "Local user").
 export const ProfileNameSet: S = { ...story({}), parameters: { profileName: 'Ada Lovelace', bridge: { runs: [], capabilities: { report: linux } } satisfies BridgeData } }
 // "Record run values" (ADR-0023): on for this session, off because a
 // configured variable is not set, and the preference failing to load or save.

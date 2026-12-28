@@ -7,7 +7,6 @@ import type { DocState } from '../src/editor/doc'
 import { Inspector } from '../src/editor/inspector/Inspector'
 import type { Definition, NodeTypeDescriptor, Op } from '../src/editor/types'
 import type { ApplyResult, GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 import type { RepositoryEntry } from '../src/types'
 
 // F2.13 requirement 10 / AC7 (inspector half): "Choose from repository list" on the Agent workspace
@@ -64,9 +63,9 @@ async function show(nodeId: string, items = entries) {
   const doc = { analysis: { status: 'ready', diagnostics: [], stale: false, definition: def, nodeTypes: cat, nodeInfo: { [nodeId]: { known_type: true, advanced: [], independent_of: [] } } } } as unknown as DocState
   await act(async () =>
     root.render(
-      <I18nProvider locale="en">
+      <>
         <Inspector g={g} doc={doc} nodeId={nodeId} readOnly={false} onRenamed={() => undefined} />
-      </I18nProvider>,
+      </>,
     ),
   )
   await act(async () => {})

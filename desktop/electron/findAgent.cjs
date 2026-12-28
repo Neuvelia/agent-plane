@@ -29,27 +29,17 @@ function findOnPath(command, { env, platform, stat = fs.statSync }) {
   return null
 }
 
-// Main's dialogs cannot read the renderer's catalogue, so these texts live here
-// in both languages, chosen by the system language.
+// Main's dialogs cannot read the renderer's catalogue, so these texts live here.
 const TEXT = {
-  en: {
-    cancel: 'Cancel',
-    connect: 'Connect',
-    message: (name) => `Connect ${name}?`,
-    detail: (file) => `The app found this program on your computer:\n\n${file}\n\nIf you connect it, the app will run it to check that it works, and again when your graphs use this agent.`,
-  },
-  pl: {
-    cancel: 'Anuluj',
-    connect: 'Podłącz',
-    message: (name) => `Podłączyć ${name}?`,
-    detail: (file) => `Aplikacja znalazła na tym komputerze taki program:\n\n${file}\n\nPo podłączeniu aplikacja uruchomi go, żeby sprawdzić, czy działa, a potem wtedy, gdy graf użyje tego agenta.`,
-  },
+  cancel: 'Cancel',
+  connect: 'Connect',
+  message: (name) => `Connect ${name}?`,
+  detail: (file) => `The app found this program on your computer:\n\n${file}\n\nIf you connect it, the app will run it to check that it works, and again when your graphs use this agent.`,
 }
 
 /** Options of the native confirmation. Cancel is the default; button CONFIRM is the only one that saves. */
-function connectDialog(name, file, locale) {
-  const text = String(locale).toLowerCase().startsWith('pl') ? TEXT.pl : TEXT.en
-  return { type: 'question', buttons: [text.cancel, text.connect], defaultId: 0, cancelId: 0, noLink: true, message: text.message(name), detail: text.detail(file) }
+function connectDialog(name, file) {
+  return { type: 'question', buttons: [TEXT.cancel, TEXT.connect], defaultId: 0, cancelId: 0, noLink: true, message: TEXT.message(name), detail: TEXT.detail(file) }
 }
 
 module.exports = { findOnPath, connectDialog, CONFIRM: 1 }

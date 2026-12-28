@@ -323,7 +323,7 @@ export const ApprovalsDecisionError: S = {
   parameters: { bridge: { runs: [], approvals: pending, decisionFailure: { status: 500, message: 'request failed (500)' } } satisfies BridgeData },
   render: () => <Approvals onOpen={noop} />,
   play: async ({ canvasElement }) => {
-    const approve = [...canvasElement.querySelectorAll('button')].find((b) => b.textContent === 'Approve' || b.textContent === 'Zatwierdź')
+    const approve = [...canvasElement.querySelectorAll('button')].find((b) => b.textContent === 'Approve')
     approve?.click()
     await new Promise((r) => setTimeout(r, 50))
   },

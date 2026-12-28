@@ -151,7 +151,7 @@ build, bundle scan), builds `bin/agentplane`, installs the Playwright Chromium
 system dependencies (which also provide xvfb), then runs the real Electron app
 against the sidecar under `xvfb-run` (`e2e/demo.cjs`) and the Storybook smoke
 (`npm run stories:test`) on the `dist/` and `storybook-static/` the check
-built. The smoke renders every story in EN and PL, four at a time
+built. The smoke renders every story in the dark and light themes, four at a time
 (`AP_STORIES_WORKERS` overrides), and waits for the fit-view fade only on React
 Flow stories; it runs only when a pull request changes `desktop/`, `.agents/`
 or `.github/`, because stories use recorded fixtures and never start the

@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import approveEvents from './fixtures/demo-approve.json'
 import rejectEvents from './fixtures/demo-reject.json'
-import { I18nProvider } from '../src/i18n/context'
 import { translate } from '../src/i18n'
 import { criticalPath } from '../src/criticalPath'
 import { timeline } from '../src/insight'
@@ -18,10 +17,10 @@ const reject = rejectEvents as unknown as ApEvent[]
 const none: ReadonlySet<string> = new Set()
 const noop = () => undefined
 
-const render = (node: React.ReactNode, locale: 'en' | 'pl' = 'en') => renderToStaticMarkup(<I18nProvider locale={locale}>{node}</I18nProvider>)
+const render = (node: React.ReactNode) => renderToStaticMarkup(node)
 
-function timelineHtml(run: RunView, over: { selected?: string | null; critical?: ReadonlySet<string>; hidden?: ReadonlySet<string> } = {}, locale: 'en' | 'pl' = 'en') {
-  return render(<NodeTimeline timeline={timeline(run)!} selected={over.selected ?? null} critical={over.critical ?? none} hidden={over.hidden ?? none} onSelect={noop} />, locale)
+function timelineHtml(run: RunView, over: { selected?: string | null; critical?: ReadonlySet<string>; hidden?: ReadonlySet<string> } = {}) {
+  return render(<NodeTimeline timeline={timeline(run)!} selected={over.selected ?? null} critical={over.critical ?? none} hidden={over.hidden ?? none} onSelect={noop} />)
 }
 
 describe('timeline rows', () => {
@@ -74,10 +73,6 @@ describe('timeline rows', () => {
     const out = timelineHtml(hostile)
     expect(out).not.toContain('<img')
     expect(out).toContain('&lt;img')
-  })
-
-  it('is localised', () => {
-    expect(timelineHtml(run, {}, 'pl')).toMatch(/aria-label="flaky: 2 próby, start .+, czas .+, Zakończony/)
   })
 })
 
@@ -187,13 +182,12 @@ describe('summary card', () => {
 })
 
 describe('catalogue', () => {
-  it('Polish plural cases for the new count messages: 1, 2-4, 5+, 12-14 and 22', () => {
-    const cases: [number, string][] = [[1, '1 węzeł pominięty'], [2, '2 węzły pominięte'], [5, '5 węzłów pominiętych'], [12, '12 węzłów pominiętych'], [14, '14 węzłów pominiętych'], [22, '22 węzły pominięte']]
-    for (const [count, text] of cases) expect(translate('pl', 'outcome.skipped', { count })).toBe(text)
-    expect(translate('pl', 'timeline.row', { node: 'n', attempts: 2, start: '0', duration: '1', outcome: 'ok' })).toContain('2 próby')
-    expect(translate('pl', 'timeline.row', { node: 'n', attempts: 5, start: '0', duration: '1', outcome: 'ok' })).toContain('5 prób')
-    expect(translate('en', 'overview.unknownNodes', { count: 1 })).toContain('1 node has')
-    expect(translate('pl', 'overview.unknownNodes', { count: 3 })).toContain('3 węzły nie mają')
+  it('counts one and several in the count messages', () => {
+    expect(translate('outcome.skipped', { count: 1 })).toBe('1 node skipped')
+    expect(translate('outcome.skipped', { count: 5 })).toBe('5 nodes skipped')
+    expect(translate('timeline.row', { node: 'n', attempts: 2, start: '0', duration: '1', outcome: 'ok' })).toContain('2 attempts')
+    expect(translate('overview.unknownNodes', { count: 1 })).toContain('1 node has')
+    expect(translate('overview.unknownNodes', { count: 3 })).toContain('3 nodes have')
   })
 })
 

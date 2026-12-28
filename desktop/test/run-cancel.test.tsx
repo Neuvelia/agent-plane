@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import cancelledEvents from './fixtures/cancelled.json'
 import { InboxDetail } from '../src/InboxDetail'
 import { RunInspector } from '../src/inspector/RunInspector'
-import { I18nProvider } from '../src/i18n/context'
-import type { Locale } from '../src/i18n'
 import { initialRun, reduceAll } from '../src/reducer'
 import { cancelControl, cancelOutcome, type CancelOutcome } from '../src/cancelModel'
 import { createBridge, type CancelStory } from '../src/storybook/bridge'
@@ -72,13 +70,13 @@ async function settle() {
   })
 }
 
-async function inspector(events: ApEvent[], cancel?: CancelStory, locale?: Locale) {
+async function inspector(events: ApEvent[], cancel?: CancelStory) {
   window.agentplane = bridge(events, cancel)
   await act(async () => {
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <RunInspector runId={runId} onBack={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
   })
   await settle()
@@ -246,13 +244,13 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
   }
 
   it('[F2.14-AC10] says when the engine cannot be reached, and lets the person try again', async () => {
-    await inspector(running, undefined, 'pl')
+    await inspector(running)
     // The sidecar is gone after the run was shown: the bridge rejects.
     window.agentplane.request = (() => Promise.reject(new Error('the agentplane sidecar is not running'))) as typeof window.agentplane.request
     await stopFromBar()
     expect(q('[data-testid="run-cancel-problem"]')!.dataset.outcome).toBe('unreachable')
-    expect(q('[data-testid="run-cancel-problem"]')!.textContent).toBe('Nie udało się połączyć z silnikiem, więc uruchomienie nie zostało zatrzymane. Spróbuj ponownie.')
-    expect(q('[data-testid="run-stop"]')!.textContent).toBe('Zatrzymaj…')
+    expect(q('[data-testid="run-cancel-problem"]')!.textContent).toBe('The engine could not be reached, so the run was not stopped. Try again.')
+    expect(q('[data-testid="run-stop"]')!.textContent).toBe('Stop run…')
     // Focus is back on Stop run…, not lost with the replaced confirmation.
     expect(document.activeElement).toBe(q('[data-testid="run-stop"]'))
   })
@@ -264,9 +262,9 @@ describe('Cancel in the Inbox (ADR-0079 decision 6)', () => {
     const item = { key: runId, kind: 'running' as const, group: 'running' as const, runId, graphId: 'cancel-demo', at: running[0]!.timestamp }
     await act(async () => {
       root.render(
-        <I18nProvider>
+        <>
           <InboxDetail item={item} age="" onOpenRun={() => undefined} onDecided={() => undefined} onSettled={() => undefined} />
-        </I18nProvider>,
+        </>,
       )
     })
     await settle()

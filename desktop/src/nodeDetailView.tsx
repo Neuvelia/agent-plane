@@ -1,6 +1,6 @@
 import type { ActivityItem } from './activity'
 import type { NotObserved } from './compare'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { SafeText } from './safeText'
 import { formatDateTime, type MessageKey } from './i18n'
 import { formatDuration } from './insight'
@@ -30,11 +30,11 @@ export const NODE_NOT_OBSERVED: Record<NodeNotObserved, MessageKey> = {
 
 /** FR1: node-run ID, start, end, duration and adapter. Unknown values read unknown. */
 export function NodeFacts({ node }: { node: NodeView }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const f = factsModel(node)
   const unknown = <span className="mu">{t('node.facts.unknown')}</span>
-  const time = (iso?: string) => (iso ? <span>{formatDateTime(locale, iso)}</span> : unknown)
-  const duration = f.running ? <span className="mu">{t('node.facts.running')}</span> : f.durationMs === undefined ? unknown : <span>{formatDuration(f.durationMs, locale)}</span>
+  const time = (iso?: string) => (iso ? <span>{formatDateTime(iso)}</span> : unknown)
+  const duration = f.running ? <span className="mu">{t('node.facts.running')}</span> : f.durationMs === undefined ? unknown : <span>{formatDuration(f.durationMs)}</span>
   const rows = [
     { name: t('node.facts.nodeRunId'), value: f.nodeRunId ? <span data-testid="fact-node-run">{f.nodeRunId}</span> : unknown },
     { name: t('node.facts.started'), value: <span data-testid="fact-started">{time(f.startedAt)}</span> },

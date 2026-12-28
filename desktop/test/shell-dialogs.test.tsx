@@ -1,10 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { AboutDialog, ShortcutsDialog, aboutStatusKey, copyText, diagnosticsText } from '../src/ui/dialogs'
 
 const noop = () => undefined
-const wrap = (node: React.ReactNode, locale: 'en' | 'pl' = 'en') => renderToStaticMarkup(<I18nProvider locale={locale}>{node}</I18nProvider>)
+const wrap = (node: React.ReactNode) => renderToStaticMarkup(node)
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 describe('Keyboard shortcuts dialog (F2.5c)', () => {
@@ -30,11 +29,6 @@ describe('Keyboard shortcuts dialog (F2.5c)', () => {
     expect(out).toContain('aria-labelledby="shortcuts-title"')
     expect(out).toMatch(/<button[^>]*data-testid="shortcuts-dialog-close"/)
     expect(out).not.toContain('<svg')
-  })
-  it('is localised', () => {
-    const out = text(wrap(<ShortcutsDialog onClose={noop} />, 'pl'))
-    expect(out).toContain('Skróty klawiszowe')
-    expect(out).toContain('Zamknij')
   })
 })
 

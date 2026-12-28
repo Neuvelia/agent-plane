@@ -2010,7 +2010,7 @@ async function repositoryList(app, page, graphDir) {
     }
     await page.click('[data-testid="nav-inbox"]')
 
-    // R0 shell: deferred surfaces are inert, language switches without restart.
+    // R0 shell: deferred surfaces are inert.
     // roadmap: F2.5j-AC1
     assert.equal(await page.isVisible('[data-testid="nav-projects"]'), false)
     await page.click('[data-testid="side-later-toggle"]')
@@ -2053,12 +2053,6 @@ async function repositoryList(app, page, graphDir) {
     await page.waitForSelector('[data-testid="settings-theme-dark"][aria-pressed="true"]')
     await page.click('[data-testid="settings-theme-system"]')
     await page.click('[data-testid="nav-inbox"]')
-    await page.click('[data-testid="nav-settings"]')
-    await page.click('[data-testid="language-pl"]')
-    assert.match(await page.textContent('[data-testid="nav-runs"]'), /Uruchomienia/)
-    assert.equal(await page.evaluate(() => document.documentElement.lang), 'pl')
-    await page.click('[data-testid="language-en"]')
-    assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
     await page.click('[data-testid="nav-runs"]')
 
     // 1. Run: two branches in parallel, one red -> retry, then a human gate.

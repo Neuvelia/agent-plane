@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { agentRepoRows, pendingChanges, pendingOps } from '../src/newRunModel'
 import { NewRun } from '../src/NewRun'
 import type { Definition } from '../src/editor/types'
@@ -79,9 +78,9 @@ const mount = async (bridge: ReturnType<typeof makeBridge>) => {
   Object.assign(window, { agentplane: bridge.agentplane })
   await act(async () =>
     root.render(
-      <I18nProvider locale="en">
+      <>
         <NewRun onStarted={started} initialGraph={{ grant: 'G', label: 'g.yaml' }} />
-      </I18nProvider>,
+      </>,
     ),
   )
   await flush()
