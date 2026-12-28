@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { isDirty, type DocState, type RunBlock } from './doc'
 import { ErrorMark, Glyph, PlaySmall } from './glyphs'
 import { GraphMenu } from './GraphMenu'

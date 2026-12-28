@@ -21,7 +21,7 @@ phases:
     exit_evidence:
       - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "Spełnione z gate'em typu diff, nie testem; test command jako check to F1.4b (ADR-0037, #183)."
+    note: "Spełnione z gate'em typu diff, nie testem. Test command jako check w pętli jest gotowy (F1.4b, ADR-0042); dowód z agentem i testem obejmuje demo B."
   - id: 2
     name: "Local IDE"
     release: "v0.3"
@@ -30,7 +30,7 @@ phases:
     exit_status: partial
     exit_evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Spełnione dla grafów shell + human; brak e2e z node'em agent z desktopu; inspector bez input/output (F2.7)."
+    note: "E2e obejmuje grafy shell + human oraz node Agent uruchomiony z desktopu na atrapie CLI (F2.14); node detail pokazuje input i output (F2.7). Czy to spełnia exit: decyzja AUD-2026-12-21-Q4."
   - id: 3
     name: "Local Production Ready"
     release: "v0.4"
@@ -38,7 +38,7 @@ phases:
     exit_criterion: "Run może być zatrzymany i wznowiony po restarcie, równoległe node'y działają w izolowanych workspace'ach, trace/artifacts są trwałe, a sekrety i permissions mają jawny model."
     exit_status: not_met
     exit_evidence: []
-    note: "Brak resume (F3.3), artifact store (F3.5), policy (F3.9); timeouty nieegzekwowane (F3.4)."
+    note: "Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; policy (F3.9) w toku, izolacja (F3.1), anulowanie i timeouty (F3.4) oraz sekrety (F3.8) częściowe."
   - id: 4
     name: "Connected Control Plane"
     release: "v0.5"
@@ -73,11 +73,12 @@ demos:
     name: "Loop naprawia unit, nie batch"
     text: "Agent wprowadza błąd, test go odrzuca, return envelope wskazuje reason/evidence/scope, a drugi attempt poprawia wyłącznie dany unit. Inne accepted node'y nie są uruchamiane ponownie."
     features: [F1.4, F1.5, F1.6, F1.7, F1.4b]
-    status: partial
+    status: met
     evidence:
       - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
+      - "cmd/agentplane/unit_test_command_test.go::TestCLIAgentUnitRejectedByTestIsCorrectedWithoutRerunningSiblings"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "Odrzucenie przez gate typu diff, nie test (F1.4b, #183)."
+    note: "Spełnione z fake Codex: jednostka agenta odrzucona przez test_command (reason, evidence i scope w return envelope), drugi attempt dostaje feedback i przechodzi, zaakceptowane rodzeństwo uruchomione raz, node za nimi raz (#497). Real-Codex (gate diff, nie test_command): docs/validation/F1.7-real-codex-demo.md."
   - id: C
     name: "Debugger zamiast terminali"
     text: "Run Inspector pokazuje input, output, diff, check, attempts i human gate. Użytkownik potrafi wyjaśnić failure bez przeszukiwania surowych logów."
@@ -85,15 +86,17 @@ demos:
     status: partial
     evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Brak input/output w node detail (F2.7)."
+    note: "Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Czy demo jest spełnione: decyzja AUD-2026-12-21-Q4."
   - id: D
     name: "Produkcyjność lokalna"
     text: "W połowie runa proces runnera zostaje zabity. Po restarcie accepted work nie jest powtarzany, niepewny side effect wymaga decyzji, a trace zachowuje historię sprzed awarii."
     features: [F3.2, F3.3]
-    status: not_met
+    status: partial
     evidence:
       - "cmd/agentplane/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
-    note: "Trwałość trace jest (F3.2), resume nie (F3.3)."
+      - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+      - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
+    note: "Zabity runner, resume bez powtarzania zapisanej pracy i decyzja --retry dla niepewnego side effectu działają z CLI (Linux). Ograniczenie: node, który skończył się obok jeszcze działającego, nie ma zapisanego końca i wymaga --retry (F3.3-Q16)."
   - id: E
     name: "Cloud nie musi mieć repo"
     text: "Web control plane startuje graph na lokalnym runnerze, obserwuje metadata i obsługuje approval; kod repo i artifacts pozostają lokalne przy wyłączonym sync."

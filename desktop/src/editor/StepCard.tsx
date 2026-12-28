@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { createContext, memo, useContext } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { cardModel, type CardInput, type CardOutput } from './cardModel'
 import { ErrorMark, Glyph, KindGlyph, PlaySmall, WarnMark } from './glyphs'
 import type { Badges } from './issues'
@@ -8,6 +8,8 @@ import { NODE_TYPES, makeRef } from './layout'
 import type { Definition, NodeTypeDescriptor, QueryResult } from './types'
 import { fieldText } from './inspector/fieldText'
 import { focusForClick, focusForKey, type MenuFocus } from './Menu'
+import { sourceOf } from './addAfter'
+import { AddPlus, type OpenAdd } from './AddPlus'
 
 // A step card (graph editor v2): the kind above the card, the name in it, and a
 // self-describing body (prompt, key settings, where each input comes from, what
@@ -28,9 +30,14 @@ export interface CanvasState {
   /** The step whose menu is open, for the trigger's pressed look. */
   menuFor: string | null
   openMenu: (id: string, el: HTMLElement, focus: MenuFocus) => void
+  /** A connection is being dragged: the plus buttons step aside. */
+  connecting: boolean
+  /** `node|port` of the plus whose menu is open (port empty on a step without outputs). */
+  addFor: string | null
+  openAdd: OpenAdd
 }
 
-export const CanvasCtx = createContext<CanvasState>({ selectedNode: null, badges: { nodes: {}, edges: {}, ports: {} }, focusPort: null, readOnly: true, reasons: {}, menuFor: null, openMenu: () => undefined })
+export const CanvasCtx = createContext<CanvasState>({ selectedNode: null, badges: { nodes: {}, edges: {}, ports: {} }, focusPort: null, readOnly: true, reasons: {}, menuFor: null, openMenu: () => undefined, connecting: false, addFor: null, openAdd: () => undefined })
 
 export interface StepData extends Record<string, unknown> {
   id: string
@@ -40,7 +47,7 @@ export interface StepData extends Record<string, unknown> {
 const typeKey = (kind: string) => (NODE_TYPES as readonly string[]).includes(kind) ? (kind as (typeof NODE_TYPES)[number]) : null
 
 function StepCardView({ data }: NodeProps<Node<StepData>>) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const c = useContext(CanvasCtx)
   if (!c.def) return null
   const model = cardModel(c.def, data.id, c.nodeTypes?.[data.kind], c.badges)
@@ -100,7 +107,7 @@ function StepCardView({ data }: NodeProps<Node<StepData>>) {
       <dl className="v2-f">
         {model.settings.map((s) => (
           <div className="v2-row" key={s.key}>
-            <dt>{fieldText(locale, s.id, s.key).label}</dt>
+            <dt>{fieldText(s.id, s.key).label}</dt>
             <dd>
               <span className="mono">{s.value}</span>
             </dd>
@@ -120,12 +127,13 @@ function StepCardView({ data }: NodeProps<Node<StepData>>) {
             <dt>{t('editor.ports.outputs')}</dt>
             <dd>
               {model.outputs.map((p) => (
-                <OutputToken key={p.name} nodeId={data.id} port={p} />
+                <OutputToken key={p.name} nodeId={data.id} port={p} named={model.outputs.length > 1} />
               ))}
             </dd>
           </div>
         )}
       </dl>
+      {!c.readOnly && !c.connecting && sourceOf(c.def, c.nodeTypes, data.id) && <AddPlus node={data.id} open={c.addFor === `${data.id}|`} onOpen={c.openAdd} />}
       {selected && (
         <button type="button" className="btn v2-test nodrag" aria-disabled="true" title={t('editor.v2.soonHint')} data-testid="test-step">
           {t('editor.v2.testStep')}
@@ -175,7 +183,7 @@ function InputRow({ nodeId, port }: { nodeId: string; port: CardInput }) {
   )
 }
 
-function OutputToken({ nodeId, port }: { nodeId: string; port: CardOutput }) {
+function OutputToken({ nodeId, port, named }: { nodeId: string; port: CardOutput; named: boolean }) {
   const { t } = useI18n()
   const c = useContext(CanvasCtx)
   const ref = makeRef(nodeId, 'outputs', port.name)
@@ -188,6 +196,7 @@ function OutputToken({ nodeId, port }: { nodeId: string; port: CardOutput }) {
         {(port.error || port.warning) && <span className="sr-only">{port.error ? t('editor.v2.portError') : t('editor.v2.portWarning')}</span>}
       </span>
       <Handle type="source" position={Position.Right} id={`out:${port.name}`} isConnectable={!c.readOnly} className="v2-port" data-testid={`handle-${ref}`} />
+      {!c.readOnly && !c.connecting && <AddPlus node={nodeId} port={port.name} named={named} used={port.used} open={c.addFor === `${nodeId}|${port.name}`} onOpen={c.openAdd} />}
     </span>
   )
 }

@@ -4,9 +4,7 @@ import diffEvents from './fixtures/agent-diff-approval.json'
 import approveEvents from './fixtures/demo-approve.json'
 import { AttemptCompare } from '../src/AttemptCompare'
 import { compareModel, defaultPair } from '../src/compare'
-import { I18nProvider } from '../src/i18n/context'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
 import { nodeView, reduceAll, type NodeView, type RunView } from '../src/reducer'
 import type { ApEvent } from '../src/types'
 
@@ -18,19 +16,19 @@ const older = approveEvents as unknown as ApEvent[]
 const attemptIds = recorded.filter((e) => e.type === 'attempt_started').map((e) => e.attempt_id!)
 const summaryOf = (attemptId: string) => recorded.find((e) => e.type === 'attempt_diff' && e.attempt_id === attemptId && !e.payload.path)!
 
-function render(run: RunView, node: NodeView, from: string, to: string, locale: 'en' | 'pl' = 'en') {
+function render(run: RunView, node: NodeView, from: string, to: string) {
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <AttemptCompare run={run} node={node} kind="agent" from={from} to={to} onChange={() => undefined} />
-    </I18nProvider>,
+    </>,
   )
 }
 
-function open(events: ApEvent[], locale: 'en' | 'pl' = 'en') {
+function open(events: ApEvent[]) {
   const run = reduceAll(events)
   const node = nodeView(run, 'work')
   const pair = defaultPair(node)!
-  return { run, node, pair, html: render(run, node, pair.from, pair.to, locale) }
+  return { run, node, pair, html: render(run, node, pair.from, pair.to) }
 }
 
 describe('recorded diff in Attempt Compare', () => {
@@ -83,7 +81,6 @@ describe('recorded diff in Attempt Compare', () => {
     const fromSection = html.slice(html.indexOf('data-testid="cmp-diff-from"'), html.indexOf('data-testid="cmp-diff-to"'))
     expect(fromSection).toContain(en['compare.diffNotRecorded.not_recorded'])
     expect(en['compare.diffNotRecorded.not_recorded']).toMatch(/^Not recorded:/)
-    expect(pl['compare.diffNotRecorded.not_recorded']).toMatch(/^Nie zarejestrowano:/)
     expect(fromSection).not.toContain(en['diff.none'])
     expect(fromSection).not.toContain('data-testid="diff-files"')
     expect(html.slice(html.indexOf('data-testid="cmp-diff-to"'))).toContain('data-testid="diff-files"')
@@ -102,16 +99,14 @@ describe('recorded diff in Attempt Compare', () => {
   })
 
   it('[F2.8b-AC2] keeps the "not recorded" placeholder when neither attempt has a diff', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const run = reduceAll(older)
-      const node = nodeView(run, 'flaky')
-      const pair = defaultPair(node)!
-      const html = render(run, node, pair.from, pair.to, locale)
-      expect(html).toContain('data-testid="cmp-no-contents"')
-      expect(html).toContain((locale === 'en' ? en : pl)['compare.noContents'])
-      expect(html).not.toContain('data-testid="cmp-diff"')
-      expect(html).not.toContain('data-testid="diff-files"')
-    }
+    const run = reduceAll(older)
+    const node = nodeView(run, 'flaky')
+    const pair = defaultPair(node)!
+    const html = render(run, node, pair.from, pair.to)
+    expect(html).toContain('data-testid="cmp-no-contents"')
+    expect(html).toContain(en['compare.noContents'])
+    expect(html).not.toContain('data-testid="cmp-diff"')
+    expect(html).not.toContain('data-testid="diff-files"')
   })
 
   it('[F2.8b-AC2] points to the recording setting only when recording was off, not for a Shell node', () => {
@@ -119,9 +114,9 @@ describe('recorded diff in Attempt Compare', () => {
     const node = nodeView(run, 'flaky')
     const pair = defaultPair(node)!
     const shell = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <AttemptCompare run={run} node={node} kind="shell" from={pair.from} to={pair.to} onChange={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     expect(shell).toContain(en['compare.noContents'])
     expect(shell).not.toContain(en['compare.noContentsSetting'])
@@ -138,11 +133,9 @@ describe('recorded diff in Attempt Compare', () => {
   it('[F2.8b-AC3] shows a capture diagnostic as an incomplete recording; Git unavailable says diffs are not available here', () => {
     const withCode = (code: string) => recorded.map((e) => (e === summaryOf(attemptIds[1]!) ? { ...e, payload: { ...e.payload, diagnostic_code: code } } : e))
     expect(open(withCode('E_DIFF_TIMEOUT')).html).toContain('Recording of this diff was incomplete (E_DIFF_TIMEOUT)')
-    for (const locale of ['en', 'pl'] as const) {
-      const html = open(withCode('E_DIFF_GIT_UNAVAILABLE'), locale).html
-      expect(html).toContain((locale === 'en' ? en : pl)['diff.diagnostic.gitUnavailable'])
-      expect(html).not.toContain('incomplete (E_DIFF_GIT_UNAVAILABLE)')
-    }
+    const html = open(withCode('E_DIFF_GIT_UNAVAILABLE')).html
+    expect(html).toContain(en['diff.diagnostic.gitUnavailable'])
+    expect(html).not.toContain('incomplete (E_DIFF_GIT_UNAVAILABLE)')
   })
 
   it('[F2.8b-AC1] swapping From and To swaps the diffs; the same attempt on both sides shows the same diff', () => {

@@ -42,6 +42,10 @@ type Plan struct {
 	// Untouched is set only when Finish ends the run and the integration ref was
 	// not seen at the kept tip; the caller reports it and leaves the ref alone.
 	Untouched *UntouchedIntegration
+	// Warnings name what the process record, the secrets and the leftovers of
+	// retried nodes cannot rule out; the resume goes on, and the caller shows
+	// them.
+	Warnings []Warning
 }
 
 // SettledNode is a node that ended failed, skipped or cancelled.
@@ -61,11 +65,14 @@ type Decision struct {
 // complete event list as the store decoded it (see the package precondition). It
 // returns a *Refusal when a precondition fails, a *SelectionError when a flag
 // does not apply, and an error wrapping ErrInconsistentLog when the log cannot be trusted. The
-// preconditions are checked in the order of F3.3 FR2, uncertain nodes last. A
-// plan that only finishes the run skips the value, workspace, integration ref
-// and uncertain-node checks: it starts no node.
+// preconditions are checked in the order of F3.3 FR2: lock and terminal, live
+// processes, manifest and graph, flags, values, workspace, nodes that the policy
+// blocked, uncertain nodes, what abandoned node runs left outside their scope. A
+// plan that only finishes the run skips the value, workspace, integration ref,
+// policy-block, uncertain-node and leftover checks: it starts no node.
 func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
-	if err := checkRun(log, facts); err != nil {
+	warnings, err := checkRun(log, facts)
+	if err != nil {
 		return Plan{}, err
 	}
 	bindings, compiled := graph.CompileBindings(facts.Definition)
@@ -78,13 +85,16 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	classes := make(map[string]class, len(h.nodes))
 	for id, node := range h.nodes {
-		classes[id] = node.class(facts.Definition.Nodes[id].Type)
+		classes[id] = node.class()
 	}
 	chosen, err := selectNodes(selection, classes, facts.Definition.Nodes)
 	if err != nil {
 		return Plan{}, err
 	}
 	plan := newPlan(h, classes)
+	plan.Warnings = warnings
+	plan.Warnings = append(plan.Warnings, recordedDecisionWarnings(h, classes)...)
+	plan.Warnings = append(plan.Warnings, slices.Concat(leftWarnings(facts.LeftWorktrees), h.unitRefWarnings(classes, facts.Integration))...)
 	plan.applyRunLimit(facts.RunLimit)
 	if err := plan.applyUnrecordedOutputs(h, bindings); err != nil {
 		return Plan{}, err
@@ -99,12 +109,48 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	if plan.ResetIntegration, err = checkWorkspace(h, classes, facts); err != nil {
 		return Plan{}, err
 	}
-	return applySelection(plan, chosen)
+	if err := checkPolicyBlocks(h, plan.Uncertain); err != nil {
+		return Plan{}, err
+	}
+	if facts.Redacted || len(facts.Definition.Secrets) > 0 {
+		plan.Warnings = append(plan.Warnings, secretsWarning())
+	}
+	decided := h.decided(plan.Uncertain)
+	if plan, err = applySelection(plan, chosen, uncertainNotes{decided: decided, worktrees: facts.Worktrees}); err != nil {
+		return Plan{}, err
+	}
+	leftovers, err := checkLeftovers(log, facts, plan.Retried)
+	if err != nil {
+		return Plan{}, err
+	}
+	plan.Warnings = append(plan.Warnings, leftovers...)
+	plan.Warnings = append(plan.Warnings, decisionWarnings(plan.Retried, decided)...)
+	plan.Warnings = append(plan.Warnings, discardWarnings(plan.Retried, facts.Worktrees)...)
+	return plan, nil
 }
 
-// checkRun checks the preconditions that need no classification.
-func checkRun(log []events.Event, facts Facts) error {
-	if !facts.LockAcquired {
+// checkRun checks the preconditions that need no classification and returns
+// the warnings about processes.
+func checkRun(log []events.Event, facts Facts) ([]Warning, error) {
+	if err := checkOpen(log, facts.LockAcquired); err != nil {
+		return nil, err
+	}
+	warnings, err := checkProcesses(string(log[0].RunID), facts.Processes)
+	if err != nil {
+		return nil, err
+	}
+	if !facts.Manifest {
+		return nil, &Refusal{Code: CodeValuesMissing, Detail: "the run has no launch manifest; only a run started with --resumable can be resumed"}
+	}
+	if recorded := log[0].GraphVersion; recorded == "" || recorded != facts.GraphVersion {
+		return nil, refuseGraphChanged(recorded, facts.GraphVersion)
+	}
+	return warnings, nil
+}
+
+// checkOpen checks that the run can be written to and has not finished.
+func checkOpen(log []events.Event, locked bool) error {
+	if !locked {
 		return &Refusal{Code: CodeLocked, Detail: "the run is still running in another process"}
 	}
 	if len(log) == 0 {
@@ -114,12 +160,6 @@ func checkRun(log []events.Event, facts Facts) error {
 		if e.Type == events.RunFinished {
 			return &Refusal{Code: CodeTerminal, Detail: "the run has finished; only an interrupted run can be resumed"}
 		}
-	}
-	if !facts.Manifest {
-		return &Refusal{Code: CodeValuesMissing, Detail: "the run has no launch manifest; only a run started with --resumable can be resumed"}
-	}
-	if recorded := log[0].GraphVersion; recorded == "" || recorded != facts.GraphVersion {
-		return refuseGraphChanged(recorded, facts.GraphVersion)
 	}
 	return nil
 }
@@ -163,7 +203,7 @@ func (p *Plan) applyRunLimit(limit *time.Duration) {
 
 // applySelection adds the operator's choices to a plan that starts nodes and
 // refuses it while an uncertain node has no --retry.
-func applySelection(plan Plan, chosen selected) (Plan, error) {
+func applySelection(plan Plan, chosen selected, notes uncertainNotes) (Plan, error) {
 	undecided := []string{}
 	for _, id := range plan.Uncertain {
 		if chosen.retry[id] {
@@ -173,7 +213,7 @@ func applySelection(plan Plan, chosen selected) (Plan, error) {
 		}
 	}
 	if len(undecided) > 0 {
-		return Plan{}, refuseUncertain(undecided)
+		return Plan{}, refuseUncertain(undecided, notes)
 	}
 	for _, id := range slices.Sorted(maps.Keys(chosen.decisions)) {
 		plan.Decisions = append(plan.Decisions, Decision{NodeID: id, Approve: chosen.decisions[id]})

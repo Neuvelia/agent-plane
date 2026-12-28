@@ -82,6 +82,61 @@ metadata:
       review: {x: 598, y: 260}
 `
 
+// F2.1b requirement 6 (the plus): four steps of every kind, and twenty steps in four branches.
+const PLUS_4 = `schema_version: 0
+id: plus-four
+inputs: {}
+nodes:
+  read-issue:
+    type: shell
+    config: {command: /usr/bin/cat, args: [ISSUE.md]}
+    outputs:
+      stdout: {type: string, required: true}
+      stderr: {type: string}
+  fix:
+    type: agent
+    inputs:
+      issue: {type: string, required: true}
+    config: {adapter: codex, workspace: /work/repo, task: Fix the issue. Change only files under src/.}
+    outputs:
+      summary: {type: string, required: true}
+  review:
+    type: human
+    inputs:
+      summary: {type: string, required: true}
+    config: {prompt: "Is this fix ready to merge?", context_inputs: [summary]}
+    outputs:
+      decision: {type: string, required: true}
+  report:
+    type: shell
+    inputs:
+      decision: {type: string, required: true}
+    config: {command: /usr/bin/true}
+edges:
+  - {from: read-issue.outputs.stdout, to: fix.inputs.issue}
+  - {from: fix.outputs.summary, to: review.inputs.summary}
+  - {from: review.outputs.decision, to: report.inputs.decision}
+outputs: {}
+`
+
+/** A start step and nineteen steps in four branches; the last step of each branch declares no output. */
+function plusTwenty() {
+  const nodes = ['  start:\n    type: shell\n    config: {command: /usr/bin/true}\n    outputs:\n      stdout: {type: string, required: true}']
+  const edges = []
+  let left = 19
+  for (const [branch, length] of [['docs', 5], ['unit', 5], ['lint', 5], ['build', 4]]) {
+    let from = 'start'
+    for (let i = 1; i <= length && left > 0; i++, left--) {
+      const id = `${branch}-${i}`
+      const outputs = i === length ? '' : '\n    outputs:\n      stdout: {type: string, required: true}'
+      nodes.push(`  ${id}:\n    type: shell\n    inputs:\n      text: {type: string, required: true}\n    config: {command: /usr/bin/true}${outputs}`)
+      edges.push(`  - {from: ${from}.outputs.stdout, to: ${id}.inputs.text}`)
+      from = id
+    }
+  }
+  return `schema_version: 0\nid: plus-twenty\ninputs: {}\nnodes:\n${nodes.join('\n')}\nedges:\n${edges.join('\n')}\noutputs: {}\n`
+}
+
 const GRAPHS = {
   // valid, with the engine's "declared output not consumed" warning
   pair: `# Two shell nodes, not yet connected.
@@ -218,15 +273,38 @@ outputs: {}
   }
   const write = (name, data) => fs.writeFileSync(path.join(out, name), JSON.stringify(data, null, 1) + '\n')
   try {
-    // F2.12: the engine's answer for a draft of the agent template, whose workspace is the one value to fill.
+    // AP_RECORD=add-next records only the graphs behind the plus and the engine's answers to its previews.
+    if (!process.env.AP_RECORD || process.env.AP_RECORD === 'add-next') {
+      const preview = {}
+      for (const [name, text] of [['plus-4', PLUS_4], ['plus-20', plusTwenty()]]) {
+        const file = path.join(dir, `${name}.yaml`)
+        fs.writeFileSync(file, text)
+        const grant = (await call('POST', '/graphs/grants', { path: file, mode: 'open' })).body.grant
+        write(`graph-open-${name}.json`, (await call('POST', '/graphs/open', { grant })).body)
+        if (name !== 'plus-4') continue
+        for (const kind of ['shell', 'agent', 'gate', 'human']) {
+          const id = `${kind}_1`
+          const ops = [
+            { op: 'add_node', id, type: kind },
+            { op: 'add_port', node: id, direction: 'input', port: 'stderr', type: 'string', required: true },
+            { op: 'add_edge', from: 'read-issue.outputs.stderr', to: `${id}.inputs.stderr` },
+            { op: 'set_layout', nodes: { [id]: { x: 360, y: 260 } } },
+          ]
+          preview[kind] = (await call('POST', '/graphs/edit', { grant, base_hash: crypto.createHash('sha256').update(text).digest('hex'), text, ops_version: 1, ops })).body
+        }
+      }
+      write('graph-edit-add-next.json', preview)
+    }
+    if (process.env.AP_RECORD === 'add-next') return
+    // F2.12: the engine's answer for a draft of the agent template, whose agent and workspace are the values to fill.
     // AP_RECORD=templates records only this.
     const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: new-graph')
     if (process.env.AP_RECORD !== 'editor-v2') write('graph-validate-template-agent-scoped-approval.json', (await call('POST', '/graphs/validate', { text: template })).body)
     if (process.env.AP_RECORD === 'templates') return
     // F2.5e: New run's answers for a saved graph with an Agent node and a required input
-    // (the fix-issue template with its workspace filled). AP_RECORD=newrun records only this.
+    // (the fix-issue template with its agent and workspace filled). AP_RECORD=newrun records only this.
     const fixIssue = path.join(dir, 'fix-issue.yaml')
-    fs.writeFileSync(fixIssue, fs.readFileSync(path.join(root, '.agents', 'templates', 'fix-issue.yaml'), 'utf8').replace(/^(\s*workspace:) "".*$/m, '$1 /work/repo'))
+    fs.writeFileSync(fixIssue, fs.readFileSync(path.join(root, '.agents', 'templates', 'fix-issue.yaml'), 'utf8').replace(/^(\s*adapter:) "".*$/m, '$1 codex').replace(/^(\s*workspace:) "".*$/m, '$1 /work/repo'))
     const fixGrant = (await call('POST', '/graphs/grants', { path: fixIssue, mode: 'open' })).body.grant
     write('graph-open-fix-issue.json', (await call('POST', '/graphs/open', { grant: fixGrant })).body)
     write('graph-validate-fix-issue.json', (await call('POST', '/graphs/validate', { grant: fixGrant })).body)

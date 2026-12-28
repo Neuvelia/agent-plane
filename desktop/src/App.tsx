@@ -3,7 +3,7 @@ import { listApprovals, listRuns } from './api'
 import { ConnectionProvider, useConnectionReport } from './connection'
 import { Inbox, type InboxSelection } from './inboxView'
 import { usePoll } from './hooks'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { EditorScreen } from './editor/EditorScreen'
 import { useGraphDocument } from './editor/useGraphDocument'
 import { Settings, type GroupId, type SettingsPane } from './settings'
@@ -52,14 +52,15 @@ export default function App() {
 }
 
 function Shell({ lost }: { lost: boolean }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   // First run (F2.11 requirement 10): the welcome screen until one of its actions is chosen.
   const [route, setRoute] = useState<Route>(() => (welcomeDone() ? { name: 'inbox' } : { name: 'welcome' }))
   const polled = usePoll(listApprovals, 1500)
   const polledRuns = usePoll(listRuns, 3000)
   const pending = polled.data?.length ?? 0
   // The open graph lives here so it survives moving to another screen and back.
-  const editor = useGraphDocument()
+  const showEditor = useCallback(() => setRoute({ name: 'editor' }), [])
+  const editor = useGraphDocument({ onSaveRefused: showEditor })
   // Settings reports which of its panes shows, for the breadcrumb.
   // Choosing Settings in the sidebar always opens its main pane, also from one of its own panes
   // (`visit`), without remounting it, so a save in flight and a typed draft are kept.
@@ -68,9 +69,6 @@ function Shell({ lost }: { lost: boolean }) {
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
   useConnectionReport('badge', polled.status === 'error')
-  useEffect(() => {
-    document.documentElement.lang = locale
-  }, [locale])
   // F2.5c: the profile menu's two windows. Their shortcuts (Ctrl or Cmd with , and /) go through
   // the shell's one shortcut listener below (F2.5d useGlobalShortcuts).
   const [dialog, setDialog] = useState<'shortcuts' | 'about' | null>(null)
@@ -136,7 +134,12 @@ function Shell({ lost }: { lost: boolean }) {
     shortcuts: () => setDialog('shortcuts'),
     inbox: go('inbox'),
   }
-  useGlobalShortcuts(mac, (c) => (c === 'palette' ? openPalette() : perform[c]()))
+  // Setup owns the whole window (ADR-0087): no shortcut leaves it or opens the palette.
+  useGlobalShortcuts(mac, (c) => {
+    if (route.name === 'welcome') return
+    if (c === 'palette') openPalette()
+    else perform[c]()
+  })
   const statusText = (s: string) => {
     const key = runStatusKey(s)
     return key ? t(key).toLowerCase() : s
@@ -149,7 +152,6 @@ function Shell({ lost }: { lost: boolean }) {
     { id: 'go-inbox', group: 'goto', label: t('nav.inbox'), hint: '', shortcut: SHORTCUTS.inbox, icon: 'inbox', perform: perform.inbox },
     { id: 'go-runs', group: 'goto', label: t('nav.runs'), hint: '', icon: 'runs', perform: go('runs') },
     { id: 'go-editor', group: 'goto', label: t('nav.editor'), hint: '', icon: 'editor', perform: go('editor') },
-    { id: 'go-welcome', group: 'goto', label: t('nav.welcome'), hint: '', icon: 'welcome', perform: go('welcome') },
     { id: 'go-settings', group: 'goto', label: t('nav.settings'), hint: '', shortcut: SHORTCUTS.settings, icon: 'settings', perform: perform.settings },
   ]
   const main: NavEntry[] = [
@@ -159,7 +161,7 @@ function Shell({ lost }: { lost: boolean }) {
     { id: 'editor', icon: 'editor', label: 'nav.editor', active: route.name === 'editor', onSelect: go('editor') },
   ]
   const newRun: NavEntry = { id: 'new', icon: 'new', label: 'nav.new', active: route.name === 'new', onSelect: go('new') }
-  const footer: NavEntry[] = [{ id: 'welcome', icon: 'welcome', label: 'nav.welcome', active: route.name === 'welcome', onSelect: go('welcome') }, { id: 'settings', icon: 'settings', label: 'nav.settings', active: route.name === 'settings', onSelect: go('settings') }]
+  const footer: NavEntry[] = [{ id: 'settings', icon: 'settings', label: 'nav.settings', active: route.name === 'settings', onSelect: go('settings') }]
   // Surfaces deferred by F2.5a: greyed out, never navigable.
   const deferred: NavEntry[] = [
     { id: 'projects', icon: 'projects', label: 'nav.projects' },
@@ -176,10 +178,9 @@ function Shell({ lost }: { lost: boolean }) {
     markWelcomeDone()
     setRoute({ name: 'editor' })
   }, [])
-  const showEditor = useCallback(() => setRoute({ name: 'editor' }), [])
   const createFromSetup = useSetupCreate(editor, createdFromSetup, showEditor)
   const crumb = route.name === 'approvals' ? t('nav.approvals') : route.name === 'new' ? t('nav.new') : route.name === 'settings' ? t('nav.settings') : route.name === 'editor' ? t('nav.editor') : route.name === 'inbox' ? t('nav.inbox') : t('nav.runs')
-  // Setup is full-bleed: its own header, progress and footer replace the bar (canvas "Setup, revised").
+  // Setup takes the whole window: no sidebar, profile or global bar, only its own header and footer.
   const setup = route.name === 'welcome'
   return (
     // The graph editor (F2.1b) and the run inspector (F2.5g) are full-bleed: their own header row replaces the global bar.
@@ -194,14 +195,14 @@ function Shell({ lost }: { lost: boolean }) {
       >
         {t('a11y.skip')}
       </a>
-      <Sidebar
+      {!setup && <Sidebar
         primary={newRun}
         entries={main}
         recent={<RecentRuns runs={polledRuns.data} approvals={polled.status === 'error' ? [] : (polled.data ?? [])} failed={polledRuns.status === 'error'} onOpen={(id) => setRoute({ name: 'run', id })} onAll={go('runs')} />}
         deferred={deferred}
         footer={footer}
         profile={<ProfileMenu appVersion={appVersion} onSettings={go('settings')} onShortcuts={() => setDialog('shortcuts')} onAbout={() => setDialog('about')} />}
-      />
+      />}
       <div className="col">
         {!setup && route.name !== 'editor' && route.name !== 'run' && (
           <GlobalBar

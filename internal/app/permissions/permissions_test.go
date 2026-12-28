@@ -367,9 +367,10 @@ func TestEnforceAppliesOnlyRequestedEnforceableStates(t *testing.T) {
 	}
 }
 
-// Owner decision 2026-12-22 on PR #401: until T7 refuses an isolated Agent's
-// out-of-scope change at integration, its paths.write is unenforceable and
-// never applied, even in enforce mode with every other mechanism built.
+// Owner decision 2026-12-22 on PR #401: a build that does not refuse an
+// isolated Agent's out-of-scope change at integration reports its paths.write
+// unenforceable and never applies it, even in enforce mode with every other
+// mechanism built.
 func TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks(t *testing.T) {
 	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
 	report := build(t, reportGraph, everything, Mechanisms{ShellLauncherChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true})

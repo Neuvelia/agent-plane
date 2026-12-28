@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { Icon, type IconName } from './icons'
 import { AvatarFace, useProfileDisplay } from './profileAvatar'
@@ -57,8 +57,8 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
   const me = useProfileDisplay()
   return (
     <nav className="side" aria-label={t('nav.main')}>
-      {/* Brand: right-aligned. On macOS the top-left corner belongs to the
-          window's traffic lights, and this strip is draggable. */}
+      {/* Brand: left-aligned, except on macOS, where the top-left corner belongs
+          to the window's traffic lights and this strip is draggable (styles.css). */}
       <div className="side-brand">{t('app.name')}</div>
       {primary && (
         <button type="button" className={primary.active ? 'side-new on' : 'side-new'} aria-current={primary.active ? 'page' : undefined} onClick={primary.onSelect} data-testid={`nav-${primary.id}`}>

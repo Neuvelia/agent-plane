@@ -1,6 +1,7 @@
 import type { ActivityItem } from './activity'
 import type { NotObserved } from './compare'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
+import { SafeText } from './safeText'
 import { formatDateTime, type MessageKey } from './i18n'
 import { formatDuration } from './insight'
 import { factsModel, filesModel, FINGERPRINT_PREFIX, outsideCount, type FilesModel, type NodeNotObserved } from './nodeDetail'
@@ -29,11 +30,11 @@ export const NODE_NOT_OBSERVED: Record<NodeNotObserved, MessageKey> = {
 
 /** FR1: node-run ID, start, end, duration and adapter. Unknown values read unknown. */
 export function NodeFacts({ node }: { node: NodeView }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const f = factsModel(node)
   const unknown = <span className="mu">{t('node.facts.unknown')}</span>
-  const time = (iso?: string) => (iso ? <span>{formatDateTime(locale, iso)}</span> : unknown)
-  const duration = f.running ? <span className="mu">{t('node.facts.running')}</span> : f.durationMs === undefined ? unknown : <span>{formatDuration(f.durationMs, locale)}</span>
+  const time = (iso?: string) => (iso ? <span>{formatDateTime(iso)}</span> : unknown)
+  const duration = f.running ? <span className="mu">{t('node.facts.running')}</span> : f.durationMs === undefined ? unknown : <span>{formatDuration(f.durationMs)}</span>
   const rows = [
     { name: t('node.facts.nodeRunId'), value: f.nodeRunId ? <span data-testid="fact-node-run">{f.nodeRunId}</span> : unknown },
     { name: t('node.facts.started'), value: <span data-testid="fact-started">{time(f.startedAt)}</span> },
@@ -62,7 +63,7 @@ function Observed({ model }: { model: FilesModel }) {
       <ul className="mono">
         {model.observed.map((path) => (
           <li key={path} data-testid="observed-file">
-            {path}
+            <SafeText text={path} />
           </li>
         ))}
       </ul>
@@ -97,7 +98,7 @@ function Reported({ model, dropped }: { model: FilesModel; dropped: number }) {
       <ul className="mono">
         {model.reported.map((f) => (
           <li key={f.sequence} data-testid="reported-file">
-            {f.path} ({f.action})
+            <SafeText text={`${f.path} (${f.action})`} />
           </li>
         ))}
       </ul>
@@ -138,7 +139,7 @@ export function AttemptInputSummary({ input }: { input?: AttemptInputView }) {
               </span>
             ),
           },
-          { name: t('input.scope'), value: <span data-testid="attempt-scope">{scope}</span> },
+          { name: t('input.scope'), value: <span data-testid="attempt-scope"><SafeText text={scope} /></span> },
           { name: t('input.refs'), value: <span data-testid="attempt-refs">{refs.join(', ')}</span> },
         ]}
       />
@@ -168,8 +169,9 @@ const OLDEST_PROGRESS_SCHEMA = 3
 export function ActivityView({ run, node }: { run: RunView; node: NodeView }) {
   const { t } = useI18n()
   const activity = node.activity
-  // In a run that is no longer running, a tool call left in_progress never finished.
-  const finished = run.status !== 'running'
+  // A tool call left in_progress never finished when the run is over, or when a resume did not continue its node run.
+  const ended = run.status !== 'running'
+  const lostAt = node.lostAtSequence ?? 0
   const attemptNumber = (id?: string) => node.attempts.find((a) => a.id === id)?.number
   const omitted = run.progressOmitted
   return (
@@ -194,9 +196,9 @@ export function ActivityView({ run, node }: { run: RunView; node: NodeView }) {
                 <span className="mu">{n !== undefined ? t('activity.attempt', { n }) : t('activity.node')}</span>
                 {item.kind === 'text' ? (
                   <pre className="log small" tabIndex={0} aria-label={t('activity.message', { n: index + 1 })}>
-                    {item.text}
+                    <SafeText text={item.text} />
                   </pre>
-                ) : <span className="mono"> {itemText(item, t, finished)}</span>}
+                ) : <span className="mono"> <SafeText text={itemText(item, t, ended || item.sequence < lostAt)} /></span>}
               </li>
             )
           })}

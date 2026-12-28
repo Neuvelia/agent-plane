@@ -87,7 +87,7 @@ func TestTableRemediesReachRunAndServe(t *testing.T) {
 	if _, err := run.ExecuteNode(context.Background(), "work", def.Nodes["work"], nil); err == nil || !strings.Contains(err.Error(), "--fakecli-bin is installed and runs") {
 		t.Fatalf("run error = %v", err)
 	}
-	_, err := serveExecutor(def, serveAdapters{table: table}, proctree.Policy{}).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
+	_, err := serveExecutor(def, serveAdapters{table: table}, proctree.Policy{}, processRecorders{}).ExecuteNode(context.Background(), "work", def.Nodes["work"], nil)
 	if err == nil || !strings.Contains(err.Error(), "started without --fakecli-bin; in the desktop, choose the Fake CLI in Settings, Agents") {
 		t.Fatalf("serve error = %v", err)
 	}

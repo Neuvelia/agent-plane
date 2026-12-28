@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
 import type { ConnectionOption } from './types'
 

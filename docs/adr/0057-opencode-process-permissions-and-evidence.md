@@ -6,6 +6,8 @@ assumptions below and the JSON event record shapes are **assumed** from the issu
 `docs/validation/F1.2g-opencode-spike.md` (NOT RUN); every change lands here as an amendment.
 **Date:** 2026-11-30
 
+> Since ADR-0090 the app is English only: read "PL/EN" below as historical.
+
 ## Context
 
 ADR-0009 and ADR-0034 fix a provider-neutral Agent adapter interface. ADR-0010 fixes the process, permission and

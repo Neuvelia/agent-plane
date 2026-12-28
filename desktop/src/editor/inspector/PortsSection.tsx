@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
 import type { Definition, NodeDef, NodeTypeDescriptor, Op, PortDirection } from '../types'
@@ -166,10 +166,10 @@ function AddPort(p: Props & { free?: NodeTypeDescriptor['outputs'] }) {
       onSubmit={(e) => {
         e.preventDefault()
         if (!name.trim()) return
-        void p.edits.apply([{ op: 'add_port', node: p.nodeId, direction: p.direction, port: name.trim(), type, required }], `${side}.+`).then((ok) => ok && setName(''))
+        void p.edits.apply([{ op: 'add_port', node: p.nodeId, direction: p.direction, port: name.trim(), type, required }], `${side}.+`).then((ok) => ok === true && setName(''))
       }}
     >
-      <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('inspector.ports.newName')} placeholder={t('inspector.ports.newName')} data-testid={`add-port-${side}-name`} />
+      <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('inspector.ports.newName')} placeholder={t('inspector.ports.newName')} data-testid={`add-port-${side}-name`} />
       <select className="input" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('inspector.ports.newType')}>
         {PORT_TYPES.map((ty) => (
           <option key={ty} value={ty}>

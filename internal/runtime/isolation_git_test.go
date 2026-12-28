@@ -46,11 +46,15 @@ func (g *gitWorkspaces) Preflight(ctx context.Context, source string) (runtime.W
 			return runtime.WorkspaceSource{}, err
 		}
 	}
-	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA}, nil
+	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA, LineEndings: src.LineEndings}, nil
+}
+
+func worktreeSource(s runtime.WorkspaceSource) worktree.Source {
+	return worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA, LineEndings: s.LineEndings}
 }
 
 func (g *gitWorkspaces) Create(ctx context.Context, s runtime.WorkspaceSource, runID, nodeRunID string) (runtime.Workspace, error) {
-	h, err := g.mgr.Create(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, runID, nodeRunID)
+	h, err := g.mgr.Create(ctx, worktreeSource(s), runID, nodeRunID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,9 +66,13 @@ func (g *gitWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, ref s
 	return runtime.WorkspaceSnapshot{Commit: res.Commit, ChangedPaths: res.ChangedPaths}, err
 }
 
-func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, unit string) (runtime.WorkspaceIntegration, error) {
-	res, err := g.mgr.Integrate(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, tipRef, unit)
-	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths}, err
+func (g *gitWorkspaces) Delivered(ctx context.Context, w runtime.Workspace) ([]string, error) {
+	return g.mgr.Delivered(ctx, w.(gitHandle).h)
+}
+
+func (g *gitWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource, tipRef, recorded string, unit runtime.IntegrationUnit) (runtime.WorkspaceIntegration, error) {
+	res, err := g.mgr.Integrate(ctx, worktreeSource(s), tipRef, recorded, worktree.Unit(unit))
+	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope, OutOfScopeByMerge: res.OutOfScopeByMerge}, err
 }
 
 func (g *gitWorkspaces) Remove(ctx context.Context, w runtime.Workspace) error {
@@ -76,7 +84,7 @@ func (*gitWorkspaces) Repository(ctx context.Context, cwd string) (string, error
 }
 
 func (*gitWorkspaces) Directory(ctx context.Context, s runtime.WorkspaceSource, cwd string) (string, error) {
-	return worktree.Directory(ctx, worktree.Source{Root: s.Root, BaseSHA: s.BaseSHA}, cwd)
+	return worktree.Directory(ctx, worktreeSource(s), cwd)
 }
 
 func (*gitWorkspaces) UnitRef(runID, nodeID string) (string, error) {

@@ -1,11 +1,11 @@
-import { useId, useState, type ReactNode } from 'react'
-import { useI18n } from '../../i18n/context'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
 import type { FieldDescriptor, JsonValue, PortDef, Rule } from '../types'
 import { fieldText } from './fieldText'
 import { keyTaken, parseInteger, parseLoose } from './model'
-import { TextCommit } from './TextCommit'
+import { KEPT, TextCommit } from './TextCommit'
 import { WorkspacePicker } from './WorkspacePicker'
 
 // One descriptor, one native control (F2.2 requirement 7). The control shows the
@@ -44,10 +44,10 @@ function inputChoices(field: FieldDescriptor, inputs: Record<string, PortDef>, c
 }
 
 export function FieldControl(p: FieldProps) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const uid = useId()
   const f = p.field
-  const text = fieldText(locale, f.id, f.key)
+  const text = fieldText(f.id, f.key)
   const id = `${uid}-control`
   const helpId = `${uid}-help`
   const diagId = `${uid}-diag`
@@ -163,9 +163,13 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
           {...c}
           numeric
           value={asText(p.value)}
+          onReverted={() => p.setLocal(undefined)}
           onCommit={(s) => {
             const n = parseInteger(s)
-            if (n === null) return p.setLocal(t('inspector.field.notInteger', { text: s.trim() }))
+            if (n === null) {
+              p.setLocal(t('inspector.field.notInteger', { text: s.trim() }))
+              return KEPT
+            }
             p.setLocal(undefined)
             return p.onCommit(n === '' ? undefined : n)
           }}
@@ -189,10 +193,10 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
 }
 
 function ListEditor(p: FieldProps & { label: string }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const items = strings(p.value)
   const item = p.field.item
-  const itemLabel = item ? fieldText(locale, item.id, item.key).label : p.label
+  const itemLabel = item ? fieldText(item.id, item.key).label : p.label
   const full = p.field.max_items !== undefined && items.length >= p.field.max_items
   const set = (next: string[]) => p.onCommit(next)
   const picker = item?.kind === 'input_name'
@@ -226,13 +230,14 @@ function ListEditor(p: FieldProps & { label: string }) {
 
 function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
   const { t } = useI18n()
+  const newKeyTaken = useRef(false)
   const rows = entries(p.value)
   const obj = (list: [string, string][]): JsonValue => Object.fromEntries(list)
   // A key another row already has would silently replace that entry; it is refused with a message instead.
   const taken = (key: string, except: number) => keyTaken(rows, key, except)
   const refuseTaken = (key: string) => {
     p.setLocal(t('inspector.map.keyTaken', { key }))
-    return false
+    return KEPT
   }
   const keyPicker = !!p.field.input_types
   const freeKeys = keyPicker ? inputChoices(p.field, p.inputs).filter((n) => !rows.some(([k]) => k === n)) : []
@@ -241,7 +246,7 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
       {rows.length === 0 && <p className="mu">{t('inspector.list.empty')}</p>}
       {rows.map(([k, v], i) => (
         <div className="row ins-row" key={i}>
-          <TextCommit value={k} className="mono" label={t('inspector.map.key', { label: p.label, n: i + 1 })} disabled={p.readOnly || keyPicker} onCommit={(s) => {
+          <TextCommit value={k} onReverted={() => p.setLocal(undefined)} className="mono" label={t('inspector.map.key', { label: p.label, n: i + 1 })} disabled={p.readOnly || keyPicker} onCommit={(s) => {
               if (taken(s, i)) return refuseTaken(s)
               p.setLocal(undefined)
               return p.onCommit(obj(rows.map((r, j) => (j === i ? [s, r[1]] : r))))
@@ -257,19 +262,27 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
       {!p.readOnly && (keyPicker ? freeKeys.length > 0 : true) && (
         <form
           className="row ins-row"
+          onInput={() => {
+            if (!newKeyTaken.current) return
+            newKeyTaken.current = false
+            p.setLocal(undefined)
+          }}
           onSubmit={(e) => {
             e.preventDefault()
             const data = new FormData(e.currentTarget)
             const key = String(data.get('key') ?? '').trim()
             if (!key) return
-            if (taken(key, -1)) return void refuseTaken(key)
+            if (taken(key, -1)) {
+              newKeyTaken.current = true
+              return void refuseTaken(key)
+            }
             p.setLocal(undefined)
             p.onCommit(obj([...rows, [key, String(data.get('value') ?? '')]]))
             e.currentTarget.reset()
           }}
         >
           {keyPicker ? (
-            <select name="key" className="input" aria-label={t('inspector.map.newKey', { label: p.label })} defaultValue="">
+            <select data-entry name="key" className="input" aria-label={t('inspector.map.newKey', { label: p.label })} defaultValue="">
               <option value="">{t('inspector.field.notSet')}</option>
               {freeKeys.map((n) => (
                 <option key={n} value={n}>
@@ -278,9 +291,9 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
               ))}
             </select>
           ) : (
-            <input name="key" className="input mono" aria-label={t('inspector.map.newKey', { label: p.label })} placeholder={t('inspector.map.keyPlaceholder')} />
+            <input data-entry name="key" className="input mono" aria-label={t('inspector.map.newKey', { label: p.label })} placeholder={t('inspector.map.keyPlaceholder')} />
           )}
-          <input name="value" className="input mono" aria-label={t('inspector.map.newValue', { label: p.label })} placeholder={t('inspector.map.valuePlaceholder')} />
+          <input data-entry name="value" className="input mono" aria-label={t('inspector.map.newValue', { label: p.label })} placeholder={t('inspector.map.valuePlaceholder')} />
           <Button size="sm" type="submit">
             {t('inspector.add')}
           </Button>

@@ -50,6 +50,12 @@ type owner struct {
 	// says so of one complete listing, which is weaker.
 	onlyZombies, noneListed func(pgid int) bool
 	readProcess             func(pid int) (Process, error)
+	// permit and watch are nil for a tree this process started. For a recorded
+	// group (TerminateRecorded) permit must agree right before every signal, a
+	// failed signal ends the termination, and watch runs at every look. Such a
+	// Tree has one caller, so permit may read the process table under goneMu.
+	permit func() error
+	watch  func()
 }
 
 func (t *Tree) attach(cmd *exec.Cmd) error {
@@ -142,6 +148,9 @@ func (t *Tree) glance() groupState {
 	if gone, _ := t.latches(); gone {
 		return provenGone
 	}
+	if t.watch != nil {
+		t.watch()
+	}
 	empty, exists := t.askKernel()
 	switch {
 	case empty:
@@ -195,6 +204,11 @@ func (t *Tree) signal(sig syscall.Signal) error {
 	if empty, _ := t.askKernel(); empty {
 		t.gone, t.proven = true, true
 		return nil
+	}
+	if t.permit != nil {
+		if err := t.permit(); err != nil {
+			return err
+		}
 	}
 	if err := t.kill(-t.pgid, sig); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return fmt.Errorf("signalling process group with %s: %w", sig, err)
@@ -258,6 +272,9 @@ func (t *Tree) terminate(ctx context.Context, p Policy) (Outcome, error) {
 		return out, nil
 	}
 	sigErr := t.signal(syscall.SIGTERM)
+	if t.permit != nil && sigErr != nil {
+		return out, sigErr
+	}
 	stopped := t.waitGone(ctx, out.Grace, p.Escalate, t.look)
 	if stopped == provenGone {
 		out.Method = MethodGraceful
@@ -266,6 +283,9 @@ func (t *Tree) terminate(ctx context.Context, p Policy) (Outcome, error) {
 	}
 	look := t.lookAfterKill
 	if err := t.signal(syscall.SIGKILL); err != nil {
+		if t.permit != nil {
+			return out, err
+		}
 		sigErr = errors.Join(sigErr, err)
 		look = t.look
 	}

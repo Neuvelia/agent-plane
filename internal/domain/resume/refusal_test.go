@@ -18,6 +18,15 @@ func TestRunPreconditionsAreRefusedInOrder(t *testing.T) {
 	mustRefuse(t, finished, facts, Selection{}, CodeLocked)
 	facts.LockAcquired = true
 	mustRefuse(t, finished, facts, Selection{}, CodeTerminal)
+	if _, err := Build(interrupted.events, facts, Selection{}); err == nil || errors.As(err, new(*Refusal)) {
+		t.Fatalf("a record nobody looked at: %v", err)
+	}
+	facts.Processes = ProcessFacts{Record: ProcessRecordRead, Findings: []ProcessFinding{{Kind: FindingOrphan, PID: 9}, {Kind: FindingLiveRunner, PID: 7}}}
+	mustRefuse(t, finished, facts, Selection{}, CodeTerminal)
+	mustRefuse(t, interrupted, facts, Selection{}, CodeRunnerAlive)
+	facts.Processes.Findings = facts.Processes.Findings[:1]
+	mustRefuse(t, interrupted, facts, Selection{}, CodeOrphanAlive)
+	facts.Processes.Findings = nil
 	mustRefuse(t, interrupted, facts, Selection{}, CodeValuesMissing)
 	facts.Manifest = true
 	mustRefuse(t, interrupted, facts, Selection{}, CodeGraphChanged)

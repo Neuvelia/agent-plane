@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button, Card, StateMessage } from '../ui/primitives'
 import { outputChoices, outputOptions, outputRows } from './graphData'
 import type { Definition, Op } from './types'
@@ -80,7 +80,7 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
               })
             }}
           >
-            <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
+            <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
             <select className="input mono" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
               <option value="">{t('editor.graphOutputs.sourcePlaceholder')}</option>
               {choices.map((ref) => (

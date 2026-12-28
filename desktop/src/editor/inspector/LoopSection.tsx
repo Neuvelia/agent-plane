@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
 import type { EdgeDef, NodeDef, NodeInfo, NodeTypeDescriptor, Op, QueryResult } from '../types'
@@ -36,7 +36,7 @@ export function LoopSection(p: Props) {
   if (!loop) {
     const start = (candidate?: string) => {
       const s = loopStarter(p.nodeId, p.node, p.desc, candidate)
-      if (s.kind === 'op') void p.edits.apply([s.op], where).then((ok) => ok && setPicking(null))
+      if (s.kind === 'op') void p.edits.apply([s.op], where).then((ok) => ok === true && setPicking(null))
       else if (s.kind === 'pick') setPicking(s.outputs)
       else setPicking([])
     }
@@ -136,10 +136,10 @@ function GateInputs(p: Props) {
           className="row ins-row"
           onSubmit={(e) => {
             e.preventDefault()
-            if (name.trim()) void p.edits.apply([{ op: 'set_loop_gate_input', node: p.nodeId, port: name.trim(), type, required: true }], 'loop.inputs').then((ok) => ok && setName(''))
+            if (name.trim()) void p.edits.apply([{ op: 'set_loop_gate_input', node: p.nodeId, port: name.trim(), type, required: true }], 'loop.inputs').then((ok) => ok === true && setName(''))
           }}
         >
-          <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('inspector.ports.newName')} placeholder={t('inspector.ports.newName')} />
+          <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('inspector.ports.newName')} placeholder={t('inspector.ports.newName')} />
           <select className="input" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('inspector.ports.newType')}>
             {PORT_TYPES.map((ty) => (
               <option key={ty} value={ty}>
@@ -199,7 +199,7 @@ function Bindings(p: Props) {
           </select>
           {from && !checks && <span className="mu">{t('editor.connect.checking')}</span>}
           {from && checks && (
-            <select className="input mono" value="" aria-label={t('inspector.loop.bindingTo')} onChange={(e) => e.target.value && void set([...bindings, { from, to: e.target.value }]).then((ok) => ok && void pickSource(''))} data-testid="binding-to">
+            <select className="input mono" value="" aria-label={t('inspector.loop.bindingTo')} onChange={(e) => e.target.value && void set([...bindings, { from, to: e.target.value }]).then((ok) => ok === true && void pickSource(''))} data-testid="binding-to">
               <option value="">{Object.values(checks).some((c) => c.ok) ? t('inspector.loop.bindingTo') : t('inspector.loop.noTargets')}</option>
               {Object.entries(checks)
                 .filter(([, c]) => c.ok)

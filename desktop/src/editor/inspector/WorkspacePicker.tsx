@@ -1,4 +1,4 @@
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 import { useListedRepositories } from '../../repositoryList'
 import type { RepositoryStatus } from '../../types'

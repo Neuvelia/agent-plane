@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { approvalContext } from '../approvalContext'
 import { AttemptCompare } from '../AttemptCompare'
 import { canCompare, defaultPair } from '../compare'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from '../nodeDetailView'
 import { ApprovalBox } from '../approvalBox'
 import { DataTab } from '../nodeDataView'
-import { nodeView, type Attempt, type CheckView, type NodeView, type RunView } from '../reducer'
+import { attemptInRun, nodeView, type Attempt, type CheckView, type NodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
 import { useRunValues } from '../useRunValues'
 import { displayText } from '../editor/valueText'
+import { SafeText } from '../safeText'
 import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
@@ -28,8 +29,8 @@ function FeedbackQuote({ check }: { check: CheckView }) {
   const lines = output ? output.split('\n') : []
   return (
     <p className="ri-quote" data-testid="ri-feedback">
-      {check.reason || t('ri.check.noReason')}
-      {lines.length > 0 && `\n\n${lines.slice(-FEEDBACK_LINES).join('\n')}`}
+      <SafeText text={check.reason || t('ri.check.noReason')} />
+      {lines.length > 0 && <SafeText text={`\n\n${lines.slice(-FEEDBACK_LINES).join('\n')}`} />}
     </p>
   )
 }
@@ -54,7 +55,7 @@ function LogView({ runId, node, attempt, kind }: { runId?: string; node: NodeVie
         </div>
       ) : null}
       <pre className="ri-code plain ri-log" data-testid="node-log" tabIndex={0} aria-label={t('node.log')}>
-        {text || t('node.noLog')}
+        <SafeText text={text || t('node.noLog')} />
       </pre>
       {kind === 'shell' && runId !== undefined && <FullLog runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
     </>
@@ -112,9 +113,9 @@ function Feedback({ attempt, step, run }: { attempt: Attempt; step: Step; run: R
         <p className="ri-p small">{t('ri.told.acceptedText')}</p>
       </Section>
     )
-  const next = step.attempts.find((a) => a.number === attempt.number + 1)
+  const next = attemptInRun(step.attempts, attempt, attempt.number + 1)
   const last = attempt.number >= step.max
-  const title: MessageKey = next ? 'ri.told.next' : last ? 'ri.told.noneLeft' : run.status === 'running' ? 'ri.told.willBe' : 'ri.told.notSent'
+  const title: MessageKey = next ? 'ri.told.next' : last ? 'ri.told.noneLeft' : run.status === 'running' && !attempt.nodeRunLost ? 'ri.told.willBe' : 'ri.told.notSent'
   return (
     <Section n={3} title={t(title, { n: attempt.number + 1 })} testId="ri-told">
       <FeedbackQuote check={check} />
@@ -133,12 +134,12 @@ function AttemptSummary({ run, node, attempt, kind, step }: { run: RunView; node
         ) : (
           <div className="ri-card">
             <pre className="ri-code plain" tabIndex={0} aria-label={t('node.log')}>
-              {attempt.log || t('node.noLog')}
+              <SafeText text={attempt.log || t('node.noLog')} />
             </pre>
           </div>
         )}
       </Section>
-      <Section n={2} title={attempt.check ? t('ri.check.said', { check: attempt.check.checkId }) : t('ri.check.none')} muted={!attempt.check} testId="ri-check-sec">
+      <Section n={2} title={attempt.check ? t('ri.check.said', { check: displayText(attempt.check.checkId) }) : t('ri.check.none')} muted={!attempt.check} testId="ri-check-sec">
         {attempt.check && <CheckCard check={attempt.check} />}
       </Section>
       <Feedback attempt={attempt} step={step} run={run} />
@@ -188,7 +189,7 @@ export function AttemptDetail({ run, step, attempt, kind, graph, onOpenSettings 
 export function LiveAttempt({ run, step, attempt, kind }: { run: RunView; step: Step; attempt: Attempt; kind?: string }) {
   const { t } = useI18n()
   const node = nodeView(run, step.id)
-  const previous = node.attempts.find((a) => a.number === attempt.number - 1)
+  const previous = attemptInRun(node.attempts, attempt, attempt.number - 1)
   const checkId = node.attempts.find((a) => a.check)?.check?.checkId
   const agent = kind === 'agent'
   return (
@@ -277,7 +278,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
         {view === 'summary' && (
           <>
             <p className="ri-p" data-testid="ri-node-text">
-              {t(text.key, text.params)}
+              <SafeText text={t(text.key, text.params)} />
             </p>
             {node.abandoned !== undefined && (
               <p className="ri-p ri-bad" data-testid="abandoned">
@@ -292,14 +293,14 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
                 <div className="ri-card">
                   <div className="ri-row">
                     <span className={`ri-tag ${node.approval.decision === 'approved' ? 'ok' : 'bad'}`}>{t(node.approval.decision === 'approved' ? 'status.approval.approved' : 'status.approval.rejected')}</span>
-                    {node.approval.comment && <span className="v">{node.approval.comment}</span>}
+                    {node.approval.comment && <span className="v"><SafeText text={node.approval.comment} /></span>}
                   </div>
                 </div>
               </Section>
             )}
             <BaselineSection baseline={node.baseline} />
             {node.check && (
-              <Section title={t('ri.check.said', { check: node.check.checkId })} testId="ri-check-sec">
+              <Section title={t('ri.check.said', { check: displayText(node.check.checkId) })} testId="ri-check-sec">
                 <CheckCard check={node.check} />
               </Section>
             )}

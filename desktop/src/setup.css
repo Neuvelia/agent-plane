@@ -1,8 +1,7 @@
-/* Setup, revised (canvas "Setup, revised" 1-4, checking, engine lost): a
-   four-step story told mostly in motion. Each step is a headline, one animated
-   picture and one action in the footer. Sizes and timings are the canvas's; the
-   colours are the app's tokens, dark and light (F2.5c). Under reduced motion
-   every animation is off and the final frame is shown. */
+/* First start (F2.11, ADR-0087): three steps in the whole window. Each step is a
+   headline, one picture or list and one action in the footer. Colours are the
+   app's tokens, dark and light (F2.5c). Under reduced motion every animation is
+   off and the final frame is shown. */
 .su{
   --su-line:var(--card-line);
   --su-control:var(--raised);--su-control-hover:var(--raised-hover);
@@ -24,7 +23,7 @@
 .su-btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .su-btn.ghost:hover:not(:disabled){background:var(--fill-6);color:var(--fg)}
 
-/* Header: title, progress segments (each jumps to its step), Skip setup. */
+/* Header: title, progress segments (each jumps to its step), Skip. */
 .su-bar{min-height:56px;flex:none;display:flex;align-items:center;gap:var(--space-12);padding:var(--space-8) 16px var(--space-8) 24px;border-bottom:1px solid var(--hairline)}
 .su-bar h1{font-size:var(--type-lede-size);font-weight:600;letter-spacing:0}
 .su-bar h1:focus{outline:none}
@@ -39,7 +38,7 @@
 .su-prog .done i b{transform:scaleX(1);background:var(--muted)}
 .su-prog .cur i{height:6px;border-radius:3px}
 .su-prog .cur i b{transform:scaleX(1);animation:su-fill .6s var(--su-ease) both}
-.mac .su-bar{-webkit-app-region:drag}
+.mac .su-bar{-webkit-app-region:drag;padding-left:88px}
 .mac .su-bar :is(button,a){-webkit-app-region:no-drag}
 
 /* Stage: one centred column per step. */
@@ -54,19 +53,15 @@
 @keyframes su-pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes su-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes su-rot{to{transform:rotate(360deg)}}
-@keyframes su-gone{0%,92%{opacity:1}100%{opacity:0}}
-@keyframes su-type{from{width:0}}
-@keyframes su-blink{50%{opacity:0}}
 @keyframes su-run{0%{left:0;opacity:0}6%{opacity:1}94%{opacity:1}100%{left:calc(100% - 12px);opacity:0}}
 @keyframes su-glow{0%,22%,100%{border-color:var(--su-line);box-shadow:var(--su-shadow)}6%{border-color:var(--brand);box-shadow:0 0 0 5px var(--brand-soft),var(--su-shadow)}}
 .su-a{animation:su-pop .5s var(--su-ease) both}
 
 /* Step 1: the graph */
 .su-flow{position:relative;width:100%;display:flex;align-items:center;justify-content:center;padding:28px 0}
-.su-node{position:relative;z-index:1;width:min(150px,21%);flex:none;border:1px solid var(--su-line);border-radius:var(--radius-12);background:var(--bg);padding:16px 14px;display:flex;flex-direction:column;align-items:center;gap:var(--space-8);box-shadow:var(--su-shadow)}
+.su-node{align-self:stretch;position:relative;z-index:1;width:min(150px,21%);flex:none;border:1px solid var(--su-line);border-radius:var(--radius-12);background:var(--bg);padding:16px 14px;display:flex;flex-direction:column;align-items:center;gap:var(--space-8);box-shadow:var(--su-shadow)}
 .su-node .su-glyph{width:44px;height:44px;border-radius:12px;background:var(--brand-wash);color:var(--brand-text);display:flex;align-items:center;justify-content:center}
-.su-node b{font-size:var(--type-lede-size);font-weight:600}
-.su-node .id{font:400 var(--type-small-size) var(--font-mono);color:var(--muted)}
+.su-node b{font-size:var(--type-lede-size);font-weight:600;line-height:1.25}
 .su-link{flex:1 1 40px;max-width:72px;height:2px;position:relative}
 .su-link i{display:block;height:2px;background:var(--muted);transform-origin:left;animation:su-fill .4s ease-out both}
 .su-pulse{position:absolute;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 6px var(--brand-soft);z-index:0;animation:su-run 4.8s linear 1.6s infinite both}
@@ -76,50 +71,34 @@
 .su-name input{flex:1;min-width:0;height:var(--size-control-md);padding:0 var(--space-12);border:1px solid var(--su-line);border-radius:var(--radius-8);background:var(--su-control);color:var(--fg);font:inherit;font-size:var(--type-body-size)}
 .su-name input:hover{background:var(--su-control-hover)}
 .su-name-hint{font-size:var(--type-small-size);color:var(--muted)}
-.su-chips{display:flex;gap:var(--space-12);flex-wrap:wrap;justify-content:center;list-style:none;margin:0;padding:0}
-.su-chip{display:inline-flex;align-items:center;gap:var(--space-8);height:36px;padding:0 14px;border-radius:18px;background:var(--fill-6);font-size:var(--type-body-size);font-weight:500}
+.su .su-local{color:var(--muted);margin-top:-8px}
 
-/* Step 2: the scan */
-.su-check{width:100%;display:flex;flex-direction:column;align-items:center;gap:32px}
-.su-scan{width:100%;max-width:560px;display:flex;flex-direction:column;text-align:left;list-style:none;margin:0;padding:0}
-.su-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;column-gap:14px;min-height:56px;padding:17px 0 15px;border-top:1px solid var(--hairline)}
-.su-row:first-child{border-top:0}
-.su-row .ic{position:relative;width:20px;height:20px}
-.su-row .ic>*{position:absolute;inset:0;width:20px;height:20px}
-.su-spin{border:2px solid var(--fill-8);border-top-color:var(--fg);border-radius:50%;opacity:0}
-.su-row .nm{display:flex;align-items:baseline;gap:var(--space-10);flex-wrap:wrap;min-width:0}
-.su-row b{font-size:var(--type-lede-size);font-weight:600;line-height:20px}
-.su-tag{font:400 var(--type-small-size) var(--font-mono);color:var(--muted)}
-.su-row .stt{font-size:var(--type-body-size);font-weight:500;white-space:nowrap;line-height:20px;text-align:right}
-.su-row .more{grid-column:2 / 4;display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:var(--type-small-size);color:var(--muted);line-height:1.45}
-.su-ok{color:var(--ok)}.su-wn{color:var(--warn)}.su-mu{color:var(--muted)}.su-bd{color:var(--bad-text)}
-.su-verdict{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:22px;font-size:var(--type-lede-size);font-weight:600;background:var(--ok-soft);color:var(--ok)}
-.su-verdict.warn{background:var(--warn-soft);color:var(--warn)}
-.su-verdict.bad{background:var(--bad-soft);color:var(--bad-text)}
-.su-verdict.busy{background:var(--fill-6);color:var(--fg)}
-.su-verdict .sp{position:relative;width:18px;height:18px;flex:none}
-.su-verdict .sp .su-spin{position:absolute;inset:0;opacity:1;animation:su-rot .7s linear infinite}
-.su-note{font-size:var(--type-small-size);color:var(--muted);margin-top:-16px}
+/* Step 2: one row per agent */
+.su-agents,.su-more{width:100%;max-width:620px;text-align:left}
+.su-rows{list-style:none;margin:0;padding:0}
+.su-agent{padding:var(--space-12) 0;border-top:1px solid var(--hairline)}
+.su-agent:first-child{border-top:0}
+.su-agent .hd{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-8) var(--space-12);min-height:var(--size-control-md)}
+.su-agent b{font-size:var(--type-lede-size);font-weight:600}
+.su-agent .stt{flex:1;min-width:0;font-size:var(--type-body-size);text-align:right}
+.su-help{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-8);margin-top:var(--space-10);padding:var(--space-12) 14px;border-radius:var(--radius-12);background:var(--fill-6)}
+.su-cmd{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-8);width:100%}
+.su-cmd code{flex:1;min-width:0;padding:var(--space-8) var(--space-10);border-radius:var(--radius-8);background:var(--bg);font:400 var(--type-small-size)/1.5 var(--font-mono);overflow-wrap:anywhere}
+.su-copied{font-size:var(--type-small-size);color:var(--muted)}
+.su-copied:empty{position:absolute}
+.su .su-notice{margin-top:var(--space-6);color:var(--warn);font-size:var(--type-small-size)}
+.su-more summary{cursor:pointer;padding:var(--space-8) 0;color:var(--muted);font-weight:500}
+.su-tech pre{margin:0 0 var(--space-8);padding:var(--space-12);border-radius:var(--radius-8);background:var(--fill-6);font:400 var(--type-small-size)/1.6 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.su .su-calm{max-width:520px;padding:var(--space-12) 18px;border-radius:var(--radius-12);background:var(--fill-6);font-size:var(--type-lede-size)}
+.su .su-part{max-width:620px;color:var(--warn)}
+.su .su-wait{display:flex;align-items:center;gap:var(--space-10);color:var(--muted)}
+.su-wait .su-spin{width:18px;height:18px;opacity:1;animation:su-rot .7s linear infinite}
+.su-spin{border:2px solid var(--fill-8);border-top-color:var(--fg);border-radius:50%;box-sizing:border-box}
+.su-fail{display:flex;flex-direction:column;align-items:center;gap:var(--space-12)}
+.su-ok{color:var(--ok)}.su-wn{color:var(--warn)}.su-mu{color:var(--muted)}
 
-/* Step 3: lanes and terminal */
-.su-lanes{width:100%;max-width:620px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.su-lane{border:1px solid var(--su-line);border-radius:var(--radius-12);padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;background:var(--bg);box-shadow:var(--su-shadow)}
-.su-lane .lt{display:flex;align-items:center;gap:var(--space-8);font-size:var(--type-body-size);font-weight:600}
-.su-lane .ns{display:flex;gap:10px;list-style:none;margin:0;padding:0}
+/* Step 3: the first graph */
 .su-mini{width:40px;height:40px;border-radius:10px;background:var(--fill-6);display:flex;align-items:center;justify-content:center;flex:none}
-.su-term{width:100%;max-width:620px;border-radius:var(--radius-12);background:#0E0E10;color:#F5F5F5;text-align:left;overflow:hidden;box-shadow:var(--su-shadow)}
-.su-term .tb{display:flex;align-items:center;gap:var(--space-6);height:36px;padding:0 var(--space-8) 0 14px;border-bottom:1px solid rgba(255,255,255,.08)}
-.su-term .tb i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.18);display:block}
-.su-term .tb .st{margin-left:auto;font-size:var(--type-small-size);color:#98989B}
-.su-term .tb .su-btn{margin-left:var(--space-8);height:var(--size-control-sm);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#F5F5F5;font-size:var(--type-small-size)}
-.su-term pre{margin:0;padding:18px 16px;font:400 14px/1.5 var(--font-mono);display:flex;white-space:nowrap;overflow-x:auto}
-.su-term .su-prompt{color:#98989B;margin-right:1ch}
-.su-typed{display:inline-block;overflow:hidden;white-space:nowrap;animation:su-type 1.8s steps(var(--su-chars)) .9s both}
-.su-caret{display:inline-block;width:8px;height:1.2em;background:#F5F5F5;margin-left:2px;vertical-align:-3px;animation:su-blink 1s step-end infinite}
-.su-soon{font-size:var(--type-body-size);color:var(--muted);display:flex;gap:var(--space-8);flex-wrap:wrap;justify-content:center;align-items:center}
-.su-soon .c{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:14px;border:1px dashed var(--su-line)}
-
-/* Step 4: templates */
 .su-tpls{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:0;margin:0;padding:0;text-align:left;min-width:0}
 .su-col .repo-choice{max-width:420px;margin:0}
 .su-tpl{position:relative;display:flex;flex-direction:column;gap:14px;padding:18px;border:1px solid var(--su-line);border-radius:var(--radius-12);cursor:pointer;background:var(--bg);box-shadow:var(--su-shadow);transition:border-color .15s}
@@ -129,22 +108,19 @@
 .su-tpl .hd{display:flex;align-items:center;gap:10px;min-width:0}
 .su .su-tpl input{width:18px;height:18px;margin:0;padding:0;flex:none;accent-color:var(--fg)}
 .su-tpl input:focus-visible{outline:none}
-.su-tpl .nm{font:600 var(--type-body-size) var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.su-tpl .nm.word{font-family:var(--font-sans)}
+.su-tpl .nm{font-weight:600;min-width:0}
 .su-rec{margin-left:auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:var(--type-small-size);font-weight:500;background:var(--brand-soft);color:var(--su-brand-text);white-space:nowrap}
 .su-path{position:relative;display:flex;align-items:center;min-height:40px}
 .su-path .track{position:relative;display:inline-flex;align-items:center}
 .su-path .su-seg{width:28px;height:2px;background:var(--su-line);flex:none}
-.su-path .blank{width:100%;height:40px;border:1.5px dashed var(--su-line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:var(--type-small-size)}
+.su-path .blank{width:100%;height:40px;border:1.5px dashed var(--su-line);border-radius:10px}
 .su-path .pulse{position:absolute;top:50%;margin-top:-5px;width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft);animation:su-run 2.4s linear infinite both}
 .su-path .su-mini{position:relative;z-index:1;background:linear-gradient(var(--fill-6),var(--fill-6)),var(--bg)}
-.su-meta>svg{flex:none;margin-top:2px}
-.su-needs{display:flex;flex-direction:column;gap:2px;margin-top:-6px;font-size:var(--type-small-size);color:var(--muted)}
-.su-meta{display:flex;align-items:flex-start;gap:var(--space-6);font-size:var(--type-small-size);color:var(--muted)}
+.su-needs{margin-top:-6px;font-size:var(--type-small-size);color:var(--muted)}
+.su-meta{font-size:var(--type-small-size);color:var(--muted)}
 
-/* Footer: Back, a hint, the one primary action. */
+/* Footer: Back and the one primary action. */
 .su-foot{flex:none;min-height:72px;display:flex;align-items:center;gap:var(--space-12);padding:var(--space-12) 24px;border-top:1px solid var(--hairline);flex-wrap:wrap;background:var(--bg)}
-.su-foot .hint{font-size:var(--type-small-size);color:var(--muted)}
 
 @media (max-height:780px){
   .su .su-stage{padding:24px 16px}
@@ -158,9 +134,9 @@
   .su-flow{flex-wrap:wrap;gap:12px}
   .su-link,.su-pulse{display:none}
   .su-node{width:130px}
-  .su-tpls,.su-lanes{grid-template-columns:minmax(0,1fr)}
+  .su-tpls{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){
   .su *,.su *::before,.su *::after{animation:none !important;transition:none !important}
-  .su .su-pulse,.su .su-path .pulse,.su .su-row .su-spin{display:none}
+  .su .su-pulse,.su .su-path .pulse{display:none}
 }

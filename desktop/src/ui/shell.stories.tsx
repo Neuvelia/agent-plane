@@ -27,7 +27,7 @@ const deferred: NavEntry[] = [
   { id: 'runners', icon: 'runners', label: 'nav.runners' },
   { id: 'docs', icon: 'docs', label: 'nav.docs' },
 ]
-const footer: NavEntry[] = [{ id: 'welcome', icon: 'welcome', label: 'nav.welcome' }, { id: 'settings', icon: 'settings', label: 'nav.settings' }]
+const footer: NavEntry[] = [{ id: 'settings', icon: 'settings', label: 'nav.settings' }]
 
 const summary = (events: ApEvent[], status: string) => ({ summary: summaryOf(events, status), graph: demoGraph, yaml: demoYaml, events, ending: 'end' as const })
 const frame = (children: ReactNode) => <div style={{ width: 224, height: 'calc(100vh - 16px)', display: 'flex', flexDirection: 'column' }}>{children}</div>
@@ -67,7 +67,6 @@ export const Breadcrumbs: S = { render: () => <TopBar crumbs={['Runs', '4af0e02b
 // F2.5c profile menu states, one per design state. The light variants pin the theme.
 export const ProfileMenuClosed: S = { render: () => <WithProfile initial="closed" /> }
 export const ProfileMenuOpen: S = { render: () => <WithProfile initial="open" /> }
-export const ProfileMenuLanguage: S = { render: () => <WithProfile initial="language" /> }
 export const ProfileMenuAppearance: S = { render: () => <WithProfile initial="appearance" /> }
 export const ProfileMenuAppearanceLight: S = { parameters: { theme: 'light' }, render: () => <WithProfile initial="appearance" /> }
 export const ProfileMenuOpenLight: S = { parameters: { theme: 'light' }, render: () => <WithProfile initial="open" /> }

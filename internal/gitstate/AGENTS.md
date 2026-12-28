@@ -10,24 +10,43 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 | Concern | Start here |
 | --- | --- |
 | Controlled Git invocation (shared with `internal/worktree`) | `run.go`: `Run`, `RunOptions`, `RunError` |
+| Line-ending settings of the user, Windows only (ADR-0082 1a): the one read of system/global config, passed on through the context | `lineendings.go`: `EffectiveLineEndings`, `WithLineEndings` |
 | Workspace root and HEAD checks | `snapshot.go`: `git`, `CanonicalWorkspace` |
 | Index/working-file snapshots, ignored inventory and path confinement | `snapshot.go`: `snapshotAfter`, `ignoredInventory`, `ConfinedPath` |
 | Runtime-owned scope baseline including ignored files | `snapshot.go`: `Capture`, `Changed` |
 | Read-only working-tree counts (modified, untracked) for the validate preflight (ADR-0073) | `count.go`: `CountWorkingTree`, `CountError` |
 | Git control locations (Git dirs, config-named hooks, exclude/attribute/include files and program paths) for the Git guard | `control.go`: `GitControlPaths` |
-| Git control-file guard shared by every adapter whose agent can write files (ADR-0051 §4): fingerprints before and after a run | `guard.go`: `Guard`, `NewGuard`, `GuardError`; `guardprint.go`: what is hashed and skipped |
+| Git control-file guard shared by every adapter whose agent can write files (ADR-0051 §4): fingerprints before and after a run | `guard.go`: `Guard`, `NewGuard`, `GuardError`; `guardprint.go`: what is hashed and skipped; `guardnested.go`: `.git` entries that appear anywhere below the workspace |
 | Adapter metadata snapshot excluding ignored contents | `snapshot.go`: `SnapshotNow`, `SnapshotAfter`, `IgnoredInventory`, `ChangedSnapshots` |
 | Scope baseline lifetime and Gate verdict | `internal/runtime/loop.go`, `internal/gate/changed_files.go` |
+| What an abandoned node run left that still differs from its baseline commit (F3.3-Q14) | `leftovers.go`: `Leftovers`; `leftovertree.go`: what is read; `leftovercompare.go`: when a path differs; `retryleftovers.go`: `ObserveRetryLeftovers` over `domain/resume` entries |
 | Codex adapter evidence and error translation | `internal/agent/codex/git.go` |
 
 ## Preserve these contracts
 
+- `Leftovers` compares index and working tree with the recorded baseline
+  commit, never with `HEAD`, and fails closed: a commit, path or repository it
+  cannot read is an error, never "clean". The config and the recorded paths are
+  untrusted: it runs no filter driver (also one with an empty name), fetches
+  nothing (`GIT_ALLOW_PROTOCOL=none`, `GIT_NO_LAZY_FETCH=1`), ignores
+  replacement refs, and lets `core.fileMode`/`core.symlinks` relax the mode
+  bit and link type. Content is compared as Git would store it: attributes and
+  line-ending settings of the repository can hide a byte difference.
+- `ObserveRetryLeftovers` compares each path with one baseline. Nodes can share
+  a workspace, so an entry's baseline can come from another node's check; the
+  order of `resume.RetryLeftovers` matters, because a later widening entry
+  skips what an earlier one covers. Which paths are accepted work is decided in
+  `domain/resume`, not here.
 - Require an absolute workspace that resolves to the exact root of an
   initialized, non-bare Git worktree with a committed HEAD. `git()` delegates
   to the exported `Run`, the only way this repository starts Git: it calls
   the `git` found on PATH (`gitlocate.ResolveGit`, `ErrGitNotFound` when absent; relative results refused, macOS shim guarded) with structured arguments, a controlled environment (`Environment`),
   disabled optional locks/fsmonitor and no configured hooks or global/system
-  config. `HOME` is the user's home so a `~/` path in the repository's local
+  config. Git never contacts a remote (`GIT_ALLOW_PROTOCOL=none`,
+  `GIT_NO_LAZY_FETCH=1`, in `Environment` so no caller can leave them out) and
+  never treats a folder that only holds Git files as a repository
+  (`safe.bareRepository=explicit`); see the ADR-0073 amendment and
+  `offline_read_test.go`. `HOME` is the user's home so a `~/` path in the repository's local
   config expands (issue #253). The values that keep user config out do not
   rely on Git for Windows' emulation of `/dev/null`: `GIT_CONFIG_GLOBAL` is
   the platform null device (`os.DevNull`), and the directory-valued
@@ -45,7 +64,9 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
   Git runs as a process tree owned through `internal/proctree`: when the
   bound or the caller's context ends first the whole tree is terminated, and
   descendants a finished Git left in its group are swept, so no Git helper
-  outlives `Run`. The `RunError` classes are unchanged; a tree that cannot be
+  outlives `Run`. A caller of a command that changes something may pass
+  `RunOptions.Recorder` (ADR-0083); it changes no result, and nil starts Git
+  without one (`run_record_test.go`). The `RunError` classes are unchanged; a tree that cannot be
   emptied is joined into the cause. An unexported `resolveGit` is a test seam.
   Errors are `*RunError` with a class and exit code, never Git's stderr. File hashing reads workspace contents separately; these Git
   subprocess limits are not a global bound on files, memory or inspection

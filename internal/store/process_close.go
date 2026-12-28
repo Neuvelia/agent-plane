@@ -23,7 +23,7 @@ func (w *Writer) closeProcesses() {
 		r.file = nil       // a second Close of the writer does nothing
 	}()
 	if !r.ownsPath() {
-		r.warn(r.noticeOnce("could not be closed: the file was moved or replaced"))
+		r.notify("could not be closed: the file was moved or replaced")
 		return
 	}
 	if w.lock.held() {
@@ -67,7 +67,7 @@ func (r *ProcessRecord) trackedGroups() []*trackedGroup {
 
 // finish needs a sealed record and the run lock.
 func (r *ProcessRecord) finish(nothingLeft bool) {
-	if nothingLeft && r.ops.remove(r.path) == nil {
+	if nothingLeft && !r.keep && r.ops.remove(r.path) == nil {
 		return
 	}
 	r.mark()
@@ -76,8 +76,8 @@ func (r *ProcessRecord) finish(nothingLeft bool) {
 		// runner line, closed would be read as the end of the runner before it.
 		return
 	}
-	if err := r.write(processLine{Type: closedLine}, maxProcessRecordBytes); err != nil {
-		r.warn(r.noticeOnce("could not be closed" + causeText(err)))
+	if err := r.write(processLine{Type: closedLine}, maxProcessLineBytes); err != nil {
+		r.notify("could not be closed" + causeText(err))
 	}
 }
 

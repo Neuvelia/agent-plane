@@ -161,9 +161,10 @@ func (s subject) unconfined(audit string) string {
 
 // agentState: network is unenforceable until the Codex pin exists (T10), shell
 // and commands are unenforceable for an agent whose purpose is running commands.
-// An isolated Agent's writes are contained only once T7 refuses an out-of-scope
-// change at integration; until then nothing refuses it, so the request is
-// unenforceable and never applied (owner decision 2026-12-22 on PR #401).
+// An isolated Agent's writes are contained by a build that refuses an
+// out-of-scope change at integration (T7); one that does not reports the
+// request unenforceable and never applies it (owner decision 2026-12-22 on PR
+// #401).
 func (s subject) agentState(permission string) string {
 	if permission != events.PolicyPermissionPathsWrite {
 		return events.PolicyStateUnenforceable
@@ -174,7 +175,7 @@ func (s subject) agentState(permission string) string {
 	if s.mechanism.AgentWorktreeIntegrationChecks {
 		return events.PolicyStateContained
 	}
-	return events.PolicyStateUnenforceable // until T7
+	return events.PolicyStateUnenforceable
 }
 
 // afterTheFact is the state of a write request nothing prevents: detected when

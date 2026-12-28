@@ -61,11 +61,15 @@ const (
 type policyPreparation struct {
 	report    *permissions.Report
 	evaluated map[string]events.PolicyEvaluatedPayload
-	// launch holds the launcher rules of each Shell node that has any (T6a).
+	// launch holds the launcher rules of each Shell node, and of each node with
+	// a test_command Gate, that has any (T6a, F3.9 requirement 12).
 	launch map[string]LaunchRestrictions
-	// writes holds the paths.write rules of each Shell node whose writes the
-	// run detects over its scan window (T6b, criterion A15).
+	// writes holds the paths.write rules of each node whose writes audit mode
+	// records over its scan window (T6b and T7, criteria A15 and A19).
 	writes map[string]scope.Rules
+	// contained holds the paths.write rules of each isolated Agent node of an
+	// enforce-mode run (T7, requirement 15).
+	contained map[string]scope.Rules
 }
 
 // preflightPolicy evaluates the policy, probes the platform, decides each
@@ -101,11 +105,11 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	if err != nil {
 		return policyPreparation{}, err
 	}
-	writes, err := writePlans(definition, report)
+	writes, contained, err := writePlans(definition, report)
 	if err != nil {
 		return policyPreparation{}, err
 	}
-	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared), launch: launch, writes: writes}, nil
+	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared), launch: launch, writes: writes, contained: contained}, nil
 }
 
 // nodeScopeRoot is where a node's paths.write patterns are anchored, as

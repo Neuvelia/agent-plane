@@ -4,8 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
 import type { CapabilityReport } from '../src/capabilities'
-import { translate, type Locale, type MessageKey } from '../src/i18n'
-import { I18nProvider } from '../src/i18n/context'
+import { translate, type MessageKey } from '../src/i18n'
 import { Settings } from '../src/settings'
 import { executionNotices, restartEngineOutcome, saveOutcome, steppedDefault, stepperBounds } from '../src/settings/executionModel'
 import { ThemeProvider } from '../src/theme'
@@ -62,24 +61,24 @@ const click = async (el: HTMLElement | null) => {
   expect(el).not.toBeNull()
   await act(async () => void el!.click())
 }
-const mount = async (locale: Locale = 'en') => {
+const mount = async () => {
   await act(async () =>
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <ThemeProvider initialChoice="dark">
           <Settings />
         </ThemeProvider>
-      </I18nProvider>,
+      </>,
     ),
   )
 }
-const remount = async (locale: Locale = 'en') => {
+const remount = async () => {
   act(() => root.unmount())
   root = createRoot(host)
-  await mount(locale)
+  await mount()
 }
 const capabilityReads = () => bridge.request.mock.calls.filter(([m, p]) => m === 'GET' && p === '/capabilities').length
-const text = (locale: Locale, key: MessageKey, params?: Record<string, number>) => translate(locale, key, params)
+const text = (key: MessageKey, params?: Record<string, number>) => translate(key, params)
 /** A save answer that applies the value, as main does when no run is active. */
 const applied = (value: number): ExecutionSaveResult => {
   current = view({ saved: value, file: 'ok', used: value })
@@ -132,7 +131,7 @@ describe('[F2.5i-AC4] the Default max concurrency field', () => {
     current = view({ saved: 3, file: 'ok', cores: null })
     await mount()
     expect([button('down').disabled, button('up').disabled]).toEqual([true, true])
-    expect(q('concurrency-bound-unknown')?.textContent).toBe(text('en', 'settings.concurrency.boundUnknown'))
+    expect(q('concurrency-bound-unknown')?.textContent).toBe(text('settings.concurrency.boundUnknown'))
     expect(q('settings-concurrency-row')?.textContent).not.toContain('1 to')
   })
 
@@ -158,7 +157,7 @@ describe('[F2.5i-AC4] the Default max concurrency field', () => {
     })
     await mount()
     await click(button('up'))
-    expect(q('concurrency-pending')?.textContent).toBe(`${text('en', 'settings.concurrency.pending')} ${text('en', 'settings.agents.restart.runsActive')}`)
+    expect(q('concurrency-pending')?.textContent).toBe(`${text('settings.concurrency.pending')} ${text('settings.agents.restart.runsActive')}`)
     bridge.restartEngine.mockImplementation(async () => {
       current = view({ saved: 4, file: 'ok', used: 4 })
       return { ok: true, settings: { catalogue: 'ok', ignored: false, pending: false, adapters: [] } }
@@ -178,34 +177,32 @@ describe('[F2.5i-AC4] the Default max concurrency field', () => {
     await mount()
     await click(button('up'))
     expect(q('concurrency-failed')?.getAttribute('role')).toBe('alert')
-    expect(q('concurrency-failed')?.textContent).toBe(text('en', 'settings.agents.restart.failed'))
+    expect(q('concurrency-failed')?.textContent).toBe(text('settings.agents.restart.failed'))
   })
 
-  it('renders every notice in EN and PL', () => {
+  it('renders every notice', () => {
     const settings = view({ saved: 8, file: 'invalid', cores: null, used: 4, clamped: true, pending: true })
-    for (const locale of ['en', 'pl'] as const) {
-      const notices = [
-        ...executionNotices(settings, null, true),
-        ...executionNotices(settings, { kind: 'restarted' }, false),
-        ...executionNotices(settings, { kind: 'failed' }, false),
-        ...executionNotices(settings, { kind: 'refused', code: 'save_failed' }, false),
-        ...executionNotices(settings, { kind: 'pending', reason: 'busy' }, false),
-      ]
-      expect(new Set(notices.map((n) => n.id))).toEqual(new Set(['load-failed', 'pending', 'clamped', 'file-invalid', 'bound-unknown', 'restarted', 'failed', 'refused']))
-      for (const n of notices) {
-        const message = text(locale, n.text, n.params)
-        expect(message, `${locale} ${n.id}`).not.toMatch(/[{}]/)
-        expect(message, `${locale} ${n.id}`).not.toBe(n.text)
-      }
+    const notices = [
+      ...executionNotices(settings, null, true),
+      ...executionNotices(settings, { kind: 'restarted' }, false),
+      ...executionNotices(settings, { kind: 'failed' }, false),
+      ...executionNotices(settings, { kind: 'refused', code: 'save_failed' }, false),
+      ...executionNotices(settings, { kind: 'pending', reason: 'busy' }, false),
+    ]
+    expect(new Set(notices.map((n) => n.id))).toEqual(new Set(['load-failed', 'pending', 'clamped', 'file-invalid', 'bound-unknown', 'restarted', 'failed', 'refused']))
+    for (const n of notices) {
+      const message = text(n.text, n.params)
+      expect(message, n.id).not.toMatch(/[{}]/)
+      expect(message, n.id).not.toBe(n.text)
     }
   })
 
-  it('shows the field and notices in Polish', async () => {
+  it('shows the field and the unreadable-file notice', async () => {
     current = view({ file: 'invalid', cores: 4 })
-    await mount('pl')
-    expect(q('settings-concurrency-row')?.textContent).toContain('Domyślna maksymalna współbieżność')
-    expect(q('settings-concurrency-row')?.textContent).toContain('od 1 do 4')
-    expect(q('concurrency-file-invalid')?.textContent).toBe(text('pl', 'settings.concurrency.fileInvalid'))
+    await mount()
+    expect(q('settings-concurrency-row')?.textContent).toContain('Default max concurrency')
+    expect(q('settings-concurrency-row')?.textContent).toContain('1 to 4')
+    expect(q('concurrency-file-invalid')?.textContent).toBe(text('settings.concurrency.fileInvalid'))
   })
 
   it('maps main’s answers to outcomes and keeps steps inside 1..bound', () => {
@@ -224,7 +221,7 @@ describe('[F2.5i-AC3] the saved state survives a renderer reload', () => {
   it('shows pending with Restart engine from main’s view after a reload', async () => {
     current = view({ saved: 3, file: 'ok', used: 2, pending: true })
     await mount()
-    expect(q('concurrency-pending')?.textContent).toBe(text('en', 'settings.concurrency.pending'))
+    expect(q('concurrency-pending')?.textContent).toBe(text('settings.concurrency.pending'))
     expect(q('concurrency-restart')).not.toBeNull()
     await remount()
     expect(q('concurrency-pending')).not.toBeNull()
@@ -265,16 +262,14 @@ describe('[F2.5i-AC5] a restart caused by the field reads the capability report 
 })
 
 describe('[F2.5i-AC7] the clamped warning', () => {
-  it('names the saved value and the bound in EN and PL', async () => {
+  it('names the saved value and the bound', async () => {
     current = view({ saved: 8, file: 'ok', cores: 4, used: 4, clamped: true })
-    for (const locale of ['en', 'pl'] as const) {
-      await remount(locale)
-      const warning = q('concurrency-clamped')
-      expect(warning?.textContent).toBe(text(locale, 'settings.concurrency.clamped', { saved: 8, cores: 4 }))
-      expect(warning?.textContent).toContain('8')
-      expect(warning?.textContent).toContain('4')
-    }
-    expect(text('en', 'settings.concurrency.clamped', { saved: 8, cores: 4 })).toBe('Saved value 8 is above the 4 logical cores of this computer; the engine uses 4. The saved value is kept.')
+    await remount()
+    const warning = q('concurrency-clamped')
+    expect(warning?.textContent).toBe(text('settings.concurrency.clamped', { saved: 8, cores: 4 }))
+    expect(warning?.textContent).toContain('8')
+    expect(warning?.textContent).toContain('4')
+    expect(text('settings.concurrency.clamped', { saved: 8, cores: 4 })).toBe('Saved value 8 is above the 4 logical cores of this computer; the engine uses 4. The saved value is kept.')
     // The saved value is shown; only minus steps (into the bound).
     expect(shown()).toBe('8')
     expect([button('down').disabled, button('up').disabled]).toEqual([false, true])

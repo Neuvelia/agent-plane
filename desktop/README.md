@@ -40,7 +40,9 @@ the sidecar with it through `-ldflags -X agentplane/internal/version.current`,
 while `make build` leaves `0.0.0-dev`, so a packaged app refuses an engine from
 a plain build. The package configuration is `electron-builder.cjs`
 (`electron-builder` is a pinned development-only dependency, ADR-0030;
-`test/package-config.test.ts`).
+`test/package-config.test.ts`). It also sets Electron fuses: the packaged binary
+is not a Node interpreter, takes no `NODE_OPTIONS` or `--inspect` switch and loads
+code from `app.asar` only (ADR-0030).
 
 Verified platforms:
 
@@ -72,7 +74,7 @@ Shutdown itself is portable: closing the sidecar's stdin ends it, and the 1.5 s
 npm run check                # tokens in sync, typecheck, unit tests, production build,
                              # Storybook build, bundle scan (no Storybook code, no remote URLs)
 make desktop-e2e             # real Electron + real sidecar under xvfb
-make desktop-stories         # every story in a real browser, EN + PL: axe a11y, no network
+make desktop-stories         # every story in a real browser: axe a11y, no network
 ```
 
 `make desktop-e2e` uses `xvfb-run` when it exists (Linux); on macOS and Windows it
@@ -102,14 +104,14 @@ real components, reducer and selectors over **recorded event streams**
 (`test/fixtures/*.json`, produced by `agentplane run --json`); a story never builds
 node or run state by hand. A decorator installs an in-memory `window.agentplane`
 (`src/storybook/bridge.tsx`), so no sidecar or network is involved. The toolbar
-switches language (EN/PL) and theme (Dark/Light, F2.5c); a story can pin a theme
+switches theme (Dark/Light, F2.5c); a story can pin a theme
 with `parameters.theme`. Viewport is Storybook's built-in toolbar. Storybook is
 a dev dependency and is never part of the packaged app. `npm run stories:test`
-renders every story in EN/PL × dark/light (`AP_STORIES_THEMES=dark` limits it)
+renders every story in dark and light (`AP_STORIES_THEMES=dark` limits it)
 and drives the profile menu with the keyboard and the pointer.
 
 `make desktop-stories` (or `npm run stories:test` after a build) renders every
-story in EN and PL. It waits for the story's render phase to reach `finished`, fails
+story. It waits for the story's render phase to reach `finished`, fails
 a story whose play function threw (Storybook's `playFunctionThrewException`, read from
 the preview channel), and waits for finite animations (a dialog's entrance, a fade)
 before running axe, so the checked frame is the state the story ends in.
@@ -124,7 +126,7 @@ those scopes, arrows move, Enter opens, Escape closes. The shortcuts also work
 outside the palette (G I only when no text field has focus). Spec:
 `docs/features/F2.5d-command-palette.md`; stories: `Screens/Command palette`.
 
-## Design system and localisation (F2.5a)
+## Design system and texts (F2.5a)
 
 - `src/design/tokens.json` is a copy of the Tarmind design system's `tokens.json`;
   `src/design/tokens.css` is generated from it (`npm run tokens`; `npm run check`
@@ -132,18 +134,17 @@ outside the palette (G I only when no text field has focus). Spec:
   deviations (text colours that must reach 4.5:1 contrast).
 - Geist and Geist Mono are bundled in `src/design/fonts/` (SIL OFL, licences next
   to the files); the CSP allows no remote font.
-- UI text is localised in `src/i18n/` (`en.ts`, `pl.ts`, same keys; a test enforces
-  it). Machine values (event types, node ids, paths, diagnostic codes and engine
-  messages) are never translated. Language and Appearance are in the profile
-  menu at the foot of the sidebar (F2.5c) and in Settings.
+- The app is English only (ADR-0090). UI texts are in one typed catalogue,
+  `src/i18n/en.ts`. Machine values (event types, node ids, paths, diagnostic codes
+  and engine messages) are shown as received. Appearance is in the profile menu
+  at the foot of the sidebar (F2.5c) and in Settings.
 - Sidebar entries for Projects, Runners and Docs are intentionally greyed out
   and inert until those surfaces exist.
 
 ## Profile menu and light theme (F2.5c, ADR-0047)
 
 - The profile row (initials, name, "Local") at the foot of the sidebar opens the
-  profile menu: Settings (`Ctrl ,`), Keyboard shortcuts (`Ctrl /`), Language
-  (System, English, Polski), Appearance (System, Light, Dark), Help and
+  profile menu: Settings (`Ctrl ,`), Keyboard shortcuts (`Ctrl /`), Appearance (System, Light, Dark), Help and
   documentation (not available yet) and About. macOS shows and uses Cmd.
 - `tokens.json` carries a `light` value for every colour token; `tokens.css`
   puts them under `:root[data-theme="light"]`. The choice is stored in the
@@ -194,19 +195,15 @@ outside the palette (G I only when no text field has focus). Spec:
   one through `readArtifact(runId, artifactId)`: main validates both ids, sends
   its own `Range` for the first MiB and returns at most 1 MiB as text
   (`electron/artifacts.cjs`); the content route is not on the generic allowlist.
-- **Welcome and capability list (F2.11, ADR-0025).** On first launch (no
-  `agentplane.welcome.v1` in renderer `localStorage`) the app opens "Welcome and
-  setup", also reachable from the sidebar. It lists the engine (with the engine
-  and app versions; preload exposes the read-only `appVersion`), Git, Codex and
-  the agent CLIs without an adapter (Claude Code, Cursor Agent, Gemini CLI), as
-  reported by `GET /capabilities`; "Check again" calls `POST /capabilities/check`.
-  The CLIs are only looked up on the engine's `PATH`, never run. Main passes
-  `--codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` only when `agents.json`
-  has no Codex path (deprecated fallback, F2.14 requirement 5;
-  `electron/capabilities.cjs`, `electron/agentSettings.cjs`). The screen is a four-step setup (ADR-0048):
-  Welcome, Check this computer (the list above), Agent nodes (the CLI command)
-  and First graph, whose primary action creates the picked template directly;
-  "Skip setup" is always in its header.
+- **First start (F2.11, ADR-0025, ADR-0087).** On first launch (no
+  `agentplane.welcome.v1` in renderer `localStorage`) the app opens setup over the
+  whole window, with no sidebar and no app shortcuts, and never shows it again
+  once finished or skipped. Three steps: Welcome, Connect an agent (one row per
+  agent from `GET /capabilities` and main's agent settings, with Connect or the
+  install command to copy; the app runs no installer and opens no web page), and
+  the first graph. The report is also under Settings, Agents and About.
+  `serve --codex-bin` is passed only from `AGENTPLANE_CODEX_BIN` (see
+  `electron/capabilities.cjs`, `electron/agentSettings.cjs`).
 - **Agent adapters (F2.14 main slice, ADR-0060, ADR-0062).** Before each
   sidecar start main runs `agentplane adapters --json` (empty environment, 10 s,
   64 KiB) and reads `agents.json` from user data (`electron/agents.cjs`). For each
@@ -223,9 +220,10 @@ outside the palette (G I only when no text field has focus). Spec:
   with no adapter and main still removes every name of
   `electron/knownProviderEnv.json`, a copy of the catalogue's names that a Go
   test pins to the engine's table. The bridge methods `agentSettings`,
-  `chooseAgentBinary`, `clearAgentBinary`, `setAgentModel`, `setAgentExtraNames`
-  and `restartEngine` carry ids, names and set/not-set flags only. The Settings,
-  Agents screen is not built yet.
+  `chooseAgentBinary`, `connectFoundAgent`, `clearAgentBinary`, `setAgentModel`,
+  `setAgentExtraNames` and `restartEngine` carry ids, names and set/not-set flags
+  only. `connectFoundAgent` (ADR-0088, `electron/findAgent.cjs`) looks the program
+  up on `PATH` by stat and saves it only after a native confirmation.
 - **Local only.** The sidecar binds `127.0.0.1`, requires a bearer token and
   exits when the app closes its stdin.
 
@@ -238,14 +236,17 @@ state and conflict handling live in `src/editor/doc.ts` and
 renderer holds no graph rules. Saving sends the hash of the text it opened
 (`base_hash`); a file changed on disk is reported as a conflict and is never
 overwritten silently. A new graph is create-only. "New graph" first opens a
-picker (F2.12, `src/editor/TemplatePicker.tsx`): Blank graph or one of the eight
+picker (F2.12, `src/editor/TemplatePicker.tsx`): Blank graph or one of the
 templates of `.agents/templates/`, which the renderer bundles as text at build
-time (`src/templates.ts`). A template's draft is its text with only the
+time (`src/templates.ts`). Templates for the current system come first; those of
+other systems (two of them run on Windows) are folded under "Graphs for other systems". Only the list scrolls. A template's draft is its text with only the
 `id: <template id>` line replaced by the id derived from the chosen file name;
 nothing else is parsed or changed in the renderer, and the engine validates the
-draft like any other. Each entry shows notices from the F2.11 capability report
-(platform, status of `git` and `codex`, "not checked" when there is no report)
-that inform and never disable an entry. The picker is a modal dialog with a
+draft like any other. An entry says only what is wrong or missing, from the F2.11
+capability report (another system, `git` not ready, no AI agent connected);
+notices never disable an entry. Agent templates name no agent (ADR-0089): the "AI agent" and
+"Repository" choices become `set_config` edits of the draft (only names go into
+`environment_refs`, never a value). The picker is a modal dialog with a
 native radio group (arrow keys), Enter to create and Escape to cancel; cancelling
 the dialog or the save dialog creates nothing, and with unsaved changes open the
 save / discard / cancel prompt runs once a choice is made, before the save
@@ -292,6 +293,13 @@ it is not available is shown next to the toolbar. Graphs that declare inputs sho
 a `name=value` field. On window focus the editor looks at the file: a clean draft
 follows it silently, a dirty draft gets the conflict banner (Keep mine / Reload).
 
+Closing the window, quitting or reloading with unsaved edits asks Save /
+Discard / Cancel in a native dialog (`electron/leaveGuard.cjs`); Cancel is the
+default. A save that does not succeed keeps the app open and shows the editor.
+The question does not wait for a busy or hung page; a crashed one closes
+without it. A Windows shutdown or sign-out ends the app without a question
+(Electron's documentation; not tested).
+
 CodeMirror (`@codemirror/state`, `view`, `language`, `lang-yaml`, `commands`,
 `@lezer/highlight`, all MIT, exact-pinned) is a renderer-only, development-time
 bundle dependency: it makes no network requests and is loaded lazily, so the
@@ -299,8 +307,8 @@ editor chunk (about 106 kB gzipped) is not part of the first paint. A plain
 `<textarea>` cannot give accessible YAML highlighting, line numbers, or a
 programmable keymap without reimplementing an editor.
 
-F2.5a R0 provides the shell, design tokens, primitives, Storybook and PL/EN
-localisation. R1 redesigns Run Inspector (live graph card with Map / YAML / Split,
+F2.5a R0 provides the shell, design tokens, primitives, Storybook and UI texts
+(Polish was removed later, ADR-0090). R1 redesigns Run Inspector (live graph card with Map / YAML / Split,
 node detail with one attempt shown at a time; a standalone Gate node has no attempts,
 so its single `gate_check`, which carries no attempt ID, is kept on the node and shown
 there), Approvals (inbox and review panes)
@@ -321,11 +329,11 @@ one visit to the inspector. The lists read fresh data on return.
 R3 adds loading and error states for every engine-backed screen (a failed read is
 an error with Retry, never an empty list), a skip link and focus-to-content on
 navigation, contrast-checked colours and reduced-motion support. F2.5a is
-implemented; screenshots are in `docs/validation/F2.5a-screenshots/`.
+implemented; screenshots are in `docs/validation/F2.5a-screenshots/en/`.
 
 Screens implemented from the Tarmind interface design: Runs (IA-01, list only),
 Run Inspector (IA-15/16) with live map, attempts, reason/evidence and log,
 Approvals (IA-17/18), New run with preflight (IA-12/13) and the YAML view of the
-graph (IA-07-11, read-only), plus Settings with the interface language, Appearance and the opt-in "Record run values" switch, and the profile menu with Keyboard shortcuts and About (F2.5c). Not
+graph (IA-07-11, read-only), plus Settings with Appearance and the opt-in "Record run values" switch, and the profile menu with Keyboard shortcuts and About (F2.5c). Not
 implemented (greyed out in the sidebar where they would live): Projects, Runners,
 Docs; also mobile approval, onboarding, attempt compare and graph editing.

@@ -13,8 +13,9 @@ import (
 // mapping is in policy_read.go and validation in policy_validation.go.
 //
 // The run preflight evaluates a policy (F3.9a T4: internal/app/permissions
-// and internal/runtime); launcher enforcement, violations and the Agent
-// integration refusal are T5-T7. The types here are the contract they consume.
+// and internal/runtime), the launcher checks it (T5), violations are recorded
+// (T6) and an isolated Agent's writes are held at integration (T7). The types
+// here are the contract they consume.
 
 // PolicyConfig holds the authored top-level policy block as decoded: an open
 // mapping like NodeConfig, interpreted only by ReadGraphPolicy and Validate so

@@ -1,5 +1,5 @@
 import { eventTimeMs as ms } from './eventTime'
-import type { Locale } from './i18n'
+import { LOCALE } from './i18n'
 import type { EventSummary, NodeStatus, RunView } from './reducer'
 import { cellsOf, nodeSegments, type CellTone, type TimelineSegment } from './timelineSegments'
 import type { GraphSummary } from './types'
@@ -51,11 +51,11 @@ export function agentTime(run: RunView, graph: GraphSummary | null): AgentTime {
   return finished.length === 0 ? { kind: 'unknown' } : { kind: 'value', ms: finished.reduce((a, b) => a + b, 0) }
 }
 
-/** "820 ms", "48.3s", "1m 12s", "2h 5m", "13d 5h". Units are the same in every language. */
-export function formatDuration(durationMs: number, locale: Locale): string {
+/** "820 ms", "48.3s", "1m 12s", "2h 5m", "13d 5h". */
+export function formatDuration(durationMs: number): string {
   if (durationMs < 1000) return `${Math.round(durationMs)} ms`
   const seconds = durationMs / 1000
-  if (seconds < 60) return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(seconds)}s`
+  if (seconds < 60) return `${new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(seconds)}s`
   const whole = Math.floor(seconds)
   if (whole >= 86400) return pair(Math.floor(whole / 86400), 'd', Math.floor((whole % 86400) / 3600), 'h')
   if (whole >= 3600) return pair(Math.floor(whole / 3600), 'h', Math.floor((whole % 3600) / 60), 'm')

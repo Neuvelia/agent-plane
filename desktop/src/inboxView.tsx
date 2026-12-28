@@ -5,8 +5,8 @@ import { usePoll } from './hooks'
 import { ageMs, filterQueue, formatAge, inboxQueue, queueCounts, recentOutcomes, withDecided, type InboxFilter, type InboxGroup, type InboxItem } from './inbox'
 import { currentItem, heldInQueue, markDecidedHere, nextKey, noDecisions, recordDecision, shownDecision, type Decisions } from './inboxDecisions'
 import { InboxDetail, KIND_GLYPH } from './InboxDetail'
-import type { MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { LOCALE, type MessageKey } from './i18n'
+import { useI18n } from './i18n'
 import { EngineErrorState, LoadingState } from './states'
 import type { ChosenGraph, RunSummary } from './types'
 import { GraphIllustration } from './ui/GraphIllustration'
@@ -21,11 +21,11 @@ const FILTERS: InboxFilter[] = ['all', 'approvals', 'stopped', 'running']
 
 /** "14 min" or "just now"; the empty string when the time is unknown. */
 export function useAge(now: Date): (iso: string) => string {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   return (iso) => {
     const ms = ageMs(iso, now)
     if (ms === undefined) return ''
-    return formatAge(ms, locale) ?? t('inbox.justNow')
+    return formatAge(ms) ?? t('inbox.justNow')
   }
 }
 
@@ -125,7 +125,7 @@ export interface InboxProps {
 }
 
 export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride }: InboxProps) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const polledRuns = usePoll(listRuns, 1500)
   const polledApprovals = usePoll(listApprovals, 1000)
   const failed = polledRuns.status === 'error' || polledApprovals.status === 'error'
@@ -137,7 +137,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const now = nowOverride ?? new Date()
   const age = useAge(now)
-  const date = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
+  const date = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
 
   const ready = !failed && polledRuns.data !== undefined && polledApprovals.data !== undefined
   const live = ready ? inboxQueue(polledRuns.data!, polledApprovals.data!) : []

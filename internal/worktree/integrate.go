@@ -6,11 +6,21 @@ import (
 	"sort"
 	"strings"
 
+	"agentplane/internal/domain/scope"
 	"agentplane/internal/gitstate"
 )
 
 // MaxConflictPaths bounds the conflicting paths reported for one integration.
 const MaxConflictPaths = 64
+
+// Unit is one unit to integrate.
+type Unit struct {
+	// Commit is the snapshot of the unit, a child of the base commit.
+	Commit string
+	// Rules, when set, are the only paths the unit may change (F3.9
+	// requirement 15). Empty rules allow no change; nil restricts nothing.
+	Rules *scope.Rules
+}
 
 // IntegrateResult is the outcome of merging one unit onto the run's tip.
 type IntegrateResult struct {
@@ -19,52 +29,114 @@ type IntegrateResult struct {
 	Omitted       int      // conflicting paths beyond MaxConflictPaths
 	TipCommit     string   // new tip on success; unchanged tip on conflict
 	ChangedPaths  int      // paths this unit changed relative to the previous tip
+	// OutOfScope lists, sorted, the paths outside the unit's rules. When it is
+	// not empty nothing was integrated and TipCommit is the unchanged tip.
+	OutOfScope []string
+	// OutOfScopeByMerge says that the unit's own changes are inside the rules:
+	// only the merge would put them outside, after another unit's rename.
+	OutOfScopeByMerge bool
 }
 
-// Integrate three-way merges unitCommit onto the commit at tipRef with
+// Integrate three-way merges the unit's commit onto the commit at tipRef with
 // src.BaseSHA as merge base, using `git merge-tree --write-tree`. That needs no
-// working tree or index, so the user's checkout is never involved. A missing
-// tipRef starts at the base commit. On success tipRef advances to a merge commit
+// working tree or index, so the user's checkout is never involved. recorded is
+// the commit the run last recorded for tipRef, empty when it recorded none and
+// the ref must not exist yet; a ref that is anywhere else is refused. On
+// success tipRef advances to a merge commit
 // (parents: previous tip, unit); on conflict nothing is written. There is no
 // automatic resolution.
-func (*Manager) Integrate(ctx context.Context, src Source, tipRef, unitCommit string) (IntegrateResult, error) {
-	if err := validateIntegrateInput(src, tipRef, unitCommit); err != nil {
+//
+// A unit with rules is refused, and no ref moves, when it changes a path
+// outside them: compared with the base commit, or, because a merge follows
+// renames that other units made, by what it would change on the tip.
+func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded string, unit Unit) (IntegrateResult, error) {
+	unitCommit := unit.Commit
+	if err := validateIntegrateInput(src, tipRef, unitCommit, recorded); err != nil {
 		return IntegrateResult{}, err
 	}
-	opts := gitstate.RunOptions{Timeout: mutateTimeout}
-	tip, expected, err := readTip(ctx, src, opts, tipRef)
+	ctx = src.context(ctx)
+	if err := rejectSymbolicRef(ctx, src, CodeIntegrate, tipRef); err != nil {
+		return IntegrateResult{}, err
+	}
+	tip, expected, err := readTip(ctx, src, tipRef, recorded)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
-	tree, conflict, err := mergeUnit(ctx, src, opts, tip, unitCommit)
+	if err := rejectDrivers(ctx, src.Root); err != nil {
+		return IntegrateResult{}, annotate(err, err, "the unit was not integrated; its snapshot commit is kept at its unit ref")
+	}
+	tree, stopped, err := mergeWithinRules(ctx, src, tip, unit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
-	if conflict != nil {
-		return *conflict, nil
+	if stopped != nil {
+		return *stopped, nil
 	}
-	commit, err := commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
+	commit, err := src.commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
 	if err != nil {
 		return IntegrateResult{}, err
-	}
-	// Compare-and-swap: a concurrent writer of the same ref fails the update
-	// instead of being overwritten.
-	if _, err := gitstate.Run(ctx, src.Root, opts, "update-ref", tipRef, commit, expected); err != nil {
-		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
 	}
 	changed, err := countChanged(ctx, src.Root, tip, commit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}
+	// Last, so that a failure before it leaves the ref where the run recorded
+	// it. Compare-and-swap: a concurrent writer of the same ref fails the
+	// update instead of being overwritten.
+	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "update-ref", "--no-deref", tipRef, commit, expected); err != nil {
+		return IntegrateResult{}, fail(CodeIntegrate, "git could not advance the integration ref", err)
+	}
 	return IntegrateResult{TipCommit: commit, ChangedPaths: changed}, nil
 }
 
-func validateIntegrateInput(src Source, tipRef, unitCommit string) error {
+// mergeWithinRules merges the unit onto tip, unless it has rules and leaves
+// them. A refusal and a conflict are normal results: stopped holds it, with
+// the unchanged tip.
+func mergeWithinRules(ctx context.Context, src Source, tip string, unit Unit) (tree string, stopped *IntegrateResult, err error) {
+	// Before the merge, so that a unit that also conflicts is refused.
+	refused, err := outOfScope(ctx, src, unit.Rules, src.BaseSHA, unit.Commit)
+	if err != nil || len(refused) > 0 {
+		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
+	}
+	tree, stopped, err = mergeUnit(ctx, src, tip, unit.Commit)
+	if err != nil || stopped != nil {
+		return "", stopped, err
+	}
+	refused, err = outOfScope(ctx, src, unit.Rules, tip, tree)
+	if err != nil || len(refused) > 0 {
+		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused, OutOfScopeByMerge: len(refused) > 0}, err
+	}
+	return tree, nil, nil
+}
+
+// outOfScope lists the paths that differ between two tree-ish objects and that
+// rules do not allow.
+func outOfScope(ctx context.Context, src Source, rules *scope.Rules, from, to string) ([]string, error) {
+	if rules == nil {
+		return nil, nil
+	}
+	changed, err := changedBetween(ctx, src.Root, from, to)
+	if err != nil {
+		return nil, err
+	}
+	var outside []string
+	for _, path := range changed {
+		if !rules.Allows(path) {
+			outside = append(outside, path)
+		}
+	}
+	return outside, nil
+}
+
+func validateIntegrateInput(src Source, tipRef, unitCommit, recorded string) error {
 	if err := validateRef(tipRef); err != nil || !strings.HasSuffix(tipRef, "/integrated") {
 		return fail(CodeInvalidInput, "tip ref must be a run's integrated ref", nil)
 	}
 	if !shaPattern.MatchString(unitCommit) || !shaPattern.MatchString(src.BaseSHA) || !strings.HasPrefix(src.Root, "/") {
 		return fail(CodeInvalidInput, "source or unit commit is invalid", nil)
+	}
+	if recorded != "" && !shaPattern.MatchString(recorded) {
+		return fail(CodeInvalidInput, "the recorded tip is not a full commit id", nil)
 	}
 	return nil
 }
@@ -75,27 +147,30 @@ func isGitExit(err error, code int) bool {
 	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode == code
 }
 
-// readTip returns the current integration tip and the value the compare-and-swap
-// must expect. A missing ref starts at the base commit and expects a zero id.
-func readTip(ctx context.Context, src Source, opts gitstate.RunOptions, tipRef string) (tip, expected string, err error) {
-	tip, expected = src.BaseSHA, strings.Repeat("0", len(src.BaseSHA)) // zero id: the ref must not exist yet
-	cur, runErr := gitstate.Run(ctx, src.Root, opts, "rev-parse", "--verify", "--quiet", tipRef+"^{commit}")
+// readTip returns the commit to build on and the value the compare-and-swap
+// must expect. Without a recorded tip it starts at the base commit and the ref
+// must not exist.
+func readTip(ctx context.Context, src Source, tipRef, recorded string) (tip, expected string, err error) {
+	current := ""
+	found, runErr := gitstate.Run(ctx, src.Root, gitstate.OfflineOptions(), "rev-parse", "--verify", "--quiet", tipRef)
 	if runErr == nil {
-		tip = strings.TrimSpace(string(cur.Stdout))
-		expected = tip
+		current = strings.TrimSpace(string(found.Stdout))
 	} else if !isGitExit(runErr, 1) {
 		return "", "", fail(CodeIntegrate, "git could not read the integration tip", runErr)
 	}
-	if !shaPattern.MatchString(tip) {
-		return "", "", fail(CodeIntegrate, "git returned an unexpected tip id", nil)
+	if current != recorded {
+		return "", "", fail(CodeIntegrate, "the integration ref "+tipRef+" is not at the commit this run last recorded; something else changed it, so nothing was written", nil)
 	}
-	return tip, expected, nil
+	if recorded == "" {
+		return src.BaseSHA, strings.Repeat("0", len(src.BaseSHA)), nil // zero id: the ref must not exist yet
+	}
+	return recorded, recorded, nil
 }
 
 // mergeUnit three-way merges the unit onto tip. A conflict is a normal result,
 // not an error: it is returned with an unchanged tip and bounded paths.
-func mergeUnit(ctx context.Context, src Source, opts gitstate.RunOptions, tip, unitCommit string) (tree string, conflict *IntegrateResult, err error) {
-	merged, runErr := gitstate.Run(ctx, src.Root, opts, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
+func mergeUnit(ctx context.Context, src Source, tip, unitCommit string) (tree string, conflict *IntegrateResult, err error) {
+	merged, runErr := gitstate.Run(ctx, src.Root, src.stored(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
 	if runErr != nil {
 		if !isGitExit(runErr, 1) {
 			return "", nil, fail(CodeIntegrate, "git could not merge the unit", runErr)

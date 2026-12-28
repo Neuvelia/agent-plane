@@ -4,6 +4,8 @@
 **Date:** 2026-11-27
 **Features:** F2.1b (graph editor v2). Builds on the light theme of F2.5c (ADR-0047).
 
+> Since ADR-0090 the app is English only: read "PL" or "both languages" below as historical.
+
 ## Context
 
 The product owner's "Graph editor v2" design (canvas "Tarmind Dashboard UX",

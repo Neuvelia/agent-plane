@@ -2,7 +2,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { ProfileNameProvider } from '../src/profileName'
 import { GeneralGroup } from '../src/settings/groups'
 import { ThemeProvider } from '../src/theme'
@@ -40,14 +39,13 @@ afterEach(() => {
 
 const noop = () => undefined
 interface Props {
-  locale?: 'en' | 'pl'
   initialName?: string
   welcome?: boolean
   settings?: boolean
 }
-function Screen({ locale = 'en', initialName, welcome = false, settings = false }: Props) {
+function Screen({ initialName, welcome = false, settings = false }: Props) {
   return (
-    <I18nProvider locale={locale}>
+    <>
       <ThemeProvider initialChoice="dark">
         <ProfileNameProvider initialName={initialName}>
           <Sidebar entries={[]} deferred={[]} profile={<ProfileMenu appVersion="0.14.0" initial="open" onSettings={noop} onShortcuts={noop} onAbout={noop} />} />
@@ -55,7 +53,7 @@ function Screen({ locale = 'en', initialName, welcome = false, settings = false 
           {settings && <GeneralGroup ring={null} onRingEnd={noop} />}
         </ProfileNameProvider>
       </ThemeProvider>
-    </I18nProvider>
+    </>
   )
 }
 const mount = (props: Props = {}) => act(async () => root.render(<Screen {...props} />))
@@ -76,10 +74,10 @@ describe('welcome name row (F2.5h)', () => {
     await mount({ welcome: true })
     expect(q('welcome').dataset.step).toBe('welcome')
     expect(q('setup-step-welcome').contains(q('setup-name'))).toBe(true)
-    expect(host.querySelectorAll('[data-testid^="setup-progress-"]').length).toBe(4)
+    expect(host.querySelectorAll('[data-testid^="setup-progress-"]').length).toBe(3)
     expect(q('setup-name-input').getAttribute('dir')).toBe('auto')
     expect(host.querySelector('[data-testid="setup-name-skip"]')).toBeNull()
-    expect(q('setup-name').textContent).toContain('Stored on this computer only')
+    expect(q('setup-name').textContent).toContain('It stays on this computer.')
     expect(shown().header).toBe('Local user')
   })
   it('shows the typed name in the sidebar row and the menu header at once, and keeps it after a reload [F2.5h-AC2]', async () => {
@@ -105,7 +103,7 @@ describe('welcome name row (F2.5h)', () => {
   it('leaving the field empty and using Next or Skip setup keeps the neutral fallback [F2.5h-AC3]', async () => {
     await mount({ welcome: true })
     await click('setup-next')
-    expect(q('welcome').dataset.step).toBe('check')
+    expect(q('welcome').dataset.step).toBe('agents')
     expect(localStorage.getItem(KEY)).toBeNull()
     expect(shown().header).toBe('Local user')
     expect(q('profile').querySelector('.av svg')).not.toBeNull()
@@ -118,7 +116,7 @@ describe('welcome name row (F2.5h)', () => {
     await mount({ welcome: true })
     expect((q('setup-name-input') as HTMLInputElement).value).toBe('Ada Lovelace')
     await click('setup-next')
-    expect(q('welcome').dataset.step).toBe('check')
+    expect(q('welcome').dataset.step).toBe('agents')
     expect(localStorage.getItem(KEY)).toBe('Ada Lovelace')
     expect(shown().header).toBe('Ada Lovelace')
   })
@@ -131,7 +129,7 @@ describe('welcome name row (F2.5h)', () => {
     await mount({ welcome: true })
     await type('setup-name-input', 'Grace')
     await act(async () => void q('setup-name-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-    expect(q('welcome').dataset.step).toBe('check')
+    expect(q('welcome').dataset.step).toBe('agents')
     expect(shown().header).toBe('Grace')
     act(() => root.unmount())
     localStorage.clear()
@@ -141,10 +139,10 @@ describe('welcome name row (F2.5h)', () => {
     expect(localStorage.getItem(KEY)).toBeNull()
     expect(shown().header).toBe('Local user')
   })
-  it('shows the fallback in Polish too [F2.5h-AC3]', async () => {
-    await mount({ welcome: true, locale: 'pl' })
-    expect(shown().header).toBe('Użytkownik lokalny')
-    expect(q('setup-name').textContent).toContain('Jak mamy się do Ciebie zwracać?')
+  it('shows the neutral fallback and the field label, and takes a name in any alphabet [F2.5h-AC3]', async () => {
+    await mount({ welcome: true })
+    expect(shown().header).toBe('Local user')
+    expect(q('setup-name').textContent).toContain('What should we call you?')
     await type('setup-name-input', 'Zoë Żółć')
     expect(shown().av).toBe('ZŻ')
     expect(shown().header).toBe('Zoë Żółć')
@@ -187,12 +185,12 @@ describe('Settings profile name (F2.5h)', () => {
     await type('settings-profile-name', 'x'.repeat(90))
     expect(localStorage.getItem(KEY)).toBe('x'.repeat(40))
   })
-  it('is labelled and described in Polish', async () => {
-    await mount({ settings: true, locale: 'pl' })
+  it('is labelled and described', async () => {
+    await mount({ settings: true })
     const input = q('settings-profile-name') as HTMLInputElement
-    expect(host.querySelector(`label[for="${input.id}"]`)?.textContent).toBe('Nazwa profilu')
-    expect(input.placeholder).toBe('Użytkownik lokalny')
-    expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain('Zapisana tylko na tym komputerze')
+    expect(host.querySelector(`label[for="${input.id}"]`)?.textContent).toBe('Profile name')
+    expect(input.placeholder).toBe('Local user')
+    expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain('Stored on this computer only.')
   })
   it('shares one name with the welcome screen in the same tree [F2.5h-AC2]', async () => {
     await mount({ settings: true, welcome: true })

@@ -3,6 +3,7 @@ package resume
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -18,6 +19,13 @@ const (
 	CodeValueCorrupt     Code = "E_RESUME_VALUE_CORRUPT"
 	CodeWorkspaceMissing Code = "E_RESUME_WORKSPACE_MISSING"
 	CodeUncertainNodes   Code = "E_RESUME_UNCERTAIN_NODES"
+	CodeRunnerAlive      Code = "E_RESUME_RUNNER_ALIVE"
+	CodeOrphanAlive      Code = "E_RESUME_ORPHAN_ALIVE"
+	CodeScopeViolation   Code = "E_RESUME_SCOPE_VIOLATION"
+	// CodeStoreInWorkspace refuses a run whose store lies in the workspace of
+	// an Agent node without isolation; the caller checks it, not Build.
+	CodeStoreInWorkspace Code = "E_RESUME_STORE_IN_WORKSPACE"
+	CodePolicyBlocked    Code = "E_RESUME_POLICY_BLOCKED"
 )
 
 // ErrInconsistentLog reports a log whose events contradict each other or the
@@ -49,12 +57,23 @@ func (v AffectedValue) String() string {
 // that belong to Code are set.
 type Refusal struct {
 	Code Code
-	// Detail says what failed; it holds graph identifiers and hashes only.
+	// Detail says what failed; it holds graph identifiers, hashes, the run ID,
+	// process ids and, for E_RESUME_SCOPE_VIOLATION and E_RESUME_POLICY_BLOCKED,
+	// quoted workspace paths or commands.
 	Detail string
-	// Nodes lists every uncertain node without --retry, sorted.
+	// Nodes lists every uncertain node without --retry, or every node that the
+	// policy blocked, sorted.
 	Nodes []string
+	// PIDs lists every live runner, or every live process of the run, sorted.
+	PIDs []int
 	// Values lists every missing or corrupt value, sorted by node and port.
 	Values []AffectedValue
+	// Paths lists what still differs of the abandoned node runs, sorted by node
+	// and path. They are workspace names as Git reports them, not redacted. For
+	// E_RESUME_POLICY_BLOCKED they are the recorded files that hold a secret.
+	Paths []LeftoverPath
+	// Worktrees lists the worktree paths that Detail quotes.
+	Worktrees []string
 	// RecordedGraph and CurrentGraph are the two hashes of a changed graph.
 	RecordedGraph string
 	CurrentGraph  string
@@ -69,11 +88,22 @@ func refuseGraphChanged(recorded, current string) *Refusal {
 	}
 }
 
-func refuseUncertain(nodes []string) *Refusal {
-	return &Refusal{
-		Code: CodeUncertainNodes, Nodes: nodes,
-		Detail: "nodes started without a recorded end and may have had side effects: " + strings.Join(nodes, ", ") + "; pass --retry for each to run it again",
+// uncertainNotes is what the refusal of uncertain nodes says about single nodes.
+type uncertainNotes struct{ decided, worktrees map[string]string }
+
+func refuseUncertain(nodes []string, notes uncertainNotes) *Refusal {
+	detail := "nodes started without a recorded end and may have had side effects: " + strings.Join(nodes, ", ") + "; pass --retry for each to run it again"
+	var named []string
+	for _, id := range nodes {
+		if path := notes.worktrees[id]; path != "" {
+			detail += fmt.Sprintf("; --retry of node %q deletes its worktree %s with all the work in it", id, strconv.Quote(path))
+			named = append(named, path)
+		}
+		if decision, ok := notes.decided[id]; ok {
+			detail += fmt.Sprintf("; node %q was already decided (%s) and asks again when retried", id, decision)
+		}
 	}
+	return &Refusal{Code: CodeUncertainNodes, Nodes: nodes, Worktrees: named, Detail: detail}
 }
 
 func refuseValues(code Code, what string, values []AffectedValue) *Refusal {

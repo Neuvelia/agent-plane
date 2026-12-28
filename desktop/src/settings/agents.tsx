@@ -1,11 +1,11 @@
 import { useId } from 'react'
 import { reasonKey, rowText, rowTone, toolName, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from '../capabilities'
 import { formatDateTime } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
-import { agentLines, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
-import { AgentRowConfig } from './agentRowConfig'
+import { agentLines, agentsRunOn, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
+import { AgentRowConfig, ProgramOnly } from './agentRowConfig'
 import type { AgentSettingsState } from './useAgentSettings'
 
 export { agentRows } from './agentOrder'
@@ -26,12 +26,20 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
   // A report read before the connection was lost is out of date: show the disconnected card instead.
   const view: CapabilityView = lost ? { state: 'disconnected' } : reported
   const busy = view.state === 'loaded' && view.refreshing
+  // Said once: where agents do not run, only a program chosen earlier is left to act on.
+  const windows = view.state === 'loaded' && !agentsRunOn(view.report.engine.os)
   const lines = agentLines(agents?.settings ?? null, view.state === 'loaded' ? view.report : null)
   return (
     <div className="st-body" data-testid="settings-agents">
       <h1>{t('settings.nav.agents')}</h1>
-      <p className="st-lede">{t('settings.agents.lede')}</p>
-      {agents && <AgentsNotices agents={agents} />}
+      {windows ? (
+        <p className="st-card-state" data-testid="agents-windows">
+          {t('setup.agents.windows')}
+        </p>
+      ) : (
+        <p className="st-lede">{t('settings.agents.lede')}</p>
+      )}
+      {agents && <AgentsNotices agents={agents} windows={windows} />}
       {view.state === 'loading' && (
         <p className="st-card-state mu" role="status" data-testid="agents-loading">
           {t('welcome.checking')}
@@ -52,16 +60,21 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
               {t('welcome.refreshing')}
             </p>
           )}
-          {lines.map((line) => (
-            <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} busy={busy} onCheck={onCheck} />
+          {windows && agents && lines.map((line) => line.config?.source === 'chosen' && <ChosenCard key={line.id} row={line.config} agents={agents} />)}
+          {!windows && lines.map((line) => (
+            <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
           ))}
-          {lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
+          {!windows && lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
       )}
-      <p className="st-note">{t('settings.agents.order')}</p>
-      <p className="st-note" id={checkAllId}>
-        {t('settings.agents.checkAll')}
-      </p>
+      {!windows && (
+        <>
+          <p className="st-note">{t('settings.agents.order')}</p>
+          <p className="st-note" id={checkAllId}>
+            {t('settings.agents.checkAll')}
+          </p>
+        </>
+      )}
     </div>
   )
 }
@@ -73,10 +86,12 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
  * One Restart engine action, enabled whenever main may restart the engine;
  * main refuses it while a run is active (ADR-0060 decision 6).
  */
-function AgentsNotices({ agents }: { agents: AgentSettingsState }) {
+function AgentsNotices({ agents, windows }: { agents: AgentSettingsState; windows: boolean }) {
   const { t } = useI18n()
   const { settings, restart } = agents
-  const table = settings && tableNotice(settings)
+  const notice = settings && tableNotice(settings)
+  // The "ignored file" notice asks to connect again, which is not possible here.
+  const table = windows && notice === 'settings.agents.ignored' ? null : notice
   const offerRestart = !!settings && (settings.pending || settings.catalogue === 'failed')
   return (
     <div className="st-agents-notices">
@@ -112,21 +127,39 @@ function AgentsNotices({ agents }: { agents: AgentSettingsState }) {
   )
 }
 
+function ChosenCard({ row, agents }: { row: AgentRow; agents: AgentSettingsState }) {
+  const { t } = useI18n()
+  const headId = useId()
+  return (
+    <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${row.id}`}>
+      <div className="st-agent-head">
+        <b id={headId}>{word(t, nameOf(row.id, row))}</b>
+      </div>
+      <div className="st-agent-body">
+        <ProgramOnly row={row} agents={agents} describedBy={headId} />
+      </div>
+    </section>
+  )
+}
+
 function word(t: ReturnType<typeof useI18n>['t'], x: RowText['name'] | RowText['status']): string {
   return 'key' in x ? t(x.key) : x.raw
 }
 
-/** The card's name: the localized product name, else the table's display name, else the id as received. */
+/** The card's name: the catalogue's product name, else the table's display name, else the id as received. */
 function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
   const known = toolName(id)
   return 'key' in known || !config ? known : { raw: config.display }
 }
 
-function AgentCard({ line, agents, checkAllId, checkedAt, busy, onCheck }: { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; busy: boolean; onCheck: () => void }) {
+function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }) {
   const { t } = useI18n()
   // The id comes from the engine and may hold any character: not used in an element id.
   const headId = useId()
   const { tool, config } = line
+  const connect = !!agents && canConnect(line, os)
+  // Nothing was found and nothing is chosen: one sentence instead of the engine's explanation.
+  const absent = !!agents && config?.source === 'none' && tool?.reason === 'no_binary_configured'
   return (
     <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${line.id}`} data-status={tool?.status}>
       <div className="st-agent-head">
@@ -134,8 +167,11 @@ function AgentCard({ line, agents, checkAllId, checkedAt, busy, onCheck }: { lin
         {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
       </div>
       <div className="st-agent-body">
-        {tool && <ToolBody tool={tool} checkedAt={checkedAt} />}
-        {config && agents && <AgentRowConfig row={config} agents={agents} describedBy={headId} />}
+        {tool && connect && <p className="st-found">{t('settings.agents.found', { agent: word(t, nameOf(line.id, config)) })}</p>}
+        {tool && !connect && absent && <p>{t('settings.agents.absent', { agent: word(t, nameOf(line.id, config)) })}</p>}
+        {tool && !connect && !absent && <ToolBody tool={tool} checkedAt={checkedAt} />}
+        {config && agents && <AgentRowConfig row={config} agents={agents} describedBy={headId} connect={connect} />}
+        {tool?.reason && <Technical reason={tool.reason} />}
       </div>
     </section>
   )
@@ -151,7 +187,6 @@ function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: Capabilit
         {word(t, r.status)}
       </span>
       {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
-      {tool.reason && <span className="st-tg">{t('welcome.reason', { reason: tool.reason })}</span>}
       <span className="st-sp" />
       {/* aria-disabled, not disabled, while checking: keyboard focus stays on the button. */}
       <Button size="sm" onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-describedby={`${headId} ${checkAllId}`} data-testid={`agent-check-${tool.id}`}>
@@ -162,16 +197,30 @@ function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: Capabilit
 }
 
 function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const r = rowText(tool)
   const reason = tool.reason ? reasonKey(tool.reason) : undefined
   return (
     <>
       {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : <p>{t(r.meaning)}</p>}
       {reason && <p>{t(reason)}</p>}
-      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(locale, checkedAt)} codex={tool.id === 'codex'} />}
+      {tool.reason === 'probe_failed' && <p>{t('settings.agents.standalone')}</p>}
+      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(checkedAt)} codex={tool.id === 'codex'} />}
       {r.still && <p className="st-note">{t(r.still)}</p>}
     </>
+  )
+}
+
+/** The engine's reason code, for whoever asks for help: never on the card itself. */
+function Technical({ reason }: { reason: string }) {
+  const { t } = useI18n()
+  return (
+    <details className="st-more">
+      <summary>{t('settings.agents.technical')}</summary>
+      <div className="st-more-body">
+        <p>{t('welcome.reason', { reason })}</p>
+      </div>
+    </details>
   )
 }
 

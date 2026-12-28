@@ -17,7 +17,29 @@ ipcRenderer.on('ap:end', (_e, subId, reason) => {
   subs.delete(subId)
 })
 
+// Saving before the window closes or reloads (F2.1 requirement 18): main says
+// when it asks the person, asks for the save, and only a yes or no goes back.
+let saveBeforeLeave = null
+let leaveAsked = null
+ipcRenderer.on('ap:leaveAsked', () => leaveAsked?.())
+ipcRenderer.on('ap:saveBeforeLeave', (_e, id) => {
+  Promise.resolve(saveBeforeLeave ? saveBeforeLeave() : false).then(
+    (ok) => ipcRenderer.send('ap:savedBeforeLeave', id, ok === true),
+    () => ipcRenderer.send('ap:savedBeforeLeave', id, false),
+  )
+})
+
 contextBridge.exposeInMainWorld('agentplane', {
+  setUnsaved: (value) => ipcRenderer.send('ap:unsaved', value === true),
+  onSaveBeforeLeave: (handler, asked) => {
+    saveBeforeLeave = handler
+    leaveAsked = asked
+    return () => {
+      if (saveBeforeLeave !== handler) return
+      saveBeforeLeave = null
+      leaveAsked = null
+    }
+  },
   appVersion,
   request: (method, path, body) => ipcRenderer.invoke('ap:request', method, path, body),
   subscribe: (runId, onEvent, onEnd) => {
@@ -53,8 +75,10 @@ contextBridge.exposeInMainWorld('agentplane', {
   // Settings, Agents (F2.14): rows are addressed by adapter id. The binary is
   // chosen in main's native dialog; no method takes or returns a path or an
   // environment value, only base names, names and set/not-set flags.
+  // connectFoundAgent: main finds the program on PATH and asks the person to confirm it.
   agentSettings: () => ipcRenderer.invoke('ap:agentSettings'),
   chooseAgentBinary: (id) => ipcRenderer.invoke('ap:chooseAgentBinary', id),
+  connectFoundAgent: (id) => ipcRenderer.invoke('ap:connectFoundAgent', id),
   clearAgentBinary: (id) => ipcRenderer.invoke('ap:clearAgentBinary', id),
   setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
   setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),

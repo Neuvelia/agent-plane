@@ -19,7 +19,7 @@ export interface CapabilityReport {
   tools: CapabilityTool[]
 }
 
-/** What the capability screens show: Welcome's check step and the Settings Engine, Agents and About panes. */
+/** What the capability screens show: setup's agent step and the Settings Engine, Agents and About panes. */
 export type CapabilityView = { state: 'loading' } | { state: 'loaded'; report: CapabilityReport; refreshing: boolean } | { state: 'failed'; status: number } | { state: 'disconnected' }
 
 /** How a capability row is drawn: a glyph shape and a status colour, always next to the status word. */
@@ -85,9 +85,9 @@ const GLYPHS: Record<string, Glyph> = {
 }
 
 export interface RowText {
-  /** Localized product name, or the id as received. */
+  /** Product name, or the id as received. */
   name: { key: MessageKey } | { raw: string }
-  /** Localized status word, or the status as received. */
+  /** Status word, or the status as received. */
   status: { key: MessageKey } | { raw: string }
   glyph: Glyph
   known: boolean
@@ -147,7 +147,7 @@ function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey
   return { meaning: 'cap.meaning.unknown' }
 }
 
-/** The localized product name of a tool id, or the id as received. */
+/** The catalogue's product name of a tool id, or the id as received. */
 export function toolName(id: string): RowText['name'] {
   const key = `cap.tool.${id}`
   return has(key) ? { key } : { raw: id }

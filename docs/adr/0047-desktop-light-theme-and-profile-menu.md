@@ -3,6 +3,9 @@
 **Status:** accepted
 **Date:** 2026-11-27
 
+> Since ADR-0090 the app is English only: there is no Language submenu, decision 3 no longer
+> applies and stories render in the dark and light themes only.
+
 ## Context
 
 F2.5a shipped the desktop renderer in the Tarmind design's dark theme only and

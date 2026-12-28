@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"agentplane/internal/domain/events"
+	"agentplane/internal/domain/graph"
+	"agentplane/internal/domain/resume"
 )
 
 func TestReopenedWriterRefusesEventsThatDoNotContinueTheLog(t *testing.T) {
@@ -76,5 +78,28 @@ func TestCloseAfterProceedKeepsTheWritersLock(t *testing.T) {
 			err = second.Close()
 		}
 		t.Fatalf("a second reopen got in: %v", err)
+	}
+}
+
+// A resumable run stays resumable when it is reopened: the resume's accepted
+// values are kept too. Another run keeps none.
+func TestReopenedWriterKeepsValuesOfAResumableRunOnly(t *testing.T) {
+	resumable := Store{Dir: t.TempDir()}
+	first := openResumableRun(t, resumable, testManifest(t), nil)
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w := proceed(t, resumable)
+	appendAll(t, w, resumed(runA, 2))
+	hash := keepValue(t, w, graph.NewStringValue("later"))
+	if value, state, err := resumable.ReadValue(runA, hash); err != nil || state != resume.ValueFileVerified {
+		t.Fatalf("%v %v %v", value, state, err)
+	}
+
+	plain, _ := interrupted(t)
+	other := proceed(t, plain)
+	appendAll(t, other, resumed(runA, 3))
+	if _, err := other.KeepValue(graph.NewStringValue("x")); !errors.Is(err, errNotResumable) {
+		t.Fatalf("KeepValue = %v", err)
 	}
 }

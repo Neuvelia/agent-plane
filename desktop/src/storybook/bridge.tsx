@@ -235,6 +235,8 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     openRecentGraph: async () => (data.graph?.opened ? { ok: true, grant: 'story-grant', label: data.graph.opened.label, exists: true } : { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }),
     touchRecent: async () => true,
     closeGraph: async () => true,
+    setUnsaved: () => undefined,
+    onSaveBeforeLeave: () => () => undefined,
     // Repository list (F2.13): a copy of the story's entries; add and remove change it, never the story's parameters.
     repositories: async () => ({ items: structuredClone(repos.items), notice: repos.notice }),
     addRepository: async () => {
@@ -259,6 +261,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     // Settings, Agents (F2.14): the story's view; every change answers the story's result. No path, no value.
     agentSettings: async () => structuredClone(data.agents?.settings ?? noAgents),
     chooseAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    connectFoundAgent: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     clearAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentModel: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentExtraNames: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),

@@ -1,0 +1,120 @@
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"agentplane/internal/domain/events"
+	"agentplane/internal/runtime"
+)
+
+// POST /runs/{id}/resume (F3.3 FR8, ADR-0070). The route steers: every
+// precondition, the plan and the execution belong to the ResumeFunc.
+
+const (
+	codeShuttingDown = "shutting_down"
+	codeResumeLocked = "E_RESUME_LOCKED"
+)
+
+// ResumeRequest is what POST /runs/{id}/resume asks a ResumeFunc to resume.
+// Approve, Reject and Retry name nodes, as the flags of `runs resume` do.
+type ResumeRequest struct {
+	RunID                  string
+	Approve, Reject, Retry []string
+	// Cancel is the run's cancel handle, as StartRequest.Cancel.
+	Cancel *runtime.CancelHandle
+}
+
+// ResumeWarning is one warning of an accepted resume, as `runs resume --json`
+// gives it.
+type ResumeWarning struct {
+	Code string `json:"code"`
+	PIDs []int  `json:"pids"`
+	Text string `json:"text"`
+}
+
+// RefusedValue is one value a refused resume names; NodeID is empty for a graph
+// input.
+type RefusedValue struct {
+	NodeID string `json:"node_id,omitempty"`
+	Port   string `json:"port"`
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+// RefusedPath is one workspace path a refused resume names.
+type RefusedPath struct {
+	NodeID     string `json:"node_id"`
+	Path       string `json:"path"`
+	AcceptedBy string `json:"accepted_by,omitempty"`
+}
+
+// ResumedRun is how a ResumeFunc hands the run it resumes to the server.
+type ResumedRun struct {
+	slot     *Slot
+	warnings []ResumeWarning
+}
+
+// Open makes the run live under its ID with its recorded log, which is not
+// empty. Call it once every precondition holds and before anything is appended.
+func (r *ResumedRun) Open(recorded []events.Event, warnings []ResumeWarning) {
+	r.warnings = warnings
+	r.slot.open(recorded)
+}
+
+// Withdraw takes an Open back while nothing was appended, and does nothing
+// otherwise. A ResumeFunc calls it before it releases the run lock, so that the
+// hub never shows a resume another one could already have replaced.
+func (r *ResumedRun) Withdraw() {
+	if r.slot != nil {
+		r.slot.discard()
+	}
+}
+
+// Sink takes each event the resume appended, after it is durable.
+func (r *ResumedRun) Sink(e events.Event) error { return r.slot.Sink(e) }
+
+// ResumeFunc resumes one interrupted run to its end. It returns an error only
+// if nothing was appended (a *StartError), if it appended and then started no
+// node (a *StoppedError), or if the run could not be persisted (a
+// *StorageError). It calls Withdraw before it releases the run lock. Like a
+// StartFunc it calls BeginRun before it writes, then
+// ResumedRun.Open, and asks decisions for the human nodes the request does not
+// decide.
+type ResumeFunc func(ctx context.Context, request ResumeRequest, resumed *ResumedRun, decisions runtime.DecisionProvider) error
+
+type resumeBody struct {
+	Approve []string `json:"approve"`
+	Reject  []string `json:"reject"`
+	Retry   []string `json:"retry"`
+}
+
+type resumeAccepted struct {
+	RunID    string          `json:"run_id"`
+	Warnings []ResumeWarning `json:"warnings"`
+}
+
+func (s *Server) resumeRun(w http.ResponseWriter, r *http.Request) {
+	var body resumeBody
+	if !readJSON(w, r, &body) {
+		return
+	}
+	id := r.PathValue("id")
+	if s.Resume == nil {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "this server cannot resume runs")
+		return
+	}
+	// The run lock refuses it too; asking the hub first says why.
+	if live, ok := s.Hub.Live(id); ok && !live.Finished() {
+		writeError(w, http.StatusConflict, codeResumeLocked, codeResumeLocked+": this server is executing the run")
+		return
+	}
+	slot := s.Hub.NewSlot(nil)
+	slot.cancel = runtime.NewCancelHandle()
+	resumed := &ResumedRun{slot: slot, warnings: []ResumeWarning{}}
+	request := ResumeRequest{RunID: id, Approve: body.Approve, Reject: body.Reject, Retry: body.Retry, Cancel: slot.cancel}
+	s.dispatch(w, r, backgroundRun{
+		slot:     slot,
+		work:     func(ctx context.Context) error { return s.Resume(ctx, request, resumed, s.Hub) },
+		accepted: func() any { return resumeAccepted{RunID: id, Warnings: resumed.warnings} },
+	})
+}

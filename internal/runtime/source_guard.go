@@ -38,6 +38,7 @@ func (m *runMachine) reportSourceChanges(ctx context.Context) {
 	if !m.isolation.active() {
 		return
 	}
+	ctx = gitstate.WithLineEndings(ctx, m.isolation.source.LineEndings)
 	payload, changed := sourceObservation(ctx, m.isolation.guard.baseline, gitstate.Changed, sourceGuardTimeout)
 	if changed {
 		m.appendEvent(events.Event{Type: events.SourceWorkspaceChanged, Payload: payload})

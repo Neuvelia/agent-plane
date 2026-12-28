@@ -19,9 +19,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 	for _, work := range results {
 		// A workspace check blocks a node run whose process already ran: its
 		// outputs are never accepted (requirement 16).
-		if work.blocked != nil && work.err == nil {
-			work.err, work.outputs = work.blocked.cause(), nil
-		}
+		work = blockedResult(work)
 		if work.baseline != nil {
 			state.baselines[work.id] = work.baseline
 		}
@@ -49,7 +47,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			}
 			if work.check != nil && !work.checkInvalid {
 				machine.appendEvent(events.Event{Type: events.GateCheck, NodeID: work.id, NodeRunID: nodeResult.NodeRunID, AttemptID: work.attemptID, Payload: events.CloneGate(*work.check)})
-				if machine.units[work.id] != nil && work.blocked == nil {
+				if machine.units[work.id] != nil && work.blocked == nil && !work.unverified {
 					envelope, err := machine.units.envelope(work.id, work.attemptID, *work.check)
 					if err == nil {
 						err = machine.units.publish(envelope, *work.check, work.outputs)
@@ -79,7 +77,10 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			}
 			// A blocked attempt ends the loop at once: no retry, no acceptance
 			// (decision 2 of #414); its Gate check, if one ran, stays recorded.
-			if work.blocked != nil && outcome != "cancelled" {
+			switch {
+			case work.unverified && ctx.Err() != nil:
+				outcome = "cancelled" // the check of the attempt's changes was cut short
+			case (work.blocked != nil || work.unverified) && outcome != "cancelled":
 				outcome = "execution_error"
 			}
 			if work.evidence != nil {

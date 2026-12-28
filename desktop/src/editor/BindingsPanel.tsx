@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { Diagnostic } from '../types'
 import { Button, Card, Pill, StateMessage } from '../ui/primitives'
 import { AddBindingForm, type Changed } from './AddBindingForm'

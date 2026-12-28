@@ -69,7 +69,7 @@ func Directory(ctx context.Context, src Source, cwd string) (string, error) {
 	if relative == "." {
 		return relative, nil
 	}
-	kind, err := gitstate.Run(ctx, src.Root, gitstate.RunOptions{}, "cat-file", "-t", src.BaseSHA+":"+filepath.ToSlash(relative))
+	kind, err := gitstate.Run(src.context(ctx), src.Root, gitstate.RunOptions{}, "cat-file", "-t", src.BaseSHA+":"+filepath.ToSlash(relative))
 	if err != nil && !isGitExit(err, gitFatal) {
 		return "", fail(CodeDirectory, "cannot read the base commit of the source repository", err)
 	}

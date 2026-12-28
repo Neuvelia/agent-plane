@@ -1,8 +1,8 @@
-import { useId } from 'react'
-import { useI18n } from '../i18n/context'
+import { useId, useState } from 'react'
+import { useI18n } from '../i18n'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
-import { FAILURE_TEXT } from './agentConfig'
+import { FAILURE_TEXT, missingKeys } from './agentConfig'
 import { namesDirty } from './recording'
 import { draftKey, type AgentSettingsState, type DraftField } from './useAgentSettings'
 
@@ -11,20 +11,21 @@ import { draftKey, type AgentSettingsState, type DraftField } from './useAgentSe
 // shows only its base name and where it comes from. Environment names show only
 // whether they are set; no value is ever on screen.
 
-export function AgentRowConfig({ row, agents, describedBy }: { row: AgentRow; agents: AgentSettingsState; describedBy: string }) {
+export function AgentRowConfig({ row, agents, describedBy, connect = false }: { row: AgentRow; agents: AgentSettingsState; describedBy: string; connect?: boolean }) {
   const { t } = useI18n()
   const notice = agents.rowNotice?.id === row.id ? agents.rowNotice : null
   return (
     <div className="st-agent-config" data-testid={`agent-config-${row.id}`}>
-      <ProgramLine row={row} agents={agents} describedBy={describedBy} />
+      <ProgramLine row={row} agents={agents} describedBy={describedBy} connect={connect} />
       {row.invalid && (
         <p className="err" role="alert" data-testid={`agent-invalid-${row.id}`}>
           {t('settings.agents.rowInvalid')}
         </p>
       )}
       {row.option && <ModelLine row={row} agents={agents} />}
-      <NamesLine row={row} agents={agents} />
-      <EnvLines row={row} />
+      {/* Only for a connected agent: main asks the login shell for no other one (ADR-0080). */}
+      {row.file && !agents.settings?.pending && <MissingKey row={row} />}
+      <Advanced row={row} agents={agents} />
       {notice && (
         <p className="st-notice err" role="alert" data-testid={`agent-notice-${row.id}`}>
           {t(FAILURE_TEXT[notice.action][notice.failure])}
@@ -34,7 +35,51 @@ export function AgentRowConfig({ row, agents, describedBy }: { row: AgentRow; ag
   )
 }
 
-function ProgramLine({ row, agents, describedBy }: { row: AgentRow; agents: AgentSettingsState; describedBy: string }) {
+function MissingKey({ row }: { row: AgentRow }) {
+  const { t } = useI18n()
+  const missing = missingKeys(row)
+  if (missing.length === 0) return null
+  const names = missing.map((any) => any.join(` ${t('settings.agents.or')} `)).join(', ')
+  return (
+    <p className="st-missing" data-testid={`agent-missing-${row.id}`}>
+      {t('settings.agents.missingKey', { names })}
+    </p>
+  )
+}
+
+/** Extra names and the list of variables, closed unless an unsaved draft is inside. */
+function Advanced({ row, agents }: { row: AgentRow; agents: AgentSettingsState }) {
+  const { t } = useI18n()
+  const draft = agents.drafts[draftKey(row.id, 'names')]
+  const [open, setOpen] = useState(draft !== undefined && namesDirty(draft, row.extraNames))
+  return (
+    <details className="st-more st-adv" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={`agent-advanced-${row.id}`}>
+      <summary>{t('settings.agents.advanced')}</summary>
+      <div className="st-more-body">
+        <NamesLine row={row} agents={agents} />
+        <EnvLines row={row} />
+      </div>
+    </details>
+  )
+}
+
+/** The row where agents do not run: the chosen program and Disconnect, nothing that invites to connect. */
+export function ProgramOnly({ row, agents, describedBy }: { row: AgentRow; agents: AgentSettingsState; describedBy: string }) {
+  const { t } = useI18n()
+  const notice = agents.rowNotice?.id === row.id ? agents.rowNotice : null
+  return (
+    <div className="st-agent-config" data-testid={`agent-config-${row.id}`}>
+      <ProgramLine row={row} agents={agents} describedBy={describedBy} connect={false} canChoose={false} />
+      {notice && (
+        <p className="st-notice err" role="alert" data-testid={`agent-notice-${row.id}`}>
+          {t(FAILURE_TEXT[notice.action][notice.failure])}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function ProgramLine({ row, agents, describedBy, connect, canChoose = true }: { row: AgentRow; agents: AgentSettingsState; describedBy: string; connect: boolean; canChoose?: boolean }) {
   const { t } = useI18n()
   const busy = agents.busy || undefined
   return (
@@ -56,9 +101,16 @@ function ProgramLine({ row, agents, describedBy }: { row: AgentRow; agents: Agen
           </span>
         )}
       </span>
-      <Button size="sm" onClick={() => !agents.busy && agents.chooseBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-choose-${row.id}`}>
-        {row.source === 'chosen' ? t('settings.agents.change') : t('settings.agents.choose')}
-      </Button>
+      {connect && (
+        <Button size="sm" variant="primary" onClick={() => !agents.busy && agents.connectFound(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-connect-${row.id}`}>
+          {t('settings.agents.connect')}
+        </Button>
+      )}
+      {canChoose && (
+        <Button size="sm" onClick={() => !agents.busy && agents.chooseBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-choose-${row.id}`}>
+          {row.source === 'chosen' ? t('settings.agents.change') : t('settings.agents.choose')}
+        </Button>
+      )}
       {row.source === 'chosen' && (
         <Button size="sm" onClick={() => !agents.busy && agents.clearBinary(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-clear-${row.id}`}>
           {t('settings.agents.clear')}

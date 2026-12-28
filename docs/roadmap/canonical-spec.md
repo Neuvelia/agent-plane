@@ -25,12 +25,13 @@ is superseded.
 ```text
 agentplane graph validate PATH [--json]
 agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
-agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
-agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--watch | --json] ...  # --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
-agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
+agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
+agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--watch | --json] ...  # --run-timeout only shortens the graph's limit, --cancel-grace is the time before a forced kill (F3.4, ADR-0028); --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
+agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--cancel-grace D] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
 agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
+agentplane self-check                       # runs the embedded check graph, writes nothing (F2.11)
 agentplane version
 ```
 
@@ -206,7 +207,7 @@ to the old one through that node's last `node_started` before `run_resumed`. `no
 map from each accepted output port to the lowercase hex SHA-256 of its private
 value file; it appears only on a succeeded node of a resumable run and never
 holds a value. A reader rejects both below schema 21 and any unknown field; a
-log written before 21 decodes without them. No writer emits them yet. The
+log written before 21 decodes without them. `run --resumable` writes `value_ref` and a resume writes `run_resumed`. The
 terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
 and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
 append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner
@@ -257,7 +258,7 @@ schema 24.
 
 - **Fields:** `schema_version` (0, or 1 when a binding uses `select`; ADR-0040), `id`, `name`, `metadata`, `inputs`, `nodes`,
   `edges`, `graph_input_bindings`, `outputs`, plus optional `units`, `secrets`,
-  `limits` and `layout`. Unknown fields are errors.
+  `limits`, `policy` (F3.9, ADR-0029; `human_gate_at` F3.9d, ADR-0078) and `layout`. Unknown fields are errors.
 - **Edges** bind a concrete source output to a concrete target input
   (`from: a.outputs.x`, `to: b.inputs.y`). No ordering-only edges, no
   `depends_on`, no `foreach`, no `when`. `{{ }}` is never interpolated. In
@@ -269,8 +270,8 @@ schema 24.
 - **JSON** files are accepted through the YAML parser. A contract test
   (`TestJSONAndYAMLGraphsAreEquivalent`, #179) proves equal definitions and
   equal semantic versions.
-- **Node types:** `shell`, `agent`, `gate`, `human`. An unknown type must be a
-  validation error; this is not implemented yet (#178).
+- **Node types:** `shell`, `agent`, `gate`, `human`. An unknown type is a
+  validation error (#178).
 
 Example. `agentplane graph validate` passes it with no diagnostics, and a run
 with `--input topic=x` outputs `left:x+right`:
@@ -361,11 +362,13 @@ Unknown usage is `nil`, never `0`.
 
 - **Units** are static loop nodes (`unit_id = node_id`, ADR-0015). Retry
   touches only the red unit. Dynamic fan-out is the future entry `FX.1`.
-- **Test commands as checks** are a gap to close: feature `F1.4b`, issue #183.
-  Gates stay read-only (ADR-0012) until F1.4b amends that.
+- **Test commands as checks** run only as the embedded Gate of a loop
+  (`kind: test_command`, F1.4b, ADR-0042). A standalone Gate stays read-only
+  (ADR-0012).
 - **Blast radius:** the consequence model (L1–L3) belongs to the derived entry
-  F3.9d under F3.9 (ADR-0071); it needs its own spec and ADR. The F2.10 panel
-  shows checks, changed files and the recorded attempt diff without it.
+  F3.9d under F3.9 (ADR-0071, ADR-0078). The engine computes the level and
+  records it on `approval_requested` (event schema 20); the F2.10 panel shows it
+  beside the checks, changed files and the recorded attempt diff.
 
 ## 7. Storage, stack and layout (ADR-0027, ADR-0035)
 

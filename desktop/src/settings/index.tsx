@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { MessageKey } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { AboutPane } from './about'
 import { activeGroup, isAtEnd } from './activeGroup'
 import { AgentsPane } from './agents'
@@ -17,7 +17,7 @@ export { parseNames } from './recording'
 // F2.5f: the Settings screen of the design canvas. A section list on the left;
 // General, Recording, Execution and Engine are groups of one scrolling page,
 // Agents and About are panes of their own. Preferences stay where they are
-// held (language in the renderer, recording in Electron main); nothing here
+// held (theme and name in the renderer, recording in Electron main); nothing here
 // schedules, retries or decides run state.
 
 export type SettingsPane = 'main' | 'agents' | 'about'
@@ -51,7 +51,7 @@ const reducedMotion = () => typeof window.matchMedia === 'function' && window.ma
  * `initialGroup` scrolls a freshly opened Settings to that group.
  */
 export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }: { onPaneChange?: (pane: SettingsPane) => void; visit?: number; lost?: boolean; initialGroup?: GroupId }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const [pane, setPane] = useState<SettingsPane>('main')
   // Opened for one group (e.g. Recording from the run inspector's Data tab): scroll to it once.
   const [active, setActive] = useState<SectionId>(initialGroup ?? 'general')
@@ -133,7 +133,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
   }, [pane, reloadExecution])
 
   useScrollSpy(pane === 'main', spyLock, setActive)
-  const markY = useMarker(nav, active, locale)
+  const markY = useMarker(nav, active)
   const endRing = useCallback(() => setRing(null), [])
   const groupProps = (id: GroupId) => ({ ring: ring?.id === id ? ring.n : null, onRingEnd: endRing })
 
@@ -175,12 +175,12 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
 }
 
 /** The marker's offset: measured from the active entry, so it follows the real row height and gap. */
-function useMarker(nav: RefObject<HTMLElement | null>, active: SectionId, locale: string): number {
+function useMarker(nav: RefObject<HTMLElement | null>, active: SectionId): number {
   const [y, setY] = useState(0)
   useLayoutEffect(() => {
     const entry = nav.current?.querySelector<HTMLElement>(`[data-testid="settings-nav-${active}"]`)
     if (entry) setY(entry.offsetTop)
-  }, [nav, active, locale])
+  }, [nav, active])
   return y
 }
 

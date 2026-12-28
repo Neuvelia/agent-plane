@@ -50,17 +50,22 @@ for details it confirmed.
   needed. A skipped record other than an oversized `user` record may hide a tool
   call: an unmatched `tool_result` fails at once, and a run that otherwise
   succeeded fails at the end with `grok_permissions`.
-- A `.grok` or `.env` entry in the workspace or any ancestor up to `/` is
+- A `.grok`, `.env`, `.mcp.json`, `.claude/settings.json`,
+  `.claude/settings.local.json`, `.cursor/hooks.json` or `.cursor/mcp.json`
+  entry in the workspace or any ancestor up to `/` is
   `grok_workspace_config`, before the Git baseline and again after the run (the
   Git guard keeps precedence). Only the ancestor loop skips the user-level
-  `userLevelConfigFiles` (`.grok`) in the real home (`Adapter.UserHome`, from
+  `userLevelConfigFiles` (`.grok`, `.claude/settings.json`, `.claude/settings.local.json`,
+  `.cursor/hooks.json`, `.cursor/mcp.json`) in the real home (`Adapter.UserHome`, from
   `realUserHome()` in the composition root; `cliproc.UserHome`), owner decision
   A; the workspace root is checked in full. Tests bound the walk with the
   unexported `configBoundary`, set to `tempRoot(t)`, and the walk compares
   symlink-resolved paths, so stray host files above the temp root are ignored. `GROK.md` and other context files are untrusted
   context, never configuration.
 - The child environment is only `environment_refs` values plus the private
-  `HOME`. Refs may not name `HOME`, `GROK_HOME` or `GROK_CONFIG_DIR`. Auth is
+  `HOME` and the `compatibilitySwitches` set to `false` (vendor-documented
+  Claude/Cursor scanners). Refs may not name `HOME`, `GROK_HOME`,
+  `GROK_CONFIG_DIR` or a switch. Auth is
   `XAI_API_KEY` through `environment_refs`; runs pass `--redact-env XAI_API_KEY`
   (ADR-0058 makes `run` refuse it otherwise).
 - The result is the `structured_output` of the single success `result` record,

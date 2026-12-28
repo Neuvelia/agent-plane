@@ -203,3 +203,99 @@ workspace and its Check Result reason open, and enforce mode needs both settled 
 - Older binaries that read a log holding `permission: secrets` report it as an invalid event, as for any value they
   do not know; no such log could be written before. Since ADR-0086 (schema 24) an older binary reports such a log as an unsupported
   schema instead.
+
+## Amendment 2026-12-26: the launcher rules hold the test_command Gate
+
+Implemented as recommended; owners may object in review.
+
+**What changed.** The command of a loop's `test_command` Gate (ADR-0042) is held to the `shell` and `commands`
+permissions of the node that carries the loop, by the same launcher check as a Shell node's command, in an attempt
+and in the F1.4c run before attempt 1. Enforce mode never starts a refused command: `policy_violation` (blocked),
+a red `execution_policy` Check Result, `policy_blocked`, no retry. Audit mode records it, on Agent nodes too. A
+runner that cannot apply the check to the Gate fails enforce preflight with `policy_unenforceable`. A Gate still
+declares no policy of its own. No event or graph schema changes.
+
+**Why.** The permissions report and `policy_evaluated` state `shell` and `commands` as `prevented` for a Shell
+node, so the run has to apply them to every command it starts from the graph for that node.
+
+**Not covered.** `paths.write` and `network` of the Gate's process, and what it starts itself (F3.9f, ADR-0068).
+*Replaced in part by the amendment 2026-12-27 for `paths.write` of an isolated Agent node.*
+
+## Amendment 2026-12-26: the forms of a redacted value
+
+Implemented as recommended; owners may object in review.
+
+**Why.** Tools commonly print a value as a JSON string, with other line endings, or one line at a time. The forms of
+decision 4 did not include these, so a multi-line value such as a private key stayed readable.
+
+**Change.**
+
+1. From 8 bytes up, the forms also include the JSON string escaping, with and without HTML escaping.
+2. A value of several lines also has its LF and CRLF spellings (raw and JSON escaped) and each line, without
+   surrounding white space, of at least 8 bytes. Armor lines (`----...----`) are left out: every value of that kind
+   shares them, so masking them would damage unrelated output.
+3. The bound per value rises from 16 to 512 forms. Measured: a value has at most about 17 forms of the whole value;
+   an RSA-4096 private key in PEM (3.2 KiB, about 50 lines) has 61; 512 holds PEM text of any size up to 16 KiB,
+   such as a certificate chain. A value with more forms fails preflight with `secret_redaction_bound_exceeded`; it is never redacted in part.
+4. The redactor indexes forms by first byte, so scan cost does not grow with the number of forms. Measured on one
+   development machine with 64 KiB of Base64 text, the least favourable input: eight RSA-4096 keys (488 forms) scan
+   at about 33 MB/s, against 0.7 MB/s without the index.
+
+**Consequence.** A secret with more than about 500 distinct short lines that resolved before now fails preflight.
+
+5. `--redact-env` values get the same forms and the same bounds of 16 KiB and 512 forms per value
+   (diagnostic path `redact_env[<position>]`). This matters most where `--redact-env` is the only protection of a
+   value, such as an Agent API key (ADR-0058). A `--redact-env` value beyond a bound, which was matched raw before,
+   now fails preflight. The check of a stored graph for `--redact-env` values still compares raw bytes.
+6. The workspace scan also searches the paths of changed files that still exist, for the raw granted values, as the
+   content search does. A path that holds a value is never recorded: the finding, and any policy evidence made
+   from it, carries the fixed text `(file name withheld)`. No event field or schema changes.
+
+## Amendment 2026-12-27: `paths.write` of an Agent at integration and in audit (F3.9a T7)
+
+Items 3 and 4 were accepted by the owner on 2026-12-27. Items 1, 2 and 5 are implemented as recommended; owners may
+object in review (PR #494).
+
+**Why.** Decision 8 says that an Agent's `paths.write` is `contained` by the integration refusal of F3.1. It does not
+say what counts as the node's change, when the check runs, or what happens to a node that was already accepted.
+
+**Change.** Items 1 to 3 and 5 apply in enforce mode to an Agent node with `paths.write` and `isolation: worktree`;
+item 4 applies in audit mode.
+
+1. **A merge that would leave the patterns (decision 1).** `Integrate` compares the unit with the run's base commit,
+   and the merged tree with the previous tip. If only the merged tree has a change outside `paths.write`, because
+   another unit renamed a path, the unit is refused as `policy_blocked` although Git merges it cleanly. The failure
+   text names the merge. It is not reported as a merge conflict (ADR-0024).
+2. **A timed-out attempt (decision 2).** An attempt that timed out or failed is checked too. If it left a change
+   outside `paths.write`, the node ends `policy_blocked` and the remaining attempts are not used. This is the rule
+   that a policy block is never retried (decision 9), applied to a timeout that would otherwise be retried.
+3. **Files the Gate writes (decision 3).** The check runs after each attempt, again after every verdict of the
+   loop's Gate, red included, and after a red baseline check. It looks at the worktree, not at who wrote to it, so a
+   file written by the Gate's process counts as the node's change: Git must ignore it or `paths.write` must cover it.
+   Otherwise the node ends `policy_blocked`. For these nodes this replaces the "Not covered" sentence of the
+   amendment 2026-12-26 on the `test_command` Gate, as far as it names `paths.write` of the Gate's process. The rest
+   of that sentence stays: `network` of the Gate's process and what it starts itself are not covered. The Gate's
+   process is not confined; its files are only kept out of the integration.
+4. **The audit record (decision 4).** In audit mode an Agent's changes outside `paths.write` are one `recorded`
+   `policy_violation` (`paths_write`, `out_of_scope_write`), in a shared workspace and in a worktree. They are read
+   from the F3.8 scan window of the node run, the source of the Shell check of T6b. This differs from the option
+   chosen on #448 (decision 4 = A), which says "reusing the F1.8 changed-files result". Reason: that result exists
+   only for a node with a `changed_files_scope` Gate, and it is judged against the `allowed_paths` of that Gate, so an
+   Agent with `paths.write` and no such Gate would record nothing. The window makes the same kind of Git comparison
+   for every such node. Its cost is the attribution rule of T6b: in a shared workspace a neighbour's concurrent
+   change is recorded for this node too. A window that cannot be read is recorded as `scan_unobserved` (ADR-0086).
+5. **Withdrawal after acceptance.** The check inside `Integrate` runs after the attempt was accepted. If it refuses,
+   the node ends `policy_blocked` and its accepted outputs are withdrawn: the run result does not hold them and no
+   downstream node receives them. The integration ref does not move, the unit ref keeps the refused content, and
+   accepted siblings are untouched. The events recorded before stay, because the log is append-only:
+   `attempt_finished` with outcome `accepted` and, for a unit, a green `return_envelope`. A reader must take the
+   node's outcome from `policy_violation` and `node_finished`. So the `execution_error` close of a blocked attempt
+   (amendment 2026-12-22, item 2) does not hold for this case; it does hold for a block found before acceptance.
+
+**Consequences.**
+
+- A graph whose Gate writes reports or caches that Git does not ignore ends `policy_blocked` in enforce mode until the
+  files are ignored or listed in `paths.write`.
+- A node can be refused for a rename that another unit made.
+- No event type, field, value or schema version changes, and neither does the graph schema.
+- If the owner decides otherwise on an item, the code and this amendment change together.

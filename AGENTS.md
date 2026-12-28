@@ -49,11 +49,11 @@ workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
 and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
 `docs/validation/F1.2e-grok-build-smoke.md`).
 F1.2f adds an installed GitHub
-Copilot CLI adapter (ADR-0056, proposed; file tools only, shell and MCP denied,
+Copilot CLI adapter (ADR-0056, accepted; file tools only, shell and MCP denied,
 token auth) in the same state: fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2f-copilot-cli-spike.md`,
 `docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
-adapter (ADR-0057, proposed: owner decisions assumed; one `--opencode-model` per run,
+adapter (ADR-0057, accepted; one `--opencode-model` per run,
 private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
 fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
 `docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
@@ -79,8 +79,11 @@ lock that separates `running` from `interrupted` (derived, no new event), a
 rebuildable `summary.json`, `store.json` and explicit `runs prune` retention.
 Implemented on Linux; the store tests were run natively on Windows by the author of PR #394 on a local
 machine on 2026-12-22 (one transient failure, passed on re-runs), not yet on a GitHub Windows runner with those fixes.
+F3.3 (ADR-0070, event schema 21) continues an interrupted `--resumable` run with `runs resume` or
+`POST /runs/{id}/resume` (Linux and macOS): nodes recorded as succeeded are not run again and a node with uncertain side effects
+needs `--retry`. There is no Windows or desktop resume, and resume has not been tried with a real agent CLI.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
-nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, while the Attempt Compare diff panel is not implemented. Blast radius is the derived entry F3.9d.
+nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, and Attempt Compare shows each attempt's recorded diff. Blast radius is the derived entry F3.9d.
 F1.4c (ADR-0067, event schema 23) adds opt-in `loop.baseline: {require: red}`: a loop's
 `test_command` check runs once before attempt 1, and a check that already passes or cannot run
 fails the node without starting the producer; `golden_patch` is refused as not implemented.
@@ -90,16 +93,17 @@ events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, an
 F2.5 adds the loopback `serve` API plus the `desktop/` Electron shell
 (ADR-0019). The desktop UI observes and steers runs through that API; it never
 schedules, retries or decides state. F2.5a (presentation only) put the
-desktop UI on the Tarmind design system with PL/EN localisation and a dev-only
-Storybook; the API and event contracts are unchanged. F2.5b (ADR-0046, presentation only) replaces the
+desktop UI on the Tarmind design system with a dev-only Storybook (its PL/EN
+localisation was removed: the app is English only, ADR-0090); the API and event contracts are unchanged. F2.5b (ADR-0046, presentation only) replaces the
 Dashboard with the Inbox triage queue: approvals, stopped and running runs beside the
 selected item's evidence, with approvals decided in place. F2.5c (ADR-0047, presentation only) adds the
 profile menu at the foot of the sidebar, a System/Light/Dark theme with light
 values for every colour token, and the Keyboard shortcuts and About windows. F2.1b (ADR-0050, presentation only) adds the graph editor v2 layout:
-step cards, graph and step menus, a tool dock and a problems drawer. F2.5g (ADR-0072, presentation
+step cards, graph and step menus, a tool dock and a problems drawer. A plus at every end of the graph
+adds the next step, connected, in one batch of existing operations. F2.5g (ADR-0072, presentation
 only) revises the run inspector: a verdict, one "What happened" timeline with attempts nested and the
 selected attempt told as changed, checked, told; it reduces `attempt_diff` (schema 12) in the desktop,
-and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run is drawn disabled (no route). Slice E6 of F2.3 adds
+and the F2.5/F2.6 overview moved to one entry below the timeline. Stop run sends `POST /runs/{id}/cancel` (F2.14, ADR-0079). Slice E6 of F2.3 adds
 opt-in, bounded and redacted `value_recorded` events (event schema 10,
 ADR-0023 accepted, `--record-values`) and a desktop Settings switch that
 starts the sidecar with it; the E5b.1 values reducer and run picker and the E5b.2 edge inspector (the recorded value of a selected edge or graph input binding, shown as text only) are implemented in the renderer. The graph
@@ -109,7 +113,9 @@ versioned operations (ADR-0020, ADR-0021) served by `POST /graphs/open`, `/graph
 `internal/adapter/yamlgraph/edit`); inspector fields come from
 descriptors owned by the validators (`internal/fields`). F2.11 adds the read-only
 capability report (`GET /capabilities`, `POST /capabilities/check`, ADR-0025) and the
-desktop welcome screen; F2.12 adds bundled graph templates and the template picker.
+desktop welcome screen; F2.12 adds bundled graph templates and the template picker
+(agent templates name no agent, ADR-0089: the person's choice fills it in);
+two templates run on Windows through PowerShell (not yet run on real Windows).
 F2.3b (ADR-0040, graph schema v1, event schema 16) adds an optional RFC 6901 JSON
 Pointer `select` on edges and graph input bindings from a `json` source: only the
 selected member crosses the binding, with no conversion; a missing path or another
@@ -130,8 +136,9 @@ in audit mode it is only recorded. Audit mode detects Shell `paths.write` when t
 node's cwd is the root of a Git work tree and records out-of-scope writes. A
 secret found in the workspace (`secret_in_workspace`) or a scan window that cannot
 be read (`scan_unobserved`) blocks the node in enforce mode. There is no Landlock
-or namespace confinement (F3.9b), the Agent integration refusal is pending (T7),
-and the Windows tests have not been run.
+or namespace confinement (F3.9b). An isolated Agent's change outside
+`paths.write` is never integrated in enforce mode (F3.9a T7; a check, not a
+sandbox), and the Windows tests have not been run.
 Read the
 active feature spec before changing execution contracts; do not treat the roadmap as an executable spec.
 

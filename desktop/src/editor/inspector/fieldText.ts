@@ -1,8 +1,5 @@
-import type { Locale } from '../../i18n'
-
 // Labels and help texts of the sidecar's field descriptors, keyed by the
-// descriptor id (F2.2 requirement 7). A missing entry falls back to English,
-// then to the YAML key; desktop/test/inspector-text.test.ts makes gaps visible
+// descriptor id (F2.2 requirement 7). A missing entry falls back to the YAML key; desktop/test/inspector-text.test.ts makes gaps visible
 // against the recorded catalogue (test/fixtures/node-types.json).
 
 export interface FieldText {
@@ -11,7 +8,6 @@ export interface FieldText {
 }
 
 const ENV_WARNING = 'Never type secrets here: environment values belong outside the graph (env_allowlist, environment_refs).'
-const ENV_WARNING_PL = 'Nie wpisuj tu sekretów: wartości środowiska należą poza graf (env_allowlist, environment_refs).'
 
 const en: Record<string, FieldText> = {
   'shell.config.command': { label: 'Command', help: 'The program to run, as a path or a name on PATH. It runs without a shell: no pipes, globbing or variable expansion.' },
@@ -36,7 +32,7 @@ const en: Record<string, FieldText> = {
   'agent.config.environment_refs': { label: 'Environment references', help: `Names of environment entries the agent may use. ${ENV_WARNING}` },
   'agent.config.environment_refs.item': { label: 'Reference', help: 'One environment reference, by name.' },
   'agent.config.isolation': { label: 'Isolation', help: 'none runs in the workspace itself. worktree runs a loop unit in its own Git worktree; this is a separate directory, not a sandbox.' },
-  'node.config.policy': { label: 'Policy', help: 'Permissions this node requests: write paths, network, shell and commands. In audit mode violations are only recorded; in enforce mode the engine blocks the ones it can check. This is not a sandbox. Edit it as YAML.' },
+  'node.config.policy': { label: 'Policy', help: 'Permissions this node requests: write paths, network, shell and commands. In audit mode, the default, nothing is blocked and only violations the engine can see are recorded; network use is not seen. In enforce mode (policy.mode of the graph) the engine blocks what it can check and refuses to start a run that asks for more. This is not a sandbox. Edit it as YAML.' },
   'node.config.policy.paths': { label: 'Paths', help: 'Path permissions. Only write is supported; reading is never restricted.' },
   'node.config.policy.paths.write': { label: 'Write paths', help: 'Workspace-relative patterns the node may write, such as out/**. An empty list means no writes. A node may only narrow the graph default.' },
   'node.config.policy.paths.write.item': { label: 'Write pattern', help: 'A relative path, or a directory followed by /**.' },
@@ -87,83 +83,9 @@ const en: Record<string, FieldText> = {
   'loop.baseline.require': { label: 'Required baseline result', help: 'red: the check must fail before any change.' },
 }
 
-const pl: Record<string, FieldText> = {
-  'shell.config.command': { label: 'Polecenie', help: 'Program do uruchomienia: ścieżka albo nazwa z PATH. Działa bez powłoki: bez potoków, wzorców i rozwijania zmiennych.' },
-  'shell.config.args': { label: 'Argumenty', help: 'Przekazywane poleceniu po kolei, dokładnie tak, jak są zapisane.' },
-  'shell.config.args.item': { label: 'Argument', help: 'Jeden argument, przekazany dosłownie.' },
-  'shell.config.cwd': { label: 'Katalog roboczy', help: 'Gdzie działa polecenie. Puste oznacza katalog, w którym uruchomiono agentplane.' },
-  'shell.config.isolation': { label: 'Izolacja', help: 'none działa w samym katalogu roboczym. worktree uruchamia jednostkę pętli we własnym worktree Git, gdzie względny katalog roboczy liczy się od katalogu głównego repozytorium; to osobny katalog, nie piaskownica.' },
-  'shell.config.env_allowlist': { label: 'Dziedziczone środowisko', help: `Nazwy zmiennych środowiska, które polecenie może odziedziczyć. ${ENV_WARNING_PL}` },
-  'shell.config.env_name': { label: 'Nazwa zmiennej', help: 'Nazwa zmiennej środowiska: bez "=" i inna niż AGENTPLANE_ATTEMPT.' },
-  'shell.config.env': { label: 'Stałe środowisko', help: `Zmienne ustawione na te dosłowne wartości. ${ENV_WARNING_PL}` },
-  'shell.config.input_env': { label: 'Wejścia jako środowisko', help: `Przekazuje zadeklarowane wejście tekstowe jako zmienną środowiska. ${ENV_WARNING_PL}` },
-  'shell.config.secret_env': { label: 'Sekrety jako środowisko', help: 'Mapuje zmienną środowiska na NAZWĘ sekretu zadeklarowanego w sekcji secrets grafu. Nigdy nie wpisuj tu wartości sekretu; wartość dostarcza runner.' },
-  'shell.config.secret_name': { label: 'Nazwa sekretu', help: 'Nazwa sekretu zadeklarowanego w grafie: małe litery, cyfry i podkreślenia.' },
-  'shell.config.stdout_json': { label: 'Czytaj stdout jako JSON', help: 'Gdy włączone, standardowe wyjście musi być JSON-em i można zadeklarować wyjście json.' },
-  'agent.config.adapter': { label: 'Adapter', help: 'Który agent kodujący wykonuje węzeł, na przykład codex. Czy jest zainstalowany, sprawdza się przy starcie przebiegu.' },
-  'agent.config.workspace': { label: 'Przestrzeń robocza', help: 'Bezwzględna ścieżka repozytorium, w którym pracuje agent. Edytor jej nie otwiera ani nie czyta.' },
-  'agent.config.task': { label: 'Zadanie', help: 'O co prosimy agenta. Albo ten tekst, albo zadeklarowane wejście tekstowe o nazwie task, nie oba.' },
-  'agent.config.allowed_paths': { label: 'Dozwolone ścieżki', help: 'Ścieżki przestrzeni roboczej, które agent może zmieniać. Pętla agenta wymaga tej listy.' },
-  'agent.config.allowed_paths.item': { label: 'Ścieżka', help: 'Ścieżka wewnątrz przestrzeni roboczej.' },
-  'agent.config.context_refs': { label: 'Odwołania do kontekstu', help: 'Odwołania przekazywane agentowi jako kontekst.' },
-  'agent.config.context_refs.item': { label: 'Odwołanie', help: 'Jedno odwołanie do kontekstu.' },
-  'agent.config.environment_refs': { label: 'Odwołania do środowiska', help: `Nazwy wpisów środowiska, z których agent może korzystać. ${ENV_WARNING_PL}` },
-  'agent.config.environment_refs.item': { label: 'Odwołanie', help: 'Jedno odwołanie do środowiska, po nazwie.' },
-  'agent.config.isolation': { label: 'Izolacja', help: 'none działa w samym workspace. worktree uruchamia jednostkę pętli we własnym worktree Git; to osobny katalog, nie piaskownica.' },
-  'node.config.policy': { label: 'Polityka', help: 'Uprawnienia, o które prosi ten węzeł: zapis ścieżek, sieć, powłoka i polecenia. W trybie audit naruszenia są tylko zapisywane; w trybie enforce silnik blokuje te, które potrafi sprawdzić. To nie jest sandbox. Edytuj ją jako YAML.' },
-  'node.config.policy.paths': { label: 'Ścieżki', help: 'Uprawnienia do ścieżek. Obsługiwany jest tylko zapis; odczyt nigdy nie jest ograniczany.' },
-  'node.config.policy.paths.write': { label: 'Ścieżki zapisu', help: 'Wzorce względem workspace, do których węzeł może pisać, np. out/**. Pusta lista oznacza brak zapisu. Węzeł może tylko zawęzić domyślną wartość grafu.' },
-  'node.config.policy.paths.write.item': { label: 'Wzorzec zapisu', help: 'Ścieżka względna albo katalog z końcówką /**.' },
-  'node.config.policy.network': { label: 'Sieć', help: 'off prosi, by węzeł nie używał sieci. on niczego nie ogranicza.' },
-  'node.config.policy.shell': { label: 'Powłoka', help: 'off prosi, by węzeł nie uruchamiał zewnętrznych procesów. on niczego nie ogranicza.' },
-  'node.config.policy.commands': { label: 'Polecenia', help: 'Nazwy poleceń lub ścieżki bezwzględne, którymi może być własny proces węzła. Pusta lista nie pozwala na żadne.' },
-  'node.config.policy.commands.item': { label: 'Polecenie', help: 'Sama nazwa, np. go, albo czysta ścieżka bezwzględna.' },
-  'gate.config.check_id': { label: 'Identyfikator sprawdzenia', help: 'Stała nazwa sprawdzenia w wynikach i śladach (najwyżej 256 bajtów).' },
-  'gate.config.kind': { label: 'Rodzaj sprawdzenia', help: 'Co porównuje bramka. Każdy rodzaj ma własne ustawienia poniżej.' },
-  'gate.config.command': { label: 'Sprawdzenie poleceniem', help: 'Porównuje dwa wejścia tekstowe programem diff.' },
-  'gate.config.command.command': { label: 'Polecenie', help: 'Ustalone przez silnik.' },
-  'gate.config.command.cwd': { label: 'Katalog roboczy', help: 'Bezwzględna, uporządkowana ścieżka, w której działa diff.' },
-  'gate.config.command.left_input': { label: 'Lewe wejście', help: 'Wymagane wejście tekstowe porównywane po lewej.' },
-  'gate.config.command.right_input': { label: 'Prawe wejście', help: 'Wymagane wejście tekstowe porównywane po prawej.' },
-  'gate.config.json_predicate': { label: 'Predykat JSON', help: 'Sprawdza jedno pole wejścia JSON.' },
-  'gate.config.json_predicate.input': { label: 'Wejście', help: 'Wymagane wejście JSON do sprawdzenia.' },
-  'gate.config.json_predicate.field': { label: 'Ścieżka pola', help: 'Klucze prowadzące do wartości, od zewnętrznego.' },
-  'gate.config.json_predicate.field.item': { label: 'Klucz', help: 'Jeden klucz ścieżki.' },
-  'gate.config.json_predicate.operator': { label: 'Operator', help: 'eq przechodzi, gdy wartość jest równa oczekiwanej; ne, gdy się różni.' },
-  'gate.config.json_predicate.expected': { label: 'Oczekiwana wartość', help: 'Tekst, liczba, true, false albo null. Użyj tego albo oczekiwanego JSON-a.' },
-  'gate.config.json_predicate.expected_json': { label: 'Oczekiwany JSON', help: 'Tekst jednej wartości skalarnej JSON. Użyj tego albo oczekiwanej wartości.' },
-  'gate.config.reported_file_scope': { label: 'Zakres zgłoszonych plików', help: 'Sprawdza, czy pliki zgłoszone w wejściu JSON mieszczą się w dozwolonych ścieżkach.' },
-  'gate.config.reported_file_scope.input': { label: 'Wejście', help: 'Wymagane wejście JSON z listą plików.' },
-  'gate.config.reported_file_scope.allowed_paths': { label: 'Dozwolone ścieżki', help: 'Ścieżki względne, pod którymi muszą być zgłoszone pliki.' },
-  'gate.config.reported_file_scope.allowed_paths.item': { label: 'Ścieżka', help: 'Ścieżka względna w przestrzeni roboczej, bez "..".' },
-  'gate.config.changed_files_scope': { label: 'Zakres zmienionych plików', help: 'Sprawdza pliki, które agent faktycznie zmienił w przestrzeni roboczej.' },
-  'gate.config.changed_files_scope.input': { label: 'Wejście', help: 'Wymagane wejście tekstowe albo JSON sprawdzenia.' },
-  'gate.config.changed_files_scope.allowed_paths': { label: 'Dozwolone ścieżki', help: 'Ścieżki względne, pod którymi muszą zostać zmiany.' },
-  'gate.config.changed_files_scope.allowed_paths.item': { label: 'Ścieżka', help: 'Ścieżka względna w przestrzeni roboczej, bez "..".' },
-  'gate.config.changed_files_scope.mode': { label: 'Tryb', help: 'warn zapisuje zmiany poza ścieżkami; deny oblewa sprawdzenie.' },
-  'gate.config.changed_files_scope.workspace': { label: 'Przestrzeń robocza', help: 'Bezwzględna, uporządkowana ścieżka sprawdzanej przestrzeni roboczej.' },
-  'gate.config.test_command': { label: 'Polecenie testowe', help: 'Uruchamia polecenie testowe w pętli; kod 0 przechodzi, każdy inny oblewa. Może zapisywać pliki i nie jest tylko do odczytu.' },
-  'gate.config.test_command.command': { label: 'Polecenie', help: 'Plik wykonywalny testu, uruchamiany bez powłoki.' },
-  'gate.config.test_command.args': { label: 'Argumenty', help: 'Przekazywane poleceniu po kolei, dokładnie tak, jak są zapisane.' },
-  'gate.config.test_command.args.item': { label: 'Argument', help: 'Jeden argument, przekazany dosłownie.' },
-  'gate.config.test_command.cwd': { label: 'Katalog roboczy', help: 'Bezwzględna, uporządkowana ścieżka, w której działa polecenie.' },
-  'gate.config.test_command.env_allowlist': { label: 'Dziedziczone zmienne', help: 'Zmienne środowiska runnera widoczne dla polecenia; nic więcej nie jest dziedziczone.' },
-  'gate.config.test_command.env_name': { label: 'Nazwa zmiennej', help: 'Nazwa zmiennej środowiska: bez "=" i inna niż AGENTPLANE_ATTEMPT.' },
-  'gate.config.test_command.env': { label: 'Zmienne', help: 'Jawne zmienne środowiska polecenia.' },
-  'gate.config.test_command.side_effects': { label: 'Skutki uboczne', help: 'Twoja deklaracja, zapisana w wyniku sprawdzenia i niewymuszana: none albo workspace_writes.' },
-  'gate.config.test_command.input': { label: 'Wejście', help: 'Wymagane wejście tekstowe lub JSON, które ustawia sprawdzenie po kandydacie.' },
-  'human.config.prompt': { label: 'Pytanie', help: 'O co pytamy człowieka (najwyżej 1024 bajty).' },
-  'human.config.context_inputs': { label: 'Wejścia kontekstu', help: 'Zadeklarowane wejścia tekstowe pokazywane razem z pytaniem (najwyżej 8).' },
-  'human.config.context_inputs.item': { label: 'Wejście', help: 'Zadeklarowane wejście tekstowe.' },
-  'human.config.on_reject': { label: 'Po odrzuceniu', help: 'fail (domyślnie) kończy węzeł i przebieg błędem. continue pozwala przebiegowi iść dalej i publikuje decyzję "rejected" jako wyjście grafu; połącz wyjście decision tylko z wyjściem grafu, nigdy z wejściem węzła.' },
-  'loop.max_attempts': { label: 'Maks. liczba prób', help: 'Ile razy węzeł może wytworzyć kandydata, zanim pętla się podda (od 1 do 10).' },
-  'loop.baseline': { label: 'Sprawdzenie wstępne', help: 'Uruchamia sprawdzenie raz przed pierwszą próbą i zatrzymuje węzeł, gdy już przechodzi albo nie da się go uruchomić.' },
-  'loop.baseline.require': { label: 'Wymagany wynik wstępny', help: 'red: sprawdzenie musi się nie udać przed jakąkolwiek zmianą.' },
-}
+export const FIELD_TEXT: Readonly<Record<string, FieldText>> = en
 
-export const fieldCatalogues: Record<Locale, Record<string, FieldText>> = { en, pl }
-
-/** The label and help of a descriptor: the locale's, else English, else the key with no help. */
-export function fieldText(locale: Locale, id: string, key?: string): FieldText {
-  return fieldCatalogues[locale][id] ?? en[id] ?? { label: key ?? id, help: '' }
+/** The label and help of a descriptor, else the key with no help. */
+export function fieldText(id: string, key?: string): FieldText {
+  return en[id] ?? { label: key ?? id, help: '' }
 }

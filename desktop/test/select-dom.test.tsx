@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AddBindingForm } from '../src/editor/AddBindingForm'
 import type { Definition, Op } from '../src/editor/types'
 import type { ApplyResult, GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 
 // F2.3b review finding 1: the select typed for a json source must never travel with a
 // source of another type, neither in the list_connections preview nor in the operation.
@@ -58,9 +57,9 @@ describe('Add binding select (F2.3b)', () => {
   it('drops the select when the source changes to one that is not json', async () => {
     act(() =>
       root.render(
-        <I18nProvider locale="en">
+        <>
           <AddBindingForm g={doc} def={def} onChanged={() => undefined} onCancel={() => undefined} />
-        </I18nProvider>,
+        </>,
       ),
     )
     const source = host.querySelector<HTMLSelectElement>('[data-testid="binding-source"]')!

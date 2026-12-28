@@ -547,6 +547,297 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   return { app, page }
 }
 
+// F2.1 requirement 18: unsaved edits survive close, quit and reload. main's native
+// question is stubbed: it answers `leaveAnswer` and records what it asked.
+const CANCEL = 0
+const DISCARD = 1
+const SAVE = 2
+// A busy page with no debugger attached (e2e/busy-page.cjs): Chromium gives up on
+// its `beforeunload` after about half a second, which Playwright's debugger hides.
+function busyPage(file, original) {
+  const out = path.join(work, 'busy-page.json')
+  const run = (leave, answer, busyMs, extra) => {
+    stepReached(`unsaved on leave: busy page ${busyMs} ms, ${leave}, answer ${answer}`)
+    fs.writeFileSync(file, extra?.graph ?? original)
+    fs.rmSync(out, { force: true })
+    const args = ['-r', path.join(__dirname, 'busy-page.cjs'), path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user')}`]
+    const app = require('node:child_process').spawnSync(require('electron'), args, { env: { ...env, AP_SCENARIO: q({ file, out, leave, answer, busyMs, ...extra }) }, encoding: 'utf8', ...syncBound })
+    const cause = app.error ? app.error.message : app.signal ? `killed by ${app.signal}` : app.status ? `exit code ${app.status}` : ''
+    assert.ok(fs.existsSync(out), `${lastStep}: the app wrote no result (${cause || 'exit code 0'}): ${(app.stderr || '').slice(-2000)}`)
+    const result = JSON.parse(fs.readFileSync(out, 'utf8'))
+    assert.equal(result.error, undefined, lastStep)
+    assert.equal(cause, '', `${lastStep}: ${(app.stderr || '').slice(-2000)}`)
+    assert.equal(result.asked.length, 1, `${lastStep}: ${q(result)}`)
+    return { ...result, file: fs.readFileSync(file, 'utf8') }
+  }
+  for (const [leave, busyMs] of [['close', 700], ['quit', 2000], ['reload', 700], ['reload', 2000]]) {
+    const r = run(leave, CANCEL, busyMs)
+    assert.ok(r.text.includes('# typed') && !r.pageReplaced, `${lastStep}: Cancel kept the text: ${q(r)}`)
+    // A close or quit is asked about at once, not after the page is free again.
+    if (leave !== 'reload') assert.ok(r.asked[0].afterMs < 500, `${lastStep}: asked after ${r.asked[0].afterMs} ms`)
+  }
+  for (const leave of ['close', 'reload']) {
+    const r = run(leave, SAVE, 700)
+    assert.ok(r.file.includes('# typed'), `${lastStep}: the edit is in the file`)
+    assert.equal(leave === 'close' ? r.exited : r.pageReplaced, true, lastStep)
+  }
+  // One key press in a large clean graph, then a close while the page is still
+  // rendering it: the first moment an edit is unsaved (no busy loop here).
+  const nodes = Array.from({ length: 600 }, (_, i) => `  n${i}:\n    type: shell\n    config:\n      command: /usr/bin/true\n`).join('')
+  const large = `schema_version: 0\nid: large\ninputs: {}\nnodes:\n${nodes}edges: []\noutputs: {}\n`
+  for (const delay of [{ afterReportMs: 1 }, { afterReportMs: 20 }, { afterKeyMs: 130 }]) {
+    const r = run('close', CANCEL, 0, { ...delay, graph: large })
+    assert.ok(!r.exited && r.text.length > 0, `${lastStep}, ${q(delay)}: the app closed without the edit's question`)
+  }
+  const discarded = run('reload', DISCARD, 2000)
+  assert.equal(discarded.pageReplaced, true)
+  assert.equal(discarded.file, original)
+}
+
+async function unsavedOnLeave(app, page, graphDir) {
+  stepReached('unsaved on leave')
+  const file = path.join(graphDir, 'unsaved.yaml')
+  const original = 'schema_version: 0\nid: unsaved\ninputs: {}\nnodes:\n  build:\n    type: shell\n    config:\n      command: /usr/bin/true\n    outputs:\n      stdout: {type: string}\nedges: []\noutputs: {}\n'
+  fs.writeFileSync(file, original)
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const stubQuestion = () => inMain(app, 'leave question stub', ({ dialog }) => {
+    globalThis.asked = []
+    globalThis.leaveAnswer = 0
+    dialog.showMessageBox = async (win, options) => {
+      globalThis.asked.push(options.message)
+      globalThis.askedOnScreen = win.isVisible() && !win.isMinimized()
+      return { response: globalThis.leaveAnswer }
+    }
+  })
+  const answerWith = (answer) => inMain(app, 'leave answer', (_e, a) => { globalThis.leaveAnswer = a }, answer)
+  const asked = () => inMain(app, 'questions asked', () => globalThis.asked)
+  const questions = async (count) => {
+    for (const end = Date.now() + 10000; (await asked()).length < count; await new Promise((r) => setTimeout(r, 50))) {
+      assert.ok(Date.now() < end, `${lastStep}: no question number ${count}`)
+    }
+    // A question too many would be on its way: give it the time one takes.
+    await new Promise((r) => setTimeout(r, 300))
+    assert.equal((await asked()).length, count, `${lastStep}: asked ${JSON.stringify(await asked())}`)
+  }
+  // Leaving is started from a timer, so the evaluate answers before the app is gone.
+  // 'menu' is View > Reload of Electron's default menu (Ctrl/Cmd+R).
+  const leave = (how) => inMain(app, `ask to ${how}`, ({ app: electron, BrowserWindow, Menu }, h) => {
+    const [win] = BrowserWindow.getAllWindows()
+    const reloadItem = () => Menu.getApplicationMenu().items.flatMap((i) => i.submenu?.items ?? []).find((i) => i.role === 'reload')
+    const act = { close: () => win.close(), quit: () => electron.quit(), reload: () => win.webContents.reload(), menu: () => reloadItem().click(undefined, win, win.webContents) }
+    setTimeout(act[h], 0)
+  }, how)
+  const openFile = async () => {
+    await stubOpenDialog(app, file)
+    await page.click('[data-testid="nav-editor"]')
+    await page.click('[data-testid="editor-open"]')
+    await page.click('[data-testid="view-split"]')
+    await page.waitForSelector('[data-testid="yaml-content"]')
+  }
+  const typeMarker = async (text) => {
+    await page.click('[data-testid="yaml-content"]')
+    await page.keyboard.press(`${mod}+End`)
+    await page.keyboard.type(text)
+    await page.waitForFunction(() => /Unsaved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+  }
+  const onScreen = () => page.locator('[data-testid="yaml-content"]').textContent()
+  const relaunch = async () => {
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+    await stubQuestion()
+  }
+  // Runs `action` and waits for the app and its engine to be gone.
+  const exits = async (what, action) => {
+    stepReached(`unsaved on leave: ${what}`)
+    const engine = sidecarPid(app)
+    const gone = app.waitForEvent('close', { timeout: 15000 })
+    gone.catch(() => {}) // if the action throws, its error is the one to report
+    await action()
+    await gone
+    await until(`${what}: the engine to exit`, () => !alive(engine))
+  }
+  const stays = async (how, count) => {
+    stepReached(`unsaved on leave: ${how}, Cancel`)
+    const engine = sidecarPid(app)
+    const before = await onScreen()
+    await page.evaluate(() => (window.__samePage = true))
+    await leave(how)
+    await questions(count)
+    assert.equal(await onScreen(), before, 'Cancel keeps the text')
+    assert.equal(await page.evaluate(() => window.__samePage), true, 'Cancel keeps the page')
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).status, 200, 'Cancel keeps the engine answering')
+    assert.equal(sidecarPid(app), engine)
+    assert.equal(fs.readFileSync(file, 'utf8'), original)
+  }
+
+  await closeApp(app, 'unsaved on leave: restart')
+  await relaunch()
+  await openFile()
+  await typeMarker('# typed\n')
+  await stays('close', 1)
+  // A hidden window is brought back before the question is attached to it.
+  assert.equal(await inMain(app, 'hide the window', ({ BrowserWindow }) => {
+    const [w] = BrowserWindow.getAllWindows()
+    w.hide()
+    return w.isVisible()
+  }), false)
+  await stays('quit', 2)
+  assert.equal(await inMain(app, 'window shown for the question', () => globalThis.askedOnScreen), true, 'the question is on a window the person can see')
+  await stays('reload', 3)
+  await stays('menu', 4)
+  assert.deepEqual(await asked(), ['Save your changes before closing?', 'Save your changes before closing?', 'Save your changes before reloading?', 'Save your changes before reloading?'])
+  if (!win) {
+    stepReached('unsaved on leave: SIGTERM, Cancel')
+    process.kill(app.process().pid, 'SIGTERM')
+    await questions(5)
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).status, 200)
+  }
+
+  // Reload, Discard: a new page, the file untouched, nothing left to ask about.
+  stepReached('unsaved on leave: reload, Discard')
+  await answerWith(DISCARD)
+  await leave('reload')
+  await page.waitForFunction(() => !window.__samePage && !!document.querySelector('[data-testid="inbox"]'))
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+
+  // Reload, Save.
+  stepReached('unsaved on leave: reload, Save')
+  await openFile()
+  await typeMarker('# kept over reload\n')
+  await answerWith(SAVE)
+  await page.evaluate(() => (window.__samePage = true))
+  await leave('reload')
+  await page.waitForFunction(() => !window.__samePage && !!document.querySelector('[data-testid="inbox"]'))
+  const afterReload = original + '# kept over reload\n'
+  assert.equal(fs.readFileSync(file, 'utf8'), afterReload)
+
+  // Save refused because the file changed on disk: the app stays, on the editor, with the banner.
+  stepReached('unsaved on leave: close, Save refused')
+  await openFile()
+  await typeMarker('# mine\n')
+  await page.click('[data-testid="nav-inbox"]')
+  fs.writeFileSync(file, afterReload + '# theirs\n')
+  await answerWith(SAVE)
+  await leave('close')
+  await page.waitForSelector('[data-testid="conflict-banner"]')
+  assert.match(await onScreen(), /# mine/)
+  assert.equal(fs.readFileSync(file, 'utf8'), afterReload + '# theirs\n', 'a refused save overwrites nothing')
+
+  await answerWith(DISCARD)
+  await exits('close, Discard', () => leave('close'))
+  assert.equal(fs.readFileSync(file, 'utf8'), afterReload + '# theirs\n')
+
+  // A clean document: no question (the stub would answer Cancel and the app would stay).
+  fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await exits('clean, close', () => leave('close'))
+
+  await relaunch()
+  await openFile()
+  await typeMarker('# saved on close\n')
+  await answerWith(SAVE)
+  await exits('close, Save', () => leave('close'))
+  assert.equal(fs.readFileSync(file, 'utf8'), original + '# saved on close\n')
+
+  // Text still in an inspector field: it is committed, then saved.
+  fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await page.click('[data-testid="find-step"]')
+  await page.click('[data-testid="list-node-build"]')
+  await page.focus('[data-testid="field-shell.config.command"] input')
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.type('/usr/bin/printf')
+  await answerWith(SAVE)
+  await exits('uncommitted field, quit, Save', () => leave('quit'))
+  assert.match(fs.readFileSync(file, 'utf8'), /command: \/usr\/bin\/printf/)
+
+  // Text in a field that only its own button submits, and a name the engine refuses.
+  fs.writeFileSync(file, original)
+  await relaunch()
+  await openFile()
+  await page.click('[data-testid="find-step"]')
+  await page.click('[data-testid="list-node-build"]')
+  await page.fill('[data-testid="add-port-inputs-name"]', 'half')
+  await stays('close', 1)
+  stepReached('unsaved on leave: close, Save with a port name not added')
+  await answerWith(SAVE)
+  await leave('close')
+  await questions(2)
+  assert.equal(await page.textContent('[data-testid="editor-error"] span'), 'The file could not be saved: something you typed is not in the graph yet. Finish or clear that field.')
+  assert.equal(await page.inputValue('[data-testid="add-port-inputs-name"]'), 'half')
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+  await page.fill('[data-testid="add-port-inputs-name"]', '')
+
+  stepReached('unsaved on leave: a blank step name')
+  await page.fill('[data-testid="inspector-rename-input"]', ' ')
+  await page.press('[data-testid="inspector-rename-input"]', 'Tab')
+  await page.waitForFunction(() => document.querySelector('[data-testid="inspector-rename-input"]')?.value === 'build' && !document.querySelector('[data-unsaved]'))
+  await answerWith(CANCEL)
+
+  // An engine that does not answer the save: the person is told and can choose again.
+  if (!win) {
+    stepReached('unsaved on leave: close, Save with a stopped engine')
+    await typeMarker('# not answered\n')
+    const engine = sidecarPid(app)
+    await answerWith(SAVE)
+    process.kill(engine, 'SIGSTOP')
+    try {
+      await leave('close')
+      await questions(3)
+      await answerWith(CANCEL)
+      await questions(4)
+      assert.equal((await asked())[3], 'Your changes are not saved yet.')
+    } finally {
+      process.kill(engine, 'SIGCONT')
+    }
+    await until('the save to land', () => fs.readFileSync(file, 'utf8').includes('# not answered'))
+  }
+
+  // A renderer that crashed closes without a question; one that hangs cannot
+  // stop the question, or a clean window from closing.
+  fs.writeFileSync(file, original)
+  await closeApp(app, 'unsaved on leave: restart before the crash')
+  await relaunch()
+  await openFile()
+  await typeMarker('# lost with the renderer\n')
+  await exits('crashed renderer, close', async () => {
+    await inMain(app, 'crash the renderer', ({ BrowserWindow }) => new Promise((resolve) => {
+      const [w] = BrowserWindow.getAllWindows()
+      w.webContents.once('render-process-gone', () => resolve())
+      w.webContents.forcefullyCrashRenderer()
+    }))
+    await leave('close')
+  })
+
+  const hang = async () => {
+    await page.evaluate(() => void setTimeout(() => { for (;;); }, 0))
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  await relaunch()
+  await openFile()
+  await typeMarker('# discarded with the renderer\n')
+  await answerWith(DISCARD)
+  await exits('hung renderer, close, Discard', async () => {
+    await hang()
+    await leave('close')
+  })
+  assert.equal(fs.readFileSync(file, 'utf8'), original)
+
+  await relaunch()
+  await openFile()
+  await exits('hung clean renderer, close', async () => {
+    await hang()
+    await leave('close')
+  })
+
+  busyPage(file, original)
+
+  await relaunch()
+  return { app, page }
+}
+
 // F2.14a (ADR-0080): with Claude Code configured and ANTHROPIC_API_KEY not in the app's environment,
 // main asks the login shell ($SHELL, here a fake `zsh` that prints noise around the real /bin/sh) for
 // it. Then a fake shell that never finishes: the name reads not set with the reason, and the shell's
@@ -567,7 +858,8 @@ async function loginShellKeys(app, page) {
     await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
     await page.click('[data-testid="nav-settings"]')
     await page.click('[data-testid="settings-nav-agents"]')
-    await page.waitForSelector('[data-testid="agent-env-claude"]', { timeout: 20000 })
+    // The variable list sits under the closed "Advanced" section: present, not visible.
+    await page.waitForSelector('[data-testid="agent-env-claude"]', { state: 'attached', timeout: 20000 })
   }
   delete env.ANTHROPIC_API_KEY
   env.SHELL = fakeShell(path.join(work, 'login-ok'), `echo "Last login: noise"\nexport ANTHROPIC_API_KEY='${marker}'\nshift 2\n/bin/sh "$@"\nstatus=$?\necho "noise after"\nexit $status`)
@@ -595,7 +887,7 @@ async function loginShellKeys(app, page) {
   await closeApp(app, 'login shell keys: restart with a login shell that never finishes')
   ;({ app, page } = await launch())
   await openAgents()
-  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { timeout: 20000 })
+  await page.waitForSelector('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]', { state: 'attached', timeout: 20000 })
   assert.deepEqual(await keyRow(), ['false'])
   assert.match(await page.textContent('[data-testid="agent-env-reason-claude-ANTHROPIC_API_KEY"]'), /did not finish within 5 seconds/)
   await until('the hung login shell to be killed', () => fs.existsSync(pidFile) && !alive(Number(fs.readFileSync(pidFile, 'utf8').trim())))
@@ -787,7 +1079,8 @@ async function repositoryList(app, page, graphDir) {
   assert.equal(doomedEntry?.status, 'ready')
 
   // roadmap: F2.13-AC6 (e2e note)
-  // agent-scoped-approval created with the repository chosen: the placeholder diagnostic is gone without a keystroke.
+  // agent-scoped-approval created with the repository chosen: the workspace is filled without a keystroke. This engine
+  // has no agent connected, so the agent stays to be chosen and its diagnostic stays (F2.12 requirement 12).
   const filled = path.join(graphDir, 'repo-filled')
   await inMain(app, 'save dialog stub', ({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
   await page.click('[data-testid="nav-editor"]')
@@ -796,8 +1089,8 @@ async function repositoryList(app, page, graphDir) {
   await page.selectOption('[data-testid="template-repository-select"]', entry.id)
   await page.click('[data-testid="picker-create"]')
   await page.waitForFunction((p) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(p), marked)
-  await page.waitForSelector('[data-testid="issues-empty"]', { state: 'attached', timeout: 15000 })
-  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 0)
+  await page.waitForFunction(() => /adapter/.test(document.querySelector('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]')?.textContent ?? ''), null, { timeout: 15000 })
+  assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 1)
   await page.click('[data-testid="editor-save"]')
   await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
   const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: repo-filled').split('\n')
@@ -806,7 +1099,7 @@ async function repositoryList(app, page, graphDir) {
   assert.equal(changed.length, 1, 'only the workspace line differs from the template')
   assert.ok(changed[0][0].includes(marked) && changed[0][0].includes('# FILL:') && /workspace: ""/.test(changed[0][1]), changed[0][0])
   const cli = require('node:child_process').spawnSync(engine, ['graph', 'validate', `${filled}.yaml`, '--json'], { encoding: 'utf8', timeout: 60000 })
-  assert.equal(JSON.parse(cli.stdout).diagnostics.some((d) => d.code === 'E_NODE_CONFIG_INVALID'), false, cli.stdout)
+  assert.deepEqual(JSON.parse(cli.stdout).diagnostics.filter((d) => d.code === 'E_NODE_CONFIG_INVALID').map((d) => d.message), ['config.adapter must be a nonempty string'], cli.stdout)
   await graphMenu('editor-close')
 
   // roadmap: F2.13-AC3
@@ -908,50 +1201,29 @@ async function repositoryList(app, page, graphDir) {
     const leaked = await page.evaluate(() => ({ require: typeof require, process: typeof process, token: JSON.stringify(window.agentplane).includes('token') }))
     assert.deepEqual(leaked, { require: 'undefined', process: 'undefined', token: false })
 
-    // F2.11: a first launch opens setup on its title; Next leads to the engine's capability report, keyboard only.
+    // F2.11: a first launch opens setup over the whole window; Next leads to the agents, keyboard only.
     stepReached('F2.11 setup')
     await page.waitForSelector('[data-testid="welcome"]')
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1')
     assert.equal(await page.isVisible('[data-testid="setup-step-welcome"]'), true)
+    assert.equal(await page.$$eval('nav.side, .global-bar', (els) => els.length), 0, 'setup has no sidebar and no global bar')
     await page.focus('[data-testid="setup-next"]')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('[data-testid="cap-engine"]')
+    await page.waitForSelector('[data-testid="setup-agent-list"], [data-testid="setup-no-agents"]')
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'setup-heading', 'a new step moves focus to its heading')
+    // The engine's report is under the closed technical details, with the sidecar's version.
     const engineVersion = require('node:child_process').execFileSync(env.AGENTPLANE_BIN, ['version'], { encoding: 'utf8', ...syncBound }).trim()
-    assert.ok((await page.textContent('[data-testid="cap-engine-version"]')).includes(engineVersion.split(/\s+/).pop()), 'Engine row shows the sidecar version')
-    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid="cap-list"] > li')].map((li) => [li.dataset.testid, li.dataset.status]))
-    // The engine's row order (cmd/agentplane TestServeCapabilityCompositionReportsGitCodexThenAgentCLIs):
-    // git, the adapter rows in adapter-table order (adapters not in capability.AgentCLIs, so codex and copilot),
-    // the PATH-only agent CLIs in capability.AgentCLIs order, then the shell and Docker.
-    const adapters = ['codex', 'copilot']
-    const agentCLIs = ['claude', 'cursor-agent', 'gemini', 'grok', 'opencode']
-    const ids = ['engine', 'git', ...adapters, ...agentCLIs, 'shell', 'docker']
-    assert.deepEqual(rows.map((r) => r[0]), ids.map((id) => `cap-${id}`))
-    const statusOf = Object.fromEntries(rows.map(([id, st]) => [id.replace(/^cap-/, ''), st]))
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.git), `git status ${statusOf.git}`)
-    // The desktop engine is started without adapter binaries.
-    for (const id of adapters) assert.equal(statusOf[id], 'not_configured', `${id} status`)
-    for (const id of agentCLIs) assert.ok(['missing', 'detected_no_adapter'].includes(statusOf[id]), `${id} status ${statusOf[id]}`)
-    assert.ok(['available', 'missing', 'error', 'unsupported_platform'].includes(statusOf.shell), `shell status ${statusOf.shell}`)
-    assert.ok(['available', 'missing'].includes(statusOf.docker), `docker status ${statusOf.docker}`)
-    const firstCheck = await page.textContent('[data-testid="cap-announce"]')
-    assert.match(firstCheck, /Check finished/)
-    await page.keyboard.press('Tab')
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'check-again')
-    await page.keyboard.press('Enter')
-    await page.waitForFunction(() => /Check finished/.test(document.querySelector('[data-testid="cap-announce"]')?.textContent || '') && !document.querySelector('[data-testid="check-again"]')?.disabled)
-    assert.equal(await page.getAttribute('[data-testid="cap-announce"]', 'aria-live'), 'polite')
-    await page.focus('[data-testid="check-again"]')
-    for (const id of ['setup-back', 'setup-next']) {
-      await page.keyboard.press('Tab')
-      assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), id)
-    }
+    const technical = await page.textContent('[data-testid="setup-technical-text"]')
+    assert.ok(technical.includes(engineVersion.split(/\s+/).pop()), 'technical details show the sidecar version')
+    // The desktop engine is started without adapter binaries, so no agent row says it is connected.
+    assert.equal(await page.$$eval('[data-testid^="setup-agent-"][data-state="connected"]', (els) => els.length), 0)
+    assert.match(await page.textContent('[data-testid="cap-announce"]'), /^Checked at /)
     await shot(page, '0-welcome')
-    // The last step offers the suggested graph first; Skip setup is always in the header.
+    // The last step offers only what can run here, the suggested graph first; Skip is always in the header.
     await page.click('[data-testid="setup-progress-graph"]')
     assert.deepEqual(
       await page.$$eval('[data-testid^="setup-tpl-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('setup-tpl-', ''))),
-      ['parallel-shell', 'dependency-update', 'human-approval', 'blank'],
+      ['parallel-shell', 'human-approval', 'blank'],
     )
     assert.equal(await page.isChecked('[data-testid="setup-template-parallel-shell"]'), true)
     await page.focus('[data-testid="welcome-skip"]')
@@ -1377,11 +1649,12 @@ async function repositoryList(app, page, graphDir) {
     await inGraphMenu('editor-close')
     await page.click('[data-testid="nav-inbox"]')
 
-    // ADR-0048: the last setup step creates the picked template directly.
-    await page.click('[data-testid="nav-welcome"]')
+    // ADR-0048: the last setup step creates the picked template directly. ADR-0087: setup has no entry
+    // in the app, so it is opened again by forgetting that it was finished.
+    await page.evaluate(() => localStorage.removeItem('agentplane.welcome.v1'))
+    await page.reload()
     await page.click('[data-testid="setup-progress-graph"]')
-    await page.click('[data-testid="setup-template-dependency-update"]')
-    assert.match(await page.textContent('[data-testid="welcome-template"]'), /dependency-update/)
+    await page.click('[data-testid="setup-template-human-approval"]')
     // A cancelled save dialog leaves the person on setup, not on an empty editor.
     await inMain(app, 'cancelled save dialog stub', ({ dialog }) => {
       globalThis.cancelledSaves = 0
@@ -1402,8 +1675,8 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(fs.existsSync(path.join(graphDir, 'from-setup.yaml')), false, 'nothing is written before the first save')
     await page.click('[data-testid="editor-save"]')
     await page.waitForFunction(() => /^Saved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
-    const dependencyUpdate = fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', 'dependency-update.yaml'), 'utf8')
-    assert.equal(fs.readFileSync(path.join(graphDir, 'from-setup.yaml'), 'utf8'), dependencyUpdate.replace(/^id: dependency-update$/m, 'id: from-setup'))
+    const picked = fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', 'human-approval.yaml'), 'utf8')
+    assert.equal(fs.readFileSync(path.join(graphDir, 'from-setup.yaml'), 'utf8'), picked.replace(/^id: human-approval$/m, 'id: from-setup'))
     await inGraphMenu('editor-close')
     await page.waitForSelector('[data-testid="editor-empty"]')
     await page.click('[data-testid="nav-inbox"]')
@@ -1418,15 +1691,18 @@ async function repositoryList(app, page, graphDir) {
     assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
     assert.deepEqual(
       await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'fix-issue-claude'],
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'],
     )
-    // Without Codex configured the agent entry says so; the report is the engine's, so this is Linux only.
-    // The picker never waits for GET /capabilities ("not checked" until it answers), so the step does.
-    const codexNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    // With no agent connected the agent entry says so; the report is the engine's, so this is Linux only. The picker
+    // never waits for GET /capabilities (it says nothing until the answer), so the step does.
+    const agentNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
     await page
-      .waitForFunction((sel) => /Needs Codex: Not configured\./.test(document.querySelector(sel)?.textContent ?? ''), codexNotice, { timeout: 15000 })
+      .waitForFunction((sel) => /This graph needs an AI agent\./.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
       .catch(() => undefined)
-    assert.match(await page.textContent(codexNotice), /Needs Codex: Not configured\./)
+    assert.match(await page.textContent(agentNotice), /This graph needs an AI agent\./)
+    // The graphs of other systems are folded at the end of the list.
+    assert.equal(await page.isVisible('[data-testid="template-parallel-windows"]'), false)
+    assert.equal(await page.getAttribute('[data-testid="picker-other"]', 'open'), null)
     // Tab stays inside the dialog; Escape closes it and creates nothing.
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
@@ -1460,7 +1736,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-editor"]')
     await inGraphMenu('editor-close').catch(() => {})
 
-    // The agent template has one placeholder: one blocking issue on "implement", and Run stays disabled with the reason.
+    // With no agent chosen the agent template has one blocking issue on "implement", and Run stays disabled with the reason.
     await stubSave(path.join(graphDir, 'agent-draft'))
     await inGraphMenu('editor-new')
     await page.check('[data-testid="template-agent-scoped-approval"]')
@@ -1742,7 +2018,7 @@ async function repositoryList(app, page, graphDir) {
     }
     await page.click('[data-testid="nav-inbox"]')
 
-    // R0 shell: deferred surfaces are inert, language switches without restart.
+    // R0 shell: deferred surfaces are inert.
     // roadmap: F2.5j-AC1
     assert.equal(await page.isVisible('[data-testid="nav-projects"]'), false)
     await page.click('[data-testid="side-later-toggle"]')
@@ -1785,12 +2061,6 @@ async function repositoryList(app, page, graphDir) {
     await page.waitForSelector('[data-testid="settings-theme-dark"][aria-pressed="true"]')
     await page.click('[data-testid="settings-theme-system"]')
     await page.click('[data-testid="nav-inbox"]')
-    await page.click('[data-testid="nav-settings"]')
-    await page.click('[data-testid="language-pl"]')
-    assert.match(await page.textContent('[data-testid="nav-runs"]'), /Uruchomienia/)
-    assert.equal(await page.evaluate(() => document.documentElement.lang), 'pl')
-    await page.click('[data-testid="language-en"]')
-    assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
     await page.click('[data-testid="nav-runs"]')
 
     // 1. Run: two branches in parallel, one red -> retry, then a human gate.
@@ -2109,7 +2379,7 @@ async function repositoryList(app, page, graphDir) {
     await page.click('[data-testid="nav-inbox"]')
 
     // #56: New run chooses the graph in the native dialog and holds only a grant. It starts the run
-    // from the file as saved when the run starts, and the renderer cannot send a path at all.
+    // from the saved file, only while that holds the graph it showed, and the renderer cannot send a path at all.
     const say = (word) => `schema_version: 0\nid: newrun\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: {command: /usr/bin/printf, args: ["${word}\\n"]}\nedges: []\noutputs: {}\n`
     const chosen = path.join(graphDir, 'new-run.yaml')
     fs.writeFileSync(chosen, say('first'))
@@ -2120,8 +2390,14 @@ async function repositoryList(app, page, graphDir) {
     await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run')
     assert.equal(await page.textContent('[data-testid="graph-label"]'), 'new-run.yaml')
     assert.equal((await page.content()).includes(work), false, 'the page never shows the path')
-    // The file is saved again after it was chosen and checked: the run reads the saved bytes.
+    // The file is saved again after it was chosen and checked: that graph was not shown, so the start is
+    // refused and creates no run (ADR-0021). The file is checked again, and the next start runs its saved bytes.
     fs.writeFileSync(chosen, say('second'))
+    await page.click('[data-testid="run"]')
+    await page.waitForSelector('[data-testid="start-error"]')
+    assert.match(await page.textContent('[data-testid="start-error"]'), /the graph file changed since it was shown/)
+    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'newrun').length, 0, 'a refused start creates no run')
+    await page.waitForFunction(() => document.querySelector('[data-testid="run"]')?.disabled === false)
     await page.click('[data-testid="run"]')
     await waitRunStatus(page, 'succeeded', 20000)
     const listed = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
@@ -2190,6 +2466,8 @@ async function repositoryList(app, page, graphDir) {
     if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
     if (!win) ({ app, page } = await loginShellKeys(app, page))
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
+
+    ;({ app, page } = await unsavedOnLeave(app, page, graphDir))
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.

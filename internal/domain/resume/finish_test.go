@@ -217,13 +217,13 @@ func TestOnlyAFailedNodeFinishesTheRunAsFailed(t *testing.T) {
 		want Finish
 	}{
 		"failed before it started": {terminated(run.NodeFailed, run.FailureBinding), finishFailed()},
-		"rejected human node":      {finished("review", "r1", run.NodeFailed, run.FailureRejected), finishFailed()},
-		"node timeout":             {finished("a", "a1", run.NodeFailed, run.FailureTimeout), finishFailed()},
-		"needs intervention":       {finished("a", "a1", run.NodeFailed, run.FailureNeedsIntervention), finishFailed()},
-		// on_reject: continue records the rejected node as succeeded.
-		"rejected and continued": {newLog().succeed("review", "r1"), Finish{}},
-		"cancelled node":         {finished("a", "a1", run.NodeCancelled, ""), Finish{}},
-		"skipped node":           {terminated(run.NodeSkipped, ""), Finish{}},
+		"rejected human node": {newLog().start("review", "r1").ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalRejected}).
+			add("review", "r1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeFailed), FailureKind: string(run.FailureRejected)}), finishFailed()},
+		"node timeout":        {finished("a", "a1", run.NodeFailed, run.FailureTimeout), finishFailed()},
+		"needs intervention":  {finished("a", "a1", run.NodeFailed, run.FailureNeedsIntervention), finishFailed()},
+		"approved human node": {newLog().succeed("review", "r1"), Finish{}},
+		"cancelled node":      {finished("a", "a1", run.NodeCancelled, ""), Finish{}},
+		"skipped node":        {terminated(run.NodeSkipped, ""), Finish{}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -270,7 +270,11 @@ func succeededWithout(unrecorded ...string) *logBuilder {
 			l.succeed(id, id+"1")
 			continue
 		}
-		l.start(id, id+"1").add(id, id+"1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
+		l.start(id, id+"1")
+		if id == "review" {
+			l.ask(id, id+"1").add(id, id+"1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved})
+		}
+		l.add(id, id+"1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
 	}
 	return l
 }

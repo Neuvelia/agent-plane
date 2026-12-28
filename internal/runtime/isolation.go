@@ -10,6 +10,8 @@ import (
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
+	"agentplane/internal/domain/scope"
+	"agentplane/internal/gitstate"
 )
 
 const nodeTypeAgent = "agent"
@@ -35,6 +37,8 @@ const (
 type WorkspaceSource struct {
 	Root    string
 	BaseSHA string
+	// LineEndings apply to every Git observation of the source and its worktrees.
+	LineEndings gitstate.LineEndings
 }
 
 // Workspace is one isolated working directory created for a node run.
@@ -60,6 +64,20 @@ type WorkspaceIntegration struct {
 	Omitted       int
 	TipCommit     string
 	ChangedPaths  int
+	// OutOfScope lists, sorted, the paths outside the unit's rules. When it is
+	// not empty nothing was integrated.
+	OutOfScope []string
+	// OutOfScopeByMerge says that only merging with another unit's rename
+	// would put the unit's changes outside its rules.
+	OutOfScopeByMerge bool
+}
+
+// IntegrationUnit is one unit to integrate.
+type IntegrationUnit struct {
+	Commit string
+	// Rules, when set, are the only paths the unit may change (F3.9
+	// requirement 15); nil restricts nothing.
+	Rules *scope.Rules
 }
 
 // WorkspaceManager is the consumer-owned port to Git worktree isolation. The
@@ -70,7 +88,14 @@ type WorkspaceManager interface {
 	Preflight(ctx context.Context, sourceWorkspace string) (WorkspaceSource, error)
 	Create(ctx context.Context, source WorkspaceSource, runID, nodeRunID string) (Workspace, error)
 	Snapshot(ctx context.Context, workspace Workspace, unitRef string) (WorkspaceSnapshot, error)
-	Integrate(ctx context.Context, source WorkspaceSource, tipRef, unitCommit string) (WorkspaceIntegration, error)
+	// Delivered lists the paths, relative to the workspace root, that
+	// integrating the workspace now would change compared with the base commit.
+	// It changes nothing that a later command in the workspace can see.
+	Delivered(ctx context.Context, workspace Workspace) ([]string, error)
+	// Integrate builds only on recordedTip, the commit the run last recorded
+	// for tipRef (empty: none yet). It integrates nothing of a unit that
+	// changes a path outside the unit's rules.
+	Integrate(ctx context.Context, source WorkspaceSource, tipRef, recordedTip string, unit IntegrationUnit) (WorkspaceIntegration, error)
 	// Remove deletes the workspace. Its error may be a cleanupRefusal, whose
 	// advice reaches the run result.
 	Remove(ctx context.Context, workspace Workspace) error
@@ -169,14 +194,14 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if options.Workspaces == nil {
 		return isolationPlan{}, isolationFailure(d, ids[0], fmt.Sprintf("node %q: isolation worktree needs a workspace manager; none is configured for this run", ids[0]))
 	}
-	plan.source, err = resolveIsolationSource(ctx, d, ids, options.Workspaces)
+	plan.source, err = resolveIsolationSource(ctx, d, ids, options.preflightWorkspaces())
 	if err != nil {
 		return plan, err
 	}
 	if plan.placements, err = placeNodes(ctx, d, ids, plan); err != nil {
 		return plan, err
 	}
-	plan.guard = captureSourceGuard(ctx, plan.source.Root)
+	plan.guard = captureSourceGuard(gitstate.WithLineEndings(ctx, plan.source.LineEndings), plan.source.Root)
 	return plan, nil
 }
 
@@ -253,6 +278,9 @@ type isolatedWorkspace struct {
 	retained   bool
 	reason     string
 	advice     string // how to remove a kept worktree by hand; local to the run result
+	// doubt is why a directory of an earlier process is not provably the node
+	// run's own (F3.3); it is then never removed.
+	doubt error
 }
 
 // isolationError carries a fixed, safe diagnostic code; the wrapped manager
@@ -269,7 +297,7 @@ func (e *isolationError) DiagnosticCode() string { return e.code }
 // prepareIsolated creates the node's worktree and records it. It runs on the
 // coordinator, serially, so event order is deterministic.
 func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
-	handle, err := m.isolation.manager.Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
+	handle, err := m.isolation.managerFor(id).Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
 	if err != nil {
 		return &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating isolated workspace for node %q: %w", id, err)}
 	}
@@ -290,7 +318,8 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 // integration ref. It runs on the coordinator, in the sorted acceptance order,
 // after the unit's values are frozen. It reports whether the node may succeed;
 // on false the node has already been moved to its terminal state. Accepted
-// values are never rewritten and no unit is rerun.
+// values are never rewritten and no unit is rerun; a refusal under paths.write
+// withdraws the values of the refused unit (refuseIntegration).
 func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt events.AttemptID) bool {
 	state := m.worktrees[id]
 	fail := func(code, step string, err error) bool {
@@ -313,9 +342,12 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 		return fail("E_WORKSPACE_SNAPSHOT", "snapshotting the isolated workspace", err)
 	}
 	state.unitRef, state.unitCommit = unitRef, snapshot.Commit
-	result, err := m.isolation.manager.Integrate(ctx, m.isolation.source, tipRef, snapshot.Commit)
+	result, err := m.isolation.managerFor(id).Integrate(ctx, m.isolation.source, tipRef, m.tipCommit, m.integrationUnit(id, snapshot.Commit))
 	if err != nil {
 		return fail("E_WORKSPACE_INTEGRATE", "integrating the unit", err)
+	}
+	if len(result.OutOfScope) > 0 {
+		return m.refuseIntegration(id, attempt, result)
 	}
 	if result.Conflict {
 		return m.recordConflict(id, attempt, unitRef, snapshot.Commit, result, fail)
@@ -419,43 +451,8 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason, CleanupAdvice: w.advice})
 		}
 	}
+	result.Retained = append(result.Retained, m.abandoned...)
 	return result
-}
-
-// removeInto removes the worktree and records the outcome in the release fact.
-func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, released *events.WorkspaceReleasedPayload) {
-	err := m.removeBounded(ctx, w.handle)
-	var refusal cleanupRefusal
-	refused := errors.As(err, &refusal)
-	if refused {
-		w.advice = refusal.CleanupAdvice()
-	}
-	switch {
-	case err == nil:
-		released.Action = events.WorkspaceRemoved
-	case errors.Is(err, context.DeadlineExceeded):
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_timeout"
-	case refused && refusal.MountRefused():
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "mount_check_failed"
-	default:
-		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_failed"
-	}
-}
-
-// cleanupRefusal is an error of WorkspaceManager.Remove that knows why deleting
-// by force could destroy files. The advice is safe to show; it is "" when the
-// general advice holds.
-type cleanupRefusal interface {
-	CleanupAdvice() string
-	MountRefused() bool
-}
-
-// removeBounded removes a worktree under a context detached from cancellation
-// (a cancelled run must still clean up) but bounded in time.
-func (m *runMachine) removeBounded(ctx context.Context, w Workspace) error {
-	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.isolation.timeout)
-	defer cancel()
-	return m.isolation.manager.Remove(bounded, w)
 }
 
 // retention decides whether a terminal node run's worktree is removed and why.

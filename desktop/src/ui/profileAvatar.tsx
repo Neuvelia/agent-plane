@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { profileInitials, useProfileName } from '../profileName'
 import { Icon } from './icons'
 

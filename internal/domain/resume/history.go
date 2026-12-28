@@ -3,6 +3,7 @@ package resume
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"agentplane/internal/domain/events"
@@ -25,10 +26,20 @@ const (
 type nodeHistory struct {
 	started   bool
 	nodeRunID events.NodeRunID
-	// asked is true between approval_requested and approval_decided.
-	asked    bool
-	terminal run.NodeState
-	valueRef map[string]string
+	// requested says that this node run has asked for a decision; asked is true
+	// between approval_requested and approval_decided.
+	requested bool
+	asked     bool
+	// decision is the last recorded one of the node, of this node run or of one
+	// that a retry replaced; "" when there is none.
+	decision string
+	// verdict is the recorded decision of this node run only.
+	verdict string
+	// decidedAt is when decision was recorded.
+	decidedAt time.Time
+	terminal  run.NodeState
+	valueRef  map[string]string
+	policy    policyFacts
 }
 
 // integration is one recorded workspace_integrated fact.
@@ -36,6 +47,8 @@ type integration struct {
 	nodeID    string
 	nodeRunID events.NodeRunID
 	commit    string
+	// unitCommit is the snapshot of the unit that was merged.
+	unitCommit string
 }
 
 // history is the fold of a run's event log over all its process segments.
@@ -44,6 +57,9 @@ type history struct {
 	cancel       run.CancelReason
 	integrations []integration
 	baseSHA      string
+	// sourceRoot is the source repository of the isolated nodes; empty while
+	// none was prepared.
+	sourceRoot string
 	// isolated reports that the log holds a workspace_prepared, so the run may
 	// have an integration ref.
 	isolated     bool
@@ -72,6 +88,12 @@ func readHistory(log []events.Event, definition *graph.Definition) (*history, er
 		if err := h.observe(e); err != nil {
 			return nil, err
 		}
+		if err := checkRequest(e, definition); err != nil {
+			return nil, err
+		}
+		if err := h.checkVerdict(e, definition); err != nil {
+			return nil, err
+		}
 	}
 	h.closeSegment()
 	return h, nil
@@ -94,7 +116,72 @@ func (h *history) observe(e events.Event) error {
 		return inconsistent(e, "the node is not in the graph")
 	}
 	h.observeWorkspace(e)
+	node.policy.observe(e)
 	return node.observe(e)
+}
+
+// checkRequest checks a request against the graph: only a human node asks, and
+// only about its context inputs. The node is known to be in the graph.
+func checkRequest(e events.Event, definition *graph.Definition) error {
+	p, ok := e.Payload.(events.ApprovalRequestedPayload)
+	if !ok {
+		return nil
+	}
+	node := definition.Nodes[e.NodeID]
+	if node.Type != nodeTypeHuman {
+		return inconsistent(e, "the node is not a human node")
+	}
+	for _, item := range p.Context {
+		if !listsInput(node.Config, item.Name) {
+			return inconsistent(e, "the request shows an input that the node does not list")
+		}
+	}
+	return nil
+}
+
+// checkVerdict requires the end of a human node to follow from the decision its
+// node run recorded: it succeeds on an approval, or on a rejection under
+// on_reject: continue (ADR-0043), and is rejected only by a rejection.
+func (h *history) checkVerdict(e events.Event, definition *graph.Definition) error {
+	p, ok := e.Payload.(events.NodeFinishedPayload)
+	node := definition.Nodes[e.NodeID]
+	if !ok || node.Type != nodeTypeHuman {
+		return nil
+	}
+	verdict := h.nodes[e.NodeID].verdict
+	mode, _ := node.Config["on_reject"].(string)
+	succeeded := p.Status == string(run.NodeSucceeded)
+	switch {
+	case succeeded && verdict == events.ApprovalApproved,
+		succeeded && verdict == events.ApprovalRejected && mode == graph.HumanRejectContinue,
+		p.FailureKind == string(run.FailureRejected) && verdict == events.ApprovalRejected,
+		!succeeded && p.FailureKind != string(run.FailureRejected):
+		return nil
+	}
+	return inconsistent(e, "the node ended without the decision that this end needs")
+}
+
+// listsInput says whether name is one of config.context_inputs.
+func listsInput(config graph.NodeConfig, name string) bool {
+	switch names := config["context_inputs"].(type) {
+	case []any:
+		return slices.Contains(names, any(name))
+	case []string:
+		return slices.Contains(names, name)
+	}
+	return false
+}
+
+// decided holds the recorded decision of each node of ids that has one. Such a
+// node has no recorded end, or it would not be among the uncertain ones.
+func (h *history) decided(ids []string) map[string]string {
+	decisions := map[string]string{}
+	for _, id := range ids {
+		if decision := h.nodes[id].decision; decision != "" {
+			decisions[id] = decision
+		}
+	}
+	return decisions
 }
 
 // closeSegment adds the current process segment to elapsed. A segment that
@@ -111,10 +198,10 @@ func (h *history) observeWorkspace(e events.Event) {
 	case events.WorkspacePreparedPayload:
 		h.isolated = true
 		if h.baseSHA == "" {
-			h.baseSHA = p.BaseSHA
+			h.baseSHA, h.sourceRoot = p.BaseSHA, p.SourceRoot
 		}
 	case events.WorkspaceIntegratedPayload:
-		h.integrations = append(h.integrations, integration{nodeID: e.NodeID, nodeRunID: e.NodeRunID, commit: p.IntegratedCommit})
+		h.integrations = append(h.integrations, integration{nodeID: e.NodeID, nodeRunID: e.NodeRunID, commit: p.IntegratedCommit, unitCommit: p.UnitCommit})
 	}
 }
 
@@ -124,15 +211,13 @@ func (n *nodeHistory) observe(e events.Event) error {
 		if n.terminal != "" {
 			return inconsistent(e, "the node had already ended")
 		}
-		*n = nodeHistory{started: true, nodeRunID: e.NodeRunID}
+		*n = nodeHistory{started: true, nodeRunID: e.NodeRunID, decision: n.decision, decidedAt: n.decidedAt}
 	case events.AttemptStartedPayload:
 		return n.enter(e)
 	case events.ApprovalRequestedPayload:
-		n.asked = true
-		return n.enter(e)
+		return n.request(e)
 	case events.ApprovalDecidedPayload:
-		n.asked = false
-		return n.enter(e)
+		return n.decide(e, p)
 	case events.NodeFinishedPayload:
 		return n.finish(e, p)
 	case events.NodeTerminatedPayload:
@@ -143,6 +228,27 @@ func (n *nodeHistory) observe(e events.Event) error {
 		return n.end(e, run.NodeState(p.Status))
 	}
 	return nil
+}
+
+// request records the one question of a node run.
+func (n *nodeHistory) request(e events.Event) error {
+	if !n.started {
+		return inconsistent(e, "the node had not started")
+	}
+	if n.requested {
+		return inconsistent(e, "the node run had already asked for a decision")
+	}
+	n.requested, n.asked = true, true
+	return n.enter(e)
+}
+
+// decide records the answer to the open request.
+func (n *nodeHistory) decide(e events.Event, p events.ApprovalDecidedPayload) error {
+	if !n.asked {
+		return inconsistent(e, "there is no open request for a decision")
+	}
+	n.asked, n.decision, n.verdict, n.decidedAt = false, p.Decision, p.Decision, e.Timestamp
+	return n.enter(e)
 }
 
 func (n *nodeHistory) finish(e events.Event, p events.NodeFinishedPayload) error {
@@ -181,7 +287,7 @@ func (n *nodeHistory) end(e events.Event, state run.NodeState) error {
 	return inconsistent(e, "the terminal status is unknown")
 }
 
-func (n *nodeHistory) class(nodeType string) class {
+func (n *nodeHistory) class() class {
 	switch {
 	case n.terminal == run.NodeSucceeded:
 		return classKept
@@ -189,7 +295,7 @@ func (n *nodeHistory) class(nodeType string) class {
 		return classSettled
 	case !n.started:
 		return classPending
-	case n.asked && nodeType == nodeTypeHuman:
+	case n.asked: // only a human node can have asked
 		return classWaiting
 	}
 	return classUncertain

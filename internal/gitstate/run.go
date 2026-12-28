@@ -8,6 +8,7 @@ import (
 	"io"
 	"os/exec"
 	"runtime"
+	"slices"
 	"time"
 
 	"agentplane/internal/gitlocate"
@@ -56,6 +57,44 @@ func (e *RunError) Unwrap() error { return e.cause }
 type RunOptions struct {
 	Timeout     time.Duration
 	StdoutLimit int
+	// Recorder is told about the Git process tree, so that a later runner can
+	// find one that outlived this one (ADR-0083). Only a caller of a command
+	// that changes something sets it; nil records nothing.
+	Recorder proctree.Recorder
+	// extraEnv is added to Environment; it only ever narrows what Git may do.
+	extraEnv []string
+}
+
+// OfflineOptions are the options of a read of untrusted repository state: Git
+// fetches no missing object over any protocol and reads every object as it is
+// stored, not through refs/replace.
+func OfflineOptions() RunOptions {
+	return RunOptions{extraEnv: []string{"GIT_ALLOW_PROTOCOL=none", "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1"}}
+}
+
+// WithoutReplaceObjects returns the options of a command that reads every
+// object as it is stored, not through refs/replace.
+func (o RunOptions) WithoutReplaceObjects() RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_NO_REPLACE_OBJECTS=1")
+	return o
+}
+
+// WithIndexFile returns the options of a command that reads and writes the
+// index at path instead of the worktree's own, which it then never touches. It
+// writes that index whole: a split index would add a shared part to the
+// repository's metadata.
+func (o RunOptions) WithIndexFile(path string) RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_INDEX_FILE="+path,
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.splitIndex", "GIT_CONFIG_VALUE_0=false")
+	return o
+}
+
+// WithObjectDirectory returns the options of a command that writes new objects
+// below path instead of into the repository. The alternates file of path names
+// the object stores it reads from.
+func (o RunOptions) WithObjectDirectory(path string) RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_OBJECT_DIRECTORY="+path)
+	return o
 }
 
 // RunResult carries the output of a Git process that actually ran. ExitCode is
@@ -69,12 +108,18 @@ type RunResult struct {
 // Run is the single hardened way this repository starts Git: the git
 // found on PATH (ResolveGit), structured argv, a minimal fixed environment (no system or global config, no
 // inherited GIT_* variables), hooks and fsmonitor disabled, bounded time and
-// stdout, stderr discarded. Callers pass any `-c key=value` they need (for
+// stdout, stderr discarded, no remote contacted. Callers pass any `-c key=value` they need (for
 // example a commit identity) as leading arguments. It does not make the
 // repository's own local configuration trustworthy; callers that create
 // checkouts must additionally refuse repositories that configure filter
 // drivers.
+//
+// Line-ending settings set with WithLineEndings are passed with -c.
 func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunResult, error) {
+	return run(ctx, dir, opts, Environment, append(lineEndingsFrom(ctx).config(), args...)...)
+}
+
+func run(ctx context.Context, dir string, opts RunOptions, environment func(gitPath string) []string, args ...string) (RunResult, error) {
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = 5 * time.Second
@@ -92,7 +137,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	argv := append(fixedConfig(gitPath), args...)
 	cmd := exec.Command(gitPath, argv...)
 	cmd.Dir = dir
-	cmd.Env = Environment(gitPath)
+	cmd.Env = append(environment(gitPath), opts.extraEnv...)
 	var out limitedBuffer
 	out.limit = limit
 	// limitedBuffer embeds bytes.Buffer, whose promoted ReadFrom would let
@@ -100,7 +145,7 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	cmd.Stdout = writeOnly{&out}
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
-	err, termErr := runOwned(ctx, cmd)
+	err, termErr := runOwned(ctx, cmd, opts.Recorder)
 	result := RunResult{Stdout: out.Bytes(), ExitCode: -1}
 	if cmd.ProcessState != nil {
 		result.ExitCode = cmd.ProcessState.ExitCode()
@@ -124,12 +169,15 @@ func Run(ctx context.Context, dir string, opts RunOptions, args ...string) (RunR
 	return result, &RunError{Class: RunStart, ExitCode: -1, cause: err}
 }
 
-// fixedConfig is the configuration every invocation gets. Without
+// fixedConfig is the configuration every invocation gets.
+// safe.bareRepository=explicit keeps Git from treating a folder that merely
+// holds Git files as a repository; only a .git directory or file is discovered,
+// so linked worktrees and submodules work. Without
 // core.longpaths Git for Windows fails on a path over MAX_PATH, or leaves an
 // untracked one out of its listing and still exits 0; other systems ignore the
 // key, so it is passed on Windows only.
 func fixedConfig(gitPath string) []string {
-	config := []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath)}
+	config := []string{"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + noGitDir(gitPath), "-c", "safe.bareRepository=explicit"}
 	if runtime.GOOS == windowsOS {
 		config = append(config, "-c", "core.longpaths=true")
 	}
@@ -144,12 +192,13 @@ type termination struct {
 // runOwned runs cmd as a process tree this call owns. When ctx ends first the
 // whole tree is terminated; a leader that exits on its own has descendants it
 // left in the group swept, so no Git helper outlives Run. termErr reports a
-// tree that could not be emptied.
-func runOwned(ctx context.Context, cmd *exec.Cmd) (err, termErr error) {
+// tree that could not be emptied. recorder, which may be nil, never changes
+// either answer.
+func runOwned(ctx context.Context, cmd *exec.Cmd, recorder proctree.Recorder) (err, termErr error) {
 	if err := ctx.Err(); err != nil {
 		return err, nil
 	}
-	tree, err := proctree.Start(cmd)
+	tree, err := proctree.StartRecorded(cmd, nil, recorder)
 	if err != nil {
 		return err, nil
 	}
@@ -171,5 +220,6 @@ func runOwned(ctx context.Context, cmd *exec.Cmd) (err, termErr error) {
 	if !c.requested {
 		_, c.err = tree.Terminate(context.Background(), proctree.Policy{})
 	}
+	tree.Settle()
 	return err, c.err
 }

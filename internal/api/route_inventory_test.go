@@ -59,6 +59,7 @@ var routeInventory = []string{
 	"POST /runs",
 	"POST /runs/{id}/cancel",
 	"POST /runs/{id}/decisions/{nodeRun}",
+	"POST /runs/{id}/resume",
 	"PUT /graphs/save",
 }
 
@@ -66,6 +67,7 @@ var routeInventory = []string{
 // TestEveryBodyDecodeSiteIsListed ties its length to the source.
 var requestBodyTypes = []reflect.Type{
 	reflect.TypeOf(startBody{}),
+	reflect.TypeOf(resumeBody{}),
 	reflect.TypeOf(decisionBody{}),
 	reflect.TypeOf(validateBody{}),
 	reflect.TypeOf(grantBody{}),

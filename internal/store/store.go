@@ -66,6 +66,8 @@ type Store struct {
 	parsed       func(runID string)  // test hook: called for every log List parses
 	afterLstat   func()              // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
 	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
+	// statManifest is a test hook: how Proceed looks for the launch manifest.
+	statManifest func(string) (os.FileInfo, error)
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the
@@ -213,6 +215,9 @@ func (w *Writer) Append(e events.Event) error {
 		if err := w.open(e); err != nil {
 			return w.fail(err)
 		}
+	} else if w.reopened && w.beforeFirstEvent() {
+		// The new runner is in the record before run_resumed is in the log.
+		w.processes.continueIn(w.runDir)
 	}
 	line, err := json.Marshal(e)
 	if err != nil {
@@ -245,11 +250,10 @@ func (w *Writer) Append(e events.Event) error {
 // it may only be written under that lock.
 func (w *Writer) fail(err error) error {
 	w.err = err
-	notice := w.processes.logFailed(w.summary.RunID)
+	w.processes.logFailed(w.summary.RunID)
 	if lerr := w.lock.release(); lerr != nil {
 		w.err = errors.Join(err, lerr)
 	}
-	w.processes.warn(notice)
 	return w.err
 }
 
@@ -261,8 +265,8 @@ func (w *Writer) open(first events.Event) error {
 	w.summary = Summary{RunID: id}
 	w.runDir = filepath.Join(w.store.Dir, id)
 	fs := w.store.ops()
-	if err := fs.MkdirAll(w.store.Dir); err != nil {
-		return fmt.Errorf("create store directory: %w", err)
+	if err := w.store.createDir(); err != nil {
+		return err
 	}
 	if err := w.store.ensureFormat(); err != nil {
 		return err
@@ -354,6 +358,8 @@ func (w *Writer) populate(fs fsOps, dir, id string) (logFile, error) {
 // Close flushes and closes the log and ends the process record, whose problems
 // are not part of the result. It is safe to call without any Append.
 func (w *Writer) Close() error {
+	// Runs last, with the run lock released.
+	defer w.processes.awaitNotice()
 	if w.file == nil {
 		w.closeProcesses()
 		return w.err
@@ -376,8 +382,8 @@ func (w *Writer) Close() error {
 // Check fails early when the directory cannot hold runs, so an unwritable
 // store is a preflight error rather than a mid-run failure.
 func (s Store) Check() error {
-	if err := os.MkdirAll(s.Dir, dirMode); err != nil {
-		return fmt.Errorf("create store directory: %w", err)
+	if err := s.createDir(); err != nil {
+		return err
 	}
 	if _, err := s.ReadFormat(); err != nil {
 		return err

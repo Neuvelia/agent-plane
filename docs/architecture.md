@@ -249,10 +249,15 @@ A run's durable state is exactly its append-only event log
   `List` does not parse every log. The log always wins.
 - `<run>/processes.jsonl` is the owned-process record (ADR-0083): which processes of
   the run may still be alive if the runner dies. It is never run state, is not
-  exported, and is removed at the end of a run that left nothing behind. The store
-  can write and read it; no run creates one until F3.4 task O3 wires the executors.
+  exported, and is removed at the end of a run that left nothing behind. Every stored
+  run of `run` and `serve` writes it for Shell nodes, agent CLIs, command Gates and
+  the Git commands of worktree isolation that change something (not on Windows; not
+  for read-only Git or the Git commands of `--record-diffs`).
   `runs orphans`, `runs show` and a start-up line of `serve` report what a record
-  says about the machine; they signal nothing and change no file.
+  says about the machine; they signal nothing and change no file. The one
+  exception is the explicit `runs orphans RUN_ID --terminate`: under the run lock
+  it stops the confirmed groups of a runner that is gone, proving each group again
+  before every signal, and appends `resolved` lines. No event is written.
 - Retention is explicit: `agentplane runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
@@ -363,7 +368,12 @@ scan window F3.9a T6b adds two policy facts: a red scan result is a `policy_viol
 (the fifth value, valid on `policy_violation` only; ADR-0029 amendment), `recorded` in audit mode and `blocked`
 in enforce mode, where it fails every grant holder whose window saw the value (isolated nodes are attributed
 exactly); and in audit mode a Shell node whose cwd is a Git work tree root records its writes outside
-`paths.write` as an `out_of_scope_write` violation. A window that could not be read (event schema 24, ADR-0086) blocks the
+`paths.write` as an `out_of_scope_write` violation. F3.9a T7 records the same for an Agent node, shared or
+isolated, in audit mode. In enforce mode an isolated Agent is held by a second path that needs no window: the worker
+asks the workspace manager what integration would deliver after each attempt and each Gate verdict, and
+`worktree.Manager.Integrate` refuses a unit that changes a path outside its rules, comparing both the unit with the
+base commit and the merged tree with the previous tip. Either gives a `blocked` `out_of_scope_write` violation and
+`policy_blocked`; the worktree is no sandbox, so a write outside it is not seen. A window that could not be read (event schema 24, ADR-0086) blocks the
 node in enforce mode (`scan_unobserved`, a red `execution_policy` Check Result, `policy_blocked`) and is recorded as a
 `scan_unobserved` violation in audit mode, while the F3.8 check stays green `secret_scan_unobserved`.
 
@@ -406,8 +416,9 @@ instead of failing on an unknown field.
   the classes kept, pending, uncertain and waiting are disjoint and retried
   is a subset of uncertain),
   and the optional `node_finished.value_ref` (output port to the SHA-256 of its
-  private value file, never a value). Readers reject them below 21. Nothing
-  emits `run_resumed` yet: the resume entry point is a later F3.3 task.
+  private value file, never a value). Readers reject them below 21.
+  `run_resumed` is appended only by `runtime.Resume` (F3.3 T4b-1), which `runs
+  resume` (T4b-2) and `POST /runs/{id}/resume` (T9) call.
   `value_ref` is emitted only by a run started with `--resumable` (T1), whose
   directory also holds `values/<sha256>.json` (graph inputs and accepted outputs,
   complete and not redacted) and the launch manifest `resume.json`, all 0600 and
@@ -419,6 +430,37 @@ instead of failing on an unknown field.
   the run (a failed node, a recorded run cancel, a used-up run limit, or a graph
   output without a recorded value after every node succeeded): it starts no node
   and needs no `--retry` (amendment 2026-12-23).
+- **Runtime resume (F3.3 T4b-1).** `runtime.Resume` shares the run loop with
+  `Run`. It takes the recorded log, the `resume.Plan` and the typed values from
+  its caller and does no store I/O. It restores what a live run holds in memory
+  from the log (node states and outputs, blast-radius facts, per-run budgets),
+  never executes a kept node and arms the remaining run limit, which
+  `resume.Check` ties to the limit of its options. Blast-radius facts of abandoned
+  node runs are inherited beside those of accepted ones (F3.3-Q14); before the
+  plan, `gitstate.Leftovers` compares what their red scope checks name with the
+  baseline commit, read-only. A waiting human node continues its node run on the recorded request, and
+  decisions given with the resume answer their nodes before the caller's provider
+  is asked (T5). Its caller appends through
+  `Reopening.DeferredWriter`, so the log is unchanged until `run_resumed`.
+- **`runs resume` (F3.3 T4b-2).** The command holds the run lock while it reads
+  the process record, the manifest, the re-read graph and the needed value
+  files, treats the manifest as untrusted, and enters the recorded workspace
+  directory. It shares composition, exit codes and output with `run`. Linux and
+  macOS only (ADR-0083 decision 8).
+- **Isolated nodes at resume (F3.3 T6).** `worktree.ReadRefs` gives the planner
+  the integration and unit refs, read-only. The resume keeps the recorded source
+  repository and base commit; after `run_resumed` it resets the ref with a
+  compare-and-swap, then removes the worktrees of retried nodes that
+  `worktree.Adopt` can prove to be the run's own. Anything else stays and is
+  reported.
+- **`POST /runs/{id}/resume` (F3.3 T9).** The route and the command share the
+  preconditions and the composition (`resumecheck.go`); what depends on the
+  process is a `resumeHost`. `serve` executes several runs, so it changes neither
+  directory nor environment: it resumes only a run of the directory it works in
+  (a finishing resume excepted), takes adapters only from its own start flags and
+  keeps its policy mode, concurrency, redactions and cancel grace as ceilings.
+  `internal/api` only steers: it registers the run in the hub with its recorded
+  log before anything is appended and answers `202` once `run_resumed` is durable.
 - **`attempt_started` tier fields (F1.6b, schema 22, ADR-0066).** For a loop with
   `loop.tiers`: `tier` (1-based), `adapter`, optional `model`, and
   `escalation_reason` (`tier_exhausted` or `identical_evidence`) on the first

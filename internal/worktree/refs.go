@@ -1,6 +1,7 @@
 package worktree
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -8,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"agentplane/internal/gitstate"
 )
 
 const refRoot = "refs/agentplane/"
@@ -88,4 +91,18 @@ func validateRef(ref string) error {
 		return fmt.Errorf("ref %q is outside refs/agentplane", ref)
 	}
 	return nil
+}
+
+// rejectSymbolicRef refuses, with the code of the failing step, a ref of a run
+// that is symbolic: the runner writes plain refs only, and a write through a
+// symbolic one would move another ref.
+func rejectSymbolicRef(ctx context.Context, src Source, code Code, ref string) error {
+	_, err := gitstate.Run(ctx, src.Root, gitstate.OfflineOptions(), "symbolic-ref", "--quiet", ref)
+	switch {
+	case err == nil:
+		return fail(code, ref+" is a symbolic ref, which the runner never creates; check where it points and delete it yourself", nil)
+	case isGitExit(err, 1):
+		return nil
+	}
+	return fail(code, "git could not inspect a ref of the run", err)
 }

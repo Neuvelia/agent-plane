@@ -6,7 +6,7 @@ import "agentplane/internal/fields"
 // accepts (F2.2, ADR-0017). validateHumanNodes derives its allowed keys from it.
 func HumanConfigFields() []fields.Field {
 	return []fields.Field{
-		{ID: "human.config.prompt", Key: "prompt", Kind: fields.Text, MaxBytes: humanPromptLimit},
+		{ID: "human.config.prompt", Key: "prompt", Kind: fields.Text, MaxBytes: HumanPromptLimit},
 		{ID: "human.config.context_inputs", Key: "context_inputs", Kind: fields.List, MaxItems: humanContextLimit,
 			Item: &fields.Field{ID: "human.config.context_inputs.item", Kind: fields.InputName, InputTypes: []string{string(ValueTypeString)}}},
 		{ID: "human.config.on_reject", Key: "on_reject", Kind: fields.Enum, Enum: []string{HumanRejectFail, HumanRejectContinue}, Default: HumanRejectFail},
@@ -94,7 +94,8 @@ func permissionFields(prefix string) []fields.Field {
 // NodePolicyField describes config.policy of Shell and Agent nodes (F3.9a).
 // Both executors list it in their ConfigFields and check its value with
 // ReadNodePolicy, so the graph package owns its grammar. An absent key
-// restricts nothing; nothing enforces a declared key until F3.9a T4-T7.
+// restricts nothing; what a declared key enforces is F3.9a's decision table
+// (internal/app/permissions).
 func NodePolicyField() fields.Field {
 	return fields.Field{ID: "node.config.policy", Key: policyKey, Kind: fields.Group, Fields: permissionFields("node.config.policy")}
 }

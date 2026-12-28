@@ -2,25 +2,28 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Definition, Op } from '../types'
 import type { GraphDocument } from '../useGraphDocument'
 import { describeChange, type Change } from './model'
+import { KEPT } from './TextCommit'
 
 // How the inspector changes the file (F2.2 requirement 8): every committed
 // change is one operation batch through the document's applyOps, so the YAML
 // view, the canvas and undo follow it. A refusal is shown where the change was
 // made, keyed by a `where` string, never as a silent revert.
 
+export type Applied = boolean | typeof KEPT
+
 export interface Pending {
   ops: Op[]
   changes: Change[]
   where: string
   /** Settles the intend() call that asked: the apply result, or false when cancelled. */
-  settle: (ok: boolean) => void
+  settle: (ok: Applied) => void
 }
 
 export interface Edits {
-  /** Sends the batch; true when the engine applied it. */
-  apply: (ops: Op[], where: string) => Promise<boolean>
+  /** Sends the batch; true when the engine applied it, KEPT when it was dropped unread. */
+  apply: (ops: Op[], where: string) => Promise<Applied>
   /** Previews the batch first; applies it at once when it touches nothing but the edited port, else asks. True once applied; false when refused or cancelled. */
-  intend: (ops: Op[], where: string) => Promise<boolean>
+  intend: (ops: Op[], where: string) => Promise<Applied>
   refusal: (where: string) => string | undefined
   pending: Pending | null
   confirm: () => Promise<void>
@@ -50,21 +53,22 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
     })
 
   const apply = useCallback(
-    async (ops: Op[], where: string) => {
+    async (ops: Op[], where: string): Promise<Applied> => {
       setBusy(true)
       const r = await g.applyOps(ops, { quiet: true })
       setBusy(false)
       note(where, r.ok ? undefined : r.message)
-      return r.ok
+      if (r.ok) return true
+      return r.stale ? KEPT : false
     },
     [g],
   )
 
   const intend = useCallback(
-    async (ops: Op[], where: string) => {
+    async (ops: Op[], where: string): Promise<Applied> => {
       if (!def) return false
       setBusy(true)
-      const r = await g.previewOps(ops)
+      const r = await g.previewOps(ops, { typed: true })
       setBusy(false)
       if (!r.ok) {
         note(where, r.message)
@@ -74,7 +78,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
       const changes = after ? describeChange(def, after) : []
       if (changes.some((c) => c.what !== 'port')) {
         note(where)
-        return new Promise<boolean>((settle) =>
+        return new Promise<Applied>((settle) =>
           setPending((old) => {
             old?.settle(false)
             return { ops, changes, where, settle }

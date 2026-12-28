@@ -41,26 +41,45 @@ type ChangedFile struct {
 	Provenance Provenance
 }
 
-// Evidence is the node_evidence a producer recorded. A nil *Evidence means no
-// node_evidence was recorded (Shell producers today), which is a missing fact.
+// Evidence is the changed files a producer recorded over all attempts of its
+// node run. A nil *Evidence means none was recorded (Shell producers today),
+// which is a missing fact. Incomplete means an attempt recorded none, also a
+// missing fact.
 type Evidence struct {
 	ChangedFiles []ChangedFile
+	Incomplete   bool
 }
 
-// ScopeCheck is a changed_files_scope check that covered the attempt. Its
-// AllowedPaths is the declared scope. Ran is false when the check could not run
-// (Git state undeterminable), which is a missing fact.
+// ScopeCheck is the changed_files_scope check that covered the attempts. Its
+// AllowedPaths is the declared scope. Ran is false when a check of any attempt
+// could not run (Git state undeterminable), which is a missing fact.
 type ScopeCheck struct {
 	AllowedPaths []string
 	Ran          bool
 }
 
-// Permissions are a node's F3.9 permission declarations (T5). A nil
+// Permissions are what a node run's policy record says (F3.9d T5). A nil
 // *Permissions means no F3.9 data, so a producer stays at least L2.
 type Permissions struct {
-	Network                bool
-	Secrets                bool
+	// Network is network declared on.
+	Network bool
+	// Secrets is a non-empty secrets section.
+	Secrets bool
+	// WritesOutsideWorkspace is a paths.write root that nothing could hold.
 	WritesOutsideWorkspace bool
+	// Unheld reports that network or paths.write is undeclared, or requested
+	// and not applied: nothing then says what the step did, so no L1.
+	Unheld bool
+}
+
+// OutOfScope is the recorded out_of_scope_write violations of node runs.
+type OutOfScope struct {
+	// Paths are those the violations list.
+	Paths []string
+	// Pathless reports a violation that lists none.
+	Pathless bool
+	// Omitted counts the changes the violations left out of Paths.
+	Omitted int
 }
 
 // Node holds the deterministic facts about one covered node (F3.9d FR2).
@@ -75,4 +94,26 @@ type Node struct {
 	SecretEnv       []string
 	EnvironmentRefs []string
 	Permissions     *Permissions
+	// OutOfScope is nil when no violation was recorded.
+	OutOfScope *OutOfScope
+	// Unobserved reports a paths.write scan window that could not be read: a
+	// missing fact.
+	Unobserved bool
+	Inherited  *Inherited
+}
+
+// Inherited is what abandoned node runs of the node recorded (F3.3-Q14). It is
+// read beside the node's own facts and never in their place, so it can only
+// raise the level.
+type Inherited struct {
+	// ChangedFiles are the observed changed paths.
+	ChangedFiles []string
+	// OutOfScope is nil when no change outside the scope was recorded.
+	OutOfScope *OutOfScope
+	// Incomplete reports that an attempt recorded no changed files, or that a
+	// scope check or a paths.write scan could not run: a missing fact.
+	Incomplete bool
+	// Permissions is what their policy records say; Unheld also when a run
+	// that started has no record. Nil when none started.
+	Permissions *Permissions
 }

@@ -34,7 +34,7 @@ func TestIntegrateDisjointUnitsMergeCleanly(t *testing.T) {
 	u1 := unitFrom(t, f, nodeA, "one", func(d string) { writeFile(t, filepath.Join(d, "a.txt"), "from one\n") })
 	u2 := unitFrom(t, f, nodeB, "two", func(d string) { writeFile(t, filepath.Join(d, "b.txt"), "from two\n") })
 
-	r1, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u1)
+	r1, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, "", Unit{Commit: u1})
 	if err != nil || r1.Conflict || r1.ChangedPaths != 1 {
 		t.Fatalf("first integration: %+v %v", r1, err)
 	}
@@ -44,7 +44,7 @@ func TestIntegrateDisjointUnitsMergeCleanly(t *testing.T) {
 	if parents := gitIn(t, f.src, "rev-list", "--parents", "-n", "1", r1.TipCommit); len(strings.Fields(parents)) != 3 {
 		t.Fatalf("an integration commit has the previous tip and the unit as parents: %s", parents)
 	}
-	r2, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u2)
+	r2, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, r1.TipCommit, Unit{Commit: u2})
 	if err != nil || r2.Conflict {
 		t.Fatalf("second integration: %+v %v", r2, err)
 	}
@@ -62,12 +62,12 @@ func TestIntegrateSameLinesConflictsAndKeepsTip(t *testing.T) {
 	u1 := unitFrom(t, f, nodeA, "one", func(d string) { writeFile(t, filepath.Join(d, "shared.txt"), "one\nTWO-A\nthree\n") })
 	u2 := unitFrom(t, f, nodeB, "two", func(d string) { writeFile(t, filepath.Join(d, "shared.txt"), "one\nTWO-B\nthree\n") })
 
-	r1, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u1)
+	r1, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, "", Unit{Commit: u1})
 	if err != nil || r1.Conflict {
 		t.Fatalf("first: %+v %v", r1, err)
 	}
 	tipBefore := gitIn(t, f.src, "rev-parse", tipRef)
-	r2, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u2)
+	r2, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, r1.TipCommit, Unit{Commit: u2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,10 +104,11 @@ func TestIntegrateConflictPathsAreBounded(t *testing.T) {
 	tipRef, _ := IntegratedRef(runID)
 	u1 := unitFrom(t, f, nodeA, "one", edit("A"))
 	u2 := unitFrom(t, f, nodeB, "two", edit("B"))
-	if _, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u1); err != nil {
+	first, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, "", Unit{Commit: u1})
+	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u2)
+	r, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, first.TipCommit, Unit{Commit: u2})
 	if err != nil || !r.Conflict {
 		t.Fatalf("%+v %v", r, err)
 	}
@@ -130,11 +131,13 @@ func TestIntegrateIsDeterministicAcrossRepetitions(t *testing.T) {
 			writeFile(t, filepath.Join(d, "shared.txt"), "one\ntwo\nthree\nfour\n")
 			writeFile(t, filepath.Join(d, "new", "c.txt"), "c\n")
 		})
+		tip := ""
 		for _, u := range []string{u1, u2, u3} {
-			r, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, u)
+			r, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, tip, Unit{Commit: u})
 			if err != nil || r.Conflict {
 				t.Fatalf("run %d: %+v %v", i, r, err)
 			}
+			tip = r.TipCommit
 		}
 		trees = append(trees, gitIn(t, f.src, "rev-parse", tipRef+"^{tree}"))
 	}
@@ -149,7 +152,7 @@ func TestIntegrateStartsFromBaseWhenTipIsAbsent(t *testing.T) {
 	f := newFixture(t)
 	tipRef, _ := IntegratedRef(runID)
 	empty := unitFrom(t, f, nodeA, "noop", func(string) {}) // a unit that changed nothing
-	r, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, empty)
+	r, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, "", Unit{Commit: empty})
 	if err != nil || r.Conflict || r.ChangedPaths != 0 {
 		t.Fatalf("%+v %v", r, err)
 	}
@@ -164,14 +167,14 @@ func TestIntegrateRejectsBadInput(t *testing.T) {
 	tipRef, _ := IntegratedRef(runID)
 	unitRef, _ := UnitRef(runID, "one")
 	for _, bad := range []string{"refs/heads/main", unitRef, "HEAD", ""} {
-		_, err := f.mgr.Integrate(context.Background(), f.pre, bad, u)
+		_, err := f.mgr.Integrate(context.Background(), f.pre, bad, "", Unit{Commit: u})
 		wantCode(t, err, CodeInvalidInput)
 	}
 	for _, bad := range []string{"HEAD", "not-a-sha", ""} {
-		_, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, bad)
+		_, err := f.mgr.Integrate(context.Background(), f.pre, tipRef, "", Unit{Commit: bad})
 		wantCode(t, err, CodeInvalidInput)
 	}
-	_, err := f.mgr.Integrate(context.Background(), Source{Root: "rel", BaseSHA: f.pre.BaseSHA}, tipRef, u)
+	_, err := f.mgr.Integrate(context.Background(), Source{Root: "rel", BaseSHA: f.pre.BaseSHA}, tipRef, "", Unit{Commit: u})
 	wantCode(t, err, CodeInvalidInput)
 	if _, statErr := os.Stat(filepath.Join(f.src, ".git", "refs", "agentplane", runID, "integrated")); !os.IsNotExist(statErr) {
 		t.Fatal("rejected input must not create the tip ref")

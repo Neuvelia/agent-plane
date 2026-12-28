@@ -19,6 +19,13 @@ has a graph output without a recorded value is finished `failed` (decision 3); a
 uncertain unit's worktree by the recorded retention setting (decision 5).
 **Amendment (2026-12-23, owner decision F3.3-Q10 = b, in chat):** `--approve` / `--reject` also decide, in advance, a
 human node that has yet to ask (decision 3). This replaces Q10 = a, recorded earlier the same day.
+**Amendment (2026-12-24, owner decisions F3.3-Q14 = a, Q15 = b):** `--retry` is refused while what an abandoned node
+run changed outside its scope still differs from its baseline, and those facts raise a later approval level
+(decision 3); secret values are not compared between the two processes, which only warns (decision 7).
+**Amendment 2026-12-26** (section below): where the store of a resumable run may lie, which binaries a resume
+starts and which graph copy it checks. Implemented as recommended; owners may object in review.
+**Amendment (2026-12-27, decided by the owner on 2026-12-27):** an uncertain node that the execution policy had blocked in
+enforce mode is not run again (decision 3). This replaces a trade-off of the 2026-12-24 amendment.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -39,6 +46,17 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
 1. **Resume is explicit and same-ID.** `agentplane runs resume RUN_ID` (and the
    API `POST /runs/{id}/resume`) applies only to a derived `interrupted` run.
    It appends to the same log; there is no new run ID and no automatic resume.
+   *Amendment 2026-12-27 (implemented as recommended; owners may object in
+   review):* the command and the route share the preconditions, but `serve` runs
+   several runs in one process, so its own settings are ceilings. The route
+   (1) resumes only a run whose recorded workspace is the directory `serve`
+   works in, except to only finish it; (2) runs Agent nodes only with its own
+   adapters and registered workspaces (ADR-0060); (3) uses the strictest of the
+   recorded, the logged and its own policy mode, the lower concurrency and both
+   redaction sets. So it resumes in enforce mode, with a warning, a run whose
+   manifest is weaker than its log, which the command refuses. Accepted
+   trade-off: after an enforcing `serve` resumed an `audit` run whose graph does
+   not enforce, only the route can resume it.
 2. **The graph must be identical.** The recorded graph file is re-read and its
    semantic `graph_version` must match. Otherwise resume is refused. Approvals
    and acceptance never carry over to a different graph.
@@ -105,6 +123,57 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    has no recorded value. This replaces the refusal of decision 4 for this case.
    Reason: the value cannot be recovered either way, so the run could never
    leave `interrupted`.
+   *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
+   starts with a new baseline, so `--retry` is refused
+   (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,
+   red `changed_files_scope` checks cover still differs, in the index or in the
+   working tree, from the baseline commit. Nodes that share a workspace share
+   `HEAD`, so a path is compared with the baseline of the oldest abandoned red
+   check of any of them that covers it (names it, or has an incomplete record
+   and the path is outside the scope): a later baseline can already hold the
+   forbidden change. The check of a node that is not retried does not count for
+   a path that a node run accepted after it may have changed; those of every
+   retried node count, so one path never gets two baselines. No baseline holds the uncommitted
+   accepted work of other nodes, so an unnamed path they may have changed is not
+   checked, and a named one refuses without a restore command; the operator
+   decides (no content snapshot is kept). The changed files and
+   out-of-scope findings of abandoned node runs are also inherited by the blast
+   radius, beside the facts of the accepted run, so they only raise the level.
+   *Amendment 2026-12-26 (implemented as recommended; owners may object in
+   review):* this covers every attempt and every scope check of those node runs,
+   and an attempt that recorded no changed files, such as the one that was cut
+   off, or a check that could not run counts as `facts_missing`.
+   Reason: a retry could otherwise turn a red check green with the forbidden
+   file in place, and lower an approval level. The comparison runs no filter
+   driver and fetches nothing, because the abandoned process may have left the
+   repository configuration changed. Accepted trade-offs: only recorded facts
+   are seen (a cut-off attempt has none); without a content snapshot a change of
+   the operator's own in a listed file has to be set aside, and one that the run
+   overwrote can count as clean (a warning says so); when the record is
+   incomplete every unignored change outside the scope counts, and ignored files
+   it does not name are not checked (a warning says so); content is compared as
+   Git would store it, so attributes can hide a byte difference; a commit that holds the
+   change stays; a missing baseline commit cannot be overridden. (Until 2026-12-27
+   also: results without a baseline commit, `secret_in_workspace` and
+   `policy_violation`, refuse nothing. In enforce mode the next amendment
+   replaces that; in audit mode it still holds.)
+
+   *Amendment 2026-12-27 (decided by the owner on 2026-12-27, option (a) "refuse
+   the retry"):* an uncertain node whose last node run holds a result that
+   blocked it in enforce mode is not run again: resume is refused with
+   `E_RESUME_POLICY_BLOCKED`, with or without `--retry`. Such a result is a red
+   `execution_policy` check, a red `secret_in_workspace` check of a node run
+   evaluated in enforce mode, or the `policy_violation` with outcome `blocked`
+   that is recorded between the two. The refusal names the node, the recorded
+   reason and evidence, never the secret, and what to do. Reason: the outcome of
+   the node was decided before the process died; the scan window of a new node
+   run would not see the file that is already there, so the run ended
+   `succeeded` with the secret still in the workspace. What audit mode recorded
+   blocks nothing. A resume that only finishes the run is exempt, as for every
+   check of a node that would start. Accepted trade-off: cleaning the workspace
+   does not lift the refusal, because the log keeps the result. The operator
+   removes the cause and starts a new run; this one stays `interrupted`, and
+   `runs prune` keeps it.
 4. **Values are persisted separately from events.** Runs started with
    `--resumable` write each accepted output once as
    `values/SHA256.json` (mode 0600) in the run directory. The acceptance event
@@ -152,6 +221,15 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    contains it.
 7. **Every refusal leaves the log byte-identical.** Refusals are checked before
    any append, under the run lock.
+
+   *Amendment 2026-12-24 (owner decision F3.3-Q15 = b):* a secret whose value
+   changed between the two processes is not a refusal. A resume that starts
+   nodes in a run with redactions or graph secrets warns. Nothing is stored to
+   compare values with. Accepted trade-off: an old value that a node printed
+   into a value file is no longer redacted and can reach the local log and the
+   output of the command (stdout, `--json`). The case
+   needs a crash, a rotation and such a print; detecting it would need a private
+   key file per run.
 
 ## Alternatives considered
 
@@ -232,3 +310,33 @@ refused for them. Older logs are readable but cannot be resumed (both amended
 F3.3 acceptance criteria with SIGKILL at barriers (no sleeps), including a
 second interruption, and the human-wait scenario of ADR-0017 completing after a
 process restart.
+
+## Amendment 2026-12-26
+
+**Rule:** a resume trusts only what the nodes of the run could not have written, as far as the product can tell.
+Implemented as recommended; owners may object in review.
+
+**Why it changed.** Decision 4 treats the manifest as untrusted input and checks it "like the flags of a new run".
+That is not enough where the check ends in starting a program, and the default store path `.agentplane/runs` is
+relative to the working directory, so it often lies inside the workspace that Agent nodes work in.
+
+1. **Store placement.** `run --resumable`, and `serve --resumable` where it starts a run, refuse before anything
+   starts a store directory that is equal to or inside the workspace of an Agent node without `isolation: worktree`
+   (reason `store_in_workspace`, with a directory outside it as the remedy). `runs resume` and
+   `POST /runs/{id}/resume` apply the same check to the graph (`E_RESUME_STORE_IN_WORKSPACE`), so a run stored
+   that way earlier cannot be resumed. Paths are compared by file identity, along every directory the
+   path goes through with each link followed one hop at a time, so links and letter case do not change the answer.
+   A resume that only finishes the run starts nothing and is not refused, like the other start checks.
+2. **Adapter binaries.** `runs resume` starts only the binaries its own `--<id>-bin` flags name (the flags of
+   `run`, `--opencode-model` included). A remaining Agent node without its flag is refused before any process
+   starts, and the recorded path is never probed. Another path than the recorded one is allowed and announced
+   (`adapter_binary_changed`). A resume that starts no Agent node needs no flag; for this, the loop preflight of a
+   resume no longer asks for the adapter of a kept node. `serve` already ran only its own adapters.
+3. **Graph copy.** The stored `graph.yaml` must have the recorded `graph_version` too.
+4. **Recorded decisions.** The resume names each human decision it takes over from the log: node, decision and
+   time (`decision_from_record`). A log in which a human node succeeded or was rejected without the
+   matching `approval_decided` of that node run is inconsistent and refused.
+
+**Not covered.** Shell nodes and command Gates run with the user's rights and can write any store; an isolated Agent
+is not a sandbox either; a store shared by several graphs is checked only against the graph of the run at hand; and
+the graph file itself can lie in a workspace. Nothing signs the log or the manifest.

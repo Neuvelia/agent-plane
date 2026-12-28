@@ -9,12 +9,11 @@ import { hintsOf } from '../src/editor/hints'
 import { NeedsConnection } from '../src/editor/NeedsConnection'
 import type { Definition } from '../src/editor/types'
 import type { GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 import type { Diagnostic } from '../src/types'
 
 const def = (o: unknown) => (o as { definition: Definition }).definition
 const g = {} as GraphDocument
-const render = (el: React.ReactNode, locale: 'en' | 'pl' = 'en') => renderToStaticMarkup(<I18nProvider locale={locale}>{el}</I18nProvider>)
+const render = (el: React.ReactNode) => renderToStaticMarkup(el)
 
 describe('Graph inputs card', () => {
   it('is a labelled region with each input, its bindings and visible field labels', () => {
@@ -30,9 +29,6 @@ describe('Graph inputs card', () => {
     const empty = { ...def(inputsOpen), inputs: {}, graph_input_bindings: [] }
     expect(render(<GraphInputsCard g={g} def={empty} readOnly={false} />)).toContain('graph-inputs-empty')
     expect(render(<GraphInputsCard g={g} def={def(inputsOpen)} readOnly={true} />)).not.toContain('add-graph-input"')
-  })
-  it('is localised', () => {
-    expect(render(<GraphInputsCard g={g} def={def(inputsOpen)} readOnly={false} />, 'pl')).toContain('Wejścia grafu')
   })
 })
 

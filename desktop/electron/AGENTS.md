@@ -13,6 +13,7 @@ spec before changing an IPC or API boundary.
 | Exact renderer request routes | `allowlist.cjs` |
 | The narrow `window.agentplane` bridge and subscriptions | `preload.cjs` |
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |
+| Unsaved graph edits on close, quit and reload: the question, Save, Discard (F2.1) | `leaveGuard.cjs` (wired in `main.cjs`, `setUnsaved` and `onSaveBeforeLeave` in `preload.cjs`; renderer half in `desktop/src/editor/useGraphDocument.ts`) |
 | Recent graph paths held in main-process user data | `recents.cjs` |
 | Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
@@ -23,6 +24,7 @@ spec before changing an IPC or API boundary.
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
 | Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
 | Settings, Agents state: rows, dialog choice, model, extra names, `{name, set}` (F2.14) | `agentSettings.cjs` |
+| "Connect" a found agent: the stat-only PATH search and the confirmation's options and texts (ADR-0088) | `findAgent.cjs` |
 | Sidecar adapter flags, environment and `--redact-env`, exit-2 fallback, restart gate (ADR-0060, ADR-0062) | `agentSidecar.cjs` |
 | Missing agent environment names read from the login shell (F2.14a, ADR-0080) | `loginShell.cjs` |
 | Renderer bridge types and API wrappers | `desktop/src/types.ts`, `desktop/src/api.ts`, `desktop/src/editor/api.ts` |
@@ -68,7 +70,8 @@ spec before changing an IPC or API boundary.
   there is no bridge call that returns a path. `isBodyAllowed` (in
   `allowlist.cjs`) forwards `POST /runs` and `POST /graphs/validate` only with
   the body keys `graph_grant`, `inputs`, `max_concurrency` (the per-run,
-  lower-only bound of ADR-0064; the engine checks the value) and `grant`, `text`; keep it a key
+  lower-only bound of ADR-0064; the engine checks the value), `graph_version` (the
+  version of the graph on screen, ADR-0021) and `grant`, `text`; keep it a key
   allow-list, since the Go decoder matches JSON keys case-insensitively.
   `POST /runs/{id}/cancel` (ADR-0079) has an empty key list: it is forwarded
   only when the renderer sent no body at all (`{}` and `null` are refused),
@@ -118,7 +121,9 @@ spec before changing an IPC or API boundary.
   plus extra names) of configured adapters; extra names are never removed.
   Each set agent name is passed once as `--redact-env`, deduplicated with the
   recording list, whose names are checked against the sidecar's environment.
-  A binary path enters only from main's file dialog; the bridge carries ids,
+  A binary path enters only from main's file dialog, or from main's stat-only
+  PATH search confirmed by the person in a native dialog (`ap:connectFoundAgent`,
+  ADR-0088, Cancel is the default); the bridge carries ids,
   base names, names, the model and `{name, set}` pairs (plus a login shell
   `reason` code), never a path or value.
   Agent environment names of configured adapters that main's environment
@@ -152,8 +157,25 @@ spec before changing an IPC or API boundary.
   derived from the file against the value the running sidecar was started
   with. Only a number crosses the bridge; the core count comes back in the
   `ap:executionSettings` view.
-- Keep the sidecar's stdin connected for shutdown, cancel streams before
-  quit, and retain the bounded forced-kill fallback. Sidecar/API failures
+- Leaving with unsaved edits (F2.1 requirement 18). The renderer reports one
+  boolean (`setUnsaved`) and nothing else about the draft; while it is set main
+  stops the window's `close` and asks with an async native dialog (Cancel is
+  default and Escape) without consulting the page, because Chromium gives up on
+  `beforeunload` after about half a second unless a debugger is attached. A
+  navigation to the shown page that starts while the bit is set is a reload:
+  stop it (deferred; stopping inside `did-start-navigation` crashes Electron)
+  and ask. The menu is not changed. `beforeunload`, registered only while
+  unsaved, covers an edit whose bit has not arrived; never ask once an allowed
+  navigation is under way. The bit is forgotten on `did-navigate` and
+  `render-process-gone`, not on `did-start-navigation`, which a blocked link
+  also fires. Only an answer to the save in progress counts. Act on an answer
+  later than the handler's turn: Electron ignores a reload issued right after a
+  cancelled unload. Discard destroys the window, or for a reload permits it
+  until the page is replaced. Test a busy page without a debugger
+  (`desktop/e2e/busy-page.cjs`); Playwright always attaches one.
+- Keep the sidecar's stdin connected for shutdown, end it and cancel streams
+  only in `will-quit` (`before-quit` also runs for a quit that is then
+  cancelled), and retain the bounded forced-kill fallback. Sidecar/API failures
   must remain visible as connection or request errors rather than a guessed
   execution outcome.
 
@@ -175,9 +197,11 @@ requirements, when describing implemented behavior.
 - Capability routes and `--codex-bin`: `desktop/test/allowlist.test.ts`,
   `desktop/test/capabilities-flags.test.ts`.
 - `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
+- PATH search, confirmation and `connectFoundAgent`: `desktop/test/connect-found-agent.test.ts`.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
 - Login shell read, precedence, parsing, failures and the value-free view: `desktop/test/login-shell.test.ts`.
 - `execution.json`, the core bound, the `--max-concurrency` argument and the save through the gate: `desktop/test/execution-settings.test.ts`.
+- Leaving with unsaved edits: `desktop/test/leave-guard.test.ts` (main), `desktop/test/unsaved-on-leave.test.tsx` and `unsaved-fields.test.tsx` (renderer), `desktop/e2e/demo.cjs` and `busy-page.cjs`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.
 - API auth, SSE and grant checks: `internal/api/server_test.go`,
   `internal/api/docs_test.go`.

@@ -40,7 +40,13 @@ Secret resolution belongs to the execution environment, not the graph authoring 
 Shell nodes are implemented (F3.8, ADR-0029): values are resolved once per run, delivered only to the assigned
 node through its environment and redacted from events and output. This limits who receives a value and detects
 leaks afterwards; it does not protect a value from the process it was granted to. The `local` (keychain) provider,
-Agent grants and policy enforcement are not implemented.
+Agent grants are not implemented. The execution policy (F3.9a) refuses some launches and changes, listed in
+`docs/graph-spec.md`; it is not a sandbox either.
+
+A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's
+`test_command` Gate; it does not confine what that process does or starts. A `test_command` Gate runs in the
+workspace its node wrote, so it is evidence only as far as the node could not change the check
+(F1.4b, "Security / trust considerations").
 
 A graph or `--input` that contains the resolved value of an assigned secret fails preflight with
 `secret_value_in_graph` or `secret_value_in_input` before the store copies the graph and before `run_started`
@@ -58,6 +64,27 @@ appear in a diagnostic; `run` and `serve` then refuse the graph with `secret_val
 not resolve secrets and cannot. Not yet covered: YAML syntax errors from the parser library, Agent and Gate
 configuration errors (`environment_refs`, `allowed_paths`, Gate inputs), and graph edit operation errors served to the
 desktop editor (`internal/adapter/yamlgraph/edit`), which quote the ids and names in the requested operation.
+
+## Resume of an interrupted run
+
+A resume trusts only what the nodes of the run could not have written, as far as the product can tell (ADR-0070,
+amendment 2026-12-26). The store of a resumable run lies outside the workspace of every Agent node that works in the
+shared workspace; `runs resume` starts only the adapter binaries its own flags name; the graph file and the stored
+`graph.yaml` must both match the recorded version; and decisions taken over from the log are named. Shell nodes and
+command Gates run with the user's rights and can write any store, so this does not cover them. The log and the launch
+manifest are not signed.
+
+## Run store and Git
+
+A run store directory that the runner creates gets a `.gitignore` holding `*`, so Git does not offer run history
+for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
+add the ignore rule yourself. This is not access control: every process running as the user can read the store.
+
+## Redaction forms
+
+Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,
+Base64, JSON-escaped, line-ending and per-line forms (ADR-0029). Redaction is best effort: other transformations
+are not recognized. The workspace scan looks for raw values in the content and names of changed files.
 
 ## Future blast radius model
 

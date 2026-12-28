@@ -60,6 +60,9 @@ func TestCLIHelperProcess(t *testing.T) {
 		for {
 			time.Sleep(time.Hour)
 		}
+	case "wait-stdin":
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		os.Exit(0)
 	case "ignore-term-wait":
 		waitIgnoringTerm()
 	case "write-wait":
@@ -175,6 +178,29 @@ func TestRunJSONAndHuman(t *testing.T) {
 	code, stdout, stderr = invoke(t, context.Background(), "run", path)
 	if code != 0 || strings.Count(stdout, "[work stdout]") != 1 || !strings.Contains(stderr, "Run succeeded") {
 		t.Fatalf("human: %d %q %q", code, stdout, stderr)
+	}
+}
+
+// The usage text names the termination flags of each command that takes them (F3.4).
+func TestUsageNamesTheTerminationFlags(t *testing.T) {
+	code, _, stderr := invoke(t, context.Background())
+	if code != 2 {
+		t.Fatalf("exit=%d", code)
+	}
+	for command, flags := range map[string][]string{
+		"agentplane run PATH": {"[--run-timeout D]", "[--cancel-grace D]"},
+		"agentplane serve ":   {"[--cancel-grace D]"},
+	} {
+		_, rest, found := strings.Cut(stderr, command)
+		text, _, _ := strings.Cut(rest, " | agentplane ")
+		if !found {
+			t.Fatalf("usage lacks %q", command)
+		}
+		for _, name := range flags {
+			if !strings.Contains(text, name) {
+				t.Errorf("usage of %q lacks %s: %s", command, name, text)
+			}
+		}
 	}
 }
 

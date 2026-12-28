@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AttemptCompare } from '../src/AttemptCompare'
 import { defaultPair } from '../src/compare'
-import { I18nProvider } from '../src/i18n/context'
 import { nodeView, reduceAll } from '../src/reducer'
 import { agentScopeLongIdentifiers } from '../src/storybook/fixtures'
 import { Breakable, breakParts } from '../src/ui/breakable'
@@ -55,9 +54,9 @@ describe('where identifiers are shown', () => {
     const node = nodeView(run, 'work')
     const pair = defaultPair(node)!
     const host = mount(
-      <I18nProvider locale="en">
+      <>
         <AttemptCompare run={run} node={node} kind="agent" from={pair.from} to={pair.to} onChange={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     const reason = host.querySelector('[data-testid="cmp-reason"]')!
     expect(reason.textContent).toBe('changed_files_outside_scope')

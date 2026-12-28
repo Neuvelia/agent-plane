@@ -1,10 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { AboutDialog, ShortcutsDialog, aboutStatusKey, copyText, diagnosticsText } from '../src/ui/dialogs'
 
 const noop = () => undefined
-const wrap = (node: React.ReactNode, locale: 'en' | 'pl' = 'en') => renderToStaticMarkup(<I18nProvider locale={locale}>{node}</I18nProvider>)
+const wrap = (node: React.ReactNode) => renderToStaticMarkup(node)
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 describe('Keyboard shortcuts dialog (F2.5c)', () => {
@@ -31,18 +30,13 @@ describe('Keyboard shortcuts dialog (F2.5c)', () => {
     expect(out).toMatch(/<button[^>]*data-testid="shortcuts-dialog-close"/)
     expect(out).not.toContain('<svg')
   })
-  it('is localised', () => {
-    const out = text(wrap(<ShortcutsDialog onClose={noop} />, 'pl'))
-    expect(out).toContain('Skróty klawiszowe')
-    expect(out).toContain('Zamknij')
-  })
 })
 
 describe('About dialog (F2.5c)', () => {
   it('shows the app version and checks the engine and run count, with Copy diagnostics before Close [F2.5c-AC8]', () => {
     const out = wrap(<AboutDialog appVersion="0.14.0" onClose={noop} />)
     expect(out).toContain('aria-labelledby="about-title"')
-    expect(text(out)).toContain('Everything stays local: nothing is sent anywhere.')
+    expect(text(out)).toContain('Agents you connect send what they work on to their own companies.')
     expect(out).toMatch(/data-testid="about-app">0\.14\.0</)
     expect(out).toMatch(/data-testid="about-engine">Checking…</)
     expect(out.indexOf('about-copy')).toBeLessThan(out.indexOf('about-dialog-close'))

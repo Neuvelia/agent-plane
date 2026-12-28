@@ -2,7 +2,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { AboutPane } from '../src/settings/about'
 
 // #239: a screen reader announces additions to a live region. Clicking Copy diagnostics twice
@@ -28,7 +27,7 @@ async function mountAbout(writeText: (text: string) => Promise<void>): Promise<H
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root?.render(<I18nProvider locale="en"><AboutPane view={{ state: 'disconnected' }} /></I18nProvider>))
+  await act(async () => root?.render(<><AboutPane view={{ state: 'disconnected' }} /></>))
   return host
 }
 

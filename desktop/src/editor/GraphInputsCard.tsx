@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button, Card, StateMessage } from '../ui/primitives'
 import { AddBindingForm } from './AddBindingForm'
 import { removeOp } from './bindings'
@@ -150,7 +150,7 @@ export function GraphInputsCard({ g, def, readOnly }: Props) {
               void send([{ op: 'add_graph_input', id: name.trim(), type, required }], t('editor.graphInputs.announce.added', { name: name.trim() })).then((ok) => ok && setName(''))
             }}
           >
-            <input className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphInputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphInputs.newName')} data-testid="add-graph-input-name" />
+            <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphInputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphInputs.newName')} data-testid="add-graph-input-name" />
             <select className="input" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('editor.graphInputs.newType')}>
               {PORT_TYPES.map((ty) => (
                 <option key={ty} value={ty}>

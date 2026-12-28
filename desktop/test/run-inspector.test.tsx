@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixIssueEvents from './fixtures/fix-issue-failed.json'
 import approveEvents from './fixtures/demo-approve.json'
 import { RunInspector } from '../src/inspector/RunInspector'
-import { I18nProvider } from '../src/i18n/context'
 import { createBridge, type BridgeRun } from '../src/storybook/bridge'
 import { summaryOf } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
@@ -57,9 +56,9 @@ async function show(events: ApEvent[], status: string, ending: BridgeRun['ending
   window.agentplane = createBridge({ runs: [{ summary: summaryOf(events, status), graph: fixGraph, yaml: '', events, ending }] })
   await act(async () => {
     root.render(
-      <I18nProvider>
+      <>
         <RunInspector runId={events[0]!.run_id} onBack={() => undefined} {...handlers} />
-      </I18nProvider>,
+      </>,
     )
   })
   // The stream coalesces events for a few milliseconds before rendering them.

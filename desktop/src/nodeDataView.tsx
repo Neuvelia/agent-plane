@@ -1,5 +1,5 @@
 import { EdgeValueBox, ValueFacts } from './editor/EdgeValueBox'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import type { MessageKey } from './i18n'
 import { COLLAPSE_BYTES, dataModel, sourceRef, type DataSource, type PortValueView } from './nodeData'
 import type { GraphPortSummary, GraphSummary } from './types'

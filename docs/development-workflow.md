@@ -111,6 +111,13 @@ and desktop `npm run check`, Electron e2e and Storybook smoke in another (see
 before the full gate. Use `desktop/AGENTS.md` to choose the local browser story
 smoke and Electron e2e for the affected behavior.
 
+The `go` line of `go.mod` (Go 1.26, at a fixed patch release) is the minimum
+toolchain; CI installs exactly that version. An older `go` with the default
+`GOTOOLCHAIN=auto` downloads it. Raise the line when a later patch release
+fixes the standard library. `golangci-lint` must be a build made
+with Go 1.26 or newer, such as 2.16.0, here and in
+`.github/workflows/ci.yml`: an older build refuses the module.
+
 A green check is necessary, not sufficient. Acceptance criteria still need human and reviewer inspection.
 
 ## CI matrix
@@ -144,7 +151,7 @@ build, bundle scan), builds `bin/agentplane`, installs the Playwright Chromium
 system dependencies (which also provide xvfb), then runs the real Electron app
 against the sidecar under `xvfb-run` (`e2e/demo.cjs`) and the Storybook smoke
 (`npm run stories:test`) on the `dist/` and `storybook-static/` the check
-built. The smoke renders every story in EN and PL, four at a time
+built. The smoke renders every story in the dark and light themes, four at a time
 (`AP_STORIES_WORKERS` overrides), and waits for the fit-view fade only on React
 Flow stories; it runs only when a pull request changes `desktop/`, `.agents/`
 or `.github/`, because stories use recorded fixtures and never start the
@@ -235,17 +242,6 @@ The reviewer should focus on:
 - missing failure tests;
 - unnecessary abstractions;
 - accidental coupling to future cloud/UI concerns.
-
-## Automated review (ReviewWarrior)
-
-Every non-draft pull request from a branch of this repository gets an automated
-review comment from ReviewWarrior and a `ReviewWarrior` commit status that fails on
-unresolved P0 or P1 findings. Fix a valid finding; dispute a wrong one with a comment
-that starts with `/review-warrior review` and gives the concrete, checkable reason.
-The automated review complements the review session above and the human review
-below; it does not replace them. Setup, the trust boundary and how to change the
-reviewer are in `.github/review-warrior/README.md`; the decision to send pull
-request content to the Anthropic API is ADR-0065.
 
 ## Human review
 

@@ -105,7 +105,7 @@ func remedy(nodeType, permission string) string {
 	if nodeType == "agent" {
 		switch permission {
 		case events.PolicyPermissionPathsWrite:
-			return "Agent write containment needs isolation: worktree on this node and the integration refusal of F3.9a T7; run in audit mode until then"
+			return "set isolation: worktree on this node (a loop Agent listed in units), so that a change outside paths.write is refused at integration, or run in audit mode"
 		case events.PolicyPermissionNetwork:
 			return "Agent network needs the pinned Codex sandbox setting (F3.9b); run in audit mode until then"
 		}

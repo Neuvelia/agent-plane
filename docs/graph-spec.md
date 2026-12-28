@@ -326,6 +326,11 @@ enter stdin as advisory data; neither is automatically read or enforced.
 
 Workspace must canonicalize to a non-bare initialized Git worktree root with
 HEAD. Unresolved stages, submodules and unsupported filesystem entries fail.
+
+Codex runs with `--sandbox workspace-write`, which limits where its commands write, not what they read: it can read any
+file the user can. The adapter passes `--ignore-rules` when `codex exec --help` lists it, so saved execution rules
+cannot take a command out of the sandbox; a CLI without the flag still runs with them. A change to a Git control file
+during the run fails it with `codex_git` (ADR-0010, amendment 2026-12-26).
 Git evidence compares index blob/mode/stage and working-file existence/mode/
 content, including nonignored untracked files. Symlinks are hashed by link
 text; symlink ancestors and unsafe paths fail. Unchanged baseline dirt is
@@ -360,7 +365,7 @@ in v1: only the file tools Read, Edit, Write, Glob and Grep are enabled. Changed
 `observed` provenance, as for Codex. The protocol, including every CLI flag the adapter passes and checks in `--help`, is ASSUMED until the spike
 (`validation/F1.2b-claude-code-spike.md`) and smoke (`validation/F1.2b-claude-code-smoke.md`) run; both are
 NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundled template
-`.agents/templates/fix-issue-claude.yaml` (ADR-0052) and ADR-0051.
+`.agents/templates/fix-issue.yaml` with Claude Code chosen (ADR-0089) and ADR-0051.
 
 ```yaml
     config:
@@ -375,7 +380,8 @@ NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundl
 `--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
 Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5); no ambient
 environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
-allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json` or `.cursor/hooks.json` fails with
+allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json`,
+`.cursor/hooks.json`, `.cursor/sandbox.json`, `.claude/settings.json` or `.claude/settings.local.json` fails with
 `cursor_workspace_config`. Changed files come from Git with `observed` provenance, as for Codex. The protocol
 is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike.md`) and smoke
 (`validation/F1.2d-cursor-cli-smoke.md`) run; both are NOT RUN. See
@@ -412,8 +418,10 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
 `adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter grok --grok-bin /absolute/path/to/grok --redact-env XAI_API_KEY`. Authentication is `XAI_API_KEY`, which must be named in
 `environment_refs` (ADR-0055 D3) and, when set, in `--redact-env` (ADR-0058); no ambient environment is forwarded, and `HOME`,
-`GROK_HOME` and `GROK_CONFIG_DIR` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
-any other tool fails the run with `grok_permissions`. A `.grok` or `.env` entry in the workspace or any parent directory
+`GROK_HOME`, `GROK_CONFIG_DIR` and the `GROK_CLAUDE_*_ENABLED` / `GROK_CURSOR_*_ENABLED` switches the adapter sets to
+`false` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
+any other tool fails the run with `grok_permissions`. A `.grok`, `.env`, `.mcp.json`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.cursor/hooks.json` or `.cursor/mcp.json` entry in the workspace or any parent directory
 fails with `grok_workspace_config`. The result is the CLI's `--json-schema` structured output `{summary, artifacts}`.
 Changed files come from Git with `observed` provenance. The protocol is an unconfirmed assumption until the spike
 (`validation/F1.2e-grok-build-spike.md`) and smoke (`validation/F1.2e-grok-build-smoke.md`) run; both are NOT RUN. See
@@ -433,7 +441,10 @@ Changed files come from Git with `observed` provenance. The protocol is an uncon
 only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
 (ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
 GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
-`.github/hooks`, `.copilot`, `.mcp.json` or `.vscode/mcp.json`, or a parent directory holding one of these (except `.copilot` in the real user home, owner decision A),
+`.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
+`.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `.claude/settings.json` or
+`.claude/settings.local.json`, or a parent directory holding one of these (except `.copilot`, `.claude/settings.json` and
+`.claude/settings.local.json` in the real user home, owner decision A),
 fails with `copilot_workspace_config`; instruction files are untrusted context. The final assistant message must be exactly
 one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance. The protocol is an unconfirmed
 assumption until the spike (`validation/F1.2f-copilot-cli-spike.md`) and smoke (`validation/F1.2f-copilot-cli-smoke.md`)
@@ -662,6 +673,10 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
 ## Parsing and serialization
 
 - A graph definition is exactly one YAML document.
+- Anchors, aliases and merge keys are read, within limits: no value contains
+  itself, values nest at most 200 deep (counted through aliases), and aliases add
+  at most 100,000 values (plus one per input byte). A document over a limit is a
+  parse error that names the line (ADR-0001 amendment).
 - `schema_version` is required, must be a YAML integer, and schemas 0 and 1
   are supported. Any other version is rejected with the unsupported-version
   error, which is also how an older build rejects a v1 graph.
@@ -760,7 +775,7 @@ secrets:
 
 ## Execution policy (F3.9a T1, ADR-0029)
 
-**A policy is evaluated but not yet enforced by any mechanism.** Since F3.9a T4
+**A policy is not a sandbox: only the permissions named below are enforced.** Since F3.9a T4
 every run evaluates a declared policy before `run_started`: it decides each
 permission's enforcement state on this machine, admits or denies secret grants,
 prints the permissions report (`agentplane run`) and records one
@@ -770,17 +785,48 @@ run a sidecar starts; the effective mode is the stronger of the runner's and
 the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
 this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events; under `serve`, `POST /runs`
-refuses the run with 422 and writes no store entry): today that is every Shell request
-(launcher enforcement is T5, kernel confinement F3.9b) and every Agent request
-(`paths.write` under `isolation: worktree` becomes `contained` with the
-integration refusal of T7). A node holding a secret in
+refuses the run with 422 and writes no store entry). Enforced today: Shell
+`shell` and `commands` (the launcher, F3.9a T6a) and Agent `paths.write` under
+`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `paths.write` and
+`network` (kernel mechanisms, F3.9b), Agent `paths.write` without
+`isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`), and a node
 that fails policy preflight has its grants denied (`secret_policy_denied`);
 nothing is resolved for a denied grant. A `paths.write` pattern whose directory
 leaves the node's root through a symbolic link fails preflight in enforce mode
 (`policy_root_escapes`); in audit mode it is a warning in the report and the
-permission is recorded `unenforceable`. Violations are T6; the integration refusal for isolated
-Agents is T7. A `policy` holding only `human_gate_at` (below) is not an execution
+permission is recorded `unenforceable`.
+
+**`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
+`config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the
+two may differ. The Agent can still write anywhere in its worktree. After each
+attempt, after every Gate verdict (red included) and after a red baseline check,
+the runtime lists what integration would deliver compared with the run's base
+commit: it stages as the snapshot does, but into a private copy of the index and
+a private object directory, so the worktree and the repository are not written.
+Changed, committed and deleted files and both names of a rename count. **Files
+the Gate writes count too** (reports, caches, coverage): Git must ignore them or
+`paths.write` must cover them. A path
+outside the patterns ends the node at once as `policy_blocked` (a `blocked`
+`policy_violation` with reason `out_of_scope_write`, a red `execution_policy`
+check, no retry, nothing integrated). The block is what the node reports even
+when the attempt also failed or timed out: a timed-out attempt that left such a
+file is blocked and not retried. The integration step repeats the check,
+also against what the merge would change on the integration tip, because a merge
+follows renames that other units made; a refusal there withdraws the node's
+accepted outputs, while its `attempt_finished` and `return_envelope` events,
+recorded before it, stay in the trace. When only the merged tree is outside the
+patterns, the failure says that merging with another unit's rename would place
+the change there. The unit's ref (`refs/agentplane/<run>/units/...`) then keeps
+the refused content and is listed as not integrated. In `audit` mode an out-of-scope Agent
+write is one `recorded` violation over the node's scan window, in a shared
+workspace (a Git work tree root) or a worktree, and changes nothing.
+
+Limits: the worktree is no sandbox, and a write to an absolute path outside it
+is not seen; files ignored by Git are not checked in `enforce` because they are
+not integrated, while the `audit` window includes them. The approval
+level (F3.9d) reads a recorded `out_of_scope_write` of every node run it covers.
+A `policy` holding only `human_gate_at` (below) is not an execution
 policy: it draws no report and no event.
 
 A graph may declare an optional top-level `policy` and a Shell or Agent node an
@@ -831,6 +877,11 @@ nodes:
   Gate or an unknown type). A top-level `policy` that is not a mapping is a parse
   error that describes the shape only. A policy cannot grant secrets: a
   `secrets` key is unknown.
+- A node's `shell` and `commands` also govern the command of its loop's
+  `test_command` Gate (refused and `policy_blocked` in enforce, recorded in audit).
+  The Gate runs in the workspace the node wrote; see
+  [F1.4b](features/F1.4b-test-command-loop-check.md) for what that means for the
+  meaning of a green check.
 - `human_gate_at: L2|L3` (F3.9d T2, ADR-0078 decision 4) is a static check that
   validation applies in full; nothing is evaluated or blocked at run time. Each node
   gets a static level from the graph file (`blastradius.StaticLevel`): a Shell node
