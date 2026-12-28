@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // blob returns the exact content of name in commit; gitIn trims it.

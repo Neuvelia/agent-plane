@@ -6,9 +6,9 @@ import (
 	"maps"
 	"slices"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // finishOnly ends the run without starting a node (F3.3 FR3). It reads no value,

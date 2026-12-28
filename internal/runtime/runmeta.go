@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // RunMetadata is the optional provenance recorded in run_started.

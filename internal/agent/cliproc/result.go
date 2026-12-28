@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // ResultContract validates the `{summary, artifacts}` result object every CLI

@@ -3,8 +3,8 @@ package shell
 import (
 	"fmt"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // Configuration errors reach the terminal, logs and API responses before the

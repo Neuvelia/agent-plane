@@ -31,7 +31,7 @@ export interface AgentRowView {
 }
 
 export interface AgentSettingsView {
-  /** `failed`: `agentplane adapters --json` did not answer; the sidecar runs no adapter. */
+  /** `failed`: `tarmind adapters --json` did not answer; the sidecar runs no adapter. */
   catalogue: 'unread' | 'ok' | 'failed'
   /** agents.json exists but was rejected as a whole and counts as nothing configured. */
   ignored: boolean

@@ -3,9 +3,9 @@
 package gate
 
 import (
-	"agentplane/internal/testenv"
 	"context"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/proctree"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // blockingGate starts a Gate whose fake diff spawns a background grandchild,

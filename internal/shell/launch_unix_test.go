@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // writeTool writes an executable script named tool into a new directory. It

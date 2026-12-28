@@ -7,11 +7,11 @@ import (
 	"sort"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/scope"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 const nodeTypeAgent = "agent"

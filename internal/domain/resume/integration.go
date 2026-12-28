@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // IntegrationReset moves the integration ref back to the last commit of kept

@@ -13,14 +13,14 @@ import (
 	"sync"
 	"testing"
 
-	"agentplane/internal/adapter/attemptdiff"
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/adapter/attemptdiff"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // realDiffer composes internal/adapter/attemptdiff behind the runtime port, as

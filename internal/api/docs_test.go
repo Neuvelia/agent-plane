@@ -13,10 +13,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/runtime"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 const pairGraph = `schema_version: 0
@@ -600,7 +600,7 @@ func TestAtomicWriteLeavesNothingBehindOnFailure(t *testing.T) {
 	if disk, _ := os.ReadFile(target); string(disk) != "old\n" {
 		t.Errorf("unrelated file changed")
 	}
-	left, _ := filepath.Glob(filepath.Join(dir, ".agentplane-save-*"))
+	left, _ := filepath.Glob(filepath.Join(dir, ".tarmind-save-*"))
 	if len(left) != 0 {
 		t.Errorf("temporary files left behind: %v", left)
 	}
@@ -615,7 +615,7 @@ func TestAtomicWriteLeavesNothingBehindOnFailure(t *testing.T) {
 	if disk, _ := os.ReadFile(final); string(disk) != "first\n" {
 		t.Errorf("create-only overwrote: %q", disk)
 	}
-	left, _ = filepath.Glob(filepath.Join(dir, ".agentplane-save-*"))
+	left, _ = filepath.Glob(filepath.Join(dir, ".tarmind-save-*"))
 	if len(left) != 0 {
 		t.Errorf("temporary files left behind: %v", left)
 	}

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Translation is one decision the importer took: what the source says and what

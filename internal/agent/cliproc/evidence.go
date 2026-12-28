@@ -4,11 +4,11 @@ import (
 	"context"
 	"path/filepath"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // Workspaces is the Git workspace evidence port every CLI adapter shares. The
-// composition root implements it over internal/gitstate (cmd/agentplane
+// composition root implements it over internal/gitstate (cmd/tarmind
 // gitEvidence), so no adapter imports the Git adapter (R2). Its four methods
 // predate the shared package; they moved here unchanged from each adapter.
 type Workspaces interface {

@@ -146,8 +146,8 @@ describe('event tail', () => {
     const sha = '0123456789abcdef0123456789abcdef01234567'
     const stream: ApEvent[] = [
       { ...base, type: 'workspace_prepared', sequence: 1, node_id: 'n', node_run_id: 'nr', payload: { base_sha: sha, mode: 'worktree', path: '/w', source_root: '/s' } },
-      { ...base, type: 'workspace_integrated', sequence: 2, node_id: 'n', node_run_id: 'nr', attempt_id: 'a', payload: { unit_ref: 'refs/agentplane/r/units/n-0123456789abcdef', unit_commit: sha, integrated_ref: 'refs/agentplane/r/integrated', integrated_commit: sha, changed_paths: 1 } },
-      { ...base, type: 'workspace_conflict', sequence: 3, node_id: 'n', node_run_id: 'nr', attempt_id: 'a', payload: { unit_ref: 'refs/agentplane/r/units/n-0123456789abcdef', unit_commit: sha, tip_commit: sha, paths: ['a.txt'], omitted: 0 } },
+      { ...base, type: 'workspace_integrated', sequence: 2, node_id: 'n', node_run_id: 'nr', attempt_id: 'a', payload: { unit_ref: 'refs/tarmind/r/units/n-0123456789abcdef', unit_commit: sha, integrated_ref: 'refs/tarmind/r/integrated', integrated_commit: sha, changed_paths: 1 } },
+      { ...base, type: 'workspace_conflict', sequence: 3, node_id: 'n', node_run_id: 'nr', attempt_id: 'a', payload: { unit_ref: 'refs/tarmind/r/units/n-0123456789abcdef', unit_commit: sha, tip_commit: sha, paths: ['a.txt'], omitted: 0 } },
       { ...base, type: 'workspace_released', sequence: 4, node_id: 'n', node_run_id: 'nr', payload: { action: 'retained', reason: 'conflict', path: '/w' } },
       { ...base, type: 'source_workspace_changed', sequence: 5, payload: { paths: [], omitted: 0, indeterminate: true } },
     ]

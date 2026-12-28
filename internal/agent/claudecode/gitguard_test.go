@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // failingGitDir is a Workspaces whose Git directory cannot be resolved.

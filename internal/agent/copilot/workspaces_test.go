@@ -3,12 +3,12 @@ package copilot
 import (
 	"context"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // testWorkspaces is the test-side implementation of the Git evidence port that
-// cmd/agentplane supplies in production. Test imports are not subject to the
+// cmd/tarmind supplies in production. Test imports are not subject to the
 // production layer rules.
 type testWorkspaces struct{}
 
@@ -28,7 +28,7 @@ func (testWorkspaces) Begin(ctx context.Context, root string) (Observation, erro
 	return testObservation{root: root, before: before, ignored: ignored}, nil
 }
 
-// GitGuard builds the shared guard from gitstate, as cmd/agentplane does.
+// GitGuard builds the shared guard from gitstate, as cmd/tarmind does.
 func (testWorkspaces) GitGuard(ctx context.Context, root string) (agent.GitGuard, error) {
 	guard, err := gitstate.NewGuard(ctx, root, gitstate.GitControlPaths)
 	if err != nil {

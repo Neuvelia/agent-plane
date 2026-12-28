@@ -11,8 +11,8 @@ import (
 	"slices"
 	"time"
 
-	"agentplane/internal/gitlocate"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // RunClass classifies why a controlled Git invocation failed. It never carries

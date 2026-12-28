@@ -1,10 +1,10 @@
 package trace
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/domain/events"
 	"context"
 	"encoding/json"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"strings"
 	"testing"
 )

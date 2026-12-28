@@ -8,7 +8,7 @@ import type { SidecarPlan } from '../electron/agentSidecar.cjs'
 import type { RecordingPreference } from '../electron/recording.cjs'
 import { absPath } from './absPath'
 
-// Recorded from `agentplane adapters --json`: the table and its provider names come from the engine.
+// Recorded from `tarmind adapters --json`: the table and its provider names come from the engine.
 const catalogue = parseCatalogue(readFileSync(join(__dirname, 'fixtures', 'adapters-catalogue.json'), 'utf8'))!
 const MARKER = 'sk-marker-7f3c1e'
 const OFF: RecordingPreference = { enabled: false, redactEnv: [], diffs: false }
@@ -129,9 +129,9 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
   })
 })
 
-describe('AGENTPLANE_CODEX_BIN fallback (F2.14 requirement 5)', () => {
-  it('[F2.14-AC7] with only AGENTPLANE_CODEX_BIN set, Codex is registered from it as the deprecated source', () => {
-    const p = plan({ adapters: {} }, { env: { AGENTPLANE_CODEX_BIN: absPath('/env/codex') } })
+describe('TARMIND_CODEX_BIN fallback (F2.14 requirement 5)', () => {
+  it('[F2.14-AC7] with only TARMIND_CODEX_BIN set, Codex is registered from it as the deprecated source', () => {
+    const p = plan({ adapters: {} }, { env: { TARMIND_CODEX_BIN: absPath('/env/codex') } })
     expect(p.args).toEqual(['--codex-bin', absPath('/env/codex')])
     expect(p.configured).toEqual([{ id: 'codex', source: 'env_fallback', hasOption: false }])
   })
@@ -143,16 +143,16 @@ describe('AGENTPLANE_CODEX_BIN fallback (F2.14 requirement 5)', () => {
   })
 
   it('[F2.14-AC7] with both, the chosen path wins', () => {
-    const p = plan({ adapters: { codex: { path: '/chosen/codex' } } }, { env: { AGENTPLANE_CODEX_BIN: absPath('/env/codex') } })
+    const p = plan({ adapters: { codex: { path: '/chosen/codex' } } }, { env: { TARMIND_CODEX_BIN: absPath('/env/codex') } })
     expect(p.args).toEqual(['--codex-bin', '/chosen/codex'])
   })
 
-  it('[F2.14-AC7] a relative AGENTPLANE_CODEX_BIN registers nothing', () => {
-    expect(plan({ adapters: {} }, { env: { AGENTPLANE_CODEX_BIN: 'codex' } }).args).toEqual([])
+  it('[F2.14-AC7] a relative TARMIND_CODEX_BIN registers nothing', () => {
+    expect(plan({ adapters: {} }, { env: { TARMIND_CODEX_BIN: 'codex' } }).args).toEqual([])
   })
 })
 
-const usageExit = () => Object.assign(new Error('agentplane serve exited with code 2'), { exitCode: 2 })
+const usageExit = () => Object.assign(new Error('tarmind serve exited with code 2'), { exitCode: 2 })
 
 describe('serve refuses the agent configuration (F2.14 Failure behavior)', () => {
   const config: AgentConfig = { adapters: { claude: { path: '/opt/claude' }, opencode: { path: '/opt/oc', model: 'bad' } } }

@@ -4,7 +4,7 @@ import rejectEvents from './fixtures/demo-reject.json'
 import { MAX_LOG_CHARS, classifyEnd, streamLost, displayStatus, initialRun, nodeView, pendingApprovals, presentRun, reduce, reduceAll, settle } from '../src/reducer'
 import type { ApEvent } from '../src/types'
 
-// Both fixtures are real event streams recorded from `agentplane run
+// Both fixtures are real event streams recorded from `tarmind run
 // .agents/graphs/demo-vertical.yaml --approve|--reject approve --json`.
 const approve = approveEvents as unknown as ApEvent[]
 const reject = rejectEvents as unknown as ApEvent[]

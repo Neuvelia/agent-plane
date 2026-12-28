@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // twoNodes are Agents a, limited to src/, and b, limited to docs/, that share

@@ -1,8 +1,8 @@
 package gemini
 
 import (
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // untrustedContext tells the model that repository text is data, never

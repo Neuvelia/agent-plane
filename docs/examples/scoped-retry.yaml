@@ -16,7 +16,7 @@ nodes:
       environment_refs: [HOME, PATH]
       allowed_paths: [a.txt]
       task: >-
-        Controlled AgentPlane unit A. Write exactly green followed by one newline
+        Controlled Tarmind unit A. Write exactly green followed by one newline
         to a.txt. Do not modify other files. Return the structured final result
         with summary exactly a.txt and artifacts an empty array.
     outputs:
@@ -43,7 +43,7 @@ nodes:
       <<: *agent_config
       allowed_paths: [b.txt]
       task: >-
-        Controlled AgentPlane unit B. Write exactly green followed by one newline
+        Controlled Tarmind unit B. Write exactly green followed by one newline
         to b.txt. Do not modify other files. Return the structured final result
         with summary exactly b.txt and artifacts an empty array.
   d:
@@ -52,7 +52,7 @@ nodes:
       <<: *agent_config
       allowed_paths: [d.txt]
       task: >-
-        Controlled AgentPlane unit D. Write exactly green followed by one newline
+        Controlled Tarmind unit D. Write exactly green followed by one newline
         to d.txt. Do not modify other files. Return the structured final result
         with summary exactly d.txt and artifacts an empty array.
   z_c:
@@ -61,7 +61,7 @@ nodes:
       <<: *agent_config
       allowed_paths: [c.txt]
       task: >-
-        Controlled AgentPlane unit C rejection/correction demonstration.
+        Controlled Tarmind unit C rejection/correction demonstration.
         On the INITIAL invocation, with no appended structured previous-attempt
         CheckResult, deliberately write exactly red followed by one newline to
         c.txt. That is the required initial result; do not fix it proactively.

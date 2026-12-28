@@ -2,7 +2,7 @@
 
 ## Project mission
 
-AgentPlane is a local-first execution and control plane for AI coding agents.
+Tarmind is a local-first execution and control plane for AI coding agents.
 
 The product is not an agent framework and not a generic workflow builder. It orchestrates existing agents and deterministic tools, records their execution, validates outputs, retries the smallest failed unit, and exposes evidence for debugging and human approval.
 
@@ -227,7 +227,7 @@ Do not log secrets. Do not silently widen filesystem or process permissions.
 Expected high-level layout:
 
 ```text
-cmd/agentplane/          CLI entrypoint
+cmd/tarmind/             CLI entrypoint
 internal/domain/         graph (schema, validation, bindings), events and run vocabulary
 internal/adapter/        YAML graph parsing and edit operations, system clock and IDs
 internal/app/            application services shared by the engine (trace collector)
@@ -586,7 +586,7 @@ Tests:
 ## Clean architecture rules
 
 Layers, inside out: domain -> application -> adapters / delivery -> composition
-root (`cmd/agentplane`).
+root (`cmd/tarmind`).
 
 - R1 Dependencies point inward only. Domain imports nothing from this project
   and only the standard library. Application imports domain and never an
@@ -605,7 +605,7 @@ root (`cmd/agentplane`).
 - R6 Only domain and application decide state transitions, retries and
   acceptance. Adapters report facts. The API and CLI observe and steer through
   use cases and contain no scheduling or business rules.
-- R7 `cmd/agentplane` is the only composition root: it builds concrete adapters
+- R7 `cmd/tarmind` is the only composition root: it builds concrete adapters
   and wires them into use cases. `main` stays thin.
 - R8 No global mutable state, no side-effecting `init()`, no import cycles.
   Dependencies are passed explicitly.

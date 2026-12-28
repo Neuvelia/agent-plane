@@ -1,4 +1,4 @@
-// Wire shapes of the AgentPlane event stream (event schema 24; older schemas are
+// Wire shapes of the Tarmind event stream (event schema 24; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
@@ -235,7 +235,7 @@ export interface AgentRow {
   id: string
   display: string
   file: string | null
-  /** `env_fallback`: from AGENTPLANE_CODEX_BIN (deprecated, read-only). */
+  /** `env_fallback`: from TARMIND_CODEX_BIN (deprecated, read-only). */
   source: 'chosen' | 'env_fallback' | 'none'
   option: { placeholder: string } | null
   model: string | null
@@ -289,7 +289,7 @@ export type EngineStateName = 'running' | 'starting' | 'stopped'
 
 declare global {
   interface Window {
-    agentplane: {
+    tarmind: {
       /** Desktop app version (Electron app.getVersion()); read-only, display only (F2.11). */
       readonly appVersion: string
       request: <T = unknown>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown) => Promise<ApiResponse<T>>

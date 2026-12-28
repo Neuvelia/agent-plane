@@ -3,11 +3,11 @@
 package trace
 
 import (
-	"agentplane/internal/domain/events"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"sync"
 	"time"
 )

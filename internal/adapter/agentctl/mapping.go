@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Format is the --from value and metadata.import.format.

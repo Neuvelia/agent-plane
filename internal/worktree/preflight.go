@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/canonpath"
-	"agentplane/internal/gitstate"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 const (

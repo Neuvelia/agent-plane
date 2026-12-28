@@ -13,10 +13,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // maxRecord bounds one stream-json record, one capability probe response and

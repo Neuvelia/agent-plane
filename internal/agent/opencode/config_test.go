@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 func TestPrivateConfigDirLeavesWorkspaceClean(t *testing.T) {
@@ -30,7 +30,7 @@ printf '{}' >"$HOME/.local/share/opencode/auth.json"
 	}
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
 	config, _ := os.ReadFile(filepath.Join(records, "config-path"))
-	if len(home) == 0 || within(d, string(home)) || within(d, string(config)) || string(config) != filepath.Join(string(home), "agentplane", "opencode.json") {
+	if len(home) == 0 || within(d, string(home)) || within(d, string(config)) || string(config) != filepath.Join(string(home), "tarmind", "opencode.json") {
 		t.Fatalf("home=%q config=%q workspace=%q", home, config, d)
 	}
 	if mode, _ := os.ReadFile(filepath.Join(records, "config-mode")); strings.TrimSpace(string(mode)) != "-r--------" {
@@ -39,7 +39,7 @@ printf '{}' >"$HOME/.local/share/opencode/auth.json"
 	if _, err := os.Stat(string(home)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("private home was not removed: %v", err)
 	}
-	for _, name := range []string{".opencode", "opencode.json", ".local", ".config", "agentplane"} {
+	for _, name := range []string{".opencode", "opencode.json", ".local", ".config", "tarmind"} {
 		if _, err := os.Stat(filepath.Join(d, name)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("%s reached the workspace", name)
 		}

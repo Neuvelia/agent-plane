@@ -15,8 +15,8 @@ import (
 	"sync"
 	"testing"
 
-	"agentplane/internal/gitstate"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func newRepoServer(t *testing.T) (*Server, *httptest.Server) {

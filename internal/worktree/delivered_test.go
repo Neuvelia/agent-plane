@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 // What an integration would deliver, and the refusal of a unit that leaves its

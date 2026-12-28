@@ -43,8 +43,8 @@ Example:
 ```bash
 git switch main
 git pull --ff-only
-git worktree add ../agentplane-F0.1 -b codex/F0.1-graph-schema
-cd ../agentplane-F0.1
+git worktree add ../tarmind-F0.1 -b codex/F0.1-graph-schema
+cd ../tarmind-F0.1
 ```
 
 Use one active feature per worktree when possible.
@@ -147,7 +147,7 @@ build`; lint and `-race` stay Linux-only. Linux and macOS are required targets.
 
 `desktop` runs `npm ci --ignore-scripts` (Electron fetches its binary on
 first launch) and `npm run check` (typecheck, reducer tests, build, Storybook
-build, bundle scan), builds `bin/agentplane`, installs the Playwright Chromium
+build, bundle scan), builds `bin/tarmind`, installs the Playwright Chromium
 system dependencies (which also provide xvfb), then runs the real Electron app
 against the sidecar under `xvfb-run` (`e2e/demo.cjs`) and the Storybook smoke
 (`npm run stories:test`) on the `dist/` and `storybook-static/` the check
@@ -170,7 +170,7 @@ a darwin/arm64 binary that reports the app's version, the ad-hoc signature
 verifies, `app.asar` holds no sources, tests, source maps or `node_modules`,
 and the mounted image holds the app and an `Applications` link. Last it starts
 the app with `open` (LaunchServices, as the Finder or Dock does) with
-`AGENTPLANE_BIN=/usr/bin/false`, waits for the bundled sidecar's `serve`, quits
+`TARMIND_BIN=/usr/bin/false`, waits for the bundled sidecar's `serve`, quits
 the app and expects no sidecar left. Then it starts a copy of the app whose
 sidecar is a plain `go build` (`0.0.0-dev`) and expects the version error and
 no `serve`. It publishes nothing, uploads no artifact and uses no secret.

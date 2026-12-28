@@ -3,8 +3,8 @@ package fieldstest
 import (
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // PortSpec is a validator of declared outputs and the ports it allows.

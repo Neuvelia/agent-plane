@@ -3,7 +3,7 @@ package blastradius
 import (
 	"unicode/utf8"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Level is an ordered blast radius level: L1 < L2 < L3. The zero value is not

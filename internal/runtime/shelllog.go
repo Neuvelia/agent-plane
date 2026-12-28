@@ -1,7 +1,7 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // ShellLogs is the port behind --keep-shell-logs (F3.5, ADR-0074 decisions 5-7).

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // Errors returned by CancelHandle.RequestUserCancel.

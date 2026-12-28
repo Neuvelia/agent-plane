@@ -3,12 +3,12 @@ package codex
 import (
 	"context"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
-// testWorkspaces supplies the Git guard that cmd/agentplane supplies in
+// testWorkspaces supplies the Git guard that cmd/tarmind supplies in
 // production. This adapter uses no other method of the port.
 type testWorkspaces struct{ cliproc.Workspaces }
 

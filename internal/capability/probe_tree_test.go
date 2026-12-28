@@ -3,8 +3,8 @@
 package capability
 
 import (
-	"agentplane/internal/testenv"
 	"context"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 	"os"
 	"path/filepath"
 	"strconv"

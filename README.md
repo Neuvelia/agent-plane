@@ -1,6 +1,6 @@
-# AgentPlane
+# Tarmind
 
-AgentPlane is a local-first execution and control plane for AI coding agents.
+Tarmind is a local-first execution and control plane for AI coding agents.
 
 The project focuses on orchestration, deterministic validation, bounded correction loops, execution traces, and human control. It is intentionally not another agent framework.
 
@@ -39,9 +39,9 @@ deterministically.
 
 ```text
 AGENTS.md                  Durable instructions for coding agents
-cmd/agentplane/            CLI entrypoint
+cmd/tarmind/               CLI entrypoint
 internal/                  Runtime implementation packages
-.agents/graphs/            Example AgentPlane graph definitions
+.agents/graphs/            Example Tarmind graph definitions
 docs/architecture.md       Product/runtime architecture contract
 docs/domain-model.md       Core entities and invariants
 docs/graph-spec.md         Graph Definition Schema v0 draft
@@ -65,13 +65,13 @@ make check
 Build the CLI:
 
 ```bash
-go build -o bin/agentplane ./cmd/agentplane
-./bin/agentplane version
-./bin/agentplane graph validate .agents/graphs/hello-parallel.yaml
-./bin/agentplane run .agents/graphs/hello-parallel.yaml --max-concurrency 2
-./bin/agentplane run .agents/graphs/hello-parallel.yaml --watch
-./bin/agentplane run .agents/graphs/hello-parallel.yaml --json
-./bin/agentplane run .agents/graphs/phase0-cli.yaml --input message=hello --json
+go build -o bin/tarmind ./cmd/tarmind
+./bin/tarmind version
+./bin/tarmind graph validate .agents/graphs/hello-parallel.yaml
+./bin/tarmind run .agents/graphs/hello-parallel.yaml --max-concurrency 2
+./bin/tarmind run .agents/graphs/hello-parallel.yaml --watch
+./bin/tarmind run .agents/graphs/hello-parallel.yaml --json
+./bin/tarmind run .agents/graphs/phase0-cli.yaml --input message=hello --json
 ```
 
 ## Install / run from a .dmg (macOS arm64)
@@ -83,27 +83,27 @@ an Apple silicon Mac with Go, Node.js 24 and the repository checked out:
 
 ```bash
 make desktop-package
-open desktop/release/AgentPlane-0.0.0-arm64.dmg   # the name carries desktop/package.json's version
+open desktop/release/Tarmind-0.0.0-arm64.dmg   # the name carries desktop/package.json's version
 ```
 
-Drag `AgentPlane.app` to Applications and start it from there. The app runs
-only the engine inside its own bundle (`Contents/Resources/bin/agentplane`,
-built by the same command and stamped with the app's version); `AGENTPLANE_BIN`
+Drag `Tarmind.app` to Applications and start it from there. The app runs
+only the engine inside its own bundle (`Contents/Resources/bin/tarmind`,
+built by the same command and stamped with the app's version); `TARMIND_BIN`
 is ignored by a packaged app, and an engine of another version is refused
 with an error naming both versions. Runs and settings live in the same
-user-data directory as `npm start` (`~/Library/Application Support/agentplane-desktop`).
+user-data directory as `npm start` (`~/Library/Application Support/tarmind-desktop`).
 
 The app is not signed with a Developer ID and not notarized (ad-hoc signature
 only). A `.dmg` you built on the same Mac opens without a warning. A copy
 that was downloaded or sent from another computer is quarantined, and macOS
 blocks its first start once. Approve it once, either:
 
-- right-click (Control-click) `AgentPlane.app` in Finder, choose **Open**, then
+- right-click (Control-click) `Tarmind.app` in Finder, choose **Open**, then
   **Open** again (macOS 14 and earlier), or
 - start it once, then open **System Settings → Privacy & Security** and choose
-  **Open Anyway** next to the AgentPlane message (macOS 15 and later), or
+  **Open Anyway** next to the Tarmind message (macOS 15 and later), or
 - remove the quarantine attribute from that one app in a terminal:
-  `xattr -dr com.apple.quarantine /Applications/AgentPlane.app`.
+  `xattr -dr com.apple.quarantine /Applications/Tarmind.app`.
 
 Do not turn off Gatekeeper globally. Provider keys exported in `~/.zshrc`
 or `~/.zprofile` reach a configured agent when the app is started from the
@@ -116,29 +116,29 @@ or downloads, no auto-update (the app makes no update request).
 ## CLI runner
 
 ```text
-agentplane graph validate PATH [--json]
-agentplane graph permissions PATH [--json]
-agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
-agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
-agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
-agentplane adapters [--json]
-agentplane runs list [--store-dir DIR] [--json]
-agentplane runs show RUN_ID [--store-dir DIR] [--json]
-agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--json | --watch]
-agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
-agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
-agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
-agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
-agentplane self-check
-agentplane version
+tarmind graph validate PATH [--json]
+tarmind graph permissions PATH [--json]
+tarmind graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
+tarmind run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
+tarmind serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+tarmind adapters [--json]
+tarmind runs list [--store-dir DIR] [--json]
+tarmind runs show RUN_ID [--store-dir DIR] [--json]
+tarmind runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--json | --watch]
+tarmind runs orphans [RUN_ID] [--store-dir DIR] [--json]
+tarmind runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
+tarmind runs prune [--store-dir DIR] [--dry-run] [--json]
+tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
+tarmind self-check
+tarmind version
 ```
 
-`agentplane help [COMMAND]`, or `-h` or `--help` after any command, prints the commands or the flags of one
-command on stdout and exits 0. `agentplane --version` is the same as `agentplane version`. A command line that
+`tarmind help [COMMAND]`, or `-h` or `--help` after any command, prints the commands or the flags of one
+command on stdout and exits 0. `tarmind --version` is the same as `tarmind version`. A command line that
 cannot be read exits 2 with a message on stderr that ends with the `--help` command to run.
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
-API (ADR-0060); `agentplane adapters --json` lists the adapter table as names only.
+API (ADR-0060); `tarmind adapters --json` lists the adapter table as names only.
 
 `runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
 not offered on Windows yet, and the desktop app has no resume control). Nodes recorded as succeeded are not run again; results are recorded when all nodes running together have ended, so a node that finished beside one still running counts as started without a recorded end (whether to record each node as it ends is an open owner question). A node that started without a recorded end may have had
@@ -366,7 +366,7 @@ See `docs/development-workflow.md` for the full process.
 Opt in explicitly to authenticated Codex execution:
 
 ```bash
-agentplane run graph.yaml --adapter codex --codex-bin /absolute/path/to/codex --redact-env HOME --redact-env PATH --json
+tarmind run graph.yaml --adapter codex --codex-bin /absolute/path/to/codex --redact-env HOME --redact-env PATH --json
 ```
 
 The Agent node uses `adapter: codex`, an absolute Git worktree root with HEAD,
@@ -442,7 +442,7 @@ process sandbox. Evidence captures 8192 redacted bytes per stream, counts
 omissions, and labels reported scope explicitly. See
 [Gate contract](docs/graph-spec.md#gate-node-f14) and [ADR-0012](docs/adr/0012-gate-node-contract.md).
 
-Try `go run ./cmd/agentplane run docs/examples/gate.yaml --input 'candidate={"ready":true}'`.
+Try `go run ./cmd/tarmind run docs/examples/gate.yaml --input 'candidate={"ready":true}'`.
 Use `false` to see red block the dependent Shell.
 
 F1.5 results use `check_result_version: 1`, required `duration_ns` (zero is

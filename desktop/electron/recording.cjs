@@ -2,7 +2,7 @@
 // "Record run values" (ADR-0023, F2.3 E6), "Record file diffs" (ADR-0026,
 // a separate switch, F2.10) and "Keep full Shell logs" (ADR-0074, F3.5
 // requirement 10): main-process settings, off by default, that decide
-// the flags `agentplane serve` is started with. All share the list of
+// the flags `tarmind serve` is started with. All share the list of
 // environment variables to hide. The renderer only ever sees the switches, the
 // variable names and what is active in this session; environment values never
 // leave this process.
@@ -65,7 +65,7 @@ function createRecordingSettings(file) {
 }
 
 /**
- * The flags for `agentplane serve`. Only set variables are passed, because
+ * The flags for `tarmind serve`. Only set variables are passed, because
  * serve refuses to start on an unset --redact-env name. If any configured name
  * is unset, every kind of recording stays off for this session: values, file
  * contents and Shell logs are never recorded with a redaction list that

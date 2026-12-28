@@ -11,7 +11,7 @@ import { GRAPH_CHANGED } from '../src/newRunSession'
 
 function bridge(answer: { status: number; body: unknown }) {
   const sent: unknown[] = []
-  Object.assign(globalThis, { window: { agentplane: { request: async (_method: string, _path: string, body?: unknown) => (sent.push(body), answer) } } })
+  Object.assign(globalThis, { window: { tarmind: { request: async (_method: string, _path: string, body?: unknown) => (sent.push(body), answer) } } })
   return sent
 }
 

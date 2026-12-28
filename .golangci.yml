@@ -56,7 +56,7 @@ linters:
     forbidigo:
       forbid:
         - pattern: '^time\.Now$'
-          msg: "inject a clock (R4); allowed only in cmd/agentplane"
+          msg: "inject a clock (R4); allowed only in cmd/tarmind"
         - pattern: '^os\.Getenv$'
           msg: "environment access belongs to the composition root or an adapter (R4)"
         - pattern: '^panic$'
@@ -69,27 +69,27 @@ linters:
             - "!$test"
           allow:
             - $gostd
-            - agentplane/internal/domain
+            - github.com/Neuvelia/tarmind/internal/domain
         app:
           files:
             - "**/internal/app/**"
             - "!$test"
           allow:
             - $gostd
-            - agentplane/internal/domain
-            - agentplane/internal/app
+            - github.com/Neuvelia/tarmind/internal/domain
+            - github.com/Neuvelia/tarmind/internal/app
         delivery:
           files:
             - "**/internal/delivery/**"
             - "!$test"
           deny:
-            - pkg: agentplane/internal/adapter
+            - pkg: github.com/Neuvelia/tarmind/internal/adapter
               desc: delivery must go through application use cases (R1)
   exclusions:
     rules:
       - path: _test\.go
         linters: [funlen, gocognit, gocyclo, nestif, forbidigo, goconst, errcheck]
-      - path: ^cmd/agentplane/
+      - path: ^cmd/tarmind/
         linters: [forbidigo]
       # Adapters touch the world (R4 constrains domain and application code).
       - path: ^internal/(adapter|agent|gate|shell|gitstate|store|api|proctree)/

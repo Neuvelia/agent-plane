@@ -64,7 +64,7 @@ func (r *fakeRecorder) only(t *testing.T, want ...string) Identity {
 
 func TestRecorderSeesAFailedStartAsEndedWithoutStarted(t *testing.T) {
 	recorder := &fakeRecorder{}
-	_, err := StartRecorded(exec.Command("agentplane-proctree-no-such-binary"), nil, recorder)
+	_, err := StartRecorded(exec.Command("tarmind-proctree-no-such-binary"), nil, recorder)
 	var execErr *exec.Error
 	if !errors.As(err, &execErr) {
 		t.Fatalf("start error %T must stay *exec.Error", err)

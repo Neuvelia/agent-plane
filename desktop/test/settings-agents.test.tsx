@@ -51,7 +51,7 @@ beforeEach(() => {
   bridge.recordingSettings.mockResolvedValue({ enabled: false, redactEnv: [], diffs: false, active: false, diffsActive: false, missing: [] })
   bridge.repositories.mockResolvedValue({ items: [], notice: null })
   bridge.agentSettings.mockResolvedValue(view(table()))
-  Object.assign(window, { agentplane: bridge })
+  Object.assign(window, { tarmind: bridge })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -281,10 +281,10 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-invalid-claude')).toBeNull()
   })
 
-  it('shows Codex from AGENTPLANE_CODEX_BIN as the deprecated read-only source, and a chosen path wins [F2.14-AC7]', async () => {
+  it('shows Codex from TARMIND_CODEX_BIN as the deprecated read-only source, and a chosen path wins [F2.14-AC7]', async () => {
     bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex-env', source: 'env_fallback' } })))
     await openAgents()
-    expect(q('agent-fallback-codex')?.textContent).toBe('from AGENTPLANE_CODEX_BIN (deprecated)')
+    expect(q('agent-fallback-codex')?.textContent).toBe('from TARMIND_CODEX_BIN (deprecated)')
     expect(q('agent-clear-codex')).toBeNull()
     expect(q('agent-choose-codex')?.textContent).toBe('Choose program…')
     bridge.chooseAgentBinary.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table({ codex: { file: 'codex', source: 'chosen' } })) })
@@ -297,7 +297,7 @@ describe('Settings, Agents rows', () => {
   it('shows the fallback source, the pending restart and an unset variable together [F2.14-AC7]', async () => {
     bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'env_fallback' } }), { pending: true }))
     await openAgents()
-    expect(q('agent-fallback-codex')?.textContent).toBe('from AGENTPLANE_CODEX_BIN (deprecated)')
+    expect(q('agent-fallback-codex')?.textContent).toBe('from TARMIND_CODEX_BIN (deprecated)')
     expect(q('agents-restart')?.textContent).toBe('Restart now')
     expect(q('agent-claude')?.textContent).toContain('not set in the app\'s environment')
   })

@@ -3,7 +3,7 @@
 Replace placeholders before use. One feature (or one named slice) per session.
 
 ```text
-We are working on AgentPlane. This is a PLAN-ONLY task. Do not modify files.
+We are working on Tarmind. This is a PLAN-ONLY task. Do not modify files.
 
 Active feature: {{FEATURE_ID}}
 Spec: {{FEATURE_SPEC}}   (write "none" if the entry has no spec yet; then use prompts/new-spec.md first)

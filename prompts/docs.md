@@ -1,7 +1,7 @@
 # Prompt - documentation change
 
 ```text
-We need a documentation-only change in AgentPlane.
+We need a documentation-only change in Tarmind.
 
 Goal: {{DOCS_GOAL}}
 Related feature or issue: {{FEATURE_ID}} / {{ISSUE}}   ("none" if general)
@@ -20,7 +20,7 @@ Rules:
 - Never change the meaning of the canonical spec, a spec's acceptance criteria or
   an ADR's decision without a new ADR. Correcting a stale status line or a factual
   error is fine. Changing scope or a contract is needs_decision.
-- Use the canonical vocabulary: `agentplane`, the domain states, snake_case
+- Use the canonical vocabulary: `tarmind`, the domain states, snake_case
   event names and the graph format.
 - Keep docs/features/README.md, docs/roadmap.md, AGENTS.md "Current product phase"
   and README.md consistent with the registry when you touch the same facts.

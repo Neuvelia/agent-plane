@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 const (

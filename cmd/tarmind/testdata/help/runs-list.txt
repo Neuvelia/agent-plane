@@ -1,0 +1,11 @@
+Usage: tarmind runs list [flags]
+
+List stored runs.
+
+Flags:
+  --json
+        emit one JSON document
+  --store-dir DIR
+        run store DIR (default .tarmind/runs)
+  -h, --help
+        Show this help.

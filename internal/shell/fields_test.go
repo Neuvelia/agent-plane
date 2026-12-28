@@ -3,9 +3,9 @@ package shell
 import (
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
-	"agentplane/internal/fields/fieldstest"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/fields/fieldstest"
 )
 
 func shellBase() graph.NodeDefinition {

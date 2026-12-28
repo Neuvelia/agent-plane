@@ -18,7 +18,7 @@ const desktop = join(__dirname, '..')
 let host: HTMLDivElement
 let root: Root
 beforeEach(() => {
-  Object.assign(window, { agentplane: createBridge({ runs: [] }) })
+  Object.assign(window, { tarmind: createBridge({ runs: [] }) })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -65,13 +65,13 @@ describe('no language choice', () => {
 
 describe('a language saved by an older version', () => {
   it('is ignored: the app starts in English on a Polish system', async () => {
-    localStorage.setItem('agentplane.locale', 'pl')
+    localStorage.setItem('tarmind.locale', 'pl')
     vi.stubGlobal('navigator', { language: 'pl-PL', languages: ['pl-PL'], platform: 'Linux x86_64', userAgent: 'Linux' })
     await render(<App />)
     expect(host.querySelector('h2')!.textContent).toBe('Welcome to Tarmind')
     await click('welcome-skip')
     expect(q('nav-new')!.textContent).toBe('New run')
-    expect(localStorage.getItem('agentplane.locale')).toBe('pl')
+    expect(localStorage.getItem('tarmind.locale')).toBe('pl')
   })
   it('the page declares itself English', () => {
     expect(readFileSync(join(desktop, 'index.html'), 'utf8')).toContain('<html lang="en">')

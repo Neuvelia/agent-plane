@@ -1,12 +1,12 @@
 package trace
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/domain/events"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"sync"
 	"testing"
 	"time"
@@ -241,7 +241,7 @@ func TestWorkspaceFactsSurviveProgressLimitsAndStayDetached(t *testing.T) {
 	const (
 		shaA = "0123456789abcdef0123456789abcdef01234567"
 		shaB = "89abcdef0123456789abcdef0123456789abcdef"
-		ref1 = "refs/agentplane/run-1/units/worker-0123456789abcdef"
+		ref1 = "refs/tarmind/run-1/units/worker-0123456789abcdef"
 	)
 	ws := func(typ events.Type, payload events.Payload) events.Event {
 		e := events.Event{SchemaVersion: events.SchemaVersion, Type: typ, Timestamp: time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC), Sequence: 7, RunID: "run-1", GraphID: "g", GraphVersion: "sha256-v0:x", NodeID: "worker", NodeRunID: "nr", Payload: payload}
@@ -258,7 +258,7 @@ func TestWorkspaceFactsSurviveProgressLimitsAndStayDetached(t *testing.T) {
 		c.Append(events.Event{Type: events.Status, Payload: events.StatusPayload{Code: "working"}})
 	}
 	paths := []string{"a.txt", "b.txt"}
-	prepared := ws(events.WorkspacePrepared, events.WorkspacePreparedPayload{BaseSHA: shaA, Mode: events.WorkspaceModeWorktree, Path: "/cache/agentplane/wt", SourceRoot: "/home/u/repo"})
+	prepared := ws(events.WorkspacePrepared, events.WorkspacePreparedPayload{BaseSHA: shaA, Mode: events.WorkspaceModeWorktree, Path: "/cache/tarmind/wt", SourceRoot: "/home/u/repo"})
 	conflict := ws(events.WorkspaceConflict, events.WorkspaceConflictPayload{UnitRef: ref1, UnitCommit: shaA, TipCommit: shaB, Paths: paths})
 	source := ws(events.SourceWorkspaceChanged, events.SourceWorkspaceChangedPayload{Paths: []string{"x"}})
 	for _, e := range []events.Event{prepared, conflict, source} {

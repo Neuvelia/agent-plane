@@ -6,8 +6,8 @@ import (
 	"io"
 	"net/http"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // Error codes of POST /runs/{id}/cancel (ADR-0079 decision 2).

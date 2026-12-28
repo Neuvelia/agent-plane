@@ -93,8 +93,8 @@ before changing a document, operation or save flow.
   (`set_loop_attempts`, `set_loop_config`, `set_loop_gate_input`,
   `set_loop_bindings`, ...). Loop binding choices are the engine's answers to
   previewed `set_loop_bindings` batches. Inspector
-  fixtures are recorded and pinned by `cmd/agentplane/inspector_fixtures_test.go`;
-  `test/fixtures/node-types.json` by `cmd/agentplane/catalogue_test.go`.
+  fixtures are recorded and pinned by `cmd/tarmind/inspector_fixtures_test.go`;
+  `test/fixtures/node-types.json` by `cmd/tarmind/catalogue_test.go`.
 - The inspector slot shows the edge inspector (F2.3 E5b.2) when the shared selection is an edge or a graph input
   binding, and the node inspector for a node. The picker hook (`useValuesPicker`) lives in `Open` and is keyed by the
   document's grant, so the run choice lasts until the document closes; `GraphCanvas` only receives it. The state of an

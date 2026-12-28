@@ -35,7 +35,7 @@ beforeEach(async () => {
   commit.mockReset()
   bit = false
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       request,
       recentGraphs: async () => [],
       touchRecent: async () => true,

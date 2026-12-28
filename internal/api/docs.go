@@ -1,13 +1,13 @@
 package api
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,8 +15,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"agentplane/internal/adapter/yamlgraph/edit"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph/edit"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Graph document API (ADR-0021). A client addresses a graph by an opaque grant,
@@ -522,7 +522,7 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 // place. With createOnly the final name must not exist (a hard link fails if it
 // does, so two creators cannot both win).
 func atomicWrite(dir, final string, data []byte, mode os.FileMode, createOnly bool) (err error) {
-	tmp, err := os.CreateTemp(dir, ".agentplane-save-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".tarmind-save-*.tmp")
 	if err != nil {
 		return err
 	}

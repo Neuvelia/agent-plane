@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
-	"agentplane/internal/shell"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/shell"
 )
 
 // replacements are the ways a process in <worktree>/sub/dir can lead later
@@ -157,7 +157,7 @@ func TestIsolatedShellNeverStartsAnAttemptInAReplacedDirectory(t *testing.T) {
 	eachReplacement(t, func(t *testing.T, kind, src string) {
 		before := sourceFingerprint(t, src)
 		cwd := filepath.Join(src, "sub", "dir")
-		script := `if [ "$AGENTPLANE_ATTEMPT" = 2 ]; then rm -rf precious; fi` + accept
+		script := `if [ "$TARMIND_ATTEMPT" = 2 ]; then rm -rf precious; fi` + accept
 		node := withTestCommand(isolatedShell(cwd, script, 2), cwd, replacement(kind, src)+"exit 1")
 		result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), "")
 		if _, err := os.Stat(filepath.Join(cwd, "precious", "f")); err != nil {
@@ -173,7 +173,7 @@ func TestIsolatedShellNeverStartsAnAttemptInAReplacedDirectory(t *testing.T) {
 func TestIsolatedShellThatReplacesItsDirectoryIsNotRetried(t *testing.T) {
 	eachReplacement(t, func(t *testing.T, kind, src string) {
 		before := sourceFingerprint(t, src)
-		script := `if [ "$AGENTPLANE_ATTEMPT" = 2 ]; then rm -rf precious; fi; ` + replacement(kind, src) + `printf '{"ok":false}'`
+		script := `if [ "$TARMIND_ATTEMPT" = 2 ]; then rm -rf precious; fi; ` + replacement(kind, src) + `printf '{"ok":false}'`
 		node := isolatedShell(filepath.Join(src, "sub", "dir"), script, 2)
 		result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), "")
 		requireReplacedFailure(t, result, "config.cwd", 1)
@@ -195,7 +195,7 @@ func TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory(t *testing.T) {
 		node := withTestCommand(isolatedShell(cwd, "true"+accept, 1), cwd, replacement(kind, src)+"exit 0")
 		result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": node}), "")
 		requireReplacedFailure(t, result, "config.cwd", 1)
-		if refs := isoGit(t, src, "for-each-ref", "refs/agentplane"); refs != "" {
+		if refs := isoGit(t, src, "for-each-ref", "refs/tarmind"); refs != "" {
 			t.Fatalf("refs %s", refs)
 		}
 		requireSourceUntouched(t, src, before, result)

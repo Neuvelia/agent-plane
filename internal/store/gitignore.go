@@ -14,7 +14,7 @@ const (
 	ignoreFile    = ".gitignore"
 	ignoreContent = "*\n"
 	// projectDir is the parent of the default store directory.
-	projectDir = ".agentplane"
+	projectDir = ".tarmind"
 )
 
 // createDir makes the store directory and writes ignoreFile into a directory

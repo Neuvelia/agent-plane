@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 const leak = "ghp_canaryValue0123456789"

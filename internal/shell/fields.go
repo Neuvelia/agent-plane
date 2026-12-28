@@ -1,8 +1,8 @@
 package shell
 
 import (
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // ConfigFields describes the Shell node configuration parseConfig accepts

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // Executor satisfies runtime.Executor without adding process details to the
@@ -248,7 +248,7 @@ func (e Executor) ExecuteNodeWithLogs(ctx context.Context, nodeID string, node g
 // AttemptEnv is the reserved child variable carrying the 1-based loop attempt
 // number (ADR-0018). It is only set for loop producers and cannot be set by
 // node configuration.
-const AttemptEnv = "AGENTPLANE_ATTEMPT"
+const AttemptEnv = "TARMIND_ATTEMPT"
 
 // ValidateNodeConfig checks static shell configuration without running it.
 func (Executor) ValidateNodeConfig(id string, node graph.NodeDefinition) error {
@@ -395,7 +395,7 @@ func parseConfig(node graph.NodeDefinition) (config, error) {
 			return cfg, errors.New("stdout_json must be a boolean")
 		}
 	}
-	// AGENTPLANE_ATTEMPT belongs to the runtime for every shell node (ADR-0018):
+	// TARMIND_ATTEMPT belongs to the runtime for every shell node (ADR-0018):
 	// it may not be set, inherited from the host or mapped from an input, in any
 	// letter case, so a child can always trust the value it sees.
 	reserved := func(name string) bool { return strings.EqualFold(name, AttemptEnv) }

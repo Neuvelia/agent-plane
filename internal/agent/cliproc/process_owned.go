@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"time"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // Run executes spec and waits for it. Every invocation, including bounded

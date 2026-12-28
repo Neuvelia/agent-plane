@@ -15,7 +15,7 @@ const launch = () =>
 
 // Static render runs no effects, so the screen is the one chosen at first paint.
 const storage = (s: unknown) => {
-  vi.stubGlobal("window", { agentplane: { appVersion: "1.2.3" } });
+  vi.stubGlobal("window", { tarmind: { appVersion: "1.2.3" } });
   vi.stubGlobal("localStorage", s);
 };
 

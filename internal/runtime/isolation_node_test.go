@@ -3,7 +3,7 @@ package runtime
 import (
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func isolatedAgent(gateKey, gateDir string) graph.NodeDefinition {

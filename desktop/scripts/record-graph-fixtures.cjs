@@ -257,7 +257,7 @@ outputs: {}
 
 ;(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-fixtures-'))
-  const child = spawn(path.join(root, 'bin', 'agentplane'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const child = spawn(path.join(root, 'bin', 'tarmind'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'] })
   const info = await new Promise((resolve, reject) => {
     let buf = ''
     child.stdout.on('data', (c) => {

@@ -11,7 +11,7 @@
 # engine's payload shape to this recording.
 # The recorder is internal/runtime/desktop_progress_fixture_test.go; `go test ./...`
 # fails when this recording no longer matches the engine. Regenerate it with:
-#   AGENTPLANE_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentProgressFixture
+#   TARMIND_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentProgressFixture
 # The YAML documents the graph shape and is not runnable with the real CLI (no
 # "fake" adapter there).
 schema_version: 0

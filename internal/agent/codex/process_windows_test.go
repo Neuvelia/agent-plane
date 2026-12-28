@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
-const fakeCLIEnv = "AGENTPLANE_CODEX_FAKE_CLI"
+const fakeCLIEnv = "TARMIND_CODEX_FAKE_CLI"
 
 // forceGrace is short because the fake CLI ignores the graceful request.
 const forceGrace = 200 * time.Millisecond

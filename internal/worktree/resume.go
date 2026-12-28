@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/canonpath"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // RunRefs is what a resume sees of the refs of a run in the source repository

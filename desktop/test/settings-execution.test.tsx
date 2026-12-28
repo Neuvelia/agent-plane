@@ -44,7 +44,7 @@ beforeEach(() => {
   bridge.repositories.mockResolvedValue({ items: [], notice: null })
   bridge.agentSettings.mockResolvedValue({ catalogue: 'ok', ignored: false, pending: false, adapters: [] })
   bridge.executionSettings.mockImplementation(async () => structuredClone(current))
-  Object.assign(window, { agentplane: bridge })
+  Object.assign(window, { tarmind: bridge })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

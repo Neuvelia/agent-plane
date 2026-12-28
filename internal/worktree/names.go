@@ -12,7 +12,7 @@ import (
 
 // Every worktree directory starts with directoryPrefix, so one left by a crash
 // is recognisable.
-const directoryPrefix = "agentplane-"
+const directoryPrefix = "tarmind-"
 
 func longDirectoryName(runID, nodeRunID string) string {
 	return directoryPrefix + runID + "-" + nodeRunID

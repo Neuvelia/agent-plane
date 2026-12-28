@@ -3,8 +3,8 @@ package runtime
 import (
 	"context"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // AcceptedValues is the port behind --resumable (F3.3 FR4, ADR-0070 decision 4).

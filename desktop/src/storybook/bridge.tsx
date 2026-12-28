@@ -1,7 +1,7 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
 import type { AgentChangeResult, AgentSettings, ApEvent, ApiResponse, ArtifactRead, ExecutionSaveResult, ExecutionSettings, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunArtifact, RunSummary } from '../types'
 
-// In-memory stand-in for the Electron preload bridge (window.agentplane).
+// In-memory stand-in for the Electron preload bridge (window.tarmind).
 // It replays recorded fixtures: no sidecar, no network, no filesystem.
 
 export type StreamEnding = 'open' | 'end' | 'lost'
@@ -98,7 +98,7 @@ export interface BridgeData {
 const noAgents: AgentSettings = { catalogue: 'ok', ignored: false, pending: false, adapters: [] }
 const noExecution: ExecutionSettings = { saved: null, file: 'none', cores: 4, used: null, clamped: false, pending: false }
 
-// The bodies `agentplane serve` answers for a refused Agent start (cmd/agentplane/agentchecks.go, workspacecheck.go).
+// The bodies `tarmind serve` answers for a refused Agent start (cmd/tarmind/agentchecks.go, workspacecheck.go).
 const AGENT_REFUSALS = {
   notRedacted: { error: { code: 'agent_environment_not_redacted', message: "agent environment_refs deliver ANTHROPIC_API_KEY without redaction; add the name to the adapter's extra environment names in Settings, Agents, or start serve with --redact-env NAME, then restart the engine (ADR-0058)" } },
   workspaceNotRegistered: { error: { code: 'workspace_not_registered', message: "an Agent node's workspace is not a registered repository; add the folder in Settings, Repositories, or choose a listed repository on New run" }, nodes: ['fix'] },
@@ -106,7 +106,7 @@ const AGENT_REFUSALS = {
   adapterUnavailable: { error: { code: 'adapter_unavailable', message: 'Claude Code is not available (missing, not_executable): check that the Claude Code CLI named by --claude-bin is installed and runs' }, nodes: ['fix'] },
 }
 
-export function createBridge(input: BridgeData): Window['agentplane'] {
+export function createBridge(input: BridgeData): Window['tarmind'] {
   // A decision or a saved setting changes this copy, never the story's own parameters, so a story
   // looks the same each time it is rendered. Functions in `graph` are shared, data is copied.
   const data: BridgeData = {
@@ -146,7 +146,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
     appVersion: '0.0.0-story',
     request: async <T,>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<ApiResponse<T>> => {
       if (data.hang) return new Promise<ApiResponse<T>>(() => undefined)
-      if (data.unreachable) throw new Error('the agentplane sidecar is not running')
+      if (data.unreachable) throw new Error('the tarmind sidecar is not running')
       const caps = data.capabilities
       if (caps && ((method === 'GET' && path === '/capabilities') || (method === 'POST' && path === '/capabilities/check'))) {
         if ((method === 'GET' && caps.getHangs) || (method === 'POST' && caps.checkHangs)) return new Promise<ApiResponse<T>>(() => undefined)
@@ -159,7 +159,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
       if (method === 'POST' && path === '/graphs/validate' && body && typeof (body as { text?: unknown }).text === 'string' && g) {
         const text = (body as { text: string }).text
         if (g.validateHang) return new Promise<ApiResponse<T>>(() => undefined)
-        if (g.validateFails) throw new Error('the agentplane sidecar is not running')
+        if (g.validateFails) throw new Error('the tarmind sidecar is not running')
         return respond(200, g.validate ? g.validate(text) : { status: 'valid', diagnostics: [] }) as ApiResponse<T>
       }
       if (method === 'POST' && path === '/graphs/edit' && g) {

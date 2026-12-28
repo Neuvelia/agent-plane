@@ -4,7 +4,7 @@ Use this before a registry entry without a spec (for example F3.3, F3.5, F3.6,
 F3.7, F3.10, F3.11, F1.4b) is activated.
 
 ```text
-Write the feature spec for {{FEATURE_ID}} in AgentPlane. Documentation only; do not
+Write the feature spec for {{FEATURE_ID}} in Tarmind. Documentation only; do not
 implement.
 
 Read:

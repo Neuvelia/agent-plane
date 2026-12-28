@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 )
 
 // Pinned on main before the additive secrets fields existed. A graph without

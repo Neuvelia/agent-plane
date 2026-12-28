@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // permissionFile is the private configuration file the adapter writes; the CLI

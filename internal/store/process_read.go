@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // ErrProcessRecordUnsafe means processes.jsonl is not a plain file of at most

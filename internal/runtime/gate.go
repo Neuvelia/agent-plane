@@ -3,7 +3,7 @@ package runtime
 import (
 	"sync"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // CheckCapture redacts before bounding retained bytes and drains the entire stream.

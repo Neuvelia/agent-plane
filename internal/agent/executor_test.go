@@ -1,21 +1,21 @@
 package agent_test
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/run"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/adaptertest"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 func agentGraph(workspace string) *graph.Definition {

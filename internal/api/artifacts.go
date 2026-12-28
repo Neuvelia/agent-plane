@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // Artifact content route (F3.5 requirement 8, ADR-0074 decision 8). The client

@@ -1,0 +1,15 @@
+Usage: tarmind runs orphans [RUN_ID] [flags]
+
+Report or stop processes a run left behind.
+
+Flags:
+  --cancel-grace D
+        give a cancelled process tree the time D to exit on its own before it is killed (Unix; for example 5s) (default 5s)
+  --json
+        emit one JSON document
+  --store-dir DIR
+        run store DIR (default .tarmind/runs)
+  --terminate
+        stop the confirmed processes of the run
+  -h, --help
+        Show this help.

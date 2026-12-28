@@ -125,7 +125,7 @@ const repoRow = (id: string) => `[data-testid="repository-${id}"]`
 const STATUSES: RepositoryEntry['status'][] = ['ready', 'missing', 'not_accessible', 'not_git_repository', 'not_repository_root', 'no_commit', 'git_unavailable', 'unknown']
 const everyStatus = STATUSES.map((s, i) => repo(`r${i}`, `repo-${s}`, s))
 export const RepositoriesEmpty: S = story({}, open('repositories', '[data-testid="repositories-empty"]'))
-export const RepositoriesOneReady: S = story({ repositories: { items: [repo('r1', 'agent-plane', 'ready')] } }, open('repositories', repoRow('r1')))
+export const RepositoriesOneReady: S = story({ repositories: { items: [repo('r1', 'tarmind', 'ready')] } }, open('repositories', repoRow('r1')))
 export const RepositoriesEveryStatus: S = story({ repositories: { items: everyStatus } }, open('repositories', repoRow('r7')))
 export const RepositoriesLongLabel: S = story({ repositories: { items: [repo('r1', 'x'.repeat(200), 'ready')] } }, open('repositories', repoRow('r1')))
 export const RepositoriesListReset: S = story({ repositories: { notice: 'reset' } }, open('repositories', '[data-testid="repositories-reset"]'))
@@ -134,15 +134,15 @@ const addThen = (add: RepositoryAddResult, shows: string): S => story({ reposito
   ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="repositories-add"]')).click()
   await until(ctx.canvasElement, shows)
 })
-export const RepositoriesAdded: S = addThen({ ok: true, entry: repo('r1', 'agent-plane', 'ready') }, repoRow('r1'))
+export const RepositoriesAdded: S = addThen({ ok: true, entry: repo('r1', 'tarmind', 'ready') }, repoRow('r1'))
 export const RepositoriesAddNotSaved: S = addThen({ ok: false, reason: 'not_saved' }, '[data-testid="repositories-failure"]')
 export const RepositoriesAddRefused: S = addThen({ ok: false, reason: 'no_commit' }, '[data-testid="repositories-failure"]')
-export const RepositoriesRemove: S = story({ repositories: { items: [repo('r1', 'agent-plane', 'ready')] } }, async (ctx: Ctx) => {
+export const RepositoriesRemove: S = story({ repositories: { items: [repo('r1', 'tarmind', 'ready')] } }, async (ctx: Ctx) => {
   await open('repositories', repoRow('r1'))!(ctx)
   ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="repository-remove"]')).click()
   await until(ctx.canvasElement, '[data-testid="repositories-empty"]')
 })
-export const RepositoriesCheckAgain: S = story({ repositories: { items: [repo('r1', 'agent-plane', 'unknown')], recheck: [repo('r1', 'agent-plane', 'missing')] } }, async (ctx: Ctx) => {
+export const RepositoriesCheckAgain: S = story({ repositories: { items: [repo('r1', 'tarmind', 'unknown')], recheck: [repo('r1', 'tarmind', 'missing')] } }, async (ctx: Ctx) => {
   await open('repositories', repoRow('r1'))!(ctx)
   ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="repositories-check"]')).click()
   await until(ctx.canvasElement, '[data-status="missing"]')

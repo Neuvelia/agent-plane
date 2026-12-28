@@ -2,11 +2,11 @@
 package agent
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
 	"encoding/json"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 type AdapterID string

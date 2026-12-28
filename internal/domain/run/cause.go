@@ -3,7 +3,7 @@ package run
 import (
 	"errors"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // CancelReason is the closed vocabulary of why a run or node was stopped. It

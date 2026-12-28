@@ -1,7 +1,7 @@
-# Codex prompt - Clean Architecture / Clean Code refactor of `cmd/agentplane` and `internal/`
+# Codex prompt - Clean Architecture / Clean Code refactor of `cmd/tarmind` and `internal/`
 
 ```text
-You are refactoring AgentPlane (Go). Scope: `cmd/agentplane/` and `internal/`
+You are refactoring Tarmind (Go). Scope: `cmd/tarmind/` and `internal/`
 only. `desktop/` is out of scope and must keep working unchanged.
 
 This is a BEHAVIOR-PRESERVING, STRUCTURAL refactor. It is not a feature.
@@ -72,7 +72,7 @@ Layers, from inside out:
 4. INTERFACE / DELIVERY: loopback HTTP API (`internal/api`) and the CLI.
    Translate transport <-> use cases. No business rules, no scheduling,
    no retry or state decisions (the API only observes and steers).
-5. COMPOSITION ROOT: `cmd/agentplane` only. The only place that constructs
+5. COMPOSITION ROOT: `cmd/tarmind` only. The only place that constructs
    concrete adapters and wires them into use cases. `main` stays thin:
    parse args -> build dependencies -> call a use case -> map result to exit code.
 
@@ -165,7 +165,7 @@ Tests
 ## 4. Target layout (propose concretely in Step 2; this is the expected shape)
 
 ```text
-cmd/agentplane/            composition root + CLI parsing only
+cmd/tarmind/               composition root + CLI parsing only
 internal/domain/...        graph, run, event, check (stdlib only)
 internal/app/...           use cases and port definitions
 internal/adapter/...       shell, agent/codex, gitstate, store (jsonl), graphfile/yaml
@@ -185,7 +185,7 @@ Known current smells to address (verify, do not assume):
   split by responsibility.
 - `store` depends on `events`; `api` reaches into runtime, store, graph, edit:
   route through use-case ports.
-- `cmd/agentplane/cli.go` (~400 lines): reduce to wiring + arg mapping.
+- `cmd/tarmind/cli.go` (~400 lines): reduce to wiring + arg mapping.
 
 ## 5. Staging (adapt in the plan)
 

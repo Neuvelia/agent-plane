@@ -8,8 +8,8 @@
 *.out
 coverage.out
 
-# Local AgentPlane state
-.agentplane/
+# Local Tarmind state
+.tarmind/
 *.db
 *.db-shm
 *.db-wal
