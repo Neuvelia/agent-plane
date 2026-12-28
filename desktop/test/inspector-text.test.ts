@@ -19,6 +19,15 @@ describe('field help catalogue', () => {
   it('has no entries for ids the sidecar does not send', () => {
     expect(Object.keys(FIELD_TEXT).sort()).toEqual(all)
   })
+  // F3.9a: the help must neither deny enforcement nor promise more than each mode does.
+  it('says what the node policy does in audit and enforce mode', () => {
+    const help = FIELD_TEXT['node.config.policy']?.help
+    expect(help).not.toMatch(/nothing enforces/i)
+    expect(help).toContain('In audit mode, the default, nothing is blocked')
+    expect(help).toContain('network use is not seen')
+    expect(help).toContain('In enforce mode')
+    expect(help).toContain('This is not a sandbox.')
+  })
   it('falls back to the key', () => {
     expect(fieldText('shell.config.command').label).toBe('Command')
     expect(fieldText('no.such.id', 'mystery')).toEqual({ label: 'mystery', help: '' })
