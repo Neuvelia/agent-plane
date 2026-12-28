@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button, Card, StateMessage } from '../ui/primitives'
 import { outputChoices, outputOptions, outputRows } from './graphData'
 import type { Definition, Op } from './types'

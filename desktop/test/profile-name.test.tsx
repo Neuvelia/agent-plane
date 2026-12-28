@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { PROFILE_NAME_MAX, ProfileNameProvider, loadProfileName, normalizeProfileName, profileInitials, saveProfileName } from '../src/profileName'
 import { ThemeProvider } from '../src/theme'
 import { ProfileMenu, type ProfileMenuState } from '../src/ui/profileMenu'
@@ -136,49 +135,42 @@ describe('profile initials (F2.5h)', () => {
 })
 
 const noop = () => undefined
-function html(initial: ProfileMenuState, locale: 'en' | 'pl', name: string | undefined) {
+function html(initial: ProfileMenuState, name: string | undefined) {
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <ThemeProvider initialChoice="dark">
         <ProfileNameProvider initialName={name}>
           <Sidebar entries={[]} deferred={[]} profile={<ProfileMenu appVersion="0.14.0" initial={initial} onSettings={noop} onShortcuts={noop} onAbout={noop} />} />
         </ProfileNameProvider>
       </ThemeProvider>
-    </I18nProvider>,
+    </>,
   )
 }
 const header = (out: string) => /<b[^>]*data-testid="profile-menu-name"[^>]*>([^<]*)<\/b><span>([^<]*)<\/span>/.exec(out)
 
 describe('sidebar row and menu header (F2.5h)', () => {
   it('show a named profile with its initials, the name and Local [F2.5h-AC2]', () => {
-    const out = html('open', 'en', 'Ada Lovelace')
+    const out = html('open', 'Ada Lovelace')
     expect(out).toMatch(/class="av"[^>]*>AL</)
     expect(out).toMatch(/class="me-name"[^>]*>Ada Lovelace</)
     expect(out).toContain('>Local<')
     expect(header(out)?.slice(1)).toEqual(['Ada Lovelace', 'Local profile · stored on this computer'])
     expect(out).not.toContain('Local user')
   })
-  it('show the neutral local user and a person icon, not initials, when no name is set, in English [F2.5h-AC3]', () => {
-    const out = html('open', 'en', '')
+  it('show the neutral local user and a person icon, not initials, when no name is set [F2.5h-AC3]', () => {
+    const out = html('open', '')
     expect(out).toMatch(/class="me-name"[^>]*>Local user</)
     expect(out).toMatch(/class="av"[^>]*><svg[^>]*>/)
     expect(header(out)?.[1]).toBe('Local user')
     expect(out).not.toMatch(/class="av"[^>]*>[A-Z]{1,2}</)
   })
-  it('show Użytkownik lokalny in Polish [F2.5h-AC3]', () => {
-    const out = html('open', 'pl', undefined)
-    expect(out).toMatch(/class="me-name"[^>]*>Użytkownik lokalny</)
-    expect(header(out)?.[1]).toBe('Użytkownik lokalny')
-    expect(out).toContain('>Lokalny<')
-    expect(out).not.toContain('Local user')
-  })
-  it('show a typed name as typed in both languages, never translated', () => {
-    for (const locale of ['en', 'pl'] as const) expect(html('closed', locale, 'Zoë'), locale).toMatch(/class="me-name"[^>]*>Zoë</)
+  it('show a typed name as typed, in any alphabet', () => {
+    for (const name of ['Zoë', 'Łukasz Żółć']) expect(html('closed', name)).toContain(`dir="auto">${name}</span>`)
   })
   it('carry the whole long name as the title and cut it with an ellipsis in CSS [F2.5h-AC6]', () => {
     const shown = normalizeProfileName('Maximilian-Alexander Featherstonehaugh the Third of Many')
     expect([...shown].length).toBe(40)
-    const out = html('open', 'en', shown)
+    const out = html('open', shown)
     expect(out).toContain(`<span class="me-name" title="${shown}" dir="auto">${shown}</span>`)
     expect(out).toContain(`<b title="${shown}"`)
     const css = readFileSync(fileURLToPath(new URL('../src/styles.css', import.meta.url)), 'utf8')
@@ -191,16 +183,16 @@ describe('sidebar row and menu header (F2.5h)', () => {
     }
   })
   it('give the standalone sidebar row the same name and icon', () => {
-    const bare = (locale: 'en' | 'pl', name?: string) =>
+    const bare = (name?: string) =>
       renderToStaticMarkup(
-        <I18nProvider locale={locale}>
+        <>
           <ProfileNameProvider initialName={name}>
             <Sidebar entries={[]} deferred={[]} />
           </ProfileNameProvider>
-        </I18nProvider>,
+        </>,
       )
-    expect(bare('en', 'Grace Hopper')).toMatch(/class="avatar" aria-hidden="true"[^>]*>GH<.*<span class="sr-only">Profile: <\/span>Grace Hopper/)
-    expect(bare('pl')).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profil: <\/span>Użytkownik lokalny/)
+    expect(bare('Grace Hopper')).toMatch(/class="avatar" aria-hidden="true"[^>]*>GH<.*<span class="sr-only">Profile: <\/span>Grace Hopper/)
+    expect(bare()).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profile: <\/span>Local user/)
   })
 })
 
@@ -234,7 +226,7 @@ describe('profile name stories (F2.5h)', () => {
   const read = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
   it('cover named, unnamed and long-name states, and the story smoke requires them in EN/PL and both themes [F2.5h-AC6]', () => {
     const smoke = read('../scripts/stories-smoke.cjs')
-    for (const id of ['ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-row-named', 'ui-shell--profile-menu-named', 'ui-shell--profile-menu-named-light', 'ui-shell--profile-menu-long-name', 'screens-welcome--step-welcome', 'screens-welcome--step-welcome-name-entered', 'screens-settings--language', 'screens-settings--profile-name-set']) expect(smoke, id).toContain(`'${id}'`)
+    for (const id of ['ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-row-named', 'ui-shell--profile-menu-named', 'ui-shell--profile-menu-named-light', 'ui-shell--profile-menu-long-name', 'screens-welcome--step-welcome', 'screens-welcome--step-welcome-name-entered', 'screens-settings--general', 'screens-settings--profile-name-set']) expect(smoke, id).toContain(`'${id}'`)
     const shell = read('../src/ui/shell.stories.tsx')
     for (const name of ['ProfileRowNamed', 'ProfileMenuNamed', 'ProfileMenuNamedLight', 'ProfileMenuLongName']) expect(shell, name).toContain(`export const ${name}`)
     expect(shell).toMatch(/ProfileMenuLongName.*profileName: '.{41,}'/)

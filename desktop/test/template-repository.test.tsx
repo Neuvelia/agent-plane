@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TemplatePicker, type DraftMaker } from '../src/editor/TemplatePicker'
 import type { Op } from '../src/editor/types'
 import { useGraphDocument, type GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 import { agentFill, offersRepository, repositoryFill } from '../src/templateFill'
 import { TEMPLATES, templateDraft } from '../src/templates'
 import type { RepositoryEntry } from '../src/types'
@@ -75,9 +74,9 @@ const settle = () => act(async () => undefined)
 async function renderPicker(onChoose = vi.fn()) {
   await act(async () =>
     root.render(
-      <I18nProvider locale="en">
+      <>
         <TemplatePicker onChoose={onChoose} onCancel={() => undefined} />
-      </I18nProvider>,
+      </>,
     ),
   )
   await settle()
@@ -182,9 +181,9 @@ describe('template repository choice in setup', () => {
   const renderWelcome = async (onCreate = vi.fn()) => {
     await act(async () =>
       root.render(
-        <I18nProvider locale="en">
+        <>
           <Welcome onCreate={onCreate} onOpen={() => undefined} onSkip={() => undefined} initialStep="graph" />
-        </I18nProvider>,
+        </>,
       ),
     )
     await settle()

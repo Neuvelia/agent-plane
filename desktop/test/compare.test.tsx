@@ -5,7 +5,6 @@ import agentEvents from './fixtures/agent-scope-retry.json'
 import { AttemptCompare } from '../src/AttemptCompare'
 import { attemptMarkup, stepMarkup } from './inspectorHarness'
 import { canCompare, compareModel, defaultPair } from '../src/compare'
-import { I18nProvider } from '../src/i18n/context'
 import { nodeView, reduce, reduceAll, settle, type RunView } from '../src/reducer'
 import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
@@ -26,13 +25,13 @@ function model(events: ApEvent[], node: string, kind: string, run: RunView = red
   return { run, n, pair, m: compareModel(run, n, pair.from, pair.to, kind)! }
 }
 
-function html(run: RunView, node: string, kind: string, from?: string, to?: string, locale: 'en' | 'pl' = 'en') {
+function html(run: RunView, node: string, kind: string, from?: string, to?: string) {
   const n = nodeView(run, node)
   const pair = defaultPair(n)!
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <AttemptCompare run={run} node={n} kind={kind} from={from ?? pair.from} to={to ?? pair.to} onChange={() => undefined} />
-    </I18nProvider>,
+    </>,
   )
 }
 
@@ -121,13 +120,6 @@ describe('shell loop recording', () => {
     expect(out.indexOf('data-testid="cmp-head-from">Attempt 2')).toBeGreaterThan(-1)
     expect(out.indexOf('data-testid="cmp-head-to">Attempt 1')).toBeGreaterThan(-1)
   })
-
-  it('is localised in Polish', () => {
-    const out = html(reduceAll(shell), 'flaky', 'shell', undefined, undefined, 'pl')
-    expect(out).toContain('Zakresu nie sprawdzono')
-    expect(out).toContain('Zawartość plików nie została zapisana')
-    expect(out).not.toContain('Scope not checked')
-  })
 })
 
 describe('agent loop with a changed_files_scope Gate', () => {
@@ -184,7 +176,6 @@ describe('indeterminate scope check', () => {
     expect(out).toContain('Scope could not be determined')
     expect(out).toContain('data-testid="scope-indeterminate"')
     expect(out.match(/All changes within allowed scope/g)).toBeNull()
-    expect(html(reduceAll(edited), 'work', 'agent', undefined, undefined, 'pl')).toContain('Nie udało się ustalić zakresu')
   })
 
   it('an evidence limit reference is still a checked scope with omitted paths', () => {

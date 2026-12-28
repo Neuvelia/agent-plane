@@ -36,8 +36,6 @@ describe('baseline_check in the run inspector (F1.4c)', () => {
     const broken = reduceAll(fixIssueBaselineBroken)
     const en = stepMarkup(broken, fixIssueGraph, 'implement')
     for (const text of ['Check before attempt 1', 'no attempt started', 'check_broken', 'Exit code 127', reason]) expect(en).toContain(text)
-    const pl = stepMarkup(broken, fixIssueGraph, 'implement', 'pl')
-    for (const text of ['Sprawdzenie przed próbą 1', 'żadna próba się nie rozpoczęła', 'check_broken', '127', reason]) expect(pl).toContain(text)
   })
 
   it('shows a red baseline of a loop that ran', () => {

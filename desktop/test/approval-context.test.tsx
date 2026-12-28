@@ -6,7 +6,6 @@ import { reduceAll } from '../src/reducer'
 import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
 
 // demo-approve.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve --json`.
 // "fast" and "flaky" feed the human node "approve"; "flaky" is a Shell loop, red then green.
@@ -20,8 +19,8 @@ function graphWith(upstream: string[]): GraphSummary {
   return { nodes: demoGraph.nodes, edges: [...upstream.map((from) => ({ from, to: 'approve' })), { from: 'approve', to: 'apply' }] }
 }
 
-function panel(events: ApEvent[], locale: 'en' | 'pl', opts: { upstream?: string[]; onOpenNode?: (id: string) => void } = { upstream: ['fast', 'flaky'] }) {
-  return stepMarkup(reduceAll(events), graphWith(opts.upstream ?? []), 'approve', locale, opts.onOpenNode)
+function panel(events: ApEvent[], opts: { upstream?: string[]; onOpenNode?: (id: string) => void } = { upstream: ['fast', 'flaky'] }) {
+  return stepMarkup(reduceAll(events), graphWith(opts.upstream ?? []), 'approve', opts.onOpenNode)
 }
 
 describe('approval context model', () => {
@@ -102,23 +101,21 @@ describe('approval context model', () => {
 })
 
 describe('approval context in the inspector step detail', () => {
-  it('shows the reason, upstream checks and the unobserved-files notice in both languages', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const html = panel(waiting, locale)
-      expect(html).toContain('data-testid="approval-context"')
-      expect(html).toContain((locale === 'en' ? en : pl)['approval.reason'])
-      expect(html).toContain((locale === 'en' ? en : pl)['approval.context.noCheck'])
-      expect(html).toContain((locale === 'en' ? en : pl)['approval.context.noFiles'])
-      expect(html).toContain('data-testid="approval-check"')
-    }
+  it('shows the reason, upstream checks and the unobserved-files notice', () => {
+    const html = panel(waiting)
+    expect(html).toContain('data-testid="approval-context"')
+    expect(html).toContain(en['approval.reason'])
+    expect(html).toContain(en['approval.context.noCheck'])
+    expect(html).toContain(en['approval.context.noFiles'])
+    expect(html).toContain('data-testid="approval-check"')
   })
 
   it('offers an open-node action only when the caller can navigate', () => {
-    expect(panel(waiting, 'en', { upstream: ['flaky'], onOpenNode: () => undefined })).toContain('Open flaky for attempts and details')
-    expect(panel(waiting, 'en', { upstream: ['flaky'] })).not.toContain('Open flaky')
+    expect(panel(waiting, { upstream: ['flaky'], onOpenNode: () => undefined })).toContain('Open flaky for attempts and details')
+    expect(panel(waiting, { upstream: ['flaky'] })).not.toContain('Open flaky')
   })
 
   it('shows no context section without upstream nodes', () => {
-    expect(panel(waiting, 'en', {})).not.toContain('data-testid="approval-context"')
+    expect(panel(waiting, {})).not.toContain('data-testid="approval-context"')
   })
 })

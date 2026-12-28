@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { MAX_CONTEXT_FILES } from './approvalContext'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { SafeText } from './safeText'
 import { Button, Tag } from './ui/primitives'
 

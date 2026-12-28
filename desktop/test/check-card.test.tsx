@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
 import { CheckCard } from '../src/inspector/parts'
 import type { CheckView } from '../src/reducer'
 
@@ -23,12 +21,12 @@ const indeterminate: CheckView = {
   changedFilesScope: { mode: 'warn', allowedPaths: ['src/'], scopeRedacted: false, observedCount: 0 },
 }
 
-function card(check: CheckView, locale: 'en' | 'pl' = 'en'): HTMLElement {
+function card(check: CheckView): HTMLElement {
   const host = document.createElement('div')
   host.innerHTML = renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <CheckCard check={check} />
-    </I18nProvider>,
+    </>,
   )
   return host
 }
@@ -56,15 +54,13 @@ describe('check card', () => {
     expect(text(host, 'check-allowed-paths')).toBe('src/, docs/')
   })
 
-  it('says an undetermined observed count is not determined, never 0, in EN and PL', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const host = card(indeterminate, locale)
-      expect(text(host, 'check-observed-count')).toBe((locale === 'en' ? en : pl)['check.notDetermined'])
-      expect(text(host, 'check-observed-count')).not.toBe('0')
-      expect(host.textContent).not.toMatch(/\b0\b/)
-      // No in-scope verdict is claimed for a scope that was not checked.
-      expect(host.textContent).not.toContain((locale === 'en' ? en : pl)['ri.check.inScope'])
-    }
+  it('says an undetermined observed count is not determined, never 0', () => {
+    const host = card(indeterminate)
+    expect(text(host, 'check-observed-count')).toBe(en['check.notDetermined'])
+    expect(text(host, 'check-observed-count')).not.toBe('0')
+    expect(host.textContent).not.toMatch(/\b0\b/)
+    // No in-scope verdict is claimed for a scope that was not checked.
+    expect(host.textContent).not.toContain(en['ri.check.inScope'])
   })
 
   it('withholds redacted allowed paths', () => {

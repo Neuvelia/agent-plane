@@ -3,7 +3,7 @@ import { listApprovals, listRuns } from './api'
 import { ConnectionProvider, useConnectionReport } from './connection'
 import { Inbox, type InboxSelection } from './inboxView'
 import { usePoll } from './hooks'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { EditorScreen } from './editor/EditorScreen'
 import { useGraphDocument } from './editor/useGraphDocument'
 import { Settings, type GroupId, type SettingsPane } from './settings'
@@ -52,7 +52,7 @@ export default function App() {
 }
 
 function Shell({ lost }: { lost: boolean }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   // First run (F2.11 requirement 10): the welcome screen until one of its actions is chosen.
   const [route, setRoute] = useState<Route>(() => (welcomeDone() ? { name: 'inbox' } : { name: 'welcome' }))
   const polled = usePoll(listApprovals, 1500)
@@ -68,9 +68,6 @@ function Shell({ lost }: { lost: boolean }) {
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
   useConnectionReport('badge', polled.status === 'error')
-  useEffect(() => {
-    document.documentElement.lang = locale
-  }, [locale])
   // F2.5c: the profile menu's two windows. Their shortcuts (Ctrl or Cmd with , and /) go through
   // the shell's one shortcut listener below (F2.5d useGlobalShortcuts).
   const [dialog, setDialog] = useState<'shortcuts' | 'about' | null>(null)

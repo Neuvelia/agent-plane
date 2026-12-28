@@ -11,7 +11,6 @@ import demoOpen from './fixtures/graph-open-demo.json'
 import fixIssueFailed from './fixtures/fix-issue-failed.json'
 import type { CapabilityReport, CapabilityResult } from '../src/capabilities'
 import { concurrencyBounds, keptConcurrency, recordedConcurrency, requestedConcurrency, shownConcurrency, steppedConcurrency } from '../src/concurrency'
-import { I18nProvider } from '../src/i18n/context'
 import { NewRun } from '../src/NewRun'
 import type { NewRunPorts } from '../src/newRunPorts'
 import { NewRunSession } from '../src/newRunSession'
@@ -83,9 +82,9 @@ describe('[F2.5e-AC5] Electron main forwards max_concurrency on POST /runs', () 
 describe('[F2.5e-AC5] a run shows the max concurrency its run_started recorded', () => {
   const identity = (events: unknown) =>
     renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <RunIdentity run={reduceAll(events as ApEvent[])} />
-      </I18nProvider>,
+      </>,
     )
   const shown = (out: string) => /data-testid="run-concurrency">([^<]*)</.exec(out)?.[1]
 
@@ -94,15 +93,9 @@ describe('[F2.5e-AC5] a run shows the max concurrency its run_started recorded',
     expect(shown(identity(agentProgress))).toBe('1')
   })
 
-  it('shows not recorded for a run below schema 19, in EN and PL', () => {
+  it('shows not recorded for a run below schema 19', () => {
     expect((demoApprove as ApEvent[])[0]!.event_schema_version).toBeLessThan(19)
     expect(shown(identity(demoApprove))).toBe('not recorded')
-    const pl = renderToStaticMarkup(
-      <I18nProvider locale="pl">
-        <RunIdentity run={reduceAll(demoApprove as ApEvent[])} />
-      </I18nProvider>,
-    )
-    expect(shown(pl)).toBe('nie zapisano')
   })
 
   it('judges by the schema of run_started, not of a newer later event', () => {
@@ -158,13 +151,13 @@ afterEach(() => {
 const flush = async () => {
   for (let i = 0; i < 4; i++) await act(async () => void (await new Promise<void>((r) => setTimeout(r, 0))))
 }
-const mount = async (bridge: ReturnType<typeof makeBridge>, locale: 'en' | 'pl' = 'en') => {
+const mount = async (bridge: ReturnType<typeof makeBridge>) => {
   Object.assign(window, { agentplane: bridge.agentplane })
   await act(async () =>
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <NewRun onStarted={started} initialGraph={{ grant: 'G', label: 'demo.yaml' }} />
-      </I18nProvider>,
+      </>,
     ),
   )
   await flush()
@@ -240,15 +233,6 @@ describe('[F2.5e-AC5] the engine refuses a value above its limit', () => {
     expect(bridge.reads()).toBe(2)
     expect(value()).toBe('1')
     expect((q('nr-conc-up') as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('names the refusal by its code in Polish too', async () => {
-    const bridge = makeBridge([ok({ default: 3, limit: 3 }), ok({ default: 2, limit: 2 })], aboveLimit)
-    await mount(bridge, 'pl')
-    await click('nr-conc-down')
-    await click('run')
-    expect(q('start-error')!.textContent).toContain('maks. współbieżność przekracza limit silnika')
-    expect(value()).toBe('2')
   })
 
   it('shows another refusal as a plain refused start and does not read the report again', async () => {

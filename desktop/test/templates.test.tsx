@@ -6,8 +6,7 @@ import recorded from './fixtures/capabilities-linux.json'
 import type { CapabilityReport } from '../src/capabilities'
 import { newGraphText } from '../src/editor/doc'
 import { PickerForm } from '../src/editor/TemplatePicker'
-import { catalogues } from '../src/i18n'
-import { I18nProvider } from '../src/i18n/context'
+import { en } from '../src/i18n/en'
 import { windows as windowsReport } from '../src/storybook/capabilityFixtures'
 import { noticesFor, SUGGESTED, TEMPLATES, templateDraft, TEMPLATE_ORDER, templatesFor } from '../src/templates'
 
@@ -56,16 +55,14 @@ describe('bundled templates', () => {
   })
 
   it('[F2.12-AC6] are named in the file by their English title', () => {
-    for (const t of TEMPLATES) expect(/^name: (.+)$/m.exec(t.text)?.[1], t.id).toBe((catalogues.en as Record<string, string>)[`templates.${t.id}.title`])
+    for (const t of TEMPLATES) expect(/^name: (.+)$/m.exec(t.text)?.[1], t.id).toBe((en as Record<string, string>)[`templates.${t.id}.title`])
   })
 
-  it('have EN and PL title and description', () => {
+  it('have a title and a description', () => {
     for (const t of TEMPLATES) {
-      for (const c of Object.values(catalogues)) {
-        for (const part of ['title', 'description']) {
-          const text = (c as Record<string, string>)[`templates.${t.id}.${part}`]
-          expect(text?.trim(), `${t.id}.${part}`).toBeTruthy()
-        }
+      for (const part of ['title', 'description']) {
+        const text = (en as Record<string, string>)[`templates.${t.id}.${part}`]
+        expect(text?.trim(), `${t.id}.${part}`).toBeTruthy()
       }
     }
   })
@@ -85,9 +82,9 @@ describe('order by system', () => {
 
   it('draws the picker in that order on Windows', () => {
     const html = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <PickerForm report={windows} choice="blank" onChoice={() => undefined} onSubmit={() => undefined} onCancel={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
     const order = [...html.matchAll(/data-testid="picker-entry-([\w-]+)"/g)].map((m) => m[1])
     expect(order.slice(0, 3)).toEqual(['blank', 'parallel-windows', 'human-approval-windows'])
@@ -152,17 +149,17 @@ describe('notices from the capability report', () => {
 
 describe('picker markup', () => {
   const agent = (count: number) => ({ agents: Array.from({ length: count }, () => ({ id: 'claude', envNames: [] })), value: '', onChange: () => undefined, status: 'ready' as const })
-  const render = (locale: 'en' | 'pl', report: CapabilityReport | null, connected = 0) =>
+  const render = (report: CapabilityReport | null, connected = 0) =>
     renderToStaticMarkup(
-      <I18nProvider locale={locale}>
+      <>
         <PickerForm report={report} choice="blank" onChoice={() => undefined} onSubmit={() => undefined} onCancel={() => undefined} agent={agent(connected)} />
-      </I18nProvider>,
+      </>,
     )
   const entries = (html: string) => [...html.matchAll(/data-testid="picker-entry-([a-z-]+)"/g)].map((m) => m[1])
   const folded = (html: string) => entries(html.split('data-testid="picker-other"')[1] ?? '')
 
   it('lists Blank graph and every template in order as one radio group with the first checked', () => {
-    const html = render('en', linux)
+    const html = render(linux)
     expect(entries(html)).toEqual(['blank', ...TEMPLATE_ORDER])
     expect(html.match(/type="radio"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
     expect(html.match(/name="start"/g)).toHaveLength(TEMPLATE_ORDER.length + 1)
@@ -172,38 +169,34 @@ describe('picker markup', () => {
   })
 
   it('folds the graphs of other systems into one closed details, and keeps a plain list without a report', () => {
-    expect(folded(render('en', linux))).toEqual(['parallel-windows', 'human-approval-windows'])
-    expect(folded(render('en', windows))).toEqual(TEMPLATE_ORDER.filter((id) => !id.endsWith('-windows')))
-    expect(render('en', linux)).not.toMatch(/<details[^>]* open/)
-    expect(render('pl', linux)).toMatch(/<summary>Grafy na inne systemy<\/summary>/)
-    expect(render('en', null)).not.toMatch(/<details/)
+    expect(folded(render(linux))).toEqual(['parallel-windows', 'human-approval-windows'])
+    expect(folded(render(windows))).toEqual(TEMPLATE_ORDER.filter((id) => !id.endsWith('-windows')))
+    expect(render(linux)).not.toMatch(/<details[^>]* open/)
+    expect(render(null)).not.toMatch(/<details/)
   })
 
   it('shows only what is wrong or missing', () => {
-    expect(render('en', null)).not.toMatch(/data-testid="picker-notice"/)
-    expect(render('en', linux, 1)).not.toMatch(/Needs Git|needs an AI agent/)
-    expect(render('en', linux)).not.toMatch(/Needs Git/)
-    expect(render('en', linux)).toMatch(/class="mu" data-testid="picker-notice">This graph needs an AI agent\./)
-    expect(render('pl', linux)).toMatch(/Do tego grafu potrzebny jest agent AI\./)
-    const win = render('en', windows)
+    expect(render(null)).not.toMatch(/data-testid="picker-notice"/)
+    expect(render(linux, 1)).not.toMatch(/Needs Git|needs an AI agent/)
+    expect(render(linux)).not.toMatch(/Needs Git/)
+    expect(render(linux)).toMatch(/class="mu" data-testid="picker-notice">This graph needs an AI agent\./)
+    const win = render(windows)
     expect(win).toMatch(/This one runs on Linux and macOS only\./)
     expect(win).not.toMatch(/Needs Git|needs an AI agent/)
     const noGit = { ...linux, tools: linux.tools.filter((t) => t.id !== 'git') }
-    expect(render('en', noGit)).toMatch(/class="picker-notice" data-testid="picker-notice">Needs Git: no information\./)
+    expect(render(noGit)).toMatch(/class="picker-notice" data-testid="picker-notice">Needs Git: no information\./)
   })
 
   it('[F2.12-AC6] names no product and uses no inner term in any picker text or graph description', () => {
-    const jargon = /codex|claude|adapter|binary|\bPATH\b|\bCLI\b|\bgate|\bscope|bounded|schema|\bnodes?\b|\bedges?\b|bramk|węz|krawęd|schemat/i
-    for (const c of Object.values(catalogues)) {
-      for (const [key, text] of Object.entries(c as Record<string, string>)) {
-        // The two sentences about one agent's missing sign-in name that agent.
-        if (/^(picker\.(?!agent\.missing)|templates\.)/.test(key)) expect(text, key).not.toMatch(jargon)
-      }
+    const jargon = /codex|claude|adapter|binary|\bPATH\b|\bCLI\b|\bgate|\bscope|bounded|schema|\bnodes?\b|\bedges?\b/i
+    for (const [key, text] of Object.entries(en as Record<string, string>)) {
+      // The two sentences about one agent's missing sign-in name that agent.
+      if (/^(picker\.(?!agent\.missing)|templates\.)/.test(key)) expect(text, key).not.toMatch(jargon)
     }
   })
 
   it('never disables an entry', () => {
-    expect(render('en', windows)).not.toMatch(/<input[^>]*disabled/)
+    expect(render(windows)).not.toMatch(/<input[^>]*disabled/)
   })
 })
 

@@ -74,9 +74,8 @@ describe('preflightChecks wiring [F2.5e-AC4]', () => {
 })
 
 describe('copy', () => {
-  it('renders the counts as label and value, in Polish too', () => {
+  it('renders the counts as label and value', () => {
     const params = { node: 'fix', modified: 2, untracked: 1 }
-    expect(translate('en', 'newrun.check.count.counted', params)).toBe('fix: uncommitted files the agent can change (2 modified, 1 untracked)')
-    expect(translate('pl', 'newrun.check.count.counted', params)).toBe('fix: niezacommitowane pliki, które agent może zmienić (zmodyfikowane: 2, nieśledzone: 1)')
+    expect(translate('newrun.check.count.counted', params)).toBe('fix: uncommitted files the agent can change (2 modified, 1 untracked)')
   })
 })

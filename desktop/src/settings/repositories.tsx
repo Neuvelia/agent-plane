@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { RepositoryAddResult, RepositoryEntry, RepositoryList, RepositoryRefusalDetail, RepositoryStatus } from '../types'
 import { Button } from '../ui/primitives'
 import { Group, Row } from './parts'

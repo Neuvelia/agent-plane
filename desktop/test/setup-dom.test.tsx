@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { WELCOME_KEY, type CapabilityReport } from '../src/capabilities'
-import { I18nProvider } from '../src/i18n/context'
 import { createBridge } from '../src/storybook/bridge'
 import { allAvailable, claudeConnected, linux, setupMixed, setupNoAgents, setupWindows } from '../src/storybook/capabilityFixtures'
 import * as templates from '../src/templates'
@@ -56,25 +55,25 @@ afterEach(() => {
 
 const q = <T extends HTMLElement = HTMLElement>(testId: string) => host.querySelector<T>(`[data-testid="${testId}"]`)
 const click = (testId: string) => act(async () => q(testId)!.click())
-const renderWelcome = async (onCreate = vi.fn(), locale: 'en' | 'pl' = 'en') => {
-  const ui = (l: 'en' | 'pl') => (
-    <I18nProvider locale={l}>
+const renderWelcome = async (onCreate = vi.fn()) => {
+  const ui = () => (
+    <>
       <Welcome onCreate={onCreate} onOpen={() => undefined} onSkip={() => undefined} />
-    </I18nProvider>
+    </>
   )
-  await act(async () => root.render(ui(locale)))
-  return { onCreate, rerender: (l: 'en' | 'pl') => act(async () => root.render(ui(l))) }
+  await act(async () => root.render(ui()))
+  return { onCreate, rerender: () => act(async () => root.render(ui())) }
 }
 const renderApp = () => {
   // The whole app needs the whole bridge; the stories' substitute provides it.
   Object.assign(window, { agentplane: createBridge({ runs: [], capabilities: { report: linux } }) })
   return act(async () =>
     root.render(
-      <I18nProvider>
+      <>
         <ThemeProvider>
           <App />
         </ThemeProvider>
-      </I18nProvider>,
+      </>,
     ),
   )
 }
@@ -93,13 +92,6 @@ describe('first start takes the whole window (F2.11, ADR-0087)', () => {
     await press('a', { shiftKey: true })
     expect(q('welcome')).not.toBeNull()
     expect(document.querySelector('dialog')).toBeNull()
-  })
-  it('switches the language from its header', async () => {
-    await renderApp()
-    await click('setup-lang-pl')
-    expect(host.querySelector('h2')!.textContent).toBe('Witaj w Tarmind')
-    await click('setup-lang-en')
-    expect(host.querySelector('h2')!.textContent).toBe('Welcome to Tarmind')
   })
   it('ends for good on Skip, with no way back from the sidebar', async () => {
     await renderApp()
@@ -236,13 +228,11 @@ describe('setup Create button', () => {
 })
 
 describe('setup capability read', () => {
-  it('reads the report once, and a language change does not read it again', async () => {
+  it('reads the report once, and a rerender does not read it again', async () => {
     const { rerender } = await renderWelcome()
     expect(request).toHaveBeenCalledTimes(1)
-    await rerender('pl')
+    await rerender()
     expect(request).toHaveBeenCalledTimes(1)
-    expect(q('cap-announce')!.textContent).toMatch(/^Sprawdzono o .*\d/)
-    await rerender('en')
     expect(q('cap-announce')!.textContent).toMatch(/^Checked at .*\d/)
   })
 })

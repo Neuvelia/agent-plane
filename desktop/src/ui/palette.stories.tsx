@@ -97,7 +97,7 @@ export const KeyboardNavigation: S = story(
 export const Filtered: S = story(
   busy,
   open(RUN_ROW, async (input, root) => {
-    // A graph name: the same in every language.
+    // A graph name: the user's own text.
     type(input, 'exhausted')
     const id = exhaustedRetries[0]!.run_id
     await expectState('only the exhausted-retries run', () => options(root).join() === `palette-item-run:${id}`)

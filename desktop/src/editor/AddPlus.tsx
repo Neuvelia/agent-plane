@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Glyph } from './glyphs'
 import { focusForClick, focusForKey, type MenuFocus } from './Menu'
 

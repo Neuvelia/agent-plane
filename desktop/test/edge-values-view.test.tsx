@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import valueEvents from './fixtures/demo-approve-values.json'
-import { I18nProvider } from '../src/i18n/context'
 import type { ApEvent, RunSummary } from '../src/types'
 import { ValuePicker } from '../src/ValuePickerView'
 import type { ValuesPicker } from '../src/useRunValues'
@@ -36,9 +35,9 @@ describe('privacy', () => {
     const fast = outputSlot(v, 'fast', 'stdout')
     expect(fast?.kind === 'value' && fast.value.value).toBe('fast branch done')
     renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <ValuePicker picker={picker({ stream: { load: 'ready', values: v, lost: false, reconnect: () => undefined } })} />
-      </I18nProvider>,
+      </>,
     )
     expect(writes).toEqual([])
     for (const spy of spies) expect(spy).not.toHaveBeenCalled()
@@ -53,11 +52,11 @@ describe('privacy', () => {
 })
 
 describe('ValuePicker view', () => {
-  const html = (p: ValuesPicker, locale: 'en' | 'pl' = 'en') =>
+  const html = (p: ValuesPicker) =>
     renderToStaticMarkup(
-      <I18nProvider locale={locale}>
+      <>
         <ValuePicker picker={p} />
-      </I18nProvider>,
+      </>,
     )
 
   it('says there is no run yet, never an empty select', () => {
@@ -84,10 +83,9 @@ describe('ValuePicker view', () => {
     expect(normal).not.toContain('data-testid="value-picker-confirm"')
   })
 
-  it('reports an unreadable run, a lost connection and loading in both languages', () => {
+  it('reports an unreadable run, a lost connection and loading', () => {
     const list = pickerRuns(runs, 'demo', 'v2')
     expect(html(picker({ runs: list, stream: { load: 'unavailable', lost: false, reconnect: () => undefined } }))).toContain('This run could not be read.')
-    expect(html(picker({ runs: list, stream: { load: 'unavailable', lost: false, reconnect: () => undefined } }), 'pl')).toContain('Nie udało się odczytać tego uruchomienia.')
     expect(html(picker({ runs: list, stream: { load: 'ready', values: reduceAllValues(RUN, stream), lost: true, reconnect: () => undefined } }))).toContain('data-testid="value-picker-lost"')
     expect(html(picker({ runs: list, stream: { load: 'loading', lost: false, reconnect: () => undefined } }))).toContain('Loading values')
     expect(html(picker({ runs: list, stream: { load: 'ready', values: reduceAllValues(RUN, stream), lost: false, reconnect: () => undefined } }))).toContain('3 values recorded')

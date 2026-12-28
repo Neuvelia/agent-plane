@@ -5,7 +5,7 @@ import type { Op } from './editor/types'
 import type { CreateChoice } from './editor/TemplatePicker'
 import { formatDateTime } from './i18n'
 import type { MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { useAgentSettings, type RowNotice } from './settings/useAgentSettings'
 import { useEngineReport } from './settings/useEngineReport'
 import { readyRoot, useListedRepositories } from './repositoryList'
@@ -14,9 +14,9 @@ import { agentsRunOn } from './settings/agentConfig'
 import { AgentsStep } from './setupAgentsStep'
 import { toolName } from './capabilities'
 import { Arrow } from './setupIcons'
-import { GraphStep, LanguageSwitch, WelcomeStep } from './setupSteps'
+import { GraphStep, WelcomeStep } from './setupSteps'
 import { readyAgent, templateAgents } from './templateAgent'
-import { agentFill, offersRepository, repositoryFill, titleFill } from './templateFill'
+import { agentFill, offersRepository, repositoryFill } from './templateFill'
 
 // F2.11 first start as three steps in the whole window (ADR-0087): Welcome,
 // Connect an agent, First graph. Skip is always in the header, the check never
@@ -67,8 +67,7 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
   const draft = setupDraft(choice)
   const create = () => {
     if (!draft.usable) return
-    const title = SETUP_GRAPH_TEXT[choice]!.title
-    onCreate(draft.make, [...agentFill(choice, agent), ...(repository?.fill ?? []), ...titleFill(choice, t(title))])
+    onCreate(draft.make, [...agentFill(choice, agent), ...(repository?.fill ?? [])])
   }
   const last = step === SETUP_STEPS.length - 1
 
@@ -94,7 +93,6 @@ export function Welcome({ onCreate, onOpen, onSkip, lost = false, initialStep = 
             {t('topbar.lost')}
           </span>
         )}
-        <LanguageSwitch />
         <button type="button" className="su-btn ghost" onClick={onSkip} data-testid="welcome-skip">
           {t('setup.skip')}
         </button>
@@ -183,9 +181,9 @@ function appVersion(): string {
  * never re-reads the report; it is empty while a check runs or when none finished.
  */
 function useCapabilities() {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { view, check, reload } = useEngineReport()
   useConnectionReport('welcome', view.state === 'disconnected')
-  const announce = view.state === 'loaded' && !view.refreshing ? t('welcome.checkedAt', { time: formatDateTime(locale, view.report.checked_at) }) : ''
+  const announce = view.state === 'loaded' && !view.refreshing ? t('welcome.checkedAt', { time: formatDateTime(view.report.checked_at) }) : ''
   return { view, announce, load: reload, recheck: check }
 }

@@ -1,6 +1,5 @@
-// English catalogue: the source of truth for keys. pl.ts must have the same
-// keys and the same {parameter} names (enforced by test/i18n.test.ts).
-// Plural messages use the CLDR categories one / few / many / other.
+// Every text of the interface, by key (ADR-0090: English only).
+// Plural messages use the categories one / other.
 export const en = {
   'app.name': 'Tarmind',
   'nav.main': 'Main navigation',
@@ -836,9 +835,7 @@ export const en = {
   'settings.nav.secrets': 'Secrets',
   'settings.nav.policy': 'Policy',
   'settings.nav.about': 'About',
-  'settings.general.desc': 'Your name, the interface language and appearance. Event types, node ids, paths and engine messages are never translated.',
-  'settings.language': 'Language',
-  'settings.languageHint': 'Applies immediately',
+  'settings.general.desc': 'Your name and how the app looks.',
   'settings.profileName': 'Profile name',
   'settings.profileNameHint': 'Shown in the sidebar and the profile menu. Stored on this computer only.',
   'settings.appearanceHint': 'Also in the profile menu',
@@ -1098,7 +1095,6 @@ export const en = {
   'setup.step.agents': 'Connect an agent',
   'setup.step.agentsWindows': 'AI agents',
   'setup.step.graph': 'First graph',
-  'setup.language': 'Language',
   'setup.skip': 'Skip setup',
   'setup.eyebrow': '{n} / {total}',
   'setup.back': 'Back',
@@ -1449,12 +1445,11 @@ export const en = {
   'profile.stored': 'Local profile · stored on this computer',
   'profile.settings': 'Settings',
   'profile.shortcuts': 'Keyboard shortcuts',
-  'profile.language': 'Language',
   'profile.appearance': 'Appearance',
   'profile.help': 'Help and documentation',
   'profile.localUser': 'Local user',
   'profile.about': 'About Tarmind',
-  'choice.system': 'System',
+  'theme.system': 'System',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'settings.appearance': 'Appearance',

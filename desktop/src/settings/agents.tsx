@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { reasonKey, rowText, rowTone, toolName, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from '../capabilities'
 import { formatDateTime } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
 import { agentLines, agentsRunOn, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
@@ -197,7 +197,7 @@ function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: Capabilit
 }
 
 function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const r = rowText(tool)
   const reason = tool.reason ? reasonKey(tool.reason) : undefined
   return (
@@ -205,7 +205,7 @@ function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string
       {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : <p>{t(r.meaning)}</p>}
       {reason && <p>{t(reason)}</p>}
       {tool.reason === 'probe_failed' && <p>{t('settings.agents.standalone')}</p>}
-      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(locale, checkedAt)} codex={tool.id === 'codex'} />}
+      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(checkedAt)} codex={tool.id === 'codex'} />}
       {r.still && <p className="st-note">{t(r.still)}</p>}
     </>
   )

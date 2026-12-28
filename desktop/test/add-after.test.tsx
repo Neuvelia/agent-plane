@@ -11,7 +11,6 @@ import { CanvasCtx, StepCard, type CanvasState } from '../src/editor/StepCard'
 import type { Definition, NodeTypeDescriptor, Op, OpenResponse } from '../src/editor/types'
 import { useAddAfter } from '../src/editor/useAddAfter'
 import { useGraphDocument, type GraphDocument } from '../src/editor/useGraphDocument'
-import { I18nProvider } from '../src/i18n/context'
 import type { Diagnostic } from '../src/types'
 import fixture from './fixtures/add-after-batches.json'
 import types from './fixtures/node-types.json'
@@ -108,13 +107,13 @@ const card = (id: string, more: Partial<CanvasState> = {}) => {
   const props = { data: { id, kind: def.nodes[id]!.type } } as unknown as Parameters<typeof StepCard>[0]
   const host = document.createElement('div')
   host.innerHTML = renderToStaticMarkup(
-    <I18nProvider locale="en">
+    <>
       <ReactFlowProvider>
         <CanvasCtx.Provider value={ctx(more)}>
           <StepCard {...props} />
         </CanvasCtx.Provider>
       </ReactFlowProvider>
-    </I18nProvider>,
+    </>,
   )
   return host
 }
@@ -174,11 +173,11 @@ describe('the menu behind the plus', () => {
   const mount = async (run: (ops: Op[]) => Promise<{ ok: boolean }>, onAdded: (id: string) => void = () => undefined, preview = engine()) => {
     await act(async () =>
       root.render(
-        <I18nProvider locale="en">
+        <>
           <ReactFlowProvider initialNodes={[{ id: 'build', position: { x: 0, y: 0 }, data: {} }]}>
             <Harness run={run} preview={preview} onAdded={onAdded} />
           </ReactFlowProvider>
-        </I18nProvider>,
+        </>,
       ),
     )
     return host.querySelector('button')!

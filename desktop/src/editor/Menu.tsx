@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { modifierLabel, moveFocus, openFromButton } from '../ui/menuKeys'
 import { usePresence } from '../ui/presence'
 import { Glyph, type GlyphName } from './glyphs'

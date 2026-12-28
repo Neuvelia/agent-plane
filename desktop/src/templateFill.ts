@@ -1,10 +1,9 @@
 import index from '../../.agents/templates/index.json'
 import type { Op } from './editor/types'
-import { catalogues } from './i18n'
 import type { TemplateAgent } from './templateAgent'
 
-// F2.13 requirement 11 and F2.12 requirement 11: what a repository, an AI agent
-// and the app's language do to the draft of a new template. The places to fill
+// F2.13 requirement 11 and F2.12 requirement 11: what a repository and an AI
+// agent do to the draft of a new template. The places to fill
 // come only from the template index's `placeholders` (F2.12 requirement 3); the
 // template text is never parsed here and the engine applies and validates the
 // edits like any other operation.
@@ -49,13 +48,4 @@ export function agentFill(templateId: string, agent: TemplateAgent | null): Op[]
     const adapter: Op = { op: 'set_config', node, path: ['adapter'], value: agent.id }
     return agent.envNames.length === 0 ? [adapter] : [adapter, { op: 'set_config', node, path: ['environment_refs'], value: [...agent.envNames] }]
   })
-}
-
-/**
- * The edit that names a new draft in the app's language. A template file's
- * `name` is the English title, so English needs no edit; neither does Blank.
- */
-export function titleFill(templateId: string, title: string): Op[] {
-  const english = (catalogues.en as Record<string, string>)[`templates.${templateId}.title`]
-  return entryOf(templateId) && title !== english ? [{ op: 'set_name', name: title }] : []
 }

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fixIssueEvents from './fixtures/fix-issue-failed.json'
 import { listArtifacts } from '../src/api'
 import { canOpen, listedNotice, logArtifactsOf, readNotice, stateOf } from '../src/artifacts'
-import { I18nProvider } from '../src/i18n/context'
 import { RunInspector } from '../src/inspector/RunInspector'
 import { createBridge, type BridgeRun } from '../src/storybook/bridge'
 import { summaryOf } from '../src/storybook/fixtures'
@@ -93,9 +92,9 @@ async function openStoredRun(run: Partial<BridgeRun>) {
   window.agentplane = createBridge({ runs: [{ summary: summaryOf(events, 'failed'), graph, yaml: '', events, ending: 'end', ...run }] })
   await act(async () => {
     root.render(
-      <I18nProvider>
+      <>
         <RunInspector runId={runId} onBack={() => undefined} />
-      </I18nProvider>,
+      </>,
     )
   })
   await settle()

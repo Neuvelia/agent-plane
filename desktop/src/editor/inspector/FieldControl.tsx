@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
 import type { FieldDescriptor, JsonValue, PortDef, Rule } from '../types'
@@ -44,10 +44,10 @@ function inputChoices(field: FieldDescriptor, inputs: Record<string, PortDef>, c
 }
 
 export function FieldControl(p: FieldProps) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const uid = useId()
   const f = p.field
-  const text = fieldText(locale, f.id, f.key)
+  const text = fieldText(f.id, f.key)
   const id = `${uid}-control`
   const helpId = `${uid}-help`
   const diagId = `${uid}-diag`
@@ -189,10 +189,10 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
 }
 
 function ListEditor(p: FieldProps & { label: string }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const items = strings(p.value)
   const item = p.field.item
-  const itemLabel = item ? fieldText(locale, item.id, item.key).label : p.label
+  const itemLabel = item ? fieldText(item.id, item.key).label : p.label
   const full = p.field.max_items !== undefined && items.length >= p.field.max_items
   const set = (next: string[]) => p.onCommit(next)
   const picker = item?.kind === 'input_name'

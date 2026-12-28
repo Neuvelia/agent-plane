@@ -5,7 +5,6 @@ import { MAX_CONTEXT_FILES, approvalContext } from '../src/approvalContext'
 import { lineKind } from '../src/diffView'
 import { stepMarkup } from './inspectorHarness'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
 import { MAX_DIFF_FILES, nodeView, reduceAll } from '../src/reducer'
 import { agentDiffGraph, demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
@@ -27,8 +26,8 @@ function diffEvent(attemptId: string, sequence: number, payload: Record<string, 
 }
 
 // The inspector's detail of the waiting human node; its upstream comes from the graph summary.
-function panel(events: ApEvent[], locale: 'en' | 'pl' = 'en') {
-  return stepMarkup(reduceAll(events), agentDiffGraph, 'approve', locale)
+function panel(events: ApEvent[]) {
+  return stepMarkup(reduceAll(events), agentDiffGraph, 'approve')
 }
 
 describe('attempt diff in the reducer', () => {
@@ -103,27 +102,23 @@ describe('attempt diff in the approval context', () => {
 })
 
 describe('attempt diff in the approval panel', () => {
-  it('[F2.10-AC3] shows the patch of each file and why a file has none, in both languages', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const html = panel(waiting, locale)
-      const m = locale === 'en' ? en : pl
-      expect(html).toContain('data-testid="approval-diff"')
-      expect(html).toContain(m['approval.context.diff'])
-      expect(html.match(/data-testid="diff-file"/g)).toHaveLength(3)
-      expect(html).toContain('+package b')
-      expect(html).toContain(m['diff.omitted.binary'])
-      expect(html).toContain(m['diff.change.added'])
-      expect(html).not.toContain('+package a')
-    }
+  it('[F2.10-AC3] shows the patch of each file and why a file has none,', () => {
+    const html = panel(waiting)
+    const m = en
+    expect(html).toContain('data-testid="approval-diff"')
+    expect(html).toContain(m['approval.context.diff'])
+    expect(html.match(/data-testid="diff-file"/g)).toHaveLength(3)
+    expect(html).toContain('+package b')
+    expect(html).toContain(m['diff.omitted.binary'])
+    expect(html).toContain(m['diff.change.added'])
+    expect(html).not.toContain('+package a')
   })
 
   it('[F2.10-AC3] says "not recorded" instead of showing an empty diff', () => {
-    for (const locale of ['en', 'pl'] as const) {
-      const flakyOnly = { nodes: demoGraph.nodes, edges: [{ from: 'flaky', to: 'approve' }] }
-      const html = stepMarkup(reduceAll(olderWaiting), flakyOnly, 'approve', locale)
-      expect(html).toContain((locale === 'en' ? en : pl)['approval.context.noDiff'])
-      expect(html).not.toContain('data-testid="diff-files"')
-    }
+    const flakyOnly = { nodes: demoGraph.nodes, edges: [{ from: 'flaky', to: 'approve' }] }
+    const html = stepMarkup(reduceAll(olderWaiting), flakyOnly, 'approve')
+    expect(html).toContain(en['approval.context.noDiff'])
+    expect(html).not.toContain('data-testid="diff-files"')
   })
 
   it('[F2.10-AC3] renders patch text as text, never as markup', () => {

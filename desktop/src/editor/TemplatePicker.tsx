@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { getCapabilities, rowText, toolName, type CapabilityReport } from '../capabilities'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { useAgentSettings } from '../settings/useAgentSettings'
 import { agentsRunOn } from '../settings/agentConfig'
 import { readyRoot, useListedRepositories } from '../repositoryList'
 import { BLANK } from '../setup'
 import { templateAgents } from '../templateAgent'
-import { agentFill, offersAgent, offersRepository, repositoryFill, titleFill } from '../templateFill'
+import { agentFill, offersAgent, offersRepository, repositoryFill } from '../templateFill'
 import { noticesFor, TEMPLATES, templateDraft, templatesFor, type Notice, type TemplateEntry } from '../templates'
 import { Button } from '../ui/primitives'
 import { AgentChoice, type AgentChoiceState } from './AgentChoice'
@@ -68,7 +68,7 @@ export function TemplatePicker({ onChoose, onCancel }: { onChoose: CreateChoice;
     const e = TEMPLATES.find((x) => x.id === choice)
     if (e && usable(e)) {
       ref.current?.close()
-      const fill = [...agentFill(e.id, agent.agents.find((a) => a.id === agent.value) ?? null), ...repositoryFill(e.id, readyRoot(items, repository)), ...titleFill(e.id, t(`templates.${e.id}.title` as MessageKey))]
+      const fill = [...agentFill(e.id, agent.agents.find((a) => a.id === agent.value) ?? null), ...repositoryFill(e.id, readyRoot(items, repository))]
       onChoose((label) => templateDraft(e, label), fill)
     }
   }

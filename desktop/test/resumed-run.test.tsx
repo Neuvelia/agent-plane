@@ -5,7 +5,6 @@ import resumedEvents from './fixtures/resumed-loop.json'
 import approveEvents from './fixtures/demo-approve.json'
 import { AttemptCompare } from '../src/AttemptCompare'
 import { canCompare, compareModel } from '../src/compare'
-import { I18nProvider } from '../src/i18n/context'
 import { InspectorBody } from '../src/inspector/Body'
 import { defaultSelection, steps, verdict } from '../src/inspector/model'
 import { ActivityView } from '../src/nodeDetailView'
@@ -98,9 +97,9 @@ describe('inspector of a resumed run', () => {
     const between = (from: number, to: number) => compareModel(run, node, ids[from]!, ids[to]!, 'agent')!.between.map((b) => ids.indexOf(b.attempt.id))
     const html = (from: number, to: number) =>
       renderToStaticMarkup(
-        <I18nProvider>
+        <>
           <AttemptCompare run={run} node={node} kind="agent" from={ids[from]!} to={ids[to]!} onChange={() => undefined} />
-        </I18nProvider>,
+        </>,
       )
     expect(node.attempts.map((a) => a.number)).toEqual([1, 2, 1, 2, 1, 2])
     // Attempt 1 of the first node run and attempt 2 of the second.
@@ -116,9 +115,9 @@ describe('inspector of a resumed run', () => {
   it('shows the live attempt, and no feedback from the abandoned node run', () => {
     const run = reduceAll(until(resumed, is('attempt_started', 1), 2))
     const html = renderToStaticMarkup(
-      <I18nProvider>
+      <>
         <InspectorBody run={run} graph={graph} yaml="" lost={false} />
-      </I18nProvider>,
+      </>,
     )
     expect(html).toContain('data-live="true"')
     expect(html).toContain('Attempt 1 of 3')
@@ -133,9 +132,9 @@ describe('inspector of a resumed run', () => {
     const tool: ApEvent = { ...started, sequence: started.sequence + 0.5, type: 'tool_call_started', payload: { call_id: 'c1', name: 'edit', status: 'in_progress' } }
     const run = reduceAll([...before, tool, resumed[at]!])
     const html = renderToStaticMarkup(
-      <I18nProvider>
+      <>
         <ActivityView run={run} node={run.nodes.flaky!} />
-      </I18nProvider>,
+      </>,
     )
     expect(html).toContain('· unfinished')
   })

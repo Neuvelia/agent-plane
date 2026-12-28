@@ -2,7 +2,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { RepositoriesGroup, shortLabel } from '../src/settings/repositories'
 import type { RepositoryAddResult, RepositoryEntry, RepositoryList, RepositoryRemoveResult } from '../src/types'
 
@@ -38,12 +37,12 @@ afterEach(() => {
   host.remove()
 })
 
-const mount = async (locale: 'en' | 'pl' = 'en', lost = false) => {
+const mount = async (lost = false) => {
   await act(async () =>
     root.render(
-      <I18nProvider locale={locale}>
+      <>
         <RepositoriesGroup ring={null} onRingEnd={() => undefined} lost={lost} />
-      </I18nProvider>,
+      </>,
     ),
   )
 }
@@ -201,10 +200,6 @@ describe('Repositories section', () => {
     expect(failure).toContain('Choose the folder “agent-plane”')
     expect(q('repository-engine-message')!.textContent).toBe(` Engine: ${ENGINE_MESSAGE}`)
     expect(rows()).toHaveLength(0)
-    await mount('pl')
-    await click(q('repositories-add'))
-    expect(q('repositories-failure')!.textContent).toContain('Wybierz folder „agent-plane”')
-    expect(q('repository-engine-message')!.textContent).toBe(` Silnik: ${ENGINE_MESSAGE}`)
   })
 
   it('without a root name the subfolder remedy stays generic and no engine line is drawn [F2.13-AC2]', async () => {
@@ -284,10 +279,10 @@ describe('Repositories section', () => {
 
   it('reads the list again after the engine reconnects (lost true to false) [F2.13-AC5]', async () => {
     bridge.repositories.mockResolvedValueOnce({ items: [entry('a', 'ready')], notice: null }).mockResolvedValueOnce({ items: [entry('a', 'unknown')], notice: null })
-    await mount('en', false)
-    await mount('en', true)
+    await mount(false)
+    await mount(true)
     expect(bridge.repositories).toHaveBeenCalledTimes(1)
-    await mount('en', false)
+    await mount(false)
     expect(bridge.repositories).toHaveBeenCalledTimes(2)
     expect(q('repository-status')!.getAttribute('data-status')).toBe('unknown')
   })
@@ -337,11 +332,8 @@ describe('Repositories section', () => {
     const statuses: RepositoryEntry['status'][] = ['ready', 'missing', 'not_accessible', 'not_git_repository', 'not_repository_root', 'no_commit', 'git_unavailable', 'unknown']
     bridge.repositories.mockResolvedValue({ items: statuses.map((s, i) => entry(`r${i}`, s)), notice: null })
     await mount()
-    const en = all('repository-status').map((s) => s.textContent)
-    expect(new Set(en).size).toBe(statuses.length)
-    expect(en.every((t) => /[A-Za-z]{3}/.test(t ?? ''))).toBe(true)
-    await mount('pl')
-    expect(q('repositories-add')!.textContent).toBe('Dodaj repozytorium…')
-    expect(all('repository-status')[0]!.textContent).toContain('Gotowe')
+    const texts = all('repository-status').map((s) => s.textContent)
+    expect(new Set(texts).size).toBe(statuses.length)
+    expect(texts.every((t) => /[A-Za-z]{3}/.test(t ?? ''))).toBe(true)
   })
 })

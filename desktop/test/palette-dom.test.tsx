@@ -2,7 +2,6 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { SHORTCUTS, type GlobalCommand, type PaletteRun } from '../src/palette'
 import { CommandPalette, usePaletteRuns, type PaletteCommand, type RunsState } from '../src/ui/CommandPalette'
 import { useGlobalShortcuts } from '../src/useShortcuts'
@@ -67,9 +66,9 @@ function mount(commands: PaletteCommand[] = [...actions, ...gotos], runs: RunsSt
   const render = (c: PaletteCommand[], r: RunsState = runs) =>
     act(() =>
       root.render(
-        <I18nProvider locale="en">
+        <>
           <CommandPalette commands={c} runs={r} mac={false} onClose={onClose} />
-        </I18nProvider>,
+        </>,
       ),
     )
   render(commands)

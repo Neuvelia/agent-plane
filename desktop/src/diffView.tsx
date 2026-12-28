@@ -1,7 +1,7 @@
 import type { UpstreamDiff } from './diffModel'
 import { displayText } from './editor/valueText'
 import type { MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import type { DiffFileView } from './reducer'
 import { SafeText } from './safeText'
 import { Tag } from './ui/primitives'

@@ -148,10 +148,10 @@ describe('age', () => {
     expect(ageMs('2026-11-14T13:00:00Z', now)).toBe(0)
   })
   it('reads in minutes, hours or days, and not at all under a minute', () => {
-    expect(formatAge(30_000, 'en')).toBeUndefined()
-    expect(formatAge(14 * 60_000, 'en')).toBe('14 min')
-    expect(formatAge(3 * 3600_000 + 5, 'pl')).toBe('3 godz.')
-    expect(formatAge(2 * 86400_000, 'en')).toMatch(/^2 days?$/)
+    expect(formatAge(30_000)).toBeUndefined()
+    expect(formatAge(14 * 60_000)).toBe('14 min')
+    expect(formatAge(3 * 3600_000 + 5)).toBe('3 hr')
+    expect(formatAge(2 * 86400_000)).toMatch(/^2 days?$/)
   })
 })
 

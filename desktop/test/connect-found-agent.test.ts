@@ -119,13 +119,10 @@ describe('connect a found agent in main', () => {
   })
 
   it('[F2.14-AC11] the confirmation names the product and the path, and Cancel is the default', () => {
-    const en = connectDialog('Claude Code', '/opt/agents/claude', 'en-US')
+    const en = connectDialog('Claude Code', '/opt/agents/claude')
     expect(en).toMatchObject({ buttons: ['Cancel', 'Connect'], defaultId: 0, cancelId: 0, message: 'Connect Claude Code?' })
     expect(en.buttons[CONFIRM]).toBe('Connect')
     expect(en.detail).toContain('/opt/agents/claude')
-    const pl = connectDialog('Claude Code', '/opt/agents/claude', 'pl')
-    expect(pl).toMatchObject({ buttons: ['Anuluj', 'Podłącz'], defaultId: 0, cancelId: 0 })
-    expect(pl.detail).toContain('/opt/agents/claude')
   })
 
   it.skipIf(!posixHost)('[F2.14-AC11] a confirmed program restarts the engine at once when nothing runs, and a refusal restarts nothing', async () => {

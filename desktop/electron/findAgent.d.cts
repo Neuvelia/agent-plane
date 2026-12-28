@@ -16,6 +16,6 @@ export interface ConnectDialogOptions {
   detail: string
 }
 
-export function connectDialog(name: string, file: string, locale: string): ConnectDialogOptions
+export function connectDialog(name: string, file: string): ConnectDialogOptions
 
 export const CONFIRM: number

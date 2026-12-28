@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import nodeTypes from './fixtures/node-types.json'
-import { I18nProvider } from '../src/i18n/context'
 import type { DocState } from '../src/editor/doc'
 import { Inspector } from '../src/editor/inspector/Inspector'
 import type { Definition, NodeTypeDescriptor, PortDef } from '../src/editor/types'
@@ -17,7 +16,7 @@ const max = cat.human!.config.find((f) => f.key === 'context_inputs')!.max_items
 
 const str = (n: number): Record<string, PortDef> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${i}`, { type: 'string', required: true }]))
 
-function render(inputs: Record<string, PortDef>, contextInputs: string[], locale: 'en' | 'pl' = 'en') {
+function render(inputs: Record<string, PortDef>, contextInputs: string[]) {
   const def: Definition = {
     id: 'g',
     nodes: {
@@ -29,9 +28,9 @@ function render(inputs: Record<string, PortDef>, contextInputs: string[], locale
   }
   const doc = { analysis: { status: 'ready', diagnostics: [], stale: false, definition: def, nodeTypes: cat, nodeInfo: { approve: { known_type: true, advanced: [], independent_of: ['other'] } } } } as unknown as DocState
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <Inspector g={{} as GraphDocument} doc={doc} nodeId="approve" readOnly={false} onRenamed={() => undefined} />
-    </I18nProvider>,
+    </>,
   )
 }
 
@@ -44,8 +43,8 @@ const pickerOptions = (html: string) => {
 const section = (html: string, testId: string) => new RegExp(`<section[^>]*data-testid="${testId}"[^>]*>.*?</section>`).exec(html)?.[0]
 const outputs = (html: string) => /<div class="ins-ports" data-testid="ports-outputs">.*?<\/section>/.exec(html)![0]
 
-describe.each(['en', 'pl'] as const)('human node inspector (%s)', (locale) => {
-  const html = render({ summary: { type: 'string', required: true } }, ['summary'], locale)
+describe('human node inspector', () => {
+  const html = render({ summary: { type: 'string', required: true } }, ['summary'])
 
   it('offers no loop', () => {
     expect(html).toContain('data-testid="inspector-node"')

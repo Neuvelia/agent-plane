@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { nodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
 import { AttemptDetail, LiveAttempt, StepDetail } from './Detail'

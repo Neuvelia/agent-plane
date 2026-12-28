@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import recorded from './fixtures/capabilities-linux.json'
 import nodeTypes from './fixtures/node-types.json'
 import type { CapabilityReport, CapabilityTool, CapabilityView } from '../src/capabilities'
-import { I18nProvider } from '../src/i18n/context'
 import { ThemeProvider } from '../src/theme'
-import type { Locale } from '../src/i18n'
 import { SECTIONS, Settings } from '../src/settings'
 import { AboutPane, diagnosticsText } from '../src/settings/about'
 import { translate } from '../src/i18n'
@@ -17,11 +15,11 @@ import { diffsSessionKey, draftAfterToggle, namesDirty, noticeOf, sessionKey, sh
 
 const linux = recorded as CapabilityReport
 const withTools = (tools: Partial<CapabilityTool>[]): CapabilityReport => ({ ...linux, tools: tools.map((t) => ({ id: 'x', kind: 'agent_cli', status: 'missing', version: '', reason: '', ...t })) })
-const render = (node: ReactNode, locale: Locale = 'en') =>
+const render = (node: ReactNode) =>
   renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <ThemeProvider initialChoice="dark">{node}</ThemeProvider>
-    </I18nProvider>,
+    </>,
   )
 const noop = () => undefined
 
@@ -39,13 +37,6 @@ describe('Settings sections', () => {
   })
   it('opened for the Recording group marks it as the current section (F2.7 Data tab link)', () => {
     expect(render(<Settings initialGroup="recording" />)).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-recording"/)
-  })
-  it('is localised', () => {
-    const out = render(<Settings />, 'pl')
-    expect(out).toContain('Ustawienia')
-    expect(out).toContain('Wkrótce')
-    expect(out).toContain('3 próby')
-    expect(out).not.toContain('Record run values')
   })
 })
 
@@ -98,16 +89,15 @@ describe('record run values', () => {
     expect(draftAfterToggle('GITHUB_TOKEN NPM_TOKEN', ['GITHUB_TOKEN'], ['GITHUB_TOKEN'])).toBe('GITHUB_TOKEN NPM_TOKEN')
   })
   it('states next to the switch, visibly and in its description, that only listed variables are hidden (ADR-0023) [F2.5f-AC3]', () => {
-    for (const [locale, text] of [['en', 'saved as it is'], ['pl', 'zapisują się bez zmian']] as const) {
-      const out = render(<Settings />, locale)
-      const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
-      const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
-      expect(described.length, locale).toBe(2)
-      const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
-      expect(warning, locale).toContain(text)
-      const details = /<details[\s\S]*?<\/details>/.exec(out)?.[0] ?? ''
-      expect(details, locale).not.toContain(text)
-    }
+    const text = 'saved as it is'
+    const out = render(<Settings />)
+    const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
+    const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
+    expect(described.length).toBe(2)
+    const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    expect(warning).toContain(text)
+    const details = /<details[\s\S]*?<\/details>/.exec(out)?.[0] ?? ''
+    expect(details).not.toContain(text)
   })
   it('reports the session the running engine has', () => {
     expect(sessionKey({ enabled: true, redactEnv: [], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, missing: [] })).toBe('settings.values.sessionOn')
@@ -115,16 +105,15 @@ describe('record run values', () => {
     expect(sessionKey({ enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] })).toBe('settings.values.sessionOff')
   })
   it('[F2.10-AC3] offers "Record file diffs" as its own labelled checkbox, off, with the content warning in its description', () => {
-    for (const [locale, text] of [['en', 'saved as it is'], ['pl', 'zapisany bez zmian']] as const) {
-      const out = render(<Settings />, locale)
-      const box = /<input[^>]*data-testid="diffs-record"[^>]*>/.exec(out)?.[0] ?? ''
-      expect(box).toContain('type="checkbox"')
-      expect(box).not.toMatch(/\schecked/)
-      expect(out).toContain(`for="${/id="([^"]+)"/.exec(box)?.[1]}"`)
-      const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
-      const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
-      expect(warning, locale).toContain(text)
-    }
+    const text = 'saved as it is'
+    const out = render(<Settings />)
+    const box = /<input[^>]*data-testid="diffs-record"[^>]*>/.exec(out)?.[0] ?? ''
+    expect(box).toContain('type="checkbox"')
+    expect(box).not.toMatch(/\schecked/)
+    expect(out).toContain(`for="${/id="([^"]+)"/.exec(box)?.[1]}"`)
+    const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
+    const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    expect(warning).toContain(text)
   })
   it('[F2.10-AC3] reports the diff recording of the running engine on its own line', () => {
     expect(diffsSessionKey({ enabled: false, redactEnv: [], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, missing: [] })).toBe('settings.diffs.sessionOn')
@@ -136,23 +125,19 @@ describe('record run values', () => {
 
 describe('keep full Shell logs (F3.5 requirement 10, criterion 15)', () => {
   it('is a native, labelled checkbox that starts off, described with what it stores and that the store grows until runs prune', () => {
-    for (const [locale, label, warning, grows] of [
-      ['en', 'Keep full Shell logs', 'complete stdout and stderr', 'runs prune'],
-      ['pl', 'Zachowuj pełne logi węzłów Shell', 'pełne stdout i stderr', 'runs prune'],
-    ] as const) {
-      const out = render(<Settings />, locale)
-      const box = /<input[^>]*data-testid="shell-logs-record"[^>]*>/.exec(out)?.[0] ?? ''
-      expect(box, locale).toContain('type="checkbox"')
-      expect(box, locale).not.toMatch(/\schecked/)
-      const id = /id="([^"]+)"/.exec(box)?.[1]
-      expect(out, locale).toContain(`<label for="${id}">${label}</label>`)
-      const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
-      expect(described.length, locale).toBe(2)
-      const hint = new RegExp(`id="${described[0]}"[^>]*>([^<]+)<`).exec(out)?.[1] ?? ''
-      expect(hint, locale).toContain(grows)
-      const warn = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
-      expect(warn, locale).toContain(warning)
-    }
+    const [label, warning, grows] = ['Keep full Shell logs', 'complete stdout and stderr', 'runs prune']
+    const out = render(<Settings />)
+    const box = /<input[^>]*data-testid="shell-logs-record"[^>]*>/.exec(out)?.[0] ?? ''
+    expect(box).toContain('type="checkbox"')
+    expect(box).not.toMatch(/\schecked/)
+    const id = /id="([^"]+)"/.exec(box)?.[1]
+    expect(out).toContain(`<label for="${id}">${label}</label>`)
+    const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
+    expect(described.length).toBe(2)
+    const hint = new RegExp(`id="${described[0]}"[^>]*>([^<]+)<`).exec(out)?.[1] ?? ''
+    expect(hint).toContain(grows)
+    const warn = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    expect(warn).toContain(warning)
   })
   it('reports whether the running engine keeps Shell logs on its own line', () => {
     const base = { enabled: false, redactEnv: ['A'], diffs: false, active: false, diffsActive: false }
@@ -277,9 +262,8 @@ describe('Settings screen-reader announcements (#239)', () => {
       expect(button?.[1]?.split(' ')).toContain(note?.[1])
     }
   })
-  it('has the check-all sentence in EN and PL', () => {
-    expect(translate('en', 'settings.agents.checkAll')).toContain('Check again')
-    expect(translate('pl', 'settings.agents.checkAll')).toContain('Sprawdź ponownie')
+  it('has the check-all sentence', () => {
+    expect(translate('settings.agents.checkAll')).toContain('Check again')
   })
 })
 

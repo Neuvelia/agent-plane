@@ -1,4 +1,5 @@
 import type { PendingApproval, RunSummary } from './types'
+import { LOCALE } from './i18n'
 
 // Pure selectors for the Inbox (F2.5b) over the two lists the API already serves.
 // "Now" is always passed in, so the output is deterministic.
@@ -105,13 +106,13 @@ const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
 /**
- * "14 min", "3 h", "2 d" in the active locale ("14m", "3h" with `narrow`, as in the
+ * "14 min", "3 h", "2 d" in English ("14m", "3h" with `narrow`, as in the
  * sidebar); undefined under a minute (the view says "just now").
  */
-export function formatAge(ms: number, locale: string, display: 'short' | 'narrow' = 'short'): string | undefined {
+export function formatAge(ms: number, display: 'short' | 'narrow' = 'short'): string | undefined {
   if (ms < MINUTE) return undefined
   const [unit, size] = ms < HOUR ? (['minute', MINUTE] as const) : ms < DAY ? (['hour', HOUR] as const) : (['day', DAY] as const)
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: display }).format(Math.floor(ms / size))
+  return new Intl.NumberFormat(LOCALE, { style: 'unit', unit, unitDisplay: display }).format(Math.floor(ms / size))
 }
 
 export const SIDEBAR_RECENT = 5

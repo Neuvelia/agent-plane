@@ -1,4 +1,4 @@
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import type { MessageKey } from './i18n'
 import { Pill, type Tone } from './ui/primitives'
 import type { NodeStatus, RunStatus } from './reducer'

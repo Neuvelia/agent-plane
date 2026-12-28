@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import valueEvents from './fixtures/demo-approve-values.json'
 import approveEvents from './fixtures/demo-approve.json'
-import { I18nProvider } from '../src/i18n/context'
 import { dataModel, type ValuesState } from '../src/nodeData'
 import { DataTab, DataView } from '../src/nodeDataView'
 import type { ApEvent, GraphSummary } from '../src/types'
@@ -62,12 +61,12 @@ afterEach(() => {
   host.remove()
 })
 
-function show(nodeId: string, values: ValuesState, opts: { kind?: string; graph?: GraphSummary; onOpenSettings?: () => void; locale?: 'en' | 'pl' } = {}) {
+function show(nodeId: string, values: ValuesState, opts: { kind?: string; graph?: GraphSummary; onOpenSettings?: () => void } = {}) {
   act(() =>
     root.render(
-      <I18nProvider locale={opts.locale ?? 'en'}>
+      <>
         <DataView summary={opts.graph ?? summary} nodeId={nodeId} kind={opts.kind} values={values} onOpenSettings={opts.onOpenSettings} />
-      </I18nProvider>,
+      </>,
     ),
   )
 }
@@ -230,11 +229,6 @@ describe('raw task and command note (FR14)', () => {
     show('approve', ready(recorded), { kind: 'human' })
     expect(host.querySelector('[data-testid="data-raw-note"]')).toBeNull()
   })
-
-  it('renders in Polish', () => {
-    show('approve', ready(recorded), { kind: 'human', locale: 'pl' })
-    expect(host.textContent).toContain('Wejścia')
-  })
 })
 
 describe('run-level states (review of F2.7 part 2)', () => {
@@ -266,9 +260,9 @@ describe('run-level states (review of F2.7 part 2)', () => {
     expect(dataModel(undefined, 'approve', ready(recorded))).toEqual({ kind: 'summary_loading' })
     act(() =>
       root.render(
-        <I18nProvider locale="en">
+        <>
           <DataView nodeId="approve" values={ready(recorded)} />
-        </I18nProvider>,
+        </>,
       ),
     )
     expect(host.querySelector('[data-testid="data-summary-loading"]')).not.toBeNull()
@@ -333,9 +327,9 @@ describe('DataTab subscription lifecycle', () => {
     try {
       act(() =>
         root.render(
-          <I18nProvider locale="en">
+          <>
             <DataTab runId={runId} summary={summary} nodeId="fast" kind="shell" />
-          </I18nProvider>,
+          </>,
         ),
       )
       expect(subscribe).toHaveBeenCalledWith(runId, expect.any(Function), expect.any(Function))
@@ -345,7 +339,7 @@ describe('DataTab subscription lifecycle', () => {
         await vi.runAllTimersAsync()
       })
       expect(stateOf(rows('data-output')[0]!)).toBe('value')
-      act(() => root.render(<I18nProvider locale="en"><span /></I18nProvider>))
+      act(() => root.render(<><span /></>))
       expect(stop).toHaveBeenCalledOnce()
     } finally {
       vi.useRealTimers()

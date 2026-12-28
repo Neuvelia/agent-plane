@@ -1,6 +1,6 @@
 import { ageMs, formatAge, newestRuns } from './inbox'
 import type { MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import type { PendingApproval, RunSummary } from './types'
 import { Glyph, type GlyphKind } from './ui/glyphs'
 
@@ -27,9 +27,9 @@ export interface RecentRunsProps {
 }
 
 function RecentRow({ run, waiting, now, onOpen }: { run: RunSummary; waiting: boolean; now: Date; onOpen: () => void }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const ms = ageMs(run.started_at, now)
-  const age = ms === undefined ? '' : (formatAge(ms, locale, 'narrow') ?? t('inbox.justNow'))
+  const age = ms === undefined ? '' : (formatAge(ms, 'narrow') ?? t('inbox.justNow'))
   const status = waiting ? t('status.approval.pending') : RUN_STATUS[run.status] ? t(RUN_STATUS[run.status]!) : run.status
   return (
     <button type="button" className="side-run" onClick={onOpen} data-testid="recent-run">

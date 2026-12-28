@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import { Button, Card, Pill, StateMessage, Tag } from '../../ui/primitives'
 import type { DocState } from '../doc'
 import type { GraphDocument } from '../useGraphDocument'

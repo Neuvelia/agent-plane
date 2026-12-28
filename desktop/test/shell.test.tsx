@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { I18nProvider } from '../src/i18n/context'
 import { GlobalBar, Sidebar, type NavEntry } from '../src/ui/shell'
 
 const active: NavEntry[] = [{ id: 'runs', icon: 'runs', label: 'nav.runs', active: true, onSelect: () => undefined }, { id: 'approvals', icon: 'approvals', label: 'nav.approvals', badge: 2, onSelect: () => undefined }]
@@ -8,17 +9,17 @@ const primary: NavEntry = { id: 'new', icon: 'new', label: 'nav.new', onSelect: 
 const footer: NavEntry[] = [{ id: 'settings', icon: 'settings', label: 'nav.settings', onSelect: () => undefined }]
 const deferred: NavEntry[] = ['projects', 'runners', 'docs'].map((id) => ({ id, icon: id as 'projects', label: `nav.${id}` as 'nav.projects' }))
 
-function html(locale: 'en' | 'pl') {
+function html() {
   return renderToStaticMarkup(
-    <I18nProvider locale={locale}>
+    <>
       <Sidebar primary={primary} entries={active} recent={<div data-testid="recent-slot" />} deferred={deferred} footer={footer} />
-    </I18nProvider>,
+    </>,
   )
 }
 
 describe('Sidebar deferred entries', () => {
   it('renders each deferred surface as aria-disabled, non-interactive, with a Soon tag', () => {
-    const out = html('en')
+    const out = html()
     for (const id of ['projects', 'runners', 'docs']) {
       const m = new RegExp(`<div[^>]*data-testid="nav-${id}"[^>]*>`).exec(out)
       expect(m, id).not.toBeNull()
@@ -29,14 +30,8 @@ describe('Sidebar deferred entries', () => {
     }
     expect((out.match(/Soon/g) ?? []).length).toBe(3)
   })
-  it('localises entries and the Soon tag', () => {
-    const out = html('pl')
-    expect(out).toContain('Wkrótce')
-    expect(out).toContain('Projekty')
-    expect(out).not.toContain('>Soon<')
-  })
   it('puts the Tarmind name at the very top, then New run, the entries, recent runs, later surfaces and the footer [F2.5b-AC4]', () => {
-    const out = html('en')
+    const out = html()
     expect(out).toMatch(/class="side-brand">Tarmind</)
     expect(out).not.toContain('<img')
     const order = ['side-brand', 'data-testid="nav-new"', 'data-testid="nav-runs"', 'data-testid="recent-slot"', 'data-testid="nav-projects"', 'data-testid="nav-settings"', 'data-testid="profile"'].map((m) => out.indexOf(m))
@@ -44,32 +39,30 @@ describe('Sidebar deferred entries', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
   it('renders New run as a real button and the approvals count as plain text [F2.5b-AC4]', () => {
-    const out = html('en')
+    const out = html()
     expect(out).toMatch(/<button[^>]*class="side-new"[^>]*data-testid="nav-new"/)
     expect(out).toMatch(/class="nav-count" data-testid="approvals-badge">2</)
   })
   it('groups the deferred surfaces under Later', () => {
-    expect(html('en')).toMatch(/id="side-later">Later</)
-    expect(html('pl')).toMatch(/id="side-later">Później</)
+    expect(html()).toMatch(/id="side-later">Later</)
   })
   it('shows the neutral local user with a person icon and an accessible name in the footer when no name is set [F2.5h-AC3]', () => {
-    expect(html('en')).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profile: <\/span>Local user/)
-    expect(html('pl')).toContain('<span class="sr-only">Profil: </span>Użytkownik lokalny')
+    expect(html()).toMatch(/class="avatar" aria-hidden="true"[^>]*><svg.*<span class="sr-only">Profile: <\/span>Local user/)
   })
   it('keeps Settings an enabled, real button', () => {
-    expect(html('en')).toMatch(/<button[^>]*data-testid="nav-settings"/)
+    expect(html()).toMatch(/<button[^>]*data-testid="nav-settings"/)
   })
   it('keeps the active entry a real button marked as current', () => {
-    expect(html('en')).toMatch(/<button[^>]*aria-current="page"[^>]*data-testid="nav-runs"/)
+    expect(html()).toMatch(/<button[^>]*aria-current="page"[^>]*data-testid="nav-runs"/)
   })
 })
 
 describe('GlobalBar', () => {
-  const bar = (lost: boolean, locale: 'en' | 'pl' = 'en') =>
+  const bar = (lost: boolean) =>
     renderToStaticMarkup(
-      <I18nProvider locale={locale}>
+      <>
         <GlobalBar lost={lost} />
-      </I18nProvider>,
+      </>,
     )
   it('does not carry the brand (it lives at the top of the sidebar)', () => {
     const out = bar(false)
@@ -83,7 +76,23 @@ describe('GlobalBar', () => {
     expect(bar(false)).toContain('Engine connected')
     expect(bar(true)).toContain('Connection lost')
   })
-  it('has no language control (language lives in Settings)', () => {
+  it('has no toggle buttons', () => {
     expect(bar(false)).not.toContain('aria-pressed')
+  })
+})
+
+describe('sidebar brand placement', () => {
+  const css = readFileSync(join(__dirname, '..', 'src', 'styles.css'), 'utf8')
+  const rule = (selector: string) => css.split('\n').find((l) => l.startsWith(`${selector}{`)) ?? ''
+
+  it('is left-aligned, in line with the content of New run, where the window has a title bar', () => {
+    expect(rule('.side-brand')).toContain('justify-content:flex-start')
+    // New run's content starts after its margin, its 1px border and its padding.
+    expect(rule('.side-new')).toContain('margin:var(--space-12) var(--space-12) var(--space-18);padding:0 var(--space-12);border:1px solid')
+    expect(rule('.side-brand')).toContain('padding:0 16px 0 calc(var(--space-12) * 2 + 1px)')
+  })
+  it('is right-aligned only on macOS, clear of the traffic lights', () => {
+    expect(rule('.mac .side-brand')).toBe('.mac .side-brand{justify-content:flex-end;padding:0 16px}')
+    expect(css.match(/side-brand[^{}]*\{[^}]*flex-end/g)).toHaveLength(1)
   })
 })

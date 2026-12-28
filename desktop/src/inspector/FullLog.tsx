@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { canOpen, listedNotice, logArtifactsOf, readNotice, stateOf, STATE_TAGS } from '../artifacts'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { SafeText } from '../safeText'
 import type { ArtifactRead, RunArtifact } from '../types'
 import { useRunArtifacts } from '../useRunArtifacts'

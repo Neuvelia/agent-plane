@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CapabilityReport } from '../src/capabilities'
-import { I18nProvider } from '../src/i18n/context'
 import { BLANK, chosenCard, setupCards, setupDraft, SETUP_GRAPH_TEXT, SETUP_GRAPHS, type SetupStep } from '../src/setup'
 import { AGENT_GUIDES, agentState, agentStates, foldAgents, partProblems } from '../src/setupAgents'
 import { createOutcome } from '../src/setupCreate'
@@ -161,21 +160,20 @@ describe('setup create outcome', () => {
 
 describe('setup screen', () => {
   afterEach(() => vi.unstubAllGlobals())
-  const html = (step: SetupStep, locale: 'en' | 'pl' = 'en', lost = false) => {
+  const html = (step: SetupStep, lost = false) => {
     vi.stubGlobal('window', { agentplane: { appVersion: '1.2.3' } })
     return renderToStaticMarkup(
-      <I18nProvider locale={locale}>
+      <>
         <Welcome onCreate={() => undefined} onOpen={() => undefined} onSkip={() => undefined} initialStep={step} lost={lost} />
-      </I18nProvider>,
+      </>,
     )
   }
-  it('has one h1, three progress segments, a language switch and Skip in the header [F2.11-AC1]', () => {
+  it('has one h1, three progress segments, Skip in the header [F2.11-AC1]', () => {
     const out = html('agents')
     expect(out.match(/<h1/g)).toHaveLength(1)
     expect(out.match(/data-testid="setup-progress-/g)).toHaveLength(3)
     expect(out.match(/aria-current="step"/g)).toHaveLength(1)
     expect(out).toContain('aria-label="Step 2: Connect an agent"')
-    expect(out).toContain('data-testid="setup-lang-pl"')
     expect(out).toContain('data-testid="welcome-skip"')
   })
   it('opens on the welcome step with one quiet line, no chips and Next', () => {
@@ -184,7 +182,6 @@ describe('setup screen', () => {
     expect(out).toContain('Tarmind runs on your computer. You don&#x27;t need an account.')
     expect(out).toContain('Read the issue')
     expect(out).not.toContain('su-chip')
-    expect(html('welcome', 'pl')).toContain('Witaj w Tarmind')
   })
   it('never blocks Next while the computer is still being checked', () => {
     const out = html('agents')
@@ -200,7 +197,7 @@ describe('setup screen', () => {
   })
   it('says in its header when the engine connection is lost, on every step', () => {
     for (const step of ['welcome', 'agents', 'graph'] as const) {
-      expect(html(step, 'en', true), step).toMatch(/data-testid="setup-connection-lost"/)
+      expect(html(step, true), step).toMatch(/data-testid="setup-connection-lost"/)
       expect(html(step), step).not.toContain('setup-connection-lost')
     }
   })
@@ -218,10 +215,5 @@ describe('setup screen', () => {
       expect(out.match(/data-testid="cap-announce"/g), step).toHaveLength(1)
       expect(out, step).toMatch(/role="status" aria-live="polite" data-testid="cap-announce"/)
     }
-  })
-  it('is translated into Polish', () => {
-    const out = html('graph', 'pl')
-    expect(out).toContain('Wybierz pierwszy graf')
-    expect(out).toContain('Pomiń')
   })
 })

@@ -74,9 +74,6 @@
 .su .su-local{color:var(--muted);margin-top:-8px}
 
 /* Header language switch */
-.su-lang{display:inline-flex;gap:2px;padding:2px;border-radius:var(--radius-8);background:var(--fill-6)}
-.su-lang button{height:var(--size-control-sm);padding:0 var(--space-10);border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:var(--type-small-size);cursor:pointer}
-.su-lang button[aria-pressed="true"]{background:var(--raised);color:var(--fg);box-shadow:var(--su-shadow)}
 
 /* Step 2: one row per agent */
 .su-agents,.su-more{width:100%;max-width:620px;text-align:left}

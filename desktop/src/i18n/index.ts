@@ -1,83 +1,43 @@
 import { en, type MessageKey } from './en'
-import { pl } from './pl'
 
-export type Locale = 'en' | 'pl'
 export type { MessageKey }
-export const LOCALES: Locale[] = ['en', 'pl']
 
-const catalogues: Record<Locale, Record<MessageKey, string>> = { en, pl }
-const STORAGE_KEY = 'agentplane.locale'
+/** The app is written in English only (ADR-0090); numbers, dates and plurals are formatted as English. */
+export const LOCALE = 'en'
 
 export type Params = Record<string, string | number>
 
-/** Picks a language from a system locale tag such as "pl-PL"; anything else is English. */
-export function pickLocale(tag: string | undefined | null): Locale {
-  const base = (tag ?? '').toLowerCase().split(/[-_]/)[0]
-  return base === 'pl' ? 'pl' : 'en'
-}
-
-/** Reads the saved choice. A missing or throwing localStorage yields undefined. */
-export function loadLocale(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): Locale | undefined {
-  try {
-    const v = storage?.getItem(STORAGE_KEY)
-    return v === 'en' || v === 'pl' ? v : undefined
-  } catch {
-    return undefined
-  }
-}
-
-export function saveLocale(locale: Locale, storage: Pick<Storage, 'setItem'> | undefined = safeStorage()): void {
-  try {
-    storage?.setItem(STORAGE_KEY, locale)
-  } catch {
-    // Unavailable storage: the choice lasts for the session only.
-  }
-}
-
-/** Forgets the saved choice so the system language applies again (profile menu "System", F2.5c). */
-export function clearLocale(storage: Pick<Storage, 'removeItem'> | undefined = safeStorage()): void {
-  try {
-    storage?.removeItem(STORAGE_KEY)
-  } catch {
-    // Unavailable storage: nothing was saved.
-  }
-}
-
-function safeStorage(): Storage | undefined {
-  try {
-    return typeof localStorage === 'undefined' ? undefined : localStorage
-  } catch {
-    return undefined
-  }
-}
-
 // Messages are "text {param}" with one optional plural form:
-//   {name, plural, one {# thing} few {...} many {...} other {...}}
+//   {name, plural, one {# thing} other {# things}}
 // '#' is the count. Nothing else is interpreted, and a value is never parsed.
 const PLURAL = /\{(\w+), plural,((?:\s*\w+ \{[^{}]*\})+)\s*\}/g
 const FORM = /(\w+) \{([^{}]*)\}/g
 
-export function format(message: string, locale: Locale, params: Params = {}): string {
+export function format(message: string, params: Params = {}): string {
   const withPlurals = message.replace(PLURAL, (_, name: string, forms: string) => {
     const count = Number(params[name] ?? 0)
     const table: Record<string, string> = {}
     for (const m of forms.matchAll(FORM)) table[m[1]!] = m[2]!
-    const category = new Intl.PluralRules(locale).select(count)
+    const category = new Intl.PluralRules(LOCALE).select(count)
     const text = table[category] ?? table.other ?? ''
-    return text.replace(/#/g, new Intl.NumberFormat(locale).format(count))
+    return text.replace(/#/g, new Intl.NumberFormat(LOCALE).format(count))
   })
   return withPlurals.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
 }
 
-/** Translates a key. A key missing from the locale falls back to English, then to the key. */
-export function translate(locale: Locale, key: MessageKey, params?: Params): string {
-  const message = catalogues[locale][key] ?? en[key] ?? key
-  return format(message, locale, params)
+/** The text of a key, with its parameters filled in. An unknown key is shown as itself. */
+export function translate(key: MessageKey, params?: Params): string {
+  return format(en[key] ?? key, params)
 }
 
-export function formatDateTime(locale: Locale, iso: string): string {
+const I18N = Object.freeze({ t: translate })
+
+/** The catalogue as components read it: `const { t } = useI18n()`. */
+export function useI18n(): typeof I18N {
+  return I18N
+}
+
+export function formatDateTime(iso: string): string {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' }).format(d)
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeStyle: 'medium' }).format(d)
 }
-
-export { catalogues }

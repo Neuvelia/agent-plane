@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { MOD, Menu, MenuItem, MenuSep, type Anchor, type MenuFocus } from './Menu'
 
 // The step menu (graph editor v2), on a card's "…" button and on right-click: run

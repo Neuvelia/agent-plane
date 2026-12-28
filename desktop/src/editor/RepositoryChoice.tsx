@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { readyRepositories } from '../repositoryList'
 import type { RepositoryEntry } from '../types'
 import { Field } from '../ui/primitives'
