@@ -14,23 +14,31 @@ cannot be read exits 2 with a message on stderr that ends with the `--help` comm
 API (ADR-0060); `tarmind adapters --json` lists the adapter table as names only.
 
 `runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
-not offered on Windows yet, and the desktop app has no resume control). Nodes recorded as succeeded are not run again; results are recorded when all nodes running together have ended, so a node that finished beside one still running counts as started without a recorded end (whether to record each node as it ends is an open owner question). A node that started without a recorded end may have had
-side effects and runs again only with `--retry NODE`; without it the command refuses and lists the flags to repeat. A
-retry is also refused while files that the interrupted node changed outside its allowed paths still differ. A node
-that the execution policy had blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run. A resume
-starts only the adapter binaries its own flags name: give `--<id>-bin ABSOLUTE_PATH` (and `--opencode-model`) again for
-each adapter that a remaining Agent node uses; another path than the first one is announced. A run whose store lies in
-the workspace of an Agent node without `isolation: worktree` is refused, and the decisions it takes over from the log
-are named. It
-takes the other launch settings of the first process (workspace directory, `--redact-env` names, whose variables
-must be set again unless the resume only finishes the run, limits and policy mode), re-reads the graph file and refuses when it changed. Every refusal leaves
-the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal. A human node that waited
-keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the prompt on a terminal. The flags also
-decide, in advance, a human node that has yet to ask, or one named in `--retry`; without a terminal every human node
-that the resume asks needs one. A run with `isolation: worktree` nodes keeps the base
-commit of its first process: the integration ref is moved back to the last kept unit, and the worktree of a retried
-node is removed only when it is provably the run's own. A secret that was changed since the first process is not noticed: its old
-value can reach the log and the command's output.
+not offered on Windows yet, and the desktop app has no resume control).
+
+- **What runs again.** Nodes recorded as succeeded are not run again. Results are recorded when all nodes running
+  together have ended, so a node that finished beside one still running counts as started without a recorded end.
+- **Uncertain nodes.** A node that started without a recorded end may have had side effects and runs again only with
+  `--retry NODE`; without it the command refuses and lists the flags to repeat. A retry is also refused while files
+  that the interrupted node changed outside its allowed paths still differ. A node that the execution policy had
+  blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run.
+- **Adapters.** A resume starts only the adapter binaries its own flags name: give `--<id>-bin ABSOLUTE_PATH` (and
+  `--opencode-model`) again for each adapter that a remaining Agent node uses; another path than the first one is
+  announced.
+- **Store.** A run whose store lies in the workspace of an Agent node without `isolation: worktree` is refused, and
+  the decisions it takes over from the log are named.
+- **Settings.** It takes the other launch settings of the first process (workspace directory, `--redact-env` names,
+  whose variables must be set again unless the resume only finishes the run, limits and policy mode), re-reads the
+  graph file and refuses when it changed.
+- **Refusals** leave the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal.
+- **Human nodes.** A node that waited keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the
+  prompt on a terminal. The flags also decide, in advance, a human node that has yet to ask, or one named in
+  `--retry`; without a terminal every human node that the resume asks needs one.
+- **Worktrees.** A run with `isolation: worktree` nodes keeps the base commit of its first process: the integration
+  ref is moved back to the last kept unit, and the worktree of a retried node is removed only when it is provably the
+  run's own.
+- **Changed secrets.** A secret that was changed since the first process is not noticed: its old value can reach the
+  log and the command's output.
 
 `POST /runs/{id}/resume` of the loopback API is the same resume (`{"approve":[],"reject":[],"retry":[]}`; `202` with the
 run ID and warnings, `409` with the `E_RESUME_*` code otherwise). `serve` resumes only a run whose recorded workspace is
@@ -195,7 +203,7 @@ exits 1; stdout may contain an incomplete document in that case.
 | 1 | Internal CLI, serialization, or output write error |
 | 2 | Invalid command, flag, or `--input` syntax |
 | 3 | Graph file, parse, validation, or input preflight error |
-| 4 | Started graph run failed |
+| 4 | Started graph run failed; also an unknown run ID and every `runs resume` refusal |
 | 124 | The run deadline passed (`--run-timeout` or the graph's limit) |
 | 130 | Run cancelled by Ctrl+C or SIGTERM |
 
@@ -204,6 +212,28 @@ scheduler. Shell and Codex executors terminate the whole process tree on
 cancellation (`internal/proctree`, ADR-0028; Unix, Windows is F3.4a). If a watch output pipe stops
 reading, cancellation may omit late live presentation, while the retained
 lifecycle/evidence remains complete and progress loss is explicit.
+
+## Other commands and flags
+
+- `graph permissions PATH` reports what each node requests and what this machine can enforce. It runs nothing.
+- `graph import --from agentctl-v1 SOURCE [--output FILE]` translates an agentctl v1 file into a graph and runs
+  nothing. It writes no graph and exits 3 when a construct is unsupported; `--allow-weaker` accepts the listed
+  weakened guarantees, and `--workdir DIR` resolves relative `cwd` values. See
+  [F0.1a](features/F0.1a-agentctl-graph-import.md).
+- `--policy-mode audit|enforce` (`run`, `serve`; default `audit`) sets the runner's execution policy mode. A graph
+  can raise it, never lower it. `audit` blocks nothing. See [graph-spec](graph-spec.md).
+- `--record-diffs` (`run`, `serve`; off by default) records bounded, redacted file diffs of each attempt of Agent
+  loop nodes as `attempt_diff` events. See [F2.8](features/F2.8-attempt-compare.md).
+- `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes are
+  created; the default is under the user cache directory.
+- `--retain-worktrees never|failed|always` (`run`, `serve`; default `failed`) says which worktrees stay after a
+  node ends. `failed` removes those of accepted and integrated units. The run's Git refs are always kept.
+- `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
+  refused. See [F3.7](features/F3.7-export.md).
+- `self-check` runs a built-in graph with a Shell node, a loop, a Gate and one retry, and stores nothing.
+- `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
+  hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store
+  directory (0 means no limit). Unfinished runs are never removed, and Git worktrees and refs are not touched.
 
 ## Installed Codex adapter (F1.2)
 
@@ -242,9 +272,10 @@ outputs only, with usage and raw provider metadata absent. See
 
 ## Normalized Agent progress (F1.3)
 
-Schema 3 adds `text_delta`, `tool_call_started/finished`,
-`command_started/finished`, `file_changed`, `status` and `progress_omitted`.
-Runtime-owned run/node IDs correlate progress; attempt IDs remain empty. The
+Event schema 3 added `text_delta`, `tool_call_started/finished`,
+`command_started/finished`, `file_changed`, `status` and `progress_omitted`; events are now written at
+schema 24. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
+`attempt_id`. The
 optional normalized adapter interface preserves legacy adapters and callbacks.
 Codex projects supported JSONL public item fields: completed assistant text,
 tool names/statuses, command IDs/statuses/exit codes, reported changed paths,

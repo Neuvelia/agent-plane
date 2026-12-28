@@ -1,7 +1,8 @@
 # Tarmind
 
 Tarmind runs AI coding agents and ordinary commands as a graph on your own machine, checks what they
-produce, and reports every step as it happens. A run can be saved and read again later.
+produce, and records every step. `--watch` shows the steps live, and a run can be saved and read again
+later.
 
 You describe the work in a YAML file: which steps exist, which data goes from one step to the next, which
 deterministic check a step must pass, how many times it may retry, and where a person has to approve.
@@ -40,42 +41,43 @@ make build
 [`.agents/graphs/demo-vertical.yaml`](.agents/graphs/demo-vertical.yaml) runs two shell steps in
 parallel. A check rejects the first attempt of `flaky`, so that step alone runs again. Then a human step
 waits for a decision before the last step runs. `--approve approve` gives the decision in advance
-(`approve` is the step's name). Run it from the repository root:
+(`approve` is the step's name). `--watch` prints each step as it happens; without it the output appears
+when the run ends. Run it from the repository root:
 
 ```bash
-./bin/tarmind run .agents/graphs/demo-vertical.yaml --approve approve --store-dir .tarmind/runs
+./bin/tarmind run .agents/graphs/demo-vertical.yaml --approve approve --watch --store-dir .tarmind/runs
 ```
 
 The output of one run (IDs and times differ each time):
 
 ```text
-Run started: b19bdd42-3c27-4b23-bde1-3567e159c80e
+Run started: 966fc7bb-a48c-4387-a259-690006e20e55
 fast ready
 flaky ready
 fast running
 flaky running
-flaky attempt 1/3 started: b62ae805-4f92-4894-bf35-c2692d2611eb
-[flaky stdout] {"ready":false}
 [fast stdout] fast branch done
-fast succeeded 17ms
+flaky attempt 1/3 started: ade476a9-6430-4d31-aa2c-7dd0fb58067b
+[flaky stdout] {"ready":false}
+fast succeeded 7ms
 flaky gate flaky-ready: red (predicate mismatch)
   source=json_predicate path="" exit=absent stdout="" stderr="" omitted=0/0/0
-flaky attempt b62ae805-4f92-4894-bf35-c2692d2611eb: rejected
-flaky attempt 2/3 started: b7ab9f25-5211-4c6c-888d-b96546b23793
+flaky attempt ade476a9-6430-4d31-aa2c-7dd0fb58067b: rejected
+flaky attempt 2/3 started: 2344598d-1870-49b8-aaf1-69cc72c9b04f
 [flaky stdout] {"ready":true}
 flaky gate flaky-ready: green (check matched)
   source=json_predicate path="" exit=absent stdout="" stderr="" omitted=0/0/0
-flaky attempt b7ab9f25-5211-4c6c-888d-b96546b23793: accepted
-flaky succeeded 48ms
+flaky attempt 2344598d-1870-49b8-aaf1-69cc72c9b04f: accepted
+flaky succeeded 28ms
 approve ready
 approve running
 approve waiting for human approval
 approve human decision: approved
-approve succeeded 16ms
+approve succeeded 10ms
 apply ready
 apply running
 [apply stdout] applied
-apply succeeded 6ms
+apply succeeded 4ms
 Run succeeded
 ```
 
@@ -101,11 +103,31 @@ npm start
 
 Details: [desktop/README.md](desktop/README.md).
 
+## Agents
+
+An agent step names one adapter, and you give the path of its program with `--adapter ID --ID-bin
+/absolute/path`. Tarmind does not install or bundle any of these programs; your own account with the
+provider and its terms apply.
+
+| Agent | `--adapter` | Sign-in | Verified with the real CLI |
+| --- | --- | --- | --- |
+| Codex | `codex` | the CLI's own sign-in | Yes ([smoke](docs/validation/F1.2-codex-smoke.md), [demo](docs/validation/F1.7-real-codex-demo.md)) |
+| Claude Code | `claude` | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` | Partly: [one manual macOS run](docs/validation/F2.14-desktop-agents.md) with an API key, version not recorded; the full smoke was not run |
+| Cursor CLI | `cursor-agent` | `CURSOR_API_KEY` | No |
+| Gemini CLI | `gemini` | `GEMINI_API_KEY` | No |
+| Grok Build | `grok` | `XAI_API_KEY` | No |
+| GitHub Copilot CLI | `copilot` | `COPILOT_GITHUB_TOKEN` or `GH_TOKEN` | No |
+| OpenCode | `opencode` | the key of the provider in `--opencode-model` | No |
+
+"No" means the adapter is tested only against a stand-in program; this holds for Cursor CLI, Gemini CLI,
+Grok Build, GitHub Copilot CLI and OpenCode. Codex was verified with versions 0.163.0-alpha.10.2 and
+0.169.0. How to run Codex is described in
+[docs/cli.md](docs/cli.md#installed-codex-adapter-f12).
+
 ## Install / run from a .dmg (macOS arm64)
 
 The desktop app can be packaged as an unsigned `.dmg` for Apple silicon Macs,
-so it starts from the Finder, Launchpad or the Dock instead of a terminal
-(REL1 first step). There is no published download yet: build it yourself on
+so it starts from the Finder, Launchpad or the Dock instead of a terminal. There is no published download yet: build it yourself on
 an Apple silicon Mac with Go, Node.js 24 and the repository checked out:
 
 ```bash
@@ -135,29 +157,10 @@ blocks its first start once. Approve it once, either:
 Do not turn off Gatekeeper globally. Provider keys exported in `~/.zshrc`
 or `~/.zprofile` reach a configured agent when the app is started from the
 Finder or the Dock: the app asks the login shell, once per app run, for the
-agent environment names its own environment lacks (F2.14a, ADR-0080).
+agent environment names its own environment lacks.
 `launchctl setenv` or a terminal start stay as overrides, since the app's own
-environment wins; Settings → Agents shows why a name reads not set. Limits of this step: macOS arm64 only, no release workflow
+environment wins; Settings → Agents shows why a name reads not set. Limits: macOS arm64 only, no release workflow
 or downloads, no auto-update (the app makes no update request).
-
-## Agents
-
-An agent step names one adapter, and you give the path of its program with `--adapter ID --ID-bin
-/absolute/path`. Tarmind does not install or bundle any of these programs; your own account with the
-provider and its terms apply.
-
-| Agent | `--adapter` | Sign-in | Verified with the real CLI |
-| --- | --- | --- | --- |
-| Codex | `codex` | the CLI's own sign-in | Yes ([smoke](docs/validation/F1.2-codex-smoke.md), [demo](docs/validation/F1.7-real-codex-demo.md)) |
-| Claude Code | `claude` | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` | No |
-| Cursor CLI | `cursor-agent` | `CURSOR_API_KEY` | No |
-| Gemini CLI | `gemini` | `GEMINI_API_KEY` | No |
-| Grok Build | `grok` | `XAI_API_KEY` | No |
-| GitHub Copilot CLI | `copilot` | `COPILOT_GITHUB_TOKEN` or `GH_TOKEN` | No |
-| OpenCode | `opencode` | the key of the provider in `--opencode-model` | No |
-
-"No" means the adapter is tested only against a stand-in program. Codex was verified with versions
-0.163.0-alpha.10.2 and 0.169.0; other versions were not recorded.
 
 ## Command reference
 
@@ -210,5 +213,7 @@ Common problems:
   `--approve NODE` or `--reject NODE`, or run it in a terminal.
 - `go.mod requires go >= 1.26.12` from a step of `hello-parallel.yaml` or `phase0-cli.yaml`: these examples
   run `go` with `GOTOOLCHAIN=local`, so your installed Go must be at least that version.
+
+What exists and what is planned: [docs/roadmap.md](docs/roadmap.md).
 
 Working on Tarmind itself: [CONTRIBUTING.md](CONTRIBUTING.md). Changes: [CHANGELOG.md](CHANGELOG.md).

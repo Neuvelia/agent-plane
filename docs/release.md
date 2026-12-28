@@ -42,8 +42,11 @@ cd desktop && npm ci --ignore-scripts && npm run notices
 - `version` output with commit and build date.
 - macOS x64 or universal and Linux `AppImage` and `.deb` packages.
 - Developer ID signing and notarization.
-- `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES`, Electron's license files and the font licenses inside the
-  packages, and a check that fails on a license that cannot be redistributed.
+- `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and the font licenses inside the packages, and a check that
+  fails on a license that cannot be redistributed.
+- Electron's `LICENSE` and `LICENSES.chromium.html` in the packages. `desktop/electron-builder.cjs` adds no
+  license file of its own (its only extra resource is the engine), and no built package was inspected for
+  the files Electron ships.
 - A packet capture or proxy log in the release smoke test (requirement 8).
 - Download and checksum instructions in the README.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.

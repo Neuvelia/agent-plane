@@ -2,11 +2,11 @@
 
 ## Report a vulnerability
 
-Please do not open a public issue. Use one of these private routes:
+Please do not open a public issue. Report privately:
 
-- GitHub private vulnerability reporting: **Report a vulnerability** on the repository's
-  [Security tab](https://github.com/Neuvelia/agent-plane/security).
-- Email: hello@neuvelia.com. Use this if you do not see the button.
+- Email: hello@neuvelia.com.
+- GitHub private vulnerability reporting, when the repository's
+  [Security tab](https://github.com/Neuvelia/agent-plane/security) offers **Report a vulnerability**.
 
 Say which commit you used, your operating system, what you did and what happened. Do not send real
 secrets.
