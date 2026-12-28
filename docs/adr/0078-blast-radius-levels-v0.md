@@ -111,6 +111,24 @@ what the approver was accepting.
 No event or schema change. Implemented as recommended; owners may object in
 review.
 
+### Amendment 2026-12-28 (T5: permission inputs)
+
+Implemented as recommended; owners may object in review.
+
+- The permission rows read the `policy_evaluated` and `policy_violation` events
+  of the covered node run, not the policy of the asking process.
+- `permission_unknown` also covers a permission that is declared and not
+  applied, and a missing `network` or `paths.write`. A limit that nothing holds
+  says nothing about what the step did, so it cannot lead to L1. No producer
+  reaches L1 until F3.9b holds `network: off`.
+- A recorded `out_of_scope_write` is `scope_violation` even for a path that
+  `allowed_paths` allows; `scan_unobserved` of `paths_write` is a missing fact.
+- A requested `paths_write` recorded `unenforceable` stands for a root that
+  could not hold it, so it is `permission_declared`. No event or schema change.
+- Node runs a resume abandoned only raise the level.
+- Unchanged: validation, the static level (which does not read `network: on`),
+  blocking, retries and approvals.
+
 ## Alternatives considered
 
 ### Compute the level in the desktop

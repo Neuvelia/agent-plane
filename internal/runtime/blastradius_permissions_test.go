@@ -283,7 +283,7 @@ func TestAbandonedRunWithoutHeldPermissionsKeepsTheNodeFromL1(t *testing.T) {
 
 // Abandoned runs that recorded a stray write or an unread scan: the resume's
 // own run is clean.
-// roadmap: F3.9d-AC7
+// roadmap: F3.9d-AC7, F3.9d-AC8
 func TestAbandonedRunViolationsRaiseTheResumedLevel(t *testing.T) {
 	cases := map[string]struct {
 		scanner runtime.WorkspaceScanner

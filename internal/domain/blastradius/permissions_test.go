@@ -13,7 +13,7 @@ func heldProducer(change func(*Node)) Node {
 	return node
 }
 
-// roadmap: F3.9d-AC1
+// roadmap: F3.9d-AC1, F3.9d-AC8
 func TestPermissionRows(t *testing.T) {
 	declared := Reason{Code: CodePermissionDeclared, NodeID: "n"}
 	unknown := Reason{Code: CodePermissionUnknown, NodeID: "n"}
