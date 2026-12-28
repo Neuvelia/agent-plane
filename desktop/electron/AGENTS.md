@@ -34,7 +34,9 @@ spec before changing an IPC or API boundary.
 
 - The single-instance claim stays first in `main.cjs`, followed at once by
   `return`: nothing that reads or writes user data, spawns or shows anything may
-  run before it. Use `app.exit`, not `app.quit`, which lets the script and
+  run before it. A refused lock ends the start unless, on Linux, Chromium's
+  `SingletonLock` shows that nobody holds it; in doubt it is held, and a
+  directory this account cannot look into gets an error box and exit 1. Use `app.exit`, not `app.quit`, which lets the script and
   `ready` go on. Ignore what the second start passes. Never open a blocking
   dialog in main (`showErrorBox`, `show...Sync`) or otherwise block it: on Linux
   a second start waits about 20 s, then kills the app that did not answer. Do
