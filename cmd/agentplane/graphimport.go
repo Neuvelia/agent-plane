@@ -37,16 +37,11 @@ type importDocument struct {
 // (F0.1a, ADR-0069). It writes a complete graph or none.
 func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 	req, err := parseImportArgs(args)
-	var help *helpRequest
-	if errors.As(err, &help) {
-		// The report writer below may be stderr; help always goes to stdout.
-		return usageError(graphImportName, err, false, stdout, stderr)
-	}
 	if err == nil && sameFile(req.source, req.output) {
 		err = errors.New("--output must not be the source file")
 	}
 	if err != nil {
-		return usageError(graphImportName, err, wantsJSON(args), jsonReportWriter(req, stdout, stderr), stderr)
+		return importUsageError(req, err, args, stdout, stderr)
 	}
 	data, err := readImportSource(req.source)
 	if err != nil {
@@ -64,6 +59,16 @@ func graphImportCommand(args []string, stdout, stderr io.Writer) int {
 		return commandError(graphImportName, "error", "internal", err, nil, req.json, jsonReportWriter(req, stdout, stderr), stderr, exitInternal)
 	}
 	return finishImport(req, report, req.output, exitOK, stdout, stderr)
+}
+
+// importUsageError reports a command line graph import cannot use. Help goes to
+// stdout, although the report writer of an import may be stderr.
+func importUsageError(req importRequest, err error, args []string, stdout, stderr io.Writer) int {
+	var help *helpRequest
+	if errors.As(err, &help) {
+		return writeCommandHelp(help.flags, stdout, stderr)
+	}
+	return usageError(graphImportName, err, wantsJSON(args), jsonReportWriter(req, stdout, stderr), stderr)
 }
 
 // parseImportArgs accepts the flags before and after the one SOURCE argument.
