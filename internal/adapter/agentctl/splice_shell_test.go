@@ -130,9 +130,13 @@ func TestAcceptedSplicesPrintTheItem(t *testing.T) {
 	// command eval keeps a script that a neighbour broke from ending the shell.
 	plain := func(s string) string { return "command eval " + shellQuote(s) + " 2>/dev/null" }
 	// Where a neighbour splits the script, the item may name a command that does
-	// not exist: the status shows that both forms ran the same.
+	// not exist: the status shows that both forms ran the same. The split can also
+	// leave a job in the background and then end the subshell, as "." without a
+	// file does in a POSIX mode bash, so nothing inside the subshell can wait for
+	// the job. The substitution does: it reads until every writer has closed the
+	// output, and only then does the outer shell print it with the status.
 	isolated := func(s string) string {
-		return "(command eval " + shellQuote(s) + `; r=$?; wait; printf %s "$r") 2>/dev/null`
+		return "out=$(" + plain(s) + `); printf '%s %s' "$out" "$?"`
 	}
 	shells := []string{"/bin/sh", "bash"}
 	for _, item := range []string{"b,c", "i", "2"} {
