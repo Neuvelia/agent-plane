@@ -1,0 +1,34 @@
+# Security policy
+
+## Report a vulnerability
+
+Please do not open a public issue. Use one of these private routes:
+
+- GitHub private vulnerability reporting: **Report a vulnerability** on the repository's
+  [Security tab](https://github.com/Neuvelia/agent-plane/security).
+- Email: hello@neuvelia.com. Use this if you do not see the button.
+
+Say which commit you used, your operating system, what you did and what happened. Do not send real
+secrets.
+
+## Supported versions
+
+There is no release yet. Reports are checked against the `main` branch.
+
+## What Tarmind protects, and what it does not
+
+Tarmind runs commands and agents on your machine with your user rights. Treat a graph file from someone
+else like a script from someone else: read it before you run it.
+
+- **It is not a sandbox.** `isolation: worktree` gives a step its own directory; it is not a permission
+  boundary.
+- **The execution policy** refuses some launches and changes and records some violations. It does not
+  confine a process.
+- **Secrets and redaction.** A graph holds references, not secret values. Redaction covers only the
+  values you configure and is best effort. A process that is given a secret can read and send it.
+- **Stored data.** A run store is readable by every process that runs as you. Recorded values, diffs and
+  logs can contain sensitive data, and a `--resumable` run stores its values unredacted.
+- **Network.** The local API of `tarmind serve` listens on loopback and needs a token. Agents send what
+  they work on to their providers.
+
+The full list of limits is in [docs/security-model.md](docs/security-model.md).

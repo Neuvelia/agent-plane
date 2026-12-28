@@ -230,13 +230,13 @@ func TestNoCommandPrintsTheCommandsToStderr(t *testing.T) {
 	}
 }
 
-// The README CLI reference must name the flags each command registers.
+// The README command reference must name the flags each command registers.
 func TestReadmeCLIReferenceMatchesHelp(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, _ := strings.Cut(strings.ReplaceAll(string(data), "\r\n", "\n"), "## CLI runner\n\n```text\n")
+	_, section, _ := strings.Cut(strings.ReplaceAll(string(data), "\r\n", "\n"), "## Command reference\n\n```text\n")
 	reference, _, _ := strings.Cut(section, "```")
 	flagName := regexp.MustCompile(`--(<id>-)?[a-z][a-z-]*`)
 	helpFlag := regexp.MustCompile(`(?m)^  (--[a-z][a-z-]*)`)
