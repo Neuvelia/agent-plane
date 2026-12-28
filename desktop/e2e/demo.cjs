@@ -911,7 +911,9 @@ async function engineStops(app, page, graphDir) {
   assert.match(await page.textContent('[data-testid="yaml-content"]'), /# typed before the crash/)
   // The check of the text runs again by itself, and the advice to restart is gone.
   await page.waitForFunction(() => !/Out of date/.test(document.querySelector('[data-testid="editor"]')?.textContent ?? ''), null, { timeout: 15000 })
-  assert.equal(await page.locator('[data-testid="editor-error"]').count(), 0)
+  // The refused save stays said, truthfully: the file is still not connected, and no restart is advised.
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /no longer connected to its file/)
+  assert.doesNotMatch(await page.textContent('[data-testid="editor-error"]'), /restart it/)
   await shot(page, '15-engine-back-unsaved')
 
   // What the banner tells the person to do, done: copy, open again, discard, paste, save.
