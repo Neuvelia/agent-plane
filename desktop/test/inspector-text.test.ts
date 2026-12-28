@@ -23,6 +23,13 @@ describe('field help catalogue', () => {
     expect(Object.keys(fieldCatalogues.en).sort()).toEqual(all)
     expect(Object.keys(fieldCatalogues.pl).sort()).toEqual(all)
   })
+  // F3.9a: enforce mode blocks what the engine can check, so no help text may say the policy is unenforced.
+  it('does not claim the node policy is unenforced', () => {
+    expect(fieldCatalogues.en['node.config.policy']?.help).toContain('enforce mode')
+    expect(fieldCatalogues.en['node.config.policy']?.help).not.toMatch(/nothing enforces/i)
+    expect(fieldCatalogues.pl['node.config.policy']?.help).toContain('enforce')
+    expect(fieldCatalogues.pl['node.config.policy']?.help).not.toMatch(/nic jej jeszcze nie egzekwuje/i)
+  })
   it('falls back to English, then to the key', () => {
     expect(fieldText('pl', 'shell.config.command').label).toBe('Polecenie')
     expect(fieldText('pl', 'no.such.id', 'mystery')).toEqual({ label: 'mystery', help: '' })
