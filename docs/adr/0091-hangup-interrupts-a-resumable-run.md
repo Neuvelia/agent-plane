@@ -1,13 +1,12 @@
 # ADR-0091 - A hangup interrupts a resumable run instead of cancelling it; event schema 25
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-28: option A in all three choices below)
 **Date:** 2026-12-28
 **Features:** F3.4 (#533, follow-up of #509 and PR #530), F3.3
 **Owner decisions (2026-12-28, in chat):** #533 D1 = A: after a hangup the processes are stopped and the log ends
 without a final event, so the run reads `interrupted` and `runs resume` works as today. #533 D2 = A: this holds for
 SIGHUP only; SIGTERM and Ctrl+C stay a deliberate cancel. A run without `--resumable` is cancelled with exit 130.
-**Still open:** the three choices in "Choices for the owner".
-**Would amend:** [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md) (a signal no longer always ends in
+**Amends:** [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md) (a signal no longer always ends in
 `cancelled`), [ADR-0070](0070-resume-and-recovery-semantics.md) (an interruption can be deliberate and recorded) and
 [ADR-0027](0027-durable-run-state.md) decision 2 (its rejection of a recorded interruption)
 
@@ -33,8 +32,8 @@ We want the processes gone and the run resumable. Facts of the code that shape t
 
 ### 1. When it applies
 
-The first signal of the process is a SIGHUP and the run stores accepted values (`run --resumable`, or `runs resume`).
-The run is then **suspended**: it is stopped like a cancel, but not ended. In every other case nothing changes from
+The first signal of the process is a SIGHUP and the run stores accepted values (`run --resumable`, `runs resume`
+or `serve --resumable`). The run is then **suspended**: it is stopped like a cancel, but not ended. In every other case nothing changes from
 PR #530. A SIGHUP that was ignored at the start (`nohup`) stays ignored.
 
 ### 2. A new event records the reason
@@ -131,15 +130,16 @@ deletes an interrupted run, as today. A clean stop removes the process record (A
 to report and resume prints its existing `no_record` warning. We keep the warning: a missing record alone does not
 prove that one was ever written.
 
-## Choices for the owner
+## Choices decided by the owner
 
-1. **How the reason is recorded.** A: the new event and schema 25 (**recommended**). B: no bump; a node-scoped
+Decided 2026-12-28 in chat: A in all three.
+
+1. **How the reason is recorded: A.** A: the new event and schema 25. B: no bump; a node-scoped
    `cancel_requested {reason: interrupt, source: signal}` for each running node. Today's builds read that and resume
    correctly, but it does not name the hangup, and it records nothing when no node runs.
-2. **SIGTERM or Ctrl+C after a SIGHUP.** A: the run stays resumable, the signal only skips the grace
-   (**recommended**). B: the later signal turns it into a cancel. Under B a session end that sends both signals at
+2. **SIGTERM or Ctrl+C after a SIGHUP: A.** A: the run stays resumable, the signal only skips the grace. B: the later signal turns it into a cancel. Under B a session end that sends both signals at
    once would mostly lose the run.
-3. **`serve --resumable`.** A: the same rule (**recommended**; on `main` such a run stays resumable today). B: only
+3. **`serve --resumable`: A.** A: the same rule (on `main` such a run stays resumable today). B: only
    `run` and `runs resume`; a hangup of `serve` cancels its runs.
 
 ## Alternatives considered
@@ -173,7 +173,7 @@ The implementation also changes: the F3.4 spec (reasons table, "Signals" item 4,
 run as `cancelled`), the F3.3 spec (preconditions, "Interruption"), the F2.5 spec (`serve` and SIGHUP), README (exit
 codes, the signal section, `--resumable`), `docs/architecture.md` and the canonical spec (event table, schema 25),
 `cmd/agentplane/AGENTS.md`, the roadmap registry, schema fixtures and goldens, and the description of PR #530 (its
-first known limitation). ADR-0028 and ADR-0070 get dated amendments when this is accepted.
+first known limitation). ADR-0027, ADR-0028 and ADR-0070 carry dated amendments.
 
 ## Validation
 

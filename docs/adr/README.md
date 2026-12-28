@@ -148,4 +148,4 @@ F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0
 
 F2.12: [ADR-0089 - Agent templates name no agent; the person's choice fills it in](0089-agent-templates-name-no-agent.md) (accepted 2026-12-27 by the owner; amends ADR-0052 and ADR-0087 decision 7).
 F2.5a: [ADR-0090 - The desktop app is English only](0090-desktop-app-is-english-only.md) (accepted 2026-12-28 by the owner).
-F3.4, F3.3: [ADR-0091 - A hangup interrupts a resumable run instead of cancelling it; event schema 25](0091-hangup-interrupts-a-resumable-run.md) (proposed 2026-12-28, #533; D1 = A and D2 = A decided by the owner, three choices open; would amend ADR-0027, ADR-0028 and ADR-0070).
+F3.4, F3.3: [ADR-0091 - A hangup interrupts a resumable run instead of cancelling it; event schema 25](0091-hangup-interrupts-a-resumable-run.md) (accepted 2026-12-28 by the owner, #533, option A in all three choices; amends ADR-0027, ADR-0028 and ADR-0070).

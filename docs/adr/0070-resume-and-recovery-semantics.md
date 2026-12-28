@@ -26,8 +26,9 @@ run changed outside its scope still differs from its baseline, and those facts r
 starts and which graph copy it checks. Implemented as recommended; owners may object in review.
 **Amendment (2026-12-27, decided by the owner on 2026-12-27):** an uncertain node that the execution policy had blocked in
 enforce mode is not run again (decision 3). This replaces a trade-off of the 2026-12-24 amendment.
-**Amendment proposed:** [ADR-0091](0091-hangup-interrupts-a-resumable-run.md) (2026-12-28, #533): a hangup leaves a
-resumable run `interrupted`, with the reason in the log; classification is unchanged.
+**Amendment (2026-12-28, owner decision on #533, [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)):** a hangup (SIGHUP) leaves
+a resumable run `interrupted`, with `run_interrupted` in the log; resume ignores that event and classification is
+unchanged.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 

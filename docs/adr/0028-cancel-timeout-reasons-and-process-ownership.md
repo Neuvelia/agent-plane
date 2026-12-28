@@ -12,8 +12,8 @@ was missed, with two accepted limitations; without it `Terminate` keeps signalli
 and reports a leak.
 **Extended by:** [ADR-0079](0079-loopback-api-cancel-route.md) (accepted 2026-12-20): the
 loopback API route that requests `user_cancel`.
-**Amendment proposed:** [ADR-0091](0091-hangup-interrupts-a-resumable-run.md) (2026-12-28, #533): a hangup
-stops a resumable run without ending it as `cancelled`.
+**Amendment (2026-12-28, owner decision on #533, [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)):** a
+hangup (SIGHUP) stops a resumable run without ending it as `cancelled`; it stays `interrupted`.
 
 Product name: Tarmind (in code today: agentplane).
 
