@@ -41,6 +41,7 @@ export class NewRunSession {
   private pick = 0
   private inspection = 0
   private disposed = false
+  private engineAway = false
   private started = false
   private document: { text: string; hash: string } | null = null
   // The version of the graph on screen, sent with the start.
@@ -90,9 +91,15 @@ export class NewRunSession {
     this.set({ disconnected: true, validating: false, validation: null, validationError: translate('newrun.check.cut'), startError: null, reviewing: false, saving: false })
   }
 
+  /** The engine is not running: nothing is checked again until it is. */
+  stopped(): void {
+    this.engineAway = true
+  }
+
   /** The engine is running again: read what it knows, the chosen graph included. */
   reconnect(): void {
     if (this.disposed) return
+    this.engineAway = false
     const g = this.state.graph
     if (g && !this.state.disconnected && !this.state.busy) void this.inspect(g, true)
     void this.refreshRecent()
@@ -148,6 +155,7 @@ export class NewRunSession {
 
   /** Checks the chosen graph again (the file may have been saved meanwhile), keeping what is on screen until the answer arrives. */
   recheck(): void {
+    if (this.engineAway) return
     void this.refreshRepositories()
     if (this.hasAgents()) void this.refreshAgentSettings()
     const g = this.state.graph
@@ -284,12 +292,14 @@ export class NewRunSession {
     const inspection = ++this.inspection
     if (!quiet) this.set({ validation: null, validationError: null, startError: null, def: null, validating: true })
     const [checked, doc] = await Promise.all([this.ports.validate(g.grant).catch(unreachable), this.ports.document(g.grant).catch(() => null)])
-    const def = doc?.definition ?? null
+    // A file that could not be read says nothing about it: the form and the picks on screen stay.
+    const def = doc ? doc.definition : this.state.def
     // Another graph was chosen meanwhile, the screen was left, or a newer check of this graph is under way.
     if (!this.isCurrent(g) || inspection !== this.inspection) return
-    this.document = doc ? { text: doc.text, hash: doc.hash } : null
-    // The summary shows the document's definition, so its version wins over validate's.
-    this.reviewedVersion = doc?.version ?? ('message' in checked ? undefined : checked.version)
+    if (doc) this.document = { text: doc.text, hash: doc.hash }
+    // The summary shows the document's definition, so its version wins over validate's; a kept
+    // definition keeps its own.
+    if (doc || !def) this.reviewedVersion = doc?.version ?? ('message' in checked ? undefined : checked.version)
     this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, pending: prunePending(def, this.state.pending) })
     if (agentWorkspace(def).agents === 0) return
     void this.readCapabilities()

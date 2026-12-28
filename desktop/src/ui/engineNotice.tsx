@@ -5,7 +5,7 @@ import { Button } from './primitives'
 export interface EngineNoticeProps {
   busy: boolean
   failed: boolean
-  /** A graph is open in the editor: its connection to the file is gone. */
+  /** A graph is open in the editor: main registers its file again at the restart (#505). */
   graphOpen: boolean
   onRestart: () => void
 }

@@ -22,9 +22,9 @@ function failure(r) {
 const GRANT_KEYS = ['grant', 'graph_grant']
 
 /** The file a chosen path stands for, resolved as the engine does it: the directory, then the name. */
-function target(filePath) {
+async function target(filePath) {
   try {
-    return path.join(fs.realpathSync(path.dirname(filePath)), path.basename(filePath))
+    return path.join(await fs.promises.realpath(path.dirname(filePath)), path.basename(filePath))
   } catch {
     return null
   }
@@ -36,14 +36,31 @@ const issued = (r) => r.status === 201 && typeof r.body?.grant === 'string'
  * deps.request(method, path, body) talks to the sidecar (main only).
  * deps.showOpen / deps.showSave(options) wrap the native dialogs.
  * deps.onLost(handles) tells the renderer which open graphs did not come back.
+ * deps.restarted() settles when the restart under way is over.
  */
-function createGraphHandlers({ request, showOpen, showSave, recents, onLost = () => {} }) {
+function createGraphHandlers({ request, showOpen, showSave, recents, onLost = () => {}, restarted = async () => {} }) {
   // handle -> { file: the path chosen, real: what it resolved to, grant: null while no engine holds it }
   const held = new Map()
+  // Counts the engines that went away: a grant answered across one of them is dead.
+  let engine = 0
+
+  const revoke = (engineGrant) => request('DELETE', `/graphs/grants/${encodeURIComponent(engineGrant)}`)
+
+  // The grant of an engine that is still there when the answer is read.
+  async function register(body) {
+    for (;;) {
+      const asked = engine
+      const r = await request('POST', '/graphs/grants', body)
+      if (asked === engine) return r
+      await restarted()
+      // It may have been answered by the new engine: do not leave it behind there.
+      if (issued(r)) await revoke(r.body.grant).catch(() => undefined)
+    }
+  }
 
   async function grant(filePath, mode) {
-    const real = target(filePath)
-    const r = await request('POST', '/graphs/grants', { path: filePath, mode })
+    const real = await target(filePath)
+    const r = await register({ path: filePath, mode })
     if (!issued(r)) return failure(r)
     const handle = crypto.randomBytes(16).toString('hex')
     held.set(handle, { file: filePath, real, grant: r.body.grant })
@@ -51,12 +68,10 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
     return { ok: true, grant: handle, label: r.body.label, exists: r.body.exists === true }
   }
 
-  const revoke = (engineGrant) => request('DELETE', `/graphs/grants/${encodeURIComponent(engineGrant)}`)
-
   // A new grant for the same file, or null. A file that is not there (never saved, or
   // deleted meanwhile) is granted for creation, so saving meets the usual checks.
   async function regrant({ file, real }) {
-    if (real === null || target(file) !== real || target(real) !== real) return null
+    if (real === null || (await target(file)) !== real) return null
     let r = await request('POST', '/graphs/grants', { path: real, mode: 'open' })
     if (r.status === 404) r = await request('POST', '/graphs/grants', { path: real, mode: 'create' })
     return issued(r) ? r.body.grant : null
@@ -65,12 +80,15 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
   // True when the engine refused this file. A request that got no answer is tried
   // again at the next start.
   async function restore(handle, entry) {
+    const asked = engine
     let engineGrant
     try {
       engineGrant = await regrant(entry)
     } catch {
       return false
     }
+    // That engine went away meanwhile: the next start tries again.
+    if (asked !== engine) return false
     // Closed while the engine was asked: never revived.
     if (held.get(handle) !== entry) {
       if (engineGrant) await revoke(engineGrant).catch(() => undefined)
@@ -104,6 +122,7 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
 
     /** The engine exited: its grants are gone with it. */
     forgetGrants() {
+      engine++
       for (const entry of held.values()) entry.grant = null
     },
 

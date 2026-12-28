@@ -623,10 +623,39 @@ describe('New run session: the engine went away (F2.5 requirement 11)', () => {
     bridge.validations.delete('A')
     session.reconnect()
     await flush()
+    expect(bridge.validations.has('A')).toBe(true)
     bridge.validation('A').resolve(valid)
     await flush()
     expect(session.snapshot()).toMatchObject({ graph: { grant: 'A' }, validation: valid, values: { issue: 'typed by the person' } })
     expect(session.snapshot().disconnected).not.toBe(true)
+  })
+
+  it('focus during a stop and the restart keeps the form and the pending pick (#505)', async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    session.pickRepository('fix', '/work/other')
+    const kept = { def: fixIssue, pending: { fix: '/work/other' } }
+    // A read that fails prunes nothing, stopped or not yet told.
+    bridge.document = async () => null as never
+    bridge.validations.delete('A')
+    session.recheck()
+    bridge.validation('A').reject(new Error('the agentplane sidecar is not running'))
+    await flush()
+    expect(session.snapshot()).toMatchObject(kept)
+    session.stopped()
+    bridge.validations.delete('A')
+    session.recheck()
+    expect(bridge.validations.has('A')).toBe(false)
+    expect(session.snapshot()).toMatchObject(kept)
+    bridge.document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue })
+    session.reconnect()
+    bridge.validation('A').resolve(valid)
+    await flush()
+    expect(session.snapshot()).toMatchObject({ ...kept, validation: valid })
   })
 
   it('keeps what was typed, refuses to start, and keeps it when the graph is chosen again', async () => {

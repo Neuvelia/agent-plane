@@ -157,6 +157,7 @@ let restored = Promise.resolve()
 function restartSidecar() {
   const restart = engineState.start(async () => {
     await stopSidecar()
+    graphs.forgetGrants() // also drops a grant the old engine answered just before it exited
     ready = launch()
     await ready
     await repositories.registerAll()
@@ -257,6 +258,7 @@ const graphs = createGraphHandlers({
   showOpen: (options) => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, options),
   showSave: (options) => dialog.showSaveDialog(BrowserWindow.getFocusedWindow() ?? undefined, options),
   recents: createRecents(path.join(app.getPath('userData'), 'recent-graphs.json')),
+  restarted: () => restored,
   // Sent before "running", so a page never takes a lost graph for a restored one.
   onLost: (handles) => {
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('ap:graphsLost', handles)

@@ -61,7 +61,7 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
   const mounts = useRef(0)
   useEffect(() => attachSession(session, window, mounts), [session])
   useGraphsLost((grants) => session.lost(grants))
-  useEngineChanges((state) => state === 'running' && session.reconnect())
+  useEngineChanges((state) => (state === 'running' ? session.reconnect() : session.stopped()))
   return {
     ...state,
     setValue: (name: string, value: string) => session.setValue(name, value),

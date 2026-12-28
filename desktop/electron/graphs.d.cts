@@ -11,6 +11,7 @@ export interface GraphDeps {
   showSave(options: object): Promise<{ canceled: boolean; filePath?: string }>
   recents: Recents
   onLost?(handles: string[]): void
+  restarted?(): Promise<void>
 }
 
 export function createGraphHandlers(deps: GraphDeps): {

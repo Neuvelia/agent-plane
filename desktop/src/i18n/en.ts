@@ -287,7 +287,7 @@ export const en = {
   'topbar.lost': 'Connection lost',
   'engine.stopped.title': 'The engine stopped.',
   'engine.stopped.body': 'Runs cannot start until you restart it. A run that was going was cut off, and restarting does not continue it.',
-  'engine.stopped.graph': 'The graph open in the editor will have to be opened again.',
+  'engine.stopped.graph': 'The graph open in the editor stays open with its changes and can be saved after Restart engine. Text typed in a step field but not yet in the graph is not kept if you select another step or leave this screen.',
   'engine.restart': 'Restart engine',
   'engine.restarting': 'Restarting…',
   'engine.restartFailed': 'The engine did not start. Press Restart engine to try again. If it still does not start, copy any unsaved work, then close Tarmind and open it again.',

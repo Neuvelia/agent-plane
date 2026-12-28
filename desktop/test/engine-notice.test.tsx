@@ -7,6 +7,7 @@ import App from '../src/App'
 import { markWelcomeDone } from '../src/capabilities'
 import { createBridge } from '../src/storybook/bridge'
 import { ThemeProvider } from '../src/theme'
+import { EngineNotice } from '../src/ui/engineNotice'
 import type { EngineRestartResult, EngineStateName } from '../src/types'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -128,6 +129,16 @@ describe('the engine notice', () => {
     await click('engine-restart')
     expect(q('engine-restart-failed')).not.toBeNull()
     expect(q('engine-restart')!.getAttribute('aria-disabled')).toBeNull()
+  })
+})
+
+describe('what the notice says about an open graph', () => {
+  it('it can be saved after the restart, and text still in a field is not kept (#505)', async () => {
+    const notice = (graphOpen: boolean) => act(async () => root.render(<EngineNotice busy={false} failed={false} graphOpen={graphOpen} onRestart={() => undefined} />))
+    await notice(true)
+    expect(q('engine-notice')!.textContent).toContain('The graph open in the editor stays open with its changes and can be saved after Restart engine. Text typed in a step field but not yet in the graph is not kept if you select another step or leave this screen.')
+    await notice(false)
+    expect(q('engine-notice')!.textContent).not.toContain('graph')
   })
 })
 

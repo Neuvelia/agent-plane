@@ -170,6 +170,30 @@ describe('graph grants after an engine restart', () => {
     expect(s.engineGrant(handle)).not.toBe(handle)
   })
 
+  it('asks again when the engine went away before the grant was stored', async () => {
+    const s = setup()
+    const file = graph('a.yaml')
+    s.engine.hold = () => {
+      s.engine.hold = undefined
+      s.h.forgetGrants()
+    }
+    const handle = await s.open(file)
+    expect(s.engineGrant(handle)).toBe('engine2')
+    expect(s.calls.map((c) => c.method)).toEqual(['POST', 'DELETE', 'POST'])
+  })
+
+  it('tries again at the next start when the engine went away while restoring', async () => {
+    const s = setup()
+    const handle = await s.open(graph('a.yaml'))
+    s.engine.hold = () => s.h.forgetGrants()
+    await s.restart()
+    expect(s.engineGrant(handle)).toBe(handle)
+    expect(s.lost).toEqual([])
+    s.engine.hold = undefined
+    await s.restart()
+    expect(s.engineGrant(handle)).not.toBe(handle)
+  })
+
   it('forgets every handle when the page is replaced', async () => {
     const s = setup()
     await s.open(graph('a.yaml'))
