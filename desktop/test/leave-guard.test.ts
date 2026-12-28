@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ACT_DELAY_MS, createLeaveGuard, leaveDialog, PERMISSION_MS, SAVE_TIMEOUT_MS } from '../electron/leaveGuard.cjs'
+import { ACT_DELAY_MS, createLeaveGuard, leaveDialog, PERMISSION_MS, revealWindow, SAVE_TIMEOUT_MS } from '../electron/leaveGuard.cjs'
 
 // The main-process half of "unsaved edits survive close and reload" (F2.1 requirement 18).
 
@@ -316,6 +316,45 @@ describe('with the page reporting unsaved work', () => {
     h.guard.loadStopped()
     h.unload()
     expect(h.deps.ask).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the window the question is attached to', () => {
+  const fakeWindow = (state: { destroyed?: boolean; minimized?: boolean }) => {
+    const calls: string[] = []
+    return {
+      calls,
+      isDestroyed: () => state.destroyed === true,
+      isMinimized: () => state.minimized === true,
+      restore: () => void calls.push('restore'),
+      show: () => void calls.push('show'),
+    }
+  }
+
+  it('is restored when minimised, then shown', () => {
+    const win = fakeWindow({ minimized: true })
+    revealWindow(win)
+    expect(win.calls).toEqual(['restore', 'show'])
+  })
+
+  it('is only shown when it is not minimised', () => {
+    const win = fakeWindow({})
+    revealWindow(win)
+    expect(win.calls).toEqual(['show'])
+  })
+
+  it('is left alone once destroyed', () => {
+    const win = fakeWindow({ destroyed: true, minimized: true })
+    revealWindow(win)
+    expect(win.calls).toEqual([])
+  })
+
+  it('does not stop the question when it cannot be shown', () => {
+    const win = fakeWindow({})
+    win.show = () => {
+      throw new Error('no window')
+    }
+    expect(() => revealWindow(win)).not.toThrow()
   })
 })
 
