@@ -43,7 +43,7 @@ feature contract.
 | `F1.6-correction-loop.md` | Implemented; ADR-0014 |
 | `F1.7-return-envelope-scoped-retry.md` | Implemented; ADR-0015 |
 | `F1.8-changed-files-scope-check.md` | Implemented; ADR-0016 |
-| `F1.2b-claude-code-adapter.md` | In progress; ADR-0051; fake CLI only, spike and smoke NOT RUN |
+| `F1.2b-claude-code-adapter.md` | In progress; ADR-0051; tested with a fake CLI and one manual macOS run with an API key (`docs/validation/F2.14-desktop-agents.md`); spike and smoke NOT RUN |
 | `F1.2c-gemini-cli-adapter.md` | In progress; ADR-0054; fake CLI only, spike and smoke NOT RUN |
 | `F1.2d-cursor-cli-adapter.md` | In progress; ADR-0053; fake CLI only, spike and smoke NOT RUN |
 | `F1.2e-grok-build-adapter.md` | In progress; ADR-0055; fake CLI only, spike and smoke NOT RUN |
