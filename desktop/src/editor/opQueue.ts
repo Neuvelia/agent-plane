@@ -1,64 +1,48 @@
 import type { Op } from './types'
 
-// Edits made faster than the engine answers (#535). An operation patches one
-// part of the file, so it can wait for the ones before it and be applied to
-// their result. The exception is an operation that writes a whole list or map:
-// it was put together from the value on screen, so after another change of the
-// same value it would silently undo that change.
+// Edits made faster than the engine answers (#535). An edit is sent with the
+// text on screen, so an earlier one that lands meanwhile makes it worthless.
+// Setting one field to one value means the same after another field changed:
+// such an edit waits for its turn. Every other edit was put together from what
+// the screen showed (a whole list, a removal and its warning), so it does not
+// wait, and is dropped with a reason when the text has changed.
 
-/** The value an operation writes as a whole, or null for one that patches a single thing. */
-function wholeValue(op: Op): string | null {
+/** Sets or clears one field, whatever the rest of the file says. */
+function setsOneValue(op: Op): boolean {
   switch (op.op) {
     case 'set_config':
     case 'set_loop_config':
-      return typeof op.value === 'object' && op.value !== null ? valueKey(op) : null
-    case 'set_loop_bindings':
-    case 'set_units':
-      return valueKey(op)
+      return typeof op.value !== 'object' || op.value === null
+    case 'unset_config':
+    case 'unset_loop_config':
+    case 'set_loop_attempts':
+      return true
     default:
-      return null
+      return false
   }
 }
 
-/** Names the value an operation changes, equal for every operation that changes the same one. */
-function valueKey(op: Op): string {
-  switch (op.op) {
-    case 'set_config':
-    case 'unset_config':
-      return JSON.stringify(['config', op.node, op.path])
-    case 'set_loop_config':
-    case 'unset_loop_config':
-      return JSON.stringify(['loop_config', op.node, op.path])
-    default:
-      return JSON.stringify([op.op, 'node' in op ? op.node : null])
-  }
+/** May take away what a later edit is about: its node, port or loop, or a Gate's field when the kind changes. */
+function movesTargets(op: Op): boolean {
+  if (op.op === 'set_config' || op.op === 'set_loop_config') return op.path[0] === 'kind'
+  return ['rename_node', 'remove_node', 'update_port', 'remove_port', 'set_loop', 'clear_loop', 'remove_loop_gate_input'].includes(op.op)
 }
 
 export interface OpQueue {
-  /** Whether the engine still works on an earlier edit. */
-  busy: () => boolean
-  /** Whether these operations would undo an edit that is not answered yet. */
-  wouldUndo: (ops: Op[]) => boolean
-  /** Runs the edit after every earlier one has ended, however those ended; at once when there is none. */
+  /** Runs the edit: after every unanswered one if it can wait for them, else at once. */
   run: <T>(ops: Op[], edit: () => Promise<T>) => Promise<T>
 }
 
+/** The unanswered edits of one open graph. */
 export function createOpQueue(): OpQueue {
-  const waiting = new Set<Op[]>()
-  let last: Promise<unknown> = Promise.resolve()
+  const unanswered = new Set<Op[]>()
+  let earlier: Promise<unknown> = Promise.resolve()
   return {
-    busy: () => waiting.size > 0,
-    wouldUndo: (ops) => {
-      const changing = new Set([...waiting].flat().map(valueKey))
-      return ops.some((op) => {
-        const whole = wholeValue(op)
-        return whole !== null && changing.has(whole)
-      })
-    },
     run: (ops, edit) => {
-      const answer = (waiting.size === 0 ? edit() : last.then(edit)).finally(() => waiting.delete(ops))
-      waiting.add(ops)
-      last = answer.catch(() => undefined)
+      const waits = unanswered.size > 0 && ops.every(setsOneValue) && ![...unanswered].flat().some(movesTargets)
+      const answer = (waits ? earlier.then(edit) : edit()).finally(() => unanswered.delete(ops))
+      unanswered.add(ops)
+      earlier = Promise.allSettled([earlier, answer])
       return answer
     },
   }

@@ -4,7 +4,7 @@ import { bridgeMessage, useEngineChanges, useGraphsLost } from '../engine'
 import type { GraphGrantResult, RecentGraph } from '../types'
 import { useI18n } from '../i18n'
 import type { Op, OpenResponse, OpResult } from './types'
-import { createOpQueue } from './opQueue'
+import { createOpQueue, type OpQueue } from './opQueue'
 import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, shownVersion, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
 import { editDocument, openDocument, runGrant, recentGraphs, saveDocument, statDocument, validateText } from './api'
 
@@ -15,11 +15,6 @@ export type EditorError = { kind: 'open' | 'save' | 'edit' | 'run'; message: str
 
 /** `kept`: no verdict on the operation (dropped, or it could not be asked), so what was typed stays. */
 export type ApplyResult = { ok: true; results: OpResult[] } | { ok: false; message: string; kept?: boolean }
-
-export interface ApplyOptions {
-  quiet?: boolean
-  previewed?: boolean
-}
 
 /** Something the person asked for that would leave unsaved changes behind. */
 export interface Leave {
@@ -49,11 +44,10 @@ export interface GraphDocument {
   close: () => void
   type: (text: string) => void
   /**
-   * Sends operations; a success replaces the draft as one undo step. They wait for earlier ones and are
-   * applied to their result. `previewed`: only while no earlier one is unanswered, because the person
-   * agreed to what a preview of the text on screen showed.
+   * Sends operations; a success replaces the draft as one undo step. One made before an earlier one is
+   * answered waits for it when it can (opQueue.ts), else it is dropped if the text changed meanwhile.
    */
-  applyOps: (ops: Op[], opts?: ApplyOptions) => Promise<ApplyResult>
+  applyOps: (ops: Op[], opts?: { quiet?: boolean }) => Promise<ApplyResult>
   /**
    * Asks the engine what operations would produce, without adopting the answer:
    * the draft, history and file are unchanged (port-edit previews, binding checks).
@@ -114,7 +108,10 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const inFlight = useRef(new Set<Promise<unknown>>())
   const writing = useRef(0)
   const refused = useRef(0)
-  const [queue] = useState(createOpQueue)
+  /** The edits of one grant: a graph opened later does not wait for those of the last one. */
+  const queueRef = useRef<{ grant: string; queue: OpQueue } | null>(null)
+  /** Counts changes of the draft that are not edits (typing, undo, redo, reload): a waiting edit gives way to them. */
+  const rewrites = useRef(0)
   const errorRef = useRef(error)
   errorRef.current = error
   /** `refused` as it was when main started asking the person about leaving. */
@@ -279,23 +276,30 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     [guarded, setDoc],
   )
 
-  const type = useCallback((text: string) => setDoc((d) => (d ? typeDoc(d, text, Date.now()) : d)), [setDoc])
+  /** A change of the draft that is not an edit. */
+  const rewrite = useCallback((change: (d: DocState) => DocState) => {
+    const before = docRef.current?.draft
+    setDoc((d) => (d ? change(d) : d))
+    if (docRef.current?.draft !== before) rewrites.current++
+  }, [setDoc])
+  const type = useCallback((text: string) => rewrite((d) => typeDoc(d, text, Date.now())), [rewrite])
   /** One edit whose turn has come: asks the engine about the draft as it is now. */
-  const sendOps = useCallback(async (grant: string, ops: Op[], shownError: EditorError | null, quiet = false): Promise<ApplyResult> => {
-    const current = docRef.current
+  const sendOps = useCallback(async (asked: { grant: string; rewrites: number; error: EditorError | null }, ops: Op[], quiet = false): Promise<ApplyResult> => {
     /** No verdict on the operation: what was typed stays. */
     const drop = (message: string): ApplyResult => {
       refused.current++
       return { ok: false, message, kept: true }
     }
-    if (current?.grant !== grant) return drop('the graph was closed before the operation ran')
+    const changed = 'the text changed while the operation ran'
+    const current = docRef.current
+    if (current?.grant !== asked.grant || rewrites.current !== asked.rewrites) return drop(changed)
     // No request: no engine knows this grant, so no verdict can come (#505).
-    if (grant === cutRef.current) {
+    if (current.grant === cutRef.current) {
       if (!quiet) setError({ kind: 'edit', message: en['editor.cut.field'] })
       return drop(en['editor.cut.field'])
     }
     const text = current.draft
-    const r = await editDocument(grant, text, ops)
+    const r = await editDocument(current.grant, text, ops)
     if (!r.ok) {
       refused.current++
       const message = r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message
@@ -304,29 +308,24 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       return { ok: false, message, kept: r.detail === undefined }
     }
     // The person kept typing while the engine worked: their text wins.
-    if (docRef.current?.grant !== grant || docRef.current.draft !== text) return drop('the text changed while the operation ran')
-    // An error that an earlier edit in the queue left meanwhile has not been read yet.
-    setError((e) => (e === shownError ? null : e))
+    if (docRef.current?.grant !== asked.grant || docRef.current.draft !== text) return drop(changed)
+    // An error that an earlier edit left after this one was made has not been read yet.
+    setError((e) => (e === asked.error ? null : e))
     setDoc((d) => (d ? edited(d, r.doc) : d))
     return { ok: true, results: r.doc.results ?? [] }
   }, [setDoc])
-  const applyOps = useCallback(async (ops: Op[], opts?: ApplyOptions): Promise<ApplyResult> => {
+  const applyOps = useCallback(async (ops: Op[], opts?: { quiet?: boolean }): Promise<ApplyResult> => {
     const grant = docRef.current?.grant
     if (grant === undefined) return { ok: false, message: 'no graph is open' }
-    if (opts?.previewed ? queue.busy() : queue.wouldUndo(ops)) {
-      refused.current++
-      const message = 'an earlier change is still being applied; try again'
-      if (!opts?.quiet) setError({ kind: 'edit', message })
-      return { ok: false, message, kept: true }
-    }
+    if (queueRef.current?.grant !== grant) queueRef.current = { grant, queue: createOpQueue() }
+    const asked = { grant, rewrites: rewrites.current, error: errorRef.current }
     const written = beginWrite()
-    const shownError = errorRef.current
     try {
-      return await track(queue.run(ops, () => sendOps(grant, ops, shownError, opts?.quiet)))
+      return await track(queueRef.current.queue.run(ops, () => sendOps(asked, ops, opts?.quiet)))
     } finally {
       written()
     }
-  }, [beginWrite, queue, sendOps, track])
+  }, [beginWrite, sendOps, track])
   const previewOps = useCallback(async (ops: Op[], opts?: { typed?: boolean }): Promise<PreviewResult> => {
     const current = docRef.current
     if (!current) return { ok: false, refused: false, message: 'no graph is open' }
@@ -345,8 +344,8 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     setDoc((d) => (d ? { ...d, analysis: { ...d.analysis, stale: true } } : d))
     setTick((n) => n + 1)
   }, [setDoc])
-  const undo = useCallback(() => setDoc((d) => (d ? undoDoc(d) : d)), [setDoc])
-  const redo = useCallback(() => setDoc((d) => (d ? redoDoc(d) : d)), [setDoc])
+  const undo = useCallback(() => rewrite(undoDoc), [rewrite])
+  const redo = useCallback(() => rewrite(redoDoc), [rewrite])
 
   // Saving sends the draft with the hash of the file as last seen. A refusal is
   // never silent: it becomes a conflict banner or an error.
@@ -430,8 +429,8 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       return
     }
     setError(null)
-    setDoc((d) => (d && d.grant === current.grant ? reloaded(d, opened.doc) : d))
-  }, [setDoc])
+    rewrite((d) => (d.grant === current.grant ? reloaded(d, opened.doc) : d))
+  }, [rewrite])
 
   const dismissError = useCallback(() => setError(null), [])
 
@@ -543,14 +542,14 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       if (!changed) return
       if (stat.exists && !isDirty(now)) {
         const opened = await openDocument(grant)
-        if (opened.ok) setDoc((d) => (d && d.grant === grant && !isDirty(d) ? reloaded(d, opened.doc) : d))
+        if (opened.ok) rewrite((d) => (d.grant === grant && !isDirty(d) ? reloaded(d, opened.doc) : d))
         return
       }
       setDoc((d) => (d && d.grant === grant ? withConflict(d, stat.exists ? (now.isNew ? { kind: 'exists' } : { kind: 'changed', currentHash: stat.hash ?? '' }) : { kind: 'gone' }) : d))
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [grant, setDoc])
+  }, [grant, rewrite, setDoc])
 
   return { doc, busy, error, recent, disconnected: doc !== null && doc.grant === cutGrant, typed, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, saveAndRun, keepMine, reload, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
 }

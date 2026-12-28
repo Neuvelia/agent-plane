@@ -34,7 +34,7 @@ export interface Edits {
 export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: string | null): Edits {
   const [refusals, setRefusals] = useState<Record<string, string>>({})
   const [pending, setPending] = useState<Pending | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setWorking] = useState(0)
   // A different node starts clean.
   useEffect(() => {
     setRefusals({})
@@ -53,10 +53,10 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
     })
 
   const apply = useCallback(
-    async (ops: Op[], where: string, previewed = false): Promise<Applied> => {
-      setBusy(true)
-      const r = await g.applyOps(ops, { quiet: true, previewed })
-      setBusy(false)
+    async (ops: Op[], where: string): Promise<Applied> => {
+      setWorking((n) => n + 1)
+      const r = await g.applyOps(ops, { quiet: true })
+      setWorking((n) => n - 1)
       note(where, r.ok ? undefined : r.message)
       if (r.ok) return true
       return r.kept ? KEPT : false
@@ -67,9 +67,9 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
   const intend = useCallback(
     async (ops: Op[], where: string): Promise<Applied> => {
       if (!def) return false
-      setBusy(true)
+      setWorking((n) => n + 1)
       const r = await g.previewOps(ops, { typed: true })
-      setBusy(false)
+      setWorking((n) => n - 1)
       if (!r.ok) {
         note(where, r.message)
         return r.refused ? false : KEPT
@@ -85,7 +85,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
           }),
         )
       }
-      return apply(ops, where, true)
+      return apply(ops, where)
     },
     [apply, def, g],
   )
@@ -93,7 +93,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
   const confirm = useCallback(async () => {
     const p = pending
     setPending(null)
-    if (p) p.settle(await apply(p.ops, p.where, true))
+    if (p) p.settle(await apply(p.ops, p.where))
   }, [apply, pending])
 
   const cancel = () => {
@@ -101,5 +101,5 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
     setPending(null)
   }
 
-  return { apply, intend, refusal: (where) => refusals[where], pending, confirm, cancel, busy }
+  return { apply, intend, refusal: (where) => refusals[where], pending, confirm, cancel, busy: working > 0 }
 }

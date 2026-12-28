@@ -3,7 +3,6 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import open from './fixtures/graph-open-empty.json'
-import { createOpQueue } from '../src/editor/opQueue'
 import type { Op } from '../src/editor/types'
 import { useGraphDocument, type ApplyResult, type GraphDocument } from '../src/editor/useGraphDocument'
 
@@ -70,9 +69,6 @@ async function request(n: number): Promise<Asked> {
   await act(() => vi.waitFor(() => expect(asked.length).toBeGreaterThan(n)))
   return asked[n]!
 }
-/** Resolves after every request an edit could have led to by now. */
-const settled = () => act(() => new Promise<void>((r) => setTimeout(r, 20)))
-
 /** Sends an edit; `answer()` is what the control that made it was told, if anything yet. */
 async function edit(op: Op, opts = {}) {
   let result: ApplyResult | undefined
@@ -84,13 +80,12 @@ describe('an edit made while another is unanswered', () => {
   it('waits and is applied to the result of the first one', async () => {
     const first = await edit(bindings)
     const second = await edit(kind('command'))
-    await settled()
-    expect(asked).toHaveLength(1)
     await (await request(0)).accept('# one\n')
+    // The text of the second request proves that it was made after the first answer.
     expect(await request(1)).toMatchObject({ text: `${open.text}# one\n`, ops: [kind('command')] })
     expect(second()).toBeUndefined()
     await (await request(1)).accept('# two\n')
-    expect([first()?.ok, second()?.ok]).toEqual([true, true])
+    await vi.waitFor(() => expect([first()?.ok, second()?.ok]).toEqual([true, true]))
     expect(g.doc?.draft).toBe(`${open.text}# one\n# two\n`)
     await act(async () => g.undo())
     expect(g.doc?.draft, 'each edit is its own undo step').toBe(`${open.text}# one\n`)
@@ -106,54 +101,48 @@ describe('an edit made while another is unanswered', () => {
     expect(g.error?.message).toBe('no such port')
   })
 
-  it('never writes a list over a change to the same list that it does not know', async () => {
-    await edit(list('a'))
-    const second = await edit(list('b'))
-    expect(second()).toMatchObject({ ok: false, kept: true })
+  it.each<[string, Op, Op]>([
+    ['a list after a change of the same list', list('a'), list('b')],
+    ['a removal', bindings, { op: 'remove_port', node: 'n', direction: 'output', port: 'p' }],
+    ['a value of a step that is being renamed', { op: 'rename_node', id: 'n', new_id: 'm' }, kind('command')],
+    ["a field of the kind that is being replaced", kind('command'), { op: 'set_loop_config', node: 'n', path: ['field'], value: 'x' }],
+  ])('does not wait when it was made from what the screen showed: %s', async (_name, first, next) => {
+    await edit(first)
+    const second = await edit(next)
+    expect(await request(1), 'sent at once, for the text the person saw').toMatchObject({ text: open.text })
     await (await request(0)).accept('# one\n')
-    await settled()
-    expect(asked).toHaveLength(1)
-    expect(g.doc?.draft).toBe(`${open.text}# one\n`)
-    const again = await edit(list('a', 'b'))
+    expect(second(), 'told only after the first is in the draft').toBeUndefined()
     await (await request(1)).accept('# two\n')
-    await vi.waitFor(() => expect(again()?.ok).toBe(true))
+    await vi.waitFor(() => expect(second()).toMatchObject({ ok: false, kept: true }))
+    expect(g.doc?.draft).toBe(`${open.text}# one\n`)
   })
 
-  it('is not applied when the person agreed to a preview of the older text', async () => {
+  it.each<[string, () => void]>([
+    ['undo', () => g.undo()],
+    ['typing', () => g.type(`${open.text}# typed\n`)],
+  ])('gives way to %s while it waits', async (_name, rewrite) => {
     await edit(bindings)
-    expect((await edit({ op: 'remove_port', node: 'n', direction: 'output', port: 'p' }, { previewed: true }))()).toMatchObject({ ok: false, kept: true })
     await (await request(0)).accept('# one\n')
-    await settled()
-    expect(asked).toHaveLength(1)
+    await edit(bindings)
+    const waiting = await edit(kind('command'))
+    await act(async () => rewrite())
+    const text = g.doc?.draft
+    await (await request(1)).accept('# two\n')
+    await vi.waitFor(() => expect(waiting()).toMatchObject({ ok: false, kept: true }))
+    expect(asked).toHaveLength(2)
+    expect(g.doc?.draft).toBe(text)
   })
 
-  it('does not reach another graph opened meanwhile', async () => {
+  it('does not reach another graph opened meanwhile, whose own edits do not wait for it', async () => {
     await edit(bindings)
     const second = await edit(kind('command'))
     await act(async () => g.open())
     await act(async () => g.discardAndLeave())
+    const other = await edit(kind('text_equal'))
+    await (await request(1)).accept('# other\n')
+    await vi.waitFor(() => expect(other()?.ok).toBe(true))
     await (await request(0)).accept('# one\n')
-    expect(second()).toMatchObject({ ok: false, kept: true })
-    await settled()
-    expect(asked).toHaveLength(1)
-    expect(g.doc?.draft).toBe(open.text)
-  })
-})
-
-describe('what counts as the same value', () => {
-  const pending = (op: Op) => {
-    const queue = createOpQueue()
-    void queue.run([op], () => new Promise(() => undefined))
-    return (next: Op) => queue.wouldUndo([next])
-  }
-  it.each<[string, Op, Op, boolean]>([
-    ['a list after the same list was cleared', { op: 'unset_config', node: 'n', path: ['args'] }, list('b'), true],
-    ['a list of another node', { op: 'set_config', node: 'm', path: ['args'], value: ['a'] }, list('b'), false],
-    ['another key', kind('command'), list('b'), false],
-    ['a single value, where the last one counts', kind('command'), kind('text_equal'), false],
-    ['the same key of the node and of its loop', { op: 'set_loop_config', node: 'n', path: ['args'], value: ['a'] }, list('b'), false],
-    ['the bindings of one loop', bindings, bindings, true],
-  ])('%s', (_name, first, next, undone) => {
-    expect(pending(first)(next)).toBe(undone)
+    await vi.waitFor(() => expect(second()).toMatchObject({ ok: false, kept: true }))
+    expect(g.doc?.draft).toBe(`${open.text}# other\n`)
   })
 })

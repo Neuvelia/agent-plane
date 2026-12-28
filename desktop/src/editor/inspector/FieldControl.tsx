@@ -285,7 +285,8 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
             // Nor is the next entry erased when it was begun before the answer.
             const now = new FormData(form)
             // A picker is empty by itself once the name it showed is taken.
-            if (['', typedKey].includes(String(now.get('key') ?? '')) && now.get('value') === typedValue) form.reset()
+            const sameKey = now.get('key') === typedKey || (keyPicker && !now.get('key'))
+            if (sameKey && now.get('value') === typedValue) form.reset()
           }}
         >
           {keyPicker ? (
