@@ -21,13 +21,10 @@ export function useEngineChanges(changed: (state: EngineStateName) => void): voi
 
 /** Calls `back` when the engine is running again after it was not, so a view can read it again. */
 export function useEngineBack(back: () => void): void {
-  const away = useRef(false)
+  // Main sends only changes, so every `running` ends a time without the engine, also
+  // for a view that mounted during it and heard nothing before.
   useEngineChanges((state) => {
-    if (state !== 'running') away.current = true
-    else if (away.current) {
-      away.current = false
-      back()
-    }
+    if (state === 'running') back()
   })
 }
 

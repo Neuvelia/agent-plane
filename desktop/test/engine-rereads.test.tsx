@@ -72,6 +72,13 @@ describe('read again when the engine is back', () => {
     expect(before).toBeGreaterThan(0)
     await away()
     expect(calls.mock.calls.length).toBe(before + 1)
+    // A view that mounted during the start heard no word before "running".
+    await act(async () => root.render(null))
+    await engine('starting')
+    await probe(use)
+    const mounted = calls.mock.calls.length
+    await engine('running')
+    expect(calls.mock.calls.length).toBe(mounted + 1)
   })
 })
 

@@ -25,7 +25,7 @@ export function EngineNotice({ busy, failed, graphOpen, onRestart }: EngineNotic
     <div ref={ref} className="engine-notice" data-testid="engine-notice">
       <div className="engine-notice-text" role="alert">
         <p>
-          <b>{t('engine.stopped.title')}</b> {t('engine.stopped.body')}
+          <b>{t('engine.stopped.title')}</b> {t('engine.stopped.body')} {t('engine.stopped.command')}
           {graphOpen && ` ${t('engine.stopped.graph')}`}
         </p>
         {failed && <p data-testid="engine-restart-failed">{t('engine.restartFailed')}</p>}
