@@ -1,7 +1,7 @@
 'use strict'
 // node scripts/screenshots.cjs [outDir]   (after `npm run build-storybook`)
 // Writes PNGs of the key screens from the real components
-// over recorded event fixtures: docs/validation/F2.5a-screenshots/NAME.png
+// over recorded event fixtures: docs/validation/F2.5a-screenshots/en/NAME.png
 const { chromium } = require('playwright')
 const http = require('node:http')
 const fs = require('node:fs')
