@@ -225,7 +225,8 @@ func (r resumedRun) bind(definition *graph.Definition, inputs map[string]graph.V
 }
 
 // start appends run_resumed, the first event of this process, and gives the
-// machine the state a live run would hold at this point.
+// machine the state a live run would hold at this point. When it fails after that
+// event, live delivery has ended, so that the caller may close its channel.
 func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPreparation) (schedule, error) {
 	m, err := r.machine(ctx)
 	if err != nil {
@@ -243,10 +244,12 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 	m.cancelMu.Unlock()
 	dependencies, err := m.enroll(ctx, r.definition, prepared)
 	if err != nil {
+		m.close()
 		return schedule{}, err
 	}
 	if err := r.applyIsolation(ctx, m); err != nil {
 		m.suspending() // a hangup that arrived meanwhile is recorded all the same
+		m.close()
 		return schedule{}, &ResumeStoppedError{cause: err}
 	}
 	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil

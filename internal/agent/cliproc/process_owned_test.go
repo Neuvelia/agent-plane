@@ -35,3 +35,15 @@ func TestClassifyTellsACancelFromACompletedLeader(t *testing.T) {
 		})
 	}
 }
+
+// A stop that failed without a leak still says how far it got.
+//
+// roadmap: F3.4-AC1
+func TestClassifyKeepsTheRecordOfAFailedStop(t *testing.T) {
+	failed := errors.New("the process table cannot be read")
+	outcome := proctree.Outcome{Method: proctree.MethodForced}
+	typed, ok := AsError(classify(context.Background(), nil, cancellation{requested: true, outcome: outcome, err: failed}))
+	if !ok || typed.Stage != StageShutdown || !errors.Is(typed, failed) || typed.Termination == nil || typed.Termination.Method != proctree.MethodForced {
+		t.Fatalf("classify = %+v", typed)
+	}
+}

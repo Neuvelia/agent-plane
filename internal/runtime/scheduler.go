@@ -188,9 +188,12 @@ type completedNode struct {
 	// shutdown: the executor ignored cancellation and was abandoned.
 	timedOut bool
 	shutdown bool
-	// interrupted: the run or the node deadline was stopping the call when it
-	// returned.
+	// interrupted: the call failed while the run or the node deadline was
+	// stopping it, and it had observed no check.
 	interrupted bool
+	// unscanned: the stop came before the open scan window of the node run was
+	// read, so nothing is known about its workspace.
+	unscanned bool
 	// endedAt is the clock reading taken by the worker as it returned: the end
 	// of the node's duration_ms, however long the batch keeps the result.
 	endedAt time.Time
@@ -708,10 +711,15 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	ctx, settleDeadline, stopDeadline := m.withNodeDeadline(runCtx, id, node, attemptID)
 	defer stopDeadline()
 	var ignored run.CancelReason
-	deadlineFired := false
+	deadlineFired, stopping := false, false
 	call := func(fn func() execOutcome) {
 		var o execOutcome
-		o, ignored = callBounded(ctx, m.limits.abandonBound(), fn)
+		o, ignored = callBounded(ctx, m.limits.abandonBound(), func() execOutcome {
+			o := fn()
+			o.stopping = ctx.Err() != nil // as it returns, before anything else takes time
+			return o
+		})
+		stopping = o.stopping || ignored != ""
 		deadlineFired = settleDeadline()
 		outputs, evidence, err = o.outputs, o.evidence, o.err
 	}
@@ -818,5 +826,5 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	if evidence != nil {
 		evidence = redactedEvidence(*evidence, redactionTemplate)
 	}
-	return completedNode{id: id, attemptID: attemptID, outputs: outputs, evidence: evidence, check: check, checkInvalid: checkInvalid, err: err, timedOut: timedOut && !abandoned, shutdown: abandoned, interrupted: ctx.Err() != nil, blocked: m.blockedLaunch(id, node, err, redactionTemplate)}
+	return completedNode{id: id, attemptID: attemptID, outputs: outputs, evidence: evidence, check: check, checkInvalid: checkInvalid, err: err, timedOut: timedOut && !abandoned, shutdown: abandoned, interrupted: stopping && err != nil && check == nil && !checkInvalid, blocked: m.blockedLaunch(id, node, err, redactionTemplate)}
 }

@@ -166,15 +166,15 @@ func TestHangupAfterTheLastSuccessLeavesTheEndToTheResume(t *testing.T) {
 // A node that failed by itself ends the run: a resume could only do the same.
 //
 // roadmap: F3.4-AC2
-func TestFailureDuringTheStopStillEndsTheRun(t *testing.T) {
+func TestFailureBeforeTheStopStillEndsTheRun(t *testing.T) {
 	ctx, hangUp := hangupContext(t)
-	failing := make(chan struct{})
-	s := runSuspended(t, ctx, resumableChain(), &scripted{hook: func(ctx context.Context, id string) error {
+	definition, returned := withDeadlineOnA(resumableChain()), make(chan struct{})
+	s := runSuspended(t, ctx, definition, &scripted{hook: func(ctx context.Context, id string) error {
 		if id == "a" {
-			close(failing)
+			context.AfterFunc(ctx, func() { close(returned) })
 			return errors.New("broken")
 		}
-		<-failing
+		<-returned
 		hangUp()
 		<-ctx.Done()
 		return ctx.Err()

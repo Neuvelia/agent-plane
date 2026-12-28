@@ -6,7 +6,6 @@ import (
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/run"
-	"agentplane/internal/proctree"
 )
 
 // Suspension (ADR-0091): a hangup stops a run that a resume can continue like a
@@ -79,34 +78,42 @@ func isCancellation(err error) bool {
 
 // asStopped is work as the stop of the run explains it. An executor that a
 // stopped run abandoned is a stopped node, not a shutdown failure: the
-// abandonment is only a diagnostic (ADR-0028). In a suspended run that holds for
-// any stop that failed (ADR-0091 decision 4).
+// abandonment is only a diagnostic (ADR-0028). In a suspended run every node that
+// was cut short is a stopped node.
 func (m *runMachine) asStopped(ctx context.Context, work completedNode) completedNode {
 	if ctx.Err() == nil {
 		return work
 	}
 	suspended := m.suspending() // recorded before any fact about how the node ended
-	if !work.shutdown && (!suspended || !work.stopFailed()) {
+	if !work.shutdown && (!suspended || !work.cutShort()) {
 		return work
 	}
 	work.err, work.shutdown = ctx.Err(), false
+	work.unverified = work.unverified || work.unscanned
 	return work
 }
 
-// stopFailed reports that the error of the work is about stopping it: a process
-// that outlived the stop, or an executor that ignored it.
-func (work completedNode) stopFailed() bool {
-	var abandoned abandonedError
-	var leak *proctree.LeakError
-	return work.blocked == nil && (errors.As(work.err, &abandoned) || work.interrupted && errors.As(work.err, &leak))
+// cutShort reports that a stop, not the node, explains how the work ended: its
+// call failed while it was being stopped, whatever the error says (an agent CLI
+// reports an error of its own, a stop can fail, ADR-0091 decision 4), or it
+// succeeded but its workspace was never scanned. A failure from before the stop
+// and a policy block are the node's own.
+func (work completedNode) cutShort() bool {
+	return work.blocked == nil && (work.interrupted || work.unscanned && work.err == nil)
 }
 
 // endSuspended ends the scheduler without ending the run: nothing that is
 // unfinished is reported, released or removed.
 func (m *runMachine) endSuspended() {
+	m.result.State, m.result.Outputs = run.RunInterrupted, nil
+	m.close()
+}
+
+// close ends the machine of a run that stays open: no later cancel records
+// anything, and live delivery has ended when it returns.
+func (m *runMachine) close() {
 	m.cancelMu.Lock()
 	m.runEnded = true
 	m.cancelMu.Unlock()
-	m.result.State, m.result.Outputs = run.RunInterrupted, nil
 	m.emitter.Stop()
 }

@@ -64,14 +64,19 @@ func TestFailedStopLeavesTheNodeUncertain(t *testing.T) {
 	}
 }
 
-// A process that outlived its node before any stop is the node's own failure. Only a
-// node with a deadline has a context of its own, whose end proves that a returned.
-func TestLeakBeforeTheHangupStaysAFailure(t *testing.T) {
-	ctx, hangUp := hangupContext(t)
-	definition, returned, limit := resumableChain(), make(chan struct{}), 600
-	a := definition.Nodes["a"]
+// withDeadlineOnA gives node a a distant deadline. Only a node with a deadline has
+// a context of its own, whose end proves that its call returned.
+func withDeadlineOnA(definition *graph.Definition) *graph.Definition {
+	a, limit := definition.Nodes["a"], 600
 	a.TimeoutSeconds = &limit
 	definition.Nodes["a"] = a
+	return definition
+}
+
+// A process that outlived its node before any stop is the node's own failure.
+func TestLeakBeforeTheHangupStaysAFailure(t *testing.T) {
+	ctx, hangUp := hangupContext(t)
+	definition, returned := withDeadlineOnA(resumableChain()), make(chan struct{})
 	s := runSuspended(t, ctx, definition, &scripted{hook: func(ctx context.Context, id string) error {
 		if id == "a" {
 			context.AfterFunc(ctx, func() { close(returned) })
