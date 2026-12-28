@@ -57,6 +57,7 @@ func (c *watchedClock) finish(t *testing.T, release chan<- struct{}) {
 // parallelRun is a run of two nodes whose executor calls end on command.
 type parallelRun struct {
 	clock    watchedClock
+	options  runtime.Options
 	started  chan string
 	releases map[string]chan struct{}
 	done     chan run.Result
@@ -66,6 +67,7 @@ func newParallelRun(first, second string) *parallelRun {
 	p := &parallelRun{started: make(chan string, 2), done: make(chan run.Result, 1),
 		releases: map[string]chan struct{}{first: make(chan struct{}), second: make(chan struct{})}}
 	p.clock.now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	p.options = runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: &p.clock, IDs: system.IDs{}, MaxConcurrency: 2}
 	return p
 }
 
@@ -76,9 +78,8 @@ func (p *parallelRun) block(id string) {
 
 func (p *parallelRun) start(t *testing.T, ctx context.Context, def *graph.Definition, executor runtime.Executor) {
 	t.Helper()
-	options := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: &p.clock, IDs: system.IDs{}, MaxConcurrency: 2}
 	go func() {
-		result, err := runtime.Run(ctx, def, nil, executor, options)
+		result, err := runtime.Run(ctx, def, nil, executor, p.options)
 		if err != nil {
 			t.Error(err)
 		}
@@ -166,10 +167,9 @@ func TestCancelledNodeDurationEndsWhenItsWorkerReturns(t *testing.T) {
 	wantNode(t, result, "slow", "succeeded", 7*time.Second)
 }
 
-// A retry that is given up because a sibling failed runs no further worker: the
-// node ended when its last attempt returned.
-func TestAbandonedRetryDurationEndsWithTheLastAttempt(t *testing.T) {
-	p := newParallelRun("work", "peer")
+// rejectedWorkWithPeer is a loop node "work" whose attempts are all rejected and
+// a peer in its batch that ends with peerErr.
+func rejectedWorkWithPeer(p *parallelRun, peerErr error) (*graph.Definition, runtime.Executor) {
 	def := loopDefinition(3)
 	def.Nodes["peer"] = graph.NodeDefinition{Type: "shell"}
 	executor := compose(newLoopAdapter())
@@ -179,11 +179,19 @@ func TestAbandonedRetryDurationEndsWithTheLastAttempt(t *testing.T) {
 		}
 		p.block(id)
 		if id == "peer" {
-			return nil, nil, errors.New("peer failed")
+			return nil, nil, peerErr
 		}
 		rejected, err := graph.NewJSONValue(json.RawMessage(`{"ok":false}`))
 		return map[string]graph.Value{"raw_metadata": rejected}, nil, err
 	}
+	return def, executor
+}
+
+// A retry that is given up because a sibling failed runs no further worker: the
+// node ended when its last attempt returned.
+func TestAbandonedRetryDurationEndsWithTheLastAttempt(t *testing.T) {
+	p := newParallelRun("work", "peer")
+	def, executor := rejectedWorkWithPeer(p, errors.New("peer failed"))
 	p.start(t, context.Background(), def, executor)
 	p.clock.advance(2 * time.Second)
 	p.clock.finish(t, p.releases["work"])
@@ -192,4 +200,43 @@ func TestAbandonedRetryDurationEndsWithTheLastAttempt(t *testing.T) {
 	result := <-p.done
 	wantNode(t, result, "work", "cancelled", 2*time.Second)
 	wantNode(t, result, "peer", "failed", 7*time.Second)
+}
+
+// A resumable run whose log fails between two attempts gives the retry up in
+// the next round, before any worker: the wait for the peer is still not counted.
+func TestUnloggedRetryDurationEndsWithTheLastAttempt(t *testing.T) {
+	for name, lost := range map[string]struct {
+		kind       events.Type
+		occurrence int
+	}{
+		"end of attempt 1 not logged":   {events.AttemptFinished, 1},
+		"start of attempt 2 not logged": {events.AttemptStarted, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newParallelRun("work", "peer")
+			seen := 0
+			p.options.AcceptedValues = &keptValues{log: &failingLog{}}
+			p.options.Persist = func(e events.Event) error {
+				if e.Type == lost.kind {
+					seen++
+				}
+				if seen >= lost.occurrence {
+					return errLogClosed
+				}
+				return nil
+			}
+			def, executor := rejectedWorkWithPeer(p, nil)
+			p.start(t, context.Background(), def, executor)
+			p.clock.advance(2 * time.Second)
+			p.clock.finish(t, p.releases["work"])
+			p.clock.advance(5 * time.Second)
+			close(p.releases["peer"])
+			result := <-p.done
+			if !errors.Is(result.PersistError, errLogClosed) {
+				t.Fatalf("persist error %v", result.PersistError)
+			}
+			wantNode(t, result, "work", "failed", 2*time.Second)
+			wantNode(t, result, "peer", "succeeded", 7*time.Second)
+		})
+	}
 }

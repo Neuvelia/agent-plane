@@ -92,6 +92,10 @@ UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps
 | `human_decision` | string | `approved` or `rejected`; omitted when none |
 | `usage` | object | omitted when nothing is known |
 
+An attempt's `duration_ms` runs from its `attempt_started` to its `attempt_finished` event, which is recorded
+only after every node of the batch has ended; the node's `duration_ms` ends when its last worker returned
+(F0.6). A loop node can therefore show a shorter duration than its own attempt.
+
 `checks[]`: `check_id`, `kind`, `verdict` (`green` or `red`), `reason` (omitted when empty), `duration_ms`
 (omitted when unknown).
 

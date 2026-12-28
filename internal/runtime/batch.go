@@ -29,7 +29,6 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		if ctx.Err() != nil {
 			break
 		}
-		delete(m.nodeEnded, id) // a retry that no worker takes ends when it is given up
 		if m.nodes[id].State == run.NodeReady {
 			if m.logLost() {
 				break // the node stays unstarted; Run ends the run
