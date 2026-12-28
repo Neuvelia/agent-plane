@@ -146,6 +146,9 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	runCtx, cancelRun := runContext(ctx, limit, r.options.CancelHandle)
 	defer cancelRun(nil)
 	prepared.runCtx, prepared.cancelRun = runCtx, cancelRun
+	if err := refuseHungUpStart(ctx, r.options); err != nil {
+		return run.Result{}, err
+	}
 	s, err := r.start(ctx, executor, prepared)
 	if err != nil {
 		return run.Result{}, err
@@ -243,6 +246,7 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 		return schedule{}, err
 	}
 	if err := r.applyIsolation(ctx, m); err != nil {
+		m.suspending() // a hangup that arrived meanwhile is recorded all the same
 		return schedule{}, &ResumeStoppedError{cause: err}
 	}
 	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil

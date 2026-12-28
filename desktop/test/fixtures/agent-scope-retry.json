@@ -1,6 +1,6 @@
 [
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "run_started",
   "timestamp": "2026-12-23T13:05:19.713371497Z",
   "sequence": 1,
@@ -13,7 +13,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "node_ready",
   "timestamp": "2026-12-23T13:05:19.714789671Z",
   "sequence": 2,
@@ -25,7 +25,7 @@
   "payload": {}
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "node_started",
   "timestamp": "2026-12-23T13:05:19.714805748Z",
   "sequence": 3,
@@ -37,7 +37,7 @@
   "payload": {}
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "attempt_started",
   "timestamp": "2026-12-23T13:05:19.714819169Z",
   "sequence": 4,
@@ -53,7 +53,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "attempt_input",
   "timestamp": "2026-12-23T13:05:19.714832717Z",
   "sequence": 5,
@@ -76,7 +76,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "gate_check",
   "timestamp": "2026-12-23T13:05:19.726730729Z",
   "sequence": 6,
@@ -117,7 +117,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "return_envelope",
   "timestamp": "2026-12-23T13:05:19.726780423Z",
   "sequence": 7,
@@ -152,7 +152,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "node_evidence",
   "timestamp": "2026-12-23T13:05:19.726803759Z",
   "sequence": 8,
@@ -178,7 +178,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "attempt_finished",
   "timestamp": "2026-12-23T13:05:19.726813216Z",
   "sequence": 9,
@@ -194,7 +194,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "attempt_started",
   "timestamp": "2026-12-23T13:05:19.726828999Z",
   "sequence": 10,
@@ -210,7 +210,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "attempt_input",
   "timestamp": "2026-12-23T13:05:19.726841474Z",
   "sequence": 11,
@@ -235,7 +235,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "gate_check",
   "timestamp": "2026-12-23T13:05:19.732601538Z",
   "sequence": 12,
@@ -275,7 +275,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "return_envelope",
   "timestamp": "2026-12-23T13:05:19.732657248Z",
   "sequence": 13,
@@ -309,7 +309,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "node_evidence",
   "timestamp": "2026-12-23T13:05:19.73267013Z",
   "sequence": 14,
@@ -339,7 +339,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "attempt_finished",
   "timestamp": "2026-12-23T13:05:19.732706257Z",
   "sequence": 15,
@@ -355,7 +355,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "node_finished",
   "timestamp": "2026-12-23T13:05:19.73275136Z",
   "sequence": 16,
@@ -370,7 +370,7 @@
   }
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "type": "run_finished",
   "timestamp": "2026-12-23T13:05:19.732770488Z",
   "sequence": 17,

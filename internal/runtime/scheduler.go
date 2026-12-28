@@ -188,6 +188,9 @@ type completedNode struct {
 	// shutdown: the executor ignored cancellation and was abandoned.
 	timedOut bool
 	shutdown bool
+	// interrupted: the run or the node deadline was stopping the call when it
+	// returned.
+	interrupted bool
 	// endedAt is the clock reading taken by the worker as it returned: the end
 	// of the node's duration_ms, however long the batch keeps the result.
 	endedAt time.Time
@@ -260,6 +263,8 @@ type runMachine struct {
 	cancelSent   bool
 	cancelReason run.CancelReason
 	runEnded     bool
+	// suspended: a hangup stops the run without ending it (suspend.go).
+	suspended bool
 	// grants is the in-memory secret environment per assigned node; read only by
 	// secretEnvFor.
 	grants map[string]secrets.Env
@@ -311,6 +316,9 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 	runCtx, cancelRun := runContext(ctx, limit, options.CancelHandle)
 	defer cancelRun(nil)
 	prepared.runCtx, prepared.cancelRun = runCtx, cancelRun
+	if err := refuseHungUpStart(ctx, options); err != nil {
+		return run.Result{}, err
+	}
 	machine, dependencies, err := initializeRun(ctx, definition, options, prepared)
 	if err != nil {
 		return run.Result{}, err
@@ -509,11 +517,24 @@ func (m *runMachine) finish(ctx context.Context, to run.State) {
 	if to == run.RunCancelled {
 		m.requestRunCancel()
 	}
-	m.cancelMu.Lock()
-	m.runEnded = true
-	m.cancelMu.Unlock()
+	if !m.endRun(to) {
+		m.endSuspended()
+		return
+	}
 	m.result.State = to
 	m.record("", string(from), string(to))
+}
+
+// endRun closes the run for every later cancel and reports whether it may end as
+// to. A hangup that came first keeps a run whose nodes all succeeded from ending.
+func (m *runMachine) endRun(to run.State) bool {
+	m.cancelMu.Lock()
+	defer m.cancelMu.Unlock()
+	if to == run.RunSucceeded && m.suspendOnHangup() {
+		return false
+	}
+	m.runEnded = true
+	return true
 }
 
 //nolint:gocognit // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
@@ -548,8 +569,12 @@ func (m *runMachine) promoteReady(ctx context.Context, plan *graph.BindingPlan, 
 			continue
 		}
 		m.resolved[id] = inputs
-		m.recordSelectedInputs(id, plan.SelectedInputs(id), inputs)
-		m.transitionNode(id, run.NodeReady)
+		if !m.unlessSuspended(func() {
+			m.recordSelectedInputs(id, plan.SelectedInputs(id), inputs)
+			m.transitionNode(id, run.NodeReady)
+		}) {
+			return failures
+		}
 	}
 	return failures
 }
@@ -793,5 +818,5 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	if evidence != nil {
 		evidence = redactedEvidence(*evidence, redactionTemplate)
 	}
-	return completedNode{id: id, attemptID: attemptID, outputs: outputs, evidence: evidence, check: check, checkInvalid: checkInvalid, err: err, timedOut: timedOut && !abandoned, shutdown: abandoned, blocked: m.blockedLaunch(id, node, err, redactionTemplate)}
+	return completedNode{id: id, attemptID: attemptID, outputs: outputs, evidence: evidence, check: check, checkInvalid: checkInvalid, err: err, timedOut: timedOut && !abandoned, shutdown: abandoned, interrupted: ctx.Err() != nil, blocked: m.blockedLaunch(id, node, err, redactionTemplate)}
 }

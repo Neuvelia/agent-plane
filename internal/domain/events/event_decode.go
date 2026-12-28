@@ -114,6 +114,8 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		payload = RunStartedPayload{}
 	case RunResumed:
 		payload = RunResumedPayload{}
+	case RunInterrupted:
+		payload = RunInterruptedPayload{}
 	case NodeReady:
 		payload = NodeReadyPayload{}
 	case NodeStarted:
@@ -296,6 +298,11 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		}
 		payload = p
 	case LogChunkPayload:
+		if err := decodePayload(wire.Payload, &p); err != nil {
+			return err
+		}
+		payload = p
+	case RunInterruptedPayload:
 		if err := decodePayload(wire.Payload, &p); err != nil {
 			return err
 		}

@@ -29,7 +29,8 @@ const (
 	// CancelAlreadyRequested: a run-scoped cancel was already recorded; the
 	// outcome carries the reason recorded first and nothing new was written.
 	CancelAlreadyRequested CancelStatus = "already_requested"
-	// CancelRunEnded: the run had already reached run_finished; nothing changed.
+	// CancelRunEnded: the run had already reached run_finished, or a hangup
+	// suspended it (ADR-0091); nothing changed.
 	CancelRunEnded CancelStatus = "run_ended"
 )
 
@@ -66,7 +67,8 @@ func (h *CancelHandle) attach(m *runMachine) {
 // source: api} through the run's persisting emitter and only then cancels the
 // run with the typed cause user_cancel (F3.4 D6). It is idempotent: a repeat,
 // or a request after another cause was recorded, writes nothing and reports the
-// reason recorded first; a request after run_finished reports CancelRunEnded.
+// reason recorded first; a request after run_finished, or in a run that a hangup
+// suspended, reports CancelRunEnded.
 // When the fact cannot be persisted it returns ErrCancelNotRecorded and cancels
 // nothing; once the run's log has failed every request, a repeat included,
 // returns it, because no outcome of the run can be recorded any more. The
@@ -127,7 +129,7 @@ func (limit runDeadline) arm(cancelRun context.CancelCauseFunc) func() {
 func (m *runMachine) requestUserCancel() (CancelOutcome, error) {
 	m.cancelMu.Lock()
 	defer m.cancelMu.Unlock()
-	if m.runEnded {
+	if m.runEnded || m.suspendOnHangup() {
 		return CancelOutcome{Status: CancelRunEnded}, nil
 	}
 	// A run whose log already failed can record nothing, not even a repeat.

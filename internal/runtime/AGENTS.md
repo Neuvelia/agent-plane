@@ -26,6 +26,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
 | Resumable runs (F3.3 T1, ADR-0070): `AcceptedValues` port, `value_ref`, and the stop after a persist error | `resumable.go`, called from `accept.go`, `batch.go` and `scheduler.go` |
 | Resume entry (F3.3 T4b-1): `Resume` and `Resumption`, restoring a run's state from its log, isolated units (source and base check, ref reset, worktree discard, `ResumeWorkspaces`) in `resume_isolation.go` (T6); a finishing plan in `resume_finish.go`; waiting human nodes (they join the next batch in their recorded node run, `runMachine.waiting`) and the decisions of the plan in `resume_human.go` (T5). `agentplane runs resume` calls it; `serve` has no route for it | `resume.go`, `resume_finish.go`, `resume_human.go`, `resume_isolation.go`; the loop shared with `Run` in `schedule.go` |
+| Suspension by a hangup (ADR-0091): `run_interrupted` instead of the run cancel, no end for a stopped node, no `run_finished` | `suspend.go`, called wherever a started node would become cancelled or something new would start |
 | Opt-in attempt diff capture port, budget and emission (ADR-0026) | `attemptdiff.go`, called from `preflight.go`, `loop.go` and `accept.go` |
 | Opt-in worktree isolation (ADR-0024): port, preflight, lifecycle, integration, release | `isolation.go`, called from `preflight.go`, `batch.go`, `accept.go`, `scheduler.go` (`finish`) |
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
@@ -73,6 +74,10 @@ The root `AGENTS.md` still applies. This file adds rules for
   unstarted, a running node whose start or next attempt is not in the log fails
   with `E_EVENT_LOG_LOST`, and running siblings finish. Any new path that starts
   work needs that check after the event that announces it.
+- A hangup (`run.IsHangup`) suspends a run with `AcceptedValues` (ADR-0091). Only `stopNode` may cancel a started node
+  while the run executes, and only `unlessSuspended` may record a new ready node, node run or attempt: both check the
+  hangup under `cancelMu`, so nothing new follows `run_interrupted`. Such a run ends through `endSuspended`, which
+  stops live delivery (`Collector.Stop`) and releases no worktree of an unfinished node.
 - `Resume` appends nothing until `resume.Check` accepts the log and plan (it also
   refuses to rerun a node that an enforced policy had blocked), and
   `run_resumed` is its first event. Kept nodes are never executed. What a live run
