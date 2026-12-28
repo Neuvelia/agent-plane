@@ -77,7 +77,9 @@ The root `AGENTS.md` still applies. This file adds rules for
 - A hangup (`run.IsHangup`) suspends a run with `AcceptedValues` (ADR-0091). Only `stopNode` may cancel a started node
   while the run executes, and only `unlessSuspended` may record a new ready node, node run or attempt: both check the
   hangup under `cancelMu`, so nothing new follows `run_interrupted`. Such a run ends through `endSuspended`, which
-  stops live delivery (`Collector.Stop`) and releases no worktree of an unfinished node.
+  stops live delivery (`Collector.Stop`) and releases no worktree of an unfinished node. `asStopped` decides which
+  results of that stop are stopped nodes: a call that failed while it was being stopped (`interrupted`) and a success
+  whose workspace nobody scanned (`unscanned`), but never a policy block.
 - `Resume` appends nothing until `resume.Check` accepts the log and plan (it also
   refuses to rerun a node that an enforced policy had blocked), and
   `run_resumed` is its first event. Kept nodes are never executed. What a live run

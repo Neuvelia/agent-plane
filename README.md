@@ -348,10 +348,13 @@ A hangup ends an ordinary run as `cancelled`. A run started with `--resumable`
 interrupted (ADR-0091): its processes are stopped, the log gets
 `run_interrupted` and no end, `--json` has status `interrupted`, the exit code
 is 130 (0 for `serve`) and stderr names the `runs resume` command. Finished nodes
-are kept; the stopped ones need `--retry`. The first signal decides: Ctrl+C or
-SIGTERM after the hangup only skips the grace. To let a run go on through a
-disconnect, start it under `nohup` or `setsid` with its output
-redirected to a file, or inside `tmux`.
+are kept; the stopped ones need `--retry`, and `--json` still shows them as
+`running`, because no end was recorded. The first signal decides: Ctrl+C or
+SIGTERM after the hangup only skips the grace, and a session manager that sends
+SIGTERM first, as systemd does by default when it stops a unit, cancels the run.
+To let a run go on through a disconnect, start it under `nohup` or `setsid` with
+its output redirected to a file, or inside `tmux`; that keeps the hangup away,
+not a SIGTERM.
 
 ## Current milestone
 
