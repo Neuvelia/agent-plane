@@ -132,6 +132,94 @@ describe('the bit main is told', () => {
     expect(bit).toBe(false)
   })
 
+  // The render is held back: inside `act` React renders only when the scope ends.
+  // `look` is any of the other things that make the hook report (an input, a
+  // changed mark) arriving in that moment.
+  const look = () => void document.dispatchEvent(new Event('input'))
+  async function beforeRender(change: () => void) {
+    let seen: { bit: boolean; holds: boolean } | undefined
+    await act(async () => {
+      change()
+      look()
+      seen = { bit, holds: holds() }
+    })
+    return seen!
+  }
+  const unsaved = { bit: true, holds: true }
+  const savedEdit = async () => {
+    await openGraph()
+    await edit()
+    await act(() => g.save())
+  }
+
+  it('holds from a typed change on, before it is rendered', async () => {
+    await openGraph()
+    expect(await beforeRender(() => g.type(open.text + '# typed\n'))).toEqual(unsaved)
+  })
+
+  it('holds from an undo of a saved edit on, before it is rendered', async () => {
+    await savedEdit()
+    expect(await beforeRender(() => g.undo())).toEqual(unsaved)
+  })
+
+  it('holds from a redo on, before it is rendered', async () => {
+    await savedEdit()
+    await act(async () => g.undo())
+    await act(() => g.save())
+    expect(bit).toBe(false)
+    expect(await beforeRender(() => g.redo())).toEqual(unsaved)
+  })
+
+  it('holds from the answer to an edit on, before it is rendered', async () => {
+    await openGraph()
+    let answer!: (a: Answer) => void
+    request.mockImplementation((_method, path) => (path === '/graphs/edit' ? new Promise((r) => (answer = r)) : Promise.resolve({ status: 500, body: {} })))
+    await act(async () => void g.applyOps([]))
+    await vi.waitFor(() => expect(answer, 'the edit was not sent').toBeTypeOf('function'))
+    let seen: { bit: boolean; holds: boolean } | undefined
+    await act(async () => {
+      answer({ status: 200, body: { ...open, text: open.text + '# edited\n' } })
+      await new Promise((r) => setTimeout(r, 5))
+      look()
+      seen = { bit, holds: holds() }
+    })
+    expect(seen).toEqual(unsaved)
+  })
+
+  it('clears on an undo back to the saved text', async () => {
+    await openGraph()
+    await edit()
+    expect(bit).toBe(true)
+    await act(async () => g.undo())
+    expect(bit).toBe(false)
+    expect(holds()).toBe(false)
+  })
+
+  it('clears when another graph is opened, or the graph is closed, over a changed one', async () => {
+    await openGraph()
+    await edit()
+    await openGraph() // asks in the app
+    await act(() => g.discardAndLeave())
+    expect(bit).toBe(false)
+    await edit()
+    await act(async () => g.close())
+    await act(() => g.discardAndLeave())
+    expect(bit).toBe(false)
+    expect(holds()).toBe(false)
+  })
+
+  it('stays with the draft through an engine restart', async () => {
+    await openGraph()
+    const gone = { status: 404, body: { error: { code: 'not_found', message: 'unknown grant: open the graph again' } } }
+    request.mockResolvedValue(gone)
+    await act(async () => void (await g.applyOps([])))
+    expect(bit).toBe(false) // nothing was changed
+    await edit()
+    await act(() => g.save())
+    expect(bit).toBe(true)
+    expect(holds()).toBe(true)
+  })
+
   it('follows a field and a new entry, and ends with them', async () => {
     await openGraph()
     await typeInField('typed')
@@ -285,6 +373,19 @@ describe('Save on the way out', () => {
     request.mockResolvedValue(saved)
     expect(await save()).toBe(false)
     expect(saves()).toHaveLength(0)
+    expect(g.error?.message).toContain('not in the graph yet')
+  })
+
+  it('shows why it did not save over an older error', async () => {
+    await openGraph()
+    request.mockResolvedValue({ status: 500, body: { error: { code: 'internal', message: 'an older failure' } } })
+    await act(() => g.save())
+    await edit()
+    await act(() => g.save())
+    expect(g.error?.message).toContain('an older failure')
+    commit.mockImplementation(() => KEPT)
+    await typeInField('abc')
+    expect(await save()).toBe(false)
     expect(g.error?.message).toContain('not in the graph yet')
   })
 
