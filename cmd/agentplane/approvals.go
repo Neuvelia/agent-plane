@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"golang.org/x/term"
@@ -24,6 +25,12 @@ import (
 // --reject.
 const decidedByFlag = "decided by command-line flag"
 
+// hangupGrace is how long the prompt waits for a cancellation after its input
+// ends. A closing terminal ends the input before its SIGHUP has cancelled the
+// run (#509), and a failed run, unlike a cancelled one, cannot be resumed.
+// Ctrl+D waits this long too.
+const hangupGrace = 250 * time.Millisecond
+
 // cliDecisions answers human nodes from --approve/--reject flags first and,
 // on an interactive terminal, by prompting. It never decides unlisted nodes
 // without a person: preflight fails instead (ADR-0017).
@@ -35,6 +42,8 @@ type cliDecisions struct {
 	// same time, but a person answers one question at a time, and one
 	// terminal reader must never be shared between concurrent readers.
 	turn chan struct{}
+	// after replaces time.After in tests; nil uses it.
+	after func(time.Duration) <-chan time.Time
 }
 
 //nolint:gocognit,gocyclo // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
@@ -89,9 +98,24 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 		return run.Decision{}, ctx.Err()
 	case answer, ok := <-answers:
 		if !ok {
-			return run.Decision{}, errors.New("terminal closed before a decision")
+			return run.Decision{}, c.endOfInput(ctx)
 		}
 		return run.Decision{Approve: strings.HasPrefix(answer, "y"), Comment: "decided interactively"}, nil
+	}
+}
+
+// endOfInput is why a prompt whose input ended has no decision: the
+// cancellation that arrives within hangupGrace, else the closed terminal.
+func (c cliDecisions) endOfInput(ctx context.Context) error {
+	after := c.after
+	if after == nil {
+		after = time.After
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-after(hangupGrace):
+		return errors.New("terminal closed before a decision")
 	}
 }
 

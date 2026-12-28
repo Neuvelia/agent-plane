@@ -287,7 +287,8 @@ written, the node's result is unchanged and a warning on stderr says that a resu
 may be refused.
 
 If a human-output write fails, the CLI reports the error on stderr when
-possible and exits 1. A closed stdout or stderr pipe also returns exit 1;
+possible and exits 1, except that a run cancelled by a signal still exits 130.
+A closed stdout or stderr pipe also returns exit 1;
 `--watch` cancels an active run when rendering fails. With unblocked output,
 `--watch` presents retained lifecycle/evidence, including cancellation, through
 replay without duplicates. Progress can be omitted: retained logs/progress are
@@ -303,7 +304,8 @@ evidence size; legacy Shell output capture is unchanged. These are progress
 bounds, not a constant-total-memory guarantee.
 
 If JSON cannot be written, the CLI reports the write error on stderr and
-exits 1; stdout may contain an incomplete document in that case.
+exits 1 (130 for a run cancelled by a signal); stdout may contain an incomplete
+document in that case.
 
 | Exit code | Meaning |
 | --- | --- |
