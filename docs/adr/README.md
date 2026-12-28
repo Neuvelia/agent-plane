@@ -16,7 +16,7 @@ Do not create ADRs for ordinary implementation details.
 
 Number ADRs sequentially and keep superseded decisions rather than rewriting history.
 
-ADRs before 0091 say AgentPlane and `agentplane`, the working name of Tarmind and `tarmind` until [ADR-0091](0091-rename-to-tarmind.md).
+ADRs before 0092 say AgentPlane and `agentplane`, the working name of Tarmind and `tarmind` until [ADR-0092](0092-rename-to-tarmind.md).
 
 F1.4: [ADR-0012 - Deterministic Gate node and restricted comparison command](0012-gate-node-contract.md).
 
@@ -150,4 +150,4 @@ F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0
 
 F2.12: [ADR-0089 - Agent templates name no agent; the person's choice fills it in](0089-agent-templates-name-no-agent.md) (accepted 2026-12-27 by the owner; amends ADR-0052 and ADR-0087 decision 7).
 F2.5a: [ADR-0090 - The desktop app is English only](0090-desktop-app-is-english-only.md) (accepted 2026-12-28 by the owner).
-REL1: [ADR-0091 - The product, command and module are named Tarmind](0091-rename-to-tarmind.md) (proposed).
+REL1: [ADR-0092 - The product, command and module are named Tarmind](0092-rename-to-tarmind.md) (proposed).

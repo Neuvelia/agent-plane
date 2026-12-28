@@ -1,4 +1,4 @@
-# ADR-0091 - The product, command and module are named Tarmind
+# ADR-0092 - The product, command and module are named Tarmind
 
 **Status:** proposed
 **Date:** 2026-12-28

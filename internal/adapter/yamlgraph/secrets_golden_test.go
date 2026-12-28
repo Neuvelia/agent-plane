@@ -12,7 +12,7 @@ import (
 
 // Pinned on main before the additive secrets fields existed. A graph without
 // them must keep its normalized bytes and its semantic hash exactly.
-// demo-vertical was pinned again by ADR-0091: its script names TARMIND_ATTEMPT.
+// demo-vertical was pinned again by ADR-0092: its script names TARMIND_ATTEMPT.
 var secretsAbsentGolden = map[string]struct{ Marshal, Semantic string }{
 	"demo-vertical.yaml":  {"7b6d6401f7dd5764029291dc403cb79c0f6e1a8645cb77f9e73abddd1cbee833", "sha256-v0:39f524884ad919c8ca877286c8d00d0c4a0f5a9605e2e7b4ee35b85f967e20eb"},
 	"hello-parallel.yaml": {"3ef09602ec5f741f85b944f0de6d42196dbffdebf2e6422e3706eb5976844a58", "sha256-v0:397ec99bf8ba80835955967cd7470b4227f56a8cdb46a7ed049f012034529010"},

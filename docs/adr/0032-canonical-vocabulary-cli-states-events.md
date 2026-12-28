@@ -1,6 +1,6 @@
 # ADR-0032 - Canonical vocabulary: CLI name, state model and event names
 
-**Status:** accepted (owner, 2026-11-26); the CLI name in decision 1 is replaced by ADR-0091
+**Status:** accepted (owner, 2026-11-26); the CLI name in decision 1 is replaced by ADR-0092
 **Date:** 2026-11-26
 **Source:** roadmap audit `docs/roadmap/audit/AUDIT-2026-11-25.md`, decisions D1, D2/D3, D4
 

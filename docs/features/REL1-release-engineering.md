@@ -43,7 +43,7 @@ honest statement of limits.
 - Any cloud service, account, telemetry or crash reporting.
 - Windows artifacts, until the Windows gaps below are closed.
 
-## Prerequisite: rename to `tarmind` (done, ADR-0091)
+## Prerequisite: rename to `tarmind` (done, ADR-0092)
 
 The code was written under the working name AgentPlane (`agentplane`). Public
 artifacts use the product name Tarmind, and a bundle id and an installed command are
@@ -61,7 +61,7 @@ tag, in one change without behavior changes (#500):
 - living docs, prompts, examples, scripts and workflows.
 
 There are no aliases for old names and nothing is migrated, because nobody used the
-product yet. Event and graph schema versions did not change. ADRs before ADR-0091,
+product yet. Event and graph schema versions did not change. ADRs before ADR-0092,
 validation records, audits, plans and experiment logs keep the name they were written
 with. `internal/archtest` fails when the old name comes back anywhere else; it skips
 `.github/workflows/ci.yml` until an owner updates the macOS package job there.
