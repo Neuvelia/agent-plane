@@ -1,6 +1,6 @@
 # ADR-0090 - The desktop app is English only
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-28)
 **Date:** 2026-12-28
 
 ## Context
