@@ -284,6 +284,24 @@ describe('timeline segments', () => {
     expect(row.attempts).toBe(2)
   })
 
+  // Two 3 ms attempts, each recorded 5 s later because a slower node shares the batch.
+  it('shows each attempt at its own length, the batch wait as waiting, and keeps the retry tone [F2.6-AC2]', () => {
+    const loop = { node_id: 'loop', node_run_id: 'loop-run' }
+    const attempt = (n: number, at: number, outcome: string) => [
+      ev('attempt_started', at, { ...loop, attempt_id: `a${n}`, payload: { number: n, max_attempts: 3 } }),
+      ev('attempt_finished', at + 5.003, { ...loop, attempt_id: `a${n}`, payload: { outcome, duration_ms: 3 } }),
+    ]
+    const events = stream(ev('run_started', 0), ev('node_started', 0, loop), attempt(1, 0, 'rejected'), attempt(2, 5.004, 'accepted'), ev('node_finished', 10.008, { ...loop, payload: { status: 'succeeded' } }), ev('run_finished', 10.008, { payload: { status: 'succeeded' } }))
+    const row = timeline(reduceAll(events))!.rows[0]!
+    expect(row.segments.map((s) => [s.kind, s.attempt, s.startSeconds, s.endSeconds])).toEqual([
+      ['attempt', 1, 0, 0.003],
+      ['waiting', undefined, 0.003, 5.003],
+      ['attempt', 2, 5.004, 5.007],
+      ['waiting', undefined, 5.007, 10.007],
+    ])
+    expect(row.cells).toEqual(['attempt', 'waiting', 'waiting', 'waiting', 'waiting', 'retry', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting'])
+  })
+
   it('never overlaps two segments of one row and keeps them in time order', () => {
     for (const r of tl.rows) {
       for (let i = 1; i < r.segments.length; i++) expect(r.segments[i]!.startSeconds).toBeGreaterThanOrEqual(r.segments[i - 1]!.endSeconds)

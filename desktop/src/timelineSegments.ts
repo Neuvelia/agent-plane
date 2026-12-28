@@ -2,10 +2,18 @@ import { eventTimeMs } from './eventTime'
 import type { NodeView, RunView } from './reducer'
 
 // Attempt-aware timeline segments (F2.6 requirement 6): for one node, the
-// non-overlapping intervals it spent queued, in each attempt, waiting for a
-// human, or otherwise running. Pure function of the node's recorded timestamps.
+// non-overlapping intervals it spent queued, in each attempt, waiting for the
+// other nodes of its batch, waiting for a human, or otherwise running. Pure
+// function of the node's recorded timestamps and attempt durations.
 
-export type SegmentKind = 'queued' | 'attempt' | 'human' | 'running'
+export type SegmentKind = 'queued' | 'attempt' | 'waiting' | 'human' | 'running'
+
+/**
+ * The shortest wait or gap of a loop node that is drawn. Accepting a finished
+ * attempt takes a few milliseconds of bookkeeping; 100 ms is well above that and
+ * a tenth of the smallest dot, so a shorter interval says nothing about a batch.
+ */
+export const MIN_WAIT_MS = 100
 
 export interface TimelineSegment {
   kind: SegmentKind
@@ -43,15 +51,18 @@ function withoutOverlap(pieces: Piece[]): Piece[] {
   return kept
 }
 
-/** The parts of [from, to] that no taken piece covers, as running pieces. */
+/** The parts of [from, to] that no taken piece covers, as running pieces; bookkeeping slivers between attempts are left out. */
 function gaps(from: number, to: number, taken: Piece[], provisional: boolean): Piece[] {
   const out: Piece[] = []
+  const shortest = taken.some((p) => p.kind === 'attempt') ? MIN_WAIT_MS : 0
+  const drawn = (start: number, end: number, open: boolean) => end > start && (open || end - start >= shortest)
   let cursor = from
   for (const piece of taken) {
-    if (piece.from > cursor) out.push({ kind: 'running', from: cursor, to: Math.min(piece.from, to), provisional: false })
+    const end = Math.min(piece.from, to)
+    if (drawn(cursor, end, false)) out.push({ kind: 'running', from: cursor, to: end, provisional: false })
     cursor = Math.max(cursor, piece.to)
   }
-  if (cursor < to) out.push({ kind: 'running', from: cursor, to, provisional })
+  if (drawn(cursor, to, provisional)) out.push({ kind: 'running', from: cursor, to, provisional })
   return out
 }
 
@@ -61,8 +72,10 @@ function pieces(n: NodeView, nodeStart: number, nodeEnd: number, provisional: bo
     const from = eventTimeMs(a.startedAt)
     if (from === undefined) continue
     // attempt_finished is recorded after the whole batch; the attempt ended when its own time did.
-    const to = a.durationMs !== undefined ? from + a.durationMs : (eventTimeMs(a.finishedAt) ?? nodeEnd)
+    const recorded = eventTimeMs(a.finishedAt)
+    const to = a.durationMs !== undefined ? from + a.durationMs : (recorded ?? nodeEnd)
     out.push({ kind: 'attempt', from, to, attempt: a.number, outcome: a.outcome, provisional: a.finishedAt === undefined && provisional })
+    if (recorded !== undefined && recorded - to >= MIN_WAIT_MS) out.push({ kind: 'waiting', from: to, to: recorded, provisional: false })
   }
   const asked = eventTimeMs(n.approvalRequestedAt)
   if (asked !== undefined) {
@@ -97,14 +110,23 @@ export function nodeSegments(run: RunView, n: NodeView, runStartMs: number, endM
 }
 
 /** What a dot column shows. A retry attempt (number above 1) has its own tone. */
-export type CellTone = 'queued' | 'running' | 'attempt' | 'retry' | 'human'
+export type CellTone = 'queued' | 'running' | 'attempt' | 'retry' | 'waiting' | 'human'
 
 export function toneOf(s: TimelineSegment): CellTone {
   if (s.kind === 'attempt') return (s.attempt ?? 1) > 1 ? 'retry' : 'attempt'
   return s.kind
 }
 
-/** One tone per column: the segment overlapping the column's bucket the most, the earlier one on a tie. */
+/** The latest attempt that ran in [from, to), however briefly. */
+function attemptIn(segments: TimelineSegment[], from: number, to: number): TimelineSegment | undefined {
+  return segments.filter((s) => s.kind === 'attempt' && s.startSeconds < to && (s.startSeconds >= from || s.endSeconds > from)).pop()
+}
+
+/**
+ * One tone per column: the segment overlapping the column's bucket the most, the
+ * earlier one on a tie. A wait never hides an attempt of the same bucket, so a
+ * short retry keeps its ring.
+ */
 export function cellsOf(segments: TimelineSegment[], columns: number, bucketSeconds: number): (CellTone | undefined)[] {
   return Array.from({ length: columns }, (_, c) => {
     const from = c * bucketSeconds
@@ -118,6 +140,7 @@ export function cellsOf(segments: TimelineSegment[], columns: number, bucketSeco
         bestOverlap = overlap
       }
     }
+    if (best?.kind === 'waiting') best = attemptIn(segments, from, to) ?? best
     return best ? toneOf(best) : undefined
   })
 }

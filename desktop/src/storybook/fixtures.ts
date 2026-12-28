@@ -227,6 +227,20 @@ export function withTiers(events: ApEvent[], tiers: { tier: number; adapter: str
 export const fixIssueTiers = withTiers(fixIssueFailed, [{ tier: 1, adapter: 'codex' }, { tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 export const fixIssueTiersRunning = withTiers(fixIssueRunning, [{ tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 
+/** #534: a recorded stream whose attempts keep their own time as duration_ms while each was recorded `waitMs` later, as when a slower node shares the batch. */
+export function withBatchWait(events: ApEvent[], waitMs: number): ApEvent[] {
+  let waited = 0
+  const started = new Map<string, number>()
+  return events.map((e) => {
+    const at = Date.parse(e.timestamp)
+    if (e.type === 'attempt_started') started.set(e.attempt_id!, at)
+    const own = e.type === 'attempt_finished' ? at - started.get(e.attempt_id!)! : undefined
+    if (own !== undefined) waited += waitMs
+    return { ...e, timestamp: new Date(at + waited).toISOString(), payload: own === undefined ? e.payload : { ...e.payload, duration_ms: own } }
+  })
+}
+export const demoBatchWait = withBatchWait(demoApprove, 5000)
+
 /** F1.4c: the recorded loop with a baseline_check before attempt 1 (the recording has no `loop.baseline`). A stopping one ends the run there. */
 export function withBaseline(events: ApEvent[], payload: Record<string, unknown>): ApEvent[] {
   const at = events.findIndex((e) => e.type === 'attempt_started')

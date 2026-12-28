@@ -4,9 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	goruntime "runtime"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"agentplane/internal/adapter/system"
+	"agentplane/internal/adapter/yamlgraph"
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
@@ -144,4 +149,92 @@ func TestRetriedAttemptsEachReportTheirOwnTime(t *testing.T) {
 	result := <-p.done
 	wantAttempts(t, result, 2*time.Second, 3*time.Second)
 	wantNode(t, result, "work", "succeeded", 10*time.Second)
+}
+
+// stampClock is a hand-moved clock that reports the first reading a worker takes
+// as it returns, among all the other readings of a run.
+type stampClock struct {
+	handClock
+	once    sync.Once
+	stamped chan struct{}
+}
+
+func (c *stampClock) Now() time.Time {
+	now := c.handClock.Now()
+	callers := make([]uintptr, 4)
+	frames := goruntime.CallersFrames(callers[:goruntime.Callers(2, callers)])
+	for {
+		frame, more := frames.Next()
+		if strings.HasSuffix(frame.Function, ".(*runMachine).stamped") {
+			c.once.Do(func() { close(c.stamped) })
+		}
+		if !more {
+			return now
+		}
+	}
+}
+
+// A timed-out attempt ends when its executor returns, and an abandoned one when
+// the scheduler stops waiting, not when the batch with its slow peer is accepted
+// (ADR-0093 decision 2).
+func TestTimedOutAttemptDurationDoesNotCountTheWaitForTheBatch(t *testing.T) {
+	for name, ignoresCancel := range map[string]bool{"returned": false, "abandoned": true} {
+		t.Run(name, func(t *testing.T) {
+			clock := &stampClock{stamped: make(chan struct{})}
+			clock.now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+			release, never := make(chan struct{}), make(chan struct{})
+			defer close(never)
+			def := loopDefinition(1)
+			def.Nodes["peer"] = graph.NodeDefinition{Type: "shell"}
+			timeout, work := 1, def.Nodes["work"]
+			work.TimeoutSeconds = &timeout
+			def.Nodes["work"] = work
+			executor := compose(newLoopAdapter())
+			executor.hook = func(ctx context.Context, id string, _ graph.NodeDefinition, _ map[string]graph.Value, _ runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+				if id == "peer" {
+					<-release
+					return nil, nil, nil
+				}
+				clock.advance(2 * time.Second)
+				if ignoresCancel {
+					<-never
+				}
+				<-ctx.Done()
+				return nil, nil, ctx.Err()
+			}
+			options := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: clock, IDs: system.IDs{}, MaxConcurrency: 2,
+				TimeLimits: runtime.TimeLimits{SecondUnit: 20 * time.Millisecond, AbandonBound: 50 * time.Millisecond}}
+			done := make(chan run.Result, 1)
+			go func() {
+				result, err := runtime.Run(context.Background(), def, nil, executor, options)
+				if err != nil {
+					t.Error(err)
+				}
+				done <- result
+			}()
+			select {
+			case <-clock.stamped:
+			case <-time.After(5 * time.Second): // failure guard, not synchronization
+				t.Error("the worker did not return")
+			}
+			clock.advance(5 * time.Second)
+			close(release)
+			result := <-done
+			wantAttempts(t, result, 2*time.Second)
+			want := "timeout"
+			if ignoresCancel {
+				want = "execution_error" // the node ends failed with kind shutdown
+			}
+			if got := attemptFinishes(result)[0].Outcome; got != want {
+				t.Fatalf("outcome %q, want %q", got, want)
+			}
+			abandoned := false
+			for _, e := range result.Events {
+				abandoned = abandoned || e.Type == events.ExecutorAbandoned
+			}
+			if abandoned != ignoresCancel {
+				t.Errorf("executor_abandoned = %v", abandoned)
+			}
+		})
+	}
 }

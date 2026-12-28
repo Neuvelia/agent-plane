@@ -7,6 +7,8 @@
 // human gate panel shows for the attempt being approved (F2.10). Schema 23 adds
 // baseline_check (ADR-0067), which the event log lists with its classification.
 // Schema 24 widens policy_violation (ADR-0086), which the renderer does not read.
+// Schema 25 adds attempt_finished.duration_ms (ADR-0093), the time of an attempt
+// without the wait for its batch; the timeline draws that wait separately.
 export interface ApEvent {
   event_schema_version: number
   type: string

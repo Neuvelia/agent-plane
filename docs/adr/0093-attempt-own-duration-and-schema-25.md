@@ -8,7 +8,8 @@
 `attempt_finished` is recorded by the coordinator after every node of a batch has returned, so the distance between
 the `attempt_started` and `attempt_finished` timestamps includes the wait for the slowest peer. Since #527
 `node_finished.duration_ms` is the node's own time, so a loop node could show 3 ms beside its only attempt's 3002 ms
-(#534). Readers derived attempt time from those timestamps. The owner chose a recorded value (#534, D1 = A).
+(#534). Readers derived attempt time from those timestamps. The maintainer chose a recorded value (D1 = A) in chat
+on 2026-12-28; the choice is to be confirmed in #534.
 
 ## Decision
 
@@ -19,7 +20,8 @@ the `attempt_started` and `attempt_finished` timestamps includes the wait for th
    (`loop.baseline`), preparing an isolated worktree, waiting for batch peers, or accepting and integrating the
    result.
 2. It is written for every outcome the running process measured: `accepted`, `rejected`, `needs_intervention`,
-   `execution_error`, `cancelled` and `timeout` (for an abandoned executor, until the scheduler stopped waiting).
+   `execution_error`, `cancelled` and `timeout`. For an abandoned executor (one that ignored its cancellation;
+   after a node timeout its outcome is `execution_error`) it lasts until the scheduler stopped waiting.
 3. An attempt that was recorded but that no worker ran (a resumable run lost its log) has `0`. An attempt never
    started has no events. An attempt left open by an earlier process and closed by `runs resume` has no
    `duration_ms`: how long it ran is not known.
