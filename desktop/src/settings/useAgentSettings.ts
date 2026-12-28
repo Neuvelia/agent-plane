@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEngineBack } from '../engine'
 import type { AgentChangeResult, AgentSettings } from '../types'
 import { changeOutcome, restartOutcome, type RestartNotice, type RowAction, type RowFailure } from './agentConfig'
 import { parseNames } from './recording'
@@ -74,6 +75,8 @@ export function useAgentSettings(onRestarted: () => void): AgentSettingsState {
       alive.current = false
     }
   }, [reload])
+
+  useEngineBack(reload)
 
   /** Runs one bridge call at a time and settles the notices from its answer. */
   const run = async <T>(call: () => Promise<T>, settle: (result: T | null) => void) => {

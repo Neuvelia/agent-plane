@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { listRuns, lookupRun } from './api'
 import { usePoll, type PollStatus } from './hooks'
+import { useEngineBack } from './engine'
 import { classifyEnd } from './reducer'
 import type { ApEvent, RunSummary } from './types'
 import { initialValues, reduceValues, type RunValues } from './values'
@@ -41,9 +42,12 @@ export function useRunValues(runId: string | undefined): RunValuesStream {
     // A reconnect keeps what was received; the replay it triggers is idempotent (reduceValues).
     setHeld((h) => (h.runId === runId && h.values ? { ...h, lost: false } : { runId, load: 'loading', values: initialValues(runId), lost: false }))
     // A run the engine cannot read says so up front; its (absent) events would otherwise look like "no values".
-    void lookupRun(runId).then((found) => {
-      if (alive && found.kind !== 'found') setHeld((h) => (h.runId === runId ? { ...h, load: 'unavailable', values: undefined } : h))
-    })
+    lookupRun(runId).then(
+      (found) => {
+        if (alive && found.kind !== 'found') setHeld((h) => (h.runId === runId ? { ...h, load: 'unavailable', values: undefined } : h))
+      },
+      () => undefined,
+    )
     let pending: ApEvent[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     const flush = () => {
@@ -72,6 +76,7 @@ export function useRunValues(runId: string | undefined): RunValuesStream {
       if (timer) clearTimeout(timer)
     }
   }, [runId, attempt])
+  useEngineBack(reconnect)
   // A state from a previous run must never be shown for the current one.
   return held.runId === runId ? { load: held.load, values: held.values, lost: held.lost, reconnect } : { load: runId === undefined ? 'idle' : 'loading', lost: false, reconnect }
 }

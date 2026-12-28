@@ -609,3 +609,25 @@ describe('New run session: the reviewed graph', () => {
     expect(versions).toEqual(['v1', 'v2'])
   })
 })
+
+describe('New run session: the engine went away (F2.5 requirement 10)', () => {
+  it('keeps what was typed, refuses to start, and keeps it when the graph is chosen again', async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    session.setValue('issue', 'typed by the person')
+    session.disconnect()
+    session.recheck()
+    await confirmAndRun(session)
+    expect(bridge.started).toEqual([])
+    expect(session.snapshot()).toMatchObject({ disconnected: true, validation: null, validationError: 'Choose the graph again.', values: { issue: 'typed by the person' } })
+    session.reconnect()
+    const again = session.chooseFile()
+    bridge.picks.at(-1)!.resolve({ ok: true, grant: 'B', label: 'A.yaml', exists: true })
+    await again
+    expect(session.snapshot()).toMatchObject({ disconnected: false, graph: { grant: 'B' }, values: { issue: 'typed by the person' } })
+  })
+})

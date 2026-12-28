@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { listApprovals, listRuns } from './api'
 import { ConnectionProvider, useConnectionReport } from './connection'
+import { useEngine } from './engine'
+import { EngineNotice } from './ui/engineNotice'
 import { Inbox, type InboxSelection } from './inboxView'
 import { usePoll } from './hooks'
 import { useI18n } from './i18n'
@@ -69,6 +71,9 @@ function Shell({ lost }: { lost: boolean }) {
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
   useConnectionReport('badge', polled.status === 'error')
+  // A stopped engine is said on every screen, with the one button that brings it back (F2.5 requirement 10).
+  const engine = useEngine()
+  const offline = lost || engine.down
   // F2.5c: the profile menu's two windows. Their shortcuts (Ctrl or Cmd with , and /) go through
   // the shell's one shortcut listener below (F2.5d useGlobalShortcuts).
   const [dialog, setDialog] = useState<'shortcuts' | 'about' | null>(null)
@@ -204,9 +209,13 @@ function Shell({ lost }: { lost: boolean }) {
         profile={<ProfileMenu appVersion={appVersion} onSettings={go('settings')} onShortcuts={() => setDialog('shortcuts')} onAbout={() => setDialog('about')} />}
       />}
       <div className="col">
+        {engine.down && <EngineNotice busy={engine.busy} failed={engine.failed} graphOpen={editor.doc !== null} onRestart={engine.restart} />}
+        <p className="sr-only" role="status" data-testid="engine-announce">
+          {engine.restored ? t('engine.back') : ''}
+        </p>
         {!setup && route.name !== 'editor' && route.name !== 'run' && (
           <GlobalBar
-            lost={lost}
+            lost={offline}
             crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'main' ? [t(settingsPane === 'agents' ? 'settings.nav.agents' : 'settings.nav.about')] : [])]}
             search={{ onOpen: openPalette, keys: shortcutText(SHORTCUTS.palette, mac), ariaKeys: mac ? 'Meta+K' : 'Control+K' }}
           />
@@ -224,9 +233,9 @@ function Shell({ lost }: { lost: boolean }) {
           {route.name === 'runs' && <RunsList initialSelection={route.selection} onOpen={(id, selection) => inspect(id, { name: 'runs', selection })} />}
           {route.name === 'run' && <RunInspector key={route.id} runId={route.id} returnToSource={returnToSource} onBack={() => setRoute(source?.name === 'runs' ? source : { name: 'runs' })} onRunAgain={go('new')} onOpenEditor={perform.openGraph} onOpenSettings={openRecordingSettings} />}
           {route.name === 'approvals' && <Approvals initialSelected={route.selected} onOpen={(id, selected) => inspect(id, { name: 'approvals', selected })} />}
-          {route.name === 'settings' && <Settings visit={settingsVisit} lost={lost} onPaneChange={setSettingsPane} initialGroup={settingsGroup} />}
+          {route.name === 'settings' && <Settings visit={settingsVisit} lost={offline} onPaneChange={setSettingsPane} initialGroup={settingsGroup} />}
           {route.name === 'editor' && <EditorScreen g={editor} onRun={(id) => inspect(id, { name: 'editor' })} />}
-          {route.name === 'welcome' && <Welcome lost={lost} onCreate={createFromSetup} onOpen={leaveWelcome({ name: 'editor' }, editor.open)} onSkip={leaveWelcome({ name: 'inbox' })} />}
+          {route.name === 'welcome' && <Welcome lost={offline} onCreate={createFromSetup} onOpen={leaveWelcome({ name: 'editor' }, editor.open)} onSkip={leaveWelcome({ name: 'inbox' })} />}
           {route.name === 'new' && <NewRun key={route.graph?.grant ?? ''} initialGraph={route.graph} onStarted={(id) => setRoute({ name: 'run', id })} />}
         </main>
       </div>

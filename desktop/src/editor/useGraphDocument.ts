@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { bridgeMessage, useEngineChanges } from '../engine'
 import type { GraphGrantResult, RecentGraph } from '../types'
 import type { Op, OpenResponse, OpResult } from './types'
 import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, shownVersion, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
@@ -25,6 +26,8 @@ export interface GraphDocument {
   busy: 'opening' | 'saving' | 'starting' | null
   error: EditorError | null
   recent: RecentGraph[]
+  /** The engine stopped or restarted while this graph was open: its grant is gone, so it cannot be saved (#505). */
+  disconnected: boolean
   leave: Leave | null
   open: () => void
   /**
@@ -86,6 +89,8 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const docRef = useRef(doc)
   const validateSeq = useRef(0)
   const [tick, setTick] = useState(0)
+  // The grant that was open when the engine went away. A graph opened later has another.
+  const [cutGrant, setCutGrant] = useState<string | null>(null)
   // Requests the engine has not answered yet, those of them that change the
   // draft, and how many changes were refused or dropped.
   const inFlight = useRef(new Set<Promise<unknown>>())
@@ -171,6 +176,9 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
 
   const closeGrant = (grant: string) => void window.agentplane.closeGraph(grant).catch(() => undefined)
 
+  // Every action the person asks for ends here if the bridge rejects: nothing fails in silence.
+  const attemptAction = useCallback((action: () => Promise<void>) => action().catch((e) => setError({ kind: 'open', message: bridgeMessage(e) })), [])
+
   // F2.13: the edits that fill a new template draft, applied as one edit of the
   // text just created. A refusal keeps the F2.12 draft and is reported; text the
   // person typed meanwhile wins, as for any operation.
@@ -211,8 +219,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
         void fillNew(result.grant, text, fill)
       } else {
         setBusy('opening')
-        const opened = await openDocument(result.grant)
-        setBusy(null)
+        const opened = await openDocument(result.grant).finally(() => setBusy(null))
         if (!opened.ok) {
           closeGrant(result.grant)
           setError({ kind: 'open', message: opened.message })
@@ -231,8 +238,8 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const guarded = useCallback((action: () => Promise<void>) => {
     const current = docRef.current
     if (current && isDirty(current)) setLeave({ run: action })
-    else void action()
-  }, [])
+    else void attemptAction(action)
+  }, [attemptAction])
 
   const open = useCallback(() => guarded(async () => adopt(await window.agentplane.openGraph(), 'open')), [adopt, guarded])
   const create = useCallback((draft?: (label: string) => string | null, fill?: Op[]) => guarded(async () => adopt(await window.agentplane.newGraph(), 'new', draft, fill)), [adopt, guarded])
@@ -299,14 +306,13 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       if (!current) return false
       const text = current.draft
       setBusy('saving')
-      const outcome = await track(saveDocument(current.grant, baseHash, text))
-      setBusy(null)
+      const outcome = await track(saveDocument(current.grant, baseHash, text)).finally(() => setBusy(null))
       if (outcome.kind === 'saved') {
         setError(null)
         const wasNew = current.isNew
         const hash = outcome.hash
         setDoc((d) => (d && d.grant === current.grant ? saved(d, text, hash) : d))
-        if (wasNew) void window.agentplane.touchRecent(current.grant).then(refreshRecent)
+        if (wasNew) void window.agentplane.touchRecent(current.grant).then(refreshRecent, () => undefined)
         return true
       }
       if (outcome.kind === 'conflict') setDoc((d) => (d ? withConflict(d, { kind: 'changed', currentHash: outcome.currentHash }) : d))
@@ -332,8 +338,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
         if (!(await saveWith(current.savedHash))) return null
       }
       setBusy('starting')
-      const r = await runGrant(current.grant, inputs, shownVersion(current.analysis))
-      setBusy(null)
+      const r = await runGrant(current.grant, inputs, shownVersion(current.analysis)).finally(() => setBusy(null))
       if (!r.ok) {
         setError({ kind: 'run', message: r.message })
         return null
@@ -360,8 +365,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     const current = docRef.current
     if (!current) return
     setBusy('opening')
-    const opened = await openDocument(current.grant)
-    setBusy(null)
+    const opened = await openDocument(current.grant).finally(() => setBusy(null))
     if (!opened.ok) {
       setError({ kind: 'open', message: opened.message })
       return
@@ -377,14 +381,14 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     await save()
     if (docRef.current && !isDirty(docRef.current) && pending) {
       setLeave(null)
-      await pending.run()
+      await attemptAction(pending.run)
     }
-  }, [leave, save])
+  }, [attemptAction, leave, save])
   const discardAndLeave = useCallback(async () => {
     const pending = leave
     setLeave(null)
-    if (pending) await pending.run()
-  }, [leave])
+    if (pending) await attemptAction(pending.run)
+  }, [attemptAction, leave])
   const cancelLeave = useCallback(() => setLeave(null), [])
 
   // "Save" in main's question. True only when nothing typed is left out of the file.
@@ -430,6 +434,17 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   }, [])
   useEffect(() => window.agentplane?.onSaveBeforeLeave?.(saveBeforeLeave, leaveAsked), [saveBeforeLeave, leaveAsked])
 
+  // A restarted engine knows no grant of the old one. Saying so is all that happens here:
+  // whether grants survive a restart is #505.
+  useEngineChanges((state) => {
+    if (state !== 'running') {
+      if (docRef.current) setCutGrant(docRef.current.grant)
+    } else if (docRef.current?.analysis.unreachable) {
+      // Checking text needs no grant: a check that failed meanwhile is made again.
+      revalidate()
+    }
+  })
+
   // Validate the draft after a pause in typing. Answers for older text are ignored.
   const draft = doc?.draft
   const grant = doc?.grant
@@ -470,6 +485,6 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     return () => window.removeEventListener('focus', onFocus)
   }, [grant, setDoc])
 
-  return { doc, busy, error, recent, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, saveAndRun, keepMine, reload, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
+  return { doc, busy, error, recent, disconnected: doc !== null && doc.grant === cutGrant, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, saveAndRun, keepMine, reload, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
 }
 

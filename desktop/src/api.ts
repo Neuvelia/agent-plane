@@ -1,4 +1,5 @@
 import { cancelOutcome, type CancelOutcome } from './cancelModel'
+import { bridgeMessage } from './engine'
 import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
@@ -96,12 +97,16 @@ export async function startRun(grant: string, inputs: string[], maxConcurrency?:
 }
 
 export async function decide(runId: string, nodeRunId: string, approve: boolean, comment: string): Promise<ApiFailure | null> {
-  const r = await bridge().request<ErrorBody>('POST', `/runs/${encodeURIComponent(runId)}/decisions/${encodeURIComponent(nodeRunId)}`, {
-    decision: approve ? 'approved' : 'rejected',
-    comment,
-  })
-  // 409 means somebody decided first: not an error for the person clicking.
-  return r.status === 200 || r.status === 409 ? null : failure(r)
+  try {
+    const r = await bridge().request<ErrorBody>('POST', `/runs/${encodeURIComponent(runId)}/decisions/${encodeURIComponent(nodeRunId)}`, {
+      decision: approve ? 'approved' : 'rejected',
+      comment,
+    })
+    // 409 means somebody decided first: not an error for the person clicking.
+    return r.status === 200 || r.status === 409 ? null : failure(r)
+  } catch (e) {
+    return { message: bridgeMessage(e), diagnostics: [] }
+  }
 }
 
 /**

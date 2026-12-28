@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEngineBack } from '../engine'
 import { checkCapabilities, getCapabilities, type CapabilityResult, type CapabilityView } from '../capabilities'
 
 /**
@@ -30,6 +31,8 @@ export function useEngineReport(): { view: CapabilityView; check: () => void; re
       seq.current++
     }
   }, [reload])
+
+  useEngineBack(reload)
 
   const check = useCallback(() => {
     const mine = ++seq.current

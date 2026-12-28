@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+// The app says the engine stopped, on every screen, and one button brings it back (F2.5 requirement 10, #506).
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../src/App'
+import { markWelcomeDone } from '../src/capabilities'
+import { createBridge } from '../src/storybook/bridge'
+import { ThemeProvider } from '../src/theme'
+import type { EngineRestartResult, EngineStateName } from '../src/types'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+let host: HTMLDivElement
+let root: Root
+let listeners: Set<(s: EngineStateName) => void>
+let now: EngineStateName
+let answer: (r: EngineRestartResult) => void
+const restartEngine = vi.fn(() => new Promise<EngineRestartResult>((resolve) => (answer = resolve)))
+
+beforeEach(() => {
+  listeners = new Set()
+  now = 'running'
+  restartEngine.mockClear()
+  Object.assign(window, {
+    agentplane: {
+      ...createBridge({ runs: [] }),
+      engineState: async () => now,
+      onEngineState: (l: (s: EngineStateName) => void) => (listeners.add(l), () => void listeners.delete(l)),
+      restartEngine,
+    },
+  })
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  localStorage.clear()
+})
+
+const open = async (setUp = true) => {
+  if (setUp) markWelcomeDone()
+  await act(async () => root.render(<ThemeProvider><App /></ThemeProvider>))
+}
+const engine = (s: EngineStateName) => act(async () => listeners.forEach((l) => l((now = s))))
+const q = <T extends HTMLElement = HTMLElement>(id: string) => host.querySelector<T>(`[data-testid="${id}"]`)
+const click = (id: string) => act(async () => q(id)!.click())
+const reply = (r: Partial<EngineRestartResult>) => act(async () => answer(r as EngineRestartResult))
+
+describe('the engine notice', () => {
+  // roadmap: F2.5-AC11
+  it('shows on the inbox, the editor, settings and New run, beside one lost indicator', async () => {
+    await open()
+    expect(q('engine-notice')).toBeNull()
+    await engine('stopped')
+    for (const screen of ['nav-inbox', 'nav-editor', 'nav-settings', 'nav-new']) {
+      await click(screen)
+      expect(host.querySelectorAll('[data-testid="engine-notice"]'), screen).toHaveLength(1)
+      expect(q('engine-notice')!.querySelector('[role="alert"]')!.textContent).toContain('The engine stopped.')
+    }
+    expect(q('connection-indicator')!.textContent).toBe('Connection lost')
+  })
+
+  it('shows on setup too', async () => {
+    await open(false)
+    await engine('stopped')
+    expect(q('welcome')).not.toBeNull()
+    expect(q('engine-notice')).not.toBeNull()
+  })
+
+  it('is right after a reload: the state is asked for', async () => {
+    now = 'stopped'
+    await open()
+    expect(q('engine-notice')).not.toBeNull()
+  })
+
+  it('does not show for a planned restart', async () => {
+    await open()
+    await engine('starting')
+    expect(q('engine-notice')).toBeNull()
+    await engine('running')
+    expect(q('engine-announce')!.textContent).toBe('')
+  })
+
+  // roadmap: F2.5-AC12
+  it('restarts only when asked, once for two clicks, and goes when the engine is back', async () => {
+    await open()
+    await engine('stopped')
+    expect(restartEngine).not.toHaveBeenCalled()
+    q('engine-restart')!.focus()
+    await click('engine-restart')
+    await click('engine-restart')
+    expect(restartEngine).toHaveBeenCalledTimes(1)
+    await engine('starting')
+    expect(q('engine-restart')!.textContent).toBe('Restarting…')
+    expect(q('engine-restart')!.getAttribute('aria-disabled')).toBe('true')
+    await engine('running')
+    await reply({ ok: true })
+    expect(q('engine-notice')).toBeNull()
+    expect(q('engine-announce')!.textContent).toBe('The engine is running again.')
+    expect(document.activeElement?.id).toBe('content')
+  })
+
+  it('says a failed restart and offers it again; a later crash shows without the old failure', async () => {
+    await open()
+    await engine('stopped')
+    await click('engine-restart')
+    await engine('starting')
+    await engine('stopped')
+    await reply({ ok: false, reason: 'failed' })
+    expect(q('engine-restart-failed')!.textContent).toContain('did not start')
+    expect(q('engine-restart')!.getAttribute('aria-disabled')).toBeNull()
+    await click('engine-restart')
+    expect(restartEngine).toHaveBeenCalledTimes(2)
+    await engine('starting')
+    await engine('running')
+    await reply({ ok: true })
+    await engine('stopped')
+    expect(q('engine-notice')).not.toBeNull()
+    expect(q('engine-restart-failed')).toBeNull()
+    expect(q('engine-restart')!.getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('takes a rejected restart call as a failed restart', async () => {
+    restartEngine.mockImplementationOnce(() => Promise.reject(new Error('gone')))
+    await open()
+    await engine('stopped')
+    await click('engine-restart')
+    expect(q('engine-restart-failed')).not.toBeNull()
+    expect(q('engine-restart')!.getAttribute('aria-disabled')).toBeNull()
+  })
+})
+
+describe('a rejected bridge call outside the editor', () => {
+  // roadmap: F2.5-AC13
+  it('Open graph on the empty inbox says why nothing opened', async () => {
+    window.agentplane.openGraph = () => Promise.reject(new Error("Error invoking remote method 'ap:openGraph': Error: down"))
+    await open()
+    await click('quick-open')
+    expect(q('open-error')!.textContent).toBe('The graph could not be opened: the app could not reach its engine. If it says the engine stopped, restart it and try again.')
+  })
+})
