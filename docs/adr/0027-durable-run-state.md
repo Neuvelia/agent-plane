@@ -3,6 +3,8 @@
 **Status:** accepted (owner, 2026-11-26)
 **Date:** 2026-11-17
 **Extends:** ADR-0019 (local JSONL run store)
+**Amendment proposed:** [ADR-0091](0091-hangup-interrupts-a-resumable-run.md) (2026-12-28, #533): decision 2, a live runner
+records `run_interrupted` after a hangup; the state stays derived.
 
 ## Context
 
