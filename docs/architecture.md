@@ -473,6 +473,8 @@ instead of failing on an unknown field.
 - **`policy_violation` widened (F3.9a, schema 24, ADR-0086).** The permission value
   `secrets` (a secret found in a workspace, F3.9a T6b) and the reason `scan_unobserved`
   (a scan window that could not be read, #448). Readers reject either below 24.
+- **`attempt_finished.duration_ms` (F0.6, schema 25, ADR-0093).** The attempt's own
+  time, without the wait for its batch. Readers reject it below 25.
 
 ## Selected values (schema 16)
 

@@ -92,9 +92,10 @@ UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps
 | `human_decision` | string | `approved` or `rejected`; omitted when none |
 | `usage` | object | omitted when nothing is known |
 
-An attempt's `duration_ms` runs from its `attempt_started` to its `attempt_finished` event, which is recorded
-only after every node of the batch has ended; the node's `duration_ms` ends when its last worker returned
-(F0.6). A loop node can therefore show a shorter duration than its own attempt.
+An attempt's `duration_ms` is its own time, from its start until its producer and check returned (F0.6,
+ADR-0093); `0` is a measured value. A run recorded before event schema 25 has no such value: the export then
+gives the distance between the `attempt_started` and `attempt_finished` events, which includes the wait for the
+other nodes of the batch, so a loop node of such a run can show a shorter duration than its own attempt.
 
 `checks[]`: `check_id`, `kind`, `verdict` (`green` or `red`), `reason` (omitted when empty), `duration_ms`
 (omitted when unknown).

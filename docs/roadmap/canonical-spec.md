@@ -88,7 +88,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **24**, ADR-0086), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **25**, ADR-0093), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -251,6 +251,8 @@ could not be read: enforce mode blocks the node (`outcome: blocked`, a red
 `execution_policy` Check Result, failure kind `policy_blocked`), audit mode records
 it (`outcome: recorded`); its evidence is empty. A reader rejects both values below
 schema 24.
+
+From schema 25 `attempt_finished` may carry `duration_ms`, the attempt's own time (ADR-0093).
 
 ## 4. Graph format (ADR-0033)
 

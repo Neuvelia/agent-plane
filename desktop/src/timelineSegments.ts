@@ -60,7 +60,8 @@ function pieces(n: NodeView, nodeStart: number, nodeEnd: number, provisional: bo
   for (const a of n.attempts) {
     const from = eventTimeMs(a.startedAt)
     if (from === undefined) continue
-    const to = eventTimeMs(a.finishedAt) ?? nodeEnd
+    // attempt_finished is recorded after the whole batch; the attempt ended when its own time did.
+    const to = a.durationMs !== undefined ? from + a.durationMs : (eventTimeMs(a.finishedAt) ?? nodeEnd)
     out.push({ kind: 'attempt', from, to, attempt: a.number, outcome: a.outcome, provisional: a.finishedAt === undefined && provisional })
   }
   const asked = eventTimeMs(n.approvalRequestedAt)

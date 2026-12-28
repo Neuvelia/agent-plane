@@ -130,15 +130,20 @@ func (n *nodeAccumulator) attemptStarted(r *nodeRun, e events.Event, p events.At
 	n.byID[e.AttemptID] = a
 }
 
-// attemptFinished records the outcome. An end written after a resume says
-// nothing about how long the attempt ran: the time between the two processes
-// lies in between, so the duration stays unknown.
+// attemptFinished records the outcome and the attempt's own duration_ms. A log
+// without it (schema 24 or older) falls back to the two timestamps. An end
+// written after a resume says nothing about how long the attempt ran: the time
+// between the two processes lies in between, so the duration stays unknown.
 func (n *nodeAccumulator) attemptFinished(e events.Event, p events.AttemptFinishedPayload, segment int) {
 	a, ok := n.byID[e.AttemptID]
 	if !ok {
 		return
 	}
 	a.attempt.Status, a.attempt.CheckID = p.Outcome, p.CheckID
+	if p.DurationMS != nil {
+		d := *p.DurationMS
+		a.attempt.DurationMS = &d
+	}
 	a.finished, a.hasEnd = e.Timestamp, a.segment == segment
 }
 
@@ -264,7 +269,7 @@ func (n *nodeAccumulator) lastObservedStatus(status string) string {
 
 func (a *attemptAccumulator) resolve() Attempt {
 	out := a.attempt
-	if a.hasStart && a.hasEnd {
+	if out.DurationMS == nil && a.hasStart && a.hasEnd {
 		if ms := a.finished.Sub(a.started).Milliseconds(); ms >= 0 {
 			out.DurationMS = &ms
 		}
