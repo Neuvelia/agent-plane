@@ -303,6 +303,7 @@ function guardUnsaved(win) {
   })
   const guard = leaveGuard
   win.on('close', () => guard.closeRequested())
+  win.on('unresponsive', alive(() => guard.unresponsive()))
   contents.on('will-prevent-unload', (event) => guard.preventUnload(event))
   contents.on('render-process-gone', () => guard.pageGone())
   contents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => {

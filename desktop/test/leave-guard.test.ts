@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLeaveGuard, leaveDialog, SAVE_TIMEOUT_MS } from '../electron/leaveGuard.cjs'
+import { ACT_DELAY_MS, createLeaveGuard, leaveDialog, PERMISSION_MS, SAVE_TIMEOUT_MS } from '../electron/leaveGuard.cjs'
 
 // The main-process half of "unsaved edits survive close and reload" (F2.1 requirement 18).
 
@@ -36,10 +36,10 @@ function harness() {
   }
   const answer = async (response: number) => {
     answers.shift()!(response)
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(ACT_DELAY_MS)
   }
   const left = () => deps.close.mock.calls.length + deps.destroy.mock.calls.length + deps.reload.mock.calls.length
-  return { guard, deps, unload, close, answer, failures, left, saveId: () => deps.requestSave.mock.lastCall![0] }
+  return { guard, deps, unload, close, answer, answers, failures, left, saveId: () => deps.requestSave.mock.lastCall![0] }
 }
 
 beforeEach(() => {
@@ -88,7 +88,7 @@ describe('the question', () => {
     const h = harness()
     h.close()
     h.failures.shift()!()
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(ACT_DELAY_MS)
     expect(h.left()).toBe(0)
     h.close()
     expect(h.deps.ask).toHaveBeenCalledTimes(2)
@@ -110,6 +110,33 @@ describe('Discard', () => {
     expect(h.deps.reload).toHaveBeenCalledTimes(1)
     expect(h.unload()).toBe(true)
     expect(h.unload()).toBe(false)
+  })
+
+  it('does not act in the turn of the answer, where Electron would ignore a reload', async () => {
+    const h = harness()
+    h.unload()
+    await h.answer(CANCEL)
+    h.unload()
+    h.answers.shift()!(DISCARD)
+    await vi.advanceTimersByTimeAsync(ACT_DELAY_MS - 1)
+    expect(h.deps.reload).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(h.deps.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('a permission to reload that nothing used is dropped', async () => {
+    const h = harness()
+    h.unload()
+    await h.answer(DISCARD)
+    await vi.advanceTimersByTimeAsync(PERMISSION_MS)
+    expect(h.unload()).toBe(false)
+  })
+
+  it('a permission to reload never lets a close discard', async () => {
+    const h = harness()
+    h.unload()
+    await h.answer(DISCARD)
+    expect(h.close()).toBe(false)
   })
 
   it('a permission does not survive a page that left without using it', async () => {
@@ -188,6 +215,24 @@ describe('Save', () => {
     await h.answer(SAVE)
     h.close()
     expect(h.deps.ask).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a window that stops answering', () => {
+  it('is closed only when it was asked to close and the page never answered', () => {
+    const h = harness()
+    h.guard.unresponsive()
+    expect(h.left()).toBe(0)
+    h.guard.closeRequested() // no will-prevent-unload follows: the page hangs
+    h.guard.unresponsive()
+    expect(h.deps.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('is left open while its question is being answered', () => {
+    const h = harness()
+    h.close()
+    h.guard.unresponsive()
+    expect(h.left()).toBe(0)
   })
 })
 

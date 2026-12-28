@@ -5,10 +5,19 @@
 // do. The question is asynchronous, so the handler lets the unload stay
 // cancelled and repeats the action once there is an answer. A close and a quit
 // are one action here: there is one window and closing it quits on every system.
-// A hung or crashed renderer never reaches this: Chromium closes it itself.
+// A hung or crashed renderer never reaches this: its window closes as it would
+// without the guard (see `unresponsive`).
 
 /** How long a requested save may take before it counts as not saved. */
 const SAVE_TIMEOUT_MS = 30_000
+/**
+ * Electron silently ignores a reload asked for just after the page cancelled an
+ * unload (seen with Electron 45: always within the same turn, sometimes after
+ * 0 ms, never after 5 ms), so an answer is acted on a little later.
+ */
+const ACT_DELAY_MS = 100
+/** A permission to reload that was not used by then is dropped. */
+const PERMISSION_MS = 1000
 
 const CANCEL = 0
 const DISCARD = 1
@@ -36,10 +45,15 @@ function leaveDialog(action) {
 function createLeaveGuard(deps) {
   let closing = false
   let phase = null // 'asking' | 'saving'
-  let mayReload = false
+  let permission = null // set while one reload may discard the draft
   let save = null // { id, action, timer }
   let lastId = 0
   let page = 0
+
+  function forbidReload() {
+    clearTimeout(permission)
+    permission = null
+  }
 
   function endSave() {
     clearTimeout(save?.timer)
@@ -56,13 +70,14 @@ function createLeaveGuard(deps) {
     } catch {
       // no dialog, no leaving
     }
+    await new Promise((resolve) => setTimeout(resolve, ACT_DELAY_MS))
     if (asked !== page) return
     phase = null
     if (choice === SAVE) requestSave(action)
     else if (choice !== DISCARD) return
     else if (action === 'close') deps.destroy()
     else {
-      mayReload = true
+      permission = setTimeout(forbidReload, PERMISSION_MS)
       deps.reload()
     }
   }
@@ -82,13 +97,14 @@ function createLeaveGuard(deps) {
     /** The window was asked to close, directly or by a quit. */
     closeRequested() {
       closing = true
+      forbidReload()
     },
     /** `will-prevent-unload`: preventDefault() here lets the page unload after all. */
     preventUnload(event) {
       const action = closing ? 'close' : 'reload'
       closing = false
-      if (mayReload) {
-        mayReload = false
+      if (permission) {
+        forbidReload()
         event.preventDefault()
       } else if (!phase) void ask(action)
     },
@@ -101,14 +117,22 @@ function createLeaveGuard(deps) {
       if (action === 'close') deps.close()
       else deps.reload()
     },
+    /**
+     * The window stopped answering. Chromium closes such a window itself after
+     * a second, except while a debugger (DevTools) is attached: then a close
+     * that the page never answered would leave it open for good.
+     */
+    unresponsive() {
+      if (closing) deps.destroy()
+    },
     /** The page is gone (navigation or crash): questions, saves and permissions about it end. */
     pageGone() {
       page++
       closing = false
-      mayReload = false
+      forbidReload()
       endSave()
     },
   }
 }
 
-module.exports = { createLeaveGuard, leaveDialog, SAVE_TIMEOUT_MS }
+module.exports = { createLeaveGuard, leaveDialog, ACT_DELAY_MS, PERMISSION_MS, SAVE_TIMEOUT_MS }
