@@ -60,6 +60,7 @@ describe('the engine notice', () => {
       expect(host.querySelectorAll('[data-testid="engine-notice"]'), screen).toHaveLength(1)
       expect(q('engine-notice')!.querySelector('[role="alert"]')!.textContent).toContain('The engine stopped.')
     }
+    expect(q('engine-notice')!.textContent).toContain('A command it had started may still be running.')
     expect(q('connection-indicator')!.textContent).toBe('Connection lost')
   })
 

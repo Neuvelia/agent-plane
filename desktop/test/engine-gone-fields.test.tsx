@@ -158,6 +158,63 @@ it('new map and port rows keep what was typed', async () => {
   expect(byId('add-port-inputs-name').value).toBe('port')
 })
 
+describe('a new map row, once the engine took it', () => {
+  // Env names are typed; input_env's are picked from the inputs not in the map yet.
+  const config = opened.definition.nodes.build.config
+  const inputs = (opened.definition.nodes.build as unknown as { inputs: Record<string, unknown> }).inputs
+  let answer!: () => void
+  /** Adds a row and holds the engine's answer to it; returns the row's two controls. */
+  async function add(map: 'env' | 'input_env', name: string) {
+    const edited = structuredClone(opened)
+    Object.assign(edited.definition.nodes.build.config, { [map]: { ...(config[map] as object), [name]: 'v' } })
+    await mount()
+    request.mockImplementation((method: string, path: string) =>
+      path === '/graphs/edit' ? new Promise((r) => (answer = () => r({ status: 200, body: { ...edited, text: `${shell.text}# ${name}\n` } }))) : answerOpen(method, path),
+    )
+    const control = (n: string) => host.querySelector<HTMLInputElement>(`[data-testid="map-${map}"] [name="${n}"]`)!
+    if (map === 'env') await type(control('key'), name)
+    else control('key').value = name
+    await type(control('value'), 'v')
+    await submit(control('key').closest('form')!)
+    await vi.waitFor(() => expect(request.mock.calls.some(([, path]) => path === '/graphs/edit')).toBe(true))
+    return control
+  }
+  const taken = async (map: string, name: string) => {
+    await run(() => answer())
+    await vi.waitFor(async () => {
+      await turn()
+      expect(find(`${map}: value of ${name}`)?.value).toBe('v')
+    })
+  }
+
+  it('is empty again', async () => {
+    const control = await add('env', 'K')
+    expect(control('key').value).toBe('K')
+    await taken('Fixed environment', 'K')
+    expect([control('key').value, control('value').value]).toEqual(['', ''])
+  })
+
+  it('keeps the next entry begun before the answer', async () => {
+    const control = await add('env', 'K')
+    await type(control('key'), 'NEXT')
+    await type(control('value'), 'next value')
+    await taken('Fixed environment', 'K')
+    expect([control('key').value, control('value').value]).toEqual(['NEXT', 'next value'])
+  })
+
+  it('is empty again when its name was picked, not typed', async () => {
+    inputs.second = inputs.third = { type: 'string' }
+    try {
+      const control = await add('input_env', 'second')
+      await taken('Inputs as environment', 'second')
+      expect([control('key').value, control('value').value]).toEqual(['', ''])
+    } finally {
+      delete inputs.second
+      delete inputs.third
+    }
+  })
+})
+
 it('a select pointer not applied is unsaved', async () => {
   await mount()
   await type(byId('edge-select-input'), '/a')

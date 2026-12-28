@@ -18,7 +18,9 @@ class Engine extends EventEmitter {
   signalCode: string | null = null
   stdout = new EventEmitter()
   stderr = new EventEmitter()
-  stdin = { end: () => queueMicrotask(() => this.exit(0)) }
+  /** Told to end, it does not exit until the test says so. */
+  holdExit = false
+  stdin = { end: () => void (this.holdExit || queueMicrotask(() => this.exit(0))) }
   killed: string[] = []
   constructor(readonly args: string[]) {
     super()
@@ -195,6 +197,24 @@ describe('a setting saved while the engine is stopped', () => {
     // Saving the value the dead engine had is not "in use": nothing was restarted.
     await died(main)
     expect(await main.invoke('ap:setMaxConcurrency', 1)).toMatchObject({ applied: 'pending', reason: 'stopped' })
+  })
+})
+
+describe('a setting saved while the engine is running', () => {
+  it('starts the new engine only once the old one has exited, and never says "stopped"', async () => {
+    const main = loadMain()
+    await started(main)
+    main.engines[0]!.holdExit = true
+    const saved = main.invoke('ap:setMaxConcurrency', 1)
+    await vi.waitFor(async () => expect(await main.invoke('ap:engineState')).toBe('starting'))
+    // Every step of a start is answered by a fake, so a start that did not wait is over in a few turns.
+    for (let turn = 0; turn < 20; turn++) await new Promise((r) => setImmediate(r))
+    expect(main.engines).toHaveLength(1)
+    main.engines[0]!.exit(0)
+    await engineCount(main, 2)
+    main.engines[1]!.announce()
+    expect(await saved).toMatchObject({ ok: true, applied: 'restarted' })
+    expect(main.sent).toEqual(['running', 'starting', 'running'])
   })
 })
 

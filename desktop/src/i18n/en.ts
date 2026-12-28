@@ -285,6 +285,7 @@ export const en = {
   'topbar.connected': 'Engine connected',
   'topbar.starting': 'Engine starting…',
   'topbar.lost': 'Connection lost',
+  'engine.stopped.command': 'A command it had started may still be running.',
   'engine.stopped.title': 'The engine stopped.',
   'engine.stopped.body': 'Runs cannot start until you restart it. A run that was going was cut off, and restarting does not continue it.',
   'engine.stopped.graph': 'The graph open in the editor stays open with its changes and can be saved after Restart engine. Text typed in a step field but not yet in the graph is not kept if you select another step or leave this screen.',

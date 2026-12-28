@@ -147,7 +147,8 @@ spec before changing an IPC or API boundary.
   at most once per name per app run and not at all when every name is set.
   Main's value wins; a shell value enters the sidecar's environment only for
   a name of an adapter that start configures, and is redacted like main's.
-  A saved change restarts the sidecar at once only when `GET /runs` shows no
+  A change saved while the engine is stopped is only saved, for the next start
+  (F2.5 requirement 11). Otherwise a saved change restarts the sidecar at once only when `GET /runs` shows no
   `running` run; otherwise it is `pending` until `restartEngine`, which is
   refused while runs are active or unknown, or while a `POST /runs` sent
   through `ap:request` is unanswered; while a restart is pending, main answers

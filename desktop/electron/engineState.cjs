@@ -1,6 +1,6 @@
 'use strict'
 // Whether the engine process (`agentplane serve`) is there (F2.5 requirement
-// 10, #506). Main is the only one who knows: it sees the child exit. The
+// 11, #506). Main is the only one who knows: it sees the child exit. The
 // renderer is told one word, running, starting or stopped, and nothing about
 // the exit, the binary or the environment.
 
