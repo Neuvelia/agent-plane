@@ -83,6 +83,8 @@ type execOutcome struct {
 	outputs  map[string]graph.Value
 	evidence *events.NodeEvidencePayload
 	err      error
+	// stopping: the execution context had ended when the call returned.
+	stopping bool
 }
 
 // abandonedError reports an executor that did not return within abandonBound

@@ -85,8 +85,13 @@ func announceWarnings(o runOutput, warnings []cliWarning, diagnostics []graph.Di
 	return nil
 }
 
-// interruptedError is a command cancelled before it appended anything.
-type interruptedError struct{ err error }
+// interruptedError is a command cancelled before it started a node.
+type interruptedError struct {
+	err error
+	// resumed is the run whose log it had already continued; empty when it
+	// appended nothing.
+	resumed events.RunID
+}
 
 func (e *interruptedError) Error() string { return e.err.Error() }
 func (e *interruptedError) Unwrap() error { return e.err }

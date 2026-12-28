@@ -100,14 +100,16 @@ type nodeWork struct {
 // node gets its window before the first attempt and one scan after the last
 // one, in the worker goroutine so a slow scan never blocks the coordinator or
 // sibling nodes. A cancelled run is not scanned: nothing is known about the
-// workspace and an event would blur the trace. The result is carried on the
-// worker result; the coordinator records it.
+// workspace and an event would blur the trace. In a run that a hangup suspends,
+// a scan that the stop itself cut short is dropped as well: its gap says nothing
+// about the workspace. The result is carried on the worker result; the
+// coordinator records it.
 func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func() completedNode) completedNode {
 	plan := m.scanPlanFor(request)
-	if !plan.needed() || ctx.Err() != nil {
+	if !plan.needed() {
 		return produce()
 	}
-	if _, open := m.scans.lookup(request.id); !open {
+	if _, open := m.scans.lookup(request.id); !open && ctx.Err() == nil {
 		session := m.beginScan(ctx, request)
 		session.secrets = len(plan.targets) > 0
 		m.scans.store(request.id, session)
@@ -115,6 +117,7 @@ func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func
 	work := produce()
 	if ctx.Err() != nil {
 		m.scans.take(request.id)
+		work.unscanned = true
 		return work
 	}
 	if attemptWillRetry(ctx, request, work) {
@@ -125,6 +128,10 @@ func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func
 		session.err = request.isolated.checkRoot()
 	}
 	scan := m.finishScan(ctx, session, plan, request.redactor)
+	if len(scan.unobserved) > 0 && ctx.Err() != nil && m.suspending() {
+		work.unscanned = true
+		return work
+	}
 	work.scan = &scan
 	return work
 }

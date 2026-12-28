@@ -71,7 +71,7 @@ func (s serveResumer) resume(ctx context.Context, request api.ResumeRequest, res
 	defer leave()
 	switch {
 	case ctx.Err() != nil: // a cancelled check can look like anything
-		return resumeRefusalOf(ctx, checked.loaded, &interruptedError{ctx.Err()})
+		return resumeRefusalOf(ctx, checked.loaded, &interruptedError{err: ctx.Err()})
 	case err != nil:
 		return resumeRefusalOf(ctx, checked.loaded, host.reword(err))
 	}
@@ -122,7 +122,7 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 	}
 	if err := api.BeginRun(ctx); err != nil { // the client left: append nothing
 		_ = s.release(job.resumed, writer)
-		return resumeRefusalOf(ctx, loaded, &interruptedError{err})
+		return resumeRefusalOf(ctx, loaded, &interruptedError{err: err})
 	}
 	job.resumed.Open(loaded.log, append(apiWarnings(resumeWarnings(planned.plan, job.selection)), job.extra...))
 	executor := serveExecutor(loaded.graph.def, s.config.agents, loaded.launch.term.policy(), record)

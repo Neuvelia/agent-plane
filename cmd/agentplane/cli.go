@@ -217,7 +217,11 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return composeExecutor(def, &adapterChoice, term.policy(), record)
 		},
 		start: func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
-			return runtime.Run(ctx, def, values, executor, opts)
+			result, err := runtime.Run(ctx, def, values, executor, opts)
+			if err != nil && *resumable && run.IsHangup(context.Cause(ctx)) {
+				return result, &interruptedError{err: ctx.Err()} // nothing was stored
+			}
+			return result, err
 		},
 	})
 }

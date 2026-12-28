@@ -88,7 +88,7 @@ agentplane version
 
 Every event carries:
 
-- `event_schema_version` (currently **24**, ADR-0086), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **25**, ADR-0091), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -120,6 +120,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 | `baseline_check` | 23 | F1.4c / ADR-0067 | none |
+| `run_interrupted` | 25 | F3.4 / ADR-0091 | none |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -251,6 +252,13 @@ could not be read: enforce mode blocks the node (`outcome: blocked`, a red
 `execution_policy` Check Result, failure kind `policy_blocked`), audit mode records
 it (`outcome: recorded`); its evidence is empty. A reader rejects both values below
 schema 24.
+
+Schema 25 (ADR-0091, F3.4, #533) adds `run_interrupted {reason: hangup}`: the live
+runner was hung up (SIGHUP) in a run that stores accepted values and stops it without
+ending it. It is run-scoped, names no node, stands in place of the run-scoped
+`cancel_requested` and never follows `run_finished`. The run status stays derived
+(`interrupted`), and a resume ignores the event. A reader rejects it below schema 25
+and with any other reason.
 
 ## 4. Graph format (ADR-0033)
 

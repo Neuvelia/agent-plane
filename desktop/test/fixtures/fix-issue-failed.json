@@ -1,6 +1,6 @@
 [
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "payload": {
@@ -14,7 +14,7 @@
   "type": "run_started"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "read-issue",
@@ -26,7 +26,7 @@
   "type": "node_ready"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "read-issue",
@@ -38,7 +38,7 @@
   "type": "node_started"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "read-issue",
@@ -53,7 +53,7 @@
   "type": "log_chunk"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "read-issue",
@@ -68,7 +68,7 @@
   "type": "node_finished"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -80,7 +80,7 @@
   "type": "node_ready"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -93,7 +93,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -109,7 +109,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -132,7 +132,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -165,7 +165,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -187,7 +187,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -213,7 +213,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -236,7 +236,7 @@
  },
  {
   "attempt_id": "3022a0b7-fc7e-4965-98ca-f6e15592ff70",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -252,7 +252,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -268,7 +268,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -293,7 +293,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -326,7 +326,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -348,7 +348,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -374,7 +374,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -397,7 +397,7 @@
  },
  {
   "attempt_id": "573d43e0-e045-41b6-8e3c-ac1d7ab4b697",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -413,7 +413,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -429,7 +429,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -454,7 +454,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -487,7 +487,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -509,7 +509,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -535,7 +535,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -558,7 +558,7 @@
  },
  {
   "attempt_id": "e8bdf95f-b633-43a5-9b08-50f160446738",
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -573,7 +573,7 @@
   "type": "attempt_finished"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "implement",
@@ -592,7 +592,7 @@
   "type": "node_finished"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "open-pr",
@@ -606,7 +606,7 @@
   "type": "node_terminated"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "node_id": "review",
@@ -620,7 +620,7 @@
   "type": "node_terminated"
  },
  {
-  "event_schema_version": 24,
+  "event_schema_version": 25,
   "graph_id": "fix-issue",
   "graph_version": "sha256-v0:cf2878715ca7bef2e26073fe2ff34b96c79ffa1c2418e47f93dfa82d683dd635",
   "payload": {
