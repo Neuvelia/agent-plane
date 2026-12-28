@@ -72,6 +72,8 @@ export function TextCommit({ value, onCommit, id, multiline = false, keepDraft =
     'aria-invalid': invalid || undefined,
     'aria-required': required || undefined,
     value: draft,
+    // Typed but not committed: leaving the app asks first.
+    'data-unsaved': draft !== committed.current || undefined,
     onBlur: commit,
     onKeyDown,
     'data-testid': testId,

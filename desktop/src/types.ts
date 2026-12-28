@@ -298,6 +298,8 @@ declare global {
       openRecentGraph: (id: string) => Promise<GraphGrantResult>
       touchRecent: (grant: string) => Promise<boolean>
       closeGraph: (grant: string) => Promise<boolean>
+      /** Registers the save that main asks for when the person chooses Save on the way out; returns unregister. */
+      onSaveBeforeLeave: (handler: () => Promise<boolean>) => () => void
       repositories: () => Promise<RepositoryList>
       addRepository: () => Promise<RepositoryAddResult>
       removeRepository: (id: string) => Promise<RepositoryRemoveResult>

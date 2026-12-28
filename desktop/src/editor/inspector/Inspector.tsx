@@ -128,7 +128,7 @@ export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
           </p>
         )}
         {edits.pending && (
-          <div className="banner warn ins-preview" role="alertdialog" aria-label={t('inspector.preview.title')} data-testid="port-preview">
+          <div className="banner warn ins-preview" role="alertdialog" aria-label={t('inspector.preview.title')} data-testid="port-preview" data-unsaved>
             <div>
               <b>{t('inspector.preview.title')}</b>
               <ul>
