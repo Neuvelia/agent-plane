@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GraphGrantResult, RecentGraph } from '../types'
+import { useI18n } from '../i18n'
 import type { Op, OpenResponse, OpResult } from './types'
 import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, shownVersion, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
 import { editDocument, openDocument, runGrant, recentGraphs, saveDocument, statDocument, validateText } from './api'
@@ -67,7 +68,6 @@ export interface GraphDocumentOptions {
 const UNSAVED_INPUT = '[data-unsaved]'
 /** Fields of a new entry (a port, a graph input, a map row): unsaved while they hold text. */
 const NEW_ENTRY = '[data-entry]'
-const NOT_IN_GRAPH = 'Not saved: something you typed is not in the graph yet. Finish or clear that field.'
 
 const holdsInput = (): boolean =>
   document.querySelector(UNSAVED_INPUT) !== null || [...document.querySelectorAll<HTMLInputElement>(NEW_ENTRY)].some((e) => e.value.trim() !== '')
@@ -76,6 +76,7 @@ const holdsInput = (): boolean =>
 // another screen and back. The file is the truth: this hook holds text and asks
 // the sidecar what it means.
 export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): GraphDocument {
+  const { t } = useI18n()
   const [doc, setDocState] = useState<DocState | null>(null)
   const [busy, setBusy] = useState<GraphDocument['busy']>(null)
   const [error, setError] = useState<EditorError | null>(null)
@@ -405,7 +406,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     await settle()
     if (refused.current !== before || holdsInput()) {
       // Over any older error: this is why the app did not close.
-      setError({ kind: 'save', message: NOT_IN_GRAPH })
+      setError({ kind: 'save', message: t('editor.saveFailed.notInGraph') })
       return false
     }
     const current = docRef.current
@@ -413,7 +414,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     const done = await saveWith(current.savedHash)
     await afterRender()
     return done
-  }, [afterRender, saveWith])
+  }, [afterRender, saveWith, t])
   // Asked again while a save still runs, the same attempt answers.
   const attempt = useRef<Promise<boolean> | null>(null)
   const saveBeforeLeave = useCallback(() => {

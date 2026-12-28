@@ -10,7 +10,7 @@ const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings } = require('./recording.cjs')
 const { createArtifactReader } = require('./artifacts.cjs')
-const { createLeaveGuard } = require('./leaveGuard.cjs')
+const { createLeaveGuard, revealWindow } = require('./leaveGuard.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
 const { applyChange, createAgentSettings } = require('./agentSettings.cjs')
@@ -299,7 +299,10 @@ function guardUnsaved(win) {
   guardedContents = contents
   leaveGuard = createLeaveGuard({
     asking: () => contents.send('ap:leaveAsked'),
-    ask: (options) => dialog.showMessageBox(win, options),
+    ask: (options) => {
+      revealWindow(win)
+      return dialog.showMessageBox(win, options)
+    },
     requestSave: (id) => contents.send('ap:saveBeforeLeave', id),
     close: alive(() => win.close()),
     destroy: alive(() => win.destroy()),

@@ -48,6 +48,21 @@ function leaveDialog(action, late = false) {
 }
 
 /**
+ * Brings a minimised or hidden window back, so a question attached to it is
+ * seen. It never throws: a window that cannot be shown must still be asked
+ * about, or the app could not be quit.
+ */
+function revealWindow(win) {
+  try {
+    if (win.isDestroyed()) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+  } catch {
+    // the question is asked anyway
+  }
+}
+
+/**
  * deps.ask(options) shows the dialog and resolves { response }. deps.asking()
  * tells the page a question is about to open. deps.requestSave(id) asks the page
  * to save; it answers through answerSave. deps.close() asks to close the window
@@ -179,4 +194,4 @@ function createLeaveGuard(deps) {
   }
 }
 
-module.exports = { createLeaveGuard, leaveDialog, ACT_DELAY_MS, PERMISSION_MS, SAVE_TIMEOUT_MS }
+module.exports = { createLeaveGuard, leaveDialog, revealWindow, ACT_DELAY_MS, PERMISSION_MS, SAVE_TIMEOUT_MS }

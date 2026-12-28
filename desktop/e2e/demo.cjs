@@ -603,8 +603,9 @@ async function unsavedOnLeave(app, page, graphDir) {
   const stubQuestion = () => inMain(app, 'leave question stub', ({ dialog }) => {
     globalThis.asked = []
     globalThis.leaveAnswer = 0
-    dialog.showMessageBox = async (_win, options) => {
+    dialog.showMessageBox = async (win, options) => {
       globalThis.asked.push(options.message)
+      globalThis.askedOnScreen = win.isVisible() && !win.isMinimized()
       return { response: globalThis.leaveAnswer }
     }
   })
@@ -674,7 +675,14 @@ async function unsavedOnLeave(app, page, graphDir) {
   await openFile()
   await typeMarker('# typed\n')
   await stays('close', 1)
+  // A hidden window is brought back before the question is attached to it.
+  assert.equal(await inMain(app, 'hide the window', ({ BrowserWindow }) => {
+    const [w] = BrowserWindow.getAllWindows()
+    w.hide()
+    return w.isVisible()
+  }), false)
   await stays('quit', 2)
+  assert.equal(await inMain(app, 'window shown for the question', () => globalThis.askedOnScreen), true, 'the question is on a window the person can see')
   await stays('reload', 3)
   await stays('menu', 4)
   assert.deepEqual(await asked(), ['Save your changes before closing?', 'Save your changes before closing?', 'Save your changes before reloading?', 'Save your changes before reloading?'])
@@ -757,7 +765,7 @@ async function unsavedOnLeave(app, page, graphDir) {
   await answerWith(SAVE)
   await leave('close')
   await questions(2)
-  await page.waitForFunction(() => /not in the graph yet/.test(document.body.textContent))
+  assert.equal(await page.textContent('[data-testid="editor-error"] span'), 'The file could not be saved: something you typed is not in the graph yet. Finish or clear that field.')
   assert.equal(await page.inputValue('[data-testid="add-port-inputs-name"]'), 'half')
   assert.equal(fs.readFileSync(file, 'utf8'), original)
   await page.fill('[data-testid="add-port-inputs-name"]', '')
