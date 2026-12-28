@@ -100,7 +100,7 @@ func TestFailureThatCannotBeWritten(t *testing.T) {
 	for name, jsonMode := range map[string]bool{"text": false, "json": true} {
 		t.Run(name, func(t *testing.T) {
 			output := runOutput{command: resumeName, jsonMode: jsonMode, stdout: failingOutput{}, stderr: failingOutput{}}
-			if code := output.fail(startFailure(&interruptedError{context.Canceled})); code != exitInterrupted {
+			if code := output.fail(startFailure(&interruptedError{err: context.Canceled})); code != exitInterrupted {
 				t.Errorf("interrupted: exit %d, want %d", code, exitInterrupted)
 			}
 			if code := output.fail(runFailure{exit: exitRun, problem: &cliError{Message: "refused"}}); code != exitInternal {

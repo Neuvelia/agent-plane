@@ -23,9 +23,11 @@ func escalation(ctx context.Context) <-chan struct{} {
 
 // interruptContext returns the context of one CLI process and counts signals
 // on signals: the first cancels it with the typed cause "interrupt", which says
-// whether it was a hangup (ADR-0091), and starts the graceful shutdown, the second closes the channel behind escalation(ctx)
-// and calls reset, which restores the default signal behaviour so a third
-// signal ends the process. A SIGHUP cancels like the other two but never
+// whether it was a hangup (ADR-0091), and starts the graceful shutdown, the
+// second closes the channel behind escalation(ctx) and calls reset, which
+// restores the default signal behaviour so a third signal ends the process. The
+// first is the one the Go runtime hands over first, which for signals that arrive
+// together need not be the one that was sent first. A SIGHUP cancels like the other two but never
 // escalates: one closing terminal can deliver it twice (the shell and the
 // kernel), which must not skip the grace. The counting goroutine ends after the
 // second counted signal.

@@ -157,8 +157,8 @@ func (o runOutput) execute(ctx context.Context, job runJob) int {
 	defer watch.stop()
 	done := o.start(runCtx, job)
 	code := o.conclude(job, done, watch)
-	if done.result.State == run.RunInterrupted && done.persist == nil {
-		o.announceSuspended(job, done.result.RunID)
+	if id := suspendedRunID(ctx, done); id != "" {
+		o.announceSuspended(job, id, o.jsonMode || done.err != nil)
 	}
 	if ctx.Err() != nil && runExitCode(done) == exitInterrupted {
 		return exitInterrupted
@@ -166,11 +166,24 @@ func (o runOutput) execute(ctx context.Context, job runJob) int {
 	return code
 }
 
-// announceSuspended says how to continue a run that a hangup interrupted. The
-// document of --json does not show the event, so the line that names it is
-// added. Usually nobody reads this any more: a failed write changes nothing.
-func (o runOutput) announceSuspended(job runJob, id events.RunID) {
-	if o.jsonMode {
+// suspendedRunID is the run that a hangup left interrupted; empty for any other
+// end, and when the log may not say so.
+func suspendedRunID(ctx context.Context, done finishedRun) events.RunID {
+	if done.result.State == run.RunInterrupted && done.persist == nil {
+		return done.result.RunID
+	}
+	var interrupted *interruptedError
+	if errors.As(done.err, &interrupted) && run.IsHangup(context.Cause(ctx)) {
+		return interrupted.resumed
+	}
+	return ""
+}
+
+// announceSuspended says how to continue a run that a hangup interrupted. named
+// adds the line that names the event, for an output that did not show it.
+// Usually nobody reads this any more: a failed write changes nothing.
+func (o runOutput) announceSuspended(job runJob, id events.RunID, named bool) {
+	if named {
 		_, _ = fmt.Fprintln(o.stderr, interruptedText(events.InterruptedHangup))
 	}
 	_, _ = fmt.Fprintf(o.stderr, "Run %s is not finished. To continue it: agentplane runs resume %s --store-dir %s\n", id, id, shellQuote(job.storeDir))
@@ -223,7 +236,11 @@ func startFailure(err error) runFailure {
 	var interrupted *interruptedError
 	switch {
 	case errors.As(err, &interrupted):
-		return runFailure{exit: exitInterrupted, status: "cancelled", problem: &cliError{Kind: "interrupted", Message: err.Error()}}
+		status := string(run.RunCancelled)
+		if interrupted.resumed != "" {
+			status = string(run.RunInterrupted)
+		}
+		return runFailure{exit: exitInterrupted, status: status, problem: &cliError{Kind: "interrupted", Message: err.Error()}}
 	case errors.As(err, &preflight):
 		return runFailure{exit: exitGraph, status: statusInvalid, diagnostics: preflight.Diagnostics.Diagnostics}
 	case errors.As(err, &stopped):

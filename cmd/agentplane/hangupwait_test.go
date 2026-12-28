@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,5 +115,28 @@ func TestWaitForFailedOutputEndsWithTheRun(t *testing.T) {
 	cancel()
 	if !closedWithin(t, stopped) {
 		t.Fatal("the goroutine outlived its run")
+	}
+}
+
+// The parent of a server closes a pipe to stop it, which must take no time. Only
+// the end of a terminal can announce a hangup.
+//
+// roadmap: F3.4-AC2
+func TestOnlyATerminalDelaysTheEndOfServe(t *testing.T) {
+	there := []func() bool{func() bool { return true }}
+	for name, tc := range map[string]struct {
+		terminals []func() bool
+		waits     []time.Duration
+	}{
+		"pipe":     {nil, nil},
+		"terminal": {there, []time.Duration{hangupGrace}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var waited []time.Duration
+			awaitInputEnd(context.Background(), strings.NewReader("ignored"), recordedWaits(tc.terminals, &waited, nil))
+			if !slices.Equal(waited, tc.waits) {
+				t.Fatalf("waited %v, want %v", waited, tc.waits)
+			}
+		})
 	}
 }
