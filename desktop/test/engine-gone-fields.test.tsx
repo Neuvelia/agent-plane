@@ -104,19 +104,25 @@ const FIELDS: [string, () => HTMLInputElement][] = [
 ]
 
 describe.each([
-  ['the graph is cut off from its file', cut],
-  ['the engine does not answer', async () => void request.mockImplementation(() => Promise.reject(new Error("Error invoking remote method 'ap:request'")))],
-])('when %s', (_name, lose) => {
+  ['the graph is cut off from its file', true, cut],
+  ['the engine does not answer', false, async () => void request.mockImplementation(() => Promise.reject(new Error("Error invoking remote method 'ap:request'")))],
+])('when %s', (_name, isCut, lose) => {
   it.each(FIELDS)('%s keeps its text, unsaved, with a reason', async (_what, field) => {
     await mount()
     const input = field()
     await type(input, 'typed')
     await lose()
+    request.mockClear()
     await act(async () => input.blur())
     await turn()
     expect(input.value).toBe('typed')
     expect(input.hasAttribute('data-unsaved')).toBe(true)
     expect(host.textContent).toMatch(/not applied/i)
+    // A cut graph is not asked about: the engine would only answer "unknown grant".
+    if (isCut) {
+      expect(request.mock.calls.filter(([, path]) => path === '/graphs/edit')).toEqual([])
+      expect(host.textContent).toContain('no longer connected to its file')
+    }
   })
 })
 

@@ -169,6 +169,16 @@ describe('a page that loaded while the engine was being started', () => {
 })
 
 describe('the rest of the screen while the engine is stopped', () => {
+  it('Settings says a saved change waits for the next start, not for a run', async () => {
+    const settings = await window.agentplane.agentSettings()
+    window.agentplane.agentSettings = async () => ({ ...settings, pending: true })
+    await open()
+    await click('nav-settings')
+    await click('settings-nav-agents')
+    await engine('stopped')
+    expect(q('agents-pending')!.textContent).toContain('The engine is stopped')
+  })
+
   it('Settings counts it as disconnected although no stream was lost', async () => {
     await open()
     await click('nav-settings')
