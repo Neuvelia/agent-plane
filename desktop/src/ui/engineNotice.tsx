@@ -10,7 +10,7 @@ export interface EngineNoticeProps {
   onRestart: () => void
 }
 
-/** Above every screen while the engine is stopped (F2.5 requirement 10). */
+/** Above every screen while the engine is stopped (F2.5 requirement 11). */
 export function EngineNotice({ busy, failed, graphOpen, onRestart }: EngineNoticeProps) {
   const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)

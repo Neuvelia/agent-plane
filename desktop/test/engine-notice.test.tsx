@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The app says the engine stopped, on every screen, and one button brings it back (F2.5 requirement 10, #506).
+// The app says the engine stopped, on every screen, and one button brings it back (F2.5 requirement 11, #506).
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

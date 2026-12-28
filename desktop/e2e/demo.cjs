@@ -830,7 +830,7 @@ async function unsavedOnLeave(app, page, graphDir) {
   return { app, page }
 }
 
-// F2.5 requirement 10 (#506): the engine is killed, twice. The app says so, a click that needs the
+// F2.5 requirement 11 (#506): the engine is killed, twice. The app says so, a click that needs the
 // engine says why nothing happened, Restart engine brings it back without a reload, and unsaved
 // text survives on screen with a way to save it (the grant itself does not survive: #505).
 async function engineStops(app, page, graphDir) {

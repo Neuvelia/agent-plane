@@ -71,7 +71,7 @@ function Shell({ lost }: { lost: boolean }) {
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
   useConnectionReport('badge', polled.status === 'error')
-  // A stopped engine is said on every screen, with the one button that brings it back (F2.5 requirement 10).
+  // A stopped engine is said on every screen, with the one button that brings it back (F2.5 requirement 11).
   const engine = useEngine()
   const offline = lost || engine.down
   // F2.5c: the profile menu's two windows. Their shortcuts (Ctrl or Cmd with , and /) go through

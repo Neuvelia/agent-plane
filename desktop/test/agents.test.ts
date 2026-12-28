@@ -282,7 +282,7 @@ describe('agent bridge (F2.14 requirement 6)', () => {
       delete nodeRequire.cache[target]
     }
     const names = Object.keys(api).filter((k) => /agent|engine/i.test(k)).sort()
-    // The two engine-state methods (F2.5 requirement 10) take nothing to main and bring one word back.
+    // The two engine-state methods (F2.5 requirement 11) take nothing to main and bring one word back.
     expect(names).toEqual(['agentSettings', 'chooseAgentBinary', 'clearAgentBinary', 'connectFoundAgent', 'engineState', 'onEngineState', 'restartEngine', 'setAgentExtraNames', 'setAgentModel'])
     api.engineState!('/secret/path')
     api.agentSettings!('/secret/path')

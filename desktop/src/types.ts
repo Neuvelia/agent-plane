@@ -319,7 +319,7 @@ declare global {
       setAgentModel: (id: string, model: string | null) => Promise<AgentChangeResult>
       setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
       restartEngine: () => Promise<EngineRestartResult>
-      /** Whether the engine process is there (F2.5 requirement 10). Main knows; nothing else about it crosses. */
+      /** Whether the engine process is there (F2.5 requirement 11). Main knows; nothing else about it crosses. */
       engineState: () => Promise<EngineStateName | 'recovering'>
       /** Every change of that state, including planned restarts; returns unsubscribe. */
       onEngineState: (listener: (state: EngineStateName) => void) => () => void

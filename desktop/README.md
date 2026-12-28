@@ -129,11 +129,13 @@ outside the palette (G I only when no text field has focus). Spec:
 ## When the engine stops
 
 If `agentplane serve` exits while the app is open, every screen shows "The engine
-stopped." with a **Restart engine** button (F2.5 requirement 10); the app never
+stopped." with a **Restart engine** button (F2.5 requirement 11); the app never
 restarts it because it stopped. Runs that were active are then `interrupted`. A
 graph open in the editor is no longer connected to its file (#505): its text
 stays on screen, with a **Copy text** button to carry unsaved changes into the
-reopened file.
+reopened file. Text still in a step field is not part of that copy: it stays in
+the field, and Open, New and Close ask before dropping it. A setting saved while
+the engine is stopped is only saved; the next start uses it.
 
 ## Design system and texts (F2.5a)
 

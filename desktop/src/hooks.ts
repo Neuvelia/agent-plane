@@ -110,7 +110,7 @@ export function useRunStream(runId: string): RunStream {
     }
   }, [runId, attempt])
 
-  // A restarted engine knows what became of the run: replay it (F2.5 requirement 10).
+  // A restarted engine knows what became of the run: replay it (F2.5 requirement 11).
   useEngineBack(() => setAttempt((n) => n + 1))
 
   // A run the store says is live in another process: when its writer finishes or

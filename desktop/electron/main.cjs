@@ -40,7 +40,7 @@ let sidecar = null
 let api = null // { base, token } - kept in this process only
 let ready = null
 const streams = new Map() // subId -> { controller, sender }
-// Running, starting or stopped, told to the renderer on every change (F2.5 requirement 10).
+// Running, starting or stopped, told to the renderer on every change (F2.5 requirement 11).
 const engineState = createEngineState({
   publish: (state) => {
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('ap:engine', state)

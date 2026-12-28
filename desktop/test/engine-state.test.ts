@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEngineState, stopChild, type EngineStateName } from '../electron/engineState.cjs'
 
-// Main's record of whether the engine process is there (F2.5 requirement 10, #506).
+// Main's record of whether the engine process is there (F2.5 requirement 11, #506).
 
 function engine() {
   const sent: EngineStateName[] = []

@@ -610,7 +610,7 @@ describe('New run session: the reviewed graph', () => {
   })
 })
 
-describe('New run session: the engine went away (F2.5 requirement 10)', () => {
+describe('New run session: the engine went away (F2.5 requirement 11)', () => {
   it('keeps what was typed, refuses to start, and keeps it when the graph is chosen again', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)

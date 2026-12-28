@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { en } from './i18n/en'
 import type { EngineStateName } from './types'
 
-// Whether the engine process is there (F2.5 requirement 10, #506). Electron
+// Whether the engine process is there (F2.5 requirement 11, #506). Electron
 // main knows; the renderer is told one word and can ask for it after a reload.
 // A restart happens only when the person asks.
 
