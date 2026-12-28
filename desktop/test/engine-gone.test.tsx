@@ -136,7 +136,9 @@ describe('an open graph the restarted engine did not take back', () => {
     await run(() => engine('stopped'))
     await run(() => (engine('starting'), lose(['another graph']), engine('running')))
     expect(banner()).toBeNull()
-    request.mockImplementation(async () => ({ status: 200, body: { hash: 'h2' } }))
+    // Only the save is answered with a hash: the check of the typed text may be made at any moment from here.
+    const answer = request.getMockImplementation()!
+    request.mockImplementation(async (method, path) => (path === '/graphs/save' ? { status: 200, body: { hash: 'h2' } } : answer(method, path)))
     await run(() => g.save())
     await vi.waitFor(() => expect(g.doc!.savedText).toBe(open.text + '# typed\n'))
     expect(request).toHaveBeenCalledWith('PUT', '/graphs/save', { grant: 'g', base_hash: open.hash, text: open.text + '# typed\n' })
