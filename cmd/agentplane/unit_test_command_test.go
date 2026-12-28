@@ -29,12 +29,15 @@ prompt=$(cat)
 unit=a
 case "$prompt" in *UNIT_B*) unit=b;; esac
 printf 'call\n' >>"$unit.calls"
-printf green >"$unit.candidate"
+candidate=green
+summary=a-accepted
 if [ "$unit" = b ];then
- printf red >b.candidate
- case "$prompt" in *'UNTRUSTED CHECK FEEDBACK'*) printf green >b.candidate;; esac
+ candidate=red
+ summary=b-rejected
+ case "$prompt" in *'UNTRUSTED CHECK FEEDBACK'*) candidate=green;summary=b-corrected;; esac
 fi
-printf '{"summary":"%s.candidate","artifacts":[]}' "$unit" >"$result"
+printf "$candidate" >"$unit.candidate"
+printf '{"summary":"%s","artifacts":[]}' "$summary" >"$result"
 `
 
 func unitTestCommandGraph(root string) string {
@@ -59,9 +62,12 @@ id: unit-test-command
 inputs: {}
 units: [a, b]
 nodes:
-` + unit("a") + unit("b") + fmt.Sprintf(`  join:
+` + unit("a") + unit("b") + `  join:
     type: shell
-    config: {command: /usr/bin/printf, args: ["joined"]}
+    config:
+      command: /bin/sh
+      args: [-c, 'printf "%s,%s" "$A" "$B"']
+      input_env: {a: A, b: B}
     inputs:
       a: {type: string, required: true}
       b: {type: string, required: true}
@@ -72,7 +78,7 @@ edges:
   - {from: b.outputs.summary, to: join.inputs.b}
 outputs:
   joined: {from: join.outputs.stdout}
-`)
+`
 }
 
 func unitTestCommandWorkspace(t *testing.T) string {
@@ -114,7 +120,8 @@ func TestCLIAgentUnitRejectedByTestIsCorrectedWithoutRerunningSiblings(t *testin
 		t.Fatalf("code %d: %s %s", code, &out, &errout)
 	}
 	var doc struct {
-		Events []events.Event `json:"events"`
+		Events  []events.Event `json:"events"`
+		Outputs []cliOutput    `json:"outputs"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 		t.Fatal(err, out.String())
@@ -129,6 +136,9 @@ func TestCLIAgentUnitRejectedByTestIsCorrectedWithoutRerunningSiblings(t *testin
 		}
 	}
 	assertUnitBRejectedThenAccepted(t, doc.Events)
+	if len(doc.Outputs) != 1 || doc.Outputs[0].Value != "a-accepted,b-corrected" {
+		t.Fatalf("downstream node did not read the accepted outputs: %+v", doc.Outputs)
+	}
 }
 
 func assertUnitBRejectedThenAccepted(t *testing.T, evs []events.Event) {
