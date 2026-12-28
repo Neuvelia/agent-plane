@@ -53,9 +53,9 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
     })
 
   const apply = useCallback(
-    async (ops: Op[], where: string): Promise<Applied> => {
+    async (ops: Op[], where: string, previewed = false): Promise<Applied> => {
       setBusy(true)
-      const r = await g.applyOps(ops, { quiet: true })
+      const r = await g.applyOps(ops, { quiet: true, previewed })
       setBusy(false)
       note(where, r.ok ? undefined : r.message)
       if (r.ok) return true
@@ -85,7 +85,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
           }),
         )
       }
-      return apply(ops, where)
+      return apply(ops, where, true)
     },
     [apply, def, g],
   )
@@ -93,7 +93,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
   const confirm = useCallback(async () => {
     const p = pending
     setPending(null)
-    if (p) p.settle(await apply(p.ops, p.where))
+    if (p) p.settle(await apply(p.ops, p.where, true))
   }, [apply, pending])
 
   const cancel = () => {
