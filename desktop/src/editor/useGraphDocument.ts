@@ -129,7 +129,9 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   )
   const reported = useRef<boolean | null>(null)
   const report = useCallback(() => {
-    setTyped(holdsInput())
+    // Only the cut-off banner reads this. Never from inside the event: React would render
+    // before the field's own onChange and put the old value back.
+    if (cutRef.current !== null) setTimeout(() => setTyped(holdsInput()), 0)
     const now = isUnsaved()
     if (now === reported.current) return
     reported.current = now
