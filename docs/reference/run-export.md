@@ -94,9 +94,11 @@ UTF-8, two-space indentation, no HTML escaping, one trailing newline. Timestamps
 
 An attempt's `duration_ms` is its own time, from its start until its producer and check returned (F0.6,
 ADR-0093), including the capture of its changes and, for a last attempt, the closing workspace scan; `0` is a
-measured value. A run recorded before event schema 26 has no such value: the export then
-gives the distance between the `attempt_started` and `attempt_finished` events, which includes the wait for the
-other nodes of the batch, so a loop node of such a run can show a shorter duration than its own attempt.
+measured value. The node's `duration_ms` ends when its last worker returned (F0.6). An attempt or node without an
+end event, such as a node that a hangup stopped, has no `duration_ms`. A run recorded before event schema 26 has no
+such value for its attempts: the export then gives the distance between the `attempt_started` and `attempt_finished`
+events, which includes the wait for the other nodes of the batch, so a loop node of such a run can show a shorter
+duration than its own attempt.
 
 `checks[]`: `check_id`, `kind`, `verdict` (`green` or `red`), `reason` (omitted when empty), `duration_ms`
 (omitted when unknown).

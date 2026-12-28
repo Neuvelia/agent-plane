@@ -65,6 +65,8 @@ Cons:
 
 ### Negative / trade-offs
 
+- The timeline shows the time between an attempt's end and its event as a wait only while another node was at work,
+  otherwise as running (F2.6).
 - Event timestamps still show the moment of recording, so `attempt_finished.timestamp` can be later than start plus
   duration. The same holds for `node_finished` (#511).
 
@@ -76,6 +78,7 @@ its name and type. The store gains the fixture `internal/store/testdata/schemas/
 
 ## Validation
 
-`internal/runtime/attempt_duration_test.go` (a hand-moved clock: a loop node finishes while a peer is still running),
+`internal/runtime/attempt_duration_test.go` (a loop node finishes while a peer is still running; a
+hangup and a resume),
 `internal/domain/events/attemptduration_test.go`, `TestBuildAttemptDurationIsTheRecordedOne` and
 `desktop/test/attempt-duration.test.ts`.

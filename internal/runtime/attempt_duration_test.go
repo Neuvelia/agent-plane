@@ -4,10 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	goruntime "runtime"
-	"strings"
-	"sync"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"agentplane/internal/adapter/system"
@@ -49,9 +48,9 @@ func wantAttempts(t *testing.T, result run.Result, durations ...time.Duration) {
 	}
 }
 
-// loopWithPeer is a loop node "work" whose producer answers with its turn's
-// verdict and error, and a peer in its batch. Both block on their first call.
-func loopWithPeer(p *parallelRun, turn func(call int) (string, error)) (*graph.Definition, runtime.Executor) {
+// peerLoop is a loop node "work" whose producer answers with its turn's verdict
+// and error, and a node in its first batch that runs peer.
+func peerLoop(peer func(), turn func(ctx context.Context, call int) (string, error)) (*graph.Definition, composition) {
 	def := loopDefinition(3)
 	def.Nodes["peer"] = graph.NodeDefinition{Type: "shell"}
 	calls := 0
@@ -60,17 +59,14 @@ func loopWithPeer(p *parallelRun, turn func(call int) (string, error)) (*graph.D
 		switch {
 		case n.Type == "gate":
 			return (gate.Executor{}).ExecuteNodeObserved(ctx, id, n, in, o)
-		case id == "down":
-			return nil, nil, nil
 		case id == "peer":
-			p.block(id)
+			peer()
+			return nil, nil, nil
+		case id != "work":
 			return nil, nil, nil
 		}
 		calls++
-		if calls == 1 {
-			p.block(id)
-		}
-		verdict, err := turn(calls)
+		verdict, err := turn(ctx, calls)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -78,6 +74,22 @@ func loopWithPeer(p *parallelRun, turn func(call int) (string, error)) (*graph.D
 		return map[string]graph.Value{"raw_metadata": value}, nil, err
 	}
 	return def, executor
+}
+
+// timedLoop is a peerLoop for a synctest bubble, whose time passes only while
+// every goroutine waits: the durations are exact and do not depend on how often
+// the runtime reads the clock.
+func timedLoop(peerTime time.Duration, turn func(ctx context.Context, call int) (string, error)) (*graph.Definition, composition) {
+	return peerLoop(func() { time.Sleep(peerTime) }, turn)
+}
+
+func runTimed(t *testing.T, ctx context.Context, def *graph.Definition, executor runtime.Executor, clock interface{ Now() time.Time }, limits runtime.TimeLimits) run.Result {
+	t.Helper()
+	result, err := runtime.Run(ctx, def, nil, executor, runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: clock, IDs: system.IDs{}, MaxConcurrency: 2, TimeLimits: limits})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
 }
 
 // roadmap: F3.7-AC2
@@ -92,149 +104,194 @@ func TestAttemptDurationDoesNotCountTheWaitForTheBatch(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			p := newParallelRun("work", "peer")
-			def, executor := loopWithPeer(p, func(int) (string, error) { return c.verdict, c.err })
-			p.start(t, context.Background(), def, executor)
-			p.clock.advance(2 * time.Second)
-			p.clock.finish(t, p.releases["work"])
-			p.clock.advance(5 * time.Second)
-			close(p.releases["peer"])
-			result := <-p.done
-			wantAttempts(t, result, 2*time.Second)
-			if got := attemptFinishes(result)[0].Outcome; got != c.outcome {
-				t.Fatalf("outcome %q, want %q", got, c.outcome)
-			}
-			finished, _ := nodeFinish(t, result, "work")
-			if finished.DurationMS == nil || *finished.DurationMS != 2000 {
-				t.Errorf("node duration %v, want the attempt's 2000", finished.DurationMS)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				def, executor := timedLoop(7*time.Second, func(context.Context, int) (string, error) {
+					time.Sleep(2 * time.Second)
+					return c.verdict, c.err
+				})
+				result := runTimed(t, context.Background(), def, executor, system.Clock{}, runtime.TimeLimits{})
+				wantAttempts(t, result, 2*time.Second)
+				if got := attemptFinishes(result)[0].Outcome; got != c.outcome {
+					t.Fatalf("outcome %q, want %q", got, c.outcome)
+				}
+				finished, _ := nodeFinish(t, result, "work")
+				if finished.DurationMS == nil || *finished.DurationMS != 2000 {
+					t.Errorf("node duration %v, want the attempt's 2000", finished.DurationMS)
+				}
+			})
 		})
 	}
 }
 
 func TestCancelledAttemptDurationEndsWhenItsWorkerReturns(t *testing.T) {
-	p := newParallelRun("work", "peer")
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	def, executor := loopWithPeer(p, func(int) (string, error) { return "", context.Canceled })
-	p.start(t, ctx, def, executor)
-	p.clock.advance(2 * time.Second)
-	cancel()
-	p.clock.finish(t, p.releases["work"])
-	p.clock.advance(5 * time.Second)
-	close(p.releases["peer"])
-	result := <-p.done
-	wantAttempts(t, result, 2*time.Second)
-	if got := attemptFinishes(result)[0].Outcome; got != "cancelled" {
-		t.Fatalf("outcome %q", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		def, executor := timedLoop(7*time.Second, func(ctx context.Context, _ int) (string, error) {
+			time.Sleep(2 * time.Second)
+			cancel()
+			return "", ctx.Err()
+		})
+		result := runTimed(t, ctx, def, executor, system.Clock{}, runtime.TimeLimits{})
+		wantAttempts(t, result, 2*time.Second)
+		if got := attemptFinishes(result)[0].Outcome; got != "cancelled" {
+			t.Fatalf("outcome %q", got)
+		}
+	})
 }
 
 // Each attempt has its own time; the wait for the peer between them belongs to
 // the node only.
 func TestRetriedAttemptsEachReportTheirOwnTime(t *testing.T) {
-	p := newParallelRun("work", "peer")
-	def, executor := loopWithPeer(p, func(call int) (string, error) {
-		if call == 1 {
-			return `{"ok":false}`, nil
-		}
-		p.clock.advance(3 * time.Second)
-		return `{"ok":true}`, nil
+	synctest.Test(t, func(t *testing.T) {
+		def, executor := timedLoop(7*time.Second, func(_ context.Context, call int) (string, error) {
+			if call == 1 {
+				time.Sleep(2 * time.Second)
+				return `{"ok":false}`, nil
+			}
+			time.Sleep(3 * time.Second)
+			return `{"ok":true}`, nil
+		})
+		result := runTimed(t, context.Background(), def, executor, system.Clock{}, runtime.TimeLimits{})
+		wantAttempts(t, result, 2*time.Second, 3*time.Second)
+		wantNode(t, result, "work", "succeeded", 10*time.Second)
 	})
-	p.start(t, context.Background(), def, executor)
-	p.clock.advance(2 * time.Second)
-	p.clock.finish(t, p.releases["work"])
-	p.clock.advance(5 * time.Second)
-	close(p.releases["peer"])
-	result := <-p.done
-	wantAttempts(t, result, 2*time.Second, 3*time.Second)
-	wantNode(t, result, "work", "succeeded", 10*time.Second)
-}
-
-// stampClock is a hand-moved clock that reports the first reading a worker takes
-// as it returns, among all the other readings of a run.
-type stampClock struct {
-	handClock
-	once    sync.Once
-	stamped chan struct{}
-}
-
-func (c *stampClock) Now() time.Time {
-	now := c.handClock.Now()
-	callers := make([]uintptr, 4)
-	frames := goruntime.CallersFrames(callers[:goruntime.Callers(2, callers)])
-	for {
-		frame, more := frames.Next()
-		if strings.HasSuffix(frame.Function, ".(*runMachine).stamped") {
-			c.once.Do(func() { close(c.stamped) })
-		}
-		if !more {
-			return now
-		}
-	}
 }
 
 // A timed-out attempt ends when its executor returns, and an abandoned one when
 // the scheduler stops waiting, not when the batch with its slow peer is accepted
 // (ADR-0093 decision 2).
 func TestTimedOutAttemptDurationDoesNotCountTheWaitForTheBatch(t *testing.T) {
-	for name, ignoresCancel := range map[string]bool{"returned": false, "abandoned": true} {
+	cases := map[string]struct {
+		ignoresCancel bool
+		outcome       string
+		duration      time.Duration
+	}{
+		"returned":  {outcome: "timeout", duration: 2 * time.Second},
+		"abandoned": {ignoresCancel: true, outcome: "execution_error", duration: 3 * time.Second}, // the node ends failed with kind shutdown
+	}
+	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			clock := &stampClock{stamped: make(chan struct{})}
-			clock.now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-			release, never := make(chan struct{}), make(chan struct{})
-			defer close(never)
-			def := loopDefinition(1)
-			def.Nodes["peer"] = graph.NodeDefinition{Type: "shell"}
-			timeout, work := 1, def.Nodes["work"]
-			work.TimeoutSeconds = &timeout
-			def.Nodes["work"] = work
-			executor := compose(newLoopAdapter())
-			executor.hook = func(ctx context.Context, id string, _ graph.NodeDefinition, _ map[string]graph.Value, _ runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
-				if id == "peer" {
-					<-release
-					return nil, nil, nil
+			synctest.Test(t, func(t *testing.T) {
+				never := make(chan struct{})
+				defer close(never)
+				def, executor := timedLoop(7*time.Second, func(ctx context.Context, _ int) (string, error) {
+					if c.ignoresCancel {
+						<-never
+					}
+					<-ctx.Done()
+					return "", ctx.Err()
+				})
+				timeout, work := 2, def.Nodes["work"]
+				work.TimeoutSeconds, work.Loop.MaxAttempts = &timeout, 1
+				def.Nodes["work"] = work
+				result := runTimed(t, context.Background(), def, executor, system.Clock{}, runtime.TimeLimits{AbandonBound: time.Second})
+				wantAttempts(t, result, c.duration)
+				if got := attemptFinishes(result)[0].Outcome; got != c.outcome {
+					t.Fatalf("outcome %q, want %q", got, c.outcome)
 				}
-				clock.advance(2 * time.Second)
-				if ignoresCancel {
-					<-never
+				wantNode(t, result, "peer", "succeeded", 7*time.Second)
+				abandoned := slices.ContainsFunc(result.Events, func(e events.Event) bool { return e.Type == events.ExecutorAbandoned })
+				if abandoned != c.ignoresCancel {
+					t.Errorf("executor_abandoned = %v", abandoned)
 				}
-				<-ctx.Done()
-				return nil, nil, ctx.Err()
+			})
+		})
+	}
+}
+
+// A wall clock that steps back while an attempt runs gives zero, not a negative
+// duration, which the event contract rejects.
+func TestAttemptDurationIsNeverNegative(t *testing.T) {
+	clock := &handClock{now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}
+	def, executor := peerLoop(func() {}, func(context.Context, int) (string, error) {
+		clock.advance(-2 * time.Second)
+		return `{"ok":true}`, nil
+	})
+	wantAttempts(t, runTimed(t, context.Background(), def, executor, clock, runtime.TimeLimits{}), 0)
+}
+
+// attemptTimes is what a log says about its attempts: outcome and duration of
+// each one, "open" for one without an end.
+func attemptTimes(log []events.Event) []string {
+	var got []string
+	at := map[events.AttemptID]int{}
+	for _, e := range log {
+		switch p := e.Payload.(type) {
+		case events.AttemptStartedPayload:
+			at[e.AttemptID] = len(got)
+			got = append(got, "open")
+		case events.AttemptFinishedPayload:
+			text := p.Outcome + " unknown"
+			if p.DurationMS != nil {
+				text = p.Outcome + " " + (time.Duration(*p.DurationMS) * time.Millisecond).String()
 			}
-			options := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: clock, IDs: system.IDs{}, MaxConcurrency: 2,
-				TimeLimits: runtime.TimeLimits{SecondUnit: 20 * time.Millisecond, AbandonBound: 50 * time.Millisecond}}
-			done := make(chan run.Result, 1)
-			go func() {
-				result, err := runtime.Run(context.Background(), def, nil, executor, options)
-				if err != nil {
-					t.Error(err)
+			got[at[e.AttemptID]] = text
+		}
+	}
+	return got
+}
+
+// A hangup stops attempt 2 of a resumable run (ADR-0091). Attempt 1 keeps its
+// own time. The process that stopped attempt 2 records how long it ran, unless
+// it dies first; the stopped node has no end and no duration either way. The
+// attempt after the resume counts neither the first process nor the pause.
+//
+// roadmap: F3.7-AC2
+func TestAttemptDurationsAcrossAHangupAndAResume(t *testing.T) {
+	cases := map[string]struct {
+		dies    bool
+		stopped string
+	}{
+		"the stop is recorded":            {stopped: "cancelled 1.5s"},
+		"the process dies while stopping": {dies: true, stopped: "open"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, hangUp := hangupContext(t)
+				def, executor := timedLoop(7*time.Second, func(ctx context.Context, call int) (string, error) {
+					if call == 1 {
+						time.Sleep(2 * time.Second)
+						return `{"ok":false}`, nil
+					}
+					time.Sleep(time.Second)
+					hangUp()
+					<-ctx.Done()
+					time.Sleep(500 * time.Millisecond) // the stop itself
+					return "", ctx.Err()
+				})
+				s := runSuspended(t, ctx, def, executor, nil)
+				if s.result.State != run.RunInterrupted || s.log.count(events.NodeFinished, "work") != 0 {
+					t.Fatalf("run %s: %v", s.result.State, kinds(s.log.accepted))
 				}
-				done <- result
-			}()
-			select {
-			case <-clock.stamped:
-			case <-time.After(5 * time.Second): // failure guard, not synchronization
-				t.Error("the worker did not return")
-			}
-			clock.advance(5 * time.Second)
-			close(release)
-			result := <-done
-			wantAttempts(t, result, 2*time.Second)
-			want := "timeout"
-			if ignoresCancel {
-				want = "execution_error" // the node ends failed with kind shutdown
-			}
-			if got := attemptFinishes(result)[0].Outcome; got != want {
-				t.Fatalf("outcome %q, want %q", got, want)
-			}
-			abandoned := false
-			for _, e := range result.Events {
-				abandoned = abandoned || e.Type == events.ExecutorAbandoned
-			}
-			if abandoned != ignoresCancel {
-				t.Errorf("executor_abandoned = %v", abandoned)
-			}
+				if c.dies {
+					s.log.accepted = slices.DeleteFunc(s.log.accepted, func(e events.Event) bool {
+						return e.Type == events.AttemptFinished && e.Payload.(events.AttemptFinishedPayload).Outcome == "cancelled"
+					})
+				}
+				if got, want := attemptTimes(s.log.accepted), []string{"rejected 2s", c.stopped}; !slices.Equal(got, want) {
+					t.Fatalf("attempts %q, want %q", got, want)
+				}
+
+				time.Sleep(time.Hour)
+				_, again := timedLoop(0, func(context.Context, int) (string, error) {
+					time.Sleep(3 * time.Second)
+					return `{"ok":true}`, nil
+				})
+				log, crashed := &failingLog{}, s.crashed(def)
+				result := crashed.resume(t, crashed.retry(t, "work"), again, log)
+				if result.State != run.RunSucceeded {
+					t.Fatalf("resumed run %s: %+v", result.State, result.Failure)
+				}
+				if got, want := attemptTimes(log.accepted), []string{"accepted 3s"}; !slices.Equal(got, want) {
+					t.Fatalf("attempts of the resume %q, want %q", got, want)
+				}
+				finished := nodeEvents(log.accepted, "work", events.NodeFinished)
+				if len(finished) != 1 || *finished[0].Payload.(events.NodeFinishedPayload).DurationMS != 3000 {
+					t.Fatalf("node_finished of the resume %+v", finished)
+				}
+			})
 		})
 	}
 }
