@@ -145,7 +145,7 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | Demo | Name | Status | Features | Note |
 | --- | --- | --- | --- | --- |
 | A | Graph naprawdę ma znaczenie | met | F0.3, F0.4, F2.6 |  |
-| B | Loop naprawia unit, nie batch | partial | F1.4, F1.5, F1.6, F1.7, F1.4b | F1.4b jest gotowe. Unit agenta odrzucany przez diff i poprawiany bez powtarzania rodzeństwa ma dowód; pętla agenta z test_command jest nagrana tylko do wyczerpania prób (cmd/agentplane/run_inspector_fixture_test.go). Brak dowodu, że po czerwonym teście drugi attempt agenta przechodzi, a zaakceptowane node'y nie ruszają ponownie (#497). |
+| B | Loop naprawia unit, nie batch | met | F1.4, F1.5, F1.6, F1.7, F1.4b | Spełnione z fake Codex: jednostka agenta odrzucona przez test_command (reason, evidence i scope w return envelope), drugi attempt dostaje feedback i przechodzi, zaakceptowane rodzeństwo uruchomione raz, node za nimi raz (#497). Real-Codex (gate diff, nie test_command): docs/validation/F1.7-real-codex-demo.md. |
 | C | Debugger zamiast terminali | partial | F2.6, F2.7, F2.8, F2.10 | Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Czy demo jest spełnione: decyzja AUD-2026-12-21-Q4. |
 | D | Produkcyjność lokalna | partial | F3.2, F3.3 | Zabity runner, resume bez powtarzania zapisanej pracy i decyzja --retry dla niepewnego side effectu działają z CLI (Linux). Ograniczenie: node, który skończył się obok jeszcze działającego, nie ma zapisanego końca i wymaga --retry (F3.3-Q16). |
 | E | Cloud nie musi mieć repo | not_met | F4.3, F4.4, F4.6, F4.7, F4.8 |  |
