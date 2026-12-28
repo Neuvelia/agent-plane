@@ -72,7 +72,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			// A blocked attempt ends the loop at once: no retry, no acceptance
 			// (decision 2 of #414); its Gate check, if one ran, stays recorded.
 			switch {
-			case work.unverified && ctx.Err() != nil:
+			case work.unverified && ctx.Err() != nil && !machine.failedByFinding(ctx, work):
 				outcome = "cancelled" // the check of the attempt's changes was cut short
 			case (work.blocked != nil || work.unverified) && outcome != "cancelled":
 				outcome = "execution_error"

@@ -65,7 +65,9 @@ Nothing new starts. The log may still get facts of node runs that had started; i
   nothing proves that its work was complete. Only a leader that had certainly succeeded before the signal is accepted.
 - **Failure still wins** (F3.4 precedence, F3.3-Q9): a resume could only finish that run `failed`.
 - **The workspace scan of a stopped node is not run and records nothing**, as for a cancel. A secret that the node had
-  already written is then not reported by its retry either, as after a crash.
+  already written is then not reported by its retry either, as after a crash. A node that succeeded but whose
+  workspace was never scanned counts as stopped. An observed policy, secret or Git control file finding stays the
+  node's own failure.
 - If every node had succeeded, the run still stays `interrupted`; the resume starts nothing and finishes it.
 
 ### 4. Processes

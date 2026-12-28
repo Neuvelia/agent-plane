@@ -79,7 +79,8 @@ The root `AGENTS.md` still applies. This file adds rules for
   hangup under `cancelMu`, so nothing new follows `run_interrupted`. Such a run ends through `endSuspended`, which
   stops live delivery (`Collector.Stop`) and releases no worktree of an unfinished node. `asStopped` decides which
   results of that stop are stopped nodes: a call that failed while it was being stopped (`interrupted`) and a success
-  whose workspace nobody scanned (`unscanned`), but never a policy block.
+  whose workspace nobody scanned (`unscanned`), but never a finding (`hasFinding`): a policy block, a secret included,
+  or a change of Git control files that the guard observed (`run.GitControlChange` in the error chain).
 - `Resume` appends nothing until `resume.Check` accepts the log and plan (it also
   refuses to rerun a node that an enforced policy had blocked), and
   `run_resumed` is its first event. Kept nodes are never executed. What a live run

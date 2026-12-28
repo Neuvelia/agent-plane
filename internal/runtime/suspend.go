@@ -66,10 +66,24 @@ func (m *runMachine) stopNode(id string) {
 }
 
 // wasStopped reports whether the stop of the run, not the node, is why its work
-// ended with an error. In a suspended run a node that the policy blocked has
+// ended with an error. In a suspended run a node with a finding of its own has
 // failed, although its attempt was stopped as well.
 func (m *runMachine) wasStopped(ctx context.Context, work completedNode) bool {
-	return ctx.Err() != nil && isCancellation(work.err) && (work.blocked == nil || !m.suspending())
+	return ctx.Err() != nil && isCancellation(work.err) && !m.failedByFinding(ctx, work)
+}
+
+// failedByFinding reports whether work failed by a finding of its own in a
+// suspended run. No other reason to stop has this exception.
+func (m *runMachine) failedByFinding(ctx context.Context, work completedNode) bool {
+	return ctx.Err() != nil && work.hasFinding() && m.suspending()
+}
+
+// hasFinding reports that the policy blocked the node, a secret in its workspace
+// included, or that the Git guard saw its agent change Git control files. The
+// error may be joined with others, for example that of the stop.
+func (work completedNode) hasFinding() bool {
+	var changed *run.GitControlChange
+	return work.blocked != nil || errors.As(work.err, &changed)
 }
 
 func isCancellation(err error) bool {
@@ -97,9 +111,9 @@ func (m *runMachine) asStopped(ctx context.Context, work completedNode) complete
 // call failed while it was being stopped, whatever the error says (an agent CLI
 // reports an error of its own, a stop can fail, ADR-0091 decision 4), or it
 // succeeded but its workspace was never scanned. A failure from before the stop
-// and a policy block are the node's own.
+// and a finding are the node's own.
 func (work completedNode) cutShort() bool {
-	return work.blocked == nil && (work.interrupted || work.unscanned && work.err == nil)
+	return !work.hasFinding() && (work.interrupted || work.unscanned && work.err == nil)
 }
 
 // endSuspended ends the scheduler without ending the run: nothing that is

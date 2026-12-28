@@ -23,11 +23,11 @@ import (
 // stops it (ADR-0091 decisions 1, 3 and 4), over real processes and signals.
 
 // complainingCLI is a fake agent CLI around binary, which still answers the
-// probes: it is held and prints record on SIGTERM.
-func complainingCLI(t *testing.T, binary, record string, held hold) string {
+// probes: it runs work, is held and prints record on SIGTERM.
+func complainingCLI(t *testing.T, binary, record, work string, held hold) string {
 	t.Helper()
 	script := "#!/bin/sh\ncase \"$*\" in *--version*|*--help*) exec '" + binary + "' \"$@\";; esac\n" +
-		"cat >/dev/null\ntrap \"printf '%s\\n' '" + strings.ReplaceAll(record, `"`, `\"`) + "'; exit 1\" TERM\n" + held.script() + "\n"
+		"cat >/dev/null\n" + work + "\ntrap \"printf '%s\\n' '" + strings.ReplaceAll(record, `"`, `\"`) + "'; exit 1\" TERM\n" + held.script() + "\n"
 	path := filepath.Join(t.TempDir(), filepath.Base(binary))
 	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
@@ -51,17 +51,18 @@ func codexFixture(t *testing.T) (graphPath, binary string) {
 	return graphPath, binary
 }
 
-// The error an agent CLI prints when it is stopped is not a failure of its node,
-// and the log says how the process was stopped.
-//
-// roadmap: F3.4-AC1, F3.4-AC2, F3.3-AC2
-func TestHangupOfAnAgentThatReportsItsOwnError(t *testing.T) {
+// complaint is an adapter and the error record that its CLI prints when it is
+// stopped.
+type complaint struct {
+	fixture func(*testing.T) (graph, binary string)
+	record  string
+	flags   []string
+}
+
+// complaints has every adapter that hands out the shared Git guard.
+func complaints() map[string]complaint {
 	failedResult := `{"type":"result","subtype":"error","is_error":true}`
-	for adapter, c := range map[string]struct {
-		fixture func(*testing.T) (string, string)
-		record  string
-		flags   []string
-	}{
+	return map[string]complaint{
 		"codex":        {fixture: codexFixture, record: `{"type":"error"}`},
 		"claude":       {fixture: claudeFixture, record: failedResult},
 		"cursor-agent": {fixture: cursorFixture, record: failedResult},
@@ -69,18 +70,84 @@ func TestHangupOfAnAgentThatReportsItsOwnError(t *testing.T) {
 		"gemini":       {fixture: geminiFixture, record: `{"type":"result","status":"success"}`}, // without a final message
 		"copilot":      {fixture: copilotFixture, record: `{"type":"session.idle","data":{}}`},   // without a final message
 		"opencode":     {fixture: openCodeFixture, record: `{"type":"tex`, flags: []string{"--opencode-model", "anthropic/test-model"}},
-	} {
+	}
+}
+
+// hangUpAgent hangs up a resumable run while its agent CLI is held after work ran
+// in the workspace, and returns the run once it exited with want.
+func hangUpAgent(t *testing.T, adapter string, c complaint, work string, prepare func(*exec.Cmd), want int) (store.Store, string) {
+	t.Helper()
+	graph, binary := c.fixture(t)
+	s, held := store.Store{Dir: t.TempDir()}, newHold(t)
+	inWorkspace := "cd '" + claudeFixtureWorkspace(t, graph) + "'\n" + work
+	args := []string{"run", graph, "--store-dir", s.Dir, "--resumable", "--max-concurrency", "1", "--adapter", adapter, "--" + adapter + "-bin", complainingCLI(t, binary, c.record, inWorkspace, held)}
+	live := startCommand(t, prepare, append(args, c.flags...)...)
+	held.await(t, nil)
+	live.signal(t, syscall.SIGHUP)
+	live.requireExit(t, want)
+	return s, onlyRunID(t, s.Dir)
+}
+
+// The error an agent CLI prints when it is stopped is not a failure of its node,
+// and the log says how the process was stopped.
+//
+// roadmap: F3.4-AC1, F3.4-AC2, F3.3-AC2
+func TestHangupOfAnAgentThatReportsItsOwnError(t *testing.T) {
+	for adapter, c := range complaints() {
 		t.Run(adapter, func(t *testing.T) {
-			graph, binary := c.fixture(t)
-			s, held := store.Store{Dir: t.TempDir()}, newHold(t)
-			args := []string{"run", graph, "--store-dir", s.Dir, "--resumable", "--max-concurrency", "1", "--adapter", adapter, "--" + adapter + "-bin", complainingCLI(t, binary, c.record, held)}
-			live := startCommand(t, nil, append(args, c.flags...)...)
-			held.await(t, nil)
-			live.signal(t, syscall.SIGHUP)
-			live.requireExit(t, exitInterrupted)
-			requireHungUp(t, s, onlyRunID(t, s.Dir), "process_terminated agent")
+			s, id := hangUpAgent(t, adapter, c, "", nil, exitInterrupted)
+			requireHungUp(t, s, id, "process_terminated agent")
 		})
 	}
+}
+
+// The agent planted a hook or changed the config before the hangup stopped it. A
+// retry would take that as its baseline, so the node and its run have failed.
+//
+// roadmap: F3.4-AC2, F3.3-AC2
+func TestHangupOfAnAgentThatChangedGitControlFiles(t *testing.T) {
+	for adapter, c := range complaints() {
+		t.Run(adapter, func(t *testing.T) {
+			requireGitFinding(t, adapter, c, "printf 'exit 0\\n' >.git/hooks/pre-commit")
+		})
+	}
+	t.Run("config", func(t *testing.T) {
+		requireGitFinding(t, "claude", complaints()["claude"], "printf '[core]\\n\\tfsmonitor = ./planted\\n' >>.git/config")
+	})
+}
+
+// requireGitFinding requires an agent that did work before the hangup to fail,
+// and its run with it, under the git code of its adapter.
+func requireGitFinding(t *testing.T, adapter string, c complaint, work string) {
+	t.Helper()
+	s, id := hangUpAgent(t, adapter, c, work, nil, exitRun)
+	want := []string{"run_interrupted", "process_terminated agent", "node_finished agent failed", "node_terminated shell", "run_finished"}
+	if got := afterHangup(t, s, id); !slices.Equal(got, want) {
+		t.Fatalf("after the hangup: %v, want %v", got, want)
+	}
+	codes := recordedOf(t, s, id, events.NodeFinished)[0].Payload.(events.NodeFinishedPayload).DiagnosticCodes
+	if len(codes) != 1 || !strings.HasSuffix(codes[0], "_git") {
+		t.Fatalf("diagnostic codes %v", codes)
+	}
+}
+
+// A Git that fails after the stop leaves the guard without an answer: that says
+// nothing about the node, which is a stopped one.
+//
+// roadmap: F3.4-AC2, F3.3-AC2
+func TestHangupWhenTheGitGuardCannotLook(t *testing.T) {
+	testenv.RequireExecutable(t, "/usr/bin/git")
+	dir := t.TempDir()
+	broken := filepath.Join(dir, "broken")
+	script := "#!/bin/sh\nif [ -e '" + broken + "' ]; then exit 1; fi\nexec /usr/bin/git \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	prepare := func(cmd *exec.Cmd) {
+		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	s, id := hangUpAgent(t, "claude", complaints()["claude"], ": >'"+broken+"'", prepare, exitInterrupted)
+	requireHungUp(t, s, id, "process_terminated agent")
 }
 
 // gitWhile is a git on PATH that is held as long as the file at path exists.
