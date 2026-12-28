@@ -1,0 +1,8 @@
+Usage: agentplane graph <command> [flags]
+
+Commands:
+  graph validate     Check a graph file without running it
+  graph permissions  Report what a graph requests and what this machine can enforce
+  graph import       Translate an agentctl v1 file into a graph
+
+Run "agentplane graph <command> --help" for the flags of a command.

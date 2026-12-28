@@ -19,12 +19,10 @@ import (
 // it. It reads the graph and probes the host; it runs nothing and enforces
 // nothing.
 func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	path, fs, err := commandFlags("graph permissions", args)
-	if err != nil {
-		return usageError("graph permissions", err, wantsJSON(args), stdout, stderr)
-	}
+	fs := newFlagSet("graph permissions")
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
+	path, err := parseOperand(fs, args, "graph permissions requires a graph file path first")
+	if err != nil || fs.NArg() != 0 {
 		return usageError("graph permissions", err, wantsJSON(args), stdout, stderr)
 	}
 	def, err := readDefinition(path)
@@ -71,7 +69,7 @@ func builtMechanisms() permissions.Mechanisms {
 // one run; `serve` has it for every run that sidecar starts (owner decision N3
 // of #376).
 func policyModeFlag(fs *flag.FlagSet) *string {
-	return fs.String("policy-mode", string(graph.PolicyModeAudit), "execution policy mode: audit or enforce; a graph can raise it, never lower it")
+	return fs.String("policy-mode", string(graph.PolicyModeAudit), "execution policy `MODE`: audit or enforce; a graph can raise it, never lower it")
 }
 
 var errPolicyMode = errors.New("--policy-mode must be audit or enforce")

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"text/tabwriter"
@@ -48,10 +47,9 @@ func (t adapterTable) document() adaptersDocument {
 // environment value and writes nothing but its output. Without --json it
 // prints an aligned table of ids and display names only.
 func adaptersCommand(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("adapters", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlagSet("adapters")
 	jsonMode := fs.Bool("json", false, "emit the adapter table as one JSON document")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	if err := parseFlags(fs, args); err != nil || fs.NArg() != 0 {
 		return usageError("adapters", err, wantsJSON(args), stdout, stderr)
 	}
 	table := installedAdapters()

@@ -23,17 +23,17 @@ type adapterFlags struct {
 // remedy then use the same table.
 func (a *adapterFlags) register(fs *flag.FlagSet, table adapterTable) {
 	a.table = table
-	fs.Var(&a.ids, "adapter", "explicit installed adapter ("+table.ids()+"); repeatable")
+	fs.Var(&a.ids, "adapter", "use the installed adapter `ID` ("+table.ids()+"); repeatable")
 	a.bins = adapterBins{}
 	a.options = map[agent.AdapterID]string{}
 	for _, row := range table {
 		id := row.id
-		fs.Func(row.binFlag(), "absolute "+row.display+" CLI binary path", func(value string) error {
+		fs.Func(row.binFlag(), "`ABSOLUTE_PATH` to the "+row.display+" binary", func(value string) error {
 			a.bins[id] = value
 			return nil
 		})
 		if row.option != nil {
-			fs.Func(row.option.flag, row.option.placeholder+" for --adapter "+string(id), func(value string) error {
+			fs.Func(row.option.flag, "`"+row.option.placeholder+"` for --adapter "+string(id), func(value string) error {
 				a.options[id] = value
 				return nil
 			})

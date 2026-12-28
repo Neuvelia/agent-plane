@@ -6,7 +6,6 @@ import (
 	"flag"
 	"io"
 	"path/filepath"
-	goruntime "runtime"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/resume"
@@ -17,26 +16,6 @@ const (
 	resumeName      = "runs resume"
 	resumeErrorKind = "resume"
 )
-
-// runsSubcommand routes the `runs` commands.
-func runsSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) (int, bool) {
-	if len(args) < 2 || args[0] != "runs" {
-		return 0, false
-	}
-	switch rest := args[2:]; args[1] {
-	case "list", "show":
-		return runsCommand(ctx, args[1], rest, stdout, stderr), true
-	case "resume":
-		return resumeCommand(ctx, goruntime.GOOS, rest, stdout, stderr), true
-	case "orphans":
-		return orphansCommand(ctx, rest, stdout, stderr), true
-	case "prune":
-		return runsPruneCommand(ctx, rest, stdout, stderr), true
-	case "export":
-		return runsExportCommand(rest, stdout, stderr), true
-	}
-	return 0, false
-}
 
 // resumeRequest is the parsed command line of `runs resume`.
 type resumeRequest struct {
@@ -51,21 +30,18 @@ type resumeRequest struct {
 }
 
 func parseResume(args []string, table adapterTable, stdout, stderr io.Writer) (resumeRequest, error) {
-	if len(args) == 0 || args[0] == "" || args[0][0] == '-' {
-		return resumeRequest{}, errors.New("runs resume requires a run ID first")
-	}
-	fs := flag.NewFlagSet(resumeName, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlagSet(resumeName)
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
 	watch := fs.Bool("watch", false, "show events as they occur")
-	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
+	dir := fs.String("store-dir", defaultStoreDir, "run store `DIR`")
 	var approve, reject, retry inputFlags
 	var adapters adapterFlags
 	adapters.register(fs, table)
-	fs.Var(&approve, "approve", "approve a human node by ID; repeatable")
-	fs.Var(&reject, "reject", "reject a human node by ID; repeatable")
-	fs.Var(&retry, "retry", "run an uncertain node again; repeatable")
-	if err := fs.Parse(args[1:]); err != nil {
+	fs.Var(&approve, "approve", "approve the human node `NODE`; repeatable")
+	fs.Var(&reject, "reject", "reject the human node `NODE`; repeatable")
+	fs.Var(&retry, "retry", "run the uncertain `NODE` again; repeatable")
+	runID, err := parseOperand(fs, args, "runs resume requires a run ID first")
+	if err != nil {
 		return resumeRequest{}, err
 	}
 	switch {
@@ -77,7 +53,7 @@ func parseResume(args []string, table adapterTable, stdout, stderr io.Writer) (r
 	if err := adapters.selectByBinary(); err != nil {
 		return resumeRequest{}, err
 	}
-	request := resumeRequest{runID: args[0], storeDir: *dir, adapters: adapters, selection: resume.Selection{Retry: retry, Approve: approve, Reject: reject}}
+	request := resumeRequest{runID: runID, storeDir: *dir, adapters: adapters, selection: resume.Selection{Retry: retry, Approve: approve, Reject: reject}}
 	request.output = runOutput{command: resumeName, jsonMode: *jsonMode, watch: *watch, stdout: stdout, stderr: stderr}
 	fs.Visit(func(f *flag.Flag) { request.storeGiven = request.storeGiven || f.Name == "store-dir" })
 	return request, nil

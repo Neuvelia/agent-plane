@@ -56,7 +56,11 @@ func (o runOutput) fail(f runFailure) int {
 		if f.exit == exitUsage {
 			prefix = o.command + ": "
 		}
-		if _, err := fmt.Fprintln(o.stderr, prefix+f.problem.Message); err != nil {
+		message := prefix + f.problem.Message
+		if f.exit == exitUsage {
+			message += "\n" + usageHint(o.command)
+		}
+		if _, err := fmt.Fprintln(o.stderr, message); err != nil {
 			return presentationError(err, o.stderr)
 		}
 	}

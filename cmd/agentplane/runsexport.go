@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -42,7 +41,7 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	output, err := resolveOutput(req)
 	if err != nil {
-		return commandError(runsExportName, "error", "usage", err, nil, false, stdout, stderr, exitUsage)
+		return usageError(runsExportName, err, false, stdout, stderr)
 	}
 	record, code := readExportableRun(req, stdout, stderr)
 	if code != exitOK {
@@ -65,18 +64,16 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 }
 
 func parseExportArgs(args []string) (exportRequest, error) {
-	if len(args) == 0 || args[0] == "" || args[0][0] == '-' {
-		return exportRequest{}, errors.New("runs export requires a run ID first")
-	}
-	req := exportRequest{runID: args[0]}
-	fs := flag.NewFlagSet(runsExportName, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&req.format, "format", "", "json or csv")
-	fs.StringVar(&req.output, "output", "", "file to write instead of stdout")
-	fs.StringVar(&req.storeDir, "store-dir", defaultStoreDir, "run store directory")
-	if err := fs.Parse(args[1:]); err != nil {
+	var req exportRequest
+	fs := newFlagSet(runsExportName)
+	fs.StringVar(&req.format, "format", "", "export `FORMAT`: json or csv")
+	fs.StringVar(&req.output, "output", "", "write to `FILE` instead of stdout")
+	fs.StringVar(&req.storeDir, "store-dir", defaultStoreDir, "run store `DIR`")
+	runID, err := parseOperand(fs, args, "runs export requires a run ID first")
+	if err != nil {
 		return exportRequest{}, err
 	}
+	req.runID = runID
 	if fs.NArg() != 0 {
 		return exportRequest{}, errors.New("unexpected positional argument")
 	}

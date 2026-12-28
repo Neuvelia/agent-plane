@@ -32,13 +32,12 @@ func orphansCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
 		request.runID, args = args[0], args[1:]
 	}
-	fs := flag.NewFlagSet(orphansName, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlagSet(orphansName)
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
-	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
+	dir := fs.String("store-dir", defaultStoreDir, "run store `DIR`")
 	terminate := fs.Bool("terminate", false, "stop the confirmed processes of the run")
 	grace := cancelGraceFlag(fs)
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	if err := parseFlags(fs, args); err != nil || fs.NArg() != 0 {
 		return usageError(orphansName, err, *jsonMode || wantsJSON(args), stdout, stderr)
 	}
 	request.jsonMode, request.terminate = *jsonMode, *terminate

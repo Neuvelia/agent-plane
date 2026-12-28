@@ -181,24 +181,16 @@ func TestRunJSONAndHuman(t *testing.T) {
 	}
 }
 
-// The usage text names the termination flags of each command that takes them (F3.4).
+// The help names the termination flags of each command that takes them (F3.4).
 func TestUsageNamesTheTerminationFlags(t *testing.T) {
-	code, _, stderr := invoke(t, context.Background())
-	if code != 2 {
-		t.Fatalf("exit=%d", code)
-	}
 	for command, flags := range map[string][]string{
-		"agentplane run PATH": {"[--run-timeout D]", "[--cancel-grace D]"},
-		"agentplane serve ":   {"[--cancel-grace D]"},
+		"run":   {"--run-timeout D", "--cancel-grace D"},
+		"serve": {"--cancel-grace D"},
 	} {
-		_, rest, found := strings.Cut(stderr, command)
-		text, _, _ := strings.Cut(rest, " | agentplane ")
-		if !found {
-			t.Fatalf("usage lacks %q", command)
-		}
+		_, text, _ := invoke(t, context.Background(), command, "--help")
 		for _, name := range flags {
 			if !strings.Contains(text, name) {
-				t.Errorf("usage of %q lacks %s: %s", command, name, text)
+				t.Errorf("help of %q lacks %s: %s", command, name, text)
 			}
 		}
 	}
