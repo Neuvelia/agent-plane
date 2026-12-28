@@ -18,7 +18,7 @@ const programName = "agentplane"
 // path, and usageError answers it with the help of flags.
 type helpRequest struct{ flags *flag.FlagSet }
 
-func (h *helpRequest) Error() string { return flag.ErrHelp.Error() }
+func (*helpRequest) Error() string { return flag.ErrHelp.Error() }
 
 // newFlagSet returns a flag set named after its command that prints nothing
 // itself.
