@@ -190,7 +190,8 @@ async function stream(sender, subId, runId) {
     if (!sender.isDestroyed()) sender.send('ap:end', subId, reason)
   }
   try {
-    await ready
+    await ready.catch(() => {})
+    if (!api) return end('closed') // no engine; the launch error names the binary and stays here
     const response = await fetch(`${api.base}/runs/${encodeURIComponent(runId)}/events`, {
       headers: { Authorization: `Bearer ${api.token}` },
       signal: controller.signal,
@@ -290,7 +291,9 @@ ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agen
 // Settings, Execution (F2.5i): a number crosses the bridge, main validates it
 // against the core bound and applies it through the same restart gate.
 ipcMain.handle('ap:executionSettings', () => executionSettings.view())
-ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(executionSettings, restartGate, value))
+// With no engine nothing "is in use", so a save never reports a restart that did not happen.
+const concurrencyStore = { ...executionSettings, inUse: () => api !== null && executionSettings.inUse() }
+ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(concurrencyStore, restartGate, value))
 ipcMain.handle('ap:engineState', () => engineState.state())
 ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))

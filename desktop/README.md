@@ -126,6 +126,15 @@ those scopes, arrows move, Enter opens, Escape closes. The shortcuts also work
 outside the palette (G I only when no text field has focus). Spec:
 `docs/features/F2.5d-command-palette.md`; stories: `Screens/Command palette`.
 
+## When the engine stops
+
+If `agentplane serve` exits while the app is open, every screen shows "The engine
+stopped." with a **Restart engine** button (F2.5 requirement 10); the app never
+restarts it because it stopped. Runs that were active are then `interrupted`. A
+graph open in the editor is no longer connected to its file (#505): its text
+stays on screen, with a **Copy text** button to carry unsaved changes into the
+reopened file.
+
 ## Design system and texts (F2.5a)
 
 - `src/design/tokens.json` is a copy of the Tarmind design system's `tokens.json`;
