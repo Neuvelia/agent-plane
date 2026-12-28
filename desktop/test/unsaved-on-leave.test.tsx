@@ -93,7 +93,7 @@ describe('cancelling the unload', () => {
     expect(holds()).toBe(false)
   })
 
-  it('with a changed draft, until it is saved [F2.1-AC1]', async () => {
+  it('with a changed draft, until it is saved', async () => {
     await openGraph()
     await edit()
     expect(holds()).toBe(true)

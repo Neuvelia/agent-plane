@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 describe('the question', () => {
-  it('defaults and escapes to Cancel, and says what is being done [F2.1-AC1]', () => {
+  it('defaults and escapes to Cancel, and says what is being done', () => {
     for (const action of ['close', 'reload'] as const) {
       const d = leaveDialog(action)
       expect(d.buttons).toEqual(['Cancel', 'Discard', 'Save'])
