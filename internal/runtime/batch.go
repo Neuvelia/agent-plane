@@ -29,6 +29,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		if ctx.Err() != nil {
 			break
 		}
+		delete(m.nodeEnded, id) // a retry that no worker takes ends when it is given up
 		if m.nodes[id].State == run.NodeReady {
 			if m.logLost() {
 				break // the node stays unstarted; Run ends the run
@@ -54,7 +55,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			request, resolved := m.workOf(id, state, redactor), m.resolved[id]
 			nodeCtx := m.gitContext(ctx, request)
 			go func() {
-				completed <- m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) })
+				completed <- m.stamped(m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) }))
 			}()
 			started++
 			continue
@@ -89,18 +90,26 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			request.endsLoop = state.forecast(id, loop)
 		}
 		go func(id string) {
-			completed <- m.scanned(nodeCtx, request, func() completedNode {
+			completed <- m.stamped(m.scanned(nodeCtx, request, func() completedNode {
 				return m.cycle(nodeCtx, executor, request, resolved, aid, number, feedback, baseline, carried)
-			})
+			}))
 		}(id)
 		started++
 	}
 	results := make([]completedNode, 0, started)
 	for range started {
-		results = append(results, <-completed)
+		result := <-completed
+		m.nodeEnded[result.id] = result.endedAt
+		results = append(results, result)
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
 	return results
+}
+
+// stamped marks the moment the calling worker finished its node.
+func (m *runMachine) stamped(work completedNode) completedNode {
+	work.endedAt = m.clock.Now()
+	return work
 }
 
 // workOf describes the node a worker runs next: the current tier's view of it,
