@@ -1,5 +1,5 @@
 import { isBlastCode, isBlastLevel, type BlastLevel, type BlastRadiusView } from './blastRadius'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { displayText } from './editor/valueText'
 import { SafeText } from './safeText'
 import { Pill, type Tone } from './ui/primitives'

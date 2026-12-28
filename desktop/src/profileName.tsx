@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 
 // F2.5h: the local profile name. A renderer preference in localStorage, like the
-// theme and the language: it is shown in the sidebar row and the profile menu,
+// theme: it is shown in the sidebar row and the profile menu,
 // never sent to the engine, an event or the bridge. Empty means unset.
 
 const STORAGE_KEY = 'agentplane.profileName'

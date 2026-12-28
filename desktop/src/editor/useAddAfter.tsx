@@ -1,6 +1,6 @@
 import { useReactFlow } from '@xyflow/react'
 import { useCallback, useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { addAfterOps, layoutFor, NEW_CARD, offer, sourceOf, spotAfter, type Plan, type Source } from './addAfter'
 import { KindGlyph } from './glyphs'
 import { NODE_TYPES, NODE_W } from './layout'

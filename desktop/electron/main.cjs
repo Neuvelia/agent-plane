@@ -52,7 +52,7 @@ const agentSettings = createAgentSettings(path.join(app.getPath('userData'), 'ag
   loginShell,
   pickBinary: () => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, { title: 'Choose the agent CLI', properties: ['openFile'] }),
   platform: process.platform,
-  confirmConnect: async (display, file) => (await dialog.showMessageBox(BrowserWindow.getFocusedWindow() ?? undefined, connectDialog(display, file, app.getLocale()))).response === CONFIRM,
+  confirmConnect: async (display, file) => (await dialog.showMessageBox(BrowserWindow.getFocusedWindow() ?? undefined, connectDialog(display, file))).response === CONFIRM,
 })
 // Default max concurrency (F2.5i, ADR-0064 amendment): execution.json holds the
 // value; it is bounded by this computer's logical cores and read at each start.

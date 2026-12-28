@@ -110,7 +110,7 @@ type CLI struct {
 }
 
 // AgentCLIs is the fixed table of common agent CLIs the welcome screen lists.
-// Adding one is a row here plus its PL/EN name in the desktop catalogue.
+// Adding one is a row here plus its name in the desktop catalogue.
 var AgentCLIs = []CLI{
 	{ID: "claude", Command: "claude"},
 	{ID: "cursor-agent", Command: "cursor-agent"},

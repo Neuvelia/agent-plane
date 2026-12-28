@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { copyDisplayed } from '../clipboard'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Button, SegmentedControl, Tag } from '../ui/primitives'
 import type { RecordedValue } from '../values'
 import { carriedBytes, displayText, formatJson, visibleParts } from './valueText'

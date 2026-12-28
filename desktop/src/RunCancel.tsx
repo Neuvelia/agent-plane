@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import type { MessageKey } from './i18n'
 import type { RunView } from './reducer'
 import { cancelControl, type CancelOutcome } from './cancelModel'

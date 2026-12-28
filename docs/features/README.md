@@ -81,7 +81,7 @@ feature contract.
 | `F3.3-resume-recovery.md` | In progress: `runs resume` and `POST /runs/{id}/resume` implemented (Linux and macOS, T0-T9), both roadmap criteria proven; open owner questions, among them when results of parallel nodes are recorded; ADR-0070 accepted 2026-12-21 (#207) |
 | `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
-| `F3.9d-blast-radius-v0.md` | In progress: T1-T4 implemented (levels L1-L3 computed by the engine, `approval_requested.blast_radius` in event schema 20, shown in the approval panel and Inbox), T5 open; ADR-0078 accepted (#187) |
+| `F3.9d-blast-radius-v0.md` | Done: T1-T5 implemented (levels L1-L3 computed by the engine, `approval_requested.blast_radius` in event schema 20, shown in the approval panel and Inbox; reads the permissions and violations F3.9a records); ADR-0078 accepted (#187) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
 | `F3.11-local-diagnostics.md` | Draft; ADR-0076 proposed; allowlisted local diagnostics file, no code yet |
 | `F3.1c-shell-workspace-isolation.md` | Implemented on Linux and macOS; ADR-0041 accepted; extends ADR-0024 to loop Shell producers in `units` (#189); AC10 open for Windows (#324) |

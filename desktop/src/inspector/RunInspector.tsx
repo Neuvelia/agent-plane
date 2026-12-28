@@ -4,7 +4,7 @@ import { copyDisplayed } from '../clipboard'
 import { useConnectionReport } from '../connection'
 import { useRunStream } from '../hooks'
 import { formatDateTime } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { RunCancel, type RunCancelLook } from '../RunCancel'
 import { InspectorBody } from './Body'
 import { Check, Cross, Spinner } from './glyphs'
@@ -84,7 +84,7 @@ function CopyId({ id }: { id: string }) {
 }
 
 export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpenEditor, onOpenSettings }: RunInspectorProps) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { run, graph, yaml, following, notFound, unsupported, lost, reconnect } = useRunStream(runId)
   const list = useMemo(() => steps(run, graph), [run, graph])
   useConnectionReport('run', lost !== null)
@@ -170,7 +170,7 @@ export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpen
           <div className="ri-meta">
             {run.startedAt && (
               <span>
-                {t('ri.meta.started')} <b>{formatDateTime(locale, run.startedAt)}</b>
+                {t('ri.meta.started')} <b>{formatDateTime(run.startedAt)}</b>
               </span>
             )}
             {duration && (

@@ -1,5 +1,5 @@
 import { toolName } from '../capabilities'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { missingSignIn, type TemplateAgent } from '../templateAgent'
 import { Field } from '../ui/primitives'
 

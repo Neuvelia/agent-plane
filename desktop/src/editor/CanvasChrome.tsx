@@ -1,6 +1,6 @@
 import { useReactFlow, useViewport } from '@xyflow/react'
 import { useRef, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Glyph, KindGlyph } from './glyphs'
 import { NODE_TYPES } from './layout'
 import { chord, Menu, MenuItem, focusForClick, focusForKey, type MenuFocus } from './Menu'

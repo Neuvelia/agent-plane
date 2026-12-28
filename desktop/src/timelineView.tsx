@@ -1,4 +1,4 @@
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { formatDuration, MAX_TIMELINE_COLUMNS, type Timeline, type TimelineRow } from './insight'
 import type { MessageKey } from './i18n'
 import type { TimelineSegment } from './timelineSegments'
@@ -8,19 +8,19 @@ import type { TimelineSegment } from './timelineSegments'
 // segments as the text alternative. Everything is text or a data attribute; node
 // IDs and outcomes are untrusted and never become markup.
 
-function rowName(row: TimelineRow, shown: string, t: ReturnType<typeof useI18n>['t'], locale: ReturnType<typeof useI18n>['locale']): string {
+function rowName(row: TimelineRow, shown: string, t: ReturnType<typeof useI18n>['t']): string {
   return t('timeline.row', {
     node: shown,
     attempts: row.attempts,
-    start: formatDuration(row.startSeconds * 1000, locale),
-    duration: row.durationMs === undefined ? t('kpi.unknown') : formatDuration(row.durationMs, locale),
+    start: formatDuration(row.startSeconds * 1000),
+    duration: row.durationMs === undefined ? t('kpi.unknown') : formatDuration(row.durationMs),
     outcome: t(`status.node.${row.status}` as MessageKey),
   })
 }
 
 function SegmentTable({ rows }: { rows: TimelineRow[] }) {
-  const { t, locale } = useI18n()
-  const at = (seconds: number) => formatDuration(seconds * 1000, locale)
+  const { t } = useI18n()
+  const at = (seconds: number) => formatDuration(seconds * 1000)
   const describe = (s: TimelineSegment) => `${t(`timeline.segment.${s.kind}` as MessageKey)}${s.provisional ? ` (${t('timeline.provisional')})` : ''}`
   return (
     <table className="sr-only" aria-label={t('timeline.table')} data-testid="timeline-table">
@@ -50,7 +50,7 @@ function SegmentTable({ rows }: { rows: TimelineRow[] }) {
 }
 
 export function NodeTimeline({ timeline, selected, critical, hidden, onSelect, caption }: { timeline: Timeline; selected: string | null; critical: ReadonlySet<string>; hidden: ReadonlySet<string>; onSelect: (id: string) => void; caption?: string }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   // The selected node is never hidden, so a filter cannot make the open node disappear.
   const rows = timeline.rows.filter((r) => !hidden.has(r.name) || r.name === selected)
   return (
@@ -61,7 +61,7 @@ export function NodeTimeline({ timeline, selected, critical, hidden, onSelect, c
           key={r.name}
           type="button"
           className={`tl-row tl-btn${r.name === selected ? ' sel' : ''}`}
-          aria-label={rowName(r, critical.has(r.name) ? `${r.name} ${t('overview.criticalBadge')}` : r.name, t, locale)}
+          aria-label={rowName(r, critical.has(r.name) ? `${r.name} ${t('overview.criticalBadge')}` : r.name, t)}
           aria-pressed={r.name === selected}
           onClick={() => onSelect(r.name)}
           data-testid={`timeline-row-${r.name}`}

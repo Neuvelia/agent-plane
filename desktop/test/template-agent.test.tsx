@@ -5,10 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CapabilityReport } from '../src/capabilities'
 import { TemplatePicker } from '../src/editor/TemplatePicker'
 import type { Op } from '../src/editor/types'
-import { I18nProvider } from '../src/i18n/context'
 import { allAvailable, setupWindows, withRows } from '../src/storybook/capabilityFixtures'
 import { signInNames, templateAgents } from '../src/templateAgent'
-import { agentFill, offersAgent, titleFill } from '../src/templateFill'
+import { agentFill, offersAgent } from '../src/templateFill'
 import { TEMPLATES } from '../src/templates'
 import type { AgentRow, AgentSettings } from '../src/types'
 import { Welcome } from '../src/welcome'
@@ -75,12 +74,6 @@ describe('what each agent signs in with', () => {
     expect(templateAgents(null, all)).toEqual([])
     expect(templateAgents(connect('claude'), null)).toEqual([])
   })
-
-  it('[F2.12-AC6] names the draft only when the app language differs from the file', () => {
-    expect(titleFill('fix-issue', 'AI fixes a bug')).toEqual([])
-    expect(titleFill('fix-issue', 'AI naprawia błąd')).toEqual([{ op: 'set_name', name: 'AI naprawia błąd' }])
-    expect(titleFill('blank', 'Zacznij od zera')).toEqual([])
-  })
 })
 
 describe('the choice on screen', () => {
@@ -92,14 +85,14 @@ describe('the choice on screen', () => {
   const options = () => [...select().options].map((o) => o.text)
   const note = () => q('template-agent-note')?.textContent ?? null
   const bridge = (report: CapabilityReport, s: AgentSettings) => Object.assign(window, { agentplane: { request: vi.fn(async () => ({ status: 200, body: report })), agentSettings: async () => s, repositories: async () => ({ items: [], notice: null }) } })
-  const show = async (ui: React.ReactNode, locale: 'en' | 'pl' = 'en') => {
-    await act(async () => root.render(<I18nProvider locale={locale}>{ui}</I18nProvider>))
+  const show = async (ui: React.ReactNode) => {
+    await act(async () => root.render(ui))
     await act(async () => undefined)
   }
-  const picker = async (report: CapabilityReport, s: AgentSettings, locale: 'en' | 'pl' = 'en') => {
+  const picker = async (report: CapabilityReport, s: AgentSettings) => {
     const onChoose = vi.fn()
     bridge(report, s)
-    await show(<TemplatePicker onChoose={onChoose} onCancel={() => undefined} />, locale)
+    await show(<TemplatePicker onChoose={onChoose} onCancel={() => undefined} />)
     click('template-fix-issue')
     return onChoose
   }
@@ -151,13 +144,10 @@ describe('the choice on screen', () => {
     expect(fillOf(onChoose)).toEqual([{ op: 'set_config', node: 'fix', path: ['adapter'], value: 'codex' }])
   })
 
-  it.each([
-    ['en', 'OpenCode has several keys set. After you create the graph, choose one: write its variable name in the agent step, under Environment references.'],
-    ['pl', 'OpenCode ma ustawionych kilka kluczy. Po utworzeniu grafu wybierz jeden: wpisz nazwę jego zmiennej w kroku agenta, w polu Odwołania do środowiska.'],
-  ] as const)('[F2.12-AC5] fills none of several OpenCode keys and asks the person to choose (%s)', async (locale, sentence) => {
-    const onChoose = await picker(openCodeConnected, settings(openCode(['OPENROUTER_API_KEY', true], ['OPENAI_API_KEY', true])), locale)
+  it('[F2.12-AC5] fills none of several OpenCode keys and asks the person to choose', async () => {
+    const onChoose = await picker(openCodeConnected, settings(openCode(['OPENROUTER_API_KEY', true], ['OPENAI_API_KEY', true])))
     expect(select().value).toBe('opencode')
-    expect(note()).toBe(sentence)
+    expect(note()).toBe('OpenCode has several keys set. After you create the graph, choose one: write its variable name in the agent step, under Environment references.')
     click('picker-create')
     const fill = fillOf(onChoose)
     expect(fill[0]).toEqual({ op: 'set_config', node: 'fix', path: ['adapter'], value: 'opencode' })
@@ -178,27 +168,27 @@ describe('the choice on screen', () => {
   })
 
   it('[F2.12-AC5] says on Windows that agents do not run there yet', async () => {
-    await picker(setupWindows, settings(claudeKey), 'pl')
-    expect(options()).toEqual(['Wybierz później'])
-    expect(note()).toBe('Agenci AI nie działają jeszcze na Windows.')
+    await picker(setupWindows, settings(claudeKey))
+    expect(options()).toEqual(['Choose later'])
+    expect(note()).toBe('AI agents don\'t run on Windows yet.')
   })
 
-  it('[F2.12-AC6] creates the draft with the Polish title', async () => {
-    const onChoose = await picker(connect('claude'), settings(claudeKey), 'pl')
+  it('[F2.12-AC6] creates the draft under the name in the template file, with no rename', async () => {
+    const onChoose = await picker(connect('claude'), settings(claudeKey))
     click('picker-create')
-    expect(fillOf(onChoose).at(-1)).toEqual({ op: 'set_name', name: 'AI naprawia błąd' })
+    expect(fillOf(onChoose).map((o) => o.op)).not.toContain('set_name')
   })
 
-  it('[F2.12-AC5] setup creates its agent graph with the agent and the Polish title filled in', async () => {
+  it('[F2.12-AC5] setup creates its agent graph with the agent filled in', async () => {
     const onCreate = vi.fn()
     bridge(connect('claude'), settings(claudeKey))
-    await show(<Welcome onCreate={onCreate} onOpen={() => undefined} onSkip={() => undefined} initialStep="graph" />, 'pl')
+    await show(<Welcome onCreate={onCreate} onOpen={() => undefined} onSkip={() => undefined} initialStep="graph" />)
     const card = q('setup-tpl-fix-issue')!
-    expect(card.textContent).toContain('AI naprawia błąd')
-    expect(card.textContent).toContain('agent Claude Code go naprawia')
+    expect(card.textContent).toContain('AI fixes a bug')
+    expect(card.textContent).toContain('Claude Code fixes it')
     click('setup-template-fix-issue')
     click('welcome-template')
-    expect(onCreate.mock.calls[0]![1]).toEqual([...agentFill('fix-issue', { id: 'claude', envNames: ['ANTHROPIC_API_KEY'] }), { op: 'set_name', name: 'AI naprawia błąd' }])
+    expect(onCreate.mock.calls[0]![1]).toEqual([...agentFill('fix-issue', { id: 'claude', envNames: ['ANTHROPIC_API_KEY'] })])
   })
 
   it('cannot fold the chosen graph of another system away', async () => {

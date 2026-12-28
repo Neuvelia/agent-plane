@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 
 export type Tone = 'n' | 'b' | 'p' | 'x' | 'w'
 

@@ -67,7 +67,6 @@ export const Breadcrumbs: S = { render: () => <TopBar crumbs={['Runs', '4af0e02b
 // F2.5c profile menu states, one per design state. The light variants pin the theme.
 export const ProfileMenuClosed: S = { render: () => <WithProfile initial="closed" /> }
 export const ProfileMenuOpen: S = { render: () => <WithProfile initial="open" /> }
-export const ProfileMenuLanguage: S = { render: () => <WithProfile initial="language" /> }
 export const ProfileMenuAppearance: S = { render: () => <WithProfile initial="appearance" /> }
 export const ProfileMenuAppearanceLight: S = { parameters: { theme: 'light' }, render: () => <WithProfile initial="appearance" /> }
 export const ProfileMenuOpenLight: S = { parameters: { theme: 'light' }, render: () => <WithProfile initial="open" /> }

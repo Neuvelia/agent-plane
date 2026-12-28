@@ -1,71 +1,46 @@
 import { describe, expect, it } from 'vitest'
-import { catalogues, format, loadLocale, pickLocale, saveLocale, translate } from '../src/i18n'
+import { format, translate } from '../src/i18n'
+import { en } from '../src/i18n/en'
 
-const params = (m: string) => [...m.matchAll(/\{(\w+)(?:,|\})/g)].map((x) => x[1]!).filter((n, i, a) => a.indexOf(n) === i).sort()
-
-describe('catalogues', () => {
-  const en = catalogues.en
-  const pl = catalogues.pl
-  it('en and pl have identical keys', () => {
-    expect(Object.keys(pl).sort()).toEqual(Object.keys(en).sort())
-  })
-  it('every key has the same parameter names in both languages', () => {
-    for (const key of Object.keys(en) as (keyof typeof en)[]) expect(params(pl[key]), key).toEqual(params(en[key]))
-  })
+describe('catalogue', () => {
   it('no message is empty', () => {
-    for (const c of [en, pl]) for (const [k, v] of Object.entries(c)) expect(v.trim(), k).not.toBe('')
+    for (const [k, v] of Object.entries(en)) expect(v.trim(), k).not.toBe('')
+  })
+  it('plural messages use only the one and other forms', () => {
+    for (const [k, v] of Object.entries(en)) {
+      for (const plural of v.matchAll(/\{\w+, plural,((?:\s*\w+ \{[^{}]*\})+)\s*\}/g)) {
+        const forms = [...plural[1]!.matchAll(/(\w+) \{[^{}]*\}/g)].map((m) => m[1]!)
+        expect(forms, k).toContain('other')
+        for (const form of forms) expect(['one', 'other'], k).toContain(form)
+      }
+    }
   })
 })
 
 describe('plurals', () => {
-  const pluralPl = (n: number) => translate('pl', 'run.events', { count: n })
-  it('Polish uses one / few / many', () => {
-    expect(pluralPl(1)).toBe('1 zdarzenie')
-    expect(pluralPl(2)).toBe('2 zdarzenia')
-    expect(pluralPl(4)).toBe('4 zdarzenia')
-    expect(pluralPl(5)).toBe('5 zdarzeń')
-    expect(pluralPl(12)).toBe('12 zdarzeń')
-    expect(pluralPl(14)).toBe('14 zdarzeń')
-    expect(pluralPl(22)).toBe('22 zdarzenia')
+  it('picks one for 1 and other for the rest', () => {
+    expect(translate('run.events', { count: 1 })).toBe('1 event')
+    expect(translate('run.events', { count: 0 })).toBe('0 events')
+    expect(translate('run.events', { count: 5 })).toBe('5 events')
   })
-  it('English uses one / other', () => {
-    expect(translate('en', 'run.events', { count: 1 })).toBe('1 event')
-    expect(translate('en', 'run.events', { count: 5 })).toBe('5 events')
+  it('writes the count with English digit grouping', () => {
+    expect(translate('run.events', { count: 12345 })).toBe('12,345 events')
   })
 })
 
 describe('format', () => {
   it('substitutes parameters and leaves unknown ones visible', () => {
-    expect(format('Retrying {n}/{max}', 'en', { n: 2, max: 3 })).toBe('Retrying 2/3')
-    expect(format('Hello {who}', 'en')).toBe('Hello {who}')
+    expect(format('Retrying {n}/{max}', { n: 2, max: 3 })).toBe('Retrying 2/3')
+    expect(format('Hello {who}')).toBe('Hello {who}')
   })
   it('never interprets parameter values', () => {
-    expect(format('x {a}', 'en', { a: '{b} {n, plural, other {boom}}' })).toBe('x {b} {n, plural, other {boom}}')
+    expect(format('x {a}', { a: '{b} {n, plural, other {boom}}' })).toBe('x {b} {n, plural, other {boom}}')
+  })
+  it('passes user text in any alphabet through unchanged', () => {
+    expect(format('Hello {who}', { who: 'Zoë Żółć 日本語' })).toBe('Hello Zoë Żółć 日本語')
   })
   it('falls back to the key for an unknown key', () => {
     // @ts-expect-error deliberately not a catalogue key
-    expect(translate('pl', 'no.such.key')).toBe('no.such.key')
-  })
-})
-
-describe('locale choice', () => {
-  it('picks pl for Polish system locales and en for everything else', () => {
-    expect(pickLocale('pl-PL')).toBe('pl')
-    expect(pickLocale('pl')).toBe('pl')
-    expect(pickLocale('de-DE')).toBe('en')
-    expect(pickLocale(undefined)).toBe('en')
-  })
-  it('round-trips through storage', () => {
-    const mem = new Map<string, string>()
-    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
-    expect(loadLocale(storage)).toBeUndefined()
-    saveLocale('pl', storage)
-    expect(loadLocale(storage)).toBe('pl')
-  })
-  it('survives unavailable or hostile storage', () => {
-    const broken = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') } }
-    expect(loadLocale(broken)).toBeUndefined()
-    expect(() => saveLocale('pl', broken)).not.toThrow()
-    expect(loadLocale({ getItem: () => 'klingon' })).toBeUndefined()
+    expect(translate('no.such.key')).toBe('no.such.key')
   })
 })

@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MAX_NAMES, createRecordingSettings, serveFlags } from '../electron/recording.cjs'
-import { I18nProvider } from '../src/i18n/context'
 import { ThemeProvider } from '../src/theme'
 import { Settings, parseNames } from '../src/settings'
 
@@ -128,19 +127,14 @@ describe('serve flags', () => {
 })
 
 describe('Settings: record run values', () => {
-  const html = (locale: 'en' | 'pl') =>
+  const html = () =>
     renderToStaticMarkup(
-      <I18nProvider locale={locale}>
+      <>
         <ThemeProvider>
           <Settings />
         </ThemeProvider>
-      </I18nProvider>,
+      </>,
     )
-  it('is localised', () => {
-    const out = html('pl')
-    expect(out).toContain('Zapisuj wartości przebiegów')
-    expect(out).not.toContain('Record run values')
-  })
   it('splits typed names on spaces and commas', () => {
     expect(parseNames(' A, B  C,,')).toEqual(['A', 'B', 'C'])
     expect(parseNames('')).toEqual([])

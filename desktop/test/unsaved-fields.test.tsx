@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FieldControl } from '../src/editor/inspector/FieldControl'
 import { useEdits, type Edits } from '../src/editor/inspector/useEdits'
-import { I18nProvider } from '../src/i18n/context'
 import type { FieldDescriptor } from '../src/editor/types'
 import type { GraphDocument } from '../src/editor/useGraphDocument'
 
@@ -35,10 +34,7 @@ async function typeAndLeave(input: HTMLInputElement, text: string) {
 const render = (field: Partial<FieldDescriptor>, value: unknown, onCommit: () => unknown) =>
   act(async () =>
     root.render(
-      createElement(I18nProvider, {
-        locale: 'en',
-        children: createElement(FieldControl, { field: { id: 'x.f', key: 'f', ...field } as FieldDescriptor, value: value as never, present: true, inputs: {}, diags: [], readOnly: false, onCommit }),
-      }),
+      createElement(FieldControl, { field: { id: 'x.f', key: 'f', ...field } as FieldDescriptor, value: value as never, present: true, inputs: {}, diags: [], readOnly: false, onCommit }),
     ),
   )
 

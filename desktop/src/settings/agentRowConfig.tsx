@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
 import { FAILURE_TEXT, missingKeys } from './agentConfig'

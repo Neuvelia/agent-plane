@@ -14,7 +14,7 @@ import { RunCancel, type RunCancelLook } from './RunCancel'
 import type { InboxItem, InboxKind } from './inbox'
 import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode } from './inboxRun'
 import type { MessageKey } from './i18n'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { formatDuration } from './insight'
 import { nodeView, type RunView } from './reducer'
 import { LoadingState } from './states'
@@ -216,7 +216,7 @@ function InterruptedBody({ run }: { run: RunView }) {
 }
 
 function RunningBody({ run, graph }: { run: RunView; graph: GraphSummary | null }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   if (!graph) return <LoadingState />
   return (
     <Section title={t('inbox.sec.nodes')} testId="inbox-nodes">
@@ -229,7 +229,7 @@ function RunningBody({ run, graph }: { run: RunView; graph: GraphSummary | null 
               <span className="sr-only">{t(`status.node.${r.status}` as MessageKey)}</span>
               {r.waitsFor.length > 0 && <span className="mu">{t('inbox.waitsFor', { nodes: r.waitsFor.join(', ') })}</span>}
               {r.status === 'retrying' && r.attempt && <Pill tone="w" small>{t('inbox.retryOf', r.attempt)}</Pill>}
-              {started && r.status !== 'waiting_human' && <span className="mono mu">{formatDuration(r.durationMs!, locale)}</span>}
+              {started && r.status !== 'waiting_human' && <span className="mono mu">{formatDuration(r.durationMs!)}</span>}
             </Line>
           )
         })}

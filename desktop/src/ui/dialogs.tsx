@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { listRuns } from '../api'
 import { getCapabilities, type CapabilityReport } from '../capabilities'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { modifierLabel } from './menuKeys'
 import { prefersReducedMotion } from './presence'
 import { Button } from './primitives'

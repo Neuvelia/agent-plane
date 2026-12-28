@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { RecordingPreference, RecordingSaveResult, RecordingSettings } from '../types'
 import { Button } from '../ui/primitives'
 import { Group, Row, Switch } from './parts'

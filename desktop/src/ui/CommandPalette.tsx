@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { listRuns } from '../api'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { activeIndex, createCloser, cycleScope, filterEntries, moveActive, outside, paletteKey, parseQuery, readPaletteRuns, shortcutText, type PaletteEntry, type PaletteGroup, type PaletteKeyAction, type PaletteRun, type RunsState } from '../palette'
 import { Icon, type IconName } from './icons'

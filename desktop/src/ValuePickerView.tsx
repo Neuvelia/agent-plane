@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { formatDateTime } from './i18n'
 import { Button, Tag } from './ui/primitives'
 import type { ValuesPicker } from './useRunValues'
@@ -7,7 +7,7 @@ import type { ValuesPicker } from './useRunValues'
 // "Show values from run" (F2.3 requirement 16). A view of useValuesPicker: it
 // decides nothing about versions, which valuePicker.ts has already resolved.
 export function ValuePicker({ picker }: { picker: ValuesPicker }) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const id = useId()
   const { runs, resolved, stream } = picker
   const received = stream.values?.valueEvents ?? 0
@@ -33,7 +33,7 @@ export function ValuePicker({ picker }: { picker: ValuesPicker }) {
           {!resolved.run && <option value="">{t('values.picker.choose')}</option>}
           {runs.map((r) => (
             <option key={r.runId} value={r.runId}>
-              {t('values.picker.option', { time: formatDateTime(locale, r.startedAt), status: r.status })}
+              {t('values.picker.option', { time: formatDateTime(r.startedAt), status: r.status })}
               {r.sameVersion ? '' : ` · ${t('values.picker.differentVersion')}`}
             </option>
           ))}

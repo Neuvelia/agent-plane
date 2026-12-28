@@ -1,5 +1,5 @@
 import { agentRepoRows, agentWorkspace, pendingChanges, type AgentRepoRow, type PendingChange } from './newRunModel'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { CheckRow } from './newRunCheckRow'
 import { STATUS_WORD } from './settings/repositories'
 import type { useNewRun } from './useNewRun'

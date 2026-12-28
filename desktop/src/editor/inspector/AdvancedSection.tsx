@@ -1,4 +1,4 @@
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import { Button } from '../../ui/primitives'
 import type { AdvancedEntry, JsonValue, Op } from '../types'
 import { DiagList } from './DiagList'

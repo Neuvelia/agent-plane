@@ -1,4 +1,4 @@
-import { useI18n } from '../../i18n/context'
+import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 
 /** The engine's diagnostics (and a refused change) for one part of the inspector, as received. */

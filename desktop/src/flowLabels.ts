@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import type { AriaLabelConfig } from '@xyflow/react'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 
-// React Flow's own screen-reader texts, in the interface language (audit 2026-11-29: the
-// defaults were English in the Polish UI). Used by the run map and the graph editor canvas.
+// React Flow's own screen-reader texts, taken from the catalogue (audit 2026-11-29).
+// Used by the run map and the graph editor canvas.
 export function useFlowAriaLabels(): Partial<AriaLabelConfig> {
   const { t } = useI18n()
   return useMemo(

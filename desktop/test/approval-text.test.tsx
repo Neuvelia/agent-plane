@@ -7,10 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApprovalBox } from '../src/approvalBox'
 import { MAX_CONTEXT_FILES, approvalContext } from '../src/approvalContext'
-import { I18nProvider } from '../src/i18n/context'
-import type { Locale } from '../src/i18n'
 import { en } from '../src/i18n/en'
-import { pl } from '../src/i18n/pl'
 import type { InboxItem } from '../src/inbox'
 import { InboxDetail } from '../src/InboxDetail'
 import { reduceAll } from '../src/reducer'
@@ -72,13 +69,10 @@ describe('files of earlier attempts', () => {
     expect(html).not.toContain(en['approval.context.incomplete'])
   })
 
-  it.each([
-    ['en', en],
-    ['pl', pl],
-  ] as const)('[F2.10-AC4] says the list may be incomplete when an attempt was not observed (%s)', (locale, text) => {
+  it('[F2.10-AC4] says the list may be incomplete when an attempt was not observed', () => {
     const [u] = approvalContext(reduceAll(firstUnobserved), ['work'])
     expect(u).toMatchObject({ files: ['outside.go', 'src/a.go'], outside: 1, incomplete: true })
-    expect(stepMarkup(reduceAll(firstUnobserved), agentDiffGraph, 'approve', locale)).toContain(text['approval.context.incomplete'])
+    expect(stepMarkup(reduceAll(firstUnobserved), agentDiffGraph, 'approve')).toContain(en['approval.context.incomplete'])
   })
 })
 
@@ -89,20 +83,17 @@ describe('a scope check that recorded only some of the paths outside', () => {
     return { ...e, payload: { ...e.payload, evidence } }
   }) as typeof events
 
-  it.each([
-    ['en', en],
-    ['pl', pl],
-  ] as const)('[F2.10-AC4] says that some files have no label (%s)', (locale, text) => {
+  it('[F2.10-AC4] says that some files have no label', () => {
     expect(approvalContext(reduceAll(limited), ['work'])[0]).toMatchObject({ outside: 2, unlabelled: true })
-    expect(stepMarkup(reduceAll(limited), agentDiffGraph, 'approve', locale)).toContain(text['approval.context.unlabelled'])
-    expect(stepMarkup(reduceAll(events), agentDiffGraph, 'approve', locale)).not.toContain(text['approval.context.unlabelled'])
+    expect(stepMarkup(reduceAll(limited), agentDiffGraph, 'approve')).toContain(en['approval.context.unlabelled'])
+    expect(stepMarkup(reduceAll(events), agentDiffGraph, 'approve')).not.toContain(en['approval.context.unlabelled'])
   })
 
   it('[F2.10-AC4] says so in the Inbox', async () => {
     window.agentplane = createBridge({ runs: [{ summary: summaryOf(limited, 'running'), events: limited, graph: agentDiffGraph, yaml: '', ending: 'open' }], approvals: pending })
     const host = document.createElement('div')
     const root = createRoot(host)
-    await act(async () => root.render(<I18nProvider locale="en">{views[1]![1]}</I18nProvider>))
+    await act(async () => root.render(<>{views[1]![1]}</>))
     await vi.waitFor(async () => {
       await act(async () => {})
       expect(host.querySelector('[data-testid="context-files-unlabelled"]')?.textContent).toBe(en['approval.context.unlabelled'])
@@ -112,25 +103,22 @@ describe('a scope check that recorded only some of the paths outside', () => {
 })
 
 describe('the approval panel of the run inspector', () => {
-  const panel = (locale: Locale) => stepMarkup(reduceAll(events), agentDiffGraph, 'approve', locale)
+  const panel = () => stepMarkup(reduceAll(events), agentDiffGraph, 'approve')
 
-  it.each([
-    ['en', en],
-    ['pl', pl],
-  ] as const)('[F2.10-AC4] marks hidden characters and a cut value (%s)', (locale, text) => {
-    const html = panel(locale)
+  it('[F2.10-AC4] marks hidden characters and a cut value', () => {
+    const html = panel()
     expect(html).not.toContain(RLO)
     expect(html).toContain(`>${MARK}</span>`)
-    expect(html).toContain(text['approval.context.cut'])
-    expect(html).toContain(text['approval.context.outside'])
+    expect(html).toContain(en['approval.context.cut'])
+    expect(html).toContain(en['approval.context.outside'])
     expect(html).toContain('second line')
   })
 
   it('[F2.10-AC4] says nothing about cutting a whole value', () => {
     const html = renderToStaticMarkup(
-      <I18nProvider locale="en">
+      <>
         <ApprovalBox runId="r" nodeRunId="n" prompt="p" context={[{ name: 'a', value: 'b' }]} />
-      </I18nProvider>,
+      </>,
     )
     expect(html).not.toContain('context-cut')
   })
@@ -152,9 +140,9 @@ describe.each(views)('the %s screen', (_name, view) => {
   })
   afterEach(() => act(() => root.unmount()))
 
-  async function open(locale: Locale) {
+  async function open() {
     await act(async () => {
-      root.render(<I18nProvider locale={locale}>{view}</I18nProvider>)
+      root.render(view)
     })
     await vi.waitFor(async () => {
       await act(async () => {})
@@ -162,14 +150,11 @@ describe.each(views)('the %s screen', (_name, view) => {
     })
   }
 
-  it.each([
-    ['en', en],
-    ['pl', pl],
-  ] as const)('[F2.10-AC4] marks hidden characters and a cut value (%s)', async (locale, text) => {
-    await open(locale)
+  it('[F2.10-AC4] marks hidden characters and a cut value', async () => {
+    await open()
     expect(host.textContent).toContain(MARK)
     expect(host.innerHTML).not.toContain(RLO)
-    expect(host.querySelector('[data-testid="context-cut"]')?.textContent).toBe(text['approval.context.cut'])
+    expect(host.querySelector('[data-testid="context-cut"]')?.textContent).toBe(en['approval.context.cut'])
   })
 })
 
@@ -185,7 +170,7 @@ describe('the Inbox file list', () => {
 
   it('[F2.10-AC4] expands to every changed file and back', async () => {
     await act(async () => {
-      root.render(<I18nProvider locale="en">{views[1]![1]}</I18nProvider>)
+      root.render(<>{views[1]![1]}</>)
     })
     await vi.waitFor(async () => {
       await act(async () => {})

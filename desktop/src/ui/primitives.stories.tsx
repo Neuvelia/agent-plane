@@ -14,7 +14,7 @@ export const Pills: S = {
       <Pill tone="p">Succeeded</Pill>
       <Pill tone="x">Failed</Pill>
       <Pill tone="w">Human</Pill>
-      <Pill tone="w" small>Ponawianie 2/3 — długi tekst</Pill>
+      <Pill tone="w" small>Retrying 2/3 — a long label</Pill>
       <Tag>v12</Tag>
     </div>
   ),
@@ -28,7 +28,7 @@ export const Buttons: S = {
       <Button variant="danger">Reject</Button>
       <Button size="sm">Small</Button>
       <Button variant="primary" disabled>Disabled</Button>
-      <Button variant="primary">Uruchom ponownie nieudany węzeł</Button>
+      <Button variant="primary">Run the failed step again</Button>
     </div>
   ),
 }

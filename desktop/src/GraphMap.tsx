@@ -3,7 +3,7 @@ import { Background, Handle, Position, ReactFlow, useReactFlow, useStore, type E
 import '@xyflow/react/dist/style.css'
 import { createContext, useContext, useEffect, useMemo } from 'react'
 import { useFlowAriaLabels } from './flowLabels'
-import { useI18n } from './i18n/context'
+import { useI18n } from './i18n'
 import { displayStatus, nodeView, type RunView } from './reducer'
 import { NodePill } from './status'
 import type { GraphSummary } from './types'

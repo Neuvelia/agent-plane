@@ -1,6 +1,5 @@
-// English catalogue: the source of truth for keys. pl.ts must have the same
-// keys and the same {parameter} names (enforced by test/i18n.test.ts).
-// Plural messages use the CLDR categories one / few / many / other.
+// Every text of the interface, by key (ADR-0090: English only).
+// Plural messages use the categories one / other.
 export const en = {
   'app.name': 'Tarmind',
   'nav.main': 'Main navigation',
@@ -623,9 +622,9 @@ export const en = {
   'blast.reason.scope_undeclared': 'Changed files, but no scope is declared',
   'blast.reason.secret_assigned': 'A secret is passed to this Shell step',
   'blast.reason.environment_ref': 'This Agent step references environment values',
-  'blast.reason.permission_declared': 'Declared permissions reach the network, secrets or paths outside the workspace',
-  'blast.reason.permission_unknown': 'No permissions are declared, so the step may do more than was observed',
-  'blast.reason.facts_missing': 'Some facts are unknown: no changed-file evidence was recorded, a check runs a command, or a scope check could not run',
+  'blast.reason.permission_declared': 'This step may use the network or secrets, or the limit on where it may write could not be enforced',
+  'blast.reason.permission_unknown': 'Nothing confirms that this step stayed off the network and wrote only where it should, so it may have done more than was observed',
+  'blast.reason.facts_missing': 'Some facts are unknown: the changes were not fully recorded or checked, or a command ran whose effects are not known',
   'blast.reason.computation_failed': 'The engine could not compute the level and recorded the highest',
   'blast.reasonUnknown': 'Unrecognised reason “{code}”',
   'blast.omitted': 'and {count} more',
@@ -836,9 +835,7 @@ export const en = {
   'settings.nav.secrets': 'Secrets',
   'settings.nav.policy': 'Policy',
   'settings.nav.about': 'About',
-  'settings.general.desc': 'Your name, the interface language and appearance. Event types, node ids, paths and engine messages are never translated.',
-  'settings.language': 'Language',
-  'settings.languageHint': 'Applies immediately',
+  'settings.general.desc': 'Your name and how the app looks.',
   'settings.profileName': 'Profile name',
   'settings.profileNameHint': 'Shown in the sidebar and the profile menu. Stored on this computer only.',
   'settings.appearanceHint': 'Also in the profile menu',
@@ -1098,7 +1095,6 @@ export const en = {
   'setup.step.agents': 'Connect an agent',
   'setup.step.agentsWindows': 'AI agents',
   'setup.step.graph': 'First graph',
-  'setup.language': 'Language',
   'setup.skip': 'Skip setup',
   'setup.eyebrow': '{n} / {total}',
   'setup.back': 'Back',
@@ -1449,12 +1445,11 @@ export const en = {
   'profile.stored': 'Local profile · stored on this computer',
   'profile.settings': 'Settings',
   'profile.shortcuts': 'Keyboard shortcuts',
-  'profile.language': 'Language',
   'profile.appearance': 'Appearance',
   'profile.help': 'Help and documentation',
   'profile.localUser': 'Local user',
   'profile.about': 'About Tarmind',
-  'choice.system': 'System',
+  'theme.system': 'System',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'settings.appearance': 'Appearance',

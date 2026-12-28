@@ -1,7 +1,7 @@
 import type { BaselineCheckView, BaselineClassification } from '../baselineCheck'
 import { displayText } from '../editor/valueText'
 import type { MessageKey } from '../i18n'
-import { useI18n } from '../i18n/context'
+import { useI18n } from '../i18n'
 import { Section } from './parts'
 
 const MEANING: Record<BaselineClassification, MessageKey> = {
