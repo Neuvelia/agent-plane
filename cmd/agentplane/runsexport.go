@@ -53,6 +53,9 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
 	if output == "" {
+		if req.format == "json" {
+			stdout = exactBytes(stdout)
+		}
 		if _, err := stdout.Write(doc); err != nil {
 			return presentationError(err, stderr)
 		}

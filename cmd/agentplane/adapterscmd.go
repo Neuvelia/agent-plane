@@ -56,7 +56,7 @@ func adaptersCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	table := installedAdapters()
 	if *jsonMode {
-		if err := json.NewEncoder(stdout).Encode(table.document()); err != nil {
+		if err := json.NewEncoder(exactBytes(stdout)).Encode(table.document()); err != nil {
 			return presentationError(err, stderr)
 		}
 		return exitOK
