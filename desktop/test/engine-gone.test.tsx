@@ -69,7 +69,6 @@ const plain = (kind: string) => {
 }
 
 describe('a rejected bridge call in the editor', () => {
-  // roadmap: F2.5-AC13
   it.each([
     ['openGraph', () => (openGraph.mockImplementation(rejected), g.open())],
     ['newGraph', () => g.create()],
@@ -104,6 +103,18 @@ describe('a rejected bridge call in the editor', () => {
     expect(g.doc!.draft).toContain('# typed')
   })
 
+  it('drops the advice to restart once the engine runs again, and keeps other errors', async () => {
+    await mount()
+    openGraph.mockImplementation(rejected)
+    await run(() => g.open())
+    await run(() => (engine('starting'), engine('running')))
+    expect(g.error).toBeNull()
+    openGraph.mockResolvedValue({ ok: false, code: 'not_found', message: 'that graph is gone' })
+    await run(() => g.open())
+    await run(() => (engine('starting'), engine('running')))
+    expect(g.error?.message).toBe('that graph is gone')
+  })
+
   it('a decision that cannot be sent answers with the reason', async () => {
     request.mockImplementation(rejected)
     await expect(decide('r', 'n', true, '')).resolves.toMatchObject({ message: expect.stringContaining('could not reach') })
@@ -114,7 +125,6 @@ describe('a rejected bridge call in the editor', () => {
 describe('an open graph after the engine went away', () => {
   const banner = () => host.querySelector('[data-testid="graph-disconnected"]')
 
-  // roadmap: F2.5-AC14
   it('keeps the unsaved text, says it cannot be saved and copies it', async () => {
     const writeText = vi.fn(async (_text: string) => undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })

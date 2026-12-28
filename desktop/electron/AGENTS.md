@@ -10,6 +10,7 @@ spec before changing an IPC or API boundary.
 | --- | --- |
 | Sidecar lifecycle, token, API forwarding, SSE and window setup | `main.cjs` |
 | Sidecar binary: checkout (`AGENTPLANE_BIN`, `bin/`) or packaged (resources only, version must equal the app's; REL1 requirements 6 and 7) | `sidecar.cjs` |
+| Whether the engine is running, starting or stopped, and ending its process (F2.5 requirement 10) | `engineState.cjs` |
 | Exact renderer request routes | `allowlist.cjs` |
 | The narrow `window.agentplane` bridge and subscriptions | `preload.cjs` |
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |
@@ -173,6 +174,16 @@ spec before changing an IPC or API boundary.
   cancelled unload. Discard destroys the window, or for a reload permits it
   until the page is replaced. Test a busy page without a debugger
   (`desktop/e2e/busy-page.cjs`); Playwright always attaches one.
+- A stopped engine (F2.5 requirement 10). `engineState.cjs` turns child exits
+  into one word for the renderer (`ap:engineState`, and `ap:engine` on each
+  change): nothing about the exit, the binary or the environment crosses. A
+  start or restart decides the state by how it ends, so the replaced or refused
+  child never reads as `stopped`; only the current child counts otherwise, a
+  failed first start says nothing (error box and quit) and `will-quit` closes
+  the publisher. Every restart goes through `engineState.start`. Main restarts
+  by itself only for a saved setting (above), never because the engine stopped.
+  A child without a pid emits no `exit`: never wait for one. A request while
+  there is no engine rejects without the launch error, which names the binary.
 - Keep the sidecar's stdin connected for shutdown, end it and cancel streams
   only in `will-quit` (`before-quit` also runs for a quit that is then
   cancelled), and retain the bounded forced-kill fallback. Sidecar/API failures
@@ -201,6 +212,7 @@ requirements, when describing implemented behavior.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.
 - Login shell read, precedence, parsing, failures and the value-free view: `desktop/test/login-shell.test.ts`.
 - `execution.json`, the core bound, the `--max-concurrency` argument and the save through the gate: `desktop/test/execution-settings.test.ts`.
+- Stopped engine: `desktop/test/engine-state.test.ts` (main), `engine-notice.test.tsx` and `engine-gone.test.tsx` (renderer), `engineStops` in `desktop/e2e/demo.cjs`.
 - Leaving with unsaved edits: `desktop/test/leave-guard.test.ts` (main), `desktop/test/unsaved-on-leave.test.tsx` and `unsaved-fields.test.tsx` (renderer), `desktop/e2e/demo.cjs` and `busy-page.cjs`.
 - Real bridge, sidecar, API and editor path: `desktop/e2e/demo.cjs`.
 - API auth, SSE and grant checks: `internal/api/server_test.go`,

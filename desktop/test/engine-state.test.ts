@@ -17,7 +17,6 @@ async function running() {
 }
 
 describe('engine state', () => {
-  // roadmap: F2.5-AC11
   it('is stopped when the running engine exits', async () => {
     const { state, sent, first } = await running()
     state.exited(first)

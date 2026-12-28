@@ -50,7 +50,6 @@ const click = (id: string) => act(async () => q(id)!.click())
 const reply = (r: Partial<EngineRestartResult>) => act(async () => answer(r as EngineRestartResult))
 
 describe('the engine notice', () => {
-  // roadmap: F2.5-AC11
   it('shows on the inbox, the editor, settings and New run, beside one lost indicator', async () => {
     await open()
     expect(q('engine-notice')).toBeNull()
@@ -84,7 +83,6 @@ describe('the engine notice', () => {
     expect(q('engine-announce')!.textContent).toBe('')
   })
 
-  // roadmap: F2.5-AC12
   it('restarts only when asked, once for two clicks, and goes when the engine is back', async () => {
     await open()
     await engine('stopped')
@@ -134,7 +132,6 @@ describe('the engine notice', () => {
 })
 
 describe('a rejected bridge call outside the editor', () => {
-  // roadmap: F2.5-AC13
   it('Open graph on the empty inbox says why nothing opened', async () => {
     window.agentplane.openGraph = () => Promise.reject(new Error("Error invoking remote method 'ap:openGraph': Error: down"))
     await open()

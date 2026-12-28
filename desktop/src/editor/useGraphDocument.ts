@@ -439,10 +439,12 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   useEngineChanges((state) => {
     if (state !== 'running') {
       if (docRef.current) setCutGrant(docRef.current.grant)
-    } else if (docRef.current?.analysis.unreachable) {
-      // Checking text needs no grant: a check that failed meanwhile is made again.
-      revalidate()
+      return
     }
+    // "Restart the engine" is stale advice once it runs.
+    setError((e) => (e?.message === bridgeMessage(undefined) ? null : e))
+    // Checking text needs no grant: a check that failed meanwhile is made again.
+    if (docRef.current?.analysis.unreachable) revalidate()
   })
 
   // Validate the draft after a pause in typing. Answers for older text are ignored.
