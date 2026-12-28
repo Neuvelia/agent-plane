@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"reflect"
 	"testing"
 
 	"agentplane/internal/domain/blastradius"
@@ -36,5 +37,30 @@ func TestPermissionsOfAPolicyRecord(t *testing.T) {
 				t.Fatalf("permissions = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// Only an unread paths.write window is a missing fact; one opened for secrets
+// says nothing about the changed files.
+func TestOnlyAnUnreadPathsWriteScanIsAMissingFact(t *testing.T) {
+	for permission, want := range map[string]bool{events.PolicyPermissionPathsWrite: true, events.PolicyPermissionSecrets: false} {
+		var facts policyFacts
+		facts.violated(events.PolicyViolationPayload{Permission: permission, Reason: events.PolicyReasonScanUnobserved})
+		if facts.unobserved != want {
+			t.Errorf("%s: unobserved = %t, want %t", permission, facts.unobserved, want)
+		}
+	}
+}
+
+// Each violation adds its paths and its count; one without paths is remembered.
+func TestViolationsKeepTheirCountsAndPathlessness(t *testing.T) {
+	var facts policyFacts
+	for _, v := range []events.PolicyViolationPayload{{Evidence: []string{"a"}, Omitted: 3}, {Omitted: 2}} {
+		v.Reason = events.PolicyReasonOutOfScopeWrite
+		facts.violated(v)
+	}
+	want := &blastradius.OutOfScope{Paths: []string{"a"}, Pathless: true, Omitted: 5}
+	if !reflect.DeepEqual(facts.stray, want) {
+		t.Fatalf("stray = %+v, want %+v", facts.stray, want)
 	}
 }

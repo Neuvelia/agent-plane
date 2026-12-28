@@ -2,10 +2,18 @@ package blastradius
 
 import (
 	"cmp"
+	"math"
 	"slices"
 
 	"agentplane/internal/domain/scope"
 )
+
+// maxOmitted bounds the count, far above any real one and exact in a client
+// that reads JSON numbers as floating point.
+const maxOmitted = math.MaxInt32
+
+// addOmitted adds two counts without passing maxOmitted.
+func addOmitted(a, b int) int { return min(a, maxOmitted-min(b, maxOmitted)) + min(b, maxOmitted) }
 
 // finding is one reason together with the level of the row that produced it.
 type finding struct {
@@ -23,7 +31,25 @@ func Compute(nodes []Node) Result {
 	for _, node := range nodes {
 		findings = append(findings, evaluate(node)...)
 	}
-	return bounded(findings)
+	result := bounded(findings)
+	for _, node := range nodes {
+		result.OmittedReasons = addOmitted(result.OmittedReasons, omittedViolations(node))
+	}
+	return result
+}
+
+// omittedViolations counts the changes that recorded violations left out. Which
+// they were is unknown, so one that another attempt or the observed changes
+// also name is counted again: the count may overstate, never understate.
+func omittedViolations(node Node) int {
+	count := 0
+	if node.OutOfScope != nil {
+		count = node.OutOfScope.Omitted
+	}
+	if node.Inherited != nil && node.Inherited.OutOfScope != nil {
+		count = addOmitted(count, node.Inherited.OutOfScope.Omitted)
+	}
+	return count
 }
 
 // evaluate applies the table to one node. A Kind outside the closed set is a
@@ -102,8 +128,8 @@ func inheritedFindings(node Node) []finding {
 		}
 	}
 	found = append(found, inheritedPermissions(facts)...)
-	if node.Inherited.OutOfScope {
-		found = append(found, recordedViolations(node.ID, node.Inherited.OutOfScopePaths)...)
+	if recorded := node.Inherited.OutOfScope; recorded != nil {
+		found = append(found, recordedViolations(node.ID, recorded)...)
 	}
 	return found
 }

@@ -72,9 +72,15 @@ type Permissions struct {
 	Unheld bool
 }
 
-// OutOfScope is the recorded out_of_scope_write violations of a node run. Paths
-// are those that were recorded, and may be none.
-type OutOfScope struct{ Paths []string }
+// OutOfScope is the recorded out_of_scope_write violations of node runs.
+type OutOfScope struct {
+	// Paths are those the violations list.
+	Paths []string
+	// Pathless reports a violation that lists none.
+	Pathless bool
+	// Omitted counts the changes the violations left out of Paths.
+	Omitted int
+}
 
 // Node holds the deterministic facts about one covered node (F3.9d FR2).
 // SecretEnv and EnvironmentRefs hold names only, never values.
@@ -102,10 +108,8 @@ type Node struct {
 type Inherited struct {
 	// ChangedFiles are the observed changed paths.
 	ChangedFiles []string
-	// OutOfScope reports a recorded change outside the scope; OutOfScopePaths
-	// names those that were recorded.
-	OutOfScope      bool
-	OutOfScopePaths []string
+	// OutOfScope is nil when no change outside the scope was recorded.
+	OutOfScope *OutOfScope
 	// Incomplete reports that an attempt recorded no changed files, or that a
 	// scope check or a paths.write scan could not run: a missing fact.
 	Incomplete bool

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"math"
 	"slices"
 
 	"agentplane/internal/domain/blastradius"
@@ -11,17 +12,18 @@ import (
 type policyFacts struct {
 	// permissions is nil without a policy_evaluated record.
 	permissions *blastradius.Permissions
-	// outside reports an out_of_scope_write violation; stray are its paths.
-	outside bool
-	stray   []string
+	// stray holds the out_of_scope_write violations; nil without one.
+	stray *blastradius.OutOfScope
 	// unobserved reports a paths.write scan window that could not be read.
 	unobserved bool
 }
 
 // permissionsOf reads one policy_evaluated record. A network value without a
 // request is network declared on. A requested paths.write that is
-// unenforceable reached a run only through a root that could not hold it
-// (preflight refuses it in enforce mode), so it may write outside.
+// unenforceable was not held: a root that could not hold it (audit mode), or an
+// isolated Agent run by a build without the integration check, which includes
+// a CLI before #494. The record cannot tell these apart, so each may write
+// outside; the last two are an accepted overstatement.
 func permissionsOf(record events.PolicyEvaluatedPayload) blastradius.Permissions {
 	facts := blastradius.Permissions{Secrets: len(record.Secrets) > 0}
 	held := 0
@@ -62,11 +64,32 @@ func (p *policyFacts) evaluated(record blastradius.Permissions) {
 func (p *policyFacts) violated(violation events.PolicyViolationPayload) {
 	switch {
 	case violation.Reason == events.PolicyReasonOutOfScopeWrite:
-		p.outside = true
-		p.stray = append(p.stray, violation.Evidence...)
+		p.stray = mergeOutOfScope(p.stray, violation.Evidence, violation.Omitted)
 	case violation.Reason == events.PolicyReasonScanUnobserved && violation.Permission == events.PolicyPermissionPathsWrite:
 		p.unobserved = true
 	}
+}
+
+// mergeOutOfScope adds one recorded violation: its paths, whether it lists
+// none, and how many it left out.
+func mergeOutOfScope(known *blastradius.OutOfScope, paths []string, omitted uint64) *blastradius.OutOfScope {
+	if known == nil {
+		known = &blastradius.OutOfScope{}
+	}
+	known.Paths = append(known.Paths, paths...)
+	known.Pathless = known.Pathless || len(paths) == 0
+	known.Omitted += int(min(omitted, uint64(math.MaxInt32-min(known.Omitted, math.MaxInt32))))
+	return known
+}
+
+// cloneOutOfScope returns a copy that shares no slice; nil stays nil.
+func cloneOutOfScope(known *blastradius.OutOfScope) *blastradius.OutOfScope {
+	if known == nil {
+		return nil
+	}
+	copied := *known
+	copied.Paths = slices.Clone(known.Paths)
+	return &copied
 }
 
 // policyOf returns the policy facts of node id; the caller holds the mutex.
@@ -92,8 +115,6 @@ func (f *blastFacts) recordedPolicy(node *blastradius.Node) {
 		permissions := *facts.permissions
 		node.Permissions = &permissions
 	}
-	if facts.outside {
-		node.OutOfScope = &blastradius.OutOfScope{Paths: slices.Clone(facts.stray)}
-	}
+	node.OutOfScope = cloneOutOfScope(facts.stray)
 	node.Unobserved = facts.unobserved
 }

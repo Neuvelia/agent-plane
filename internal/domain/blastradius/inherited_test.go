@@ -41,7 +41,7 @@ func inheritances() []Inherited {
 	return []Inherited{
 		{}, {ChangedFiles: []string{"src/a.go"}}, {ChangedFiles: []string{"out.go"}},
 		{Incomplete: true}, {Incomplete: true, ChangedFiles: []string{"src/a.go"}},
-		{OutOfScope: true}, {OutOfScope: true, OutOfScopePaths: []string{"out.go"}},
+		{OutOfScope: &OutOfScope{}}, {OutOfScope: &OutOfScope{Paths: []string{"out.go"}, Pathless: true, Omitted: 2}},
 		{Permissions: &Permissions{Unheld: true}}, {Permissions: &Permissions{Network: true}},
 	}
 }
@@ -68,7 +68,7 @@ func TestInheritedFactsNeverLowerTheLevel(t *testing.T) {
 
 func TestInheritedChangeOutsideTheScopeIsAViolation(t *testing.T) {
 	node := Node{ID: "n", Kind: KindAgent, AllowedPaths: []string{"src/"}, Evidence: &Evidence{}, Permissions: &Permissions{}}
-	node.Inherited = &Inherited{ChangedFiles: []string{"out.go"}, OutOfScope: true, OutOfScopePaths: []string{"out.go"}}
+	node.Inherited = &Inherited{ChangedFiles: []string{"out.go"}, OutOfScope: &OutOfScope{Paths: []string{"out.go"}}}
 	got := Compute([]Node{node})
 	want := []Reason{{Code: CodeScopeViolation, NodeID: "n", Path: "out.go"}}
 	if got.Level != L3 || !slices.Equal(got.Reasons, want) {
@@ -77,7 +77,7 @@ func TestInheritedChangeOutsideTheScopeIsAViolation(t *testing.T) {
 }
 
 func TestInheritedViolationWithoutPathsIsStillL3(t *testing.T) {
-	node := Node{ID: "n", Kind: KindShell, Evidence: &Evidence{}, Inherited: &Inherited{OutOfScope: true}}
+	node := Node{ID: "n", Kind: KindShell, Evidence: &Evidence{}, Inherited: &Inherited{OutOfScope: &OutOfScope{}}}
 	got := Compute([]Node{node})
 	if want := (Reason{Code: CodeScopeViolation, NodeID: "n"}); got.Level != L3 || !slices.Contains(got.Reasons, want) {
 		t.Fatalf("result = %+v, want L3 with %+v", got, want)

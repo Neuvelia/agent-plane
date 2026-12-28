@@ -15,20 +15,20 @@ func scopeViolation(facts producer) []finding {
 		}
 	}
 	if recorded := facts.node.OutOfScope; recorded != nil {
-		found = append(found, recordedViolations(facts.node.ID, recorded.Paths)...)
+		found = append(found, recordedViolations(facts.node.ID, recorded)...)
 	}
 	return found
 }
 
 // recordedViolations is one finding per recorded path, and one without a path
 // when a violation recorded none.
-func recordedViolations(nodeID string, paths []string) []finding {
-	if len(paths) == 0 {
-		return []finding{violationAt(nodeID, "")}
-	}
-	found := make([]finding, 0, len(paths))
-	for _, path := range paths {
+func recordedViolations(nodeID string, recorded *OutOfScope) []finding {
+	found := make([]finding, 0, len(recorded.Paths)+1)
+	for _, path := range recorded.Paths {
 		found = append(found, violationAt(nodeID, path))
+	}
+	if recorded.Pathless || len(recorded.Paths) == 0 {
+		found = append(found, violationAt(nodeID, ""))
 	}
 	return found
 }

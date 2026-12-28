@@ -1,7 +1,9 @@
 package blastradius
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -68,5 +70,54 @@ func TestAbandonedRunsAddNoPermissionReasonWithoutHeldPermissions(t *testing.T) 
 				t.Fatalf("result = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+// The count of changes a violation left out reaches the result, so a long list
+// does not read as complete.
+// roadmap: F3.9d-AC1
+func TestOmittedViolationPathsAreCounted(t *testing.T) {
+	paths := make([]string, 64)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("x/%03d", i)
+	}
+	got := Compute([]Node{{ID: "n", Kind: KindShell, OutOfScope: &OutOfScope{Paths: paths, Omitted: 136}}})
+	if len(got.Reasons) != MaxReasons || got.OmittedReasons != 200-MaxReasons {
+		t.Fatalf("%d reasons, %d omitted, want %d and %d", len(got.Reasons), got.OmittedReasons, MaxReasons, 200-MaxReasons)
+	}
+	got = Compute([]Node{{ID: "n", Kind: KindShell, Inherited: &Inherited{OutOfScope: &OutOfScope{Paths: []string{"b"}, Omitted: 1}}}})
+	if got.OmittedReasons != 1 {
+		t.Fatalf("omitted = %d, want 1", got.OmittedReasons)
+	}
+}
+
+// A violation without a path keeps its own finding beside one with a path.
+// roadmap: F3.9d-AC1
+func TestPathlessViolationSurvivesBesideAPath(t *testing.T) {
+	recorded := &OutOfScope{Paths: []string{"a"}, Pathless: true}
+	for name, node := range map[string]Node{
+		"own":       {ID: "n", Kind: KindShell, OutOfScope: recorded},
+		"abandoned": {ID: "n", Kind: KindShell, Inherited: &Inherited{OutOfScope: recorded}},
+	} {
+		got := Compute([]Node{node})
+		for _, path := range []string{"", "a"} {
+			if !slices.Contains(got.Reasons, Reason{Code: CodeScopeViolation, NodeID: "n", Path: path}) {
+				t.Errorf("%s: no finding with path %q in %+v", name, path, got.Reasons)
+			}
+		}
+	}
+}
+
+// The node's own violation does not hide what the rows say about the changes
+// of its abandoned runs.
+// roadmap: F3.9d-AC7
+func TestOwnViolationDoesNotHideAbandonedFacts(t *testing.T) {
+	node := heldProducer(func(n *Node) {
+		n.OutOfScope = &OutOfScope{Paths: []string{"x"}}
+		n.Inherited = &Inherited{Incomplete: true}
+	})
+	got := Compute([]Node{node})
+	if want := (Reason{Code: CodeFactsMissing, NodeID: "n"}); !slices.Contains(got.Reasons, want) {
+		t.Fatalf("reasons = %+v, want also %+v", got.Reasons, want)
 	}
 }

@@ -16,10 +16,9 @@ type abandonedFacts struct {
 	open map[execution]bool
 	// unchecked reports a scope check that could not run.
 	unchecked bool
-	// outside reports a recorded change outside the scope: of a red scope check
-	// or an out-of-scope write (paths.write). stray are the recorded paths.
-	outside bool
-	stray   []string
+	// stray holds the recorded changes outside the scope, of red scope checks
+	// and out-of-scope writes (paths.write); nil without one.
+	stray *blastradius.OutOfScope
 	// declared is what the policy records declare; unheld tells, per started
 	// node run, whether its permissions are not known to be held.
 	declared *blastradius.Permissions
@@ -83,10 +82,9 @@ func (a *abandonedFacts) evaluated(nodeRun events.NodeRunID, record blastradius.
 
 // violated records one violation as for a node's own run.
 func (a *abandonedFacts) violated(violation events.PolicyViolationPayload) {
-	facts := policyFacts{}
+	facts := policyFacts{stray: a.stray}
 	facts.violated(violation)
-	a.outside = a.outside || facts.outside
-	a.stray = append(a.stray, facts.stray...)
+	a.stray = facts.stray
 	a.unchecked = a.unchecked || facts.unobserved
 }
 
@@ -107,8 +105,7 @@ func (a *abandonedFacts) addCheck(check events.GateCheckPayload) {
 	switch check.Reason {
 	case events.ReasonOutsideScope:
 		paths, _ := check.EvidencePaths()
-		a.outside = true
-		a.stray = append(a.stray, paths...)
+		a.stray = mergeOutOfScope(a.stray, paths, 0)
 	case scopeIndeterminate:
 		a.unchecked = true
 	}
@@ -135,7 +132,7 @@ func (f *blastFacts) inheritedBy(id string) *blastradius.Inherited {
 		return nil
 	}
 	return &blastradius.Inherited{
-		ChangedFiles: slices.Clone(facts.changed), OutOfScope: facts.outside, OutOfScopePaths: slices.Clone(facts.stray),
+		ChangedFiles: slices.Clone(facts.changed), OutOfScope: cloneOutOfScope(facts.stray),
 		Incomplete: facts.unchecked || len(facts.open) > 0, Permissions: facts.permissions(),
 	}
 }

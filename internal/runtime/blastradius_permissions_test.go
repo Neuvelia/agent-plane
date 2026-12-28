@@ -62,8 +62,10 @@ func producerThenHuman(dir string, policy map[string]any) *graph.Definition {
 	return d
 }
 
-// evidencedShell records an observed, empty change list, so that only the
-// permissions separate the node from L1. before runs first.
+// evidencedShell fabricates node_evidence with an empty change list. A real
+// Shell node records none and therefore never reads L1; the fake lets a real
+// run show that only the permissions then separate a producer from L1, which
+// no Agent run can while Agent network cannot be held. before runs first.
 func evidencedShell(before func()) composition {
 	c := compose(newLoopAdapter())
 	c.hook = func(context.Context, string, graph.NodeDefinition, map[string]graph.Value, runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
@@ -304,4 +306,17 @@ func TestAbandonedRunViolationsRaiseTheResumedLevel(t *testing.T) {
 			requireLevel(t, got, tc.level, tc.reasons...)
 		})
 	}
+}
+
+// An accepted overstatement: a build without the integration check (a CLI
+// before #494 too) records an isolated Agent's paths.write as unenforceable,
+// which the record cannot tell from a root that could not hold it.
+// roadmap: F3.9d-AC1
+func TestIsolatedAgentOfABuildWithoutTheIntegrationCheckOverstatesToL3(t *testing.T) {
+	d, a := oneWriter(t, writtenRepo(t), func(*testing.T, string) {})
+	options := containedOptions(newGitWorkspaces(t), graph.PolicyModeAudit)
+	options.Policy.Mechanisms = permissions.Mechanisms{}
+	options.WorkspaceScanner = gitScanner{}
+	requireLevel(t, approvalLevel(t, humanAfter(d), compose(a), options), events.BlastRadiusL3,
+		reasonFor(events.BlastRadiusPermissionDeclared, "a"))
 }
