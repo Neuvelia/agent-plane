@@ -817,6 +817,24 @@ func TestClassifyTellsACancelFromACompletedLeader(t *testing.T) {
 	}
 }
 
+// A child that traps the request and exits 0 has not succeeded when its stop
+// failed; without the stop's error nobody would know that its tree may live.
+//
+// roadmap: F3.4-AC1
+func TestClassifyNeverAcceptsAFailedStop(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	failed := errors.New("the process table cannot be read")
+	stop := cancellation{requested: true, outcome: proctree.Outcome{Method: proctree.MethodGraceful}, err: failed}
+	if got := classify(ctx, nil, stop); got == nil || got.Kind != FailureShutdown || !errors.Is(got, failed) || !errors.Is(got, context.Canceled) {
+		t.Fatalf("classify = %v", got)
+	}
+	stop.outcome.LeaderEnded = true
+	if got := classify(ctx, nil, stop); got != nil {
+		t.Fatalf("a leader that had ended: %v", got)
+	}
+}
+
 func TestExecuteLeakIsShutdownWithCount(t *testing.T) {
 	executor := Executor{terminate: func(tree *proctree.Tree, ctx context.Context, p proctree.Policy) (proctree.Outcome, error) {
 		outcome, err := tree.Terminate(ctx, p)

@@ -27,6 +27,9 @@ func (r CancelReason) Valid() bool { return events.ValidReason(string(r)) }
 type CancelCause struct {
 	Reason CancelReason
 	Node   string
+	// Hangup says that an interrupt was the loss of the runner's terminal or
+	// session, which only suspends a run that can be resumed (ADR-0091).
+	Hangup bool
 }
 
 func (c CancelCause) Error() string { return "cancelled: " + string(c.Reason) }
@@ -34,17 +37,28 @@ func (c CancelCause) Error() string { return "cancelled: " + string(c.Reason) }
 // ReasonOf reads a reason from a typed CancelCause anywhere in the error chain.
 // Error text, context.Canceled and context.DeadlineExceeded never yield one.
 func ReasonOf(cause error) (CancelReason, bool) {
+	value, ok := causeOf(cause)
+	if !ok || !value.Reason.Valid() {
+		return "", false
+	}
+	return value.Reason, true
+}
+
+// IsHangup reports whether a typed CancelCause anywhere in the error chain is a
+// hangup.
+func IsHangup(cause error) bool {
+	value, ok := causeOf(cause)
+	return ok && value.Hangup
+}
+
+func causeOf(cause error) (CancelCause, bool) {
 	var value CancelCause
 	var pointer *CancelCause
 	switch {
 	case errors.As(cause, &value):
+		return value, true
 	case errors.As(cause, &pointer) && pointer != nil:
-		value = *pointer
-	default:
-		return "", false
+		return *pointer, true
 	}
-	if !value.Reason.Valid() {
-		return "", false
-	}
-	return value.Reason, true
+	return CancelCause{}, false
 }

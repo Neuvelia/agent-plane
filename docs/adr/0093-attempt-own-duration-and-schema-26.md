@@ -1,4 +1,4 @@
-# ADR-0093 - An attempt records its own duration; event schema 25
+# ADR-0093 - An attempt records its own duration; event schema 26
 
 **Status:** proposed
 **Date:** 2026-12-28
@@ -25,10 +25,16 @@ on 2026-12-28; the choice is to be confirmed in #534.
 3. An attempt that was recorded but that no worker ran (a resumable run lost its log) has `0`. An attempt never
    started has no events. An attempt left open by an earlier process and closed by `runs resume` has no
    `duration_ms`: how long it ran is not known.
-4. An attempt is never longer than its node: it starts after `node_started` and both end at a worker's return.
+4. When the node has a duration, an attempt is never longer than it: the attempt starts after `node_started` and both
+   end at a worker's return. A node that a hangup stopped (ADR-0091) gets no `node_finished`, so it has no duration.
+   Its stopped attempt normally does: the process that ran it stays alive to stop it and records
+   `attempt_finished: cancelled` with the time until the worker returned. If that process ends before it records this,
+   the attempt has no end and therefore no duration. After `runs resume --retry` the node starts again and each new
+   attempt has its own time; the time between the two processes belongs to none of them.
 5. Absent and `0` are different facts. A reader uses the field when present and otherwise the timestamp difference,
    and still gives no duration for an end recorded by a later process.
-6. **Event schema 25** (`events.SchemaAttemptDuration`). The field is rejected in a log stamped below 25.
+6. **Event schema 26** (`events.SchemaAttemptDuration`). The field is rejected in a log stamped below 26.
+   Schema 25 is `run_interrupted` (ADR-0091), which was merged first.
 
 ## Alternatives considered
 
@@ -64,9 +70,9 @@ Cons:
 
 ## Compatibility and migration
 
-Logs of schemas 1 to 24 stay readable and keep their old attempt durations. A binary that knows only schema 24
-reports a schema 25 log as unsupported. No graph or export schema version changes: the export's `duration_ms` keeps
-its name and type. The store gains the fixture `internal/store/testdata/schemas/v25.jsonl`.
+Logs of schemas 1 to 25 stay readable and keep their old attempt durations. A binary that knows only schema 25
+reports a schema 26 log as unsupported. No graph or export schema version changes: the export's `duration_ms` keeps
+its name and type. The store gains the fixture `internal/store/testdata/schemas/v26.jsonl`.
 
 ## Validation
 

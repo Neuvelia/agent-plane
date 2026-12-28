@@ -5,11 +5,11 @@ import (
 	"fmt"
 )
 
-// SchemaAttemptDuration is the first event schema (25, ADR-0093) whose
+// SchemaAttemptDuration is the first event schema (26, ADR-0093) whose
 // attempt_finished may carry duration_ms, the attempt's own time: from
-// attempt_started until its worker returned. A reader of schema 24 or older
+// attempt_started until its worker returned. A reader of schema 25 or older
 // rejects a newer log as an unsupported schema (ADR-0027 decision 3).
-const SchemaAttemptDuration = 25
+const SchemaAttemptDuration = 26
 
 // validateAttemptDuration accepts an absent duration on every schema and a
 // present one, zero included, only from SchemaAttemptDuration.

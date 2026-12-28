@@ -92,7 +92,7 @@ export interface Attempt {
   startedAt?: string
   finishedAt?: string
   /**
-   * The attempt's own time: attempt_finished.duration_ms (event schema 25, ADR-0093), which can
+   * The attempt's own time: attempt_finished.duration_ms (event schema 26, ADR-0093), which can
    * be 0. An older log falls back to the timestamps, which include the wait for the batch.
    * Undefined while unfinished, and when a later process closed an attempt without recording it.
    */

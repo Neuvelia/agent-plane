@@ -131,7 +131,7 @@ func (n *nodeAccumulator) attemptStarted(r *nodeRun, e events.Event, p events.At
 }
 
 // attemptFinished records the outcome and the attempt's own duration_ms. A log
-// without it (schema 24 or older) falls back to the two timestamps. An end
+// without it (schema 25 or older) falls back to the two timestamps. An end
 // written after a resume says nothing about how long the attempt ran: the time
 // between the two processes lies in between, so the duration stays unknown.
 func (n *nodeAccumulator) attemptFinished(e events.Event, p events.AttemptFinishedPayload, segment int) {

@@ -52,6 +52,9 @@ func TestInterruptContextCountsSignals(t *testing.T) {
 	if !closedWithin(t, ctx.Done()) {
 		t.Fatal("the first signal must cancel the context")
 	}
+	if run.IsHangup(context.Cause(ctx)) {
+		t.Fatal("SIGTERM is no hangup")
+	}
 	if reason, ok := run.ReasonOf(context.Cause(ctx)); !ok || reason != run.CancelInterrupt {
 		t.Fatalf("cause = %v, want typed interrupt", context.Cause(ctx))
 	}
@@ -65,6 +68,37 @@ func TestInterruptContextCountsSignals(t *testing.T) {
 	}
 	if !closedWithin(t, reset) {
 		t.Fatal("the second signal must restore the default signal behaviour")
+	}
+}
+
+// A closing terminal can send SIGHUP twice, so only SIGINT and SIGTERM
+// escalate after the first signal (#509).
+// roadmap: F3.4-AC1
+func TestRepeatedHangupDoesNotEscalate(t *testing.T) {
+	signals := make(chan os.Signal, 4)
+	reset := make(chan struct{})
+	ctx, cancel := interruptContext(signals, func() { close(reset) })
+	defer cancel(nil)
+
+	signals <- syscall.SIGHUP
+	if !closedWithin(t, ctx.Done()) {
+		t.Fatal("a hangup must cancel the context")
+	}
+	if !run.IsHangup(context.Cause(ctx)) {
+		t.Fatal("the cause must name the hangup")
+	}
+	if reason, ok := run.ReasonOf(context.Cause(ctx)); !ok || reason != run.CancelInterrupt {
+		t.Fatalf("cause = %v, want typed interrupt", context.Cause(ctx))
+	}
+	signals <- syscall.SIGHUP
+	signals <- syscall.SIGHUP
+	if !notClosed(escalation(ctx)) || !notClosed(reset) {
+		t.Fatal("a repeated hangup must not escalate")
+	}
+
+	signals <- syscall.SIGTERM
+	if !closedWithin(t, escalation(ctx)) || !closedWithin(t, reset) {
+		t.Fatal("SIGTERM after a hangup must escalate")
 	}
 }
 

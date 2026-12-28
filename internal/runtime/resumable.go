@@ -36,8 +36,12 @@ func (m *runMachine) logLost() bool {
 
 // endUnlogged fails a running node before a step that the log would not show: its
 // start, its baseline, its next attempt or the integration of its worktree. A
-// scan window that earlier attempts left open is closed as not completed.
+// scan window that earlier attempts left open is closed as not completed. In a
+// suspended run the node was being stopped anyway and stays without an end.
 func (m *runMachine) endUnlogged(ctx context.Context, id string) {
+	if m.suspending() {
+		return
+	}
 	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureScheduler, Err: errLogLost}
 	m.transitionNode(id, run.NodeFailed)
 	m.closeUnscannedWindow(ctx, id)

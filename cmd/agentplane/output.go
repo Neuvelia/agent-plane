@@ -105,6 +105,9 @@ func (r *eventRenderer) Event(event events.Event) error {
 		}
 		_, err := fmt.Fprintf(r.stderr, "%s attempt %s: %s\n", event.NodeID, event.AttemptID, text)
 		return err
+	case events.RunInterrupted:
+		_, err := fmt.Fprintln(r.stderr, interruptedText(event.Payload.(events.RunInterruptedPayload).Reason))
+		return err
 	case events.ApprovalRequested:
 		_, err := fmt.Fprintf(r.stderr, "%s waiting for human approval\n", event.NodeID)
 		return err
@@ -296,6 +299,10 @@ func withReason(status, reason string) string {
 	return status + " (" + reason + ")"
 }
 
+// interruptedText says that a runner left its run unfinished, and why
+// (ADR-0091).
+func interruptedText(reason string) string { return "Run " + withReason("interrupted", reason) }
+
 // tierText names the tier of a tiered loop's attempt and why the loop escalated
 // to it: " (tier 2, claude, identical_evidence)"; empty without tiers.
 func tierText(p events.AttemptStartedPayload) string {
@@ -356,6 +363,17 @@ func (r *eventRenderer) flushNode(node string) error {
 		}
 	}
 	return nil
+}
+
+// replay renders a whole log. A node that a hangup stopped has no end that would
+// print its last, unterminated line.
+func (r *eventRenderer) replay(log []events.Event) error {
+	for _, event := range log {
+		if err := r.Event(event); err != nil {
+			return err
+		}
+	}
+	return r.flushAll()
 }
 
 func (r *eventRenderer) flushAll() error {

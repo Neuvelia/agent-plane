@@ -14,8 +14,8 @@ func attemptFinishedWire(schema int, payload string) string {
 	return fmt.Sprintf(`{"event_schema_version":%d,"type":"attempt_finished","timestamp":"2026-11-01T09:00:01Z","sequence":4,"run_id":"r","graph_id":"g","graph_version":"sha256-v0:x","node_id":"n","node_run_id":"nr","attempt_id":"a","payload":%s}`, schema, payload)
 }
 
-func TestSchemaAttemptDurationFollowsPolicySecrets(t *testing.T) {
-	if SchemaVersion < SchemaAttemptDuration || SchemaAttemptDuration != SchemaPolicySecrets+1 {
+func TestSchemaAttemptDurationFollowsRunInterrupted(t *testing.T) {
+	if SchemaVersion < SchemaAttemptDuration || SchemaAttemptDuration != SchemaRunInterrupted+1 {
 		t.Fatalf("SchemaVersion = %d, SchemaAttemptDuration = %d", SchemaVersion, SchemaAttemptDuration)
 	}
 }

@@ -366,8 +366,8 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 // cancelled when err is the run's own cancellation, an executor failure
 // otherwise. It returns false, the answer of integrateIsolated.
 func (m *runMachine) endUnintegrated(ctx context.Context, id string, err error) bool {
-	if ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-		m.transitionNode(id, run.NodeCancelled)
+	if ctx.Err() != nil && isCancellation(err) {
+		m.stopNode(id)
 		return false
 	}
 	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: err}
@@ -485,7 +485,7 @@ func (m *runMachine) retention(id string, w *isolatedWorkspace) (remove bool, re
 // the run is being cancelled, an executor failure otherwise.
 func (m *runMachine) endUnprepared(ctx context.Context, id string, err error) {
 	if ctx.Err() != nil {
-		m.transitionNode(id, run.NodeCancelled)
+		m.stopNode(id)
 		return
 	}
 	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: err}

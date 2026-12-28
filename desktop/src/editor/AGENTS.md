@@ -37,7 +37,19 @@ before changing a document, operation or save flow.
   validation answer for older text is ignored. A canvas operation sends
   the text on screen with its SHA-256 `base_hash` to `/graphs/edit`; it does
   not write the file. Accept its returned text and analysis as one undo step
-  only if the person has not typed or switched documents meanwhile. Keep
+  only if the same document is open and its draft is still the text that was
+  sent; otherwise drop the edit with the reason. Edits made faster than the
+  engine answers go through one queue per open graph (`opQueue.ts`, F2.2
+  requirement 8). Only setting or clearing a single value waits for the
+  unanswered edits and is applied to their result, also when one of them was
+  refused. It does not wait behind an edit that may take its target away
+  (`movesTargets`: a rename, a removal, a change of a port, a loop or a Gate
+  kind). Every other edit is sent at once with the text on screen. A waiting
+  edit is dropped when the draft is typed in, undone, redone or reloaded, or
+  when an edit that may take its target away is made. A dropped edit counts in
+  `refused`, so "Save" on the way out answers no. A new operation
+  that can take away the node, port, loop or field a single value is set on
+  belongs in `movesTargets`. Keep
   typing coalescing, the shared undo/redo history and its 200-step bound.
 - The hash used for an edit identifies the draft text. The `base_hash` sent
   to `/graphs/save` identifies the file bytes last opened or saved; `null`
@@ -116,6 +128,7 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 
 - Edge inspector states, text safety, JSON formatting and Copy: `desktop/test/edge-inspector.test.tsx`; stories `edgeValue.stories.tsx`.
 - Draft/history, stale validation and run gating: `desktop/test/editor-doc.test.ts`.
+- Edits made faster than the engine answers (which wait, which are dropped): `desktop/test/edit-queue.test.tsx`.
 - Editor v2 header, status bar, drawer and step cards: `desktop/test/editor-v2.test.tsx`, `desktop/test/card-model.test.ts`; artboard stories `Design*` in `editor.stories.tsx`.
 - The plus: `desktop/test/add-after.test.tsx`; the same batches against the edit package in
   `internal/adapter/yamlgraph/edit/add_after_test.go` (fixture `add-after-batches.json`). A preview without a

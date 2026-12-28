@@ -27,7 +27,8 @@ the CLI, local run store, loopback API and desktop client.
 | `attempt_started` tier, adapter, model and escalation reason (schema 22, ADR-0066) | `attempttier.go` |
 | `baseline_check`, its closed classifications and the exit-code table (schema 23, ADR-0067) | `baseline.go` |
 | `policy_violation` permission `secrets` and reason `scan_unobserved`, their pairings and the schema check (schema 24, ADR-0086) | `policy_secrets.go` |
-| `attempt_finished.duration_ms` (schema 25, ADR-0093) | `attemptduration.go` |
+| `run_interrupted`, its closed reason and the schema check (schema 25, ADR-0091) | `interrupted.go` |
+| `attempt_finished.duration_ms` (schema 26, ADR-0093) | `attemptduration.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts
@@ -38,7 +39,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 25 (`SchemaAttemptDuration`, ADR-0093). JSON readers accept schemas 1 through 25
+- New events use `SchemaVersion` 26 (`SchemaAttemptDuration`, ADR-0093). JSON readers accept schemas 1 through 26
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct

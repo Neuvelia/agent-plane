@@ -24,13 +24,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			state.baselines[work.id] = work.baseline
 		}
 		nodeResult := machine.nodes[work.id]
-		// An executor abandoned because the run itself was cancelled (run
-		// timeout, user cancel) is a cancelled node, not a shutdown failure; the
-		// abandonment is only a diagnostic (ADR-0028).
-		if work.shutdown && ctx.Err() != nil {
-			work.err = ctx.Err()
-			work.shutdown = false
-		}
+		work = machine.asStopped(ctx, work)
 		if work.loopBaseline != nil {
 			if machine.acceptBaseline(ctx, work) {
 				retry = append(retry, work.id)
@@ -39,7 +33,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 		}
 		if definition.Nodes[work.id].Loop != nil {
 			outcome := "execution_error"
-			if work.err != nil && ctx.Err() != nil && (errors.Is(work.err, context.Canceled) || errors.Is(work.err, context.DeadlineExceeded)) {
+			if machine.wasStopped(ctx, work) {
 				outcome = "cancelled"
 			}
 			if work.timedOut && ctx.Err() == nil {
@@ -78,7 +72,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			// A blocked attempt ends the loop at once: no retry, no acceptance
 			// (decision 2 of #414); its Gate check, if one ran, stays recorded.
 			switch {
-			case work.unverified && ctx.Err() != nil:
+			case work.unverified && ctx.Err() != nil && !machine.failedByFinding(ctx, work):
 				outcome = "cancelled" // the check of the attempt's changes was cut short
 			case (work.blocked != nil || work.unverified) && outcome != "cancelled":
 				outcome = "execution_error"
@@ -147,8 +141,8 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			work.outputs = nil
 		}
 		if work.err != nil {
-			if ctx.Err() != nil && (errors.Is(work.err, context.Canceled) || errors.Is(work.err, context.DeadlineExceeded)) {
-				machine.transitionNode(work.id, run.NodeCancelled)
+			if machine.wasStopped(ctx, work) {
+				machine.stopNode(work.id)
 			} else {
 				nodeResult.Failure = &run.Failure{NodeID: work.id, Kind: run.FailureExecutor, Err: work.err}
 				if errors.As(work.err, &rejectedError{}) {
