@@ -44,6 +44,7 @@ func TestReopenedRunCountsStoredArtifactBytes(t *testing.T) {
 // A directory that cannot be read is not an empty one.
 func TestUnreadableArtifactDirectoryIsNotZeroBytes(t *testing.T) {
 	testenv.RequireUnixPermissions(t)
+	testenv.RequireNonRootUser(t, "the test denies reading a directory with mode 0")
 	s, a, run := newArtifacts(t, 0, 0)
 	store1(t, a, "kept")
 	dir := artifactDir(s, run)
