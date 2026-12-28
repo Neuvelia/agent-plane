@@ -133,6 +133,19 @@ describe('an edit made while another is unanswered', () => {
     expect(g.doc?.draft).toBe(text)
   })
 
+  it('gives up when a removal made while it waited may have taken away what it is about', async () => {
+    await edit(bindings)
+    const older = await edit(kind('command'))
+    const removal = await edit({ op: 'remove_port', node: 'n', direction: 'output', port: 'p' })
+    const newer = await edit(kind('text_equal'))
+    await (await request(0)).accept('# one\n')
+    await (await request(1)).accept('# removed\n')
+    await (await request(2)).accept('# newer\n')
+    await vi.waitFor(() => expect([older(), removal(), newer()]).toMatchObject(Array(3).fill({ ok: false, kept: true })))
+    expect(asked, 'the older value never overtakes the newer one').toHaveLength(3)
+    expect(g.doc?.draft).toBe(`${open.text}# one\n`)
+  })
+
   it('does not reach another graph opened meanwhile, whose own edits do not wait for it', async () => {
     await edit(bindings)
     const second = await edit(kind('command'))

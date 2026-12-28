@@ -29,18 +29,24 @@ function movesTargets(op: Op): boolean {
 }
 
 export interface OpQueue {
-  /** Runs the edit: after every unanswered one if it can wait for them, else at once. */
-  run: <T>(ops: Op[], edit: () => Promise<T>) => Promise<T>
+  /**
+   * Runs the edit: after every unanswered one if it can wait for them, else at once. It is told to give
+   * up when an edit made while it waited may have taken away what it is about.
+   */
+  run: <T>(ops: Op[], edit: (giveUp: boolean) => Promise<T>) => Promise<T>
 }
 
 /** The unanswered edits of one open graph. */
 export function createOpQueue(): OpQueue {
   const unanswered = new Set<Op[]>()
   let earlier: Promise<unknown> = Promise.resolve()
+  let moves = 0
   return {
     run: (ops, edit) => {
       const waits = unanswered.size > 0 && ops.every(setsOneValue) && ![...unanswered].flat().some(movesTargets)
-      const answer = (waits ? earlier.then(edit) : edit()).finally(() => unanswered.delete(ops))
+      if (ops.some(movesTargets)) moves++
+      const made = moves
+      const answer = (waits ? earlier.then(() => edit(moves !== made)) : edit(false)).finally(() => unanswered.delete(ops))
       unanswered.add(ops)
       earlier = Promise.allSettled([earlier, answer])
       return answer

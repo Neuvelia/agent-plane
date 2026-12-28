@@ -284,7 +284,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   }, [setDoc])
   const type = useCallback((text: string) => rewrite((d) => typeDoc(d, text, Date.now())), [rewrite])
   /** One edit whose turn has come: asks the engine about the draft as it is now. */
-  const sendOps = useCallback(async (asked: { grant: string; rewrites: number; error: EditorError | null }, ops: Op[], quiet = false): Promise<ApplyResult> => {
+  const sendOps = useCallback(async (asked: { grant: string; rewrites: number; error: EditorError | null; giveUp: boolean }, ops: Op[], quiet = false): Promise<ApplyResult> => {
     /** No verdict on the operation: what was typed stays. */
     const drop = (message: string): ApplyResult => {
       refused.current++
@@ -292,7 +292,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     }
     const changed = 'the text changed while the operation ran'
     const current = docRef.current
-    if (current?.grant !== asked.grant || rewrites.current !== asked.rewrites) return drop(changed)
+    if (current?.grant !== asked.grant || rewrites.current !== asked.rewrites || asked.giveUp) return drop(changed)
     // No request: no engine knows this grant, so no verdict can come (#505).
     if (current.grant === cutRef.current) {
       if (!quiet) setError({ kind: 'edit', message: en['editor.cut.field'] })
@@ -321,7 +321,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     const asked = { grant, rewrites: rewrites.current, error: errorRef.current }
     const written = beginWrite()
     try {
-      return await track(queueRef.current.queue.run(ops, () => sendOps(asked, ops, opts?.quiet)))
+      return await track(queueRef.current.queue.run(ops, (giveUp) => sendOps({ ...asked, giveUp }, ops, opts?.quiet)))
     } finally {
       written()
     }
