@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { en } from '../i18n/en'
 import { bridgeMessage, useEngineChanges } from '../engine'
 import type { GraphGrantResult, RecentGraph } from '../types'
 import type { Op, OpenResponse, OpResult } from './types'
@@ -10,8 +11,8 @@ export const VALIDATE_DELAY_MS = 300
 
 export type EditorError = { kind: 'open' | 'save' | 'edit' | 'run'; message: string }
 
-/** `stale`: the text changed while the engine worked, so the operation was dropped, not refused. */
-export type ApplyResult = { ok: true; results: OpResult[] } | { ok: false; message: string; stale?: boolean }
+/** `kept`: no verdict on the operation (dropped, or it could not be asked), so what was typed stays. */
+export type ApplyResult = { ok: true; results: OpResult[] } | { ok: false; message: string; kept?: boolean }
 
 /** Something the person asked for that would leave unsaved changes behind. */
 export interface Leave {
@@ -28,6 +29,8 @@ export interface GraphDocument {
   recent: RecentGraph[]
   /** The engine stopped or restarted while this graph was open: its grant is gone, so it cannot be saved (#505). */
   disconnected: boolean
+  /** Something typed is in a field and not in the draft. */
+  typed: boolean
   leave: Leave | null
   open: () => void
   /**
@@ -91,6 +94,10 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const [tick, setTick] = useState(0)
   // The grant that was open when the engine went away. A graph opened later has another.
   const [cutGrant, setCutGrant] = useState<string | null>(null)
+  // The same, for a commit that happens before the next render.
+  const cutRef = useRef<string | null>(null)
+  // Something typed is in a field and not in the draft (the DOM marks, see holdsInput).
+  const [typed, setTyped] = useState(false)
   // Requests the engine has not answered yet, those of them that change the
   // draft, and how many changes were refused or dropped.
   const inFlight = useRef(new Set<Promise<unknown>>())
@@ -122,6 +129,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   )
   const reported = useRef<boolean | null>(null)
   const report = useCallback(() => {
+    setTyped(holdsInput())
     const now = isUnsaved()
     if (now === reported.current) return
     reported.current = now
@@ -237,9 +245,9 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   // Anything that would drop unsaved text asks first.
   const guarded = useCallback((action: () => Promise<void>) => {
     const current = docRef.current
-    if (current && isDirty(current)) setLeave({ run: action })
+    if (current && isUnsaved()) setLeave({ run: action })
     else void attemptAction(action)
-  }, [attemptAction])
+  }, [attemptAction, isUnsaved])
 
   const open = useCallback(() => guarded(async () => adopt(await window.agentplane.openGraph(), 'open')), [adopt, guarded])
   const create = useCallback((draft?: (label: string) => string | null, fill?: Op[]) => guarded(async () => adopt(await window.agentplane.newGraph(), 'new', draft, fill)), [adopt, guarded])
@@ -259,6 +267,13 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const applyOps = useCallback(async (ops: Op[], opts?: { quiet?: boolean }): Promise<ApplyResult> => {
     const current = docRef.current
     if (!current) return { ok: false, message: 'no graph is open' }
+    // No request: the engine that knew this grant is gone, so no verdict can come (#505).
+    if (current.grant === cutRef.current) {
+      refused.current++
+      const message = en['editor.cut.field']
+      if (!opts?.quiet) setError({ kind: 'edit', message })
+      return { ok: false, message, kept: true }
+    }
     const text = current.draft
     const written = beginWrite()
     try {
@@ -267,12 +282,13 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
         refused.current++
         const message = r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message
         if (!opts?.quiet) setError({ kind: 'edit', message })
-        return { ok: false, message }
+        // Only a refused operation carries a detail; anything else is no verdict on what was typed.
+        return { ok: false, message, kept: r.detail === undefined }
       }
       // The person kept typing while the engine worked: their text wins.
       if (docRef.current?.grant !== current.grant || docRef.current.draft !== text) {
         refused.current++
-        return { ok: false, message: 'the text changed while the operation ran', stale: true }
+        return { ok: false, message: 'the text changed while the operation ran', kept: true }
       }
       setError(null)
       setDoc((d) => (d ? edited(d, r.doc) : d))
@@ -284,6 +300,10 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const previewOps = useCallback(async (ops: Op[], opts?: { typed?: boolean }): Promise<PreviewResult> => {
     const current = docRef.current
     if (!current) return { ok: false, refused: false, message: 'no graph is open' }
+    if (current.grant === cutRef.current) {
+      if (opts?.typed) refused.current++
+      return { ok: false, refused: false, message: en['editor.cut.field'] }
+    }
     const r = await track(editDocument(current.grant, current.draft, ops))
     // A refused probe loses nothing; a refused preview of something typed does.
     if (!r.ok && opts?.typed) refused.current++
@@ -304,6 +324,11 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     async (baseHash: string | null): Promise<boolean> => {
       const current = docRef.current
       if (!current) return false
+      // The engine would only answer "unknown grant"; say what happened instead.
+      if (current.grant === cutRef.current) {
+        setError({ kind: 'save', message: en['editor.cut.field'] })
+        return false
+      }
       const text = current.draft
       setBusy('saving')
       const outcome = await track(saveDocument(current.grant, baseHash, text)).finally(() => setBusy(null))
@@ -336,6 +361,10 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       // A refused save (conflict, gone, error) stops here: nothing runs from a file the person did not mean.
       if (current.isNew || isDirty(current)) {
         if (!(await saveWith(current.savedHash))) return null
+      }
+      if (current.grant === cutRef.current) {
+        setError({ kind: 'run', message: en['editor.cut.field'] })
+        return null
       }
       setBusy('starting')
       const r = await runGrant(current.grant, inputs, shownVersion(current.analysis)).finally(() => setBusy(null))
@@ -376,14 +405,6 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
 
   const dismissError = useCallback(() => setError(null), [])
 
-  const saveAndLeave = useCallback(async () => {
-    const pending = leave
-    await save()
-    if (docRef.current && !isDirty(docRef.current) && pending) {
-      setLeave(null)
-      await attemptAction(pending.run)
-    }
-  }, [attemptAction, leave, save])
   const discardAndLeave = useCallback(async () => {
     const pending = leave
     setLeave(null)
@@ -429,6 +450,13 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       .finally(() => (attempt.current = null))
     return attempt.current
   }, [attemptSave, onSaveRefused])
+  // The leave prompt's "Save": the same attempt, so a field that is not in the graph stops it.
+  const saveAndLeave = useCallback(async () => {
+    const pending = leave
+    if (!pending || !(await saveBeforeLeave())) return
+    setLeave(null)
+    await attemptAction(pending.run)
+  }, [attemptAction, leave, saveBeforeLeave])
   const leaveAsked = useCallback(() => {
     askedAt.current = refused.current
   }, [])
@@ -438,7 +466,10 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   // whether grants survive a restart is #505.
   useEngineChanges((state) => {
     if (state !== 'running') {
-      if (docRef.current) setCutGrant(docRef.current.grant)
+      if (docRef.current) {
+        cutRef.current = docRef.current.grant
+        setCutGrant(cutRef.current)
+      }
       return
     }
     // "Restart the engine" is stale advice once it runs.
@@ -487,6 +518,6 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     return () => window.removeEventListener('focus', onFocus)
   }, [grant, setDoc])
 
-  return { doc, busy, error, recent, disconnected: doc !== null && doc.grant === cutGrant, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, saveAndRun, keepMine, reload, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
+  return { doc, busy, error, recent, disconnected: doc !== null && doc.grant === cutGrant, typed, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, saveAndRun, keepMine, reload, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
 }
 

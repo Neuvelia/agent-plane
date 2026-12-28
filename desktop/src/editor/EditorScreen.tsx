@@ -102,7 +102,7 @@ function Banners({ g }: { g: GraphDocument }) {
   const { t } = useI18n()
   return (
     <>
-      {g.disconnected && g.doc && <CutOff key={g.doc.grant} doc={g.doc} />}
+      {g.disconnected && g.doc && <CutOff key={g.doc.grant} doc={g.doc} typed={g.typed} />}
       {g.error && (
         <div className="v2-banner bad" role="alert" data-testid="editor-error">
           <span>{t(g.error.kind === 'open' ? 'editor.openFailed' : g.error.kind === 'edit' ? 'editor.opFailed' : g.error.kind === 'run' ? 'editor.runFailed' : 'editor.saveFailed', { message: g.error.message })}</span>
@@ -132,13 +132,17 @@ function Banners({ g }: { g: GraphDocument }) {
 }
 
 /** The open graph lost its grant with the engine (#505): what that means for the text, and a way to keep it. */
-function CutOff({ doc }: { doc: DocState }) {
+function CutOff({ doc, typed }: { doc: DocState; typed: boolean }) {
   const { t } = useI18n()
   const [copied, setCopied] = useState<boolean | null>(null)
   const unsaved = doc.isNew || isDirty(doc)
   return (
     <div className="v2-banner warn" data-testid="graph-disconnected">
-      <span role="alert">{t(!unsaved ? 'editor.cut.clean' : doc.isNew ? 'editor.cut.new' : 'editor.cut.unsaved')}</span>
+      {/* Not an alert: the engine notice above it already is one. */}
+      <span role="status">
+        {t(unsaved ? (doc.isNew ? 'editor.cut.new' : 'editor.cut.unsaved') : typed ? 'editor.cut.typed' : 'editor.cut.clean')}
+        {unsaved && typed && ` ${t('editor.cut.fields')}`}
+      </span>
       {unsaved && (
         <span className="row">
           <span role="status">{copied === null ? '' : t(copied ? 'editor.cut.copied' : 'editor.cut.copyFailed')}</span>

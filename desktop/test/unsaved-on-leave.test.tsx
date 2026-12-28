@@ -320,7 +320,7 @@ describe('Save on the way out', () => {
     expect(saves()[0]![2]).toMatchObject({ text: edited.text })
   })
 
-  const rename = (text: string) => g.applyOps([{ op: 'rename_node', id: 'a', new_id: text }], { quiet: true }).then((r) => r.ok || (r.stale ? KEPT : false))
+  const rename = (text: string) => g.applyOps([{ op: 'rename_node', id: 'a', new_id: text }], { quiet: true }).then((r) => r.ok || (r.kept ? KEPT : false))
   const slowEdits = () => {
     const answers: ((a: Answer) => void)[] = []
     request.mockImplementation((method, path) => (path === '/graphs/edit' ? new Promise((r) => answers.push(r)) : Promise.resolve(method === 'PUT' ? saved : { status: 500, body: {} })))

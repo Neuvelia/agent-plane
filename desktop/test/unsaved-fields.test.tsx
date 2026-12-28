@@ -110,7 +110,7 @@ describe('the reason goes away with the refused value', () => {
 describe('what an edit answers', () => {
   it('tells a dropped edit from a refused one, and counts a refused preview of typed text', async () => {
     const g = {
-      applyOps: vi.fn(async () => ({ ok: false, message: 'changed', stale: true })),
+      applyOps: vi.fn(async () => ({ ok: false, message: 'changed', kept: true })),
       previewOps: vi.fn(async () => ({ ok: false, refused: true, message: 'no' })),
     } as unknown as GraphDocument
     let edits!: Edits
