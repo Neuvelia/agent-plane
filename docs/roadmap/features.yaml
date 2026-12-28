@@ -3960,7 +3960,7 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: partial
+    status: done
     owner_package: workspace-manager
     depends_on: ["F3.9", "F2.10"]
     spec: docs/features/F3.9d-blast-radius-v0.md
@@ -4072,7 +4072,7 @@ features:
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187, 332, 368, 375]
-    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): poziom liczony w runtime przy węźle Human i zapisany w approval_requested (schemat zdarzeń 20), run.ApprovalRequest i GET /approvals; T4 (#375): desktop pokazuje zapisany poziom i powody w panelu zatwierdzenia i Skrzynce, bez liczenia; T5 (#187): pozwolenia i naruszenia zapisane przez F3.9a są wejściami poziomu (poprawka ADR-0078 z 2026-12-28); otwarta luka: tekst permission_unknown w desktopie mówi tylko o braku deklaracji, a nie o uprawnieniu niezastosowanym. Do decyzji właściciela: czy policy.human_gate_at ma czytać network: on jako L3. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. Żaden producent nie osiąga L1, dopóki F3.9b nie utrzyma network: off."
+    note: "T1 (#332): tabela decyzyjna w internal/domain/blastradius; T2: statyczna walidacja policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): poziom liczony w runtime przy węźle Human i zapisany w approval_requested (schemat zdarzeń 20), run.ApprovalRequest i GET /approvals; T4 (#375): desktop pokazuje zapisany poziom i powody w panelu zatwierdzenia i Skrzynce, bez liczenia; T5 (#187): pozwolenia i naruszenia zapisane przez F3.9a są wejściami poziomu (poprawka ADR-0078 z 2026-12-28); teksty powodów w desktopie zaktualizowane. Do decyzji właściciela: czy policy.human_gate_at ma czytać network: on jako L3. Model konsekwencji (L1–L3) i zatwierdzanie według niego, przeniesione z F2.10 (D14, ADR-0071). Spec i ADR-0078 accepted; sześć decyzji zaakceptowanych przez właściciela 2026-12-18. Żaden producent nie osiąga L1, dopóki F3.9b nie utrzyma network: off."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
