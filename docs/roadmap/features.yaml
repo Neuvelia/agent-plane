@@ -493,6 +493,7 @@ features:
         evidence:
           - "internal/runtime/unit_integration_test.go::TestUnitsBarrierScopedRetryAndExhaustion"
           - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
+          - "cmd/agentplane/unit_test_gate_test.go::TestCLIFakeCodexUnitRejectedByTestIsCorrectedWithoutRerunningSibling"
       - id: F1.7-AC2
         text: "A, B i D zachowują wcześniejsze accepted outputs."
         status: met
