@@ -2246,7 +2246,8 @@ async function secondStart(previous) {
         await page.waitForSelector(`[data-testid="loop-on"] li:has-text("${name}")`)
         await page.selectOption('[data-testid="binding-from"]', `candidate.outputs.${from}`)
         await page.selectOption('[data-testid="binding-to"]', `gate.inputs.${name}`)
-        await page.waitForFunction((b) => document.querySelector('[data-testid="loop-bindings"]')?.textContent?.includes(b), `gate.inputs.${name}`)
+        // The listed binding, not the whole panel: the "to" selector offers this very target as an option before the binding is applied (#535).
+        await page.waitForFunction((b) => [...document.querySelectorAll('[data-testid="loop-bindings"] li')].some((li) => li.textContent?.includes(b)), `→ gate.inputs.${name}`)
       }
       await chooseKind(scope, loopKinds[i])
       await fillMissing(scope)
