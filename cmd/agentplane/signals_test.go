@@ -52,6 +52,9 @@ func TestInterruptContextCountsSignals(t *testing.T) {
 	if !closedWithin(t, ctx.Done()) {
 		t.Fatal("the first signal must cancel the context")
 	}
+	if run.IsHangup(context.Cause(ctx)) {
+		t.Fatal("SIGTERM is no hangup")
+	}
 	if reason, ok := run.ReasonOf(context.Cause(ctx)); !ok || reason != run.CancelInterrupt {
 		t.Fatalf("cause = %v, want typed interrupt", context.Cause(ctx))
 	}
@@ -80,6 +83,9 @@ func TestRepeatedHangupDoesNotEscalate(t *testing.T) {
 	signals <- syscall.SIGHUP
 	if !closedWithin(t, ctx.Done()) {
 		t.Fatal("a hangup must cancel the context")
+	}
+	if !run.IsHangup(context.Cause(ctx)) {
+		t.Fatal("the cause must name the hangup")
 	}
 	if reason, ok := run.ReasonOf(context.Cause(ctx)); !ok || reason != run.CancelInterrupt {
 		t.Fatalf("cause = %v, want typed interrupt", context.Cause(ctx))

@@ -26,7 +26,8 @@ import (
 )
 
 // serveStdin is replaced in tests. The server exits when it is closed, which is
-// how a desktop shell that spawned it takes it down with itself.
+// how a desktop shell that spawned it takes it down with itself. A terminal that
+// ended is first given the time of its hangup signal (hangupwait.go).
 var serveStdin io.Reader = os.Stdin
 
 // serveCommand starts the loopback API (ADR-0019). It prints exactly one JSON
@@ -102,8 +103,12 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	serveCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	stdin := serveStdin // read once, before the announcement a parent waits for
+	wait := newHangupWait(stdin)
 	go func() {
 		_, _ = io.Copy(io.Discard, stdin)
+		if wait.onTerminal() {
+			wait.cancelled(serveCtx)
+		}
 		cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	}()
 	server := &api.Server{

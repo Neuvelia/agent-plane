@@ -62,7 +62,8 @@ type LiveRun struct {
 	withdrawn bool
 }
 
-// Finished reports whether the run reached run_finished or failed to persist.
+// Finished reports whether the run gets no further event: it reached
+// run_finished, failed to persist or stopped without ending.
 func (r *LiveRun) Finished() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -266,6 +267,16 @@ func (s *Slot) Stop(why string) {
 	select {
 	case <-s.Started:
 		s.live.stop(why)
+	default:
+	}
+}
+
+// close ends the streams of a run whose work has returned: a run that a hangup
+// suspended appends no run_finished (ADR-0091).
+func (s *Slot) close() {
+	select {
+	case <-s.Started:
+		s.live.end()
 	default:
 	}
 }

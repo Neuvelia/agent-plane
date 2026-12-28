@@ -11,6 +11,7 @@ graph semantics, scheduler transitions or event schemas.
 | --- | --- |
 | Process entry and broken pipes | `main.go` |
 | Signal counting (1st interrupt, 2nd escalate, 3rd default; SIGHUP only interrupts), `--cancel-grace` and `--run-timeout` | `signals.go`, `cancelgrace.go`, `runtimeout.go` |
+| Wait for the signal of a terminal that closed (approval prompt, `--watch`, stdin of `serve`; ADR-0091) | `hangupwait.go` |
 | Command routing, `run` flags and preflight | `cli.go` |
 | What `run` and `runs resume` share: runtime options, executor, watch, writer close, exit codes, output | `runshared.go` |
 | `runs resume` (F3.3 T4b-2): flags and order (`resumecmd.go`), preconditions and composition (`resumeprepare.go`), planner facts and values (`resumeplan.go`), manifest revalidation and workspace directory (`resumelaunch.go`), refusals and warnings (`resumereport.go`), masking of secret values in what the command prints by itself (`resumesecrets.go`), the refs of an isolated run (`resumeisolation.go`) | `resume*.go` |
@@ -52,7 +53,10 @@ graph semantics, scheduler transitions or event schemas.
   with the typed cause `interrupt` (ADR-0028) and starts the graceful stop, the
   second SIGINT/SIGTERM (never a SIGHUP) closes the escalation channel (`proctree.Policy.Escalate`, skips the
   rest of the grace) and restores default SIGINT/SIGTERM handling so the third
-  ends the process. A SIGHUP ignored at start (`nohup`) is never registered. `run` and `serve` take `--cancel-grace` (default 5s, at most 10m)
+  ends the process. A SIGHUP ignored at start (`nohup`) is never registered. The
+  cause says whether the first signal was a SIGHUP (`run.CancelCause.Hangup`); the runtime then suspends a run that
+  stores accepted values (ADR-0091): `run.RunInterrupted`, exit 130, no `run_finished`. Whatever reacts to the end of
+  a terminal stream must first wait with `hangupWait`, or a closed terminal would cancel such a run. `run` and `serve` take `--cancel-grace` (default 5s, at most 10m)
   and hand one `proctree.Policy` to every Shell, Gate and adapter row
   (`adaptersFor`, `selectExecutor`); `TimeLimits.AbandonBound` is grace + 2s. On Windows the grace applies to Shell nodes (CTRL_BREAK, then `TerminateJobObject`; capped at 0.5s without a console; F3.4a); Agent adapters do not run there yet.
   `serve` cancels its runs with the `interrupt` cause when it stops, never a

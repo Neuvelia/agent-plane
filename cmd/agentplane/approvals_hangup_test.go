@@ -35,7 +35,7 @@ func endedPrompt(ctx context.Context, t *testing.T, after func(time.Duration) <-
 	if err != nil {
 		t.Fatal(err)
 	}
-	decisions := cliDecisions{prompt: bufio.NewReader(strings.NewReader("")), out: io.Discard, turn: make(chan struct{}, 1), after: after}
+	decisions := cliDecisions{prompt: bufio.NewReader(strings.NewReader("")), out: io.Discard, turn: make(chan struct{}, 1), wait: hangupWait{after: after}}
 	options := rt.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: 1, Decisions: decisions}
 	result, err := rt.Run(ctx, def, nil, shell.Executor{}, options)
 	if err != nil {
@@ -90,7 +90,7 @@ func TestPromptIgnoresAnAnswerCutByTheEndOfInput(t *testing.T) {
 		"y": {}, "yes": {}, "n": {}, "maybe\ny": {},
 		"y\n": {true, true}, "n\n": {true, false},
 	} {
-		decisions := cliDecisions{prompt: bufio.NewReader(strings.NewReader(input)), out: io.Discard, turn: make(chan struct{}, 1), after: func(time.Duration) <-chan time.Time { return over }}
+		decisions := cliDecisions{prompt: bufio.NewReader(strings.NewReader(input)), out: io.Discard, turn: make(chan struct{}, 1), wait: hangupWait{after: func(time.Duration) <-chan time.Time { return over }}}
 		decision, err := decisions.Decide(context.Background(), run.ApprovalRequest{NodeID: "ask"})
 		if (err == nil) != want.decided || decision.Approve != want.approve {
 			t.Errorf("input %q: %+v, %v", input, decision, err)

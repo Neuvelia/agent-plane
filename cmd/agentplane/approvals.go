@@ -10,7 +10,6 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"time"
 	"unicode"
 
 	"golang.org/x/term"
@@ -24,13 +23,6 @@ import (
 // --reject.
 const decidedByFlag = "decided by command-line flag"
 
-// hangupGrace is how long the prompt waits for a cancellation after its input
-// ends. A closing terminal ends the input before its SIGHUP has cancelled the
-// run (#509); without the wait that run would be recorded as failed and exit 4
-// instead of cancelled and 130. Neither can be resumed. Ctrl+D waits this long
-// too.
-const hangupGrace = 250 * time.Millisecond
-
 // cliDecisions answers human nodes from --approve/--reject flags first and,
 // on an interactive terminal, by prompting. It never decides unlisted nodes
 // without a person: preflight fails instead (ADR-0017).
@@ -42,8 +34,8 @@ type cliDecisions struct {
 	// same time, but a person answers one question at a time, and one
 	// terminal reader must never be shared between concurrent readers.
 	turn chan struct{}
-	// after replaces time.After in tests; nil uses it.
-	after func(time.Duration) <-chan time.Time
+	// wait is the time a cancellation has after the end of the input.
+	wait hangupWait
 }
 
 //nolint:gocognit,gocyclo // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
@@ -105,18 +97,13 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 }
 
 // endOfInput is why a prompt whose input ended has no decision: the
-// cancellation that arrives within hangupGrace, else the closed terminal.
+// cancellation of a terminal that closed, else the end itself. Without the wait
+// a hangup would be recorded as a failed node and exit 4 (#509).
 func (c cliDecisions) endOfInput(ctx context.Context) error {
-	after := c.after
-	if after == nil {
-		after = time.After
-	}
-	select {
-	case <-ctx.Done():
+	if c.wait.cancelled(ctx) {
 		return ctx.Err()
-	case <-after(hangupGrace):
-		return errors.New("terminal closed before a decision")
 	}
+	return errors.New("terminal closed before a decision")
 }
 
 // continuation starts every line of a prompt or context value after its first,
@@ -193,6 +180,7 @@ func decisionProvider(def *graph.Definition, approve, reject inputFlags, interac
 	if interactive {
 		provider.prompt = bufio.NewReader(stdin)
 		provider.turn = make(chan struct{}, 1)
+		provider.wait = newHangupWait(stdin)
 		return provider, nil
 	}
 	for _, id := range ids {

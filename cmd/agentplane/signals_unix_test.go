@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
 	"strconv"
 	"syscall"
 	"testing"
@@ -83,9 +84,9 @@ func (r signalledRun) hangUp(t *testing.T) {
 	}
 }
 
-// assertCancelled checks what a hangup must leave behind: exit 130, no process
-// of the node and the cancel in the stored log.
-func (r signalledRun) assertCancelled(t *testing.T) {
+// assertStopped checks what every hangup must leave behind: exit 130 and no
+// process of the node.
+func (r signalledRun) assertStopped(t *testing.T) {
 	t.Helper()
 	if code := exitCodeOf(t, r.command.Wait()); code != exitInterrupted {
 		t.Fatalf("exit %d, want %d", code, exitInterrupted)
@@ -95,6 +96,12 @@ func (r signalledRun) assertCancelled(t *testing.T) {
 			t.Errorf("process %s is still alive", strconv.Itoa(pid))
 		}
 	}
+}
+
+// assertCancelled is assertStopped with the cancel in the stored log.
+func (r signalledRun) assertCancelled(t *testing.T) {
+	t.Helper()
+	r.assertStopped(t)
 	runStore := store.Store{Dir: r.store}
 	runs, err := runStore.List()
 	if err != nil || len(runs) != 1 {
@@ -126,11 +133,14 @@ func TestHangupCancelsTheRunLikeSIGTERM(t *testing.T) {
 // After a hangup nobody reads the output any more. The shutdown still completes
 // and the exit code still says interrupted.
 // roadmap: F3.4-AC1
-func TestHangupWithDeadOutputStillCancels(t *testing.T) {
+func TestHangupWithDeadOutputStillStopsTheRun(t *testing.T) {
 	if signal.Ignored(syscall.SIGHUP) {
 		t.Skip("SIGHUP is ignored in this test process")
 	}
-	for name, flags := range map[string][]string{"watch": {"--watch"}, "text": nil, "json": {"--json"}} {
+	for name, flags := range map[string][]string{
+		"watch": {"--watch"}, "text": nil, "json": {"--json"},
+		"resumable watch": {"--watch", "--resumable"}, "resumable text": {"--resumable"}, "resumable json": {"--json", "--resumable"},
+	} {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
 			defer cancel()
@@ -153,7 +163,13 @@ func TestHangupWithDeadOutputStillCancels(t *testing.T) {
 				}
 			}
 			started.hangUp(t)
-			started.assertCancelled(t)
+			if !slices.Contains(flags, "--resumable") {
+				started.assertCancelled(t)
+				return
+			}
+			started.assertStopped(t)
+			s := store.Store{Dir: started.store}
+			requireHungUp(t, s, onlyRunID(t, s.Dir), "process_terminated work")
 		})
 	}
 }
@@ -163,10 +179,17 @@ func TestHangupWithDeadOutputStillCancels(t *testing.T) {
 // roadmap: F3.4-AC1
 func TestIgnoredHangupStaysIgnored(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh")
+	for name, flags := range map[string][]string{"ordinary": nil, "resumable": {"--resumable"}} {
+		t.Run(name, func(t *testing.T) { finishThroughHangup(t, flags...) })
+	}
+}
+
+func finishThroughHangup(t *testing.T, flags ...string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
 	defer cancel()
 	nohup := []string{"/bin/sh", "-c", `trap '' HUP; exec "$0" "$@"`}
-	started, tree := startSignalledRun(ctx, t, nohup, nil)
+	started, tree := startSignalledRun(ctx, t, nohup, nil, flags...)
 	started.hangUp(t)
 	// The background child is ended first: a node that exits and leaves a
 	// process behind is not a clean success.

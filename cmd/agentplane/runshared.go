@@ -157,10 +157,23 @@ func (o runOutput) execute(ctx context.Context, job runJob) int {
 	defer watch.stop()
 	done := o.start(runCtx, job)
 	code := o.conclude(job, done, watch)
+	if done.result.State == run.RunInterrupted && done.persist == nil {
+		o.announceSuspended(job, done.result.RunID)
+	}
 	if ctx.Err() != nil && runExitCode(done) == exitInterrupted {
 		return exitInterrupted
 	}
 	return code
+}
+
+// announceSuspended says how to continue a run that a hangup interrupted. The
+// document of --json does not show the event, so the line that names it is
+// added. Usually nobody reads this any more: a failed write changes nothing.
+func (o runOutput) announceSuspended(job runJob, id events.RunID) {
+	if o.jsonMode {
+		_, _ = fmt.Fprintln(o.stderr, interruptedText(events.InterruptedHangup))
+	}
+	_, _ = fmt.Fprintf(o.stderr, "Run %s is not finished. To continue it: agentplane runs resume %s --store-dir %s\n", id, id, shellQuote(job.storeDir))
 }
 
 // conclude finishes the watch view and presents what the run did.
@@ -219,10 +232,11 @@ func startFailure(err error) runFailure {
 	return runFailure{exit: exitInternal, status: statusError, problem: &cliError{Kind: "internal", Message: err.Error()}}
 }
 
-// watchView is the --watch rendering of one run; finish is nil without it.
+// watchView is the --watch rendering of one run; finish is nil without it. stop
+// ends what the view started.
 type watchView struct {
 	finish func([]events.Event) error
-	stop   context.CancelFunc
+	stop   func()
 }
 
 // startWatch connects the live view to options and returns the run's context.
@@ -234,17 +248,37 @@ func (o runOutput) startWatch(ctx context.Context, options *runtime.Options) (co
 	live := make(chan events.Event)
 	options.LiveEvents = live
 	replay := make(chan []events.Event, 1)
-	done := make(chan error, 1)
+	done, failed := make(chan error, 1), make(chan struct{})
+	stopped := cancelOnFailedOutput(watchCtx, failed, newHangupWait(o.stdout, o.stderr), cancelWatch)
 	go func() {
 		renderer := newEventRenderer(o.stdout, o.stderr, true)
-		done <- renderWatchEvents(renderer, live, replay, cancelWatch)
+		done <- renderWatchEvents(renderer, live, replay, func() { close(failed) })
 	}()
 	finish := func(retained []events.Event) error {
 		close(live)
 		replay <- retained
 		return awaitWatchOutput(ctx, done, watchOutputGrace)
 	}
-	return watchCtx, watchView{finish: finish, stop: cancelWatch}
+	return watchCtx, watchView{finish: finish, stop: func() { cancelWatch(); <-stopped }}
+}
+
+// cancelOnFailedOutput cancels the run once its output failed, unless the signal
+// of a closed terminal does it first. It waits beside the renderer, which must go
+// on taking events. The returned channel closes when it is done, at the latest
+// when ctx ends.
+func cancelOnFailedOutput(ctx context.Context, failed <-chan struct{}, wait hangupWait, cancel context.CancelFunc) <-chan struct{} {
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		select {
+		case <-failed:
+			if !wait.cancelled(ctx) {
+				cancel()
+			}
+		case <-ctx.Done():
+		}
+	}()
+	return stopped
 }
 
 // runExitCode is the exit code of a run that returned (F0.7, F3.4 Q4).
@@ -254,6 +288,8 @@ func runExitCode(done finishedRun) int {
 		return exitInternal
 	case done.result.State == run.RunSucceeded:
 		return exitOK
+	case done.result.State == run.RunInterrupted:
+		return exitInterrupted
 	case done.result.State != run.RunCancelled:
 		return exitRun
 	case done.result.Reason == run.CancelRunTimeout:
@@ -281,11 +317,8 @@ func (o runOutput) present(job runJob, done finishedRun) int {
 // renderResult is the text output after the run.
 func (o runOutput) renderResult(done finishedRun) error {
 	if !o.watch {
-		renderer := newEventRenderer(o.stdout, o.stderr, false)
-		for _, event := range done.result.Events {
-			if err := renderer.Event(event); err != nil {
-				return err
-			}
+		if err := newEventRenderer(o.stdout, o.stderr, false).replay(done.result.Events); err != nil {
+			return err
 		}
 	}
 	if done.result.Failure != nil {

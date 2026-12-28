@@ -22,8 +22,8 @@ func escalation(ctx context.Context) <-chan struct{} {
 }
 
 // interruptContext returns the context of one CLI process and counts signals
-// on signals: the first cancels it with the typed cause "interrupt" and starts
-// the graceful shutdown, the second closes the channel behind escalation(ctx)
+// on signals: the first cancels it with the typed cause "interrupt", which says
+// whether it was a hangup (ADR-0091), and starts the graceful shutdown, the second closes the channel behind escalation(ctx)
 // and calls reset, which restores the default signal behaviour so a third
 // signal ends the process. A SIGHUP cancels like the other two but never
 // escalates: one closing terminal can deliver it twice (the shell and the
@@ -32,7 +32,9 @@ func escalation(ctx context.Context) <-chan struct{} {
 func interruptContext(signals <-chan os.Signal, reset func()) (context.Context, context.CancelCauseFunc) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	escalate := make(chan struct{})
-	go countSignals(signals, func() { cancel(run.CancelCause{Reason: run.CancelInterrupt}) }, func() {
+	go countSignals(signals, func(sig os.Signal) {
+		cancel(run.CancelCause{Reason: run.CancelInterrupt, Hangup: sig == syscall.SIGHUP})
+	}, func() {
 		close(escalate)
 		reset()
 	})
@@ -41,11 +43,12 @@ func interruptContext(signals <-chan os.Signal, reset func()) (context.Context, 
 
 // countSignals calls first on the first signal and second on the next one that
 // is not a SIGHUP, then returns.
-func countSignals(signals <-chan os.Signal, first, second func()) {
-	if _, ok := <-signals; !ok {
+func countSignals(signals <-chan os.Signal, first func(os.Signal), second func()) {
+	sig, ok := <-signals
+	if !ok {
 		return
 	}
-	first()
+	first(sig)
 	for sig := range signals {
 		if sig != syscall.SIGHUP {
 			second()
