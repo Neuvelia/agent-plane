@@ -20,6 +20,7 @@ const opened = structuredClone(shell) as typeof shell & { definition: { nodes: {
 opened.definition.nodes.build.config.env = { A: '1' }
 const binding = { kind: 'edge' as const, from: 'build.outputs.stdout', to: 'report.inputs.text' }
 let engine: (s: EngineStateName) => void
+let lose: (grants: string[]) => void
 let saveBeforeLeave: () => Promise<boolean>
 let root: Root
 let host: HTMLDivElement
@@ -45,6 +46,8 @@ beforeEach(async () => {
   request.mockReset().mockImplementation(answerOpen)
   const listeners = new Set<(s: EngineStateName) => void>()
   engine = (s) => listeners.forEach((l) => l(s))
+  const lost = new Set<(grants: string[]) => void>()
+  lose = (grants) => lost.forEach((l) => l(grants))
   Object.assign(window, {
     agentplane: {
       request,
@@ -54,6 +57,7 @@ beforeEach(async () => {
       setUnsaved: () => undefined,
       onSaveBeforeLeave: (handler: () => Promise<boolean>) => ((saveBeforeLeave = handler), () => undefined),
       onEngineState: (l: (s: EngineStateName) => void) => (listeners.add(l), () => void listeners.delete(l)),
+      onGraphsLost: (l: (grants: string[]) => void) => (lost.add(l), () => void lost.delete(l)),
     },
   })
   host = document.createElement('div')
@@ -74,7 +78,7 @@ async function mount(screen = false) {
   await act(async () => root.render(createElement(Probe, { screen })))
   await run(() => g.open())
 }
-const cut = () => run(() => (engine('stopped'), engine('starting'), engine('running')))
+const cut = () => run(() => (engine('stopped'), engine('starting'), lose(['g']), engine('running')))
 const find = (label: string) => host.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!
 const byId = (id: string) => host.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!
 async function type(input: HTMLInputElement, text: string) {

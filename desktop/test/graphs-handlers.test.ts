@@ -41,10 +41,17 @@ function setup(over: Partial<GraphDeps> = {}) {
 }
 
 describe('graph handlers (main process)', () => {
-  it('opens a graph and returns only a grant and a label, never the path', async () => {
+  const HANDLE = /^[0-9a-f]{32}$/
+
+  it('opens a graph and returns only a handle and a label, never the path', async () => {
     const { h, calls, recents } = setup()
     const r = await h.openGraph()
-    expect(r).toEqual({ ok: true, grant: 'grant1', label: 'open.yaml', exists: true })
+    expect(r).toEqual({ ok: true, grant: expect.stringMatching(HANDLE), label: 'open.yaml', exists: true })
+    // The engine's grant stays in main; a request names the graph by the handle.
+    const handle = 'grant' in r ? r.grant : ''
+    expect(h.translate({ grant: handle, text: 't' })).toEqual({ grant: 'grant1', text: 't' })
+    expect(h.translate({ graph_grant: handle, inputs: [] })).toEqual({ graph_grant: 'grant1', inputs: [] })
+    expect(h.translate({ grant: 'forged' })).toEqual({ grant: 'forged' })
     expect(JSON.stringify(r)).not.toContain('/secret')
     expect(calls[0]).toEqual({ method: 'POST', path: '/graphs/grants', body: { path: '/secret/dir/open.yaml', mode: 'open' } })
     expect(recents.items.map((i) => i.path)).toEqual(['/secret/dir/open.yaml'])
@@ -80,7 +87,7 @@ describe('graph handlers (main process)', () => {
     expect(await down.h.openGraph()).toMatchObject({ ok: false, code: 'unavailable' })
   })
 
-  it('touches the recent list only for a grant main itself issued', async () => {
+  it('touches the recent list only for a handle main itself issued', async () => {
     const { h, recents } = setup()
     const made = await h.newGraph()
     expect(h.touchRecent('forged')).toBe(false)

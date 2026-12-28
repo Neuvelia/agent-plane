@@ -10,6 +10,7 @@ export interface GraphDeps {
   showOpen(options: object): Promise<{ canceled: boolean; filePaths: string[] }>
   showSave(options: object): Promise<{ canceled: boolean; filePath?: string }>
   recents: Recents
+  onLost?(handles: string[]): void
 }
 
 export function createGraphHandlers(deps: GraphDeps): {
@@ -19,4 +20,8 @@ export function createGraphHandlers(deps: GraphDeps): {
   openRecentGraph(id: unknown): Promise<GraphResult>
   touchRecent(grant: unknown): boolean
   closeGraph(grant: unknown): Promise<boolean>
+  translate(body: unknown): unknown
+  forgetGrants(): void
+  registerAll(): Promise<void>
+  closeAll(): Promise<void>
 }

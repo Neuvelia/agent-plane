@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { en } from '../i18n/en'
-import { bridgeMessage, useEngineChanges } from '../engine'
+import { bridgeMessage, useEngineChanges, useGraphsLost } from '../engine'
 import type { GraphGrantResult, RecentGraph } from '../types'
 import { useI18n } from '../i18n'
 import type { Op, OpenResponse, OpResult } from './types'
@@ -28,7 +28,7 @@ export interface GraphDocument {
   busy: 'opening' | 'saving' | 'starting' | null
   error: EditorError | null
   recent: RecentGraph[]
-  /** The engine stopped or restarted while this graph was open: its grant is gone, so it cannot be saved (#505). */
+  /** A restarted engine did not take this graph's file back, so it cannot be saved (#505). */
   disconnected: boolean
   /** Something typed is in a field and not in the draft. */
   typed: boolean
@@ -93,7 +93,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const docRef = useRef(doc)
   const validateSeq = useRef(0)
   const [tick, setTick] = useState(0)
-  // The grant that was open when the engine went away. A graph opened later has another.
+  // The grant that did not come back after a restart. A graph opened later has another.
   const [cutGrant, setCutGrant] = useState<string | null>(null)
   // The same, for a commit that happens before the next render.
   const cutRef = useRef<string | null>(null)
@@ -270,7 +270,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const applyOps = useCallback(async (ops: Op[], opts?: { quiet?: boolean }): Promise<ApplyResult> => {
     const current = docRef.current
     if (!current) return { ok: false, message: 'no graph is open' }
-    // No request: the engine that knew this grant is gone, so no verdict can come (#505).
+    // No request: no engine knows this grant, so no verdict can come (#505).
     if (current.grant === cutRef.current) {
       refused.current++
       const message = en['editor.cut.field']
@@ -468,16 +468,17 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   }, [])
   useEffect(() => window.agentplane?.onSaveBeforeLeave?.(saveBeforeLeave, leaveAsked), [saveBeforeLeave, leaveAsked])
 
-  // A restarted engine knows no grant of the old one. Saying so is all that happens here:
-  // whether grants survive a restart is #505.
+  // Main registers open files again after a restart and names those the engine did not take (#505).
+  useGraphsLost((grants) => {
+    const open = docRef.current?.grant
+    if (open === undefined || !grants.includes(open)) return
+    cutRef.current = open
+    setCutGrant(open)
+    setTyped(holdsInput())
+  })
+
   useEngineChanges((state) => {
-    if (state !== 'running') {
-      if (docRef.current) {
-        cutRef.current = docRef.current.grant
-        setCutGrant(cutRef.current)
-      }
-      return
-    }
+    if (state !== 'running') return
     // "Restart the engine" is stale advice once it runs.
     setError((e) => (e?.message === bridgeMessage(undefined) ? null : e))
     // Checking text needs no grant: a check that failed meanwhile is made again.

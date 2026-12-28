@@ -82,17 +82,19 @@ export class NewRunSession {
     if (this.state.graph) this.release(this.state.graph.grant)
   }
 
-  /** The engine stopped or restarted: what is on screen stays, but it cannot be checked or started any more. */
-  disconnect(): void {
-    if (this.disposed || !this.state.graph) return
+  /** The restarted engine did not take the chosen graph back: what is on screen stays, but it cannot be checked or started. */
+  lost(grants: string[]): void {
+    if (this.disposed || !this.state.graph || !grants.includes(this.state.graph.grant)) return
     // An inspection still under way belongs to the old grant.
     this.inspection++
     this.set({ disconnected: true, validating: false, validation: null, validationError: translate('newrun.check.cut'), startError: null, reviewing: false, saving: false })
   }
 
-  /** The engine is running again: read what it knows. The chosen graph waits for the person (#505). */
+  /** The engine is running again: read what it knows, the chosen graph included. */
   reconnect(): void {
     if (this.disposed) return
+    const g = this.state.graph
+    if (g && !this.state.disconnected && !this.state.busy) void this.inspect(g, true)
     void this.refreshRecent()
     void this.rereadCapabilities()
     void this.refreshRepositories()

@@ -1,0 +1,181 @@
+// A graph grant dies with its engine; main registers the files it holds again (#505). The files are
+// real, the engine is a fake that answers POST /graphs/grants as the Go API does.
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createGraphHandlers, type GraphDeps } from '../electron/graphs.cjs'
+
+type Answer = Awaited<ReturnType<GraphDeps['request']>>
+
+let dir: string
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'ap505-'))))
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+function answerGrant(body: { path: string; mode: string }, id: string): Answer {
+  const info = existsSync(body.path) ? lstatSync(body.path) : null
+  if (body.mode === 'open' && !info) return { status: 404, body: { error: { code: 'not_found' } } }
+  if (body.mode === 'open' && !info!.isFile()) return { status: 422, body: { error: { code: 'not_regular' } } }
+  if (body.mode === 'create' && info) return { status: 409, body: { error: { code: 'exists' } } }
+  return { status: 201, body: { grant: id, label: 'a.yaml', exists: info !== null } }
+}
+
+function setup() {
+  const calls: { method: string; path: string; body?: any }[] = []
+  const lost: string[][] = []
+  let issued = 0
+  let next = ''
+  const engine = { hold: undefined as ((path: string) => Promise<void> | void) | undefined }
+  const h = createGraphHandlers({
+    request: async (method, path, body) => {
+      calls.push({ method, path, body })
+      if (method === 'DELETE') return { status: 204, body: null }
+      await engine.hold?.((body as { path: string }).path)
+      return answerGrant(body as { path: string; mode: string }, `engine${++issued}`)
+    },
+    showOpen: async () => ({ canceled: false, filePaths: [next] }),
+    showSave: async () => ({ canceled: false, filePath: next }),
+    recents: { list: () => [], pathOf: () => undefined, add: () => undefined, remove: () => undefined },
+    onLost: (handles) => lost.push(handles),
+  })
+  const open = async (file: string, create = false) => {
+    next = file
+    const r = await (create ? h.newGraph() : h.openGraph())
+    if (!('grant' in r)) throw new Error('not granted')
+    return r.grant
+  }
+  const restart = async () => {
+    h.forgetGrants()
+    calls.length = 0
+    await h.registerAll()
+  }
+  const engineGrant = (handle: string) => (h.translate({ grant: handle }) as { grant: string }).grant
+  return { h, calls, lost, engine, open, restart, engineGrant }
+}
+
+const graph = (name: string) => {
+  const file = join(dir, name)
+  writeFileSync(file, 'x')
+  return file
+}
+const granted = (calls: { method: string; body?: any }[]) => calls.filter((c) => c.method === 'POST').map((c) => [c.body.path, c.body.mode])
+
+describe('graph grants after an engine restart', () => {
+  it('registers the held file again; the handle names the new grant', async () => {
+    const s = setup()
+    const file = graph('a.yaml')
+    const handle = await s.open(file)
+    await s.restart()
+    expect(granted(s.calls)).toEqual([[file, 'open']])
+    expect(s.engineGrant(handle)).toBe('engine2')
+    expect(s.lost).toEqual([])
+  })
+
+  it('a new graph is granted for creation until it is saved, then as an existing file', async () => {
+    const s = setup()
+    const file = join(dir, 'new.yaml')
+    const handle = await s.open(file, true)
+    await s.restart()
+    expect(granted(s.calls)).toEqual([[file, 'open'], [file, 'create']])
+    expect(s.engineGrant(handle)).toBe('engine3')
+    writeFileSync(file, 'saved')
+    await s.restart()
+    expect(granted(s.calls)).toEqual([[file, 'open']])
+    expect(s.engineGrant(handle)).not.toBe(handle)
+    expect(s.lost).toEqual([])
+  })
+
+  it('a deleted file comes back for creation, so a save asks about it', async () => {
+    const s = setup()
+    const file = graph('a.yaml')
+    const handle = await s.open(file)
+    unlinkSync(file)
+    await s.restart()
+    expect(granted(s.calls)).toEqual([[file, 'open'], [file, 'create']])
+    expect(s.engineGrant(handle)).not.toBe(handle)
+  })
+
+  it('never revives a closed handle, closed while the engine was stopped', async () => {
+    const s = setup()
+    const handle = await s.open(graph('a.yaml'))
+    s.h.forgetGrants()
+    s.calls.length = 0
+    expect(await s.h.closeGraph(handle)).toBe(true)
+    await s.h.registerAll()
+    expect(s.calls).toEqual([])
+    expect(s.engineGrant(handle)).toBe(handle)
+  })
+
+  it('never revives a handle closed while its file was being registered', async () => {
+    const s = setup()
+    const handle = await s.open(graph('a.yaml'))
+    s.engine.hold = async () => void (await s.h.closeGraph(handle))
+    await s.restart()
+    expect(s.calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/graphs/grants/engine2' })
+    expect(s.engineGrant(handle)).toBe(handle)
+    expect(s.lost).toEqual([])
+  })
+
+  it('leaves a refused file dead for good and restores the others', async () => {
+    const s = setup()
+    const bad = graph('bad.yaml')
+    const lost = await s.open(bad)
+    const kept = await s.open(graph('kept.yaml'))
+    unlinkSync(bad)
+    mkdirSync(bad)
+    await s.restart()
+    expect(s.lost).toEqual([[lost]])
+    expect(s.engineGrant(lost)).toBe(lost)
+    expect(s.engineGrant(kept)).not.toBe(kept)
+    rmSync(bad, { recursive: true })
+    writeFileSync(bad, 'x')
+    await s.restart()
+    expect(granted(s.calls)).toEqual([[join(dir, 'kept.yaml'), 'open']])
+  })
+
+  it.skipIf(process.platform === 'win32')('refuses a path that now leads to another file', async () => {
+    const s = setup()
+    for (const name of ['one', 'two']) {
+      mkdirSync(join(dir, name))
+      writeFileSync(join(dir, name, 'a.yaml'), name)
+    }
+    symlinkSync(join(dir, 'one'), join(dir, 'link'))
+    const handle = await s.open(join(dir, 'link', 'a.yaml'))
+    unlinkSync(join(dir, 'link'))
+    symlinkSync(join(dir, 'two'), join(dir, 'link'))
+    await s.restart()
+    expect(s.calls).toEqual([])
+    expect(s.lost).toEqual([[handle]])
+  })
+
+  it.skipIf(process.platform === 'win32')('refuses a directory replaced by a link to elsewhere', async () => {
+    const s = setup()
+    mkdirSync(join(dir, 'real'))
+    writeFileSync(join(dir, 'real', 'a.yaml'), 'x')
+    const handle = await s.open(join(dir, 'real', 'a.yaml'))
+    renameSync(join(dir, 'real'), join(dir, 'moved'))
+    symlinkSync(join(dir, 'moved'), join(dir, 'real'))
+    await s.restart()
+    expect(s.lost).toEqual([[handle]])
+  })
+
+  it('a registration that got no answer is tried again at the next start', async () => {
+    const s = setup()
+    const handle = await s.open(graph('a.yaml'))
+    s.engine.hold = () => Promise.reject(new Error('down'))
+    await s.restart()
+    expect(s.lost).toEqual([])
+    s.engine.hold = undefined
+    await s.restart()
+    expect(s.engineGrant(handle)).not.toBe(handle)
+  })
+
+  it('forgets every handle when the page is replaced', async () => {
+    const s = setup()
+    await s.open(graph('a.yaml'))
+    await s.h.closeAll()
+    expect(s.calls.at(-1)).toMatchObject({ method: 'DELETE' })
+    await s.restart()
+    expect(s.calls).toEqual([])
+  })
+})

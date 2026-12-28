@@ -1,8 +1,14 @@
 'use strict'
 // Main-process handlers for choosing graph files (ADR-0021). The person picks a
 // file in a native dialog; main registers its path with the sidecar as a grant
-// and returns only the grant and the file name. The renderer never learns or
+// and returns only a handle and the file name. The renderer never learns or
 // supplies a path for writing, and /graphs/grants is not on its allowlist.
+//
+// A grant dies with its engine process, so the renderer holds a handle instead:
+// main maps it to the current grant, translates it in every request and registers
+// the held paths again after a restart (#505).
+const crypto = require('node:crypto')
+const fs = require('node:fs')
 const path = require('node:path')
 
 const FILTERS = [{ name: 'Graph', extensions: ['yaml', 'yml'] }]
@@ -12,22 +18,109 @@ function failure(r) {
   return { ok: false, code: (e && e.code) || 'unavailable', message: (e && e.message) || `request failed (${r.status})` }
 }
 
+/** The request keys through which the renderer names a graph. */
+const GRANT_KEYS = ['grant', 'graph_grant']
+
+/** The file a chosen path stands for, resolved as the engine does it: the directory, then the name. */
+function target(filePath) {
+  try {
+    return path.join(fs.realpathSync(path.dirname(filePath)), path.basename(filePath))
+  } catch {
+    return null
+  }
+}
+
+const issued = (r) => r.status === 201 && typeof r.body?.grant === 'string'
+
 /**
  * deps.request(method, path, body) talks to the sidecar (main only).
  * deps.showOpen / deps.showSave(options) wrap the native dialogs.
+ * deps.onLost(handles) tells the renderer which open graphs did not come back.
  */
-function createGraphHandlers({ request, showOpen, showSave, recents }) {
-  const paths = new Map() // grant -> path, held in main only, for the recent list
+function createGraphHandlers({ request, showOpen, showSave, recents, onLost = () => {} }) {
+  // handle -> { file: the path chosen, real: what it resolved to, grant: null while no engine holds it }
+  const held = new Map()
 
   async function grant(filePath, mode) {
+    const real = target(filePath)
     const r = await request('POST', '/graphs/grants', { path: filePath, mode })
-    if (r.status !== 201 || !r.body || typeof r.body.grant !== 'string') return failure(r)
-    paths.set(r.body.grant, filePath)
+    if (!issued(r)) return failure(r)
+    const handle = crypto.randomBytes(16).toString('hex')
+    held.set(handle, { file: filePath, real, grant: r.body.grant })
     if (mode === 'open') recents.add(filePath)
-    return { ok: true, grant: r.body.grant, label: r.body.label, exists: r.body.exists === true }
+    return { ok: true, grant: handle, label: r.body.label, exists: r.body.exists === true }
+  }
+
+  const revoke = (engineGrant) => request('DELETE', `/graphs/grants/${encodeURIComponent(engineGrant)}`)
+
+  // A new grant for the same file, or null. A file that is not there (never saved, or
+  // deleted meanwhile) is granted for creation, so saving meets the usual checks.
+  async function regrant({ file, real }) {
+    if (real === null || target(file) !== real || target(real) !== real) return null
+    let r = await request('POST', '/graphs/grants', { path: real, mode: 'open' })
+    if (r.status === 404) r = await request('POST', '/graphs/grants', { path: real, mode: 'create' })
+    return issued(r) ? r.body.grant : null
+  }
+
+  // True when the engine refused this file. A request that got no answer is tried
+  // again at the next start.
+  async function restore(handle, entry) {
+    let engineGrant
+    try {
+      engineGrant = await regrant(entry)
+    } catch {
+      return false
+    }
+    // Closed while the engine was asked: never revived.
+    if (held.get(handle) !== entry) {
+      if (engineGrant) await revoke(engineGrant).catch(() => undefined)
+      return false
+    }
+    if (engineGrant) entry.grant = engineGrant
+    else held.delete(handle)
+    return !engineGrant
+  }
+
+  async function close(handle) {
+    const entry = held.get(handle)
+    if (!entry) return false
+    held.delete(handle)
+    if (entry.grant === null) return true
+    const r = await revoke(entry.grant)
+    return r.status === 204
   }
 
   return {
+    /** The body the engine must see: a handle becomes its current grant. Anything else is left for the engine to refuse. */
+    translate(body) {
+      if (body === null || typeof body !== 'object') return body
+      const sent = { ...body }
+      for (const key of GRANT_KEYS) {
+        const engineGrant = held.get(sent[key])?.grant
+        if (engineGrant) sent[key] = engineGrant
+      }
+      return sent
+    },
+
+    /** The engine exited: its grants are gone with it. */
+    forgetGrants() {
+      for (const entry of held.values()) entry.grant = null
+    },
+
+    /** After a restart: registers every held file again and reports those that did not come back. */
+    async registerAll() {
+      const lost = []
+      for (const [handle, entry] of [...held]) {
+        if (entry.grant === null && held.get(handle) === entry && (await restore(handle, entry))) lost.push(handle)
+      }
+      if (lost.length > 0) onLost(lost)
+    },
+
+    /** The page was replaced: nobody holds a handle any more. */
+    async closeAll() {
+      await Promise.allSettled([...held.keys()].map(close))
+    },
+
     async openGraph() {
       const result = await showOpen({ title: 'Open a graph', properties: ['openFile'], filters: FILTERS })
       if (result.canceled || !result.filePaths[0]) return { canceled: true }
@@ -54,18 +147,14 @@ function createGraphHandlers({ request, showOpen, showSave, recents }) {
       return result
     },
 
-    /** After a first save the new file belongs in the recent list. Only a grant main issued counts. */
-    touchRecent(grantId) {
-      const filePath = typeof grantId === 'string' ? paths.get(grantId) : undefined
+    /** After a first save the new file belongs in the recent list. Only a handle main issued counts. */
+    touchRecent(handle) {
+      const filePath = held.get(handle)?.file
       if (filePath) recents.add(filePath)
       return Boolean(filePath)
     },
 
-    async closeGraph(grantId) {
-      if (typeof grantId !== 'string' || !paths.delete(grantId)) return false
-      const r = await request('DELETE', `/graphs/grants/${encodeURIComponent(grantId)}`)
-      return r.status === 204
-    },
+    closeGraph: close,
   }
 }
 

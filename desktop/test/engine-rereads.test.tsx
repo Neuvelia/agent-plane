@@ -76,13 +76,14 @@ describe('read again when the engine is back', () => {
 })
 
 describe('New run', () => {
-  it('says the graph has to be chosen again while the engine is gone', async () => {
+  it('keeps the chosen graph, and asks for it again only when it did not come back (#505)', async () => {
+    let lose!: (grants: string[]) => void
+    bridge.onGraphsLost = (l) => ((lose = l), () => undefined)
     await act(async () => root.render(createElement(NewRun, { onStarted: () => undefined, initialGraph: { grant: 'g', label: 'a.yaml' } })))
-    expect(host.querySelector('[data-testid="graph-cut"]')).toBeNull()
-    await engine('stopped')
-    expect(host.querySelector('[data-testid="graph-cut"]')!.textContent).toContain('Choose it again to run it.')
     await away()
-    expect(host.querySelector('[data-testid="graph-cut"]')).not.toBeNull()
+    expect(host.querySelector('[data-testid="graph-cut"]')).toBeNull()
+    await act(async () => lose(['g']))
+    expect(host.querySelector('[data-testid="graph-cut"]')!.textContent).toContain('Choose it again to run it.')
   })
 })
 

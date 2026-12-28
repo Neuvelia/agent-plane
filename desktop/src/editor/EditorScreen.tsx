@@ -131,7 +131,7 @@ function Banners({ g }: { g: GraphDocument }) {
   )
 }
 
-/** The open graph lost its grant with the engine (#505): what that means for the text, and a way to keep it. */
+/** The restarted engine did not take the open graph back (#505): what that means for the text, and a way to keep it. */
 function CutOff({ doc, typed }: { doc: DocState; typed: boolean }) {
   const { t } = useI18n()
   const [copied, setCopied] = useState<boolean | null>(null)

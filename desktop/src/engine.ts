@@ -19,6 +19,13 @@ export function useEngineChanges(changed: (state: EngineStateName) => void): voi
   useEffect(() => window.agentplane?.onEngineState?.((state) => latest.current(state)), [])
 }
 
+/** Calls `lost` with the graph handles the restarted engine did not take back (#505). */
+export function useGraphsLost(lost: (grants: string[]) => void): void {
+  const latest = useRef(lost)
+  latest.current = lost
+  useEffect(() => window.agentplane?.onGraphsLost?.((grants) => latest.current(grants)), [])
+}
+
 /** Calls `back` when the engine is running again after it was not, so a view can read it again. */
 export function useEngineBack(back: () => void): void {
   const away = useRef(false)

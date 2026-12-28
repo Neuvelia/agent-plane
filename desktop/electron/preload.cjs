@@ -59,6 +59,12 @@ contextBridge.exposeInMainWorld('agentplane', {
   openRecentGraph: (id) => ipcRenderer.invoke('ap:openRecentGraph', id),
   touchRecent: (grant) => ipcRenderer.invoke('ap:touchRecent', grant),
   closeGraph: (grant) => ipcRenderer.invoke('ap:closeGraph', grant),
+  // Open graphs whose file the restarted engine did not take back (#505): their handles.
+  onGraphsLost: (listener) => {
+    const handler = (_e, grants) => listener(grants)
+    ipcRenderer.on('ap:graphsLost', handler)
+    return () => ipcRenderer.removeListener('ap:graphsLost', handler)
+  },
   // Repository list (F2.13): the folder dialog runs in main and entries are addressed
   // by id. No method here takes a path; the renderer only reads each root as display text.
   repositories: () => ipcRenderer.invoke('ap:repositories'),

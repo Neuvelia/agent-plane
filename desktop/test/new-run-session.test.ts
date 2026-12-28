@@ -611,6 +611,24 @@ describe('New run session: the reviewed graph', () => {
 })
 
 describe('New run session: the engine went away (F2.5 requirement 11)', () => {
+  it('a restored graph stays chosen and is checked again (#505)', async () => {
+    const bridge = new FakeBridge()
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    session.setValue('issue', 'typed by the person')
+    session.lost(['another graph'])
+    bridge.validations.delete('A')
+    session.reconnect()
+    await flush()
+    bridge.validation('A').resolve(valid)
+    await flush()
+    expect(session.snapshot()).toMatchObject({ graph: { grant: 'A' }, validation: valid, values: { issue: 'typed by the person' } })
+    expect(session.snapshot().disconnected).not.toBe(true)
+  })
+
   it('keeps what was typed, refuses to start, and keeps it when the graph is chosen again', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
@@ -619,7 +637,7 @@ describe('New run session: the engine went away (F2.5 requirement 11)', () => {
     bridge.validation('A').resolve(valid)
     await flush()
     session.setValue('issue', 'typed by the person')
-    session.disconnect()
+    session.lost(['A'])
     session.recheck()
     await confirmAndRun(session)
     expect(bridge.started).toEqual([])

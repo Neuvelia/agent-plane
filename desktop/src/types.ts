@@ -300,6 +300,8 @@ declare global {
       openRecentGraph: (id: string) => Promise<GraphGrantResult>
       touchRecent: (grant: string) => Promise<boolean>
       closeGraph: (grant: string) => Promise<boolean>
+      /** Graph handles the restarted engine did not take back (#505); told before "running". */
+      onGraphsLost: (listener: (grants: string[]) => void) => () => void
       /** Tells main whether something typed or edited is not in the file, so it can ask before leaving. */
       setUnsaved: (value: boolean) => void
       /** Registers the save main asks for, and the notice that it is asking the person; returns unregister. */

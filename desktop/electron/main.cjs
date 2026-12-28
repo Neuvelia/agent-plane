@@ -97,6 +97,7 @@ function startSidecar(plan) {
       if (sidecar === child) {
         api = null
         repositories.forgetGrants() // nothing is ready once the engine is gone
+        graphs.forgetGrants()
       }
       engineState.exited(child)
       fail(Object.assign(new Error(`agentplane serve exited with code ${code}`), { exitCode: code }))
@@ -147,15 +148,28 @@ function stopSidecar() {
   return stopChild(sidecar)
 }
 
-// "running" is said only once the repositories are registered again, so what
-// the renderer reads then is the new engine's answer.
+// Settles when the last restart is over, so a request naming a graph waits for
+// its file to be registered again.
+let restored = Promise.resolve()
+
+// "running" is said only once the repositories and open graphs are registered
+// again, so what the renderer reads then is the new engine's answer.
 function restartSidecar() {
-  return engineState.start(async () => {
+  const restart = engineState.start(async () => {
     await stopSidecar()
     ready = launch()
     await ready
     await repositories.registerAll()
+    await graphs.registerAll()
   })
+  restored = restart.catch(() => {})
+  return restart
+}
+
+// The renderer's request as the engine must see it (ADR-0021: it names a graph by handle).
+async function forward(method, requestPath, body) {
+  await restored
+  return request(method, requestPath, graphs.translate(body))
 }
 
 // The restart gate: a restart and a run start never interleave (F2.14 requirement 3).
@@ -231,18 +245,22 @@ ipcMain.handle('ap:request', (_e, method, requestPath, body) => {
     return { status: 400, body: { error: { code: 'bad_request', message: 'body not allowed' } } }
   }
   // A run start goes through the restart gate so a restart cannot cancel it (ADR-0060 decision 6).
-  if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(() => request(method, requestPath, body))
-  return request(method, requestPath, body)
+  if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(() => forward(method, requestPath, body))
+  return forward(method, requestPath, body)
 })
 
 // Graph files are chosen here, in native dialogs, and reach the renderer only as
-// opaque grants (ADR-0021). The dialog functions are looked up at call time so
+// opaque handles (ADR-0021). The dialog functions are looked up at call time so
 // an end-to-end test can stub them.
 const graphs = createGraphHandlers({
   request: (method, requestPath, body) => request(method, requestPath, body),
   showOpen: (options) => dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? undefined, options),
   showSave: (options) => dialog.showSaveDialog(BrowserWindow.getFocusedWindow() ?? undefined, options),
   recents: createRecents(path.join(app.getPath('userData'), 'recent-graphs.json')),
+  // Sent before "running", so a page never takes a lost graph for a restored one.
+  onLost: (handles) => {
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('ap:graphsLost', handles)
+  },
 })
 ipcMain.handle('ap:openGraph', () => graphs.openGraph())
 ipcMain.handle('ap:newGraph', () => graphs.newGraph())
@@ -380,6 +398,7 @@ function createWindow() {
   // Only once the page is replaced: a navigation can be blocked or stopped.
   win.webContents.on('did-navigate', () => {
     for (const [id, s] of streams) if (s.sender === win.webContents) s.controller.abort()
+    void graphs.closeAll()
   })
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   return win

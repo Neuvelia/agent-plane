@@ -196,3 +196,18 @@ exactly the bytes it read. `graph_version` with `graph_path` is 400 `bad_request
 behaves as before, so other clients are unaffected. Electron main forwards the `graph_version` body key.
 New run sends the version of the definition it shows; on `graph_changed` it says so, checks the graph again and
 keeps the inputs. The editor's Save and run sends the version of the draft it shows. No event, event schema or graph schema changes.
+
+## Amendment 2026-12-28: main registers held graph files again after a restart
+
+**Why.** A grant dies with the engine process, so every restart (a Settings change, or Restart engine after
+a stop) left an open graph impossible to save (#505).
+
+**What changes.** Engine grants still die with the process. The renderer now receives a **handle** made by
+main instead of the grant id; main maps it to the current grant and translates the `grant` and `graph_grant`
+body keys. It remains opaque, and the renderer learns neither a path nor a grant. After a restart, before the
+engine is said to be running, main registers the files it holds again with `POST /graphs/grants` (main only,
+as before). Only the same file comes back: the chosen path must resolve to the same directory and name as when
+it was granted, and the engine's own checks apply. A file that is not there (never saved, or deleted) is
+granted for creation, so the save checks of decision 5 (`exists`, `gone`, `conflict`) are unchanged. A handle
+that was closed, or whose page was replaced, is never registered again. A file that is refused stays cut off
+and the renderer is told its handle. No HTTP route, event or graph schema changes.
