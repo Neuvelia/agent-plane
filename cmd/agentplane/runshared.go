@@ -136,11 +136,21 @@ type finishedRun struct {
 }
 
 // execute runs job under the watch view, closes its writer and presents the
-// result.
+// result. An interrupted run exits 130 even when its result cannot be written:
+// after a hangup the output is usually gone.
 func (o runOutput) execute(ctx context.Context, job runJob) int {
 	runCtx, watch := o.startWatch(ctx, &job.options)
 	defer watch.stop()
 	done := o.start(runCtx, job)
+	code := o.conclude(job, done, watch)
+	if ctx.Err() != nil && runExitCode(done) == exitInterrupted {
+		return exitInterrupted
+	}
+	return code
+}
+
+// conclude finishes the watch view and presents what the run did.
+func (o runOutput) conclude(job runJob, done finishedRun, watch watchView) int {
 	if watch.finish != nil {
 		if err := watch.finish(done.result.Events); err != nil {
 			return presentationError(err, o.stderr)

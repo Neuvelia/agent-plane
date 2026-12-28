@@ -312,13 +312,20 @@ exits 1; stdout may contain an incomplete document in that case.
 | 2 | Invalid command, flag, or `--input` syntax |
 | 3 | Graph file, parse, validation, or input preflight error |
 | 4 | Started graph run failed |
-| 130 | Run cancelled by Ctrl+C or SIGTERM |
+| 130 | Run cancelled by Ctrl+C, SIGTERM or SIGHUP |
 
-On Ctrl+C or SIGTERM, the CLI cancels the run context and waits for the
-scheduler. Shell and Codex executors terminate the whole process tree on
+On Ctrl+C, SIGTERM or SIGHUP (a closed terminal, a lost SSH session), the CLI
+cancels the run context and waits for the scheduler. Shell and Codex executors terminate the whole process tree on
 cancellation (`internal/proctree`, ADR-0028; Unix, Windows is F3.4a). If a watch output pipe stops
 reading, cancellation may omit late live presentation, while the retained
-lifecycle/evidence remains complete and progress loss is explicit.
+lifecycle/evidence remains complete and progress loss is explicit. A run
+cancelled by a signal exits 130 even if its output can no longer be written.
+
+A second Ctrl+C or SIGTERM skips the rest of `--cancel-grace`; a repeated
+SIGHUP does not. A SIGHUP that was already ignored when the CLI started
+(`nohup`) stays ignored. SIGQUIT (Ctrl+\\) is left to the Go runtime: it prints a
+stack dump and exits without cancelling, so node processes can keep running
+(`runs orphans` lists the recorded ones).
 
 ## Current milestone
 
