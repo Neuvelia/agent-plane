@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GraphGrantResult, RecentGraph } from '../types'
 import type { Op, OpenResponse, OpResult } from './types'
 import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, shownVersion, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
@@ -9,7 +9,8 @@ export const VALIDATE_DELAY_MS = 300
 
 export type EditorError = { kind: 'open' | 'save' | 'edit' | 'run'; message: string }
 
-export type ApplyResult = { ok: true; results: OpResult[] } | { ok: false; message: string }
+/** `stale`: the text changed while the engine worked, so the operation was dropped, not refused. */
+export type ApplyResult = { ok: true; results: OpResult[] } | { ok: false; message: string; stale?: boolean }
 
 /** Something the person asked for that would leave unsaved changes behind. */
 export interface Leave {
@@ -40,7 +41,7 @@ export interface GraphDocument {
    * Asks the engine what operations would produce, without adopting the answer:
    * the draft, history and file are unchanged (port-edit previews, binding checks).
    */
-  previewOps: (ops: Op[]) => Promise<PreviewResult>
+  previewOps: (ops: Op[], opts?: { typed?: boolean }) => Promise<PreviewResult>
   /** Validate the draft now instead of after the typing pause. */
   revalidate: () => void
   undo: () => void
@@ -64,6 +65,12 @@ export interface GraphDocumentOptions {
 
 /** Controls holding a change that is not in the document yet (an uncommitted field, an unconfirmed edit). */
 const UNSAVED_INPUT = '[data-unsaved]'
+/** Fields of a new entry (a port, a graph input, a map row): unsaved while they hold text. */
+const NEW_ENTRY = '[data-entry]'
+const NOT_IN_GRAPH = 'Not saved: something you typed is not in the graph yet. Finish or clear that field.'
+
+const holdsInput = (): boolean =>
+  document.querySelector(UNSAVED_INPUT) !== null || [...document.querySelectorAll<HTMLInputElement>(NEW_ENTRY)].some((e) => e.value.trim() !== '')
 
 // The editor's document lives above the screen, so it survives navigating to
 // another screen and back. The file is the truth: this hook holds text and asks
@@ -78,14 +85,78 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   docRef.current = doc
   const validateSeq = useRef(0)
   const [tick, setTick] = useState(0)
-  // Edits and saves the engine has not answered yet, and how many edits it refused.
+  // Requests the engine has not answered yet, those of them that change the
+  // draft, and how many changes were refused or dropped.
   const inFlight = useRef(new Set<Promise<unknown>>())
+  const writing = useRef(0)
   const refused = useRef(0)
+  /** `refused` as it was when main started asking the person about leaving. */
+  const askedAt = useRef<number | null>(null)
   const track = useCallback(<T,>(request: Promise<T>): Promise<T> => {
     const tracked: Promise<T> = request.finally(() => inFlight.current.delete(tracked))
     inFlight.current.add(tracked)
     return tracked
   }, [])
+
+  // Leaving with unsaved work (electron/leaveGuard.cjs): main is told one bit as
+  // soon as it changes, and `beforeunload` holds the page while it is set, for
+  // the moment before main has heard.
+  const isUnsaved = useCallback(() => {
+    const current = docRef.current
+    return (current !== null && isDirty(current)) || writing.current > 0 || holdsInput()
+  }, [])
+  const hold = useCallback(
+    (e: BeforeUnloadEvent) => {
+      if (!isUnsaved()) return
+      askedAt.current ??= refused.current
+      e.preventDefault()
+      e.returnValue = ''
+    },
+    [isUnsaved],
+  )
+  const reported = useRef<boolean | null>(null)
+  const report = useCallback(
+    (knownUnsaved = false) => {
+      const now = knownUnsaved || isUnsaved()
+      if (now === reported.current) return
+      reported.current = now
+      if (now) window.addEventListener('beforeunload', hold)
+      else window.removeEventListener('beforeunload', hold)
+      window.agentplane?.setUnsaved?.(now)
+    },
+    [hold, isUnsaved],
+  )
+  /** A request that changes the draft: unsaved from the moment it is sent. */
+  const trackWrite = useCallback(
+    <T,>(request: Promise<T>): Promise<T> => {
+      writing.current++
+      report()
+      return track(
+        request.finally(() => {
+          writing.current--
+          // After the answer has reached the document.
+          setTimeout(report, 0)
+        }),
+      )
+    },
+    [report, track],
+  )
+  useLayoutEffect(() => report())
+  useEffect(() => {
+    // Fields change their marks and texts without rendering this hook.
+    const later = () => void setTimeout(report, 0)
+    const now = () => report()
+    const marks = new MutationObserver(now)
+    marks.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-unsaved'] })
+    document.addEventListener('input', now, true)
+    document.addEventListener('reset', later, true)
+    return () => {
+      marks.disconnect()
+      document.removeEventListener('input', now, true)
+      document.removeEventListener('reset', later, true)
+      window.removeEventListener('beforeunload', hold)
+    }
+  }, [hold, report])
   const [rendered, setRendered] = useState<{ done: () => void } | null>(null)
   useEffect(() => rendered?.done(), [rendered])
   /** Resolves once the state updates queued so far are on screen (and in docRef). */
@@ -101,13 +172,14 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   // person typed meanwhile wins, as for any operation.
   const fillNew = useCallback(async (grant: string, text: string, fill: Op[]) => {
     if (fill.length === 0) return
-    const r = await track(editDocument(grant, text, fill))
+    const r = await trackWrite(editDocument(grant, text, fill))
     if (!r.ok) {
+      refused.current++
       setError({ kind: 'edit', message: r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message })
       return
     }
     setDoc((d) => (d && d.grant === grant && d.draft === text ? edited(d, r.doc) : d))
-  }, [track])
+  }, [trackWrite])
 
   // Replace the open document with a freshly chosen one; the old grant is revoked
   // only once the new one is in place.
@@ -167,12 +239,19 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     [guarded],
   )
 
-  const type = useCallback((text: string) => setDoc((d) => (d ? typeDoc(d, text, Date.now()) : d)), [])
+  const type = useCallback(
+    (text: string) => {
+      // Told before the render, which can take long on a large graph.
+      if (docRef.current && text !== docRef.current.savedText) report(true)
+      setDoc((d) => (d ? typeDoc(d, text, Date.now()) : d))
+    },
+    [report],
+  )
   const applyOps = useCallback(async (ops: Op[], opts?: { quiet?: boolean }): Promise<ApplyResult> => {
     const current = docRef.current
     if (!current) return { ok: false, message: 'no graph is open' }
     const text = current.draft
-    const r = await track(editDocument(current.grant, text, ops))
+    const r = await trackWrite(editDocument(current.grant, text, ops))
     if (!r.ok) {
       refused.current++
       const message = r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message
@@ -180,16 +259,20 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       return { ok: false, message }
     }
     // The person kept typing while the engine worked: their text wins.
-    if (docRef.current?.grant !== current.grant || docRef.current.draft !== text) return { ok: false, message: 'the text changed while the operation ran' }
+    if (docRef.current?.grant !== current.grant || docRef.current.draft !== text) {
+      refused.current++
+      return { ok: false, message: 'the text changed while the operation ran', stale: true }
+    }
     setError(null)
     setDoc((d) => (d ? edited(d, r.doc) : d))
     return { ok: true, results: r.doc.results ?? [] }
-  }, [track])
-  const previewOps = useCallback(async (ops: Op[]): Promise<PreviewResult> => {
+  }, [trackWrite])
+  const previewOps = useCallback(async (ops: Op[], opts?: { typed?: boolean }): Promise<PreviewResult> => {
     const current = docRef.current
     if (!current) return { ok: false, refused: false, message: 'no graph is open' }
     const r = await track(editDocument(current.grant, current.draft, ops))
-    if (!r.ok) refused.current++
+    // A refused probe loses nothing; a refused preview of something typed does.
+    if (!r.ok && opts?.typed) refused.current++
     // Only a refused operation carries a detail; an unreachable engine or a failed request does not.
     if (!r.ok) return { ok: false, refused: r.detail !== undefined, message: r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message }
     return { ok: true, doc: r.doc }
@@ -297,40 +380,47 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   }, [leave])
   const cancelLeave = useCallback(() => setLeave(null), [])
 
-  // Closing, quitting or reloading would drop what is not saved: cancel the
-  // unload, and main asks the person (electron/leaveGuard.cjs). Read at that
-  // moment, so nothing about the draft has to be mirrored to main.
-  useEffect(() => {
-    const hold = (e: BeforeUnloadEvent) => {
-      const current = docRef.current
-      if (!(current && isDirty(current)) && inFlight.current.size === 0 && !document.querySelector(UNSAVED_INPUT)) return
-      e.preventDefault()
-      e.returnValue = ''
+  // "Save" in main's question. True only when nothing typed is left out of the file.
+  const attemptSave = useCallback(async (): Promise<boolean> => {
+    const before = askedAt.current ?? refused.current
+    askedAt.current = null
+    const settle = async () => {
+      await afterRender()
+      while (inFlight.current.size > 0) {
+        await Promise.allSettled([...inFlight.current])
+        await afterRender()
+      }
     }
-    window.addEventListener('beforeunload', hold)
-    return () => window.removeEventListener('beforeunload', hold)
-  }, [])
-
-  // "Save" in that question. True only when nothing is left to save.
-  const saveBeforeLeave = useCallback(async (): Promise<boolean> => {
-    const before = refused.current
-    // A field commits when it loses focus; wait for what that starts.
+    // What is already on its way first, so a field commits onto its result.
+    await settle()
+    // A field commits when it loses focus.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    await afterRender()
-    while (inFlight.current.size > 0) {
-      await Promise.allSettled([...inFlight.current])
-      await afterRender()
+    await settle()
+    if (refused.current !== before || holdsInput()) {
+      setError((e) => e ?? { kind: 'save', message: NOT_IN_GRAPH })
+      return false
     }
-    let done = refused.current === before && !document.querySelector(UNSAVED_INPUT)
     const current = docRef.current
-    if (done && current && isDirty(current)) {
-      done = await saveWith(current.savedHash)
-      await afterRender()
-    }
-    if (!done) onSaveRefused?.()
+    if (!current || !isDirty(current)) return true
+    const done = await saveWith(current.savedHash)
+    await afterRender()
     return done
-  }, [afterRender, saveWith, onSaveRefused])
-  useEffect(() => window.agentplane?.onSaveBeforeLeave?.(saveBeforeLeave), [saveBeforeLeave])
+  }, [afterRender, saveWith])
+  // Asked again while a save still runs, the same attempt answers.
+  const attempt = useRef<Promise<boolean> | null>(null)
+  const saveBeforeLeave = useCallback(() => {
+    attempt.current ??= attemptSave()
+      .then((done) => {
+        if (!done) onSaveRefused?.()
+        return done
+      })
+      .finally(() => (attempt.current = null))
+    return attempt.current
+  }, [attemptSave, onSaveRefused])
+  const leaveAsked = useCallback(() => {
+    askedAt.current = refused.current
+  }, [])
+  useEffect(() => window.agentplane?.onSaveBeforeLeave?.(saveBeforeLeave, leaveAsked), [saveBeforeLeave, leaveAsked])
 
   // Validate the draft after a pause in typing. Answers for older text are ignored.
   const draft = doc?.draft

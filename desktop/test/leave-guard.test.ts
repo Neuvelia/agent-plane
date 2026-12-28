@@ -11,6 +11,8 @@ function harness() {
   const answers: ((response: number) => void)[] = []
   const failures: (() => void)[] = []
   const deps = {
+    asking: vi.fn(),
+    stop: vi.fn(),
     ask: vi.fn(
       (_options: ReturnType<typeof leaveDialog>) =>
         new Promise<{ response: number }>((resolve, reject) => {
@@ -30,8 +32,14 @@ function harness() {
     guard.preventUnload(event)
     return event.preventDefault.mock.calls.length === 1
   }
+  const windowClose = () => {
+    const event = { preventDefault: vi.fn() }
+    guard.closeRequested(event)
+    return { stopped: event.preventDefault.mock.calls.length === 1 }
+  }
+  /** A close that only `beforeunload` holds: the page's bit has not arrived. */
   const close = () => {
-    guard.closeRequested()
+    windowClose()
     return unload()
   }
   const answer = async (response: number) => {
@@ -39,7 +47,7 @@ function harness() {
     await vi.advanceTimersByTimeAsync(ACT_DELAY_MS)
   }
   const left = () => deps.close.mock.calls.length + deps.destroy.mock.calls.length + deps.reload.mock.calls.length
-  return { guard, deps, unload, close, answer, answers, failures, left, saveId: () => deps.requestSave.mock.lastCall![0] }
+  return { guard, deps, unload, close, windowClose, answer, answers, failures, left, saveId: () => deps.requestSave.mock.lastCall![0] }
 }
 
 beforeEach(() => {
@@ -103,12 +111,13 @@ describe('Discard', () => {
     expect(h.deps.destroy).toHaveBeenCalledTimes(1)
   })
 
-  it('reloads with a permission that lets exactly one unload through', async () => {
+  it('reloads with a permission that holds until the page is replaced', async () => {
     const h = harness()
     h.unload()
     await h.answer(DISCARD)
     expect(h.deps.reload).toHaveBeenCalledTimes(1)
     expect(h.unload()).toBe(true)
+    h.guard.pageGone()
     expect(h.unload()).toBe(false)
   })
 
@@ -176,12 +185,15 @@ describe('Save', () => {
     expect(h.deps.ask).toHaveBeenCalledTimes(2)
   })
 
-  it('a second close while the save runs does not leave and asks nothing', async () => {
+  it('a close while the save runs is answered: the person is told and asked again', async () => {
     const h = harness()
     h.close()
     await h.answer(SAVE)
+    const id = h.saveId()
     expect(h.close()).toBe(false)
-    expect(h.deps.ask).toHaveBeenCalledTimes(1)
+    expect(h.deps.ask.mock.lastCall![0]).toEqual(leaveDialog('close', true))
+    h.guard.answerSave(id, true)
+    expect(h.left()).toBe(0)
   })
 
   it('an answer nobody asked for, or for another request, does nothing', async () => {
@@ -194,16 +206,17 @@ describe('Save', () => {
     expect(h.left()).toBe(0)
   })
 
-  it('gives up after the timeout: the late answer is ignored and the next close asks again', async () => {
+  it('tells the person when the save does not answer, and lets them choose again', async () => {
     const h = harness()
     h.close()
     await h.answer(SAVE)
     const id = h.saveId()
     await vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS)
+    expect(h.deps.ask.mock.lastCall![0].message).toBe('Your changes are not saved yet.')
     h.guard.answerSave(id, true)
     expect(h.left()).toBe(0)
-    h.close()
-    expect(h.deps.ask).toHaveBeenCalledTimes(2)
+    await h.answer(DISCARD)
+    expect(h.deps.destroy).toHaveBeenCalledTimes(1)
   })
 
   it('a page that cannot be asked keeps the app open and askable', async () => {
@@ -218,21 +231,72 @@ describe('Save', () => {
   })
 })
 
-describe('a window that stops answering', () => {
-  it('is closed only when it was asked to close and the page never answered', () => {
+describe('with the page reporting unsaved work', () => {
+  const unsaved = () => {
     const h = harness()
-    h.guard.unresponsive()
+    h.guard.setUnsaved(true)
+    return h
+  }
+
+  it('stops the close and asks at once, without the page', async () => {
+    const h = unsaved()
+    expect(h.windowClose().stopped).toBe(true)
+    expect(h.deps.ask).toHaveBeenCalledTimes(1)
+    expect(h.deps.asking).toHaveBeenCalledTimes(1)
+    await h.answer(CANCEL)
     expect(h.left()).toBe(0)
-    h.guard.closeRequested() // no will-prevent-unload follows: the page hangs
-    h.guard.unresponsive()
+  })
+
+  it('Discard destroys the window, which a hung page cannot stop', async () => {
+    const h = unsaved()
+    h.windowClose()
+    await h.answer(DISCARD)
     expect(h.deps.destroy).toHaveBeenCalledTimes(1)
   })
 
-  it('is left open while its question is being answered', () => {
+  it('a clean page is closed as before', () => {
     const h = harness()
-    h.close()
-    h.guard.unresponsive()
-    expect(h.left()).toBe(0)
+    h.guard.setUnsaved(true)
+    h.guard.setUnsaved(false)
+    expect(h.windowClose().stopped).toBe(false)
+    expect(h.deps.ask).not.toHaveBeenCalled()
+  })
+
+  it('forgets the bit of a page that is gone, so a crashed window closes', () => {
+    const h = unsaved()
+    h.guard.pageGone()
+    expect(h.windowClose().stopped).toBe(false)
+  })
+
+  it('stops a reload that started without the page agreeing, and asks once', async () => {
+    const h = unsaved()
+    h.guard.reloadStarted()
+    expect(h.deps.stop).toHaveBeenCalledTimes(1)
+    expect(h.deps.ask.mock.lastCall![0].message).toBe(leaveDialog('reload').message)
+    await h.answer(CANCEL)
+    expect(h.unload()).toBe(false) // the busy page answers late
+    expect(h.deps.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the reload it was told to discard for start', async () => {
+    const h = unsaved()
+    h.guard.reloadStarted()
+    h.deps.stop.mockClear()
+    await h.answer(DISCARD)
+    expect(h.unload()).toBe(true)
+    h.guard.reloadStarted()
+    expect(h.deps.stop).not.toHaveBeenCalled()
+    expect(h.deps.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('never asks once the page is being replaced', () => {
+    const h = harness()
+    h.guard.reloadStarted() // clean as far as main knows
+    expect(h.unload()).toBe(false)
+    expect(h.deps.ask).not.toHaveBeenCalled()
+    h.guard.loadStopped()
+    h.unload()
+    expect(h.deps.ask).toHaveBeenCalledTimes(1)
   })
 })
 

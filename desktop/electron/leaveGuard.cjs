@@ -1,54 +1,69 @@
 'use strict'
 // Unsaved graph edits survive close, quit and reload (F2.1 requirement 18).
-// The renderer cancels the unload while something is unsaved (beforeunload);
-// Electron then reports `will-prevent-unload`, and this asks the person what to
-// do. The question is asynchronous, so the handler lets the unload stay
-// cancelled and repeats the action once there is an answer. A close and a quit
-// are one action here: there is one window and closing it quits on every system.
-// A hung or crashed renderer never reaches this: its window closes as it would
-// without the guard (see `unresponsive`).
+// The page reports one bit, "something is unsaved". While it is set, main stops
+// the window's `close` and asks at once: a busy or hung page cannot be asked,
+// because Chromium gives up on `beforeunload` after about half a second and
+// leaves anyway. A reload has no such hook, so a navigation to the same page
+// that starts while the bit is set is stopped. `beforeunload`
+// (`will-prevent-unload`) is the backstop for an edit whose bit has not arrived.
+// A close and a quit are one action here: there is one window and closing it
+// quits on every system. The question is asynchronous, so leaving is stopped
+// first and repeated once there is an answer.
 
-/** How long a requested save may take before it counts as not saved. */
-const SAVE_TIMEOUT_MS = 30_000
+/** How long a requested save may take before the person is told and asked again. */
+const SAVE_TIMEOUT_MS = 5000
 /**
  * Electron silently ignores a reload asked for just after the page cancelled an
  * unload (seen with Electron 45: always within the same turn, sometimes after
  * 0 ms, never after 5 ms), so an answer is acted on a little later.
  */
 const ACT_DELAY_MS = 100
-/** A permission to reload that was not used by then is dropped. */
-const PERMISSION_MS = 1000
+/**
+ * A permission to reload that was not used by then is dropped. A busy page
+ * takes the reload only once it is free, so this is not short.
+ */
+const PERMISSION_MS = 10_000
 
 const CANCEL = 0
 const DISCARD = 1
 const SAVE = 2
 
-/** Options of the native question. Cancel is the default and the Escape answer. */
-function leaveDialog(action) {
+/**
+ * Options of the native question. Cancel is the default and the Escape answer.
+ * `late` is the question asked when a save has not answered.
+ */
+function leaveDialog(action, late = false) {
+  const before = action === 'reload' ? 'Save your changes before reloading?' : 'Save your changes before closing?'
   return {
     type: 'warning',
     buttons: ['Cancel', 'Discard', 'Save'],
     defaultId: CANCEL,
     cancelId: CANCEL,
     noLink: true,
-    message: action === 'reload' ? 'Save your changes before reloading?' : 'Save your changes before closing?',
-    detail: 'Your graph has changes that are not saved. If you discard them, they are lost.',
+    message: late ? 'Your changes are not saved yet.' : before,
+    detail: late
+      ? 'Saving is taking longer than usual. You can try to save again, or discard your changes.'
+      : 'Your graph has changes that are not saved. If you discard them, they are lost.',
   }
 }
 
 /**
- * deps.ask(options) shows the dialog and resolves { response }. deps.requestSave(id)
- * asks the renderer to save; it answers through answerSave. deps.close() asks
- * to close the window (the renderer is consulted again), deps.destroy() closes
- * it without consulting the renderer, deps.reload() reloads the page.
+ * deps.ask(options) shows the dialog and resolves { response }. deps.asking()
+ * tells the page a question is about to open. deps.requestSave(id) asks the page
+ * to save; it answers through answerSave. deps.close() asks to close the window
+ * (checked again), deps.destroy() closes it without consulting anything,
+ * deps.reload() reloads the page and deps.stop() stops a navigation.
  */
 function createLeaveGuard(deps) {
+  let unsaved = false
   let closing = false
   let phase = null // 'asking' | 'saving'
-  let permission = null // set while one reload may discard the draft
-  let save = null // { id, action, timer }
+  let save = null // { id, timer }
   let lastId = 0
   let page = 0
+  let permission = null // set while a reload may discard the draft
+  let navigating = false // the page is being replaced: nothing left to ask
+  let stopped = false // a stopped reload's `will-prevent-unload` is still due
 
   function forbidReload() {
     clearTimeout(permission)
@@ -61,12 +76,13 @@ function createLeaveGuard(deps) {
     phase = null
   }
 
-  async function ask(action) {
+  async function ask(action, late) {
     phase = 'asking'
     const asked = page
     let choice = CANCEL
     try {
-      choice = (await deps.ask(leaveDialog(action))).response
+      deps.asking()
+      choice = (await deps.ask(leaveDialog(action, late))).response
     } catch {
       // no dialog, no leaving
     }
@@ -82,10 +98,18 @@ function createLeaveGuard(deps) {
     }
   }
 
+  /** Someone wants to leave with unsaved changes. A dialog already open is its own sign. */
+  function attempt(action) {
+    const late = phase === 'saving'
+    if (late) endSave()
+    if (!phase) void ask(action, late)
+  }
+
   function requestSave(action) {
     phase = 'saving'
     const id = ++lastId
-    save = { id, action, timer: setTimeout(endSave, SAVE_TIMEOUT_MS) }
+    const timer = setTimeout(() => attempt(action), SAVE_TIMEOUT_MS)
+    save = { id, action, timer }
     try {
       deps.requestSave(id)
     } catch {
@@ -94,21 +118,43 @@ function createLeaveGuard(deps) {
   }
 
   return {
-    /** The window was asked to close, directly or by a quit. */
-    closeRequested() {
-      closing = true
+    /** The page's report: something typed or edited is not in the file. */
+    setUnsaved(value) {
+      unsaved = value === true
+    },
+    /** The window's `close`, directly or by a quit. */
+    closeRequested(event) {
       forbidReload()
+      if (!unsaved) {
+        closing = true
+        return
+      }
+      event.preventDefault()
+      attempt('close')
     },
     /** `will-prevent-unload`: preventDefault() here lets the page unload after all. */
     preventUnload(event) {
       const action = closing ? 'close' : 'reload'
       closing = false
-      if (permission) {
-        forbidReload()
-        event.preventDefault()
-      } else if (!phase) void ask(action)
+      if (permission) event.preventDefault()
+      else if (stopped) stopped = false
+      else if (!navigating) attempt(action)
     },
-    /** The renderer's answer to requestSave. Anything not asked for, or late, does nothing. */
+    /** A navigation of the window to the page it shows: a reload. */
+    reloadStarted() {
+      if (!unsaved || permission) {
+        navigating = true
+        return
+      }
+      stopped = true
+      deps.stop()
+      attempt('reload')
+    },
+    /** Loading ended, whether or not the page was replaced. */
+    loadStopped() {
+      navigating = false
+    },
+    /** The answer to requestSave. Anything not asked for, or late, does nothing. */
     answerSave(id, ok) {
       if (!save || save.id !== id) return
       const { action } = save
@@ -117,18 +163,13 @@ function createLeaveGuard(deps) {
       if (action === 'close') deps.close()
       else deps.reload()
     },
-    /**
-     * The window stopped answering. Chromium closes such a window itself after
-     * a second, except while a debugger (DevTools) is attached: then a close
-     * that the page never answered would leave it open for good.
-     */
-    unresponsive() {
-      if (closing) deps.destroy()
-    },
-    /** The page is gone (navigation or crash): questions, saves and permissions about it end. */
+    /** The page is gone (replaced or crashed): all that was about it ends. */
     pageGone() {
       page++
+      unsaved = false
       closing = false
+      navigating = false
+      stopped = false
       forbidReload()
       endSave()
     },

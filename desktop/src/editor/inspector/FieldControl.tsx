@@ -5,7 +5,7 @@ import { Button } from '../../ui/primitives'
 import type { FieldDescriptor, JsonValue, PortDef, Rule } from '../types'
 import { fieldText } from './fieldText'
 import { keyTaken, parseInteger, parseLoose } from './model'
-import { TextCommit } from './TextCommit'
+import { KEPT, TextCommit } from './TextCommit'
 import { WorkspacePicker } from './WorkspacePicker'
 
 // One descriptor, one native control (F2.2 requirement 7). The control shows the
@@ -165,7 +165,10 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
           value={asText(p.value)}
           onCommit={(s) => {
             const n = parseInteger(s)
-            if (n === null) return p.setLocal(t('inspector.field.notInteger', { text: s.trim() }))
+            if (n === null) {
+              p.setLocal(t('inspector.field.notInteger', { text: s.trim() }))
+              return KEPT
+            }
             p.setLocal(undefined)
             return p.onCommit(n === '' ? undefined : n)
           }}
@@ -232,7 +235,7 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
   const taken = (key: string, except: number) => keyTaken(rows, key, except)
   const refuseTaken = (key: string) => {
     p.setLocal(t('inspector.map.keyTaken', { key }))
-    return false
+    return KEPT
   }
   const keyPicker = !!p.field.input_types
   const freeKeys = keyPicker ? inputChoices(p.field, p.inputs).filter((n) => !rows.some(([k]) => k === n)) : []
@@ -269,7 +272,7 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
           }}
         >
           {keyPicker ? (
-            <select name="key" className="input" aria-label={t('inspector.map.newKey', { label: p.label })} defaultValue="">
+            <select data-entry name="key" className="input" aria-label={t('inspector.map.newKey', { label: p.label })} defaultValue="">
               <option value="">{t('inspector.field.notSet')}</option>
               {freeKeys.map((n) => (
                 <option key={n} value={n}>
@@ -278,9 +281,9 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
               ))}
             </select>
           ) : (
-            <input name="key" className="input mono" aria-label={t('inspector.map.newKey', { label: p.label })} placeholder={t('inspector.map.keyPlaceholder')} />
+            <input data-entry name="key" className="input mono" aria-label={t('inspector.map.newKey', { label: p.label })} placeholder={t('inspector.map.keyPlaceholder')} />
           )}
-          <input name="value" className="input mono" aria-label={t('inspector.map.newValue', { label: p.label })} placeholder={t('inspector.map.valuePlaceholder')} />
+          <input data-entry name="value" className="input mono" aria-label={t('inspector.map.newValue', { label: p.label })} placeholder={t('inspector.map.valuePlaceholder')} />
           <Button size="sm" type="submit">
             {t('inspector.add')}
           </Button>

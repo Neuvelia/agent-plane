@@ -287,6 +287,9 @@ let guardedContents = null
 ipcMain.on('ap:savedBeforeLeave', (e, id, ok) => {
   if (e.sender === guardedContents) leaveGuard.answerSave(id, ok)
 })
+ipcMain.on('ap:unsaved', (e, value) => {
+  if (e.sender === guardedContents) leaveGuard.setUnsaved(value)
+})
 
 function guardUnsaved(win) {
   const contents = win.webContents
@@ -295,20 +298,25 @@ function guardUnsaved(win) {
   }
   guardedContents = contents
   leaveGuard = createLeaveGuard({
+    asking: () => contents.send('ap:leaveAsked'),
     ask: (options) => dialog.showMessageBox(win, options),
     requestSave: (id) => contents.send('ap:saveBeforeLeave', id),
     close: alive(() => win.close()),
     destroy: alive(() => win.destroy()),
     reload: alive(() => contents.reload()),
+    // Stopping inside `did-start-navigation` crashes Electron 45.
+    stop: () => setImmediate(alive(() => contents.stop())),
   })
   const guard = leaveGuard
-  win.on('close', () => guard.closeRequested())
-  win.on('unresponsive', alive(() => guard.unresponsive()))
+  win.on('close', (event) => guard.closeRequested(event))
   contents.on('will-prevent-unload', (event) => guard.preventUnload(event))
-  contents.on('render-process-gone', () => guard.pageGone())
-  contents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => {
-    if (isMainFrame && !inPlace) guard.pageGone()
+  // A blocked link starts a navigation too, so only one to the shown page counts.
+  contents.on('did-start-navigation', (_e, url, inPlace, isMainFrame) => {
+    if (isMainFrame && !inPlace && url === contents.getURL()) guard.reloadStarted()
   })
+  contents.on('did-stop-loading', () => guard.loadStopped())
+  contents.on('did-navigate', () => guard.pageGone())
+  contents.on('render-process-gone', () => guard.pageGone())
 }
 
 function createWindow() {
@@ -341,8 +349,8 @@ function createWindow() {
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   // A reload drops the renderer's subscriptions without telling us; stop their
   // streams so they do not keep following runs for a page that no longer exists.
-  win.webContents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => {
-    if (!isMainFrame) return
+  // Only once the page is replaced: a navigation can be blocked or stopped.
+  win.webContents.on('did-navigate', () => {
     for (const [id, s] of streams) if (s.sender === win.webContents) s.controller.abort()
   })
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))

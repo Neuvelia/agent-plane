@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import open from './fixtures/graph-open-empty.json'
-import { TextCommit } from '../src/editor/inspector/TextCommit'
+import { KEPT, TextCommit } from '../src/editor/inspector/TextCommit'
 import { useGraphDocument, type GraphDocument } from '../src/editor/useGraphDocument'
 
 // The renderer half of "unsaved edits survive close and reload" (F2.1 requirement 18):
@@ -17,6 +17,8 @@ const saved: Answer = { status: 200, body: { hash: 'h2' } }
 let root: Root
 let g: GraphDocument
 let saveBeforeLeave: () => Promise<boolean>
+let leaveAsked: () => void
+let bit = false
 const request = vi.fn<(method: string, path: string, body?: unknown) => Promise<Answer>>()
 const refused = vi.fn()
 const commit = vi.fn<(text: string) => unknown>()
@@ -31,6 +33,7 @@ beforeEach(async () => {
   request.mockImplementation(async (method, path) => (path === '/graphs/open' ? { status: 200, body: open } : method === 'PUT' ? saved : { status: 500, body: {} }))
   refused.mockReset()
   commit.mockReset()
+  bit = false
   Object.assign(window, {
     agentplane: {
       request,
@@ -39,8 +42,10 @@ beforeEach(async () => {
       closeGraph: async () => true,
       openGraph: async () => ({ ok: true, grant: 'g', label: 'a.yaml' }),
       newGraph: async () => ({ ok: true, grant: 'n', label: 'new.yaml' }),
-      onSaveBeforeLeave: (handler: () => Promise<boolean>) => {
+      setUnsaved: (value: boolean) => void (bit = value),
+      onSaveBeforeLeave: (handler: () => Promise<boolean>, asked: () => void) => {
         saveBeforeLeave = handler
+        leaveAsked = asked
         return () => undefined
       },
     },
@@ -113,6 +118,54 @@ describe('cancelling the unload', () => {
   })
 })
 
+describe('the bit main is told', () => {
+  it('follows the draft, at once when typing', async () => {
+    await openGraph()
+    expect(bit).toBe(false)
+    let before = false
+    await act(async () => {
+      g.type(open.text + '# typed\n')
+      before = bit // not rendered yet
+    })
+    expect(before).toBe(true)
+    await act(() => g.save())
+    expect(bit).toBe(false)
+  })
+
+  it('follows a field and a new entry, and ends with them', async () => {
+    await openGraph()
+    await typeInField('typed')
+    await turn()
+    expect(bit).toBe(true)
+    await typeInField('old')
+    await turn()
+    expect(bit).toBe(false)
+    const entry = document.createElement('input')
+    entry.setAttribute('data-entry', '')
+    await act(async () => void document.body.append(entry))
+    await act(async () => {
+      entry.value = 'name'
+      entry.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(bit).toBe(true)
+    expect(holds()).toBe(true)
+    await act(async () => entry.remove())
+    await turn()
+    expect(bit).toBe(false)
+    expect(holds()).toBe(false)
+  })
+
+  it('is not set by a request that only reads', async () => {
+    await openGraph()
+    request.mockImplementation(() => new Promise(() => undefined))
+    await act(async () => void g.previewOps([]))
+    expect(bit).toBe(false)
+    expect(holds()).toBe(false)
+    await act(async () => void g.applyOps([]))
+    expect(bit).toBe(true)
+  })
+})
+
 describe('Save on the way out', () => {
   it('saves the draft through the hash check and leaves nothing to hold', async () => {
     await openGraph()
@@ -177,6 +230,96 @@ describe('Save on the way out', () => {
     expect(await save()).toBe(true)
     expect(commit).toHaveBeenCalledWith('typed')
     expect(saves()[0]![2]).toMatchObject({ text: edited.text })
+  })
+
+  const rename = (text: string) => g.applyOps([{ op: 'rename_node', id: 'a', new_id: text }], { quiet: true }).then((r) => r.ok || (r.stale ? KEPT : false))
+  const slowEdits = () => {
+    const answers: ((a: Answer) => void)[] = []
+    request.mockImplementation((method, path) => (path === '/graphs/edit' ? new Promise((r) => answers.push(r)) : Promise.resolve(method === 'PUT' ? saved : { status: 500, body: {} })))
+    const answer = async (n: number, text: string) => {
+      await vi.waitFor(() => expect(answers.length, 'the edit was not sent').toBeGreaterThan(n))
+      await act(async () => answers[n]!({ status: 200, body: { ...open, text } }))
+    }
+    return { answers, answer }
+  }
+
+  it('lets an edit already on its way land before a field commits, so both are saved', async () => {
+    await openGraph()
+    commit.mockImplementation(rename)
+    const engine = slowEdits()
+    await act(async () => void g.applyOps([]))
+    await typeInField('typed')
+    const { answer } = await startSave()
+    expect(commit).not.toHaveBeenCalled()
+    await engine.answer(0, open.text + '# first\n')
+    await turn()
+    expect(commit).toHaveBeenCalledWith('typed')
+    await engine.answer(1, open.text + '# first\n# second\n')
+    expect(await finishSave(answer)).toBe(true)
+    expect(saves()[0]![2]).toMatchObject({ text: open.text + '# first\n# second\n' })
+  })
+
+  it('keeps a field whose operation was dropped, and does not say yes', async () => {
+    await openGraph()
+    commit.mockImplementation(rename)
+    const engine = slowEdits()
+    await typeInField('typed')
+    await act(async () => field().blur())
+    await act(async () => g.type(open.text + '# typed meanwhile\n'))
+    await engine.answer(0, open.text + '# renamed\n')
+    await turn()
+    expect(field().value).toBe('typed')
+    expect(await save()).toBe(false)
+    expect(saves()).toHaveLength(0)
+  })
+
+  it('counts a refusal that came while the person was being asked', async () => {
+    await openGraph()
+    await edit()
+    commit.mockImplementation(rename)
+    request.mockResolvedValue({ status: 422, body: { error: { code: 'E', message: 'no' }, detail: { code: 'E', message: 'no', op_index: 0 } } })
+    await typeInField('typed')
+    await act(async () => leaveAsked())
+    await act(async () => field().blur()) // the dialog takes the focus
+    await turn()
+    request.mockResolvedValue(saved)
+    expect(await save()).toBe(false)
+    expect(saves()).toHaveLength(0)
+    expect(g.error?.message).toContain('not in the graph yet')
+  })
+
+  it('does not say yes over a value the field kept, and shows why', async () => {
+    await openGraph()
+    commit.mockImplementation(() => KEPT)
+    await typeInField('abc')
+    expect(await save()).toBe(false)
+    expect(field().value).toBe('abc')
+    expect(g.error?.message).toContain('not in the graph yet')
+    expect(holds()).toBe(true)
+  })
+
+  it('a value refused on the spot leaves nothing unsaved', async () => {
+    await openGraph()
+    commit.mockImplementation(() => false)
+    await typeInField(' ')
+    await act(async () => field().blur())
+    await turn()
+    expect(field().value).toBe('old')
+    expect(bit).toBe(false)
+    expect(holds()).toBe(false)
+  })
+
+  it('a second request while one runs gets its answer, with one save', async () => {
+    await openGraph()
+    await edit()
+    let finish!: (a: Answer) => void
+    request.mockImplementation((method) => (method === 'PUT' ? new Promise((r) => (finish = r)) : Promise.resolve({ status: 500, body: {} })))
+    const first = await startSave()
+    const second = await startSave()
+    await act(async () => finish(saved))
+    expect(await finishSave(first.answer)).toBe(true)
+    expect(await finishSave(second.answer)).toBe(true)
+    expect(saves()).toHaveLength(1)
   })
 
   it('a field the engine refuses keeps the app open without saving', async () => {

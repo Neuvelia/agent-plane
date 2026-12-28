@@ -96,10 +96,10 @@ export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
             className="mono"
             disabled={ro}
             onCommit={(s) => {
+              // A blank name goes to the engine too, so its refusal says why.
               const next = s.trim()
-              if (!next) return false
               return edits.apply([{ op: 'rename_node', id: nodeId, new_id: next }], 'rename').then((ok) => {
-                if (ok) onRenamed(next)
+                if (ok === true) onRenamed(next)
                 return ok
               })
             }}

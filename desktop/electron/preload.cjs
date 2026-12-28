@@ -17,9 +17,11 @@ ipcRenderer.on('ap:end', (_e, subId, reason) => {
   subs.delete(subId)
 })
 
-// Saving before the window closes or reloads (F2.1 requirement 18): main asks,
-// the editor's handler saves, and only a yes or no goes back.
+// Saving before the window closes or reloads (F2.1 requirement 18): main says
+// when it asks the person, asks for the save, and only a yes or no goes back.
 let saveBeforeLeave = null
+let leaveAsked = null
+ipcRenderer.on('ap:leaveAsked', () => leaveAsked?.())
 ipcRenderer.on('ap:saveBeforeLeave', (_e, id) => {
   Promise.resolve(saveBeforeLeave ? saveBeforeLeave() : false).then(
     (ok) => ipcRenderer.send('ap:savedBeforeLeave', id, ok === true),
@@ -28,10 +30,14 @@ ipcRenderer.on('ap:saveBeforeLeave', (_e, id) => {
 })
 
 contextBridge.exposeInMainWorld('agentplane', {
-  onSaveBeforeLeave: (handler) => {
+  setUnsaved: (value) => ipcRenderer.send('ap:unsaved', value === true),
+  onSaveBeforeLeave: (handler, asked) => {
     saveBeforeLeave = handler
+    leaveAsked = asked
     return () => {
-      if (saveBeforeLeave === handler) saveBeforeLeave = null
+      if (saveBeforeLeave !== handler) return
+      saveBeforeLeave = null
+      leaveAsked = null
     }
   },
   appVersion,

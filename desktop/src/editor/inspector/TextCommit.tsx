@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 // the file's value. A commit of unchanged text sends nothing. When onCommit
 // answers false (at once or through its promise: refused, or cancelled in a
 // preview), the draft returns to the file's value instead of showing text the
-// file does not hold.
+// file does not hold. When it answers KEPT, the typed text stays in the field,
+// still unsaved, because the value was not looked at or is to be corrected.
+
+export const KEPT = 'kept'
 
 interface Props {
   value: string
@@ -36,20 +39,29 @@ export function TextCommit({ value, onCommit, id, multiline = false, keepDraft =
     committed.current = value
     setDraft(value)
   }, [value])
-  const restore = (ok: unknown) => {
-    if (ok !== false) return
+  // Commits not yet answered (the engine, or a confirmation the person has not given).
+  const [sending, setSending] = useState(0)
+  const settle = (answer: unknown, typed: string) => {
+    if (answer !== false && answer !== KEPT) return
     committed.current = latest.current
-    setDraft(latest.current)
+    setDraft(answer === KEPT ? typed : latest.current)
   }
   const commit = () => {
     if (draft === committed.current) return
-    const r = onCommit(draft)
-    if (r instanceof Promise) void r.then(restore, () => restore(false))
-    else restore(r)
+    const typed = draft
     if (keepDraft) {
       committed.current = value
       setDraft(value)
-    } else committed.current = draft
+    } else committed.current = typed
+    const r = onCommit(typed)
+    if (!(r instanceof Promise)) return settle(r, typed)
+    setSending((n) => n + 1)
+    void r
+      .then(
+        (answer) => settle(answer, typed),
+        () => settle(false, typed),
+      )
+      .finally(() => setSending((n) => n - 1))
   }
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -72,8 +84,8 @@ export function TextCommit({ value, onCommit, id, multiline = false, keepDraft =
     'aria-invalid': invalid || undefined,
     'aria-required': required || undefined,
     value: draft,
-    // Typed but not committed: leaving the app asks first.
-    'data-unsaved': draft !== committed.current || undefined,
+    // Typed and not yet in the file: leaving the app asks first.
+    'data-unsaved': sending > 0 || draft !== committed.current || undefined,
     onBlur: commit,
     onKeyDown,
     'data-testid': testId,
