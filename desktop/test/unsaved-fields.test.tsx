@@ -62,6 +62,21 @@ describe('a value the form refuses stays in its field, unsaved, with the reason'
   })
 })
 
+it('a field undone by hand and then in the graph is not marked unsaved', async () => {
+  await render({ kind: 'string' }, 'a', vi.fn())
+  const input = document.querySelector('input')!
+  await typeAndLeave(input, 'b')
+  await render({ kind: 'string' }, 'b', vi.fn())
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'a')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(input.hasAttribute('data-unsaved')).toBe(true)
+  await render({ kind: 'string' }, 'a', vi.fn())
+  expect(input.value).toBe('a')
+  expect(input.hasAttribute('data-unsaved')).toBe(false)
+})
+
 describe('the reason goes away with the refused value', () => {
   const press = (input: HTMLInputElement, key: string) => act(async () => void input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
   const reason = () => document.querySelector('[data-testid="field-local-error"]')

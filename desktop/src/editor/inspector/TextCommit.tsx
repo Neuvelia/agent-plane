@@ -37,8 +37,11 @@ export function TextCommit({ value, onCommit, onReverted, id, multiline = false,
   const committed = useRef(value)
   const latest = useRef(value)
   latest.current = value
+  // Renders again when only `committed` changed, so the unsaved mark below is never stale.
+  const [, setMarkedFor] = useState(value)
   useEffect(() => {
     committed.current = value
+    setMarkedFor(value)
     setDraft(value)
   }, [value])
   // Commits not yet answered (the engine, or a confirmation the person has not given).

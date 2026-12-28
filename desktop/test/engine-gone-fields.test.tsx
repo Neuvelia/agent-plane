@@ -115,7 +115,10 @@ describe.each([
     request.mockClear()
     await act(async () => input.blur())
     // The request is sent after the text is hashed, which takes its own time under load.
-    await vi.waitFor(() => act(async () => expect(host.textContent).toMatch(/not applied/i)))
+    await vi.waitFor(async () => {
+      await turn() // outside the check: React drops an update queued in an act that throws
+      expect(host.textContent).toMatch(/not applied/i)
+    })
     expect(input.value).toBe('typed')
     expect(input.hasAttribute('data-unsaved')).toBe(true)
     expect(host.textContent).toMatch(/not applied/i)
@@ -131,7 +134,10 @@ it('a refusal of the engine still returns the field to the file', async () => {
   await mount()
   request.mockResolvedValue({ status: 422, body: { error: { code: 'refused', message: 'no' }, detail: { message: 'no' } } })
   await typeAndLeave(byId('port-name-inputs-target'), 'typed')
-  await vi.waitFor(() => act(async () => expect(byId('port-name-inputs-target').value).toBe('target')))
+  await vi.waitFor(async () => {
+    await turn()
+    expect(byId('port-name-inputs-target').value).toBe('target')
+  })
 })
 
 it('new map and port rows keep what was typed', async () => {

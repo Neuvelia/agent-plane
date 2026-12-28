@@ -368,12 +368,29 @@ describe('Save on the way out', () => {
     request.mockResolvedValue({ status: 422, body: { error: { code: 'E', message: 'no' }, detail: { code: 'E', message: 'no', op_index: 0 } } })
     await typeInField('typed')
     await act(async () => leaveAsked())
+    request.mockClear()
     await act(async () => field().blur()) // the dialog takes the focus
+    await vi.waitFor(() => expect(request).toHaveBeenCalled()) // sent after hashing the text
     await turn()
     request.mockResolvedValue(saved)
     expect(await save()).toBe(false)
     expect(saves()).toHaveLength(0)
     expect(g.error?.message).toContain('not in the graph yet')
+  })
+
+  it('does not hold a refusal after a cancelled close against a later save in the app', async () => {
+    await openGraph()
+    await edit()
+    await act(async () => leaveAsked()) // main asked, and the person cancelled
+    request.mockResolvedValue({ status: 422, body: { error: { code: 'E', message: 'no' }, detail: { code: 'E', message: 'no', op_index: 0 } } })
+    await act(async () => void (await rename('b')))
+    request.mockResolvedValue(saved)
+    await act(async () => g.close())
+    expect(g.leave).not.toBeNull()
+    act(() => void g.saveAndLeave())
+    for (let i = 0; i < 50 && g.leave !== null; i++) await turn()
+    expect(saves()).toHaveLength(1)
+    expect(g.leave).toBeNull()
   })
 
   it('shows why it did not save over an older error', async () => {

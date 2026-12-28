@@ -73,7 +73,7 @@ export interface GraphDocumentOptions {
 const UNSAVED_INPUT = '[data-unsaved]'
 /** Fields of a new entry (a port, a graph input, a map row): unsaved while they hold text. */
 const NEW_ENTRY = '[data-entry]'
-const NOT_IN_GRAPH = 'Not saved: something you typed is not in the graph yet. Finish or clear that field.'
+const NOT_IN_GRAPH = 'something you typed is not in the graph yet. Finish or clear that field.'
 
 const holdsInput = (): boolean =>
   document.querySelector(UNSAVED_INPUT) !== null || [...document.querySelectorAll<HTMLInputElement>(NEW_ENTRY)].some((e) => e.value.trim() !== '')
@@ -455,7 +455,10 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   // The leave prompt's "Save": the same attempt, so a field that is not in the graph stops it.
   const saveAndLeave = useCallback(async () => {
     const pending = leave
-    if (!pending || !(await saveBeforeLeave())) return
+    if (!pending) return
+    // A refusal counted since main last asked is not about this question.
+    askedAt.current = null
+    if (!(await saveBeforeLeave())) return
     setLeave(null)
     await attemptAction(pending.run)
   }, [attemptAction, leave, saveBeforeLeave])
