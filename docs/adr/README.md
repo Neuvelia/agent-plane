@@ -131,8 +131,8 @@ F2.5e follow-up (#211): [ADR-0073 - Validate reports uncommitted-file counts for
 
 F3.5: [ADR-0074 - Local artifact store in the run directory](0074-local-artifact-store-in-the-run-directory.md) (accepted 2026-12-19; #200 D1=A opt-in `--keep-shell-logs`, D2=A pruned with the run; extends ADR-0011, ADR-0019 and ADR-0027).
 
-Development tooling (proposed):
-[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md).
+Development tooling:
+[ADR-0065 - ReviewWarrior sends pull request content to the Anthropic API](0065-review-warrior-sends-pull-request-content-to-anthropic.md) (withdrawn 2026-12-28: ReviewWarrior was removed).
 F2.10: [ADR-0071 - F2.10 completion: attempt diff in the approval panel, blast radius moved to F3.9d](0071-f2-10-completion-diff-in-approval-panel.md) (accepted 2026-11-29; numbered 0051 before the merge with `main`; renumbered to 0071 to avoid a clash with another open PR).
 F3.11: [ADR-0076 - Local diagnostics bundle: an allowlisted JSON file written by a CLI command](0076-local-diagnostics-bundle.md) (proposed; builds on ADR-0025 and ADR-0027).
 F3.9d: [ADR-0078 - Blast radius levels v0](0078-blast-radius-levels-v0.md) (accepted 2026-12-18; builds on ADR-0071).
