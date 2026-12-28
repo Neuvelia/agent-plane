@@ -168,6 +168,9 @@ describe('a setting saved while the engine is stopped', () => {
     expect(await restart).toMatchObject({ ok: true })
     expect(main.engines[1]!.args.join(' ')).toContain('--max-concurrency 1')
     expect(main.sent).toEqual(['running', 'stopped', 'starting', 'running'])
+    // Saving the value the dead engine had is not "in use": nothing was restarted.
+    await died(main)
+    expect(await main.invoke('ap:setMaxConcurrency', 1)).toMatchObject({ applied: 'pending', reason: 'stopped' })
   })
 })
 
