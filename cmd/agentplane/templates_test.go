@@ -324,10 +324,10 @@ func agentChoices() map[string][][]string {
 }
 
 // The draft "New graph" makes from an agent template: the chosen repository, the
-// chosen AI agent, the names it signs in with and the title in the app's
-// language, sent as ordinary edits before the first save. Through the real edit
-// operations only the declared warnings remain, the placeholder comments are
-// kept and the safety rules still hold.
+// chosen AI agent and the names it signs in with, sent as ordinary edits before
+// the first save. Through the real edit operations only the declared warnings
+// remain, the template's own name and the placeholder comments are kept and the
+// safety rules still hold.
 // roadmap: F2.12-AC5, F2.13-AC6
 func TestFilledAgentDraftsValidateAndKeepTheSafetyRules(t *testing.T) {
 	root := jsonValue(t, mustAbs(t))
@@ -348,9 +348,7 @@ func TestFilledAgentDraftsValidateAndKeepTheSafetyRules(t *testing.T) {
 				if refs != nil {
 					ops = append(ops, fillOps(tpl.entry, "environment_refs", jsonValue(t, refs))...)
 				}
-				title := "Zleć zadanie AI"
-				ops = append(ops, edit.Op{Op: edit.OpSetName, Name: &title})
-				assertFilledDraft(t, tpl.entry, draft, ops, adapter, refs)
+				assertFilledDraft(t, tpl, draft, ops, adapter, refs)
 			}
 		}
 	}
@@ -359,8 +357,9 @@ func TestFilledAgentDraftsValidateAndKeepTheSafetyRules(t *testing.T) {
 	}
 }
 
-func assertFilledDraft(t *testing.T, entry templateEntry, draft []byte, ops []edit.Op, adapter string, refs []string) {
+func assertFilledDraft(t *testing.T, tpl loadedTemplate, draft []byte, ops []edit.Op, adapter string, refs []string) {
 	t.Helper()
+	entry := tpl.entry
 	label := fmt.Sprintf("%s with %s %v", entry.ID, adapter, refs)
 	res, err := edit.Apply(draft, ops)
 	if err != nil {
@@ -379,8 +378,8 @@ func assertFilledDraft(t *testing.T, entry templateEntry, draft []byte, ops []ed
 	if got, want := bytes.Count(res.Text, []byte("# FILL:")), len(entry.Placeholders); got != want {
 		t.Errorf("%s: %d FILL comments, want %d", label, got, want)
 	}
-	if def.Name != "Zleć zadanie AI" {
-		t.Errorf("%s: name %q", label, def.Name)
+	if def.Name != tpl.def.Name {
+		t.Errorf("%s: name %q, want the template's %q", label, def.Name, tpl.def.Name)
 	}
 	for _, n := range def.Nodes {
 		if n.Type != "agent" {

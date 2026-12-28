@@ -3265,7 +3265,7 @@ features:
     decisions: []
     divergences: []
     tasks: [219]
-    note: "Presentation only: a renderer preference (agentplane.profileName) like theme and language, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change."
+    note: "Presentation only: a renderer preference (agentplane.profileName) like theme, never sent to the engine. Owner decisions D1=C, D2=A, D3=A on 2026-12-03. No ADR: no event, API or trust-boundary change."
   - id: F2.5i
     name: "Default max concurrency in Settings (desktop)"
     kind: derived
