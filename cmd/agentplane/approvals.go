@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -121,8 +120,7 @@ func escapeText(text string) string {
 			out.WriteRune(r)
 			continue
 		}
-		quoted := strconv.QuoteRune(r)
-		out.WriteString(quoted[1 : len(quoted)-1])
+		out.WriteString(escapeRune(r))
 	}
 	return out.String()
 }

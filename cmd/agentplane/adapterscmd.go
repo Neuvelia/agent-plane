@@ -54,7 +54,7 @@ func adaptersCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	table := installedAdapters()
 	if *jsonMode {
-		if err := json.NewEncoder(stdout).Encode(table.document()); err != nil {
+		if err := writeAdapterDocument(stdout, table); err != nil {
 			return presentationError(err, stderr)
 		}
 		return exitOK
@@ -63,6 +63,12 @@ func adaptersCommand(args []string, stdout, stderr io.Writer) int {
 		return presentationError(err, stderr)
 	}
 	return exitOK
+}
+
+// writeAdapterDocument prints table as one JSON document, byte-exact also on a
+// terminal.
+func writeAdapterDocument(out io.Writer, table adapterTable) error {
+	return json.NewEncoder(exactBytes(out)).Encode(table.document())
 }
 
 // writeAdapterTable prints one aligned line per row: id and display name.

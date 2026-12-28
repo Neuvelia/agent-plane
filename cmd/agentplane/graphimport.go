@@ -215,7 +215,7 @@ func jsonReportWriter(req importRequest, stdout, stderr io.Writer) io.Writer {
 func finishImport(req importRequest, report agentctl.Report, path string, code int, stdout, stderr io.Writer) int {
 	var err error
 	if req.json {
-		err = json.NewEncoder(jsonReportWriter(req, stdout, stderr)).Encode(importJSON(report, path))
+		err = json.NewEncoder(exactBytes(jsonReportWriter(req, stdout, stderr))).Encode(importJSON(report, path))
 	} else {
 		_, err = io.WriteString(stderr, importText(report, code, req.allowWeaker))
 	}

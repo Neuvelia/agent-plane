@@ -222,6 +222,11 @@ prefix immediately and replays its retained tail after completion. Labels are pr
 original byte stream. `--watch` displays partial log chunks immediately and
 cannot be combined with `--json`.
 
+On a terminal, control characters in the output are shown as escapes such as
+`\x1b` or `\r` instead of being obeyed, so colours from a node do not show
+either. Line breaks and tabs are kept. Redirect to a pipe or a file to get the
+text unchanged; `--json` is never changed.
+
 `--json` writes one JSON document to stdout, without human progress text. The
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,

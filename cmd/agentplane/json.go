@@ -137,7 +137,7 @@ func nonNilDiagnostics(diagnostics []graph.Diagnostic) []graph.Diagnostic {
 
 func writeJSON(w, stderr io.Writer, document cliDocument, code int) int {
 	document.SchemaVersion = 1
-	if err := json.NewEncoder(w).Encode(document); err != nil {
+	if err := json.NewEncoder(exactBytes(w)).Encode(document); err != nil {
 		fmt.Fprintf(stderr, "write JSON output: %v\n", err)
 		return exitInternal
 	}
