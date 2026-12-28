@@ -17,6 +17,8 @@ function createEngineState({ publish }) {
   let current = null
   let starting = false
   let started = false
+  let recovering = false
+  let restart = false
   let closed = false
 
   function set(next) {
@@ -27,6 +29,10 @@ function createEngineState({ publish }) {
 
   return {
     state: () => state,
+    /** What to tell a page that just loaded: a restart after a stop is "recovering", not an ordinary start. */
+    report: () => (state === 'starting' && recovering ? 'recovering' : state),
+    /** A start that is not the first one is under way. */
+    restarting: () => starting && restart,
     /** A child was spawned: it is the engine from now on. */
     spawned(child) {
       current = child
@@ -44,6 +50,8 @@ function createEngineState({ publish }) {
       const first = !started
       started = true
       starting = true
+      restart = !first
+      recovering = state === 'stopped'
       set('starting')
       try {
         await run()
@@ -62,6 +70,22 @@ function createEngineState({ publish }) {
   }
 }
 
+/** How long a restarted engine has to announce itself. A first start waits as long as it takes. */
+const ANNOUNCE_TIMEOUT_MS = 60000
+
+/**
+ * Bounds a restart's wait for `child`: past the limit `fail` is told and the
+ * child is killed. Returns the call that lifts the limit.
+ */
+function limitAnnounce(engine, child, fail) {
+  if (!engine.restarting()) return () => {}
+  const timer = setTimeout(() => {
+    fail(new Error('agentplane serve did not announce itself'))
+    child.kill('SIGKILL')
+  }, ANNOUNCE_TIMEOUT_MS)
+  return () => clearTimeout(timer)
+}
+
 /**
  * Ends one engine process: closing stdin makes `serve` cancel its runs and
  * exit, and a forced kill is the bounded fallback. A child that never started
@@ -76,4 +100,4 @@ function stopChild(child, timeoutMs = 1500) {
   })
 }
 
-module.exports = { createEngineState, stopChild }
+module.exports = { createEngineState, limitAnnounce, stopChild, ANNOUNCE_TIMEOUT_MS }

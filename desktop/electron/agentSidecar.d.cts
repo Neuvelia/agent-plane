@@ -34,5 +34,6 @@ export function activeRuns(request: (method: string, path: string) => Promise<{ 
 export interface RestartGate {
   requestRestart(): Promise<RestartResult>
   startRun<T>(send: () => Promise<T>): Promise<T | { status: 409; body: { error: { code: 'engine_restarting'; message: string } } }>
+  firstStart<T>(run: () => Promise<T>): Promise<T>
 }
 export function createRestartGate(deps: { activeRuns(): Promise<'none' | 'active' | 'unknown'>; restart(): Promise<void> }): RestartGate

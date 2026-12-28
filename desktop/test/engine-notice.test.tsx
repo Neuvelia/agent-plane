@@ -14,7 +14,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement
 let root: Root
 let listeners: Set<(s: EngineStateName) => void>
-let now: EngineStateName
+let now: EngineStateName | 'recovering'
 let answer: (r: EngineRestartResult) => void
 const restartEngine = vi.fn(() => new Promise<EngineRestartResult>((resolve) => (answer = resolve)))
 
@@ -137,5 +137,43 @@ describe('a rejected bridge call outside the editor', () => {
     await open()
     await click('quick-open')
     expect(q('open-error')!.textContent).toBe('The graph could not be opened: the app could not reach its engine. If it says the engine stopped, restart it and try again.')
+  })
+})
+
+describe('a page that loaded while the engine was being started', () => {
+  it('during a restart after a stop: says so, not "Engine connected"', async () => {
+    now = 'recovering'
+    await open()
+    expect(q('engine-restart')!.textContent).toBe('Restarting…')
+    expect(q('connection-indicator')!.textContent).toBe('Connection lost')
+    await engine('running')
+    expect(q('engine-notice')).toBeNull()
+    expect(q('connection-indicator')!.textContent).toBe('Engine connected')
+  })
+
+  it('during an ordinary start: starting, with no notice', async () => {
+    now = 'starting'
+    await open()
+    expect(q('engine-notice')).toBeNull()
+    expect(q('connection-indicator')!.textContent).toBe('Engine starting…')
+  })
+
+  it('a change heard before the answer wins over it', async () => {
+    let say: (s: EngineStateName) => void = () => undefined
+    window.agentplane.engineState = () => new Promise((resolve) => (say = resolve))
+    await open()
+    await engine('running')
+    await act(async () => say('stopped'))
+    expect(q('engine-notice')).toBeNull()
+  })
+})
+
+describe('the rest of the screen while the engine is stopped', () => {
+  it('Settings counts it as disconnected although no stream was lost', async () => {
+    await open()
+    await click('nav-settings')
+    await click('settings-nav-agents')
+    await engine('stopped')
+    expect(q('agents-disconnected')!.textContent).toContain('Press Restart engine at the top')
   })
 })

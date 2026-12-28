@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
-const { createEngineState, stopChild } = require('./engineState.cjs')
+const { createEngineState, limitAnnounce, stopChild } = require('./engineState.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
@@ -46,8 +46,6 @@ const engineState = createEngineState({
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('ap:engine', state)
   },
 })
-// A `serve` that never announces itself must not leave a restart running forever.
-const ANNOUNCE_TIMEOUT_MS = 60000
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
@@ -77,17 +75,15 @@ function startSidecar(plan) {
     engineState.spawned(child)
     let buffer = ''
     let settled = false
+    let liftLimit = () => {}
     const fail = (err) => {
       if (!settled) {
         settled = true
-        clearTimeout(announce)
+        liftLimit()
         reject(err)
       }
     }
-    const announce = setTimeout(() => {
-      fail(new Error('agentplane serve did not announce itself'))
-      child.kill('SIGKILL')
-    }, ANNOUNCE_TIMEOUT_MS)
+    liftLimit = limitAnnounce(engineState, child, fail)
     const remedy = app.isPackaged ? 'Install the app again.' : 'Run "make build" first.'
     child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. ${remedy}`)))
     child.on('exit', (code) => {
@@ -107,7 +103,7 @@ function startSidecar(plan) {
         const info = JSON.parse(buffer.slice(0, newline))
         api = { base: `http://127.0.0.1:${info.port}`, token: info.token }
         settled = true
-        clearTimeout(announce)
+        liftLimit()
         resolve()
       } catch (err) {
         fail(err)
@@ -281,7 +277,10 @@ ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runI
 // ADR-0088) and no environment value leaves main.
 // A saved change restarts the sidecar at once when no run is active, else it
 // applies after restart (ADR-0060 decision 6).
-const applyAgentChange = (result) => applyChange(agentSettings, restartGate, result)
+// While the engine is stopped a saved setting is only saved: the next start uses it, and only the
+// person's Restart engine starts one (F2.5 requirement 11).
+const settingsGate = { requestRestart: async () => (engineState.state() === 'stopped' ? { ok: false, reason: 'stopped' } : restartGate.requestRestart()) }
+const applyAgentChange = (result) => applyChange(agentSettings, settingsGate, result)
 ipcMain.handle('ap:agentSettings', () => agentSettings.view())
 ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await agentSettings.chooseBinary(id)))
 ipcMain.handle('ap:connectFoundAgent', async (_e, id) => applyAgentChange(await agentSettings.connectFound(id)))
@@ -293,8 +292,8 @@ ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agen
 ipcMain.handle('ap:executionSettings', () => executionSettings.view())
 // With no engine nothing "is in use", so a save never reports a restart that did not happen.
 const concurrencyStore = { ...executionSettings, inUse: () => api !== null && executionSettings.inUse() }
-ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(concurrencyStore, restartGate, value))
-ipcMain.handle('ap:engineState', () => engineState.state())
+ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(concurrencyStore, settingsGate, value))
+ipcMain.handle('ap:engineState', () => engineState.report())
 ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
@@ -377,12 +376,14 @@ function createWindow() {
 
 app.whenReady().then(() => {
   // The sidecar's repository grants die with its process: register the stored list again.
-  engineState
-    .start(async () => {
-      ready = launch()
-      await ready
-      await repositories.registerAll()
-    })
+  restartGate
+    .firstStart(() =>
+      engineState.start(async () => {
+        ready = launch()
+        await ready
+        await repositories.registerAll()
+      }),
+    )
     .catch(() => {})
   ready.catch((err) => {
     dialog.showErrorBox('AgentPlane engine unavailable', String(err.message || err))

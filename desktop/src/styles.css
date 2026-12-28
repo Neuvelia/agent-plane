@@ -100,6 +100,11 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .engine-notice{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:var(--space-12);padding:8px 24px;background:var(--bad-soft);color:var(--fg);border-bottom:1px solid var(--hairline)}
 .engine-notice-text{flex:1 1 320px;min-width:0}
 .engine-notice-text p{margin:0}
+/* Setup has no sidebar, so on macOS the window buttons sit over the notice (as over .su-bar). */
+.mac .setup-mode .engine-notice{-webkit-app-region:drag;padding-left:88px}
+.mac .setup-mode .engine-notice button{-webkit-app-region:no-drag}
+/* In a small window the notice takes the height the editor needs: the screen keeps it and scrolls. */
+@media (max-height:760px){.app.bleed>.col:has(>.engine-notice) main{overflow:auto}.app.bleed>.col:has(>.engine-notice) .ev2{min-height:640px;flex-shrink:0}}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
 .dot.sm{width:6px;height:6px}
 

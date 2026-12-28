@@ -76,7 +76,11 @@ export function useAgentSettings(onRestarted: () => void): AgentSettingsState {
     }
   }, [reload])
 
-  useEngineBack(reload)
+  // What the last restart said is over once the engine runs again.
+  useEngineBack(() => {
+    setRestart(null)
+    reload()
+  })
 
   /** Runs one bridge call at a time and settles the notices from its answer. */
   const run = async <T>(call: () => Promise<T>, settle: (result: T | null) => void) => {

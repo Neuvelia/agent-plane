@@ -282,7 +282,7 @@ export type ExecutionSaveRefusal = 'invalid' | 'save_failed' | 'bound_unknown'
 /** What `setMaxConcurrency` answers. `reason` says why a saved change is pending. */
 export type ExecutionSaveResult =
   | { ok: true; applied: 'restarted' | 'failed'; settings: ExecutionSettings }
-  | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown'; settings: ExecutionSettings }
+  | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown' | 'stopped'; settings: ExecutionSettings }
   | { ok: false; code: ExecutionSaveRefusal }
 
 export type EngineStateName = 'running' | 'starting' | 'stopped'
@@ -320,7 +320,7 @@ declare global {
       setAgentExtraNames: (id: string, names: string[]) => Promise<AgentChangeResult>
       restartEngine: () => Promise<EngineRestartResult>
       /** Whether the engine process is there (F2.5 requirement 10). Main knows; nothing else about it crosses. */
-      engineState: () => Promise<EngineStateName>
+      engineState: () => Promise<EngineStateName | 'recovering'>
       /** Every change of that state, including planned restarts; returns unsubscribe. */
       onEngineState: (listener: (state: EngineStateName) => void) => () => void
       executionSettings: () => Promise<ExecutionSettings>

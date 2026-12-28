@@ -51,7 +51,11 @@ export function useExecutionSettings(onRestarted: () => void): ExecutionSettings
     }
   }, [reload])
 
-  useEngineBack(reload)
+  // What the last save said about the engine is over once it runs again.
+  useEngineBack(() => {
+    setOutcome(null)
+    reload()
+  })
 
   /** One bridge call at a time; its outcome replaces the last one, then main's view is read again. */
   const run = async (call: () => Promise<ExecutionOutcome>) => {

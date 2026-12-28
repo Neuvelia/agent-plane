@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { engineMaxConcurrency, type CapabilityView } from '../capabilities'
 import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
+import { useEngine } from '../engine'
 import { executionNotices, offersRestart, shownDefault, stepperBounds, type ExecutionNotice } from './executionModel'
 import { Row, Stepper } from './parts'
 import type { ExecutionSettingsState } from './useExecutionSettings'
@@ -34,7 +35,8 @@ const TONE_CLASS: Record<ExecutionNotice['tone'], string> = { status: 'st-notice
 /** The row's notices (requirement 8), each with a stable test id, and Restart engine while a change is pending. */
 export function ConcurrencyNotices({ execution }: { execution: ExecutionSettingsState }) {
   const { t } = useI18n()
-  const notices = executionNotices(execution.settings, execution.outcome, execution.loadFailed)
+  const { down } = useEngine()
+  const notices = executionNotices(execution.settings, execution.outcome, execution.loadFailed, down)
   const restart = offersRestart(execution.settings, execution.outcome)
   if (notices.length === 0 && !restart) return null
   return (

@@ -215,6 +215,7 @@ function Shell({ lost }: { lost: boolean }) {
         </p>
         {!setup && route.name !== 'editor' && route.name !== 'run' && (
           <GlobalBar
+            starting={engine.starting && !engine.down}
             lost={offline}
             crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'main' ? [t(settingsPane === 'agents' ? 'settings.nav.agents' : 'settings.nav.about')] : [])]}
             search={{ onOpen: openPalette, keys: shortcutText(SHORTCUTS.palette, mac), ariaKeys: mac ? 'Meta+K' : 'Control+K' }}

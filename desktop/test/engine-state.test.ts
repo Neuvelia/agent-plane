@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEngineState, stopChild, type EngineStateName } from '../electron/engineState.cjs'
 
@@ -108,5 +109,39 @@ describe('stopping the engine process', () => {
     await stopChild(child({ pid: undefined }))
     await stopChild(child({ signalCode: 'SIGKILL' }))
     await stopChild(null)
+  })
+})
+
+describe('the preload', () => {
+  it('passes each engine state to the listener until it unsubscribes', () => {
+    let api!: { onEngineState: (l: (s: string) => void) => () => void }
+    const heard = new Map<string, (e: unknown, s: string) => void>()
+    const fake = {
+      contextBridge: { exposeInMainWorld: (_name: string, value: typeof api) => (api = value) },
+      ipcRenderer: {
+        on: (channel: string, fn: (e: unknown, s: string) => void) => void heard.set(channel, fn),
+        removeListener: (channel: string, fn: unknown) => void (heard.get(channel) === fn && heard.delete(channel)),
+        send: () => undefined,
+        invoke: () => undefined,
+      },
+    }
+    const nodeRequire = createRequire(import.meta.url)
+    const Module = nodeRequire('node:module')
+    const load = Module._load
+    const target = nodeRequire.resolve('../electron/preload.cjs')
+    delete nodeRequire.cache[target]
+    Module._load = (request: string, ...rest: unknown[]) => (request === 'electron' ? fake : load.call(Module, request, ...rest))
+    try {
+      nodeRequire(target)
+    } finally {
+      Module._load = load
+      delete nodeRequire.cache[target]
+    }
+    const states: string[] = []
+    const stop = api.onEngineState((s) => states.push(s))
+    heard.get('ap:engine')!({}, 'stopped')
+    stop()
+    expect(states).toEqual(['stopped'])
+    expect(heard.has('ap:engine')).toBe(false)
   })
 })

@@ -83,7 +83,8 @@ contextBridge.exposeInMainWorld('agentplane', {
   setAgentModel: (id, model) => ipcRenderer.invoke('ap:setAgentModel', id, model),
   setAgentExtraNames: (id, names) => ipcRenderer.invoke('ap:setAgentExtraNames', id, names),
   restartEngine: () => ipcRenderer.invoke('ap:restartEngine'),
-  // Whether the engine is there (F2.5 requirement 10): 'running', 'starting' or 'stopped', nothing else.
+  // Whether the engine is there (F2.5 requirement 11): 'running', 'starting' or 'stopped' ('recovering' as
+  // an answer only), nothing else.
   engineState: () => ipcRenderer.invoke('ap:engineState'),
   onEngineState: (listener) => {
     const forward = (_e, state) => listener(state)

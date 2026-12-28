@@ -36,6 +36,8 @@ export interface Engine {
   down: boolean
   /** A restart is under way. */
   busy: boolean
+  /** The engine is being started, for any reason. */
+  starting: boolean
   /** The last restart the person asked for did not work. */
   failed: boolean
   /** It was down and runs again; for the announcement. */
@@ -54,9 +56,13 @@ export function useEngine(): Engine {
   const inFlight = useRef(false)
   const heard = useRef(false)
 
-  const apply = (next: EngineStateName) => {
-    setState(next)
-    if (next === 'stopped') {
+  const apply = (next: EngineStateName | 'recovering') => {
+    // 'recovering' is only ever the answer to a page that loaded during a restart after a stop.
+    setState(next === 'recovering' ? 'starting' : next)
+    if (next === 'recovering') {
+      wasDown.current = true
+      setDown(true)
+    } else if (next === 'stopped') {
       wasDown.current = true
       setDown(true)
       setRestored(false)
@@ -100,5 +106,5 @@ export function useEngine(): Engine {
       })
   }
 
-  return { down, busy: asking || state === 'starting', failed, restored, restart }
+  return { down, busy: asking || state === 'starting', starting: state === 'starting', failed, restored, restart }
 }

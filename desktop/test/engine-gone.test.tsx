@@ -153,3 +153,28 @@ describe('an open graph after the engine went away', () => {
     expect(banner()).toBeNull()
   })
 })
+
+describe('what the wiring around an open graph does', () => {
+  it('an action that fails after Discard is reported', async () => {
+    await mount()
+    await run(() => g.open())
+    await run(() => g.type(open.text + '# typed\n'))
+    openGraph.mockImplementation(rejected)
+    await run(() => g.open())
+    await run(() => g.discardAndLeave())
+    plain('open')
+  })
+
+  it('a check that could not be made is made again once the engine is back', async () => {
+    await mount()
+    await run(() => g.open())
+    request.mockImplementation(rejected)
+    await run(() => g.type(open.text + '# typed\n'))
+    await act(() => new Promise<void>((r) => setTimeout(r, 400)))
+    expect(g.doc!.analysis.unreachable).toBe(true)
+    request.mockClear()
+    await run(() => (engine('stopped'), engine('running')))
+    await act(() => new Promise<void>((r) => setTimeout(r, 400)))
+    expect(request).toHaveBeenCalledWith('POST', '/graphs/validate', expect.anything())
+  })
+})
