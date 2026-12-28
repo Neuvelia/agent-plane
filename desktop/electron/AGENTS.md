@@ -156,7 +156,9 @@ spec before changing an IPC or API boundary.
   restart never cancels a run started during its check. A restart drops engine
   grants and SSE streams; repositories and the files of open graphs are
   registered again (`graphs.cjs` `registerAll`; the renderer's handle stays,
-  ADR-0021 amendment of 2026-12-28). When `serve` exits 2 before
+  ADR-0021 amendment of 2026-12-28). Each open graph has 5 s, all at once; a
+  grant that arrives later, for another path or for a replaced page is revoked,
+  never stored. When `serve` exits 2 before
   its announcement, main starts it again without one adapter at a time (rows
   with an option first), then without any, and marks the dropped rows
   `invalid`; it does not read `serve`'s stderr.
@@ -221,7 +223,7 @@ requirements, when describing implemented behavior.
 ## Choose regression tests
 
 - Generic route exposure, path escapes and refused path bodies: `desktop/test/allowlist.test.ts`.
-- Graph dialogs, grants and revocation: `desktop/test/graphs-handlers.test.ts`.
+- Graph dialogs, grants and revocation: `desktop/test/graphs-handlers.test.ts`; after an engine restart: `desktop/test/graphs-restart.test.ts`.
 - Recent-list privacy, ordering and failure: `desktop/test/recents.test.ts`.
 - Repository list, persistence, re-registration, id-only bridge: `desktop/test/repositories.test.ts`.
 - Recording preference, validation and `serve` flags: `desktop/test/recording.test.tsx`.

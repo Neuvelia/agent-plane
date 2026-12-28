@@ -51,6 +51,8 @@ interface Main {
   dir: string
   /** What the fake engine was sent, and what the page was told, in order. */
   log: unknown[][]
+  /** Set, a request for a graph grant waits for it. */
+  gate: { grants?: () => Promise<void> }
   /** The page was replaced. */
   navigate: () => void
 }
@@ -71,6 +73,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   const log: unknown[][] = []
   const contents = new Map<string, () => void>()
   let grants = 0
+  const gate: Main['gate'] = {}
   const windows: unknown[] = []
   const quit = vi.fn()
   let release = () => {}
@@ -124,6 +127,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
     const body = options?.body === undefined ? undefined : JSON.parse(options.body)
     log.push([options?.method, new URL(url).pathname, body])
     const granting = options?.method === 'POST' && url.endsWith('/graphs/grants')
+    if (granting) await gate.grants?.()
     const answer = granting ? { grant: `engine${++grants}`, label: 'a.yaml', exists: true } : { runs: [] }
     return { status: granting ? 201 : 200, ok: true, text: async () => JSON.stringify(answer) }
   })
@@ -147,6 +151,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
     releaseCatalogue: () => release(),
     dir,
     log,
+    gate,
     navigate: () => contents.get('did-navigate')!(),
   }
 }
@@ -263,6 +268,37 @@ describe('an open graph across a restart', () => {
     expect(at((e) => e[0] === 'ap:engine' && e[1] === 'running')).toBeGreaterThan(registered)
     expect(main.log.find((e) => e[1] === '/graphs/save')![2]).toMatchObject({ grant: 'engine2' })
     expect(main.log.some((e) => e[0] === 'ap:graphsLost')).toBe(false)
+  })
+
+  it('is started by its new grant', async () => {
+    const main = loadMain()
+    await started(main)
+    const opened = await main.invoke<{ grant: string }>('ap:openGraph')
+    const { restart } = await restarted(main)
+    main.engines[1]!.announce()
+    await restart
+    await main.invoke('ap:request', 'POST', '/runs', { graph_grant: opened.grant, inputs: [] })
+    expect(main.log.at(-1)).toEqual(['POST', '/runs', { graph_grant: 'engine2', inputs: [] }])
+  })
+
+  it('a graph being opened meanwhile waits until the restart is over', async () => {
+    const main = loadMain()
+    await started(main)
+    await main.invoke('ap:openGraph')
+    const gates: (() => void)[] = []
+    main.gate.grants = () => new Promise((open) => gates.push(open))
+    const opening = main.invoke<{ ok: boolean }>('ap:openGraph')
+    await vi.waitFor(() => expect(gates).toHaveLength(1))
+    const { restart } = await restarted(main)
+    main.engines[1]!.announce()
+    await vi.waitFor(() => expect(gates).toHaveLength(2)) // the graph already open
+    gates[0]!() // the engine that is gone had answered
+    for (let turn = 0; turn < 20; turn++) await new Promise((r) => setImmediate(r))
+    expect(gates).toHaveLength(2)
+    main.gate.grants = undefined
+    gates[1]!()
+    await restart
+    expect(await opening).toMatchObject({ ok: true })
   })
 
   it('that did not come back is named before "running"', async () => {

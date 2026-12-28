@@ -199,6 +199,8 @@ keeps the inputs. The editor's Save and run sends the version of the draft it sh
 
 ## Amendment 2026-12-28: main registers held graph files again after a restart
 
+Decided by the owner on 2026-12-28 (#505, D1 option A).
+
 **Why.** A grant dies with the engine process, so every restart (a Settings change, or Restart engine after
 a stop) left an open graph impossible to save (#505).
 
@@ -207,7 +209,11 @@ main instead of the grant id; main maps it to the current grant and translates t
 body keys. It remains opaque, and the renderer learns neither a path nor a grant. After a restart, before the
 engine is said to be running, main registers the files it holds again with `POST /graphs/grants` (main only,
 as before). Only the same file comes back: the chosen path must resolve to the same directory and name as when
-it was granted, and the engine's own checks apply. A file that is not there (never saved, or deleted) is
+it was granted, both before the request and after the engine's answer, and the engine's own checks apply. If it
+does not, the new grant is revoked. A path that is led elsewhere and back again within that one request is not
+noticed; the save checks of decision 5 still apply to such a grant. A file that is not there (never saved, or deleted) is
 granted for creation, so the save checks of decision 5 (`exists`, `gone`, `conflict`) are unchanged. A handle
-that was closed, or whose page was replaced, is never registered again. A file that is refused stays cut off
-and the renderer is told its handle. No HTTP route, event or graph schema changes.
+that was closed, or whose page was replaced, is never registered again; a file whose grant arrives after its
+page was replaced gets no handle, and that grant is revoked. Each file has 5 seconds, and all are registered at
+once, so files on a mount that hangs do not hold up the restart one after another. A file that is refused, or not
+registered in that time, stays cut off and the renderer is told its handle; a grant that arrives later is revoked. No HTTP route, event or graph schema changes.

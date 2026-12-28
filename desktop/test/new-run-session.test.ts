@@ -658,6 +658,28 @@ describe('New run session: the engine went away (F2.5 requirement 11)', () => {
     expect(session.snapshot()).toMatchObject({ ...kept, validation: valid })
   })
 
+  it('a definition kept because the file could not be read keeps its own version', async () => {
+    const bridge = new FakeBridge()
+    const versions: (string | undefined)[] = []
+    bridge.document = async () => ({ text: 'x', hash: 'h0', definition: fixIssue, version: 'shown' })
+    bridge.start = async (_grant: string, _inputs: string[], _max?: number, version?: string) => {
+      versions.push(version)
+      return { runId: 'run-1' }
+    }
+    const session = new NewRunSession(bridge)
+    session.start()
+    await chosen(bridge, session, 'A')
+    bridge.validation('A').resolve(valid)
+    await flush()
+    bridge.document = async () => null as never
+    bridge.validations.delete('A')
+    session.recheck()
+    bridge.validation('A').resolve({ ...valid, version: 'on disk now' } as Validation)
+    await flush()
+    await confirmAndRun(session)
+    expect(versions).toEqual(['shown'])
+  })
+
   it('keeps what was typed, refuses to start, and keeps it when the graph is chosen again', async () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)

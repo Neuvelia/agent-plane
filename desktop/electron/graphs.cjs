@@ -30,6 +30,9 @@ async function target(filePath) {
   }
 }
 
+/** How long one file may take to be registered again; a mount or engine that hangs must not hold up the restart. */
+const REGISTER_TIMEOUT_MS = 5000
+
 const issued = (r) => r.status === 201 && typeof r.body?.grant === 'string'
 
 /**
@@ -43,8 +46,12 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
   const held = new Map()
   // Counts the engines that went away: a grant answered across one of them is dead.
   let engine = 0
+  // Counts the pages that went away: a file chosen for one of them has no holder.
+  let page = 0
 
   const revoke = (engineGrant) => request('DELETE', `/graphs/grants/${encodeURIComponent(engineGrant)}`)
+  // For a grant nobody will use; nothing waits for the answer.
+  const drop = (engineGrant) => void revoke(engineGrant).catch(() => undefined)
 
   // The grant of an engine that is still there when the answer is read.
   async function register(body) {
@@ -58,45 +65,61 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
     }
   }
 
-  async function grant(filePath, mode) {
+  // `chosenFor` is the page that asked, counted before its dialog opened.
+  async function grant(filePath, mode, chosenFor) {
     const real = await target(filePath)
     const r = await register({ path: filePath, mode })
     if (!issued(r)) return failure(r)
+    if (chosenFor !== page) {
+      drop(r.body.grant)
+      return { canceled: true }
+    }
     const handle = crypto.randomBytes(16).toString('hex')
     held.set(handle, { file: filePath, real, grant: r.body.grant })
     if (mode === 'open') recents.add(filePath)
     return { ok: true, grant: handle, label: r.body.label, exists: r.body.exists === true }
   }
 
-  // A new grant for the same file, or null. A file that is not there (never saved, or
-  // deleted meanwhile) is granted for creation, so saving meets the usual checks.
-  async function regrant({ file, real }) {
-    if (real === null || (await target(file)) !== real) return null
+  // Gives the entry a new grant for the same file; false when the file is refused.
+  // `wanted()` is asked after every wait, so an answer nobody waits for changes nothing.
+  // A file that is not there (never saved, or deleted meanwhile) is granted for creation,
+  // so saving meets the usual checks.
+  async function regrant(entry, wanted) {
+    const { file, real } = entry
+    const same = async () => real !== null && (await target(file)) === real
+    if (!(await same()) || !wanted()) return false
     let r = await request('POST', '/graphs/grants', { path: real, mode: 'open' })
-    if (r.status === 404) r = await request('POST', '/graphs/grants', { path: real, mode: 'create' })
-    return issued(r) ? r.body.grant : null
+    if (r.status === 404 && wanted()) r = await request('POST', '/graphs/grants', { path: real, mode: 'create' })
+    if (!issued(r)) return false
+    // The engine resolved the path itself: it must still lead where it did before the request.
+    if (!(await same()) || !wanted()) {
+      drop(r.body.grant)
+      return false
+    }
+    entry.grant = r.body.grant
+    return true
   }
 
-  // True when the engine refused this file. A request that got no answer is tried
-  // again at the next start.
+  // True when this file is lost: refused, or not registered in time. A request that
+  // failed is tried again at the next start.
   async function restore(handle, entry) {
     const asked = engine
-    let engineGrant
+    let timer
+    // Not once that engine went away, or the graph was closed or given up below.
+    const wanted = () => asked === engine && held.get(handle) === entry
+    const limit = new Promise((resolve) => {
+      timer = setTimeout(resolve, REGISTER_TIMEOUT_MS, false)
+    })
     try {
-      engineGrant = await regrant(entry)
+      if (await Promise.race([regrant(entry, wanted), limit])) return false
     } catch {
       return false
+    } finally {
+      clearTimeout(timer)
     }
-    // That engine went away meanwhile: the next start tries again.
-    if (asked !== engine) return false
-    // Closed while the engine was asked: never revived.
-    if (held.get(handle) !== entry) {
-      if (engineGrant) await revoke(engineGrant).catch(() => undefined)
-      return false
-    }
-    if (engineGrant) entry.grant = engineGrant
-    else held.delete(handle)
-    return !engineGrant
+    if (asked !== engine || held.get(handle) !== entry) return false
+    held.delete(handle)
+    return true
   }
 
   async function close(handle) {
@@ -128,30 +151,33 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
 
     /** After a restart: registers every held file again and reports those that did not come back. */
     async registerAll() {
-      const lost = []
-      for (const [handle, entry] of [...held]) {
-        if (entry.grant === null && held.get(handle) === entry && (await restore(handle, entry))) lost.push(handle)
-      }
+      const waiting = [...held].filter(([, entry]) => entry.grant === null)
+      // All at once, so files that hang share one time limit instead of adding theirs up.
+      const gone = await Promise.all(waiting.map(([handle, entry]) => restore(handle, entry)))
+      const lost = waiting.filter((_, i) => gone[i]).map(([handle]) => handle)
       if (lost.length > 0) onLost(lost)
     },
 
     /** The page was replaced: nobody holds a handle any more. */
     async closeAll() {
+      page++
       await Promise.allSettled([...held.keys()].map(close))
     },
 
     async openGraph() {
+      const chosenFor = page
       const result = await showOpen({ title: 'Open a graph', properties: ['openFile'], filters: FILTERS })
       if (result.canceled || !result.filePaths[0]) return { canceled: true }
-      return grant(result.filePaths[0], 'open')
+      return grant(result.filePaths[0], 'open', chosenFor)
     },
 
     async newGraph() {
+      const chosenFor = page
       const result = await showSave({ title: 'Create a graph', defaultPath: 'graph.yaml', filters: FILTERS })
       if (result.canceled || !result.filePath) return { canceled: true }
       let target = result.filePath
       if (!/\.ya?ml$/i.test(path.extname(target))) target += '.yaml'
-      return grant(target, 'create')
+      return grant(target, 'create', chosenFor)
     },
 
     recentGraphs() {
@@ -161,7 +187,7 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
     async openRecentGraph(id) {
       const filePath = typeof id === 'string' ? recents.pathOf(id) : undefined
       if (!filePath) return { ok: false, code: 'not_found', message: 'that graph is no longer in the list' }
-      const result = await grant(filePath, 'open')
+      const result = await grant(filePath, 'open', page)
       if (!result.ok && result.code === 'not_found') recents.remove(id) // the file is gone
       return result
     },
@@ -177,4 +203,4 @@ function createGraphHandlers({ request, showOpen, showSave, recents, onLost = ()
   }
 }
 
-module.exports = { createGraphHandlers }
+module.exports = { createGraphHandlers, REGISTER_TIMEOUT_MS }

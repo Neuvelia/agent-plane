@@ -142,8 +142,8 @@ stopped." with a **Restart engine** button (F2.5 requirement 11); the app never
 restarts it because it stopped. Runs that were active are then `interrupted`. After a
 restart, from here or from Settings, the app registers the files of open graphs
 again, so unsaved changes can still be saved and New run keeps the chosen graph.
-Only the same file comes back: when its path now leads elsewhere or the engine
-refuses it, that graph is no longer connected to its file. Its text stays on
+Only the same file comes back: when its path now leads elsewhere, the engine
+refuses it or it does not answer within 5 seconds, that graph is no longer connected to its file. Its text stays on
 screen, with a **Copy text** button to carry unsaved changes into the reopened
 file. Text still in a step field is not part of that copy: it stays in the
 field, and Open, New and Close ask before dropping it. A setting saved while

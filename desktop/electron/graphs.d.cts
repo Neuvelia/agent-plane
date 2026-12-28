@@ -14,6 +14,9 @@ export interface GraphDeps {
   restarted?(): Promise<void>
 }
 
+/** How long one file may take to be registered again after a restart. */
+export const REGISTER_TIMEOUT_MS: number
+
 export function createGraphHandlers(deps: GraphDeps): {
   openGraph(): Promise<GraphResult>
   newGraph(): Promise<GraphResult>

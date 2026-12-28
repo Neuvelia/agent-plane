@@ -937,6 +937,8 @@ async function engineStops(app, page, graphDir) {
   await notice()
   await page.click('[data-testid="engine-restart"]')
   await gone()
+  // The field stays disabled until the check made after "running" is answered; a key pressed before goes nowhere.
+  await page.waitForSelector(`${command}:not([disabled])`)
   assert.equal(await page.inputValue(command), '/typed/before/the/crash')
   await page.press(command, 'Tab')
   await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/typed/before/the/crash'))
