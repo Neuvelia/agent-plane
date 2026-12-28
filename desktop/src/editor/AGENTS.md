@@ -19,6 +19,7 @@ before changing a document, operation or save flow.
 | The plus at the end of a step: batch and offered kinds, button, menu (F2.1b requirement 6) | `addAfter.ts`, `AddPlus.tsx`, `useAddAfter.tsx` |
 | Display positions and canvas-only helpers | `layout.ts` |
 | CodeMirror text editing and key bindings | `YamlEditor.tsx` |
+| Which waiting operation batch the ones before it made outdated | `editQueue.ts` |
 | Node inspector (F2.2): descriptor-driven fields, ports, loop, Advanced | `inspector/Inspector.tsx`, `inspector/model.ts`, `inspector/useEdits.ts` |
 | Field labels and help keyed by descriptor id | `inspector/fieldText.ts` |
 | Edge inspector (F2.3 E5b.2): state per requirement 17, value region, Copy | `edgeValue.ts`, `EdgeInspector.tsx`, `EdgeValueBox.tsx`, `valueText.ts` |
@@ -37,7 +38,10 @@ before changing a document, operation or save flow.
   validation answer for older text is ignored. A canvas operation sends
   the text on screen with its SHA-256 `base_hash` to `/graphs/edit`; it does
   not write the file. Accept its returned text and analysis as one undo step
-  only if the person has not typed or switched documents meanwhile. Keep
+  only if the person has not typed or switched documents meanwhile. Operations
+  go one at a time: a change made while another is on its way waits and is sent
+  on the text that one leaves, unless it was put together from what that one
+  replaced (`editQueue.ts`); then it is dropped with its reason shown. Keep
   typing coalescing, the shared undo/redo history and its 200-step bound.
 - The hash used for an edit identifies the draft text. The `base_hash` sent
   to `/graphs/save` identifies the file bytes last opened or saved; `null`

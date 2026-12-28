@@ -2246,7 +2246,8 @@ async function secondStart(previous) {
         await page.waitForSelector(`[data-testid="loop-on"] li:has-text("${name}")`)
         await page.selectOption('[data-testid="binding-from"]', `candidate.outputs.${from}`)
         await page.selectOption('[data-testid="binding-to"]', `gate.inputs.${name}`)
-        await page.waitForFunction((b) => document.querySelector('[data-testid="loop-bindings"]')?.textContent?.includes(b), `gate.inputs.${name}`)
+        // The row, not any text in the section: the target list names the input before the binding is in the graph (#535).
+        await page.waitForSelector(`[data-testid="loop-bindings"] li:has-text("→ gate.inputs.${name}")`)
       }
       await chooseKind(scope, loopKinds[i])
       await fillMissing(scope)

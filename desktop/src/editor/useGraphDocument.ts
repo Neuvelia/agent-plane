@@ -5,6 +5,7 @@ import type { GraphGrantResult, RecentGraph } from '../types'
 import { useI18n } from '../i18n'
 import type { Op, OpenResponse, OpResult } from './types'
 import { analyzed, edited, fromNew, fromOpen, isDirty, newGraphText, redo as redoDoc, reloaded, saved, shownVersion, type as typeDoc, undo as undoDoc, validating, validationFailed, withConflict, type DocState } from './doc'
+import { outdated, type Landed } from './editQueue'
 import { editDocument, openDocument, runGrant, recentGraphs, saveDocument, statDocument, validateText } from './api'
 
 /** How long typing pauses before the text is validated (spec F2.1, requirement 12). */
@@ -42,7 +43,10 @@ export interface GraphDocument {
   openRecent: (id: string) => void
   close: () => void
   type: (text: string) => void
-  /** Sends operations for the text on screen; a success replaces the draft as one undo step. */
+  /**
+   * Sends operations for the text on screen; a success replaces the draft as one undo step.
+   * One at a time: a change made while another is on its way is sent on the text that one leaves.
+   */
   applyOps: (ops: Op[], opts?: { quiet?: boolean }) => Promise<ApplyResult>
   /**
    * Asks the engine what operations would produce, without adopting the answer:
@@ -104,6 +108,9 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const inFlight = useRef(new Set<Promise<unknown>>())
   const writing = useRef(0)
   const refused = useRef(0)
+  // The last operation batch asked for, and the batches the engine applied while others wait.
+  const lastEdit = useRef<Promise<unknown>>(Promise.resolve())
+  const landed = useRef<Landed[]>([])
   /** `refused` as it was when main started asking the person about leaving. */
   const askedAt = useRef<number | null>(null)
   const track = useCallback(<T,>(request: Promise<T>): Promise<T> => {
@@ -267,6 +274,34 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   )
 
   const type = useCallback((text: string) => setDoc((d) => (d ? typeDoc(d, text, Date.now()) : d)), [setDoc])
+  /** Sends a batch once the ones asked for before it are answered. */
+  const inTurn = useCallback(async (asked: DocState, ops: Op[], quiet: boolean): Promise<ApplyResult> => {
+    const known = landed.current.length
+    // Nothing on its way: sent at once.
+    if (writing.current > 1) await lastEdit.current
+    const since = landed.current.slice(known)
+    const text = since.at(-1)?.text ?? asked.draft
+    // Only the edits before it may have changed the text. What the person typed, undid or opened meanwhile wins.
+    const overtaken = () => docRef.current?.grant !== asked.grant || docRef.current.draft !== text
+    const dropped = (): ApplyResult => {
+      refused.current++
+      return { ok: false, message: 'the text changed while the operation ran', kept: true }
+    }
+    if (overtaken() || outdated(ops, since)) return dropped()
+    const r = await editDocument(asked.grant, text, ops)
+    if (!r.ok) {
+      refused.current++
+      const message = r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message
+      if (!quiet) setError({ kind: 'edit', message })
+      // Only a refused operation carries a detail; anything else is no verdict on what was typed.
+      return { ok: false, message, kept: r.detail === undefined }
+    }
+    if (overtaken()) return dropped()
+    landed.current.push({ ops, text: r.doc.text })
+    setError(null)
+    setDoc((d) => (d ? edited(d, r.doc) : d))
+    return { ok: true, results: r.doc.results ?? [] }
+  }, [setDoc])
   const applyOps = useCallback(async (ops: Op[], opts?: { quiet?: boolean }): Promise<ApplyResult> => {
     const current = docRef.current
     if (!current) return { ok: false, message: 'no graph is open' }
@@ -277,29 +312,16 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       if (!opts?.quiet) setError({ kind: 'edit', message })
       return { ok: false, message, kept: true }
     }
-    const text = current.draft
     const written = beginWrite()
+    const turn = track(inTurn(current, ops, opts?.quiet ?? false))
+    lastEdit.current = turn.catch(() => undefined)
     try {
-      const r = await track(editDocument(current.grant, text, ops))
-      if (!r.ok) {
-        refused.current++
-        const message = r.detail?.suggestion ? `${r.detail.message} (${r.detail.suggestion})` : r.message
-        if (!opts?.quiet) setError({ kind: 'edit', message })
-        // Only a refused operation carries a detail; anything else is no verdict on what was typed.
-        return { ok: false, message, kept: r.detail === undefined }
-      }
-      // The person kept typing while the engine worked: their text wins.
-      if (docRef.current?.grant !== current.grant || docRef.current.draft !== text) {
-        refused.current++
-        return { ok: false, message: 'the text changed while the operation ran', kept: true }
-      }
-      setError(null)
-      setDoc((d) => (d ? edited(d, r.doc) : d))
-      return { ok: true, results: r.doc.results ?? [] }
+      return await turn
     } finally {
       written()
+      if (writing.current === 0) landed.current = []
     }
-  }, [beginWrite, setDoc, track])
+  }, [beginWrite, inTurn, track])
   const previewOps = useCallback(async (ops: Op[], opts?: { typed?: boolean }): Promise<PreviewResult> => {
     const current = docRef.current
     if (!current) return { ok: false, refused: false, message: 'no graph is open' }
