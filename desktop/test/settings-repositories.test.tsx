@@ -328,7 +328,7 @@ describe('Repositories section', () => {
     expect(title.textContent).toBe(`${'x'.repeat(128)}…`)
   })
 
-  it('shows every status as text, in English and in Polish', async () => {
+  it('shows every status as text', async () => {
     const statuses: RepositoryEntry['status'][] = ['ready', 'missing', 'not_accessible', 'not_git_repository', 'not_repository_root', 'no_commit', 'git_unavailable', 'unknown']
     bridge.repositories.mockResolvedValue({ items: statuses.map((s, i) => entry(`r${i}`, s)), notice: null })
     await mount()

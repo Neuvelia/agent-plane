@@ -71,7 +71,7 @@ export function ApprovalPill({ decision }: { decision?: string }) {
 
 /**
  * The text of an attempt outcome, the same in the pill and in the attempt tabs:
- * the engine's machine value shown literally (in every language), or "in
+ * the engine's machine value shown literally, or "in
  * progress" while the attempt has none. `interrupted` is derived for an
  * unfinished attempt of a run that is no longer running (F3.2).
  */

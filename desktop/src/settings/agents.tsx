@@ -146,7 +146,7 @@ function word(t: ReturnType<typeof useI18n>['t'], x: RowText['name'] | RowText['
   return 'key' in x ? t(x.key) : x.raw
 }
 
-/** The card's name: the localized product name, else the table's display name, else the id as received. */
+/** The card's name: the catalogue's product name, else the table's display name, else the id as received. */
 function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
   const known = toolName(id)
   return 'key' in known || !config ? known : { raw: config.display }

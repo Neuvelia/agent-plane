@@ -147,7 +147,7 @@ function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey
   return { meaning: 'cap.meaning.unknown' }
 }
 
-/** The localized product name of a tool id, or the id as received. */
+/** The catalogue's product name of a tool id, or the id as received. */
 export function toolName(id: string): RowText['name'] {
   const key = `cap.tool.${id}`
   return has(key) ? { key } : { raw: id }

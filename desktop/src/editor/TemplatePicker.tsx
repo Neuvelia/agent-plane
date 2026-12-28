@@ -20,7 +20,7 @@ import type { Op } from './types'
 // the buttons stay under it. Graphs of other systems are folded at its end.
 // A notice says only what is wrong or missing and disables nothing. An agent template also offers
 // the "AI agent" choice (ADR-0089) and the F2.13 "Repository" choice. The
-// choices, and the title in the app's language, become the edits of
+// choices become the edits of
 // ../templateFill.ts, applied to the new draft before its first save.
 
 /** Builds the draft text for the file name the person chose; null when the template is unusable. */

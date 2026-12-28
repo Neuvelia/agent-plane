@@ -300,8 +300,8 @@ editor chunk (about 106 kB gzipped) is not part of the first paint. A plain
 `<textarea>` cannot give accessible YAML highlighting, line numbers, or a
 programmable keymap without reimplementing an editor.
 
-F2.5a R0 provides the shell, design tokens, primitives, Storybook and PL/EN
-localisation. R1 redesigns Run Inspector (live graph card with Map / YAML / Split,
+F2.5a R0 provides the shell, design tokens, primitives, Storybook and UI texts
+(Polish was removed later, ADR-0090). R1 redesigns Run Inspector (live graph card with Map / YAML / Split,
 node detail with one attempt shown at a time; a standalone Gate node has no attempts,
 so its single `gate_check`, which carries no attempt ID, is kept on the node and shown
 there), Approvals (inbox and review panes)
@@ -327,6 +327,6 @@ implemented; screenshots are in `docs/validation/F2.5a-screenshots/`.
 Screens implemented from the Tarmind interface design: Runs (IA-01, list only),
 Run Inspector (IA-15/16) with live map, attempts, reason/evidence and log,
 Approvals (IA-17/18), New run with preflight (IA-12/13) and the YAML view of the
-graph (IA-07-11, read-only), plus Settings with the interface language, Appearance and the opt-in "Record run values" switch, and the profile menu with Keyboard shortcuts and About (F2.5c). Not
+graph (IA-07-11, read-only), plus Settings with Appearance and the opt-in "Record run values" switch, and the profile menu with Keyboard shortcuts and About (F2.5c). Not
 implemented (greyed out in the sidebar where they would live): Projects, Runners,
 Docs; also mobile approval, onboarding, attempt compare and graph editing.

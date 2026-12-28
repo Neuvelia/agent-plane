@@ -36,8 +36,8 @@ const preview: Preview = {
       useEffect(() => {
         document.body.style.background = 'var(--bg)'
       }, [])
+      // The provider is keyed by theme: a toolbar change starts it from that choice.
       return (
-        {/* Keyed by theme: a toolbar change starts the provider from that choice. */}
         <ThemeProvider key={theme} initialChoice={theme}>
           {/* Every story starts from the name it pins (F2.5h `profileName`), never from storage; unset by default. */}
           <ProfileNameProvider key={String(ctx.id)} initialName={(ctx.parameters.profileName as string | undefined) ?? ''}>

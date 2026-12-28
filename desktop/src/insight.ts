@@ -51,7 +51,7 @@ export function agentTime(run: RunView, graph: GraphSummary | null): AgentTime {
   return finished.length === 0 ? { kind: 'unknown' } : { kind: 'value', ms: finished.reduce((a, b) => a + b, 0) }
 }
 
-/** "820 ms", "48.3s", "1m 12s", "2h 5m", "13d 5h". Units are the same in every language. */
+/** "820 ms", "48.3s", "1m 12s", "2h 5m", "13d 5h". */
 export function formatDuration(durationMs: number): string {
   if (durationMs < 1000) return `${Math.round(durationMs)} ms`
   const seconds = durationMs / 1000

@@ -176,9 +176,8 @@ function appVersion(): string {
 
 /**
  * The capability report as Welcome uses it: the shared read-and-check hook, plus
- * the announcement of the last finished check. The announcement is built from the
- * raw time in render, so it follows the current language while a language change
- * never re-reads the report; it is empty while a check runs or when none finished.
+ * the announcement of the last finished check, built from the report's time in
+ * render; it is empty while a check runs or when none finished.
  */
 function useCapabilities() {
   const { t } = useI18n()

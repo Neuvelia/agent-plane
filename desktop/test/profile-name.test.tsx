@@ -224,7 +224,7 @@ describe('no hard-coded identity (F2.5h)', () => {
 
 describe('profile name stories (F2.5h)', () => {
   const read = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
-  it('cover named, unnamed and long-name states, and the story smoke requires them in EN/PL and both themes [F2.5h-AC6]', () => {
+  it('cover named, unnamed and long-name states, and the story smoke requires them in both themes [F2.5h-AC6]', () => {
     const smoke = read('../scripts/stories-smoke.cjs')
     for (const id of ['ui-shell--profile-menu-closed', 'ui-shell--profile-menu-open', 'ui-shell--profile-row-named', 'ui-shell--profile-menu-named', 'ui-shell--profile-menu-named-light', 'ui-shell--profile-menu-long-name', 'screens-welcome--step-welcome', 'screens-welcome--step-welcome-name-entered', 'screens-settings--general', 'screens-settings--profile-name-set']) expect(smoke, id).toContain(`'${id}'`)
     const shell = read('../src/ui/shell.stories.tsx')

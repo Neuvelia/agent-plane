@@ -32,7 +32,7 @@ describe('baseline_check in the run view (F1.4c)', () => {
 })
 
 describe('baseline_check in the run inspector (F1.4c)', () => {
-  it('shows classification, exit code and reason in EN and PL', () => {
+  it('shows classification, exit code and reason', () => {
     const broken = reduceAll(fixIssueBaselineBroken)
     const en = stepMarkup(broken, fixIssueGraph, 'implement')
     for (const text of ['Check before attempt 1', 'no attempt started', 'check_broken', 'Exit code 127', reason]) expect(en).toContain(text)

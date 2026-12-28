@@ -47,7 +47,7 @@ describe('graph editor v2 stories (F2.1b)', () => {
 })
 
 describe('Inbox stories (F2.5b)', () => {
-  // The smoke renders each required story in EN and PL, waits for its play function (which
+  // The smoke renders each required story, waits for its play function (which
   // asserts the state it drives: decided rows, pinning, focus) and fails on a play error or axe.
   // roadmap: F2.5g-AC6
   it('the story smoke requires the revised run inspector boards, failed and running, in both themes [F2.5g-AC6]', () => {
