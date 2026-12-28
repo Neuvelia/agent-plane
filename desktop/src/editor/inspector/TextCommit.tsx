@@ -13,6 +13,8 @@ export const KEPT = 'kept'
 interface Props {
   value: string
   onCommit: (text: string) => unknown
+  /** Text kept after KEPT is the file's value again (retyped or Escape): the owner drops its reason. */
+  onReverted?: () => void
   id?: string
   multiline?: boolean
   /** A new-entry row: after a commit the draft returns to `value` for the next entry. */
@@ -30,7 +32,7 @@ interface Props {
   testId?: string
 }
 
-export function TextCommit({ value, onCommit, id, multiline = false, keepDraft = false, disabled, readOnly, label, describedBy, invalid, required, numeric, placeholder, autoFocus, className = '', testId }: Props) {
+export function TextCommit({ value, onCommit, onReverted, id, multiline = false, keepDraft = false, disabled, readOnly, label, describedBy, invalid, required, numeric, placeholder, autoFocus, className = '', testId }: Props) {
   const [draft, setDraft] = useState(value)
   const committed = useRef(value)
   const latest = useRef(value)
@@ -41,7 +43,14 @@ export function TextCommit({ value, onCommit, id, multiline = false, keepDraft =
   }, [value])
   // Commits not yet answered (the engine, or a confirmation the person has not given).
   const [sending, setSending] = useState(0)
+  const kept = useRef(false)
+  useEffect(() => {
+    if (!kept.current || draft !== latest.current) return
+    kept.current = false
+    onReverted?.()
+  }, [draft, onReverted])
   const settle = (answer: unknown, typed: string) => {
+    if (answer === KEPT) kept.current = true
     if (answer !== false && answer !== KEPT) return
     committed.current = latest.current
     setDraft(answer === KEPT ? typed : latest.current)

@@ -66,6 +66,51 @@ describe('a value the form refuses stays in its field, unsaved, with the reason'
   })
 })
 
+describe('the reason goes away with the refused value', () => {
+  const press = (input: HTMLInputElement, key: string) => act(async () => void input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
+  const reason = () => document.querySelector('[data-testid="field-local-error"]')
+
+  it.each(['retyped', 'Escape'])('a whole number: %s', async (how) => {
+    await render({ kind: 'int' }, 3, vi.fn())
+    const input = document.querySelector('input')!
+    await typeAndLeave(input, 'abc')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    if (how === 'retyped') await typeAndLeave(input, '3')
+    else {
+      await act(async () => input.focus())
+      await press(input, 'Escape')
+    }
+    expect(input.value).toBe('3')
+    expect(reason()).toBeNull()
+    expect(input.hasAttribute('aria-invalid')).toBe(false)
+    expect(input.hasAttribute('data-unsaved')).toBe(false)
+  })
+
+  it.each(['retyped', 'Escape'])('a map key: %s', async (how) => {
+    await render({ kind: 'map' }, { a: '1', b: '2' }, vi.fn())
+    const key = document.querySelectorAll('input')[2]!
+    await typeAndLeave(key, 'a')
+    expect(reason()).not.toBeNull()
+    if (how === 'retyped') await typeAndLeave(key, 'b')
+    else {
+      await act(async () => key.focus())
+      await press(key, 'Escape')
+    }
+    expect(key.value).toBe('b')
+    expect(reason()).toBeNull()
+  })
+
+  it('a taken key in the new row, once it is edited', async () => {
+    await render({ kind: 'map' }, { a: '1' }, vi.fn())
+    const key = document.querySelector<HTMLInputElement>('input[name="key"]')!
+    await typeAndLeave(key, 'a')
+    await act(async () => void key.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(reason()).not.toBeNull()
+    await typeAndLeave(key, 'c')
+    expect(reason()).toBeNull()
+  })
+})
+
 describe('what an edit answers', () => {
   it('tells a dropped edit from a refused one, and counts a refused preview of typed text', async () => {
     const g = {

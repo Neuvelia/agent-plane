@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../../i18n/context'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
@@ -163,6 +163,7 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
           {...c}
           numeric
           value={asText(p.value)}
+          onReverted={() => p.setLocal(undefined)}
           onCommit={(s) => {
             const n = parseInteger(s)
             if (n === null) {
@@ -229,6 +230,7 @@ function ListEditor(p: FieldProps & { label: string }) {
 
 function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
   const { t } = useI18n()
+  const newKeyTaken = useRef(false)
   const rows = entries(p.value)
   const obj = (list: [string, string][]): JsonValue => Object.fromEntries(list)
   // A key another row already has would silently replace that entry; it is refused with a message instead.
@@ -244,7 +246,7 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
       {rows.length === 0 && <p className="mu">{t('inspector.list.empty')}</p>}
       {rows.map(([k, v], i) => (
         <div className="row ins-row" key={i}>
-          <TextCommit value={k} className="mono" label={t('inspector.map.key', { label: p.label, n: i + 1 })} disabled={p.readOnly || keyPicker} onCommit={(s) => {
+          <TextCommit value={k} onReverted={() => p.setLocal(undefined)} className="mono" label={t('inspector.map.key', { label: p.label, n: i + 1 })} disabled={p.readOnly || keyPicker} onCommit={(s) => {
               if (taken(s, i)) return refuseTaken(s)
               p.setLocal(undefined)
               return p.onCommit(obj(rows.map((r, j) => (j === i ? [s, r[1]] : r))))
@@ -260,12 +262,20 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
       {!p.readOnly && (keyPicker ? freeKeys.length > 0 : true) && (
         <form
           className="row ins-row"
+          onInput={() => {
+            if (!newKeyTaken.current) return
+            newKeyTaken.current = false
+            p.setLocal(undefined)
+          }}
           onSubmit={(e) => {
             e.preventDefault()
             const data = new FormData(e.currentTarget)
             const key = String(data.get('key') ?? '').trim()
             if (!key) return
-            if (taken(key, -1)) return void refuseTaken(key)
+            if (taken(key, -1)) {
+              newKeyTaken.current = true
+              return void refuseTaken(key)
+            }
             p.setLocal(undefined)
             p.onCommit(obj([...rows, [key, String(data.get('value') ?? '')]]))
             e.currentTarget.reset()
