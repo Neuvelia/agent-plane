@@ -21,5 +21,7 @@ func runMain() int {
 	defer stop()
 	ctx, cancel := interruptContext(signals, reset)
 	defer cancel(nil)
-	return runCommand(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stdout := forDisplay(os.Stdout, isTerminal(os.Stdout))
+	stderr := forDisplay(os.Stderr, isTerminal(os.Stderr))
+	return runCommand(ctx, os.Args[1:], stdout, stderr)
 }

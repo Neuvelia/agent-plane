@@ -1,0 +1,11 @@
+Usage: agentplane runs show RUN_ID [flags]
+
+Show the events of a stored run.
+
+Flags:
+  --json
+        emit one JSON document
+  --store-dir DIR
+        run store DIR (default .agentplane/runs)
+  -h, --help
+        Show this help.

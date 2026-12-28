@@ -1555,6 +1555,11 @@ async function secondStart(previous) {
     // The editor opens in the Visual view; Split shows the YAML too, and the choice is remembered.
     await page.click('[data-testid="view-split"]')
     await page.waitForSelector('[data-testid="yaml-content"]')
+    // Long lines scroll sideways under the line numbers, so those need the editor's own solid background.
+    const backgroundOf = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+    const editorBackground = await backgroundOf('.cm-editor')
+    assert.match(editorBackground, /^rgb\(/, 'the YAML editor has a solid background')
+    assert.equal(await backgroundOf('.cm-gutters'), editorBackground, 'the line numbers cover text scrolled under them')
     await showProblems()
     assert.match(await page.textContent('[data-testid="doc-state"]'), /^Saved/i)
     await typeInEditor('\n# added in the editor\n')
@@ -1653,8 +1658,31 @@ async function secondStart(previous) {
     await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="node-a"]')
     await key('find-step')
-    await key('list-node-a')
-    await key('step-menu-a')
+    // Find moves the view for 300 ms. A menu opened before that starts stays open and ends beside its button.
+    await page.waitForSelector('[data-testid="list-node-a"]')
+    const viewport = () => page.evaluate(() => document.querySelector('.react-flow__viewport').style.transform)
+    const viewSettled = async () => {
+      let last = ''
+      for (let now = await viewport(); now !== last; now = await viewport()) {
+        last = now
+        await page.waitForTimeout(150)
+      }
+    }
+    await viewSettled() // opening the file fits the view, which would end Find's move
+    const beforeMove = await page.evaluate(() => {
+      const before = document.querySelector('.react-flow__viewport').style.transform
+      document.querySelector('[data-testid="list-node-a"]').click()
+      document.querySelector('[data-testid="step-menu-a"]').click()
+      return before
+    })
+    await page.waitForFunction((was) => document.querySelector('.react-flow__viewport').style.transform !== was, beforeMove)
+    await viewSettled()
+    const besideButton = () => page.evaluate(() => {
+      const button = document.querySelector('[data-testid="step-menu-a"]').getBoundingClientRect()
+      const menu = document.querySelector('[data-testid="step-menu"]')
+      return menu !== null && Math.abs(parseFloat(menu.style.left) - button.left) < 2
+    })
+    assert.equal(await besideButton(), true, 'the step menu is open beside its button after the view moved')
     await key('op-connect')
     await key('connect-out-stdout')
     await page.waitForSelector('[data-testid="connect-to-b.inputs.text"]:not([disabled])')

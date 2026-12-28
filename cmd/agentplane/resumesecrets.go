@@ -115,7 +115,7 @@ func (l loadedResume) maskedOutput(ctx context.Context, o runOutput) runOutput {
 	}
 	o.stderr = maskedWriter{o.stderr, mask}
 	if o.jsonMode {
-		o.stdout = maskedDocumentWriter{o.stdout, mask}
+		o.stdout = maskedDocumentWriter{exactBytes(o.stdout), mask}
 	} else {
 		o.stdout = maskedWriter{o.stdout, mask}
 	}

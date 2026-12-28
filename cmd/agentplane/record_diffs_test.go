@@ -175,7 +175,7 @@ func TestRecordDiffsFlagDefaultsOffAndIsValidated(t *testing.T) {
 func usageText(t *testing.T) string {
 	t.Helper()
 	var out, errout bytes.Buffer
-	runCommand(context.Background(), nil, &out, &errout)
+	runCommand(context.Background(), []string{"run", "--help"}, &out, &errout)
 	return out.String() + errout.String()
 }
 

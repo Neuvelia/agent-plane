@@ -55,8 +55,8 @@ outputs:
 // selfCheckCommand runs the embedded self-check graph and reports pass or fail.
 // It takes no arguments and persists nothing.
 func selfCheckCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) != 0 {
-		return usageError("self-check", fmt.Errorf("self-check takes no arguments"), false, stdout, stderr)
+	if err := parseNoArgs(newFlagSet("self-check"), args); err != nil {
+		return usageError("self-check", err, false, stdout, stderr)
 	}
 	result, err := runSelfCheck(ctx)
 	if err != nil {

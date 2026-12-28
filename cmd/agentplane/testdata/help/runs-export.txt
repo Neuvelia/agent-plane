@@ -1,0 +1,13 @@
+Usage: agentplane runs export RUN_ID [flags]
+
+Export a finished run as JSON or CSV.
+
+Flags:
+  --format FORMAT
+        export FORMAT: json or csv
+  --output FILE
+        write to FILE instead of stdout
+  --store-dir DIR
+        run store DIR (default .agentplane/runs)
+  -h, --help
+        Show this help.

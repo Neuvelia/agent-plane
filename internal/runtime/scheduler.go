@@ -188,6 +188,9 @@ type completedNode struct {
 	// shutdown: the executor ignored cancellation and was abandoned.
 	timedOut bool
 	shutdown bool
+	// endedAt is the clock reading taken by the worker as it returned: the end
+	// of the node's duration_ms, however long the batch keeps the result.
+	endedAt time.Time
 	// scan is what the node run's scan window found, set by the worker after
 	// the final attempt and recorded by the coordinator.
 	scan *workspaceScan
@@ -231,7 +234,10 @@ type runMachine struct {
 	acceptedValues AcceptedValues
 	valueRefs      map[string]map[string]string
 	nodeStarted    map[string]time.Time
-	decisions      DecisionProvider
+	// nodeEnded holds, per node, when its last worker returned. It is written
+	// by the coordinator from the worker results only.
+	nodeEnded map[string]time.Time
+	decisions DecisionProvider
 	// asked holds, per human node that waited when the run was interrupted, the
 	// request it recorded; written before the first worker starts. waiting lists
 	// those of them that no batch has taken yet, sorted: they are running
@@ -349,6 +355,7 @@ func buildRunMachine(ctx context.Context, definition *graph.Definition, options 
 		outputs:     make(map[string]map[string]graph.Value, len(ids)),
 		result:      identity,
 		nodeStarted: make(map[string]time.Time, len(ids)),
+		nodeEnded:   make(map[string]time.Time, len(ids)),
 		attemptIDs:  options.IDs,
 		clock:       options.Clock,
 		worktrees:   map[string]*isolatedWorkspace{},
@@ -437,7 +444,7 @@ func (m *runMachine) record(id, from, to string) {
 				reason = string(node.Reason)
 			}
 			if from == string(run.NodeRunning) {
-				duration := m.clock.Now().Sub(m.nodeStarted[id]).Milliseconds()
+				duration := m.endOf(id).Sub(m.nodeStarted[id]).Milliseconds()
 				event.Type, event.Payload = events.NodeFinished, events.NodeFinishedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes, DurationMS: &duration, ValueRef: m.valueRefs[id]}
 			} else {
 				event.Type, event.Payload = events.NodeTerminated, events.NodeTerminatedPayload{Status: to, FailureKind: failureKind, Reason: reason, DiagnosticCodes: codes}
@@ -452,6 +459,15 @@ func (m *runMachine) record(id, from, to string) {
 		m.nodeStarted[id] = recorded.Timestamp
 	}
 	m.result.Transitions = append(m.result.Transitions, run.StateTransition{Sequence: recorded.Sequence, NodeID: id, From: from, To: to})
+}
+
+// endOf is when the running node stopped working: the return of its last
+// worker, or now when no worker ran it.
+func (m *runMachine) endOf(id string) time.Time {
+	if ended, ok := m.nodeEnded[id]; ok {
+		return ended
+	}
+	return m.clock.Now()
 }
 
 func eventFailure(failure *run.Failure) (string, []string) {

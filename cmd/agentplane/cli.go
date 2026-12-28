@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -17,7 +16,6 @@ import (
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/runtime"
 	"agentplane/internal/store"
-	"agentplane/internal/version"
 )
 
 const (
@@ -29,74 +27,6 @@ const (
 	exitRunTimeout  = 124 // run deadline, GNU timeout convention (F3.4 Q4)
 	exitInterrupted = 130
 )
-
-func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 1 && args[0] == "version" {
-		if _, err := fmt.Fprintln(stdout, version.String()); err != nil {
-			return presentationError(err, stderr)
-		}
-		return exitOK
-	}
-	if code, ok := graphCommand(ctx, args, stdout, stderr); ok {
-		return code
-	}
-	if code, ok := firstWordCommand(ctx, args, stdout, stderr); ok {
-		return code
-	}
-	if code, ok := runsSubcommand(ctx, args, stdout, stderr); ok {
-		return code
-	}
-	if wantsJSON(args) {
-		return usageError("agentplane", errors.New("unknown command"), true, stdout, stderr)
-	}
-	if _, err := fmt.Fprintln(stderr, "usage: agentplane graph validate PATH [--json] | agentplane graph permissions PATH [--json] | agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json] | agentplane run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter codex --codex-bin ABSOLUTE_PATH] [--adapter claude --claude-bin ABSOLUTE_PATH] [--adapter cursor-agent --cursor-agent-bin ABSOLUTE_PATH] [--adapter gemini --gemini-bin ABSOLUTE_PATH] [--adapter grok --grok-bin ABSOLUTE_PATH] [--adapter copilot --copilot-bin ABSOLUTE_PATH] [--adapter opencode --opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] [--watch | --json] | agentplane serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--codex-bin ABSOLUTE_PATH] [--claude-bin ABSOLUTE_PATH] [--cursor-agent-bin ABSOLUTE_PATH] [--gemini-bin ABSOLUTE_PATH] [--grok-bin ABSOLUTE_PATH] [--copilot-bin ABSOLUTE_PATH] [--opencode-bin ABSOLUTE_PATH --opencode-model PROVIDER/MODEL] | agentplane adapters [--json] | agentplane runs list [--store-dir DIR] [--json] | agentplane runs show RUN_ID [--store-dir DIR] [--json] | agentplane runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--json | --watch] | agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json] | agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json] | agentplane runs prune [--store-dir DIR] [--dry-run] [--json] | agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] | agentplane self-check | agentplane version"); err != nil {
-		return presentationError(err, stderr)
-	}
-	return exitUsage
-}
-
-// graphCommand runs the `graph` subcommands.
-func graphCommand(ctx context.Context, args []string, stdout, stderr io.Writer) (int, bool) {
-	if len(args) < 2 || args[0] != "graph" {
-		return 0, false
-	}
-	switch rest := args[2:]; args[1] {
-	case "validate":
-		return validateCommand(rest, stdout, stderr), true
-	case "permissions":
-		return permissionsCommand(ctx, rest, stdout, stderr), true
-	case "import":
-		return graphImportCommand(rest, stdout, stderr), true
-	}
-	return 0, false
-}
-
-// firstWordCommand runs the commands that their first word alone selects.
-func firstWordCommand(ctx context.Context, args []string, stdout, stderr io.Writer) (int, bool) {
-	if len(args) == 0 {
-		return 0, false
-	}
-	switch rest := args[1:]; args[0] {
-	case "run":
-		return executeCommand(ctx, rest, stdout, stderr), true
-	case "self-check":
-		return selfCheckCommand(ctx, rest, stdout, stderr), true
-	case "serve":
-		return serveCommand(ctx, rest, stdout, stderr), true
-	case "adapters":
-		return adaptersCommand(rest, stdout, stderr), true
-	}
-	return 0, false
-}
-
-func commandFlags(name string, args []string) (string, *flag.FlagSet, error) {
-	if len(args) == 0 || args[0] == "" || args[0][0] == '-' {
-		return "", nil, fmt.Errorf("%s requires a graph file path first", name)
-	}
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	return args[0], fs, nil
-}
 
 func readDefinition(path string) (*graph.Definition, error) {
 	def, _, err := readDefinitionBytes(path)
@@ -118,12 +48,10 @@ func readDefinitionBytes(path string) (*graph.Definition, []byte, error) {
 }
 
 func validateCommand(args []string, stdout, stderr io.Writer) int {
-	path, fs, err := commandFlags("graph validate", args)
-	if err != nil {
-		return usageError("graph validate", err, wantsJSON(args), stdout, stderr)
-	}
+	fs := newFlagSet("graph validate")
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
+	path, err := parseOperand(fs, args, "graph validate requires a graph file path first")
+	if err != nil || fs.NArg() != 0 {
 		return usageError("graph validate", err, wantsJSON(args), stdout, stderr)
 	}
 	def, err := readDefinition(path)
@@ -148,22 +76,19 @@ func validateCommand(args []string, stdout, stderr io.Writer) int {
 }
 
 func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	path, fs, err := commandFlags("run", args)
-	if err != nil {
-		return usageError("run", err, wantsJSON(args), stdout, stderr)
-	}
+	fs := newFlagSet("run")
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
 	var adapterChoice adapterFlags
 	adapters := adaptersWithin(configBoundary(ctx))
 	adapterChoice.register(fs, adapters)
 	watch := fs.Bool("watch", false, "show events as they occur")
-	concurrency := fs.Int("max-concurrency", 2, "maximum concurrent nodes")
+	concurrency := fs.Int("max-concurrency", 2, "run at most `N` nodes at once")
 	grace := cancelGraceFlag(fs)
 	runTimeout := runTimeoutFlagOn(fs)
 	var inputs inputFlags
 	var redactEnv inputFlags
 	var approveNodes, rejectNodes inputFlags
-	storeDir := fs.String("store-dir", "", "persist the run under this directory (events.jsonl + graph.yaml)")
+	storeDir := fs.String("store-dir", "", "persist the run under `DIR` (events.jsonl + graph.yaml)")
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)")
@@ -171,11 +96,12 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	policyModeText := policyModeFlag(fs)
 	var isolation isolationFlags
 	isolation.register(fs)
-	fs.Var(&approveNodes, "approve", "approve a human node by ID; repeatable")
-	fs.Var(&rejectNodes, "reject", "reject a human node by ID; repeatable")
-	fs.Var(&inputs, "input", "graph input as key=value; repeat for multiple inputs")
-	fs.Var(&redactEnv, "redact-env", "redact a named environment value from event logs and run results")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
+	fs.Var(&approveNodes, "approve", "approve the human node `NODE`; repeatable")
+	fs.Var(&rejectNodes, "reject", "reject the human node `NODE`; repeatable")
+	fs.Var(&inputs, "input", "graph input as `key=value`; repeat for multiple inputs")
+	fs.Var(&redactEnv, "redact-env", "redact the value of the environment variable `NAME` from event logs and run results; repeatable")
+	path, err := parseOperand(fs, args, "run requires a graph file path first")
+	if err != nil || fs.NArg() != 0 {
 		return usageError("run", err, wantsJSON(args), stdout, stderr)
 	}
 	// Nodes, the watch renderer and the store warn while the run executes.
@@ -338,16 +264,18 @@ func wantsJSON(args []string) bool {
 }
 
 func usageError(command string, err error, jsonMode bool, stdout, stderr io.Writer) int {
+	var help *helpRequest
+	if errors.As(err, &help) {
+		return writeCommandHelp(help.flags, stdout, stderr)
+	}
 	if err == nil {
 		err = errors.New("unexpected positional argument")
 	}
 	if jsonMode {
 		return commandError(command, "error", "usage", err, nil, true, stdout, stderr, exitUsage)
 	}
-	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "%s: %v\n", command, err); writeErr != nil {
-			return presentationError(writeErr, stderr)
-		}
+	if _, writeErr := fmt.Fprintf(stderr, "%s: %v\n%s\n", command, err, usageHint(command)); writeErr != nil {
+		return presentationError(writeErr, stderr)
 	}
 	return exitUsage
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 
@@ -35,12 +34,11 @@ type cliPruneFailure struct {
 // any deletion failed, 2 on usage.
 func runsPruneCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	const name = "runs prune"
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlagSet(name)
 	jsonMode := fs.Bool("json", false, "emit one JSON document")
-	dir := fs.String("store-dir", defaultStoreDir, "run store directory")
+	dir := fs.String("store-dir", defaultStoreDir, "run store `DIR`")
 	dryRun := fs.Bool("dry-run", false, "list the runs that would be removed and remove nothing")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	if err := parseFlags(fs, args); err != nil || fs.NArg() != 0 {
 		return usageError(name, err, *jsonMode || wantsJSON(args), stdout, stderr)
 	}
 	runStore := store.Store{Dir: *dir}
