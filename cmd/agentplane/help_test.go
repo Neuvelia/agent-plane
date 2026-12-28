@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -159,6 +160,10 @@ func TestCommandLineMistakesAreNamedAndHintAtHelp(t *testing.T) {
 		{[]string{"graph validate"}, `unknown command "graph validate"`, "agentplane --help"},
 		{[]string{"runs", "--bogus"}, `unknown flag "--bogus"`, "agentplane --help"},
 		{[]string{"help", "run", "extra"}, `unknown help topic "run extra"`, "agentplane --help"},
+		{[]string{"help", "graph", "import", "x"}, `unknown help topic "graph import x"`, "agentplane --help"},
+		{[]string{"help", "runs", "show", "--bogus=secret"}, `unknown help topic "runs show --bogus"`, "agentplane --help"},
+		{[]string{"help", "graph", "bogus"}, `unknown command "graph bogus"`, "agentplane --help"},
+		{[]string{"help", "--help", "--bogus"}, `unknown flag "--bogus"`, "agentplane --help"},
 		{[]string{"runs"}, "a subcommand is required", "agentplane runs --help"},
 		{[]string{"run", "--bogus", "x"}, "-bogus", "agentplane run --help"},
 		{[]string{"run", "x.yaml", "--bogus"}, "-bogus", "agentplane run --help"},
@@ -171,6 +176,48 @@ func TestCommandLineMistakesAreNamedAndHintAtHelp(t *testing.T) {
 		code, stdout, stderr := invoke(t, context.Background(), test.args...)
 		hint := `Run "` + test.hint + `" for usage.` + "\n"
 		if code != exitUsage || stdout != "" || !strings.Contains(stderr, test.message) || !strings.HasSuffix(stderr, hint) {
+			t.Errorf("%q: exit=%d stdout=%q stderr=%q", test.args, code, stdout, stderr)
+		}
+	}
+}
+
+// `help` is a listed command, so it answers for itself in every spelling.
+func TestHelpOfHelpIsTheProgramHelp(t *testing.T) {
+	want := helpText(t, "")
+	for _, first := range []string{"help", "--help", "-h"} {
+		for _, second := range []string{"help", "--help", "-h"} {
+			code, stdout, stderr := invoke(t, context.Background(), first, second)
+			if code != exitOK || stdout != want || stderr != "" {
+				t.Errorf("%s %s: exit=%d stdout=%q stderr=%q", first, second, code, stdout, stderr)
+			}
+		}
+	}
+}
+
+// A usage error with --json is one JSON document on stdout, also for the
+// commands that have no --json flag themselves.
+func TestVersionAndHelpUsageErrorsKeepTheJSONDocument(t *testing.T) {
+	for _, test := range []struct {
+		args    []string
+		command string
+		message string
+	}{
+		{[]string{"version", "--json"}, "version", "-json"},
+		{[]string{"--version", "--json"}, "version", "-json"},
+		{[]string{"help", "--json"}, programName, `unknown flag "--json"`},
+		{[]string{"--help", "--json"}, programName, `unknown flag "--json"`},
+		{[]string{"help", "--help", "--json"}, programName, `unknown flag "--json"`},
+		{[]string{"help", "bogus", "--json"}, programName, `unknown command "bogus"`},
+		{[]string{"help", "run", "--json"}, programName, `unknown help topic "run --json"`},
+	} {
+		code, stdout, stderr := invoke(t, context.Background(), test.args...)
+		var document cliDocument
+		if err := json.Unmarshal([]byte(stdout), &document); err != nil {
+			t.Errorf("%q: stdout=%q stderr=%q: %v", test.args, stdout, stderr, err)
+			continue
+		}
+		if code != exitUsage || stderr != "" || document.Command != test.command || document.Status != "error" ||
+			document.Error == nil || document.Error.Kind != "usage" || !strings.Contains(document.Error.Message, test.message) {
 			t.Errorf("%q: exit=%d stdout=%q stderr=%q", test.args, code, stdout, stderr)
 		}
 	}

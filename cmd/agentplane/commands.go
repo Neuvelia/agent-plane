@@ -152,7 +152,7 @@ func missingCommand(stderr io.Writer) int {
 
 func versionCommand(args []string, stdout, stderr io.Writer) int {
 	if err := parseNoArgs(newFlagSet("version"), args); err != nil {
-		return usageError("version", err, false, stdout, stderr)
+		return usageError("version", err, wantsJSON(args), stdout, stderr)
 	}
 	if _, err := fmt.Fprintln(stdout, version.String()); err != nil {
 		return presentationError(err, stderr)

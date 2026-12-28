@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"text/tabwriter"
 )
@@ -74,10 +75,14 @@ func usageHint(command string) string {
 	return fmt.Sprintf("Run %q for usage.", line)
 }
 
-// helpCommand is `help [COMMAND]` and `--help [COMMAND]`.
+// helpCommand is `help [COMMAND]` and `--help [COMMAND]`. Help of help itself,
+// in any spelling, is the help of what follows it.
 func helpCommand(topic []string, stdout, stderr io.Writer) int {
+	if len(topic) > 0 && (topic[0] == "help" || isHelpFlag(topic[0])) {
+		return helpCommand(topic[1:], stdout, stderr)
+	}
 	name := strings.Join(topic, " ")
-	if name == "" || name == "help" {
+	if name == "" {
 		return writeHelp(programHelp(), stdout, stderr)
 	}
 	if group := commandGroup(name); len(group) > 0 {
@@ -87,10 +92,13 @@ func helpCommand(topic []string, stdout, stderr io.Writer) int {
 		// The command registers its own flags and answers the help flag.
 		return c.run(context.Background(), []string{"--help"}, stdout, stderr)
 	}
-	if _, ok := findCommand(topic[0]); ok {
-		return usageError(programName, fmt.Errorf("unknown help topic %q", name), false, stdout, stderr)
+	extendsCommand := func(c command) bool { return strings.HasPrefix(name, c.name+" ") }
+	if slices.ContainsFunc(commandTable(), extendsCommand) {
+		// A flag is named without its value.
+		name, _, _ = strings.Cut(name, "=")
+		return usageError(programName, fmt.Errorf("unknown help topic %q", name), wantsJSON(topic), stdout, stderr)
 	}
-	return unknownCommand(topic, false, stdout, stderr)
+	return unknownCommand(topic, wantsJSON(topic), stdout, stderr)
 }
 
 func writeHelp(text string, stdout, stderr io.Writer) int {
