@@ -20,9 +20,9 @@ export interface Pending {
 }
 
 export interface Edits {
-  /** Sends the batch; true when the engine applied it, KEPT when it was dropped unread. */
+  /** Sends the batch; true when the engine applied it, KEPT when no verdict on it came (it was dropped unread, or could not be asked). */
   apply: (ops: Op[], where: string) => Promise<Applied>
-  /** Previews the batch first; applies it at once when it touches nothing but the edited port, else asks. True once applied; false when refused or cancelled. */
+  /** Previews the batch first; applies it at once when it touches nothing but the edited port, else asks. True once applied; false when refused or cancelled, KEPT when no verdict came. */
   intend: (ops: Op[], where: string) => Promise<Applied>
   refusal: (where: string) => string | undefined
   pending: Pending | null
@@ -59,7 +59,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
       setBusy(false)
       note(where, r.ok ? undefined : r.message)
       if (r.ok) return true
-      return r.stale ? KEPT : false
+      return r.kept ? KEPT : false
     },
     [g],
   )
@@ -72,7 +72,7 @@ export function useEdits(g: GraphDocument, def: Definition | undefined, nodeId: 
       setBusy(false)
       if (!r.ok) {
         note(where, r.message)
-        return false
+        return r.refused ? false : KEPT
       }
       const after = r.doc.definition
       const changes = after ? describeChange(def, after) : []

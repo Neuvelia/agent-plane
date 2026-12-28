@@ -44,7 +44,7 @@ export function AdvancedSection({ entries, readOnly, edits, prefix, onSet }: Pro
               </pre>
               {!readOnly && (
                 <div className="row ins-row">
-                  <TextCommit value="" keepDraft className="mono" placeholder={t('inspector.advanced.replace')} label={t('inspector.advanced.replaceLabel', { key: a.key })} onCommit={(s) => s !== '' && void edits.apply(onSet(a.key, parseLoose(s)), where)} />
+                  <TextCommit value="" keepDraft className="mono" placeholder={t('inspector.advanced.replace')} label={t('inspector.advanced.replaceLabel', { key: a.key })} onCommit={(s) => s !== '' && edits.apply(onSet(a.key, parseLoose(s)), where)} />
                   <Button size="sm" variant="danger" onClick={() => void edits.apply(onSet(a.key, undefined), where)} aria-label={t('inspector.advanced.removeLabel', { key: a.key })} data-testid={`advanced-remove-${a.key}`}>
                     {t('inspector.remove')}
                   </Button>

@@ -1,3 +1,4 @@
+import { translate } from './i18n'
 import { agentRefusal } from './agentRefusal'
 import type { ApiFailure } from './api'
 import type { CapabilityResult } from './capabilities'
@@ -81,6 +82,23 @@ export class NewRunSession {
     if (this.state.graph) this.release(this.state.graph.grant)
   }
 
+  /** The engine stopped or restarted: what is on screen stays, but it cannot be checked or started any more. */
+  disconnect(): void {
+    if (this.disposed || !this.state.graph) return
+    // An inspection still under way belongs to the old grant.
+    this.inspection++
+    this.set({ disconnected: true, validating: false, validation: null, validationError: translate('newrun.check.cut'), startError: null, reviewing: false, saving: false })
+  }
+
+  /** The engine is running again: read what it knows. The chosen graph waits for the person (#505). */
+  reconnect(): void {
+    if (this.disposed) return
+    void this.refreshRecent()
+    void this.rereadCapabilities()
+    void this.refreshRepositories()
+    if (this.hasAgents()) void this.refreshAgentSettings()
+  }
+
   setValue(name: string, value: string): void {
     this.set({ values: { ...this.state.values, [name]: value } })
   }
@@ -131,7 +149,7 @@ export class NewRunSession {
     void this.refreshRepositories()
     if (this.hasAgents()) void this.refreshAgentSettings()
     const g = this.state.graph
-    if (g && !this.state.validating && !this.state.busy && !this.disposed) void this.inspect(g, true)
+    if (g && !this.state.disconnected && !this.state.validating && !this.state.busy && !this.disposed) void this.inspect(g, true)
   }
 
   /** Opens the confirmation summary of an Agent graph and reads what it shows again. Nothing starts. */
@@ -167,7 +185,7 @@ export class NewRunSession {
   }
 
   private mayStart(): boolean {
-    return !this.state.busy && !this.state.saving && !this.disposed && !hasPending(this.state.def, this.state.pending) && unlistedAgentNodes(this.state.def, this.state.repositories).length === 0
+    return !this.state.busy && !this.state.saving && !this.state.disconnected && !this.disposed && !hasPending(this.state.def, this.state.pending) && unlistedAgentNodes(this.state.def, this.state.repositories).length === 0
   }
 
   private hasAgents(): boolean {
@@ -253,7 +271,9 @@ export class NewRunSession {
     const previous = this.state.graph
     this.document = null
     this.reviewedVersion = undefined
-    this.set({ graph: chosen, source, values: {}, pickError: null, pending: {}, saveProblem: null, saving: false })
+    // Choosing the graph again after a restart keeps what was typed for it.
+    const values = this.state.disconnected && previous?.label === chosen.label ? this.state.values : {}
+    this.set({ graph: chosen, source, values, disconnected: false, pickError: null, pending: {}, saveProblem: null, saving: false })
     if (previous && previous.grant !== chosen.grant) this.release(previous.grant)
     void this.inspect(chosen, false)
   }

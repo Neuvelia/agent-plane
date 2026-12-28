@@ -141,6 +141,7 @@ export function AddBindingForm({ g, def, onChanged, onCancel, fixedSource }: Pro
         <div className="row">
           <label htmlFor="binding-select-pointer">{t('editor.select.label')}</label>
           <input
+            data-entry
             id="binding-select-pointer"
             className="input mono"
             value={select}

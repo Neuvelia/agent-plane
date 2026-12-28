@@ -847,6 +847,126 @@ async function unsavedOnLeave(app, page, graphDir) {
   return { app, page }
 }
 
+// F2.5 requirement 11 (#506): the engine is killed, twice. The app says so, a click that needs the
+// engine says why nothing happened, Restart engine brings it back without a reload, and unsaved
+// text survives on screen with a way to save it (the grant itself does not survive: #505).
+async function engineStops(app, page, graphDir) {
+  stepReached('engine stops: a run is waiting')
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const file = path.join(graphDir, 'engine-stops.yaml')
+  const original = `schema_version: 0\nid: engine-stops\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: ${shellConfig}\nedges: []\noutputs: {}\n`
+  fs.writeFileSync(file, original)
+  const notice = () => page.waitForSelector('[data-testid="engine-notice"]', { timeout: 15000 })
+  const gone = () => page.waitForSelector('[data-testid="engine-notice"]', { state: 'detached', timeout: 30000 })
+  const kill = () => process.kill(sidecarPid(app), 'SIGKILL') // only the engine below this app
+  const openGraph = async () => {
+    await stubOpenDialog(app, file)
+    await page.click('[data-testid="graph-menu"]')
+    await page.click('[data-testid="editor-open"]')
+  }
+  await startDemo(app, page)
+  await waitStatus(page, 'approve', 'waiting_human')
+  kill()
+  await notice()
+  assert.match(await page.textContent('[data-testid="engine-notice"]'), /The engine stopped\./)
+  await shot(page, '12-engine-stopped-run')
+
+  stepReached('engine stops: restart from the keyboard, the open run settles by itself')
+  await page.focus('[data-testid="engine-restart"]')
+  await page.keyboard.press('Enter')
+  await gone()
+  await waitRunStatus(page, 'interrupted', 20000)
+  assert.notEqual(await status(page, 'approve'), 'running')
+  assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.some((r) => r.status === 'running'), false)
+  sidecarPid(app) // exactly one engine
+
+  stepReached('engine stops: Open graph says why, then works after Restart engine')
+  await page.click('[data-testid="nav-editor"]')
+  kill()
+  await notice()
+  await stubOpenDialog(app, file)
+  await page.click('[data-testid="editor-open"]')
+  await page.waitForSelector('[data-testid="editor-error"]')
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /could not be opened: the app could not reach its engine/)
+  assert.equal(await page.isDisabled('[data-testid="editor-open"]'), false)
+  await shot(page, '13-engine-stopped-open')
+  // A reload keeps saying it: the state is main's, not the page's.
+  await page.reload()
+  await notice()
+  // Every screen, those without the global bar too.
+  for (const screen of ['nav-inbox', 'nav-new', 'nav-settings', 'nav-editor']) {
+    await page.click(`[data-testid="${screen}"]`)
+    assert.equal(await page.isVisible('[data-testid="engine-restart"]'), true, screen)
+  }
+  await page.dblclick('[data-testid="engine-restart"]')
+  await gone()
+  assert.equal(await page.textContent('[data-testid="engine-announce"]'), 'The engine is running again.')
+  sidecarPid(app) // two clicks, one engine
+  await stubOpenDialog(app, file)
+  await page.click('[data-testid="editor-open"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="editor-save-run"]')?.disabled === false, null, { timeout: 15000 })
+  await page.click('[data-testid="editor-save-run"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+
+  stepReached('engine stops: a second crash with unsaved edits')
+  await page.click('[data-testid="nav-editor"]')
+  await page.click('[data-testid="view-split"]')
+  await page.click('[data-testid="yaml-content"]')
+  await page.keyboard.press(`${mod}+End`)
+  await page.keyboard.type('# typed before the crash\n')
+  await page.waitForFunction(() => /Unsaved/i.test(document.querySelector('[data-testid="doc-state"]')?.textContent || ''))
+  kill()
+  await notice()
+  await page.waitForSelector('[data-testid="graph-disconnected"]')
+  await page.click('[data-testid="yaml-content"]')
+  await page.keyboard.press(`${mod}+s`)
+  await page.waitForSelector('[data-testid="editor-error"]')
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /could not be saved/)
+  await shot(page, '14-engine-stopped-unsaved')
+  await page.click('[data-testid="engine-restart"]')
+  await gone()
+  assert.match(await page.textContent('[data-testid="yaml-content"]'), /# typed before the crash/)
+  // The check of the text runs again by itself, and the advice to restart is gone.
+  await page.waitForFunction(() => !/Out of date/.test(document.querySelector('[data-testid="editor"]')?.textContent ?? ''), null, { timeout: 15000 })
+  // The refused save stays said, truthfully: the file is still not connected, and no restart is advised.
+  assert.match(await page.textContent('[data-testid="editor-error"]'), /no longer connected to its file/)
+  assert.doesNotMatch(await page.textContent('[data-testid="editor-error"]'), /restart it/)
+  await shot(page, '15-engine-back-unsaved')
+
+  // What the banner tells the person to do, done: copy, open again, discard, paste, save.
+  stepReached('engine stops: the unsaved text is saved the way the banner says')
+  await page.click('[data-testid="graph-copy"]')
+  await page.waitForFunction(() => /Copied/.test(document.querySelector('[data-testid="graph-disconnected"]')?.textContent ?? ''))
+  await openGraph()
+  await page.click('[data-testid="leave-discard"]')
+  await page.waitForSelector('[data-testid="graph-disconnected"]', { state: 'detached' })
+  await page.waitForFunction(() => !document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('# typed'))
+  await page.click('[data-testid="yaml-content"]')
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.press(`${mod}+v`)
+  await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('# typed before the crash'))
+  await page.keyboard.press(`${mod}+s`)
+  await until('the pasted text in the file', () => fs.readFileSync(file, 'utf8') === original + '# typed before the crash\n')
+
+  stepReached('engine stops: text typed into a step field stays, and Open asks first')
+  await page.click('[data-testid="node-say"]')
+  const command = '[data-testid="field-shell.config.command"] input'
+  await page.fill(command, '/typed/before/the/crash')
+  kill()
+  await notice()
+  await page.click('[data-testid="engine-restart"]')
+  await gone()
+  assert.equal(await page.inputValue(command), '/typed/before/the/crash')
+  assert.match(await page.textContent('[data-testid="graph-disconnected"]'), /what you typed in a field cannot be added/)
+  await page.keyboard.press(`${mod}+o`)
+  await page.click('[data-testid="leave-cancel"]')
+  await page.focus(command)
+  await page.keyboard.press('Escape')
+  await page.click('[data-testid="graph-menu"]')
+  await page.click('[data-testid="editor-close"]')
+  await page.click('[data-testid="nav-inbox"]')
+}
+
 // F2.14a (ADR-0080): with Claude Code configured and ANTHROPIC_API_KEY not in the app's environment,
 // main asks the login shell ($SHELL, here a fake `zsh` that prints noise around the real /bin/sh) for
 // it. Then a fake shell that never finishes: the name reads not set with the reason, and the shell's
@@ -2583,6 +2703,11 @@ async function secondStart(previous) {
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
 
     ;({ app, page } = await unsavedOnLeave(app, page, graphDir))
+    // A fresh app: unsavedOnLeave ends on a page with its own dialog stubs.
+    await closeApp(app, 'engine stops: restart the app')
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+    await engineStops(app, page, graphDir)
 
     // 6. If the engine dies mid-run the UI says the connection was lost and keeps
     //    the last events it received; it must not invent a run status.

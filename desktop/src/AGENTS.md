@@ -16,6 +16,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Node detail Data tab (F2.7 D): declared ports joined with bindings and recorded values; states shared with the edge inspector (`sourceValueView`) | `nodeData.ts` (pure model), `nodeDataView.tsx` |
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
+| Stopped engine (F2.5 requirement 11): the shell's state and restart, the notice on every screen, `bridgeMessage` for a rejected call, `useEngineBack` for a view that must read again | `engine.ts`, `ui/engineNotice.tsx`, `App.tsx`; the cut-off graph banner in `editor/EditorScreen.tsx` and `disconnected` in `editor/useGraphDocument.ts`; New run in `newRunSession.ts` |
 | Runs list and approvals screens | `views.tsx`, `approvalBox.tsx` (approval box and upstream context, shared with the run inspector) |
 | Untrusted run text in views (F2.10): hidden characters marked; changed files of the approval context, all on request | `safeText.tsx` (over `editor/valueText.ts`), `contextFiles.tsx` |
 | Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
@@ -50,6 +51,12 @@ spec before changing a screen, API wrapper or event view. The sibling
   direct network, Node or filesystem API. Electron main owns the token and
   allowed routes. Keep `api.ts` and `editor/api.ts` as thin bridge wrappers;
   coordinate any bridge or API shape change with their owning packages.
+- A bridge call can reject (no engine). Show `bridgeMessage(e)`, never the raw
+  message, and clear busy flags in `finally`. A graph grant dies with the engine
+  (#505 is open): say so and keep the text, do not register paths again.
+- A commit with no verdict from the engine answers `KEPT`, never `false`: the
+  typed text stays in its field (`data-unsaved`) with the reason. Leaving the
+  graph and the cut-off banner count such fields.
 - `reducer.ts` is the source of detailed run and node state. Apply events in
   sequence order, ignore replayed sequence numbers, preserve the input state
   and reconstruct the same view from stored and live events. The API graph

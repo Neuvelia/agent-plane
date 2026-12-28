@@ -30,7 +30,7 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
     <div className="nr">
       <section className="nr-form" aria-label={t('newrun.setup')}>
         <h1>{t('config.title')}</h1>
-        <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={locked} pickError={s.pickError} onRecent={s.chooseRecent} onFile={s.chooseFile} />
+        <GraphGroup graph={s.graph} source={s.source} recent={s.recent} def={s.def} locked={locked} pickError={s.pickError} cut={s.disconnected === true} onRecent={s.chooseRecent} onFile={s.chooseFile} />
         <InputsGroup chosen={!!s.graph} loading={s.validating} def={s.def} values={s.values} onChange={s.setValue} />
         <OptionsGroup def={s.def} capabilities={s.capabilities} concurrency={s.concurrency} locked={locked} onStep={s.stepConcurrency} />
       </section>
@@ -89,22 +89,28 @@ function useRecentPicks(source: GraphSource | null, locked: boolean, onRecent: (
 }
 
 // While a run is being started the graph cannot change (`locked`).
-function GraphGroup({ graph, source, recent, def, locked, pickError, onRecent, onFile }: { graph: ChosenGraph | null; source: GraphSource | null; recent: RecentGraph[]; def: Definition | null; locked: boolean; pickError: string | null; onRecent: (r: RecentGraph) => void; onFile: () => void }) {
+function GraphGroup({ graph, source, recent, def, locked, pickError, cut, onRecent, onFile }: { graph: ChosenGraph | null; source: GraphSource | null; recent: RecentGraph[]; def: Definition | null; locked: boolean; pickError: string | null; cut: boolean; onRecent: (r: RecentGraph) => void; onFile: () => void }) {
   const { t } = useI18n()
-  const { waiting, onKeyDown, pick } = useRecentPicks(source, locked, onRecent)
+  // A graph that has to be chosen again is not shown as chosen, so picking it does something.
+  const { waiting, onKeyDown, pick } = useRecentPicks(cut ? null : source, locked, onRecent)
   const shape = def ? graphShape(def) : null
   const sub = shape ? t('newrun.graph.shape', { count: shape.nodes, types: shape.types.join(', ') }) : undefined
-  const fileChosen = graph !== null && source?.kind === 'file'
+  const fileChosen = !cut && graph !== null && source?.kind === 'file'
   return (
     <Group title={t('newrun.graph')} lede={t(!graph && recent.length === 0 ? 'newrun.graph.none' : 'newrun.graph.lede')}>
       <div className="nr-opts" role="radiogroup" aria-label={t('newrun.graph')}>
         {fileChosen && <GraphOption name={graph.label} tag={t('newrun.graph.tag.file')} sub={sub} checked={waiting === null} disabled={locked} onKeyDown={onKeyDown} onPick={() => pick(null)} />}
         {recent.map((r) => {
-          const on = source?.kind === 'recent' && source.id === r.id
+          const on = !cut && source?.kind === 'recent' && source.id === r.id
           const checked = waiting === null ? on : waiting === r.id
           return <GraphOption key={r.id} name={on && graph ? graph.label : r.label} tag={t('newrun.graph.tag.recent')} sub={on ? sub : undefined} checked={checked} disabled={locked} onKeyDown={onKeyDown} onPick={() => pick(r)} />
         })}
       </div>
+      {cut && graph && (
+        <p className="nr-err" role="alert" data-testid="graph-cut">
+          {t('newrun.graph.cut', { label: graph.label })}
+        </p>
+      )}
       {pickError && (
         <p className="nr-err" role="alert" data-testid="pick-error">
           {t('newrun.graph.pickFailed', { message: pickError })}

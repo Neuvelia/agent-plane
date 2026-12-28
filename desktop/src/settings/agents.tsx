@@ -4,6 +4,7 @@ import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n'
 import type { AgentRow } from '../types'
 import { Button } from '../ui/primitives'
+import { useEngine } from '../engine'
 import { agentLines, agentsRunOn, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
 import { AgentRowConfig, ProgramOnly } from './agentRowConfig'
 import type { AgentSettingsState } from './useAgentSettings'
@@ -89,6 +90,7 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
 function AgentsNotices({ agents, windows }: { agents: AgentSettingsState; windows: boolean }) {
   const { t } = useI18n()
   const { settings, restart } = agents
+  const { down } = useEngine()
   const notice = settings && tableNotice(settings)
   // The "ignored file" notice asks to connect again, which is not possible here.
   const table = windows && notice === 'settings.agents.ignored' ? null : notice
@@ -107,7 +109,7 @@ function AgentsNotices({ agents, windows }: { agents: AgentSettingsState; window
       )}
       {settings?.pending && (
         <p className="st-card-state" role="status" data-testid="agents-pending">
-          {t('settings.agents.pending')}
+          {t(down ? 'settings.restart.stopped' : 'settings.agents.pending')}
         </p>
       )}
       {restart && (

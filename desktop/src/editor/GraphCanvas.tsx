@@ -392,7 +392,7 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
               onKeyDown={(e) => e.key === 'Escape' && setMode(null)}
             >
               <label htmlFor="rename-input">{t('editor.rename.label', { node: selectedId })}</label>
-              <input id="rename-input" className="er-in mono" value={renameTo} onChange={(e) => setRenameTo(e.target.value)} autoFocus data-testid="rename-input" />
+              <input id="rename-input" className="er-in mono" value={renameTo} onChange={(e) => setRenameTo(e.target.value)} autoFocus data-unsaved={renameTo !== selectedId || undefined} data-testid="rename-input" />
               <Button size="sm" variant="primary" type="submit" data-testid="rename-apply">
                 {t('editor.rename.apply')}
               </Button>

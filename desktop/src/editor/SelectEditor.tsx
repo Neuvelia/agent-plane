@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
 import { setSelectOp, type Binding } from './bindings'
@@ -20,6 +20,8 @@ export function SelectEditor({ g, binding, readOnly }: Props) {
   const current = binding.select ?? ''
   const [text, setText] = useState(current)
   const [refusal, setRefusal] = useState<string | null>(null)
+  // Another binding, or an undo: the field shows what the file says.
+  useEffect(() => setText(current), [current, binding.from, binding.to])
 
   const apply = async (pointer: string) => {
     setRefusal(null)
@@ -36,6 +38,7 @@ export function SelectEditor({ g, binding, readOnly }: Props) {
           id="edge-select-pointer"
           className="input mono"
           value={text}
+          data-unsaved={text !== current || undefined}
           placeholder="/result/count"
           disabled={readOnly}
           onChange={(e) => setText(e.target.value)}

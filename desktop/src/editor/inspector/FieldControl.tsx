@@ -267,18 +267,24 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
             newKeyTaken.current = false
             p.setLocal(undefined)
           }}
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
+            const form = e.currentTarget
             const data = new FormData(e.currentTarget)
-            const key = String(data.get('key') ?? '').trim()
+            const typedKey = String(data.get('key') ?? '')
+            const typedValue = String(data.get('value') ?? '')
+            const key = typedKey.trim()
             if (!key) return
             if (taken(key, -1)) {
               newKeyTaken.current = true
               return void refuseTaken(key)
             }
             p.setLocal(undefined)
-            p.onCommit(obj([...rows, [key, String(data.get('value') ?? '')]]))
-            e.currentTarget.reset()
+            // Without a verdict the row keeps what was typed.
+            if ((await p.onCommit(obj([...rows, [key, typedValue]]))) === KEPT) return
+            // Nor is the next entry erased when it was begun before the answer.
+            const now = new FormData(form)
+            if (now.get('key') === typedKey && now.get('value') === typedValue) form.reset()
           }}
         >
           {keyPicker ? (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEngineBack } from '../engine'
 import type { ExecutionSettings } from '../types'
 import { restartEngineOutcome, saveOutcome, steppedDefault, type ExecutionOutcome } from './executionModel'
 
@@ -49,6 +50,12 @@ export function useExecutionSettings(onRestarted: () => void): ExecutionSettings
       alive.current = false
     }
   }, [reload])
+
+  // What the last save said about the engine is over once it runs again.
+  useEngineBack(() => {
+    setOutcome(null)
+    reload()
+  })
 
   /** One bridge call at a time; its outcome replaces the last one, then main's view is read again. */
   const run = async (call: () => Promise<ExecutionOutcome>) => {

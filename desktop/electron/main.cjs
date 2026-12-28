@@ -12,6 +12,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
+const { createEngineState, limitAnnounce, stopChild } = require('./engineState.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
@@ -46,6 +47,12 @@ let sidecar = null
 let api = null // { base, token } - kept in this process only
 let ready = null
 const streams = new Map() // subId -> { controller, sender }
+// Running, starting or stopped, told to the renderer on every change (F2.5 requirement 11).
+const engineState = createEngineState({
+  publish: (state) => {
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('ap:engine', state)
+  },
+})
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
@@ -72,14 +79,18 @@ function startSidecar(plan) {
     // Argument values (binary paths) and the environment are never logged.
     const child = spawn(binary, ['serve', '--store-dir', storeDir, ...plan.args], { stdio: ['pipe', 'pipe', 'pipe'], env: plan.env })
     sidecar = child
+    engineState.spawned(child)
     let buffer = ''
     let settled = false
+    let liftLimit = () => {}
     const fail = (err) => {
       if (!settled) {
         settled = true
+        liftLimit()
         reject(err)
       }
     }
+    liftLimit = limitAnnounce(engineState, child, fail)
     const remedy = app.isPackaged ? 'Install the app again.' : 'Run "make build" first.'
     child.on('error', (err) => fail(new Error(`cannot start ${binary}: ${err.message}. ${remedy}`)))
     child.on('exit', (code) => {
@@ -87,6 +98,7 @@ function startSidecar(plan) {
         api = null
         repositories.forgetGrants() // nothing is ready once the engine is gone
       }
+      engineState.exited(child)
       fail(Object.assign(new Error(`agentplane serve exited with code ${code}`), { exitCode: code }))
     })
     child.stderr.on('data', () => {}) // never forwarded: it may contain graph output
@@ -98,6 +110,7 @@ function startSidecar(plan) {
         const info = JSON.parse(buffer.slice(0, newline))
         api = { base: `http://127.0.0.1:${info.port}`, token: info.token }
         settled = true
+        liftLimit()
         resolve()
       } catch (err) {
         fail(err)
@@ -129,23 +142,20 @@ async function launch() {
   executionSettings.started(concurrency)
 }
 
-// Closing stdin makes serve cancel its runs and exit; the forced kill is the bounded fallback.
 function stopSidecar() {
-  const child = sidecar
   for (const s of streams.values()) s.controller.abort()
-  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
-  return new Promise((resolve) => {
-    child.once('exit', () => resolve())
-    child.stdin?.end()
-    setTimeout(() => child.kill(), 1500).unref()
-  })
+  return stopChild(sidecar)
 }
 
-async function restartSidecar() {
-  await stopSidecar()
-  ready = launch()
-  await ready
-  await repositories.registerAll()
+// "running" is said only once the repositories are registered again, so what
+// the renderer reads then is the new engine's answer.
+function restartSidecar() {
+  return engineState.start(async () => {
+    await stopSidecar()
+    ready = launch()
+    await ready
+    await repositories.registerAll()
+  })
 }
 
 // The restart gate: a restart and a run start never interleave (F2.14 requirement 3).
@@ -155,7 +165,8 @@ const restartGate = createRestartGate({
 })
 
 async function request(method, requestPath, body) {
-  await ready
+  // A failed restart leaves `ready` rejected; its message names the binary, so it is not passed on.
+  await ready.catch(() => {})
   if (!api) throw new Error('the agentplane sidecar is not running')
   const response = await fetch(api.base + requestPath, {
     method,
@@ -182,7 +193,8 @@ async function stream(sender, subId, runId) {
     if (!sender.isDestroyed()) sender.send('ap:end', subId, reason)
   }
   try {
-    await ready
+    await ready.catch(() => {})
+    if (!api) return end('closed') // no engine; the launch error names the binary and stays here
     const response = await fetch(`${api.base}/runs/${encodeURIComponent(runId)}/events`, {
       headers: { Authorization: `Bearer ${api.token}` },
       signal: controller.signal,
@@ -272,7 +284,10 @@ ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runI
 // ADR-0088) and no environment value leaves main.
 // A saved change restarts the sidecar at once when no run is active, else it
 // applies after restart (ADR-0060 decision 6).
-const applyAgentChange = (result) => applyChange(agentSettings, restartGate, result)
+// While the engine is stopped a saved setting is only saved: the next start uses it, and only the
+// person's Restart engine starts one (F2.5 requirement 11).
+const settingsGate = { requestRestart: async () => (engineState.state() === 'stopped' ? { ok: false, reason: 'stopped' } : restartGate.requestRestart()) }
+const applyAgentChange = (result) => applyChange(agentSettings, settingsGate, result)
 ipcMain.handle('ap:agentSettings', () => agentSettings.view())
 ipcMain.handle('ap:chooseAgentBinary', async (_e, id) => applyAgentChange(await agentSettings.chooseBinary(id)))
 ipcMain.handle('ap:connectFoundAgent', async (_e, id) => applyAgentChange(await agentSettings.connectFound(id)))
@@ -282,7 +297,10 @@ ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) => applyAgentChange(agen
 // Settings, Execution (F2.5i): a number crosses the bridge, main validates it
 // against the core bound and applies it through the same restart gate.
 ipcMain.handle('ap:executionSettings', () => executionSettings.view())
-ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(executionSettings, restartGate, value))
+// With no engine nothing "is in use", so a save never reports a restart that did not happen.
+const concurrencyStore = { ...executionSettings, inUse: () => api !== null && executionSettings.inUse() }
+ipcMain.handle('ap:setMaxConcurrency', (_e, value) => applyMaxConcurrency(concurrencyStore, settingsGate, value))
+ipcMain.handle('ap:engineState', () => engineState.report())
 ipcMain.handle('ap:restartEngine', async () => ({ ...(await restartGate.requestRestart()), settings: agentSettings.view() }))
 ipcMain.on('ap:subscribe', (e, subId, runId) => void stream(e.sender, subId, String(runId)))
 ipcMain.on('ap:unsubscribe', (_e, subId) => streams.get(subId)?.controller.abort())
@@ -376,9 +394,16 @@ async function reportEngineFailure(win, err) {
 }
 
 app.whenReady().then(() => {
-  ready = launch()
   // The sidecar's repository grants die with its process: register the stored list again.
-  ready.then(() => repositories.registerAll(), () => {})
+  restartGate
+    .firstStart(() =>
+      engineState.start(async () => {
+        ready = launch()
+        await ready
+        await repositories.registerAll()
+      }),
+    )
+    .catch(() => {})
   // macOS shows the Dock icon from the app bundle; running from source needs it set.
   if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(ICON_FILES.png)
   // Attached first: if createWindow threw, the failure would still be shown and end the app.
@@ -400,6 +425,7 @@ app.on('window-all-closed', () => app.quit())
 // Only here is leaving certain: `before-quit` also runs for a quit the person
 // then cancels, and the engine must keep running for them.
 app.on('will-quit', () => {
+  engineState.close()
   for (const s of streams.values()) s.controller.abort()
   // Closing stdin makes `agentplane serve` cancel active runs and exit.
   sidecar?.stdin?.end()
