@@ -5,7 +5,7 @@ const { claimSingleInstance } = require('./singleInstance.cjs')
 // First of all: a second start on this user-data directory must not read or
 // write a settings file, ask the login shell, start an engine or show anything
 // (F2.5 requirement 10). Keep this above everything else in this file.
-if (!claimSingleInstance({ app, windows: () => BrowserWindow.getAllWindows(), platform: process.platform })) return
+if (!claimSingleInstance({ app, dialog, windows: () => BrowserWindow.getAllWindows(), platform: process.platform })) return
 
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
@@ -327,7 +327,7 @@ function createWindow() {
 // process cannot answer a second start, which after about 20 s kills it.
 async function reportEngineFailure(win, err) {
   const options = { type: 'error', message: 'AgentPlane engine unavailable', detail: String(err.message || err) }
-  if (!win.isDestroyed()) await dialog.showMessageBox(win, options)
+  if (!win?.isDestroyed()) await dialog.showMessageBox(win, options)
   app.quit()
 }
 
@@ -337,8 +337,10 @@ app.whenReady().then(() => {
   ready.then(() => repositories.registerAll(), () => {})
   // macOS shows the Dock icon from the app bundle; running from source needs it set.
   if (process.platform === 'darwin' && app.dock && !app.isPackaged) app.dock.setIcon(ICON_FILES.png)
-  const win = createWindow()
+  // Attached first: if createWindow threw, the failure would still be shown and end the app.
+  let win
   ready.catch((err) => reportEngineFailure(win, err))
+  win = createWindow()
 })
 // REL1 requirement 8 (#389): on Linux and Windows Chromium's spellchecker downloads
 // Hunspell dictionaries from redirector.gvt1.com for its languages. Every session

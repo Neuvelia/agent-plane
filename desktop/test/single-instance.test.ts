@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { claimSingleInstance } from '../electron/singleInstance.cjs'
 
-function fakeApp(lock: boolean) {
+function fakeApp(...answers: boolean[]) {
   let second: ((...args: unknown[]) => void) | undefined
   const app = {
-    requestSingleInstanceLock: vi.fn(() => lock),
+    requestSingleInstanceLock: vi.fn(() => (answers.length > 1 ? answers.shift()! : answers[0]!)),
+    getPath: vi.fn(() => '/data/app'),
+    whenReady: vi.fn(() => Promise.resolve()),
     exit: vi.fn(),
     on: vi.fn((_event: 'second-instance', listener: (...args: unknown[]) => void) => {
       second = listener
@@ -14,6 +17,21 @@ function fakeApp(lock: boolean) {
   }
   return { app, secondStart: (...args: unknown[]) => second?.(...args) }
 }
+
+const fail = (code: string) => (): never => {
+  throw Object.assign(new Error(code), { code })
+}
+/** This process is 100 on host `my-host`; pid 7 runs, pid 8 is another person's, pid 9 is gone. */
+function fakeSystem(readlink: () => string) {
+  return {
+    readlink: vi.fn<(file: string) => string>(readlink),
+    hostname: () => 'my-host',
+    pid: 100,
+    kill: (pid: number) => (pid === 9 ? fail('ESRCH')() : pid === 8 ? fail('EPERM')() : true),
+  }
+}
+
+const dialog = { showErrorBox: vi.fn() }
 
 function fakeWindow({ minimized = false, destroyed = false } = {}) {
   const calls: string[] = []
@@ -28,11 +46,55 @@ function fakeWindow({ minimized = false, destroyed = false } = {}) {
 }
 
 describe('single instance per user-data directory', () => {
-  it('exits a second start with code 0 and listens to nothing', () => {
+  it.each([
+    ['a running app', () => 'my-host-7'],
+    ["another person's app", () => 'my-host-8'],
+    ['another computer', () => 'their-host-9'],
+    ['a lock that does not parse', () => 'nonsense'],
+    ['a lock that cannot be read', fail('EIO')],
+  ])('exits a second start with code 0 when the lock belongs to %s', (_name, readlink) => {
     const { app } = fakeApp(false)
-    expect(claimSingleInstance({ app, windows: () => [], platform: 'linux' })).toBe(false)
+    const system = fakeSystem(readlink)
+    expect(claimSingleInstance({ app, dialog, windows: () => [], platform: 'linux', system })).toBe(false)
     expect(app.exit).toHaveBeenCalledExactlyOnceWith(0)
     expect(app.on).not.toHaveBeenCalled()
+    expect(system.readlink).toHaveBeenCalledWith(join('/data/app', 'SingletonLock'))
+  })
+
+  it.each([
+    ['there is no lock', fail('ENOENT')],
+    ['the lock is a plain file', fail('EINVAL')],
+    ['the directory is a file', fail('ENOTDIR')],
+    ['its process is gone', () => 'my-host-9'],
+    ['it names this process', () => 'my-host-100'],
+  ])('goes on when the lock cannot be taken and %s', (_name, readlink) => {
+    const { app } = fakeApp(false)
+    expect(claimSingleInstance({ app, dialog, windows: () => [], platform: 'linux', system: fakeSystem(readlink) })).toBe(true)
+    expect(app.exit).not.toHaveBeenCalled()
+  })
+
+  it.each(['EACCES', 'EPERM'])('shows an error and exits 1 when the directory cannot be looked into (%s)', async (code) => {
+    const { app } = fakeApp(false)
+    dialog.showErrorBox.mockClear()
+    expect(claimSingleInstance({ app, dialog, windows: () => [], platform: 'linux', system: fakeSystem(fail(code)) })).toBe(false)
+    // Not before `ready`: Linux would only print it.
+    expect(dialog.showErrorBox).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(app.exit).toHaveBeenCalledExactlyOnceWith(1))
+    expect(dialog.showErrorBox).toHaveBeenCalledExactlyOnceWith('AgentPlane cannot open its data folder', expect.stringContaining('/data/app'))
+    expect(app.on).not.toHaveBeenCalled()
+  })
+
+  it('takes the lock on the second try when its holder has just quit', () => {
+    const { app } = fakeApp(false, true)
+    expect(claimSingleInstance({ app, dialog, windows: () => [], platform: 'linux', system: fakeSystem(fail('ENOENT')) })).toBe(true)
+    expect(app.requestSingleInstanceLock).toHaveBeenCalledTimes(2)
+    expect(app.exit).not.toHaveBeenCalled()
+  })
+
+  it.each(['darwin', 'win32'])('takes a refused lock as held on %s', (platform) => {
+    const { app } = fakeApp(false)
+    expect(claimSingleInstance({ app, dialog, windows: () => [], platform, system: fakeSystem(fail('ENOENT')) })).toBe(false)
+    expect(app.exit).toHaveBeenCalledExactlyOnceWith(0)
   })
 
   it.each([
@@ -41,7 +103,7 @@ describe('single instance per user-data directory', () => {
   ])('brings %s forward on a second start', (_name, minimized, calls) => {
     const { app, secondStart } = fakeApp(true)
     const win = fakeWindow({ minimized })
-    expect(claimSingleInstance({ app, windows: () => [win], platform: 'linux' })).toBe(true)
+    expect(claimSingleInstance({ app, dialog, windows: () => [win], platform: 'linux' })).toBe(true)
     secondStart({}, ['--anything', '/elsewhere'], '/tmp')
     expect(win.calls).toEqual(calls)
     expect(app.exit).not.toHaveBeenCalled()
@@ -50,7 +112,7 @@ describe('single instance per user-data directory', () => {
 
   it('also activates the app on macOS', () => {
     const { app, secondStart } = fakeApp(true)
-    claimSingleInstance({ app, windows: () => [fakeWindow()], platform: 'darwin' })
+    claimSingleInstance({ app, dialog, windows: () => [fakeWindow()], platform: 'darwin' })
     secondStart()
     expect(app.focus).toHaveBeenCalledExactlyOnceWith({ steal: true })
   })
@@ -60,7 +122,7 @@ describe('single instance per user-data directory', () => {
     ['a destroyed window', [fakeWindow({ destroyed: true })]],
   ])('does nothing with %s', (_name, windows) => {
     const { app, secondStart } = fakeApp(true)
-    claimSingleInstance({ app, windows: () => windows, platform: 'darwin' })
+    claimSingleInstance({ app, dialog, windows: () => windows, platform: 'darwin' })
     expect(secondStart).not.toThrow()
     expect(windows.flatMap((w) => w.calls)).toEqual([])
     expect(app.focus).not.toHaveBeenCalled()
