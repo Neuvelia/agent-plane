@@ -42,7 +42,7 @@ function leaveDialog(action, late = false) {
     noLink: true,
     message: late ? 'Your changes are not saved yet.' : before,
     detail: late
-      ? 'Saving is taking longer than usual. You can try to save again, or discard your changes.'
+      ? 'Saving has not finished. You can try to save again, or discard your changes.'
       : 'Your graph has changes that are not saved. If you discard them, they are lost.',
   }
 }
@@ -121,6 +121,9 @@ function createLeaveGuard(deps) {
     /** The page's report: something typed or edited is not in the file. */
     setUnsaved(value) {
       unsaved = value === true
+      // A clean page no longer holds an unload, so the event a stopped reload
+      // still owed may never come; it must not swallow a later one.
+      if (!unsaved) stopped = false
     },
     /** The window's `close`, directly or by a quit. */
     closeRequested(event) {

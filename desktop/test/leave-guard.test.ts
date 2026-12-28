@@ -278,6 +278,25 @@ describe('with the page reporting unsaved work', () => {
     expect(h.deps.ask).toHaveBeenCalledTimes(1)
   })
 
+  it('the late event of a stopped reload is swallowed also after loading ended', async () => {
+    const h = unsaved()
+    h.guard.reloadStarted()
+    await h.answer(CANCEL)
+    h.guard.loadStopped() // Electron reports this before the busy page's event
+    expect(h.unload()).toBe(false)
+    expect(h.deps.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('a stopped reload whose event never came swallows nothing once the page was clean', async () => {
+    const h = unsaved()
+    h.guard.reloadStarted()
+    await h.answer(CANCEL)
+    h.guard.loadStopped()
+    h.guard.setUnsaved(false)
+    h.unload() // a later reload, held only by beforeunload: its bit has not arrived
+    expect(h.deps.ask).toHaveBeenCalledTimes(2)
+  })
+
   it('lets the reload it was told to discard for start', async () => {
     const h = unsaved()
     h.guard.reloadStarted()
