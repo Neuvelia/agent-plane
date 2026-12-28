@@ -611,12 +611,12 @@ root (`cmd/tarmind`).
   Dependencies are passed explicitly.
 - R9 Export the minimum. Anything not used outside its package is unexported.
 
-The current package layout predates these rules (for example `agent` and `gate`
-import `runtime`). Until the layered refactor lands, new code must not add
-violations of R1-R9, and any move toward the target layout needs a plan and an
-ADR (see `prompts/refactor-clean-architecture.md`). Enforcement
-(architecture test, `golangci-lint` config, metrics script) is introduced by
-that refactor; until then reviewers check these rules by hand.
+New code must not add violations of R1-R9, and any move toward the target layout
+needs a plan and an ADR (see `prompts/refactor-clean-architecture.md`).
+`internal/archtest` enforces the dependency rules; the violations that remain are
+listed in its `baseline.txt`, which may only shrink. `.golangci.yml` holds the lint
+rules, and `scripts/metrics.sh` reports the size and complexity metrics. Reviewers
+check the other rules by hand.
 
 ## Git and commit discipline
 
