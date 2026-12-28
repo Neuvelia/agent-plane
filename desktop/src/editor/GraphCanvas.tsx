@@ -324,7 +324,9 @@ function Inner({ g, doc, focusReq, selection, onYaml }: CanvasProps) {
               setSel({ kind: 'edge', from: a, to: b })
             }}
             onPaneClick={() => setSel(null)}
-            onMoveStart={() => {
+            onMoveStart={(e) => {
+              // Null when the app moves the view itself (Find, Fit): an open menu stays and follows its button.
+              if (!e) return
               setMenu(null)
               addAfter.close()
             }}

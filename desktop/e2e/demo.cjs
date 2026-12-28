@@ -1519,8 +1519,23 @@ async function secondStart(previous) {
     await inGraphMenu('editor-open', 'key')
     await page.waitForSelector('[data-testid="node-a"]')
     await key('find-step')
-    await key('list-node-a')
-    await key('step-menu-a')
+    // Find moves the view for 300 ms. A menu opened before that starts stays open and ends beside its button.
+    await page.waitForSelector('[data-testid="list-node-a"]')
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="list-node-a"]').click()
+      document.querySelector('[data-testid="step-menu-a"]').click()
+    })
+    const viewport = () => page.evaluate(() => document.querySelector('.react-flow__viewport').style.transform)
+    const beforeMove = await viewport()
+    await page.waitForFunction((was) => document.querySelector('.react-flow__viewport').style.transform !== was, beforeMove)
+    let settled = ''
+    while (settled !== (settled = await viewport())) await page.waitForTimeout(100)
+    const besideButton = () => page.evaluate(() => {
+      const button = document.querySelector('[data-testid="step-menu-a"]').getBoundingClientRect()
+      const menu = document.querySelector('[data-testid="step-menu"]')
+      return menu !== null && Math.abs(parseFloat(menu.style.left) - button.left) < 2
+    })
+    assert.equal(await besideButton(), true, 'the step menu is open beside its button after the view moved')
     await key('op-connect')
     await key('connect-out-stdout')
     await page.waitForSelector('[data-testid="connect-to-b.inputs.text"]:not([disabled])')
