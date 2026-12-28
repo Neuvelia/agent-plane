@@ -473,6 +473,12 @@ instead of failing on an unknown field.
 - **`policy_violation` widened (F3.9a, schema 24, ADR-0086).** The permission value
   `secrets` (a secret found in a workspace, F3.9a T6b) and the reason `scan_unobserved`
   (a scan window that could not be read, #448). Readers reject either below 24.
+- **`run_interrupted` (F3.4, schema 25, ADR-0091).** Run-scoped, with the closed
+  `reason` `hangup`. A runner that stores accepted values appends it when a SIGHUP
+  stops the run, in place of the run-scoped `cancel_requested`. It is evidence, not
+  state: the run gets no `run_finished`, so it reads as `interrupted` as after a
+  crash, and a resume ignores the event. Afterwards only facts of node runs that
+  had started may follow. Readers reject it below 25.
 
 ## Selected values (schema 16)
 

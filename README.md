@@ -231,7 +231,7 @@ text unchanged; `--json` is never changed.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 24 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+carry `name`, `type`, and a JSON value of that type. Events use event schema 25 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
 numbers. A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
@@ -276,7 +276,8 @@ and warned about on stderr. Artifacts are removed with their run by `runs prune`
 
 `--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
 otherwise a usage error, exit 2) stores what a later resume of an interrupted run
-needs (F3.3, ADR-0070); `runs resume` (above) continues it. The run directory
+needs (F3.3, ADR-0070); `runs resume` (above) continues it. A hangup interrupts
+such a run instead of cancelling it (see the signals below). The run directory
 then also holds:
 
 - `values/<sha256>.json` (0600): the graph inputs and every accepted output,
@@ -300,7 +301,9 @@ may be refused.
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1, except that a run cancelled by a signal still exits 130.
 A closed stdout or stderr pipe also returns exit 1;
-`--watch` cancels an active run when rendering fails. With unblocked output,
+`--watch` cancels an active run when rendering fails, unless the signal of a
+closed terminal arrives within 250 ms (5 s once the terminal is known to be
+gone). With unblocked output,
 `--watch` presents retained lifecycle/evidence, including cancellation, through
 replay without duplicates. Progress can be omitted: retained logs/progress are
 bounded to 4 MiB encoded whole-event JSON / 4096 items; the live FIFO is bounded
@@ -325,7 +328,7 @@ document in that case.
 | 2 | Invalid command, flag, or `--input` syntax |
 | 3 | Graph file, parse, validation, or input preflight error |
 | 4 | Started graph run failed |
-| 130 | Run cancelled by Ctrl+C, SIGTERM or SIGHUP |
+| 130 | Run cancelled by Ctrl+C, SIGTERM or SIGHUP, or interrupted by a SIGHUP (`--resumable`) |
 
 On Ctrl+C, SIGTERM or SIGHUP (a closed terminal, a lost SSH session), the CLI
 cancels the run context and waits for the scheduler. Shell and Codex executors terminate the whole process tree on
@@ -340,9 +343,14 @@ SIGHUP does not. A SIGHUP that was already ignored when the CLI started
 stack dump and exits without cancelling, so node processes can keep running
 (`runs orphans` lists the recorded ones).
 
-A hangup ends the run as `cancelled`, so `runs resume` refuses it
-(`E_RESUME_TERMINAL`), also for a run started with `--resumable`. To let a run
-survive a disconnect, start it under `nohup` or `setsid` with its output
+A hangup ends an ordinary run as `cancelled`. A run started with `--resumable`
+(also by `serve --resumable`), or continued with `runs resume`, is only
+interrupted (ADR-0091): its processes are stopped, the log gets
+`run_interrupted` and no end, `--json` has status `interrupted`, the exit code
+is 130 (0 for `serve`) and stderr names the `runs resume` command. Finished nodes
+are kept; the stopped ones need `--retry`. The first signal decides: Ctrl+C or
+SIGTERM after the hangup only skips the grace. To let a run go on through a
+disconnect, start it under `nohup` or `setsid` with its output
 redirected to a file, or inside `tmux`.
 
 ## Current milestone
