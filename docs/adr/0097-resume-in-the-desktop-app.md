@@ -28,6 +28,11 @@ be resumable.
    asks with an empty `retry`. On `E_RESUME_UNCERTAIN_NODES` it lists the steps in a
    dialog, with nothing preselected and the focus on Cancel, and sends them in `retry`
    only when the person confirms.
+   So that the dialog can say what a retry does, the refusal of `E_RESUME_UNCERTAIN_NODES`
+   gains `steps`: for each listed node of which there is more to say, `node_id`,
+   `deletes_worktree` (the worktree, with all its unfinished work, that the retry deletes) and
+   `decision` (a recorded decision the node asks for again). The other members are unchanged;
+   `runs resume --json` gives the same. The app never reads them out of the message.
 4. **"Make runs resumable" is a Settings switch, off by default.** It starts the engine
    with `--resumable`, which stores complete graph input values, accepted output values
    and the launch settings in the run directory (F3.3 FR4). Like the other storing
@@ -73,7 +78,7 @@ Cons:
 
 ## Compatibility and migration
 
-One optional member of `GET /runs/{id}`. No event, schema or storage change. Runs started
+One optional member of `GET /runs/{id}` and one of a resume refusal. No event, schema or storage change. Runs started
 before the switch was on stay as they were: not resumable.
 
 ## Validation

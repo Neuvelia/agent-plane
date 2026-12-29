@@ -1154,6 +1154,10 @@ async function resumeInterrupted(app, page, graphDir) {
     await page.focus('[data-testid="resumable-record"]')
     await page.keyboard.press('Space')
     await until(`resumable ${want} saved`, () => JSON.parse(fs.readFileSync(recordingFile, 'utf8')).resumable === want)
+    if (want) {
+      await page.locator('[data-testid="settings-resumable"]').scrollIntoViewIfNeeded()
+      await shot(page, '15-resume-setting')
+    }
     await closeApp(app, 'resume: restart after the setting')
     ;({ app, page } = await launch())
     await page.waitForSelector('[data-testid="inbox"]')
@@ -1207,10 +1211,14 @@ async function resumeInterrupted(app, page, graphDir) {
   await shot(page, '18-resume-confirm')
   await page.keyboard.press('Enter') // the focus starts on Cancel
   await page.waitForSelector('[data-testid="resume-confirm"]', { state: 'detached' })
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+  assert.equal(await focused(), 'run-resume-button', 'the keyboard is back on Resume')
   assert.equal((await runsOf())[0].status, 'interrupted')
   assert.equal(lines('second'), 1, 'Cancel runs nothing')
   await page.click(button)
   await page.dblclick('[data-testid="resume-confirm-yes"]')
+  await page.waitForSelector('[data-testid="run-resume-accepted"]')
+  assert.equal(await focused(), 'run-resume-accepted', 'the keyboard is on what the answer says')
   await waitRunStatus(page, 'succeeded', 20000)
   const after = await runsOf()
   assert.deepEqual(after.map((r) => [r.run_id, r.status, r.resume_count]), [[runId, 'succeeded', 1]], 'the same run, resumed once')

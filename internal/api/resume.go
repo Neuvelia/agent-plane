@@ -48,6 +48,14 @@ type RefusedPath struct {
 	AcceptedBy string `json:"accepted_by,omitempty"`
 }
 
+// RefusedStep is what naming one uncertain node in "retry" does besides running
+// it: the worktree it deletes and the decision the node asks for again.
+type RefusedStep struct {
+	NodeID          string `json:"node_id"`
+	DeletesWorktree string `json:"deletes_worktree,omitempty"`
+	Decision        string `json:"decision,omitempty"`
+}
+
 // ResumeAvailability says whether this server can attempt to resume an
 // interrupted run (F3.3a). Available is not a promise: every precondition of a
 // resume is checked, and refused by code, when one is asked for.

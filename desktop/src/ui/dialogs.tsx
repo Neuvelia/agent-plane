@@ -79,7 +79,8 @@ export function Modal({ title, titleId, onClose, children, testId, actions, wide
       <div className="modal-body">
         <h2 id={titleId}>{title}</h2>
         {children}
-        <div className="modal-actions" ref={closeRef}>
+        {/* A dialog on its way out takes no further answer. */}
+        <div className="modal-actions" ref={closeRef} onClickCapture={(e) => closing && e.stopPropagation()}>
           {actions}
           <Button onClick={close} data-testid={`${testId}-close`}>
             {closeLabel ?? t('dialog.close')}

@@ -39,6 +39,8 @@ type StartError struct {
 	PIDs   []int
 	Values []RefusedValue
 	Paths  []RefusedPath
+	// Steps says what running an uncertain node again does (F3.3a).
+	Steps []RefusedStep
 }
 
 func (e *StartError) Error() string { return e.Message }
@@ -256,6 +258,7 @@ type errorBody struct {
 	PIDs   []int          `json:"pids,omitempty"`
 	Values []RefusedValue `json:"values,omitempty"`
 	Paths  []RefusedPath  `json:"paths,omitempty"`
+	Steps  []RefusedStep  `json:"steps,omitempty"`
 	// Detail carries the structured editing error; CurrentHash the hash a stale
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
@@ -340,7 +343,7 @@ func refusalBody(se *StartError) errorBody {
 		b.Error.Code = se.Code
 	}
 	b.Nodes, b.Diagnostics = se.Nodes, se.Diagnostics
-	b.PIDs, b.Values, b.Paths = se.PIDs, se.Values, se.Paths
+	b.PIDs, b.Values, b.Paths, b.Steps = se.PIDs, se.Values, se.Paths, se.Steps
 	return b
 }
 

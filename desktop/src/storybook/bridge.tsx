@@ -33,6 +33,10 @@ export interface ResumeStory {
   availability?: ResumeAvailability
   /** The answers in order; past the last one a resume is accepted. */
   answers?: { status: number; body: unknown }[]
+  /** What the engine says of the run once an answer was not an acceptance: it moved on. */
+  moved?: { status: string; events?: ApEvent[] }
+  /** An accepted resume that ends as interrupted again, with this reason. */
+  stopsAgain?: string
   /** run_resumed onward, part of the log once a resume is accepted; the stream then stays open. */
   after?: ApEvent[]
 }
@@ -161,10 +165,19 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
     const r = data.runs.find((x) => x.summary.run_id === runId)
     if (!r) return respond(404, { error: { code: 'not_found', message: 'unknown run' } })
     const answer = r.resume?.answers?.shift()
-    if (answer && answer.status !== 202) return respond(answer.status, answer.body)
+    if (answer && answer.status !== 202) {
+      const moved = r.resume?.moved
+      if (moved) {
+        r.summary = { ...r.summary, status: moved.status }
+        r.events = [...r.events, ...(moved.events ?? [])]
+        r.ending = moved.status === 'running' ? 'open' : 'end'
+      }
+      return respond(answer.status, answer.body)
+    }
     r.events = [...r.events, ...(r.resume?.after ?? [])]
-    r.summary = { ...r.summary, status: 'running' }
-    r.ending = 'open'
+    const again = r.resume?.stopsAgain
+    r.summary = { ...r.summary, status: again === undefined ? 'running' : 'interrupted', error: again }
+    r.ending = again === undefined ? 'open' : 'end'
     return respond(202, answer?.body ?? { run_id: runId, warnings: [] })
   }
   return {

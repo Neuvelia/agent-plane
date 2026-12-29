@@ -15,11 +15,20 @@ export type ResumeOutcome =
   /** 202: run_resumed is on disk. */
   | { kind: 'accepted'; warnings: string[] }
   /** E_RESUME_UNCERTAIN_NODES: the steps the person may ask to run again. */
-  | { kind: 'uncertain'; nodes: string[] }
+  | { kind: 'uncertain'; nodes: string[]; steps: UncertainStep[] }
   /** Any other refusal. `message` and `details` are the engine's text, shown as data. */
   | { kind: 'refused'; code: string; message: string; details: string[] }
   /** The request did not reach the engine, or its answer did not come back. */
   | { kind: 'unreachable' }
+
+/** What running one uncertain step again does besides running it (`steps` of the refusal). */
+export interface UncertainStep {
+  node: string
+  /** The worktree, with all the unfinished work in it, that is deleted. */
+  deletesWorktree?: string
+  /** The recorded decision of a step that asks again. */
+  decision?: string
+}
 
 const UNCERTAIN = 'E_RESUME_UNCERTAIN_NODES'
 
@@ -65,11 +74,16 @@ type Body = {
   values?: unknown
   paths?: unknown
   diagnostics?: unknown
+  steps?: unknown
 } | null
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const records = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => x !== null && typeof x === 'object') : [])
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+function uncertainSteps(v: unknown): UncertainStep[] {
+  return records(v).map((s) => ({ node: text(s.node_id), deletesWorktree: text(s.deletes_worktree) || undefined, decision: text(s.decision) || undefined }))
+}
 
 // What a refusal names besides its message: steps, values, files and diagnostics.
 function details(body: Body): string[] {
@@ -87,6 +101,6 @@ export function resumeOutcome(status: number, raw: unknown): ResumeOutcome {
   if (status === 202 && typeof body?.run_id === 'string') return { kind: 'accepted', warnings: records(body.warnings).map((w) => text(w.text)).filter(Boolean) }
   const code = text(body?.error?.code) || `http_${status}`
   const nodes = strings(body?.nodes)
-  if (code === UNCERTAIN && nodes.length > 0) return { kind: 'uncertain', nodes }
+  if (code === UNCERTAIN && nodes.length > 0) return { kind: 'uncertain', nodes, steps: uncertainSteps(body?.steps) }
   return { kind: 'refused', code, message: text(body?.error?.message), details: details(body) }
 }

@@ -1054,6 +1054,11 @@ features:
         evidence:
           - "desktop/test/resume.test.tsx::[F3.3a-AC4] asks before running steps with an unknown result again, and Cancel sends nothing"
           - "desktop/test/resume.test.tsx::[F3.3a-AC4] sends the listed steps in retry only after the person confirms"
+          - "cmd/tarmind/resume_api_isolation_unix_test.go::TestResumeAPIOfAnIsolatedRunAfterACrashOfServe"
+          - "internal/domain/resume/plan_test.go::TestPlanNamesTheRecordedDecisionOfARetriedHumanNode"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] says which step loses unfinished work and which asks again, and names the button for it"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] takes no confirmation from a dialog that is closing"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] returns to Resume when the question is closed, and after a confirmed retry is refused"
       - id: F3.3a-AC5
         text: "Resume decides no approval."
         status: met
@@ -1069,6 +1074,14 @@ features:
           - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows a run that was resumed elsewhere when its Inbox row turns running"
           - "desktop/test/resume.test.tsx::[F3.3a-AC6] shows why the engine says the run stopped again, beside the button"
           - "desktop/test/resume.test.tsx::[F3.3a-AC6] ends a stream normally when a resume started no node, and as lost when the run could not be stored"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] offers Resume again when an accepted resume with warnings is interrupted again"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] shows the running run when the answer to an accepted resume is lost"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows the run after %s and keeps the message"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] moves to the status line after an accepted resume"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] keeps the run selected while the engine holds it, and shows the refusal"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] keeps the answer when the run turns out to run elsewhere and leaves the filter"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] offers no second Resume right after acceptance"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] drops the answer about a run it no longer shows"
       - id: F3.3a-AC7
         text: "A run that cannot be resumed says why and where to change it."
         status: met
@@ -1085,6 +1098,10 @@ features:
         evidence:
           - "desktop/test/resume.test.tsx::[F3.3a-AC9] passes --resumable only when switched on, with every listed variable set, and not on Windows"
           - "desktop/test/resume.test.tsx::[F3.3a-AC9] keeps the switch off by default and saves it"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] stays on when another switch or the names are saved"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] is off and disabled where resume is not supported"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] says which unset variable keeps it off for this session"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] reaches the engine on a supported platform only"
       - id: F3.3a-AC10
         text: "A run of the app is resumed after its engine was killed."
         status: met

@@ -4,6 +4,7 @@ import { listApprovals, listRuns } from './api'
 import { useConnectionReport } from './connection'
 import { usePoll } from './hooks'
 import { ageMs, filterQueue, formatAge, inboxQueue, queueCounts, recentOutcomes, withDecided, type InboxFilter, type InboxGroup, type InboxItem } from './inbox'
+import { useResumeHold } from './useResumeHold'
 import { currentItem, heldInQueue, markDecidedHere, nextKey, noDecisions, recordDecision, shownDecision, type Decisions } from './inboxDecisions'
 import { InboxDetail, KIND_GLYPH } from './InboxDetail'
 import { LOCALE, type MessageKey } from './i18n'
@@ -148,8 +149,10 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
   const ready = !failed && polledRuns.data !== undefined && polledApprovals.data !== undefined
   const live = ready ? inboxQueue(polledRuns.data!, polledApprovals.data!) : []
   const queue = withDecided(live, heldInQueue(decisions))
-  const visible = filterQueue(queue, filter)
-  const current = currentItem(visible, queue, picked, decisions, filter)
+  const hold = useResumeHold(picked)
+  const listed = hold.queue(queue)
+  const visible = filterQueue(listed, filter)
+  const current = hold.current(queue) ?? currentItem(visible, listed, picked, decisions, filter)
   // What is shown stays shown: a newer item arriving never swaps the detail under the person's cursor.
   // Not while the lists cannot be read: the queue is incomplete then and must not move the selection.
   // The update only replaces the value this render saw: a click that lands between this render's commit and
@@ -165,10 +168,11 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
         {failed ? <EngineErrorState onRetry={() => { polledRuns.retry(); polledApprovals.retry() }} /> : <LoadingState />}
       </section>
     )
-  const counts = queueCounts(queue)
+  const counts = queueCounts(listed)
   const after = current ? nextKey(visible, current.key, decisions) : undefined
   const next = after
     ? () => {
+        hold.release()
         setFocusKey(after)
         setPicked(after)
       }
@@ -184,7 +188,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
             <div className="mu inbox-date">{date}</div>
           </div>
           <RecentRuns runs={polledRuns.data!} />
-          <Filters value={filter} counts={counts} onChange={setFilter} />
+          <Filters value={filter} counts={counts} onChange={(f) => { hold.release(); setFilter(f) }} />
         </header>
         <div className="inbox-list">
           {queue.length > 0 && visible.length === 0 && <p className="mu inbox-none">{t('inbox.filterEmpty')}</p>}
@@ -195,7 +199,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
               <div key={g} className="inbox-group">
                 <h2 className="inbox-label" id={`inbox-group-${g}`}>{t(`inbox.group.${g}`)}</h2>
                 <ul aria-labelledby={`inbox-group-${g}`}>
-                  {rows.map((i) => <QueueRow key={i.key} item={i} selected={i.key === current?.key} age={age(i.at)} decision={shownDecision(decisions, i.key)} held={!liveKeys.has(i.key)} onPick={() => setPicked(i.key)} />)}
+                  {rows.map((i) => <QueueRow key={i.key} item={i} selected={i.key === current?.key} age={age(i.at)} decision={shownDecision(decisions, i.key)} held={!liveKeys.has(i.key)} onPick={() => { hold.release(); setPicked(i.key) }} />)}
                 </ul>
               </div>
             )
@@ -213,6 +217,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
             decidedHere={decisions.here[current.key] !== undefined}
             onOpenRun={(id) => onOpenRun(id, { filter, key: current.key })}
             onOpenSettings={onOpenSettings}
+            onResumeRequest={(state) => hold.request(current, state)}
             onDecided={() => setDecisions((d) => markDecidedHere(d, current))}
             onSettled={(decision) => setDecisions((d) => recordDecision(d, current.key, decision))}
             onNext={next}

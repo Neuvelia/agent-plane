@@ -12,6 +12,7 @@ import { SafeText } from './safeText'
 import { useRunStream } from './hooks'
 import { RunCancel, type RunCancelLook } from './RunCancel'
 import { RunResume } from './RunResume'
+import type { ResumeRequest } from './useRunResume'
 import type { InboxItem, InboxKind } from './inbox'
 import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode } from './inboxRun'
 import type { MessageKey } from './i18n'
@@ -61,6 +62,7 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
     const a = item.approval
     return { title: a?.prompt || t('approval.defaultPrompt'), lede: t('inbox.lede.approval', { node: a?.node_id ?? '' }) }
   }
+  if (item.kind === 'interrupted' && ['succeeded', 'failed', 'cancelled'].includes(run.status)) return { title: t('inbox.head.ended', { graph }), lede: t('inbox.lede.ended') }
   // Before the stream has replayed, the last sequence is not known yet.
   if (item.kind === 'interrupted') return { title: t('inbox.head.interrupted', { graph }), lede: run.lastSequence > 0 ? t('inbox.lede.interrupted', { sequence: run.lastSequence }) : t('common.loading') }
   if (item.kind === 'running') {
@@ -331,6 +333,8 @@ export interface InboxDetailProps {
   /** Opens Settings at Recording, where a later run can be made resumable. */
   onOpenSettings?: () => void
   onDecided: () => void
+  /** A resume was asked for or answered: the queue keeps this item meanwhile. */
+  onResumeRequest?: (state: ResumeRequest) => void
   /** The decision as the run's events recorded it (approval_decided), once it arrives. */
   onSettled: (decision: string) => void
   /** Absent when no other item is left to move to. */
@@ -342,7 +346,7 @@ export interface InboxDetailProps {
   decidedHere?: boolean
 }
 
-export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onDecided, onSettled, onNext, focusOnMount = false, onFocused, decidedHere = false }: InboxDetailProps) {
+export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onResumeRequest, onDecided, onSettled, onNext, focusOnMount = false, onFocused, decidedHere = false }: InboxDetailProps) {
   const { t } = useI18n()
   const { run, graph, lost, notFound, unsupported, reconnect, resume, engineError } = useRunStream(item.runId)
   // A run that was resumed, here or elsewhere, keeps its row: follow it again.
@@ -392,7 +396,7 @@ export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onDecided, o
             {item.kind === 'interrupted' && <InterruptedBody run={run} />}
             {item.kind === 'running' && <RunningBody run={run} graph={graph} />}
             {item.kind !== 'approval' && (
-              <RunResume runId={item.runId} interrupted={run.status === 'interrupted'} availability={resume} engineError={engineError} look={RESUME_LOOK} onResumed={reconnect} onOpenSettings={onOpenSettings} />
+              <RunResume runId={item.runId} interrupted={run.status === 'interrupted'} availability={resume} engineError={engineError} look={RESUME_LOOK} onResumed={reconnect} onOpenSettings={onOpenSettings} onRequest={onResumeRequest} />
             )}
           </>
         )}

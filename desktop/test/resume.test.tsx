@@ -4,13 +4,17 @@ import { join } from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sidecarPlan } from '../electron/agentSidecar.cjs'
 import { isAllowed, isBodyAllowed, startsRun } from '../electron/allowlist.cjs'
 import { serveFlags, createRecordingSettings } from '../electron/recording.cjs'
 import { streamErrorReason } from '../electron/streamEnd.cjs'
 import { en } from '../src/i18n/en'
 import { InboxDetail } from '../src/InboxDetail'
+import { Inbox } from '../src/inboxView'
 import { RunInspector } from '../src/inspector/RunInspector'
 import { EXPLAINED_CODES, refusalKey, resumeOutcome, type ResumeAvailability } from '../src/resumeModel'
+import { RunResume } from '../src/RunResume'
+import { RecordingGroup, useRecording } from '../src/settings/recording'
 import { createBridge } from '../src/storybook/bridge'
 import { summaryOf } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
@@ -41,12 +45,15 @@ const accepted: Answer = { status: 202, body: { run_id: runId, warnings: [] } }
 const uncertain: Answer = { status: 409, body: { error: { code: 'E_RESUME_UNCERTAIN_NODES', message: 'uncertain' }, nodes: ['build', 'ship'] } }
 const refused = (code: string): Answer => ({ status: 409, body: { error: { code, message: `${code}: engine words` } } })
 
+type Story = { moved?: { status: string; events?: ApEvent[] }; stopsAgain?: string }
+
 /** The story bridge with an interrupted run, counting every resume request main would receive. */
-function engine(answers: (Answer | 'hang' | 'unreachable')[], availability: ResumeAvailability | null = { available: true }, error?: string) {
-  const state: { sent: unknown[] } = { sent: [] }
+function engine(answers: (Answer | 'hang' | 'unreachable' | 'lost')[], availability: ResumeAvailability | null = { available: true }, error?: string, story: Story = {}) {
+  // `status`, when set, is what the engine lists the run as; `answer` ends a hanging request.
+  const state: { sent: unknown[]; status?: string; answer?: (a: Answer) => void } = { sent: [] }
   const real = answers.filter((x): x is Answer => typeof x !== 'string')
   const b = createBridge({
-    runs: [{ summary: { ...summaryOf(cut, 'interrupted'), error }, graph, yaml: '', events: [...cut], ending: 'end', resume: { availability: availability ?? undefined, answers: real, after: resumed } }],
+    runs: [{ summary: { ...summaryOf(cut, 'interrupted'), error }, graph, yaml: '', events: [...cut], ending: 'end', resume: { availability: availability ?? undefined, answers: real, after: resumed, ...story } }],
   })
   const request = b.request
   b.request = (async (...args: Parameters<typeof request>) => {
@@ -54,10 +61,16 @@ function engine(answers: (Answer | 'hang' | 'unreachable')[], availability: Resu
     if (method === 'POST' && path.endsWith('/resume')) {
       state.sent.push(body)
       const next = answers.shift()
-      if (next === 'hang') return new Promise(() => undefined)
+      if (next === 'hang') return new Promise((resolve) => (state.answer = (a) => resolve(a as never)))
       if (next === 'unreachable') throw new Error('no engine')
+      // The engine accepts the resume and its answer is lost on the way back.
+      if (next === 'lost') {
+        await request(...args)
+        throw new Error('the connection dropped')
+      }
     }
-    return request(...args)
+    const answer = await request(...args)
+    return state.status && method === 'GET' ? (JSON.parse(JSON.stringify(answer).replaceAll('"status":"interrupted"', `"status":"${state.status}"`)) as typeof answer) : answer
   }) as typeof request
   window.tarmind = b
   return state
@@ -77,6 +90,7 @@ beforeEach(() => {
   }
 })
 afterEach(() => {
+  vi.useRealTimers()
   act(() => root.unmount())
   host.remove()
 })
@@ -181,7 +195,8 @@ describe('the Resume control', () => {
     await inspector()
     await click('run-resume-button')
     expect([...at('resume-confirm-nodes')!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['build', 'ship'])
-    expect(at('resume-confirm')!.textContent).toContain('can repeat what they already did')
+    expect(at('resume-confirm')!.textContent).toContain('can repeat what it already did')
+    expect(at('resume-confirm-yes')!.textContent).toBe('Run again and resume')
     expect(at('resume-confirm')!.querySelector('input')).toBeNull()
     expect(document.activeElement).toBe(at('resume-confirm-close'))
     await click('resume-confirm-close')
@@ -237,6 +252,214 @@ describe('the Resume control', () => {
     await inspector()
     await click('run-resume-button')
     expect(at('run-resume-warnings')!.textContent).toContain('no process record')
+  })
+})
+
+describe('what a retry does besides running a step', () => {
+  const steps = [
+    { node_id: 'build', deletes_worktree: '/w/run-1/build' },
+    { node_id: 'ship', decision: 'approved' },
+  ]
+  const answer: Answer = { status: 409, body: { error: { code: 'E_RESUME_UNCERTAIN_NODES', message: '--retry of node "build" deletes its worktree' }, nodes: ['build', 'ship'], steps } }
+
+  it('[F3.3a-AC4] says which step loses unfinished work and which asks again, and names the button for it', async () => {
+    engine([answer])
+    await inspector()
+    await click('run-resume-button')
+    const [build, ship] = [...at('resume-confirm-nodes')!.querySelectorAll('li')].map((li) => li.textContent)
+    expect(build).toContain('deletes its worktree, with all the unfinished work in it: /w/run-1/build')
+    expect(ship).toContain('already decided (approved). It will ask for that decision again.')
+    expect(at('resume-confirm-yes')!.textContent).toBe('Delete unfinished work and run again')
+    expect(at('resume-confirm')!.textContent).not.toContain('--retry')
+  })
+
+  it('[F3.3a-AC4] takes no confirmation from a dialog that is closing', async () => {
+    const e = engine([answer])
+    await inspector()
+    await click('run-resume-button')
+    await act(async () => {
+      at('resume-confirm-close')!.click()
+    })
+    await click('resume-confirm-yes')
+    await settle()
+    expect(e.sent).toEqual([{ retry: [] }])
+    expect(at('resume-confirm')).toBeNull()
+  })
+})
+
+describe('the run after an answer', () => {
+  const finished = [event(3, 'run_finished', { status: 'succeeded' })]
+
+  it('[F3.3a-AC6] offers Resume again when an accepted resume with warnings is interrupted again', async () => {
+    const warned: Answer = { status: 202, body: { run_id: runId, warnings: [{ code: 'x', pids: [], text: 'secrets are not stored' }] } }
+    engine([warned], { available: true }, undefined, { stopsAgain: 'no node was started' })
+    await inspector()
+    await click('run-resume-button')
+    await settle()
+    expect(button()).not.toBeNull()
+    expect(at('run-resume-engine-error')!.textContent).toBe('no node was started')
+    expect(at('run-resume-accepted')).toBeNull()
+  })
+
+  it('[F3.3a-AC6] shows the running run when the answer to an accepted resume is lost', async () => {
+    engine(['lost'])
+    await inspector()
+    await click('run-resume-button')
+    await settle()
+    expect(at('run-status')?.getAttribute('data-run-status')).toBe('running')
+    expect(at('run-resume-problem')!.textContent).toContain('did not come back')
+    expect(button()).toBeNull()
+  })
+
+  it.each([
+    ['E_RESUME_LOCKED', { status: 'running' }, 'running', 'Another process is running or resuming this run.'],
+    ['E_RESUME_TERMINAL', { status: 'succeeded', events: finished }, 'succeeded', 'The run has already ended'],
+  ])('[F3.3a-AC6] follows the run after %s and keeps the message', async (code, moved, status, text) => {
+    engine([refused(code)], { available: true }, undefined, { moved })
+    await inspector()
+    await click('run-resume-button')
+    await settle()
+    expect(at('run-status')?.getAttribute('data-run-status')).toBe(status)
+    expect(at('run-resume-problem')!.textContent).toContain(text)
+    expect(button()).toBeNull()
+  })
+})
+
+describe('the keyboard', () => {
+  it('[F3.3a-AC4] returns to Resume when the question is closed, and after a confirmed retry is refused', async () => {
+    engine([uncertain, uncertain, refused('E_RESUME_GRAPH_CHANGED')])
+    await inspector()
+    await click('run-resume-button')
+    await click('resume-confirm-close')
+    await settle()
+    expect(document.activeElement).toBe(button())
+    await click('run-resume-button')
+    await click('resume-confirm-yes')
+    expect(document.activeElement).toBe(button())
+  })
+
+  it('[F3.3a-AC6] moves to the status line after an accepted resume', async () => {
+    engine([accepted])
+    await inspector()
+    await click('run-resume-button')
+    expect(document.activeElement).toBe(at('run-resume-accepted'))
+  })
+})
+
+describe('the Inbox while a resume is asked for', () => {
+  const items = () => [...document.querySelectorAll('[data-testid="inbox-item"]')]
+  async function poll() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600)
+    })
+  }
+
+  it('[F3.3a-AC6] keeps the run selected while the engine holds it, and shows the refusal', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const e = engine(['hang'])
+    await render(<Inbox initialSelection={{ filter: 'stopped', key: runId }} onOpenRun={() => undefined} onNewRun={() => undefined} onOpenGraph={() => undefined} onAllRuns={() => undefined} />)
+    await click('run-resume-button')
+    e.status = 'running'
+    await poll()
+    expect(items()).toHaveLength(1)
+    expect(button()?.textContent).toBe('Resuming…')
+    e.status = undefined
+    await act(async () => {
+      e.answer!(refused('E_RESUME_GRAPH_CHANGED'))
+    })
+    await settle()
+    expect(at('run-resume-problem')!.textContent).toContain('Restore that version')
+    await poll()
+    expect(at('run-resume-problem')).not.toBeNull()
+  })
+
+  it('[F3.3a-AC6] keeps the answer when the run turns out to run elsewhere and leaves the filter', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    engine([refused('E_RESUME_LOCKED')], { available: true }, undefined, { moved: { status: 'running' } })
+    await render(<Inbox initialSelection={{ filter: 'stopped', key: runId }} onOpenRun={() => undefined} onNewRun={() => undefined} onOpenGraph={() => undefined} onAllRuns={() => undefined} />)
+    await click('run-resume-button')
+    await poll()
+    await settle()
+    expect(at('inbox-detail')!.getAttribute('data-kind')).toBe('running')
+    expect(at('run-resume-problem')!.textContent).toContain('Another process')
+    await click('inbox-filter-stopped')
+    expect(at('inbox-detail')).toBeNull()
+  })
+})
+
+describe('the control by itself', () => {
+  const control = (id: string, onResumed: () => void) => render(<RunResume runId={id} interrupted availability={{ available: true }} look={{ primary: '', plain: '' }} onResumed={onResumed} />)
+
+  it('[F3.3a-AC6] offers no second Resume right after acceptance', async () => {
+    engine([accepted])
+    await control(runId, () => undefined)
+    await click('run-resume-button')
+    expect(button()).toBeNull()
+  })
+
+  it('[F3.3a-AC6] drops the answer about a run it no longer shows', async () => {
+    const e = engine(['hang'])
+    const onResumed = vi.fn()
+    await control(runId, onResumed)
+    await click('run-resume-button')
+    await control('run-2', onResumed)
+    await act(async () => {
+      e.answer!(accepted)
+    })
+    await settle()
+    expect(onResumed).not.toHaveBeenCalled()
+    expect(at('run-resume-accepted')).toBeNull()
+    expect(button()?.textContent).toBe('Resume')
+  })
+})
+
+describe('the Make runs resumable switch', () => {
+  const stored = { enabled: false, redactEnv: ['A'], diffs: false, shellLogs: false, resumable: true, active: false, diffsActive: false, shellLogsActive: false, resumableActive: false, resumableSupported: true, missing: [] as string[] }
+
+  function Pane() {
+    return <RecordingGroup recording={useRecording()} ring={null} onRingEnd={() => undefined} />
+  }
+  async function pane(settings: Partial<typeof stored>) {
+    const saved: unknown[] = []
+    const current = { ...stored, ...settings }
+    window.tarmind = {
+      recordingSettings: async () => current,
+      setRecordingSettings: async (next: Record<string, unknown>) => {
+        saved.push(next)
+        return { ok: true, settings: next }
+      },
+      onEngineBack: () => () => undefined,
+    } as unknown as typeof window.tarmind
+    await render(<Pane />)
+    return saved
+  }
+  const toggle = () => at('resumable-record') as HTMLInputElement
+
+  it('[F3.3a-AC9] stays on when another switch or the names are saved', async () => {
+    const saved = await pane({})
+    expect(toggle().checked).toBe(true)
+    await click('values-record')
+    await click('values-save')
+    expect(saved).toEqual([expect.objectContaining({ enabled: true, resumable: true }), expect.objectContaining({ resumable: true })])
+    await click('resumable-record')
+    expect(saved.at(-1)).toEqual(expect.objectContaining({ enabled: true, resumable: false }))
+  })
+
+  it('[F3.3a-AC9] is off and disabled where resume is not supported', async () => {
+    await pane({ resumableSupported: false })
+    expect(toggle().disabled).toBe(true)
+    expect(toggle().checked).toBe(false)
+  })
+
+  it('[F3.3a-AC9] says which unset variable keeps it off for this session', async () => {
+    await pane({ missing: ['A'] })
+    expect(at('resumable-session')!.textContent).toBe(en['settings.resumable.sessionMissing'].replace('{names}', 'A'))
+  })
+
+  it('[F3.3a-AC9] reaches the engine on a supported platform only', () => {
+    const plan = (platform: string) => sidecarPlan({ catalogue: null, config: { adapters: {} }, env: {}, recording: { enabled: false, redactEnv: [], diffs: false, resumable: true }, exclude: new Set(), platform: platform as NodeJS.Platform }).args
+    expect(plan('linux')).toContain('--resumable')
+    expect(plan('win32')).not.toContain('--resumable')
   })
 })
 
