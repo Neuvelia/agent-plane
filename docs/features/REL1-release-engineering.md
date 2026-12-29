@@ -60,11 +60,11 @@ tag, in one change without behavior changes (#500):
   image name Tarmind, the preload bridge and the `localStorage` keys;
 - living docs, prompts, examples, scripts and workflows.
 
-There are no aliases for old names and nothing is migrated, because nobody used the
-product yet. Event and graph schema versions did not change. ADRs before ADR-0092,
+There are no aliases for old names, nothing is migrated and nothing announces it, because
+nobody used the product yet; ADR-0092 lists what that means for old data and scripts. The
+desktop's Codex path variable was removed instead of renamed (#544). Event and graph schema versions did not change. ADRs before ADR-0092,
 validation records, audits, plans and experiment logs keep the name they were written
-with. `internal/archtest` fails when the old name comes back anywhere else; it skips
-`.github/workflows/ci.yml` until an owner updates the macOS package job there.
+with. `internal/archtest` fails when the old name comes back anywhere else.
 
 The GitHub repository is renamed by the owner after this change is merged.
 
@@ -334,9 +334,9 @@ SHA-256, and the attestation reference, as its audit trail.
 
 ## Open questions
 
-1. Resolved: PolyForm Noncommercial 1.0.0 (see requirement 1). Open: the exact
-   commercial-license contact address (`hello@neuvelia.com` is used from the landing
-   terms); who prepares the CLA text (a lawyer should; do not copy another project's
+1. Resolved: PolyForm Noncommercial 1.0.0 (see requirement 1). Resolved (owner,
+   2026-12-29): `hello@neuvelia.com` is the one address for commercial licenses,
+   security reports and everything else. Open: who prepares the CLA text (a lawyer should; do not copy another project's
    agreement); click-through bot or signed PDF; whether PolyForm Small Business is
    preferable (free for small companies) once pricing is final.
 2. Resolved: the public repository is this one, renamed from `agent-plane` to

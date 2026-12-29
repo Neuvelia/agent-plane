@@ -8,19 +8,15 @@
 // native dialog (deps.pickBinary) or from main's own PATH search that the
 // person confirmed (deps.confirmConnect, ADR-0088).
 const path = require('node:path')
-const { codexBinFlags } = require('./capabilities.cjs')
 const { findOnPath } = require('./findAgent.cjs')
 const { fitsCatalogue, isSet, loadConfig, normalizeNames, saveConfig, validModel, validPath } = require('./agents.cjs')
 
-const CODEX = 'codex'
 const NOTHING = Object.freeze({ adapters: Object.freeze({}) })
 const NO_LOGIN_SHELL = Object.freeze({ lookup: () => ({ set: false, reason: null }) })
 
-/** The binary a sidecar start would pass for row: the chosen path, else Codex's deprecated fallback (requirement 5). */
-function binaryOf(row, entry, env) {
-  if (entry && entry.path) return { path: entry.path, source: 'chosen' }
-  const fallback = row.id === CODEX ? codexBinFlags(env) : []
-  return fallback.length === 2 ? { path: fallback[1], source: 'env_fallback' } : { path: null, source: 'none' }
+/** The binary a sidecar start would pass for an adapter's entry: only a path chosen in Settings (requirement 5). */
+function binaryOf(entry) {
+  return entry && entry.path ? { path: entry.path, source: 'chosen' } : { path: null, source: 'none' }
 }
 
 /** The adapter's agent environment names (ADR-0062 decision 4): provider names plus extra names, without repeats. */
@@ -28,7 +24,7 @@ const agentNamesOf = (row, entry) => [...new Set([...row.providerEnv, ...((entry
 
 /**
  * deps.pickBinary(): the native file dialog, resolves { canceled, filePaths }.
- * deps.env: main's own environment, read for `set` flags, the fallback and PATH.
+ * deps.env: main's own environment, read for `set` flags and PATH.
  * deps.platform and deps.stat: what the PATH search runs on.
  * deps.confirmConnect(display, path): the native confirmation, resolves true only for its confirm button.
  * deps.loginShell: lookup(name) of loginShell.cjs, for names main's environment lacks (optional).
@@ -61,7 +57,7 @@ function createAgentSettings(file, deps) {
 
   function rowView(row) {
     const entry = config().adapters[row.id]
-    const binary = binaryOf(row, entry, env)
+    const binary = binaryOf(entry)
     return {
       id: row.id,
       display: row.display,

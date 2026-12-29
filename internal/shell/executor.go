@@ -61,7 +61,8 @@ const (
 	FailureExit     FailureKind = "exit"
 	FailureCanceled FailureKind = "canceled"
 	FailureOutput   FailureKind = "output"
-	// FailureShutdown means cancellation could not empty the process tree.
+	// FailureShutdown means cancellation could not empty the process tree, or
+	// could not tell.
 	FailureShutdown FailureKind = "shutdown"
 )
 
@@ -209,8 +210,8 @@ func watchCancellation(ctx context.Context, tree *proctree.Tree, e Executor, exi
 
 // classify decides the failure kind from the termination record, not the exit
 // status: a child that traps the request may exit 0 or nonzero. A tree or a
-// leader that ended on its own before the request is not a cancellation. It returns
-// nil for success.
+// leader that ended on its own before the request is not a cancellation; a failed
+// stop of any other is never a success. It returns nil for success.
 func classify(ctx context.Context, waitErr error, c cancellation) *ExecutionError {
 	termErr, outcome := c.err, c.outcome
 	var leak *proctree.LeakError
@@ -219,6 +220,8 @@ func classify(ctx context.Context, waitErr error, c cancellation) *ExecutionErro
 		return &ExecutionError{Kind: FailureShutdown, Cause: termErr}
 	case c.requested && termErr == nil && (waitErr != nil || !endedBefore(outcome)):
 		return &ExecutionError{Kind: FailureCanceled, Cause: ctx.Err()}
+	case c.requested && termErr != nil && waitErr == nil && !endedBefore(outcome):
+		return &ExecutionError{Kind: FailureShutdown, Cause: errors.Join(ctx.Err(), termErr)}
 	case errors.Is(waitErr, exec.ErrWaitDelay):
 		return &ExecutionError{Kind: FailureOutput, Cause: waitErr}
 	case waitErr != nil:

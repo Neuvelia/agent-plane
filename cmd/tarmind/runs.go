@@ -79,11 +79,8 @@ func showRun(ctx context.Context, request runsRequest, runID string, stdout, std
 // renderStoredRun replays a stored run for a person; the process report and the
 // truncation warning go to stderr.
 func renderStoredRun(runStore store.Store, record store.Record, processes *cliProcessReport, stdout, stderr io.Writer) int {
-	renderer := newEventRenderer(stdout, stderr, false)
-	for _, event := range record.Events {
-		if err := renderer.Event(event); err != nil {
-			return presentationError(err, stderr)
-		}
+	if err := newEventRenderer(stdout, stderr, false).replay(record.Events); err != nil {
+		return presentationError(err, stderr)
 	}
 	if err := renderShowFooter(stdout, record.Summary.ResumeCount, listArtifacts(runStore, record.Summary.RunID, record.Events)); err != nil {
 		return presentationError(err, stderr)

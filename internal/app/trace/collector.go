@@ -21,7 +21,7 @@ type Sink interface {
 	Append(events.Event) (events.Event, error)
 }
 
-// ErrCollectorFinished is returned for events appended after run_finished.
+// ErrCollectorFinished is returned for events appended after run_finished or Stop.
 var ErrCollectorFinished = errors.New("event collector is finished")
 
 // Bounds on retained progress and on the live delivery queue.
@@ -188,6 +188,20 @@ func (c *Collector) Append(event events.Event) (events.Event, error) {
 // finalize is called with c.mu held and releases it. The lock is dropped while
 // the live pump drains so a slow reader cannot block the run.
 func (c *Collector) finalize(event events.Event) events.Event {
+	c.endDelivery()
+	if c.stats.RetainedOmittedEvents > 0 || c.stats.LiveOmittedEvents > 0 {
+		c.retainAlways(c.prepare(events.Event{Type: events.ProgressOmitted, Payload: events.ProgressOmittedPayload{RetainedEvents: c.stats.RetainedOmittedEvents, RetainedBytes: c.stats.RetainedOmittedBytes, LiveEvents: c.stats.LiveOmittedEvents, LiveBytes: c.stats.LiveOmittedBytes, LiveStopped: c.stats.LiveStopped}}))
+	}
+	event = c.prepare(event)
+	c.retainAlways(event)
+	c.finished = true
+	c.mu.Unlock()
+	return event
+}
+
+// endDelivery is called with c.mu held and returns with it held. Meanwhile the
+// lock is dropped and the collector accepts no event.
+func (c *Collector) endDelivery() {
 	c.finalizing = true
 	if c.stop != nil {
 		close(c.stop)
@@ -198,14 +212,17 @@ func (c *Collector) finalize(event events.Event) events.Event {
 	}
 	c.mu.Lock()
 	c.omitUndelivered()
-	if c.stats.RetainedOmittedEvents > 0 || c.stats.LiveOmittedEvents > 0 {
-		c.retainAlways(c.prepare(events.Event{Type: events.ProgressOmitted, Payload: events.ProgressOmittedPayload{RetainedEvents: c.stats.RetainedOmittedEvents, RetainedBytes: c.stats.RetainedOmittedBytes, LiveEvents: c.stats.LiveOmittedEvents, LiveBytes: c.stats.LiveOmittedBytes, LiveStopped: c.stats.LiveStopped}}))
-	}
-	event = c.prepare(event)
-	c.retainAlways(event)
+}
+
+// Stop finishes the collector of a run that stops without run_finished
+// (ADR-0091): live delivery ends, so that the caller may close its channel, and
+// no event follows, progress_omitted included. Stats and Snapshot have what was
+// not delivered. Call it once, in place of a run_finished.
+func (c *Collector) Stop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.endDelivery()
 	c.finished = true
-	c.mu.Unlock()
-	return event
 }
 
 func (c *Collector) omitUndelivered() {

@@ -73,6 +73,8 @@ document or event contract.
   this server is executing answers `409 E_RESUME_LOCKED`. A refusal keeps the
   lists of `runs resume --json` as top-level `nodes`, `pids`, `values` and
   `paths`. `Hub.Decide` forgets an earlier decision of the node run it waits for.
+- A run whose work returned gets no further event: its streams end also without `run_finished`, as after a hangup of a
+  resumable run (ADR-0091), and its status is then read from the store.
 - A `StoppedError` (appended, then no node started) marks the live run stopped:
   not live, its stream ends with `error` code `resume_stopped`.
 - `GET /runs/{id}` returns `graph_summary` (`graph_summary.go`), derived on read

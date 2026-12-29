@@ -210,7 +210,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 // A stream rejection wins: it cancelled the process itself.
 func processFailure(ctx context.Context, stream *progress, err error) error {
 	if stream.err != nil {
-		return stream.err
+		return cliproc.WithTermination(stream.err, err)
 	}
 	if err == nil {
 		return nil

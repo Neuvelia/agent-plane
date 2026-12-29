@@ -150,4 +150,6 @@ F2.14: [ADR-0088 - Connect an agent found on PATH after a native confirmation](0
 
 F2.12: [ADR-0089 - Agent templates name no agent; the person's choice fills it in](0089-agent-templates-name-no-agent.md) (accepted 2026-12-27 by the owner; amends ADR-0052 and ADR-0087 decision 7).
 F2.5a: [ADR-0090 - The desktop app is English only](0090-desktop-app-is-english-only.md) (accepted 2026-12-28 by the owner).
-REL1: [ADR-0092 - The product, command and module are named Tarmind](0092-rename-to-tarmind.md) (proposed).
+F3.4, F3.3: [ADR-0091 - A hangup interrupts a resumable run instead of cancelling it; event schema 25](0091-hangup-interrupts-a-resumable-run.md) (accepted 2026-12-28 by the owner, #533, option A in all three choices; amends ADR-0027, ADR-0028 and ADR-0070).
+REL1: [ADR-0092 - The product, command and module are named Tarmind](0092-rename-to-tarmind.md) (accepted 2026-12-29 by the owner, #500; removes `AGENTPLANE_CODEX_BIN`, #544; amends ADR-0025 and ADR-0060).
+F0.6: [ADR-0093 - An attempt records its own duration; event schema 26](0093-attempt-own-duration-and-schema-26.md) (accepted 2026-12-29 by the owner, #534, D1 = A; follows #511).

@@ -191,6 +191,12 @@ func TestFinishingResumeNamesTheCheckOfAnOpenAttempt(t *testing.T) {
 	if got := summary(appended.accepted); !slices.Contains(got, "attempt_finished u cancelled quality") {
 		t.Fatalf("events = %q", got)
 	}
+	// The process that ran the attempt is gone: how long it ran is not known.
+	for _, e := range appended.accepted {
+		if p, ok := e.Payload.(events.AttemptFinishedPayload); ok && p.DurationMS != nil {
+			t.Fatalf("duration_ms = %d, want absent", *p.DurationMS)
+		}
+	}
 }
 
 func TestFinishingResumeKeepsSettledNodes(t *testing.T) {

@@ -28,6 +28,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Recorded blast radius of an approval request (F3.9d T4, ADR-0078): read from `approval_requested` or `GET /approvals`, shown as text in the approval panel and the Inbox, never computed | `blastRadius.ts` (pure), `blastRadiusView.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
+| Edits made faster than the engine answers: which wait and which are refused (F2.2 requirement 8, #535) | `editor/opQueue.ts`, `applyOps` in `editor/useGraphDocument.ts`; test `desktop/test/edit-queue.test.tsx` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
 | Holding a close, quit or reload while something is unsaved (F2.1): `useGraphDocument.ts`; a control with a change not yet in the document carries `data-unsaved`, a new-entry field `data-entry`; a `TextCommit` owner answers `KEPT` to keep refused text | `editor/useGraphDocument.ts`, `editor/inspector/TextCommit.tsx`; tests `desktop/test/unsaved-on-leave.test.tsx`, `unsaved-fields.test.tsx` |
 | Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and texts | `ui/`, `design/`, `i18n/` |
@@ -116,7 +117,7 @@ as implemented merely because the full spec describes it.
 - Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
   Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
   `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`;
-  Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure, TARMIND_CODEX_BIN source): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
+  Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
 - Run overview selectors and views (F2.6: waits, critical path, outcome, node filters, timeline segments): `desktop/test/overview.test.ts`, `desktop/test/overview.test.tsx`.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.

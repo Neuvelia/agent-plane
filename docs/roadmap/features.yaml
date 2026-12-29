@@ -25,27 +25,9 @@ needs_decision:
   - id: F3.11-Q3
     feature: F3.11
     text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
-  - id: AUD-2026-12-21-Q1
-    feature: F2.14
-    text: "F2.14 has every criterion met and stays in_progress only for the removal of the TARMIND_CODEX_BIN fallback: done with a follow-up issue [recommended], or in_progress until then? (#495, D1)"
-  - id: AUD-2026-12-21-Q2
-    feature: F2.11
-    text: "F2.14 closed the first divergence and the status diverged has no ADR: partial until F2.15 [recommended], done, or an ADR? (#495, D2)"
   - id: AUD-2026-12-21-Q3
     feature: F1.5
     text: "The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)"
-  - id: AUD-2026-12-21-Q4
-    feature: F2.2
-    text: "Are the phase 2 exit and demo C met on the desktop e2e with a fake agent CLI [recommended], or only after macOS (#24)? And does F2.2 stay partial until F3.9c delivers the permissions section [recommended]? (#495, D3 and D4)"
-  - id: AUD-2026-12-21-Q5
-    feature: F3.9
-    text: "Should F3.9a and F3.9b be derived entries [recommended], or stay task groups of F3.9? (#495, D5)"
-  - id: AUD-2026-12-21-Q6
-    feature: F3.4
-    text: "Only Windows is left of F3.4 and it has its own entry F3.4a: F3.4 done [recommended], or partial until F3.4a is done? (#495, D6)"
-  - id: AUD-2026-12-21-Q8
-    feature: F3.10
-    text: "Does F3.10-AC1 stay met although the UI never shows real usage [recommended], or reopen until it shows a recorded usage value? (#495, D7)"
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -257,7 +239,7 @@ features:
           - "cmd/tarmind/store_test.go::TestKilledRunIsInterruptedAndEarlierEventsStayReadable"
     out_of_scope:
       - "Full append-only storage comes in phase 3."
-    decisions: ["ADR-0006", "ADR-0027", "ADR-0032"]
+    decisions: ["ADR-0006", "ADR-0027", "ADR-0032", "ADR-0093"]
     divergences:
       - text: "Detecting an interrupted run works through the optional store (F2.9/F3.2)."
         adr: ADR-0027
@@ -584,6 +566,7 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs"
+          - "desktop/test/edit-queue.test.tsx::F2.2-AC2"
     out_of_scope:
       - "A form builder for arbitrary plugins later."
     decisions: ["ADR-0020", "ADR-0021"]
@@ -592,6 +575,7 @@ features:
         issue: 184
         deferred_to: F3.9c
     tasks: [184]
+    note: "Stays partial until F3.9c delivers the permissions section (2026-12-29, #495 D4 = A)."
   - id: F2.3
     name: "Edge/Data Mapping Editor"
     kind: roadmap
@@ -836,7 +820,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: diverged
+    status: partial
     owner_package: ui
     spec: docs/features/F2.11-onboarding-capability-detection.md
     depends_on: ["F1.1", "F1.2"]
@@ -848,17 +832,15 @@ features:
           - "cmd/tarmind/templates_test.go::TestRunnableTemplatesRunUnedited"
           - "cmd/tarmind/selfcheck_test.go::TestSelfCheckPassesAndWritesNothing"
         issue: 188
-        note: "shell templates (including modify-test-approve) work without edits; the workspace of the agent starter is filled by choosing a repository from the list (F2.13-AC6); an agent runs from the desktop once a CLI is chosen or connected in Settings → Agents (F2.14); TARMIND_CODEX_BIN is only a deprecated fallback (F2.14-AC7)"
+        note: "shell templates (including modify-test-approve) work without edits; the workspace of the agent starter is filled by choosing a repository from the list (F2.13-AC6); an agent runs from the desktop once a CLI is chosen or connected in Settings → Agents (F2.14); an agent program comes only from Settings → Agents, and the variable for Codex was removed (F2.14-AC7, #544)"
     out_of_scope:
       - "Automatic scanning of the whole disk is not required."
     decisions: ["ADR-0025", "ADR-0048", "ADR-0087"]
     divergences:
-      - text: "No agents in the desktop engine: the agent starter runs only through the CLI. The workspace part was closed by F2.13 (repository choice in the template, F2.13-AC6)."
-        issue: 283
-        deferred_to: F2.14
       - text: "The runner self-check is only in the CLI (tarmind self-check); the desktop has none."
         deferred_to: F2.15
     tasks: [188, 85]
+    note: "Status partial (2026-12-29, #495 D2 = A): the runner self-check in the desktop is missing until F2.15. F2.14 closed the divergence about agents in the desktop engine."
   - id: F2.12
     name: "Graph Templates"
     kind: roadmap
@@ -938,7 +920,7 @@ features:
         adr: ADR-0041
       - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings)."
         issue: 324
-      - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). A worktree is not a sandbox; see the limits in the F3.1 spec."
+      - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
       - text: "A worktree with a mount inside it, on its root or in its .git/worktrees/<id> is not removed (#434): it stays on disk, and the run result gives the mount and the manual steps; the same when the list of mounts cannot be read. Still open: a mount created between the check and the removal, a mount point not visible in the API (the event has only the class mount_check_failed), macOS without a trial with a real mount, Windows without the check (ADR-0082)."
         adr: ADR-0024
@@ -987,6 +969,11 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+          - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
+          - "internal/runtime/suspend_test.go::TestHangupAfterTheLastSuccessLeavesTheEndToTheResume"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupKeepsTheWorktreeAndRefsOfAStoppedUnit"
+          - "internal/runtime/suspend_race_test.go::TestHangupJustBeforeTheEndLeavesTheRunOpen"
         note: "Met for nodes whose result is recorded: the test chains them (earlier batches). A node that finished beside one still running has no recorded end, is uncertain and with --retry executes a second time (F3.3-Q16; cmd/tarmind/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreUncertain)."
       - id: F3.3-AC2
         text: "An uncertain command with a side effect is not replayed automatically."
@@ -994,11 +981,43 @@ features:
         evidence:
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeRetryRunsUncertainNodeAgain"
+          - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
+          - "internal/runtime/suspend_test.go::TestHangupEndsTheAttemptButNotItsNode"
+          - "internal/runtime/suspend_test.go::TestResumedRunCanBeSuspendedAgain"
+          - "internal/runtime/suspend_stop_test.go::TestLogFailureDuringTheStop"
+          - "internal/runtime/suspend_human_test.go::TestHangupLeavesAnApprovalUndecided"
+          - "internal/runtime/suspend_isolation_test.go::TestHangupKeepsTheWorktreeOfAnUncertainUnit"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestNodeThatExitsZeroOnOurSIGTERMIsUncertain"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupDuringTheChecksRecordsNothing"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupKeepsTheWorktreeAndRefsOfAStoppedUnit"
+          - "cmd/tarmind/hangup_serve_unix_test.go::TestHangupOfServeInterruptsItsResumableRuns"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalLeavesTheApprovalUndecided"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsAWatchedRunThatPrints"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsTheRunsOfServe"
+          - "internal/runtime/suspend_race_test.go::TestNothingStartsAfterTheHangup"
+          - "internal/runtime/suspend_race_test.go::TestLostLogAtAnAttemptDuringTheHangup"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfAnEmbeddedGateDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeDuringTheHangupFailsTheNode"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanAcceptsNothing"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanOfAGreenAttempt"
+          - "internal/runtime/suspend_scan_test.go::TestHangupDuringTheScanIsNotAFinding"
+          - "internal/runtime/suspend_internal_test.go::TestHangupRightAfterTheLastCheckStartsNothing"
+          - "internal/runtime/suspend_reset_test.go::TestHangupWhileTheResetFailsIsRecorded"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatChangedGitControlFiles"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhenTheGitGuardCannotLook"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
     out_of_scope:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
-    decisions: ["ADR-0070"]
+    decisions: ["ADR-0070", "ADR-0091"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open)."
+      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open). After a SIGHUP it is kept (ADR-0091)."
         issue: 207
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
@@ -1007,14 +1026,14 @@ features:
         adr: ADR-0070
       - text: "Resume is not checked with a real agent CLI: the evidence uses Shell nodes and stand-in CLIs, and resume with isolation through the command covers Shell units only."
         adr: ADR-0070
-    tasks: [207]
+    tasks: [207, 533]
     note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node), F3.3-Q13 and points 1 and 4 of Open points for T4b. Missing: Windows (F3.4a), control in the desktop, a trial with a real agent CLI."
   - id: F3.4
     name: "Cancellation and Timeouts"
     kind: roadmap
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: execution-core
     spec: docs/features/F3.4-cancellation-and-timeouts.md
     depends_on: ["F1.2", "F1.6", "F3.2"]
@@ -1033,12 +1052,29 @@ features:
           - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
           - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
           - "cmd/tarmind/signals_test.go::TestInterruptContextCountsSignals"
+          - "cmd/tarmind/signals_test.go::TestRepeatedHangupDoesNotEscalate"
+          - "cmd/tarmind/signals_unix_test.go::TestHangupCancelsTheRunLikeSIGTERM"
+          - "cmd/tarmind/signals_unix_test.go::TestHangupWithDeadOutputStillStopsTheRun"
+          - "cmd/tarmind/signals_unix_test.go::TestIgnoredHangupStaysIgnored"
+          - "cmd/tarmind/approvals_hangup_test.go::TestPromptEndOfInputBeforeTheSignalCancelsTheRun"
+          - "cmd/tarmind/approvals_hangup_test.go::TestPromptIgnoresAnAnswerCutByTheEndOfInput"
+          - "cmd/tarmind/hangupexit_test.go::TestInterruptedRunExitCode"
+          - "cmd/tarmind/hangupexit_test.go::TestFailureThatCannotBeWritten"
           - "cmd/tarmind/cancelgrace_test.go::TestTerminationCarriesGraceEscalationAndAbandonBound"
           - "cmd/tarmind/cancelgrace_test.go::TestPolicyReachesEveryExecutorAndAdapter"
           - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
-        note: "Process liveness is assessed per thread (ADR-0059, #278): a process whose main thread alone has ended is killed with SIGKILL after the grace. Terminate treats a group as empty only with proof (#412 D1 = A, amendment to ADR-0059 of 2026-12-22); with a foreign or hidden /proc a group of only unreaped zombies ends as a leak. On 2026-12-22 the owner accepted two limitations (amendment to ADR-0059, points 3 and 4): after SIGKILL a process of another user that may not be signalled and keeps forking can be missed, and cleanup from a chain of very short processes can be cut off before the end of the grace and recorded as graceful. macOS not tested (no host)."
+          - "internal/runtime/suspend_stop_test.go::TestFailedStopLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestExecutorIgnoringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestLogFailureDuringTheStop"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestSignalOrderDecidesTheRunAndItsGrace"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringTheHangupLeavesTheNodeUncertain"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
+          - "internal/agent/cliproc/process_owned_test.go::TestClassifyKeepsTheRecordOfAFailedStop"
+          - "internal/shell/executor_test.go::TestClassifyNeverAcceptsAFailedStop"
+        note: "Process liveness is assessed per thread (ADR-0059, #278): a process whose main thread alone has ended is killed with SIGKILL after the grace. Terminate treats a group as empty only with proof (#412 D1 = A, amendment to ADR-0059 of 2026-12-22); with a foreign or hidden /proc a group of only unreaped zombies ends as a leak. On 2026-12-22 the owner accepted two limitations (amendment to ADR-0059, points 3 and 4): after SIGKILL a process of another user that may not be signalled and keeps forking can be missed, and cleanup from a chain of very short processes can be cut off before the end of the grace and recorded as graceful. macOS: CI job `check (macos-arm64)` passed on main commit 4af37174 (2026-12-28, Actions run 52333775163) with TestTerminateKillsGrandchild, TestExecuteCancellationKillsGrandchild and the two serve_cancel_test.go tests. The *_linux_test.go tests run on Linux only, and the SIGHUP tests (#530) are newer than that commit."
       - id: F3.4-AC2
         text: "A timeout emits a reason and can be told apart from an ordinary failure."
         status: met
@@ -1079,15 +1115,75 @@ features:
           - "internal/api/cancel_test.go::TestCancelRouteThatCannotStoreTheFactIs500AndCancelsNothing"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
+          - "internal/domain/events/interrupted_test.go::TestRunInterruptedIsReadOnlyFromSchema25"
+          - "internal/domain/events/interrupted_test.go::TestRunInterruptedRejectsNodeCorrelation"
+          - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
+          - "internal/runtime/suspend_test.go::TestHangupCancelsARunThatCannotBeResumed"
+          - "internal/runtime/suspend_test.go::TestFailureBeforeTheStopStillEndsTheRun"
+          - "internal/runtime/suspend_test.go::TestHangupEndsTheAttemptButNotItsNode"
+          - "internal/runtime/suspend_test.go::TestHangupBeforeTheStartRecordsNothing"
+          - "internal/runtime/suspend_stop_test.go::TestFailedStopLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestExecutorIgnoringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestNodeDeadlineBeforeTheHangup"
+          - "internal/runtime/suspend_stop_test.go::TestRunLimitAndHangupKeepTheFirstCause"
+          - "internal/runtime/suspend_stop_test.go::TestUserCancelAndHangupKeepTheFirstCause"
+          - "internal/runtime/suspend_stop_test.go::TestLiveDeliveryEndsWithASuspendedRun"
+          - "internal/runtime/suspend_human_test.go::TestHangupLeavesAnApprovalUndecided"
+          - "internal/runtime/suspend_human_test.go::TestDecisionAtTheHangupIsRecordedWithoutANodeEnd"
+          - "internal/runtime/suspend_isolation_test.go::TestHangupKeepsTheWorktreeOfAnUncertainUnit"
+          - "internal/api/suspend_test.go::TestSuspendedRunEndsItsStreamAndReadsAsInterrupted"
+          - "cmd/tarmind/hangupwait_test.go::TestHangupWaitDependsOnTheTerminal"
+          - "cmd/tarmind/hangupwait_test.go::TestFailedOutputWaitsForTheSignal"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupCancelsTheSameRunWithoutResumable"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestSignalOrderDecidesTheRunAndItsGrace"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupBesideAFailedNodeEndsTheRunAsFailed"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupDuringTheChecksRecordsNothing"
+          - "cmd/tarmind/hangup_serve_unix_test.go::TestHangupOfServeInterruptsItsResumableRuns"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalLeavesTheApprovalUndecided"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestEndOfInputAtTheTerminalStillEndsTheNode"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsAWatchedRunThatPrints"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsTheRunsOfServe"
+          - "internal/runtime/suspend_race_test.go::TestNothingStartsAfterTheHangup"
+          - "internal/runtime/suspend_race_test.go::TestHangupWhileAUserCancelIsStoredChangesNothing"
+          - "internal/runtime/suspend_race_test.go::TestLostLogAtAnAttemptDuringTheHangup"
+          - "internal/runtime/suspend_internal_test.go::TestSuspendedRunLeavesNoSenderOnTheLiveChannel"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfAnEmbeddedGateDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeDuringTheHangupFailsTheNode"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeDuringAPlainCancelIsUnchanged"
+          - "internal/gitstate/guard_change_test.go::TestObservedChangeIsTyped"
+          - "internal/gitstate/guard_change_test.go::TestUnresolvedLocationsAreNoChange"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanAcceptsNothing"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanOfAGreenAttempt"
+          - "internal/runtime/suspend_scan_test.go::TestHangupDuringTheScanIsNotAFinding"
+          - "internal/runtime/suspend_internal_test.go::TestHangupRightAfterTheLastCheckStartsNothing"
+          - "internal/runtime/suspend_reset_test.go::TestHangupWhileTheResetFailsIsRecorded"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatChangedGitControlFiles"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhenTheGitGuardCannotLook"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringAPlainCancelStillFailsTheNode"
+          - "internal/runtime/suspend_scan_test.go::TestFindingDuringTheHangupStillBlocks"
+          - "internal/runtime/suspend_scan_test.go::TestBlockedRejectedAttemptDuringTheHangupStillFails"
+          - "internal/runtime/suspend_scan_test.go::TestPlainCancelAroundTheScanIsUnchanged"
+          - "internal/runtime/suspend_reset_test.go::TestFailedResetEndsLiveDelivery"
+          - "cmd/tarmind/hangupwait_test.go::TestOnlyATerminalDelaysTheEndOfServe"
         issue: 190
     out_of_scope:
       - "Advanced quota scheduling later."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083", "ADR-0091"]
     divergences:
-      - text: "Missing: Windows (F3.4a) and the durable criteria (D) of the spec, apart from D1 (cancel, termination and reason restored from the store) and D5 (reason in history and export: runs show and an appended reason field in JSON export v1 without changing export_schema_version, owner decision #335 D1 = A, amendment to ADR-0075 decision 5; CSV stays at 12 columns) and D6 (cancel from the API recorded before it is carried out, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/tarmind/serve_cancel_test.go). D2 (cancel after a restart) and D4 (deadline after a restart, Q8) met by F3.3 task T7 (2026-12-25): tests on killed processes (cmd/tarmind/resume_durable_cancel_unix_test.go, resume_deadline_test.go) and with a fake clock (internal/runtime/resume_deadline_test.go); the command tests were run on Linux, not yet verified on macOS, Windows has no resume. Status stays partial (Windows). D3 (record of orphaned processes), no longer open: ADR-0083 accepted 2026-12-22 (Q1-Q5 = A), plan O1-O7 in the spec; done O1 (process identity, recorder and empty-group check in internal/proctree) and O2 (writing and reading processes.jsonl in internal/store: process_record_test.go, process_close_test.go, process_read_test.go); and O4 (classification and report: internal/app/orphans, runs orphans, processes in runs show, a line at serve start; cmd/tarmind/orphans_test.go, orphans_unix_test.go); and O3 (every stored run, `run --store-dir` and `serve`, writes the record for Shell nodes, agent CLIs and command Gates: cmd/tarmind/processrecord_unix_test.go, internal/store/process_run_test.go); no record without a store or on Windows; and O5 (`runs orphans RUN_ID --terminate`: proof before every signal, `resolved` in the record, log unchanged; internal/proctree/recorded_test.go, cmd/tarmind/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; in a shifted time namespace nothing is compared; the macOS part is confirmed by the macOS job in CI); and O7 (mutating Git commands of worktree isolation recorded as `git` with the node id: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/tarmind/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 met on Linux and macOS (evidence by parts in the spec; the macOS job in CI passed on 65d4b4c5, the commit with O3, O5 and O7); O6 done (outside D3): resume preconditions on processes (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE and warnings, internal/app/orphans/resume_test.go, cmd/tarmind/resume_processes_unix_test.go) and continuation of processes.jsonl by the reopened writer (internal/store/process_reopen_test.go); runs resume and the resume route call this (F3.3); the Git commands of the `--record-diffs` capture are not recorded. Confirmed by the owner 2026-12-23 (amendment to ADR-0083): `leaked` does not close an entry; a shifted time namespace gives `unverifiable` without changing the record format; after an interrupt the exit code is always 130."
+      - text: "Only Windows is missing (F3.4a). D1 to D6 are met on Linux and macOS: D1 (cancel, termination and reason are rebuilt from the store); D5 (the reason in history and export: runs show and the appended reason member of the JSON export v1, no export_schema_version bump, owner decision #335 D1 = A, ADR-0075 decision 5 amendment; the CSV keeps 12 columns); D6 (an API cancel is stored before it is acted on, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/tarmind/serve_cancel_test.go); D2 (cancel after a restart) and D4 (deadline after a restart, Q8) through F3.3 task T7 (2026-12-25): tests over killed processes (cmd/tarmind/resume_durable_cancel_unix_test.go), over a stored log cut mid-run (cmd/tarmind/resume_deadline_test.go) and with a fake clock (internal/runtime/resume_deadline_test.go). These tests build on macOS and skip nothing there; CI job `check (macos-arm64)` passed on main commit 4af37174 (2026-12-28, Actions run 52333775163), which holds them. Windows has no resume. Status done (2026-12-29, #495 D6 = A): Windows is tracked only by F3.4a. D3 (record of orphaned processes), no longer open: ADR-0083 accepted 2026-12-22 (Q1-Q5 = A), plan O1-O7 in the spec; done O1 (process identity, recorder and empty-group check in internal/proctree) and O2 (writing and reading processes.jsonl in internal/store: process_record_test.go, process_close_test.go, process_read_test.go); and O4 (classification and report: internal/app/orphans, runs orphans, processes in runs show, a line at serve start; cmd/tarmind/orphans_test.go, orphans_unix_test.go); and O3 (every stored run, `run --store-dir` and `serve`, writes the record for Shell nodes, agent CLIs and command Gates: cmd/tarmind/processrecord_unix_test.go, internal/store/process_run_test.go); no record without a store or on Windows; and O5 (`runs orphans RUN_ID --terminate`: proof before every signal, `resolved` in the record, log unchanged; internal/proctree/recorded_test.go, cmd/tarmind/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; in a shifted time namespace nothing is compared; the macOS part is confirmed by the macOS job in CI); and O7 (mutating Git commands of worktree isolation recorded as `git` with the node id: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/tarmind/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 met on Linux and macOS (evidence by parts in the spec; the macOS job in CI passed on 65d4b4c5, the commit with O3, O5 and O7); O6 done (outside D3): resume preconditions on processes (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE and warnings, internal/app/orphans/resume_test.go, cmd/tarmind/resume_processes_unix_test.go) and continuation of processes.jsonl by the reopened writer (internal/store/process_reopen_test.go); runs resume and the resume route call this (F3.3); the Git commands of the `--record-diffs` capture are not recorded. Confirmed by the owner 2026-12-23 (amendment to ADR-0083): `leaked` does not close an entry; a shifted time namespace gives `unverifiable` without changing the record format; after an interrupt the exit code is always 130."
         issue: 190
-    tasks: [190, 278, 334, 335, 412]
-    note: "ADR-0028 and ADR-0079 accepted by the owner on 2026-12-20 (#334 D2, PR #343). ADR-0079 implemented: tasks 1 and 2 (runtime CancelHandle and the route POST /runs/{id}/cancel) and 3 and 4 (the Electron entry without a request body, the Stop run… action in the inspector and the Inbox, e2e step F2.14-AC8 with cancelling an Agent node)."
+        deferred_to: F3.4a
+    tasks: [190, 278, 334, 335, 412, 509, 533]
+    note: "ADR-0028 and ADR-0079 accepted by the owner on 2026-12-20 (#334 D2, PR #343). ADR-0079 implemented: tasks 1 and 2 (runtime CancelHandle and the route POST /runs/{id}/cancel) and 3 and 4 (the Electron entry without a request body, the Stop run… action in the inspector and the Inbox, e2e step F2.14-AC8 with cancelling an Agent node). ADR-0091 (owner, 2026-12-28, #533): a SIGHUP interrupts a run with --resumable instead of cancelling it (run_interrupted, schema 25, no run_finished, exit code 130); the tests with a real terminal run on Linux only."
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -1186,6 +1282,9 @@ features:
           - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_resume_unix_test.go::TestRunsExportOfAKilledAndResumedLoop"
+          - "internal/runtime/attempt_duration_test.go::TestAttemptDurationDoesNotCountTheWaitForTheBatch"
+          - "internal/runtime/attempt_duration_test.go::TestAttemptDurationsAcrossAHangupAndAResume"
+          - "internal/adapter/runexport/build_test.go::TestBuildAttemptDurationIsTheRecordedOne"
         note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Exporting raw secrets is forbidden."
@@ -1243,6 +1342,7 @@ features:
         text: "A node cannot write outside allowed paths in enforce mode."
         status: open
         evidence:
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
           - "internal/runtime/policy_preflight_test.go::TestEnforceShellPathsWriteWithoutMechanismFailsPreflight"
           - "cmd/tarmind/policy_run_test.go::TestRunEnforceShellPathsWriteNeverStartsProcess"
           - "internal/app/permissions/admission_test.go::TestEnforceAgentPathsWriteRequiresIsolation"
@@ -1324,6 +1424,13 @@ features:
           - "cmd/tarmind/policy_workspace_test.go::TestRunEnforceSecretInWorkspaceBlocksNode"
           - "cmd/tarmind/policy_workspace_test.go::TestEnforceSecretInWorkspaceAttributesIsolatedNodeExactly"
           - "cmd/tarmind/policy_workspace_test.go::TestEnforceSecretBlockedIsolatedUnitIsNotIntegrated"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanAcceptsNothing"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanOfAGreenAttempt"
+          - "internal/runtime/suspend_scan_test.go::TestHangupDuringTheScanIsNotAFinding"
+          - "internal/runtime/suspend_scan_test.go::TestFindingDuringTheHangupStillBlocks"
+          - "internal/runtime/suspend_scan_test.go::TestBlockedRejectedAttemptDuringTheHangupStillFails"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
         issue: 414
         note: "Spec criterion A4 (F3.9a T6b; #414 decisions 3 and 4 = A, ADR-0029 amendment). Enforce: a blocked policy_violation of the new permission value secrets (reason secret_in_workspace, evidence the redacted paths), a red execution_policy Check Result and failure kind policy_blocked (CLI exit 4); the trace reads the red secret_in_workspace result (reason secret_found_in_workspace), the violation, the policy check, node_finished. Audit: a recorded violation, outcome unchanged. Attribution keeps the F3.8 rule: every grant holder whose window saw the value is blocked, including a bystander in a shared workspace (documented over-blocking); a node with isolation: worktree is attributed exactly and integrated, and an isolated unit blocked for its own leak publishes no Return Envelope and is not integrated."
       - id: F3.9-AC10
@@ -1401,6 +1508,7 @@ features:
         evidence:
           - "internal/agent/contract_test.go::TestMockAdapterContract"
           - "desktop/test/insight.test.ts::F3.10-AC1"
+        note: "Stays met although no adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
       - id: F3.10-AC2
         text: "The export contains usage metadata."
         status: open
@@ -3743,6 +3851,39 @@ features:
     divergences: []
     tasks: [189, 425]
     note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); AC10 stays open for Windows only (#324)."
+  - id: F3.9a
+    name: "Execution policy: graph surface, preflight, launcher checks and Git detection"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P0
+    status: partial
+    owner_package: workspace-manager
+    spec: docs/features/F3.9-execution-policy-v0.md
+    depends_on: ["F3.8"]
+    out_of_scope:
+      - "Confinement by the operating system (F3.9b)."
+    decisions: ["ADR-0029", "ADR-0085", "ADR-0086"]
+    divergences:
+      - text: "Open follow-ups: refusing an unobservable secret scan at preflight, and the trace of a node that is never accepted."
+        issue: 455
+    tasks: [330, 331, 376, 399, 407, 414, 448, 455]
+    note: "Tasks T1-T7 of the F3.9 spec, all implemented. Their criteria and evidence are F3.9-AC3 to F3.9-AC14. Added on 2026-12-29 (#495 D5 = A)."
+  - id: F3.9b
+    name: "Execution policy: confinement by the operating system"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P0
+    status: not_started
+    owner_package: workspace-manager
+    spec: docs/features/F3.9-execution-policy-v0.md
+    depends_on: ["F3.9a"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
+    tasks: []
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A)."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -4261,7 +4402,7 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: in_progress
+    status: done
     owner_package: ui
     spec: docs/features/F2.14-agent-nodes-in-desktop.md
     depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
@@ -4326,12 +4467,12 @@ features:
           - "desktop/e2e/demo.cjs::F2.14-AC6"
         note: "Owner decision 2026-12-21 (N2 = A): the criterion was reworded; recorded as a dated amendment to ADR-0060. On quit, main closes serve's stdin and sends it SIGTERM after 1.5 s, and serve cancels an active run with reason interrupt; a serve that stops before it records run_finished (killed hard, crashed) leaves the run with no terminal event, which reads interrupted (derived, F3.2). Either counts as shown. Durability half done (#370): the real-Electron e2e records the run list row, the trace (event count and event log), the Agent node's summary with its changed file and output, its activity and its node_evidence (adapter id and version, observed files) of a desktop-started fake-CLI run, restarts the app with the same user data, and reads the same from the store; a Go test reads a served Agent run back through a new serve on the same store and gets byte-equal GET /runs, GET /runs/{id} and event stream answers. Interrupted half done (#370): the e2e quits the app while a second fake-CLI Agent run is active, relaunches it, and accepts only a stored run_finished cancelled/interrupt (then the inspector shows cancelled with the interrupt code) or no run_finished (then GET /runs and the inspector read interrupted); local runs ended cancelled/interrupt."
       - id: F2.14-AC7
-        text: "TARMIND_CODEX_BIN is no longer required; for one release it is a read-only fallback when Settings has no Codex path, and a chosen path wins."
+        text: "Codex is configured and runs from Settings, Agents alone; no environment variable registers it (reworded on 2026-12-29 when the fallback variable was removed, #544, ADR-0092 decision 7)."
         status: met
         evidence:
           - "desktop/test/sidecar-env.test.ts::F2.14-AC7"
           - "desktop/test/settings-agents.test.tsx::F2.14-AC7"
-        note: "Electron half (flags: env only, chosen only, both with the chosen path winning) and Settings half (the Codex row shows 'from TARMIND_CODEX_BIN (deprecated)', read only with no Clear, and a chosen program replaces it) done. Removing the fallback in the release after F2.14 ships stays a task of this entry."
+        note: "Electron half: a chosen path is passed as --codex-bin, and with no chosen path nothing is, the removed fallback variable included. Settings half: a chosen program is shown and Clear removes it. The deprecated fallback, its env_fallback source and its Settings text were removed before any release (owner, 2026-12-29, #544)."
       - id: F2.14-AC8
         text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
         status: met
@@ -4380,10 +4521,10 @@ features:
       - "Real-CLI smoke runs of the adapters (their own AC10)."
       - "Changing adapters on a running sidecar or through the loopback API (ADR-0060)."
       - "Per-run workspace override (decided (#210): the graph file is the contract, no per-run override) and the uncommitted-file count (#211)."
-    decisions: ["ADR-0060", "ADR-0062", "ADR-0079", "ADR-0088"]
+    decisions: ["ADR-0060", "ADR-0062", "ADR-0079", "ADR-0088", "ADR-0092"]
     divergences: []
-    tasks: [283, 188, 333, 334, 370]
-    note: "Owner decisions D1-D5 = A on #283 (2026-12-03). F2.13 must be built first (D4=A); repository registration through main-only routes (F2.13 decision 1=A, ADR-0063 in PR #286), refusal of an unregistered workspace in serve (F2.13 decision 2=A, AC9); per-run isolation: resolved (#210 D1=A): the graph file is the contract, with no per-run override; the part of #283 D4=A about a worktree per run contradicts this and awaits the owner's confirmation (spec, Open questions 1). All criteria met (#370); the manual check of the environment remedies on macOS was performed on 2026-12-21 (docs/validation/F2.14-desktop-agents.md, all steps passed; account login in Claude Code: #382). Status in_progress because the removal of the TARMIND_CODEX_BIN fallback in the release after F2.14 remains (requirement 5)."
+    tasks: [283, 188, 333, 334, 370, 544]
+    note: "Owner decisions D1-D5 = A on #283 (2026-12-03). F2.13 must be built first (D4=A); repository registration through main-only routes (F2.13 decision 1=A, ADR-0063 in PR #286), refusal of an unregistered workspace in serve (F2.13 decision 2=A, AC9); per-run isolation: resolved (#210 D1=A): the graph file is the contract, with no per-run override; the part of #283 D4=A about a worktree per run contradicts this and awaits the owner's confirmation (spec, Open questions 1). All criteria met (#370); the manual check of the environment remedies on macOS was performed on 2026-12-21 (docs/validation/F2.14-desktop-agents.md, all steps passed; account login in Claude Code: #382). The environment variable fallback for Codex was removed on 2026-12-29 (requirement 5, #544, ADR-0092); Status done (2026-12-29, #495 D1 = A)."
   - id: F2.14a
     name: "Agent keys from the login shell (desktop)"
     kind: derived
@@ -4577,7 +4718,7 @@ features:
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092"]
     divergences: []
-    tasks: [384, 389, 500, 502]
+    tasks: [384, 389, 500, 544]
     note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Open (further REL1 steps): a tag-driven release workflow, CLI archives, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, signing and notarization, licenses in the package (req. 1), traffic capture in the release smoke test (req. 8). The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting."
   - id: REL2
     name: "Public roadmap status feed"

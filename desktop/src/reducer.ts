@@ -91,6 +91,12 @@ export interface Attempt {
   /** Event timestamps (ISO) of attempt_started / attempt_finished. */
   startedAt?: string
   finishedAt?: string
+  /**
+   * The attempt's own time: attempt_finished.duration_ms (event schema 26, ADR-0093), which can
+   * be 0. An older log falls back to the timestamps, which include the wait for the batch.
+   * Undefined while unfinished, and when a later process closed an attempt without recording it.
+   */
+  durationMs?: number
   /** The node run of attempt_started. A resumed node starts a new one, and attempt numbers begin again. */
   nodeRunId?: string
   /**
@@ -328,6 +334,13 @@ function loseNodeRuns(state: RunView, waiting: unknown, sequence: number): void 
   }
 }
 
+function attemptDuration(a: Attempt, recorded: unknown): number | undefined {
+  if (typeof recorded === 'number') return recorded
+  // A node run that a resume did not continue was closed by another process.
+  if (a.nodeRunLost || !a.startedAt || !a.finishedAt) return undefined
+  return Math.max(0, Date.parse(a.finishedAt) - Date.parse(a.startedAt))
+}
+
 // reduce returns a new state; it never mutates its input. An event whose
 // sequence is not newer than the last applied one is ignored, which makes
 // replay-then-follow (and reconnects) idempotent.
@@ -413,6 +426,7 @@ function apply(state: RunView, event: ApEvent): RunView {
         if (a) {
           a.outcome = str(p.outcome)
           a.finishedAt = event.timestamp
+          a.durationMs = attemptDuration(a, p.duration_ms)
         }
       }
       break

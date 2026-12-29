@@ -392,3 +392,24 @@ func TestContinuedCollectorFollowsTheRecordedEvents(t *testing.T) {
 		t.Errorf("snapshot holds %d events", len(got))
 	}
 }
+
+// A run that stops without run_finished (ADR-0091) ends live delivery even when
+// nobody reads: the caller may close the channel and no event can follow.
+func TestStopEndsLiveDeliveryWithoutAnEvent(t *testing.T) {
+	live := make(chan events.Event)
+	collector := NewCollectorWithLiveEvents(context.Background(), system.Clock{}, "run", "graph", "version", live)
+	if _, err := collector.Append(events.Event{Type: events.RunStarted, Payload: events.RunStartedPayload{}}); err != nil {
+		t.Fatal(err)
+	}
+	collector.Stop()
+	close(live)
+	if _, err := collector.Append(events.Event{Type: events.RunFinished, Payload: events.RunFinishedPayload{Status: "cancelled"}}); !errors.Is(err, ErrCollectorFinished) {
+		t.Fatalf("append after Stop: %v", err)
+	}
+	if got := collector.Snapshot(); len(got) != 1 || got[0].Type != events.RunStarted {
+		t.Fatalf("%d events", len(got))
+	}
+	if stats := collector.Stats(); stats.LiveOmittedEvents != 1 {
+		t.Fatalf("%+v", stats)
+	}
+}

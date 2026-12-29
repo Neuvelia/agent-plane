@@ -2,7 +2,7 @@ import recorded from '../../test/fixtures/capabilities-linux.json'
 import type { CapabilityReport, CapabilityTool } from '../capabilities'
 
 // F2.11 capability reports for stories. `linux` is recorded from a real
-// `tarmind serve` (GET /capabilities on Linux, no TARMIND_CODEX_BIN). The
+// `tarmind serve` (GET /capabilities on Linux, no agent program chosen). The
 // others change only row fields to statuses and reasons the engine produces
 // (internal/capability tests pin each mapping), so every screen state can be shown.
 export const linux = recorded as CapabilityReport

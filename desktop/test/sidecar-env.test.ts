@@ -129,26 +129,19 @@ describe('sidecar environment and redaction (ADR-0062 decisions 4 to 6)', () => 
   })
 })
 
-describe('TARMIND_CODEX_BIN fallback (F2.14 requirement 5)', () => {
-  it('[F2.14-AC7] with only TARMIND_CODEX_BIN set, Codex is registered from it as the deprecated source', () => {
-    const p = plan({ adapters: {} }, { env: { TARMIND_CODEX_BIN: absPath('/env/codex') } })
-    expect(p.args).toEqual(['--codex-bin', absPath('/env/codex')])
-    expect(p.configured).toEqual([{ id: 'codex', source: 'env_fallback', hasOption: false }])
-  })
-
-  it('[F2.14-AC7] with only a chosen path, Codex runs from Settings alone', () => {
+describe('agent program source (F2.14 requirement 5)', () => {
+  it('[F2.14-AC7] with a chosen path, Codex runs from Settings alone', () => {
     const p = plan({ adapters: { codex: { path: '/chosen/codex' } } }, { env: {} })
     expect(p.args).toEqual(['--codex-bin', '/chosen/codex'])
     expect(p.configured).toEqual([{ id: 'codex', source: 'chosen', hasOption: false }])
   })
 
-  it('[F2.14-AC7] with both, the chosen path wins', () => {
-    const p = plan({ adapters: { codex: { path: '/chosen/codex' } } }, { env: { TARMIND_CODEX_BIN: absPath('/env/codex') } })
-    expect(p.args).toEqual(['--codex-bin', '/chosen/codex'])
-  })
-
-  it('[F2.14-AC7] a relative TARMIND_CODEX_BIN registers nothing', () => {
-    expect(plan({ adapters: {} }, { env: { TARMIND_CODEX_BIN: 'codex' } }).args).toEqual([])
+  it('[F2.14-AC7] no environment variable names an agent program, not even the removed fallback', () => {
+    const suffix = '_CODEX_BIN'
+    const env = { [`TARMIND${suffix}`]: absPath('/env/codex'), [`AGENT${'PLANE'}${suffix}`]: absPath('/env/codex') }
+    const p = plan({ adapters: {} }, { env })
+    expect(p.args).toEqual([])
+    expect(p.configured).toEqual([])
   })
 })
 

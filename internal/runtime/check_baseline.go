@@ -210,8 +210,8 @@ func (m *runMachine) acceptBaseline(ctx context.Context, work completedNode) boo
 	if work.err == nil {
 		return true
 	}
-	if ctx.Err() != nil && (errors.Is(work.err, context.Canceled) || errors.Is(work.err, context.DeadlineExceeded)) {
-		m.transitionNode(work.id, run.NodeCancelled)
+	if m.wasStopped(ctx, work) {
+		m.stopNode(work.id)
 		return false
 	}
 	node.Failure = &run.Failure{NodeID: work.id, Kind: baselineFailureKind(work), Err: work.err}

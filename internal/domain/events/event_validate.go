@@ -232,6 +232,11 @@ func (e Event) Validate() error {
 		if err := validateArtifactRecorded(e, p); err != nil {
 			return err
 		}
+	case RunInterruptedPayload:
+		payloadType = RunInterrupted
+		if err := validateRunInterrupted(e, p); err != nil {
+			return err
+		}
 	case RunResumedPayload:
 		payloadType = RunResumed
 		if err := validateRunResumed(e, p); err != nil {

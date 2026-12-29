@@ -44,6 +44,9 @@ cd desktop && npm ci --ignore-scripts && npm run notices
 - Developer ID signing and notarization.
 - `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and the font licenses inside the packages, and a check that
   fails on a license that cannot be redistributed.
+- The full text of the Apache License 2.0 beside `THIRD_PARTY_NOTICES`, before a binary is distributed.
+  `go.yaml.in/yaml/v3` is partly under that license and its own `LICENSE` file, which the notices repeat, only
+  links to the text.
 - Electron's `LICENSE` and `LICENSES.chromium.html` in the packages. `desktop/electron-builder.cjs` adds no
   license file of its own (its only extra resource is the engine), and no built package was inspected for
   the files Electron ships.

@@ -15,7 +15,6 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-e2e-'))
 const engine = path.join(root, 'bin', binaryName(process.platform))
 const env = { ...process.env, TARMIND_BIN: engine, TARMIND_STORE_DIR: path.join(work, 'runs') }
 delete env.NODE_OPTIONS
-delete env.TARMIND_CODEX_BIN
 // F2.14a (ADR-0080): the app asks $SHELL for agent keys it lacks. Without SHELL it reads none, so no
 // step runs the developer's own login shell or picks up a key from their startup files; loginShellKeys
 // sets a fake one for its own launches.
@@ -2246,9 +2245,12 @@ async function secondStart(previous) {
         await page.waitForSelector(`[data-testid="loop-on"] li:has-text("${name}")`)
         await page.selectOption('[data-testid="binding-from"]', `candidate.outputs.${from}`)
         await page.selectOption('[data-testid="binding-to"]', `gate.inputs.${name}`)
-        await page.waitForFunction((b) => document.querySelector('[data-testid="loop-bindings"]')?.textContent?.includes(b), `gate.inputs.${name}`)
+        // In the list, not in the choices above it: those name the input before it is bound.
+        if (name === 's1') await page.waitForSelector('[data-testid="loop-bindings"] li:has-text("gate.inputs.s1")')
       }
+      // Chosen while the last binding may still be unanswered: both must reach the file (#535).
       await chooseKind(scope, loopKinds[i])
+      await page.waitForSelector('[data-testid="loop-bindings"] li:has-text("gate.inputs.s2")')
       await fillMissing(scope)
       await saveAndValidate(file, `a loop with a ${loopKinds[i]} Gate`)
       assert.ok(fs.readFileSync(file, 'utf8').includes(`kind: ${loopKinds[i]}`))

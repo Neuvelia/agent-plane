@@ -206,7 +206,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 // nonzero), is grok_process_exit; no exit status is documented as meaningful.
 func processFailure(ctx context.Context, stream *progress, err error) error {
 	if stream.err != nil {
-		return stream.err
+		return cliproc.WithTermination(stream.err, err)
 	}
 	if err == nil {
 		return nil

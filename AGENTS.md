@@ -25,18 +25,20 @@ Read these files before making architectural changes:
 
 ## Current product phase
 
-As of 2026-11-26: Phase 2 (Local IDE) is being completed and Phase 3 (Local
-Production Ready) is in progress; Phases 0 and 1 meet their exit criteria with
-open acceptance gaps listed in `docs/roadmap/audit/AUDIT-2026-11-25.md`.
+As of 2026-12-29: Phases 0, 1 and 2 meet their exit criteria and Phase 3 (Local
+Production Ready) is in progress; `docs/roadmap/STATUS.md` lists the features
+that are still partial.
 
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
 Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
-Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
-against a fake CLI only; the spike and real smoke are NOT RUN
-(`docs/validation/F1.2b-claude-code-spike.md`,
+Claude Code adapter (ADR-0051; file tools only, no Bash in v1). Its automated tests
+use a fake CLI. The owner ran one graph with the real CLI and an API key by hand on
+macOS on 2026-12-21, from the desktop app and from the CLI, without recording the CLI
+version or run IDs (`docs/validation/F2.14-desktop-agents.md`). The spike and the real
+smoke are NOT RUN (`docs/validation/F1.2b-claude-code-spike.md`,
 `docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
-adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+adapter (ADR-0053; Read/Write only, Shell and MCP denied), tested with a
 fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2d-cursor-cli-spike.md`,
 `docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
@@ -61,7 +63,7 @@ progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded
 node-local correction attempts with embedded Gates, typed feedback,
-and schema-6 attempt trace (ADR-0014). F1.7 adds explicit static units,
+and schema-6 attempt trace (ADR-0014); since event schema 26 a finished attempt records its own duration (ADR-0093). F1.7 adds explicit static units,
 Return Envelopes, immutable accepted runtime values/provenance and conservative
 shared-workspace Agent scheduling (ADR-0015). F1.8 adds opt-in Git-observed
 changed-files scope checking (ADR-0016; event schema 8). Shared files are not
@@ -81,7 +83,8 @@ Implemented on Linux; the store tests were run natively on Windows by the author
 machine on 2026-12-22 (one transient failure, passed on re-runs), not yet on a GitHub Windows runner with those fixes.
 F3.3 (ADR-0070, event schema 21) continues an interrupted `--resumable` run with `runs resume` or
 `POST /runs/{id}/resume` (Linux and macOS): nodes recorded as succeeded are not run again and a node with uncertain side effects
-needs `--retry`. There is no Windows or desktop resume, and resume has not been tried with a real agent CLI.
+needs `--retry`. A SIGHUP interrupts a run started with `--resumable` (`run_interrupted`, event schema 25, ADR-0091) instead of
+cancelling it; every other signal still cancels. There is no Windows or desktop resume, and resume has not been tried with a real agent CLI.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
 nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, and Attempt Compare shows each attempt's recorded diff. Blast radius is the derived entry F3.9d.
 F1.4c (ADR-0067, event schema 23) adds opt-in `loop.baseline: {require: red}`: a loop's
