@@ -94,6 +94,7 @@ func readExportableRun(req exportRequest, stdout, stderr io.Writer) (store.Recor
 		return store.Record{}, commandError(runsExportName, "error", "usage", errExportRunning, nil, false, stdout, stderr, exitUsage)
 	}
 	if err != nil {
+		err = explainUnknownRun(err, req.runID, req.storeDir)
 		return store.Record{}, commandError(runsExportName, "error", "input", err, nil, false, stdout, stderr, exitRun)
 	}
 	if record.Summary.Status == store.StatusRunning {

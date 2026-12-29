@@ -106,7 +106,7 @@ func terminateOrphans(ctx context.Context, t orphanTerminator, request orphansRe
 	locked, err := t.reporter.store.LockProcessRecord(request.runID)
 	switch {
 	case errors.Is(err, store.ErrNoRun) || !store.ValidRunID(request.runID):
-		return fail(exitRun, "input", err)
+		return fail(exitRun, "input", explainUnknownRun(err, request.runID, t.reporter.store.Dir))
 	case errors.Is(err, store.ErrRunLocked):
 		return fail(exitInternal, "run_locked", fmt.Errorf("run_locked: run %s is held by a runner or another command; nothing was signalled", request.runID))
 	case err != nil:

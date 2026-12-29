@@ -18,13 +18,19 @@ import (
 // reported through Summary.Truncated while earlier events stay readable.
 // Corruption anywhere else is an error because later events could not be
 // trusted to follow it, and an event from a newer schema is a typed
-// *UnsupportedSchemaError.
+// *UnsupportedSchemaError. A run without a directory is ErrNoRun (and
+// os.ErrNotExist); a directory that lacks a file is a damaged run and keeps the
+// error of that file.
 func (s Store) Read(runID string) (Record, error) {
 	if !ValidRunID(runID) {
 		return Record{}, fmt.Errorf("invalid run ID %q", runID)
 	}
-	files, err := openRunFiles(filepath.Join(s.Dir, runID))
+	dir := filepath.Join(s.Dir, runID)
+	files, err := openRunFiles(dir)
 	if err != nil {
+		if _, statErr := os.Lstat(dir); errors.Is(statErr, os.ErrNotExist) {
+			return Record{}, fmt.Errorf("run %s: %w: %w", runID, ErrNoRun, os.ErrNotExist)
+		}
 		return Record{}, err
 	}
 	defer files.log.Close()
