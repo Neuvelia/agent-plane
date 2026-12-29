@@ -78,7 +78,7 @@ CI runs the check through `scripts/check.sh` in the Go lane. Changes under
   depends_on: [F1.5, F1.6]
   acceptance:                   # translated from the Polish roadmap; derived entries may have none
     - id: F1.7-AC1
-      text: "W teście A/B/C/D po błędzie C ponownie wykonuje się wyłącznie C."
+      text: "In an A/B/C/D test, after an error in C only C runs again."
       status: met               # open | met
       evidence:                 # path, or path::TestName, or path::<criterion ID> (vitest tag)
         - "internal/runtime/unit_integration_test.go::TestUnitsBarrierScopedRetryAndExhaustion"
