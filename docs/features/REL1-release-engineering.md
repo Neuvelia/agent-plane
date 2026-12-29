@@ -273,7 +273,8 @@ vulnerability reporting (owner, repository settings).
 ## Third step: actions pinned by commit (#501)
 
 The first sentence of requirement 9, and nothing else of it: the release workflow, the
-`npm ci` rules of a release build and the provenance attestations do not exist yet, and no
+`npm ci` rules of a release build do not exist yet, the provenance attestation is written by
+the release workflow but no run has produced one (REL1-AC15), and no
 check covers workflow `permissions`.
 
 - REL1-AC9: every `uses:` in a YAML file under `.github/` and in any composite action of
@@ -353,7 +354,8 @@ Acceptance criteria of this step:
   changed do not reach the archives.
 - REL1-AC14: a test fails unless `release.yml` starts only on `v*` tags, is read-only by
   default, gives write permissions only to `attest` and `release` as above, chains every
-  job, puts no expression into a script and creates only a draft; no other workflow may
+  job, puts no expression into a script and creates only a draft; its `attest`, `release` and
+  `smoke` jobs are pinned and the second build is compared with the first; no other workflow may
   write contents; a failed upload leaves no draft.
 - REL1-AC15: a pushed tag has produced a draft release with the archives, `SHA256SUMS`
   and a provenance attestation that `gh attestation verify` accepts, with the smoke test green on all
