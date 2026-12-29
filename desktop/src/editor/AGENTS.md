@@ -11,6 +11,7 @@ before changing a document, operation or save flow.
 | Pure draft, history, analysis and run gating state | `doc.ts` |
 | Async open/create/edit/validate/save/run orchestration | `useGraphDocument.ts` |
 | Saves asked for while another one waits or writes (#547) | `saveQueue.ts`, `settleAndWrite` in `useGraphDocument.ts` |
+| Permissions between Save and run and the start (F3.9c requirement 8) | `RunPanel.tsx` over `../permissionsView.tsx` and `../usePermissions.ts`; `prepareRun` and `startRun` in `useGraphDocument.ts` |
 | Typed bridge calls and response mapping | `api.ts`, `types.ts`, `hash.ts` |
 | Editor v2 layout: views, banners, inspector slot, drawer and status bar (F2.1b) | `EditorScreen.tsx`, `HeaderBar.tsx`, `SidePanel.tsx`, `IssuesPanel.tsx`, `editor-v2.css` |
 | Graph menu, step menu, dock and view controls; menu keyboard and motion | `GraphMenu.tsx`, `StepMenu.tsx`, `CanvasChrome.tsx`, `Menu.tsx` (presence and key model shared with the profile menu: `../ui/presence.ts`, `../ui/menuKeys.ts`) |
@@ -82,7 +83,10 @@ before changing a document, operation or save flow.
 - `runBlock` reads the engine's diagnostics and current analysis to gate
   “Save and run”; it also requires at least one node. A changed or new draft
   must save successfully before `runGrant` starts. A conflict or other save
-  failure starts nothing. The run uses the granted file's saved bytes, never
+  failure starts nothing. `prepareRun` saves and names the file (grant, hash,
+  version); `RunPanel` shows its permissions; only its start button calls
+  `startRun`, which refuses another version than the one shown. Do not start a
+  run from the editor in another way. The run uses the granted file's saved bytes, never
   unsaved editor text. Do not infer a run result from the start response;
   run state belongs to the event-derived renderer view.
 - Keep text, diagnostic and error output as untrusted display data. UI labels
@@ -134,6 +138,7 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 - Draft/history, stale validation and run gating: `desktop/test/editor-doc.test.ts`.
 - Edits made faster than the engine answers (which wait, which are dropped): `desktop/test/edit-queue.test.tsx`.
 - Save and Save and run with a change unanswered or a write in progress: `desktop/test/save-waits.test.tsx`.
+- The permissions panel of Save and run, and what changes under it: `desktop/test/run-panel.test.tsx`; stories `RunPanel*`.
 - "Keep mine" pressed again, its disabled state and a newer conflict: `desktop/test/keep-mine.test.tsx`.
 - Editor v2 header, status bar, drawer and step cards: `desktop/test/editor-v2.test.tsx`, `desktop/test/card-model.test.ts`; artboard stories `Design*` in `editor.stories.tsx`.
 - The plus: `desktop/test/add-after.test.tsx`; the same batches against the edit package in

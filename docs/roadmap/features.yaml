@@ -1350,7 +1350,7 @@ features:
           - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteReportIsByteEqualToTheCLI"
           - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteBlockersAreThoseOfTheRunPreflight"
         issue: 184
-        note: "Known limitation: the panel is on New run only. The editor's Save and run starts without it; there only the Permissions section of a selected step shows the permissions (F3.9c spec, Known limitations)."
+        note: "Both ways to start a run show the panel: New run and, since #561, the editor's Save and run (F3.9c-AC3)."
       - id: F3.9-AC3
         text: "A PATH entry in the node's env does not change the checked and launched path."
         status: met
@@ -3918,11 +3918,18 @@ features:
         evidence:
           - "desktop/test/permissions.test.tsx::F3.9c-AC2"
           - "desktop/test/no-graph-rules.test.ts::F3.9c-AC2"
+      - id: F3.9c-AC3
+        text: "Save and run shows the permissions of the saved file and starts exactly one run of the version shown, only after Start run is pressed; closing, a failed save or a conflict starts nothing, and an engine without the route starts at once."
+        status: met
+        evidence:
+          - "desktop/test/run-panel.test.tsx::F3.9c-AC3"
+          - "desktop/e2e/demo.cjs"
+        issue: 561
     out_of_scope: ["Editing policy in the UI (slice S3, later)"]
     decisions: ["ADR-0039"]
     divergences: []
-    tasks: [184]
-    note: "ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs)."
+    tasks: [184, 561]
+    note: "ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs). #561: the same panel between Save and run and the start."
   - id: F1.6b
     name: "Tiered model ladder with a tool-less edit adapter"
     kind: derived

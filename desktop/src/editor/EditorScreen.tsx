@@ -11,7 +11,8 @@ import { isDirty, runBlock, type DocState } from './doc'
 import { Glyph } from './glyphs'
 import { selectionFor, useSelection } from './selection'
 import { SidePanel } from './SidePanel'
-import type { GraphDocument } from './useGraphDocument'
+import { RunPanel } from './RunPanel'
+import type { GraphDocument, RunReady } from './useGraphDocument'
 import { LoadingState } from '../states'
 import { useValuesPicker } from '../useRunValues'
 import { TemplatePicker } from './TemplatePicker'
@@ -226,9 +227,20 @@ function Open({ g, doc, onRun, onNew }: { g: GraphDocument; doc: DocState; onRun
     selection.select(selectionFor(i.target))
     setFocusReq((r) => ({ target: i.target, line: i.line, nonce: (r?.nonce ?? 0) + 1 }))
   }
-  const run = () => void g.saveAndRun(runInputs.split('\n').map((l) => l.trim()).filter(Boolean)).then((id) => id && onRun?.(id))
+  // Save and run saves, then shows the permissions of the saved file; the run starts from that panel (F3.9c requirement 8).
+  const [ready, setReady] = useState<RunReady | null>(null)
+  const pressedFrom = useRef<Element | null>(null)
+  const run = () => {
+    pressedFrom.current = document.activeElement
+    void g.prepareRun().then(setReady)
+  }
+  const startRun = async (file: RunReady) => {
+    const id = await g.startRun(file, runInputs.split('\n').map((l) => l.trim()).filter(Boolean))
+    setReady(null)
+    if (id) onRun?.(id)
+  }
 
-  // Ctrl/Cmd+Enter runs; Escape closes the inspector.
+  // Ctrl/Cmd+Enter is Save and run; Escape closes the inspector.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
@@ -264,6 +276,17 @@ function Open({ g, doc, onRun, onNew }: { g: GraphDocument; doc: DocState; onRun
         onNew={onNew}
       />
       <Banners g={g} />
+      {ready && (
+        <RunPanel
+          g={g}
+          doc={doc}
+          ready={ready}
+          returnTo={pressedFrom.current}
+          onStart={() => void startRun(ready)}
+          onReread={() => void g.reload().then((read) => (read ? g.prepareRun() : null)).then(setReady)}
+          onClose={() => setReady(null)}
+        />
+      )}
       {doc.conflict && (
         <div className="v2-banner warn" role="alert" data-testid="conflict-banner">
           <span>{t(doc.conflict.kind === 'changed' ? 'editor.conflict.changed' : doc.conflict.kind === 'gone' ? 'editor.conflict.gone' : 'editor.conflict.exists')}</span>
