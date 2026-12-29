@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384) and the public documents (#502) implemented, actions pinned by commit (#501); the release workflow and every other target remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (one item of #503) implemented, actions pinned by commit (#501); the release workflow and every other target remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -92,8 +92,9 @@ installer is published, and public copy must not claim Windows support.
    no artifact and no public repository may exist before this requirement is met.
 2. **Version stamping.** `tarmind version` prints the semantic version from the
    release tag, the commit and the build date. Builds without stamping print
-   `0.0.0-dev` as today. The value is injected at build time (`-ldflags -X`), not
-   read from the network or the environment at run time.
+   `0.0.0-dev` as today. The values are injected at build time (`-ldflags -X`), not
+   read from the network or the environment at run time. Done except for the release
+   tag as the source of the version; see "Fourth step".
 3. **CLI archives.** For each supported target a release job builds a static binary
    (`CGO_ENABLED=0`, `-trimpath`) and packs `tarmind`, `LICENSE` and a short
    `README` into a `.tar.gz`. A `SHA256SUMS` file covers every artifact.
@@ -152,8 +153,8 @@ This step implements requirements 5-7 for that one target:
 
 - `make desktop-package` runs only on an Apple silicon Mac (it exits 2 elsewhere,
   because `hdiutil` makes the image). It builds the sidecar with `GOOS=darwin
-  GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-X
-  github.com/Neuvelia/tarmind/internal/version.current=<version>"`, then `npm ci --ignore-scripts`,
+  GOARCH=arm64 CGO_ENABLED=0 go build -trimpath` and the flags of
+  `scripts/versionstamp <version>` (fourth step), then `npm ci --ignore-scripts`,
   the renderer build and `electron-builder --mac dmg --arm64 --publish never`
   (`desktop/electron-builder.cjs`). The output is
   `desktop/release/Tarmind-<version>-arm64.dmg` with `Tarmind.app`; the sidecar
@@ -253,6 +254,28 @@ check covers workflow `permissions`.
   a workflow file changes.
 
 How to update a pin: `docs/development-workflow.md`, "CI matrix".
+
+## Fourth step: commit and build date in `version` (#503, one item)
+
+`tarmind version` prints the bare version on the first line. A build stamped with
+them adds `commit: <full commit ID>` and `date: <UTC, RFC 3339, seconds>`, in that
+order. An absent or empty value has no line, and an absent or empty version is
+`0.0.0-dev`. The run metadata, the API and the diagnostics report keep the bare version.
+
+`go run ./scripts/versionstamp VERSION` prints the linker flags. The date is the
+commit's time or `SOURCE_DATE_EPOCH`, never the wall clock. A work tree with changed,
+staged or untracked files that are not ignored gives `<commit>-dirty`. Sources without
+their own `.git` get no commit, and a date only from `SOURCE_DATE_EPOCH`. An invalid
+version or date, or a failing `git`, is an error and prints no flags. `make
+desktop-package` uses it; `make build` and a plain `go build` stamp nothing.
+
+- REL1-AC10: a build stamped through `scripts/versionstamp` prints the bare version,
+  the commit and the build date on three lines, the date taken from the commit or
+  `SOURCE_DATE_EPOCH` in UTC and a changed work tree marked `-dirty`; a value that was
+  not stamped has no line; the packaged app compares only the first line.
+
+The other items of #503 are open. The owner decided them there on 2026-12-29 (D1 = C, D2 = A,
+D3 = A); this spec does not contain those decisions yet.
 
 Left for later REL1 steps (still open above): the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a

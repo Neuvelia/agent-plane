@@ -45,7 +45,7 @@ reads no environment variable and never falls back to `PATH`; before each start
 and refuses an engine whose first output line is not exactly `app.getVersion()`
 (`test/sidecar.test.ts`). "Version" today means `desktop/package.json`'s
 `version` (`0.0.0` until the first release tag): `make desktop-package` stamps
-the sidecar with it through `-ldflags -X github.com/Neuvelia/tarmind/internal/version.current`,
+the sidecar with it, the commit and the commit's date (`scripts/versionstamp`),
 while `make build` leaves `0.0.0-dev`, so a packaged app refuses an engine from
 a plain build. The package configuration is `electron-builder.cjs`
 (`electron-builder` is a pinned development-only dependency, ADR-0030;

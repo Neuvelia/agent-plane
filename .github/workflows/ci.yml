@@ -33,7 +33,9 @@ jobs:
     #            desktop/electron/knownProviderEnv.json (Go tests and
     #            scripts/roadmapcheck read them)
     #   desktop: desktop/, the sidecar sources (cmd/, internal/, go.mod, go.sum,
-    #            Makefile), .agents/ (bundled templates and graphs) and .github/
+    #            Makefile), scripts/versionstamp/ (`make desktop-package` stamps
+    #            the sidecar with it), .agents/ (bundled templates and graphs)
+    #            and .github/
     #   stories: desktop/, .agents/ and .github/ only; stories render the
     #            renderer against recorded fixtures and never start the sidecar
     # No Go test, desktop build or e2e reads a Markdown file, so a Markdown-only
@@ -84,7 +86,7 @@ jobs:
           fixtures="$(grep -E '^desktop/(test/fixtures/|src/agentVerification\.json$|electron/knownProviderEnv\.json$)' <<<"$code" || true)"
           roadmap="$(grep -E '^docs/(roadmap|features|adr)/' <<<"$changed" || true)"
           lane go "$outside_desktop$fixtures$roadmap"
-          lane desktop "$(grep -E '^(desktop/|cmd/|internal/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
+          lane desktop "$(grep -E '^(desktop/|cmd/|internal/|scripts/versionstamp/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
           lane stories "$(grep -E '^(desktop/|\.agents/|\.github/)' <<<"$code" || true)"
 
   # One job for all Linux Go evidence: lint, `make check`, the race detector
@@ -265,7 +267,9 @@ jobs:
           ls -l "$dmg"
           sidecar="$app/Contents/Resources/bin/tarmind"
           file "$sidecar" | tee /dev/stderr | grep -q 'Mach-O 64-bit executable arm64'
-          test "$("$sidecar" version)" = "$version"
+          "$sidecar" version | tee "$RUNNER_TEMP/sidecar-version"
+          test "$(sed -n 1p "$RUNNER_TEMP/sidecar-version")" = "$version"
+          test "$(sed -n 2p "$RUNNER_TEMP/sidecar-version")" = "commit: $(git rev-parse HEAD)"
           codesign --verify --deep --strict "$app"
           (cd desktop && node -e '
             const list = require("@electron/asar").listPackage(process.argv[1]).map((p) => p.replace(/\\/g, "/"))
