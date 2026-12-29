@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
@@ -109,7 +110,7 @@ func TestApplyPatchThatIsCancelledSaysNothingAboutThePatch(t *testing.T) {
 	f, h := goldenFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := wantCode(t, f.mgr.ApplyPatch(ctx, h, patchFile(t, addsDone)), CodeApply); err.PatchRefusal() != "" {
+	if err := wantCode(t, f.mgr.ApplyPatch(ctx, h, patchFile(t, addsDone)), CodeWorkspace); err.PatchRefusal() != "" {
 		t.Fatalf("refusal %q", err.PatchRefusal())
 	}
 }
@@ -174,4 +175,54 @@ func TestWorktreesOfOneSourceCanBeCreatedAndRemovedConcurrently(t *testing.T) {
 	if list := strings.TrimSpace(gitIn(t, f.src, "worktree", "list")); strings.Contains(list, "\n") {
 		t.Fatalf("worktrees left:\n%s", list)
 	}
+}
+
+// Without an exit status of its own Git says nothing about the patch.
+func TestApplyPatchWhoseGitIsKilledSaysNothingAboutThePatch(t *testing.T) {
+	f, h := goldenFixture(t)
+	failingApply(t, "kill -KILL $$")
+	if err := wantCode(t, f.mgr.ApplyPatch(context.Background(), h, patchFile(t, addsDone)), CodeApply); err.PatchRefusal() != "" {
+		t.Fatalf("refusal %q", err.PatchRefusal())
+	}
+}
+
+// failingApply puts a git on PATH that runs instead of `git apply`.
+func failingApply(t *testing.T, instead string) {
+	t.Helper()
+	testenv.RequireExecutable(t, "/bin/sh")
+	git, err := gitlocate.ResolveGit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\ncase \" $* \" in *\" apply \"*) " + instead + " ;; esac\nexec '" + git + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// A filter driver configured after the worktree was made never runs.
+func TestApplyPatchRefusesAFilterDriverConfiguredAfterCreate(t *testing.T) {
+	f, h := goldenFixture(t)
+	canary := filepath.Join(t.TempDir(), "canary")
+	gitIn(t, f.src, "config", "filter.x.smudge", "touch '"+canary+"'; cat")
+	writeFile(t, filepath.Join(h.Path(), ".gitattributes"), "* filter=x\n")
+	wantCode(t, f.mgr.ApplyPatch(context.Background(), h, patchFile(t, addsDone)), CodeFilterDriver)
+	for _, path := range []string{canary, filepath.Join(h.Path(), "done")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Fatalf("%s: %v", path, err)
+		}
+	}
+}
+
+// roadmap: F1.4c-AC4
+func TestPreflightGoldenRefusesSubmodules(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	src := newSource(t)
+	head := strings.TrimSpace(gitIn(t, src, "rev-parse", "HEAD"))
+	gitIn(t, src, "update-index", "--add", "--cacheinfo", "160000,"+head+",module")
+	gitIn(t, src, "commit", "-qm", "module")
+	_, err := PreflightGolden(context.Background(), src, filepath.Join(t.TempDir(), "worktrees"))
+	wantCode(t, err, CodeSubmodule)
 }

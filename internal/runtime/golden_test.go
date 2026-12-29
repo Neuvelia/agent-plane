@@ -106,7 +106,7 @@ func TestGoldenProofThatFailsStopsTheLoopWithoutStartingTheProducer(t *testing.T
 	}{
 		"the check stays red":        {"test -f done && echo still >&2; exit 3", goldenPatch(t, goldenDone), run.FailureCheckUnproven, "check exited 3: still"},
 		"the check breaks":           {"test -f done && exit 127; exit 1", goldenPatch(t, goldenDone), run.FailureCheckUnproven, "check exited 127"},
-		"the patch does not apply":   {"test -f done", goldenPatch(t, "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-patch-content\n+x\n"), run.FailureGoldenBroken, "does not apply"},
+		"the patch does not apply":   {"test -f done", goldenPatch(t, "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-patch-content\n+x\n"), run.FailureGoldenBroken, "could not apply"},
 		"the patch file is missing":  {"test -f done", missing, run.FailureGoldenBroken, missing},
 		"the patch file is no patch": {"test -f done", goldenPatch(t, "patch-content"), run.FailureGoldenBroken, "golden.diff"},
 	} {

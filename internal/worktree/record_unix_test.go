@@ -177,3 +177,30 @@ func TestAConflictingMergeSettlesItsEntry(t *testing.T) {
 		t.Fatalf("started %v, ended %v", seen.started, seen.ended)
 	}
 }
+
+// The golden proof of a node records what changes something, the patch included.
+func TestOnlyTheMutatingGitCommandsOfAGoldenProofAreRecorded(t *testing.T) {
+	f := newFixture(t)
+	log := loggedGit(t)
+	var seen pids
+	ctx, src := context.Background(), f.pre
+	src.Recorder = &seen
+	h, err := f.mgr.Create(ctx, src, "run", "node-golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.mgr.ApplyPatch(ctx, h, patchFile(t, addsDone)); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.mgr.Remove(ctx, h); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"config", "recorded: worktree add", "config", "recorded: reset", "rev-parse", "rev-parse",
+		"config", "recorded: apply",
+		"recorded: worktree remove",
+	}
+	if got := commands(t, log, seen.started); !slices.Equal(got, want) {
+		t.Fatalf("commands\n%q\nwant\n%q", got, want)
+	}
+}

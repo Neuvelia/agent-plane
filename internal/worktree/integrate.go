@@ -147,10 +147,11 @@ func isGitExit(err error, code int) bool {
 	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode == code
 }
 
-// gitExited reports whether Git ran and failed by itself.
+// gitExited reports whether Git ran and ended with a failure status of its own.
+// A Git ended by a signal has no such status.
 func gitExited(err error) bool {
 	var runErr *gitstate.RunError
-	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit
+	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode > 0
 }
 
 // readTip returns the commit to build on and the value the compare-and-swap
