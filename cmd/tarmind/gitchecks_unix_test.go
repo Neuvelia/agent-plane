@@ -4,9 +4,7 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -40,12 +38,21 @@ func newHungGit(t *testing.T) *hungGit {
 // newHungCLI is the same fake outside PATH, so the real Git stays in use.
 func newHungCLI(t *testing.T) *hungGit {
 	t.Helper()
-	dir := t.TempDir()
+	return newHungCLIAt(t, "", "")
+}
+
+// newHungCLIAt is the fake that runs passes (shell text) before it hangs, in
+// the directory dir (a new one when empty).
+func newHungCLIAt(t *testing.T, dir, passes string) *hungGit {
+	t.Helper()
+	if dir == "" {
+		dir = t.TempDir()
+	}
 	fifo := filepath.Join(dir, "started")
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	script := "#!/bin/sh\ntrap '' TERM\n/bin/sleep 300 &\nprintf '%s %s\\n' $$ $! > " + fifo + "\nwait\n"
+	script := "#!/bin/sh\n" + passes + "trap '' TERM\n/bin/sleep 300 &\nprintf '%s %s\\n' $$ $! > " + fifo + "\nwait\n"
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -224,33 +231,6 @@ func TestStoppingServeLeavesNoGitProcessOfARunStart(t *testing.T) {
 	graph := writeGraph(t, "schema_version: 0\nid: x\ninputs: {}\nnodes:\n  a: {type: shell, config: {command: /usr/bin/true}}\nedges: []\noutputs: {}\n")
 	s.post("/runs", `{"graph_path":`+quote(graph)+`}`)
 	git.awaitStarts(1)
-	git.stopAndCheck(s)
-}
-
-// The preflight of a run start asks Git about the folders of a policy. With a
-// client that is gone and a short --cancel-grace the runs are given up before
-// that Git ends by itself, so it needs the bound of requests.
-// roadmap: F3.4-AC1
-func TestStoppingServeLeavesNoGitProcessOfARunPreflight(t *testing.T) {
-	git := newHungGit(t)
-	s := startServe(t, "--cancel-grace", "500ms")
-	ctx, leave := context.WithCancel(context.Background())
-	defer leave()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.base+"/runs", strings.NewReader(`{"graph_path":`+quote(foldersGraph(t, 1))+`}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer "+s.token)
-	left := make(chan struct{})
-	go func() {
-		defer close(left)
-		if resp, err := http.DefaultClient.Do(req); err == nil {
-			resp.Body.Close()
-		}
-	}()
-	git.awaitStarts(1)
-	leave()
-	<-left
 	git.stopAndCheck(s)
 }
 

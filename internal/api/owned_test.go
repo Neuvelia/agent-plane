@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -9,8 +10,10 @@ import (
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/capability"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/proctree"
 	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // serving starts s.Serve on a loopback listener and returns how to call and
@@ -210,4 +213,84 @@ func TestServeStopWaitsForTheCapabilityDetection(t *testing.T) {
 	close(release)
 	await(t, returned, "Serve returned")
 	await(t, finished, "the detection ended")
+}
+
+// A start and a resume that the stop cancelled before their first event answer
+// as cancelled, whatever their checks made of it.
+func TestServeStopAnswersShuttingDownForARunThatDidNotStart(t *testing.T) {
+	for name, failure := range map[string]error{
+		"refusal": &StartError{Status: http.StatusUnprocessableEntity, Message: "cwd is not inside a non-bare Git worktree"},
+		"failure": context.Canceled,
+	} {
+		for _, path := range []string{"/runs", "/runs/" + runID + "/resume"} {
+			t.Run(name+" "+path, func(t *testing.T) {
+				entered := make(chan struct{})
+				work := func(ctx context.Context) error {
+					close(entered)
+					<-ctx.Done()
+					return failure
+				}
+				s := &Server{Token: token, Store: store.Store{Dir: t.TempDir()}, Hub: NewHub()}
+				s.Start = func(ctx context.Context, _ StartRequest, _ func(events.Event) error, _ runtime.DecisionProvider) error {
+					return work(ctx)
+				}
+				s.Resume = func(ctx context.Context, _ ResumeRequest, _ *ResumedRun, _ runtime.DecisionProvider) error {
+					return work(ctx)
+				}
+				body := `{}`
+				if path == "/runs" {
+					body = `{"graph_path":"/g.yaml"}`
+				}
+				addr, stop, returned := serving(t, s)
+				got := ask(addr, "POST", path, body)
+				await(t, entered, "the request")
+				stop()
+				answer := await(t, got, "an answer")
+				if answer.status != http.StatusServiceUnavailable || !strings.Contains(answer.body, codeShuttingDown) {
+					t.Fatalf("answer %d %q, want 503 %s", answer.status, answer.body, codeShuttingDown)
+				}
+				await(t, returned, "Serve returned")
+			})
+		}
+	}
+}
+
+// Checks of a run start end before Serve returns, and none begins afterwards.
+func TestOwnedChecksAreNotStartedLate(t *testing.T) {
+	s := &Server{}
+	runs := make(chan struct{})
+	close(runs)
+	s.waitOwned(runs)
+	err := s.OwnChecks(context.Background(), func(context.Context) error {
+		t.Error("the checks ran after the stop gave up on runs")
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err %v", err)
+	}
+}
+
+// The checks of a run start are waited for within the bound of requests also
+// when the runs are given up earlier (a tiny --cancel-grace).
+func TestServeStopWaitsForTheChecksOfARunStartBeyondTheDrainBound(t *testing.T) {
+	entered, ended := make(chan struct{}), make(chan struct{})
+	s := &Server{Token: token, Hub: NewHub(), DrainBound: time.Millisecond, ownedKillAfter: 200 * time.Millisecond, ownedKillWait: time.Minute}
+	addr, stop, returned := serving(t, s)
+	await(t, ask(addr, "GET", "/approvals", ""), "Serve is up")
+	go func() {
+		_ = s.OwnChecks(context.Background(), func(owned context.Context) error {
+			_, err := stubborn(entered, ended)(owned, "")
+			return err
+		})
+	}()
+	await(t, entered, "the checks")
+	s.active.Add(1) // a run that never ends: only the drain bound ends that wait
+	defer s.active.Done()
+	stop()
+	await(t, returned, "Serve returned")
+	select {
+	case <-ended:
+	default:
+		t.Fatal("Serve returned before the checks had ended")
+	}
 }

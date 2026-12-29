@@ -265,7 +265,8 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		}
 		// ADR-0060 decision 4: the Agent checks 4.1 to 4.4 run here, in order,
 		// before the store writer exists.
-		if err := beginAgentStart(config.server.OwnedContext(ctx), def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
+		checks := agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}
+		if err := config.server.OwnChecks(ctx, func(owned context.Context) error { return beginAgentStart(owned, def, checks) }); err != nil {
 			return err
 		}
 		writer := openPersister(runStore, graphBytes)
@@ -283,6 +284,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		}
 		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
 		opts.RunMetadata = config.server.OwnMetadata(runMetadataFor(graphPath))
+		opts.OwnPreflight = config.server.OwnWork
 		if config.resumable != nil {
 			manifest, err := config.launchSettings(graphPath).manifest()
 			if err != nil {
@@ -298,7 +300,6 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		// POST /graphs/permissions). A preflight
 		// failure is the 422 StartError below, before any store entry exists.
 		opts.Policy = runPolicy(config.policyMode, nil)
-		opts.Policy.WorkTrees = ownedWorkTrees{server: config.server, prober: opts.Policy.WorkTrees}
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}

@@ -111,6 +111,9 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, run background
 		case <-slot.Started: // the run began and already finished; it is listed normally
 			writeJSON(w, http.StatusAccepted, run.accepted())
 		default:
+			if s.refuseStopped(w) { // a check that the stop cancelled can look like a refusal
+				return
+			}
 			writeNotStarted(w, err)
 		}
 	case <-r.Context().Done():

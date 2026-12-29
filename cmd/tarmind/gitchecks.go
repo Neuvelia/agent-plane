@@ -61,20 +61,3 @@ func (l limitedWorkTrees) WorkTreeRoot(ctx context.Context, dir string) bool {
 	defer l.checks.leave()
 	return l.prober.WorkTreeRoot(ctx, dir)
 }
-
-// ownedWorkTrees asks prober for the preflight of a served run: a stopping
-// server ends its Git within the bound of requests and waits for it (F3.4).
-type ownedWorkTrees struct {
-	server *api.Server
-	prober permissions.WorkTreeProber
-}
-
-// WorkTreeRoot implements permissions.WorkTreeProber.
-func (o ownedWorkTrees) WorkTreeRoot(ctx context.Context, dir string) bool {
-	owned, done, ok := o.server.OwnWork(ctx)
-	if !ok {
-		return false
-	}
-	defer done()
-	return o.prober.WorkTreeRoot(owned, dir)
-}

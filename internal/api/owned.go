@@ -78,6 +78,16 @@ func (s *Server) OwnWork(ctx context.Context) (owned context.Context, done func(
 	return s.OwnedContext(ctx), s.owned.Done, true
 }
 
+// OwnChecks runs checks as work of a run start (OwnWork).
+func (s *Server) OwnChecks(ctx context.Context, checks func(context.Context) error) error {
+	owned, done, ok := s.OwnWork(ctx)
+	if !ok {
+		return context.Canceled
+	}
+	defer done()
+	return checks(owned)
+}
+
 // OwnMetadata makes Serve wait for a run's metadata provider, which the runtime
 // abandons once its context ends.
 func (s *Server) OwnMetadata(provider func(context.Context) runtime.RunMetadata) func(context.Context) runtime.RunMetadata {
