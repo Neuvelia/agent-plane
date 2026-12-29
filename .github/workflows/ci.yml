@@ -265,7 +265,9 @@ jobs:
           ls -l "$dmg"
           sidecar="$app/Contents/Resources/bin/tarmind"
           file "$sidecar" | tee /dev/stderr | grep -q 'Mach-O 64-bit executable arm64'
-          test "$("$sidecar" version)" = "$version"
+          "$sidecar" version | tee "$RUNNER_TEMP/sidecar-version"
+          test "$(sed -n 1p "$RUNNER_TEMP/sidecar-version")" = "$version"
+          test "$(sed -n 2p "$RUNNER_TEMP/sidecar-version")" = "commit: $(git rev-parse HEAD)"
           codesign --verify --deep --strict "$app"
           (cd desktop && node -e '
             const list = require("@electron/asar").listPackage(process.argv[1]).map((p) => p.replace(/\\/g, "/"))

@@ -177,7 +177,7 @@ Playwright trace rather than retrying silently.
 same paths as `desktop`. It is advisory, not a required check, and the
 workflow does not fail with it (`continue-on-error`). It runs `make
 desktop-package`, then checks the `.dmg` and the `.app`: the bundled sidecar is
-a darwin/arm64 binary that reports the app's version, the ad-hoc signature
+a darwin/arm64 binary that reports the app's version and the commit, the ad-hoc signature
 verifies, `app.asar` holds no sources, tests, source maps or `node_modules`,
 and the mounted image holds the app and an `Applications` link. Last it starts
 the app with `open` (LaunchServices, as the Finder or Dock does) with
