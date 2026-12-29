@@ -102,15 +102,15 @@ It does not judge the rule above; it keeps the labels consistent:
 
 - creates `claude-ready`, `needs-owner` and `triage` when they are missing;
 - on `opened`, takes the form's "Autonomy" choice when no class label is set;
-  "Claude can take it" counts only when the author has write access, otherwise
-  the issue stays in `triage`;
+  "Claude can take it" counts only when the issue's author has write access (not
+  the person who transferred it), otherwise the issue stays in `triage`;
 - a blocking label removes `claude-ready` and adds `needs-owner`;
 - with both class labels, the one added by the current event wins; otherwise
   `needs-owner` wins;
 - `triage` is present exactly when neither class label is.
 
-And it applies the owner's decisions. When someone with write access edits an
-issue body or a comment that has an `## Owner decisions` section, on a
+And it applies the owner's decisions. When someone with write access changes the
+ticks in the `## Owner decisions` section of an issue body or a comment, on a
 `needs-owner` issue:
 
 - nothing happens until every decision has exactly one ticked option;
@@ -122,6 +122,25 @@ issue body or a comment that has an `## Owner decisions` section, on a
 - if a blocking label is set, the label stays and the comment names it;
 - each set of answers is commented once (a hidden key in the comment); changing
   a tick later is a new set.
+
+Anyone can open an issue or comment with boxes already ticked, so only the edit
+itself counts:
+
+- the edit must tick or untick a box, or add a ticked section to a text that had
+  no ticked option. A new title or other text does not accept ticks that were
+  already there;
+- an edit that also adds, removes or renames decisions or options does not count
+  when the text already had a ticked option. Change the options first, then tick
+  in a second edit;
+- the workflow cannot tell who set an earlier tick. Before you tick the last open
+  decision in someone else's text, check the ones already ticked;
+- HTML comments and fenced code blocks are ignored. A text with more than one
+  Owner decisions section, or with other markup that can hide text (such as a
+  comment opened in the middle of a line and not closed there), is not acted on;
+- when GitHub cannot say whether the person has write access (an error other than
+  "not found"), the run fails and no class label changes.
+
+If an edit does not count, set the label by hand.
 
 The workflow never closes issues, writes ADRs or splits issues; those next steps
 stay with the owner or an agent the owner asks.

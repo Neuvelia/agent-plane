@@ -101,9 +101,12 @@ async function ensureLabels(github, repo) {
   }
 }
 
-async function senderTrusted(github, repo, username) {
+// userTrusted says whether the user has write access. A deleted account (null)
+// has none; an API error other than 404 fails the run.
+async function userTrusted(github, repo, user) {
+  if (!user || !user.login) return false;
   try {
-    const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username });
+    const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username: user.login });
     return TRUSTED.has(data.permission);
   } catch (error) {
     if (error.status === 404) return false;
@@ -111,13 +114,17 @@ async function senderTrusted(github, repo, username) {
   }
 }
 
-// decisionText returns the text whose ticked boxes count for this event: an
-// edited comment, or an edited issue body. Anything else has none.
-function decisionText(context, issue) {
-  const { eventName, payload } = context;
-  if (eventName === 'issue_comment' && payload.action === 'edited') return payload.comment.body;
-  if (eventName === 'issues' && payload.action === 'edited') return issue.body;
-  return null;
+// answeredText returns the text whose ticked boxes this event set, or null: the
+// new text of an edited comment or issue body whose ticks this edit changed.
+// Ticks that were already there may come from anyone. The new text comes from
+// the event, because the issue may have been edited again since.
+function answeredText({ eventName, payload }) {
+  if (payload.action !== 'edited' || !payload.changes || !payload.changes.body) return null;
+  const { from } = payload.changes.body;
+  if (from === undefined) return null;
+  const edited = { issues: payload.issue, issue_comment: payload.comment }[eventName];
+  if (!edited) return null;
+  return decisions.ticksChanged(from || '', edited.body || '') ? edited.body : null;
 }
 
 async function postOnce(github, repo, number, note) {
@@ -137,7 +144,7 @@ async function applyLabels(github, repo, number, before, after) {
 }
 
 // run handles one issues or issue_comment event. It reads the labels again
-// instead of trusting the payload, because several events of one edit run one
+// instead of trusting the payload's, because several events of one edit run one
 // after another.
 async function run({ github, context, core }) {
   const repo = context.repo;
@@ -148,12 +155,12 @@ async function run({ github, context, core }) {
 
   let labels = current;
   let note = null;
-  const text = decisionText(context, issue);
-  if (text && decisions.parse(text) && (await senderTrusted(github, repo, context.payload.sender.login))) {
+  const text = answeredText(context);
+  if (text && (await userTrusted(github, repo, context.payload.sender))) {
     ({ labels, note } = decide({ labels: current, text }));
   }
   const asksReady = context.eventName === 'issues' && context.payload.action === 'opened' && autonomyChoice(issue.body) === READY;
-  const authorTrusted = asksReady && (await senderTrusted(github, repo, context.payload.sender.login));
+  const authorTrusted = asksReady && (await userTrusted(github, repo, issue.user));
   const fix = plan({
     labels,
     action: labels === current ? context.payload.action : 'labeled',

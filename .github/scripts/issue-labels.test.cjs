@@ -98,34 +98,44 @@ test('a claude-ready form choice by an untrusted author leaves the issue in tria
   });
 });
 
-// fakeGitHub answers the calls run makes for one new issue and records the labels it adds.
-function fakeGitHub({ body, permission }) {
+// fakeGitHub answers the calls run makes for one issue and records what it changes.
+// failure is the status of a failed permission lookup.
+function fakeGitHub({ issue, permission, failure }) {
   const added = [];
+  const removed = [];
+  const notes = [];
   const lookups = [];
   const github = {
+    paginate: async () => [],
     rest: {
       issues: {
         getLabel: async () => ({}),
-        get: async () => ({ data: { body, labels: [] } }),
+        get: async () => ({ data: issue }),
         addLabels: async ({ labels }) => added.push(...labels),
+        removeLabel: async ({ name }) => removed.push(name),
+        listComments: async () => ({}),
+        createComment: async ({ body }) => notes.push(body),
       },
       repos: {
         getCollaboratorPermissionLevel: async ({ username }) => {
           lookups.push(username);
-          if (permission === null) throw Object.assign(new Error('not a user'), { status: 404 });
+          if (failure) throw Object.assign(new Error('lookup failed'), { status: failure });
           return { data: { permission } };
         },
       },
     },
   };
-  return { github, added, lookups };
+  return { github, added, removed, notes, lookups };
 }
 
-async function openIssue({ choice, permission }) {
-  const fake = fakeGitHub({ body: formBody(choice), permission });
-  const payload = { action: 'opened', issue: { number: 1 }, sender: { login: 'author' } };
-  const context = { repo: { owner: 'o', repo: 'r' }, eventName: 'issues', payload };
-  await run({ github: fake.github, context, core: { info() {} } });
+const send = (fake, eventName, payload) =>
+  run({ github: fake.github, context: { repo: { owner: 'o', repo: 'r' }, eventName, payload }, core: { info() {} } });
+
+// openIssue sends an opened event whose sender is not the author, as after a transfer.
+async function openIssue({ choice, permission, failure, user = { login: 'author' } }) {
+  const issue = { number: 1, body: formBody(choice), labels: [], user };
+  const fake = fakeGitHub({ issue, permission, failure });
+  await send(fake, 'issues', { action: 'opened', issue, sender: { login: 'sender' } });
   return fake;
 }
 
@@ -139,8 +149,20 @@ test('a new issue becomes claude-ready from the form only for an author with wri
 });
 
 test('an author GitHub knows no permission for is not trusted', async () => {
-  const { added } = await openIssue({ choice: 'Claude can take it autonomously', permission: null });
+  const { added } = await openIssue({ choice: 'Claude can take it autonomously', failure: 404 });
   assert.deepEqual(added, ['triage']);
+});
+
+test('a new issue without an author is not trusted', async () => {
+  const { added, lookups } = await openIssue({ choice: 'Claude can take it autonomously', permission: 'admin', user: null });
+  assert.deepEqual(added, ['triage']);
+  assert.deepEqual(lookups, []);
+});
+
+test('a failed permission lookup for a new issue fails the run', async () => {
+  for (const failure of [403, 500]) {
+    await assert.rejects(openIssue({ choice: 'Claude can take it autonomously', failure }), { status: failure });
+  }
 });
 
 test('anyone may send a new issue to the owner', async () => {
@@ -190,4 +212,76 @@ test('decisions on an issue that is not needs-owner change nothing', () => {
     labels: ['claude-ready'],
     note: null,
   });
+});
+
+// editText sends one edit of a needs-owner issue body, or of a comment on it.
+async function editText({ eventName = 'issues', before, after, current = after, changes = { body: { from: before } }, permission = 'write', failure }) {
+  const labels = [{ name: 'needs-owner' }];
+  const fake = fakeGitHub({ issue: { number: 1, body: current, labels }, permission, failure });
+  const payload = { action: 'edited', changes, issue: { number: 1, body: after, labels }, sender: { login: 'editor' } };
+  if (eventName === 'issue_comment') {
+    payload.issue.body = 'free text';
+    payload.comment = { body: after };
+  }
+  fake.error = await send(fake, eventName, payload).then(() => null, (error) => error);
+  return fake;
+}
+
+const twoDecisions = (d1, d2) => `Intro\n\n${decisionComment(d1, ' ')}\n**D2. Q?**\n- [${d2}] A: z \`→ ready\`\n`;
+
+function assertPromoted(fake, message) {
+  assert.deepEqual([fake.added, fake.removed, fake.notes.length], [['claude-ready'], ['needs-owner'], 1], message);
+}
+
+function assertUntouched(fake, message) {
+  assert.equal(fake.error, null, message);
+  assert.deepEqual([fake.added, fake.removed, fake.notes], [[], [], []], message);
+}
+
+test('a trusted person ticking one box per edit makes the issue claude-ready at the last one', async () => {
+  for (const eventName of ['issues', 'issue_comment']) {
+    for (const eol of ['\n', '\r\n']) {
+      const text = (d1, d2) => twoDecisions(d1, d2).replace(/\n/g, eol);
+      assertUntouched(await editText({ eventName, before: text(' ', ' '), after: text('x', ' ') }), eventName);
+      assertPromoted(await editText({ eventName, before: text('x', ' '), after: text('x', 'x') }), eventName);
+    }
+  }
+});
+
+test('a trusted person adding a whole ticked section makes the issue claude-ready', async () => {
+  assertPromoted(await editText({ before: 'Intro', after: twoDecisions('x', 'x') }));
+  assertPromoted(await editText({ before: null, after: twoDecisions('x', 'x') }));
+});
+
+test('an unrelated edit by a trusted person does not accept ticks that were already there', async () => {
+  const ticked = twoDecisions('x', 'x');
+  for (const eventName of ['issues', 'issue_comment']) {
+    assertUntouched(await editText({ eventName, before: ticked, after: ticked.replace('Intro', 'Better intro') }), eventName);
+  }
+  assertUntouched(await editText({ after: ticked, changes: { title: { from: 'old' } } }), 'title only');
+  assertUntouched(await editText({ after: ticked, changes: null }), 'no changes');
+  assertUntouched(await editText({ after: ticked, changes: { body: {} } }), 'old text unknown');
+});
+
+test('the ticks are read from the event, not from the issue as it is now', async () => {
+  const open = twoDecisions(' ', ' ');
+  assertUntouched(await editText({ before: open, after: twoDecisions('x', ' '), current: twoDecisions('x', 'x') }));
+  assertPromoted(await editText({ before: open, after: twoDecisions('x', 'x'), current: open }));
+});
+
+test('ticks by someone without write access change nothing', async () => {
+  const edit = { before: twoDecisions(' ', ' '), after: twoDecisions('x', 'x') };
+  for (const eventName of ['issues', 'issue_comment']) {
+    for (const refused of [{ permission: 'read' }, { permission: 'none' }, { failure: 404 }]) {
+      const fake = await editText({ eventName, ...edit, ...refused });
+      assertUntouched(fake, JSON.stringify(refused));
+      assert.deepEqual(fake.lookups, ['editor']);
+    }
+  }
+});
+
+test('a failed permission lookup for ticked decisions fails the run', async () => {
+  const fake = await editText({ before: twoDecisions(' ', ' '), after: twoDecisions('x', 'x'), failure: 500 });
+  assert.equal(fake.error.status, 500);
+  assert.deepEqual([fake.added, fake.removed, fake.notes], [[], [], []]);
 });

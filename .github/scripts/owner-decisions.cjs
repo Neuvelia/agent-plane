@@ -4,28 +4,73 @@
 
 // "##" in comments and agent-written bodies, "###" where an issue form renders
 // the "Owner decisions" field. The section ends at the next heading.
-const SECTION = /^#{2,3}\s+Owner decisions\s*$/m;
-const NEXT_SECTION = /^#{1,3}\s/m;
+const SECTION = /^#{2,3}\s+Owner decisions\s*$/;
+const NEXT_SECTION = /^#{1,3}\s/;
 const DECISION = /^\*\*(D\d+)\./;
 const OPTION = /^\s*[-*]\s+\[( |x|X)\]\s+(?:([A-Z])[:.)]\s*)?.*?(?:`→\s*([A-Za-z]+)`)?\s*$/;
 const OUTCOMES = new Set(['ready', 'adr', 'spec', 'split', 'blocked', 'close']);
 
+const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
+const COMMENT_BLOCK = /^ {0,3}<!--/;
+const INLINE_COMMENT = /<!--.*?-->/g;
+const CODE_SPAN = /(?<!`)(`+)(?!`)[^`]+\1/g;
+const HIDING_MARKUP = /<[!?]/;
+
+// blockEnd returns the index of the last line of the block opened at start: the
+// first line that closes it, or the last line of the text when none does.
+function blockEnd(lines, start, closes) {
+  const end = lines.findIndex((line, index) => index >= start && closes(line));
+  return end === -1 ? lines.length - 1 : end;
+}
+
+// visibleLines returns the lines a reader sees as text: without fenced code and
+// HTML comments, which GitHub hides to the end of the text when unclosed. It
+// returns null when other hidden markup is left (for example a comment opened in
+// the middle of a line), because then the reader may see something else.
+function visibleLines(text) {
+  const lines = (text || '').split(/\r\n|\r|\n/);
+  const visible = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const fence = FENCE.exec(lines[index]);
+    if (fence) {
+      const close = new RegExp(`^ {0,3}${fence[1][0]}{${fence[1].length},}\\s*$`);
+      index = blockEnd(lines, index + 1, (line) => close.test(line));
+      continue;
+    }
+    if (COMMENT_BLOCK.test(lines[index])) {
+      index = blockEnd(lines, index, (line) => line.includes('-->'));
+      // GitHub renders the rest of the closing line as HTML, not as Markdown.
+      const rest = lines[index].split('-->').slice(1).join('-->');
+      if (HIDING_MARKUP.test(rest.replace(INLINE_COMMENT, ''))) return null;
+      continue;
+    }
+    const line = lines[index].replace(INLINE_COMMENT, '');
+    if (HIDING_MARKUP.test(line.replace(CODE_SPAN, ''))) return null;
+    visible.push(line);
+  }
+  return visible;
+}
+
+// section returns the lines of the only Owner decisions section, or null when
+// there is none or more than one: then it is unclear which one was answered.
 function section(text) {
-  const start = SECTION.exec(text || '');
-  if (!start) return null;
-  const rest = text.slice(start.index + start[0].length);
-  const end = NEXT_SECTION.exec(rest);
-  return end ? rest.slice(0, end.index) : rest;
+  const lines = visibleLines(text);
+  if (lines === null) return null;
+  const starts = lines.flatMap((line, index) => (SECTION.test(line) ? [index] : []));
+  if (starts.length !== 1) return null;
+  const rest = lines.slice(starts[0] + 1);
+  const end = rest.findIndex((line) => NEXT_SECTION.test(line));
+  return end === -1 ? rest : rest.slice(0, end);
 }
 
 // parse returns the decisions in order: [{id, options: [{key, checked, outcome}]}],
-// or null when the text has no Owner decisions section. An option without a
-// known marker has outcome "unknown", which never counts as ready.
+// or null when the text has no single, visible Owner decisions section. An option
+// without a known marker has outcome "unknown", which never counts as ready.
 function parse(text) {
   const body = section(text);
   if (body === null) return null;
   const decisions = [];
-  for (const line of body.split('\n')) {
+  for (const line of body) {
     const header = DECISION.exec(line.trim());
     if (header) {
       decisions.push({ id: header[1], options: [] });
@@ -57,10 +102,27 @@ function evaluate(decisions) {
   return { complete: true, ready: chosen.every((item) => item.outcome === 'ready'), chosen };
 }
 
+// ticksChanged says whether the edit from before to after set the ticks. With
+// the same decisions and options it compares the boxes. When those differ, old
+// and new ticks cannot be matched, so the ticks count only if the old text had
+// none anywhere, not even in a hidden or malformed section.
+function ticksChanged(before, after) {
+  const now = options(after);
+  const was = options(before);
+  if (was.length > 0 && was.length === now.length && was.every((option, index) => option.name === now[index].name)) {
+    return was.some((option, index) => option.checked !== now[index].checked);
+  }
+  return now.some((option) => option.checked) && !/\[[xX]\][^\n]*→/.test(before);
+}
+
+function options(text) {
+  return (parse(text) || []).flatMap(({ id, options: list }) => list.map(({ key, checked }) => ({ name: `${id}${key}`, checked })));
+}
+
 // summary is a stable one-line key of the chosen options, used to post the
 // follow-up comment only once per set of answers.
 function summary(chosen) {
   return chosen.map((item) => `${item.id}=${item.key}:${item.outcome}`).join(';');
 }
 
-module.exports = { parse, evaluate, summary };
+module.exports = { parse, evaluate, ticksChanged, summary };

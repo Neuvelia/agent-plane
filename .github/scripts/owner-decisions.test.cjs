@@ -1,7 +1,7 @@
 // Run with: node --test .github/scripts/owner-decisions.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, evaluate, summary } = require('./owner-decisions.cjs');
+const { parse, evaluate, ticksChanged, summary } = require('./owner-decisions.cjs');
 
 const comment = (d1, d2) => `## Owner decisions
 
@@ -73,4 +73,70 @@ test('a decision without options is incomplete', () => {
 test('an issue form field renders the section as a level-3 heading', () => {
   const body = '### Feature ID\n\nF2.5b\n\n### Owner decisions\n\n**D1. Q?**\n- [x] A: x `→ ready`\n\n### Autonomy\n\nNeeds me\n- [x] not an option `→ adr`\n';
   assert.deepEqual(evaluate(parse(body)).chosen, [{ id: 'D1', key: 'A', outcome: 'ready' }]);
+});
+
+const answers = (a, b, heading = '## Owner decisions') =>
+  `${heading}\n\n**D1. Q?**\n- [${a}] A: x \`→ ready\`\n- [${b}] B: y \`→ ADR\`\n`;
+
+test('a section hidden in a comment or a code block does not count', () => {
+  const visible = answers(' ', 'x');
+  const hidden = answers('x', ' ');
+  const texts = {
+    comment: `<!--\n${hidden}-->\n\n${visible}`,
+    'comment closed in a later line': `<!-- a\n${hidden}b --> c\n${visible}`,
+    'backtick fence': `\`\`\`markdown\n${hidden}\`\`\`\n\n${visible}`,
+    'longer tilde fence': `~~~~\n${hidden}~~~\n~~~~\n${visible}`,
+    'unclosed comment after the section': `${visible}\n<!-- a\n${hidden}`,
+    'unclosed fence after the section': `${visible}\n\`\`\`\n${hidden}`,
+  };
+  for (const [name, text] of Object.entries(texts)) {
+    assert.deepEqual(parse(text), parse(visible), name);
+    assert.deepEqual(parse(text.replace(/\n/g, '\r\n')), parse(visible), `${name}, CRLF`);
+  }
+  assert.equal(parse(`<!-- a\n${hidden}`), null);
+  assert.equal(parse(`\`\`\`\n${hidden}`), null);
+});
+
+test('a text with two visible sections is refused', () => {
+  assert.equal(parse(`${answers('x', ' ')}\n${answers(' ', ' ')}`), null);
+  assert.equal(parse(`${answers('x', ' ')}\n${answers(' ', ' ', '### Owner decisions')}`), null);
+});
+
+test('markup that can hide part of the text in another way is refused', () => {
+  for (const line of ['- <!-- a', '<!-- a --> <!-- b', '<?', '<![CDATA[']) {
+    assert.equal(parse(`${line}\n\n${answers('x', ' ')}`), null, line);
+  }
+  assert.notEqual(parse(`The marker is \`<!--\` here.\n\n${answers('x', ' ')}`), null);
+  assert.notEqual(parse(`Text <!-- note --> here.\n\n${answers('x', ' ')}`), null);
+});
+
+test('ticking, unticking or moving a tick changes the ticks', () => {
+  assert.equal(ticksChanged(answers(' ', ' '), answers('x', ' ')), true);
+  assert.equal(ticksChanged(answers('x', 'x'), answers('x', ' ')), true);
+  assert.equal(ticksChanged(answers('x', ' '), answers(' ', 'x')), true);
+});
+
+test('an edit that leaves the ticks alone does not change them', () => {
+  const ticked = answers('x', ' ');
+  assert.equal(ticksChanged(ticked, `Intro\n\n${ticked}`), false);
+  assert.equal(ticksChanged(ticked, ticked.replace(/\n/g, '\r\n')), false);
+  assert.equal(ticksChanged(ticked, ticked.replace('A: x', 'A: fixed typo')), false);
+  assert.equal(ticksChanged(ticked, ticked.replace('[x]', '[X]')), false);
+});
+
+test('a new section with ticks counts when the old text had none', () => {
+  assert.equal(ticksChanged('', answers('x', ' ')), true);
+  assert.equal(ticksChanged('- [x] done\n', `- [x] done\n\n${answers('x', ' ')}`), true);
+});
+
+test('ticks that an edit only uncovers or restructures do not count', () => {
+  const ticked = answers('x', ' ');
+  const before = {
+    fenced: `\`\`\`\n${ticked}\`\`\`\n`,
+    commented: `<!--\n${ticked}-->\n`,
+    'wrong heading': answers('x', ' ', '## Owner decision'),
+    'two sections': `${ticked}\n${answers(' ', ' ')}`,
+    'another open decision': `${ticked}\n**D2. Q?**\n- [ ] A: x \`→ ADR\`\n`,
+  };
+  for (const [name, text] of Object.entries(before)) assert.equal(ticksChanged(text, ticked), false, name);
 });
