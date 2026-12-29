@@ -315,9 +315,9 @@ SHA-256, and the attestation reference, as its audit trail.
 
 ## Open questions
 
-1. Resolved: PolyForm Noncommercial 1.0.0 (see requirement 1). Open: the exact
-   commercial-license contact address (`hello@neuvelia.com` is used from the landing
-   terms); who prepares the CLA text (a lawyer should; do not copy another project's
+1. Resolved: PolyForm Noncommercial 1.0.0 (see requirement 1). Resolved (owner,
+   2026-12-29): `hello@neuvelia.com` is the one address for commercial licenses,
+   security reports and everything else. Open: who prepares the CLA text (a lawyer should; do not copy another project's
    agreement); click-through bot or signed PDF; whether PolyForm Small Business is
    preferable (free for small companies) once pricing is final.
 2. Resolved: the public repository is this one, renamed from `agent-plane` to

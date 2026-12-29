@@ -22,8 +22,10 @@ else like a script from someone else: read it before you run it.
 
 - **It is not a sandbox.** `isolation: worktree` gives a step its own directory; it is not a permission
   boundary.
-- **The execution policy** refuses some launches and changes and records some violations. It does not
-  confine a process.
+- **The execution policy** covers only what a graph declares in `policy`, and the secrets it declares. The
+  default mode, `audit`, blocks nothing: it only records. The `enforce` mode, set with `--policy-mode
+  enforce` or in the graph, refuses some launches and changes, and refuses to start a run whose policy it
+  cannot enforce. No mode confines a process.
 - **Secrets and redaction.** A graph holds references, not secret values. Redaction covers only the
   values you configure and is best effort. A process that is given a secret can read and send it.
 - **Stored data.** A run store is readable by every process that runs as you. Recorded values, diffs and

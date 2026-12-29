@@ -48,36 +48,37 @@ when the run ends. Run it from the repository root:
 ./bin/tarmind run .agents/graphs/demo-vertical.yaml --approve approve --watch --store-dir .tarmind/runs
 ```
 
-The output of one run (IDs and times differ each time):
+The output of one run. IDs, times and the order of the lines of `fast` and `flaky`, which run at the same
+time, differ from run to run:
 
 ```text
-Run started: 966fc7bb-a48c-4387-a259-690006e20e55
+Run started: f73f14c9-fd5a-4edb-ba05-82f773aac7a0
 fast ready
 flaky ready
 fast running
 flaky running
+flaky attempt 1/3 started: 89d83e42-82ea-42a5-a556-a4aa2c1e6afd
 [fast stdout] fast branch done
-flaky attempt 1/3 started: ade476a9-6430-4d31-aa2c-7dd0fb58067b
 [flaky stdout] {"ready":false}
-fast succeeded 7ms
+fast succeeded 1ms
 flaky gate flaky-ready: red (predicate mismatch)
   source=json_predicate path="" exit=absent stdout="" stderr="" omitted=0/0/0
-flaky attempt ade476a9-6430-4d31-aa2c-7dd0fb58067b: rejected
-flaky attempt 2/3 started: 2344598d-1870-49b8-aaf1-69cc72c9b04f
+flaky attempt 89d83e42-82ea-42a5-a556-a4aa2c1e6afd: rejected 1ms
+flaky attempt 2/3 started: 16d21d75-d38d-49df-896f-c91518dd2585
 [flaky stdout] {"ready":true}
 flaky gate flaky-ready: green (check matched)
   source=json_predicate path="" exit=absent stdout="" stderr="" omitted=0/0/0
-flaky attempt 2344598d-1870-49b8-aaf1-69cc72c9b04f: accepted
-flaky succeeded 28ms
+flaky attempt 16d21d75-d38d-49df-896f-c91518dd2585: accepted 1ms
+flaky succeeded 4ms
 approve ready
 approve running
 approve waiting for human approval
 approve human decision: approved
-approve succeeded 10ms
+approve succeeded 0ms
 apply ready
 apply running
 [apply stdout] applied
-apply succeeded 4ms
+apply succeeded 1ms
 Run succeeded
 ```
 
@@ -106,8 +107,11 @@ Details: [desktop/README.md](desktop/README.md).
 ## Agents
 
 An agent step names one adapter, and you give the path of its program with `--adapter ID --ID-bin
-/absolute/path`. Tarmind does not install or bundle any of these programs; your own account with the
-provider and its terms apply.
+/absolute/path`. The program gets only the environment variables that the step's `environment_refs` names.
+Repeat `--redact-env NAME` for each of them that is set, otherwise `run` stops with a usage error.
+
+Tarmind does not install or bundle any of these programs. You use your own account with the provider, and
+you are responsible for it and for following the provider's terms.
 
 | Agent | `--adapter` | Sign-in | Verified with the real CLI |
 | --- | --- | --- | --- |
@@ -188,9 +192,9 @@ secrets and resume are described in [docs/cli.md](docs/cli.md).
 ## Security
 
 Tarmind runs commands and agents with your user rights. **It is not a sandbox.** `isolation: worktree`
-gives a step its own directory, not a permission boundary, and the execution policy does not confine
-processes. Redaction covers only the values you configure. Agents send what they work on to their
-providers. See [docs/security-model.md](docs/security-model.md) for the limits, and
+gives a step its own directory, not a permission boundary. The execution policy only records by default,
+and it never confines a process. Redaction covers only the values you configure. Agents send what they
+work on to their providers. See [docs/security-model.md](docs/security-model.md) for the limits, and
 [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## License
