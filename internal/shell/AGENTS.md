@@ -11,6 +11,7 @@ runtime owns scheduling, accepted node values, loops and event emission.
 | Shell configuration, input-to-environment mapping, process lifecycle, output ports and typed failures | `executor.go` |
 | `config.isolation` values (F3.1c); the runtime owns eligibility and moves `cwd` | `isolation.go` |
 | Command resolution and launcher checks (F3.9 requirement 12, F3.9a T5) | `launch.go`, `launch_forms.go`, `launch_windows.go`, `launch_other.go` |
+| Write confinement port and its refusals (F3.9 requirement 13, F3.9b T8) | `confine.go` |
 | Shell unit and process-lifecycle tests | `executor_test.go` |
 | Graph bindings and declared port types | `internal/graph/AGENTS.md` |
 | Scheduling, log redaction, attempt IDs and acceptance | `internal/runtime/AGENTS.md` |
@@ -128,11 +129,20 @@ feature spec and, where root policy requires it, an ADR.
   (F3.9a T6a). `ResolveLaunch` applies the same checks to a command another
   runner starts, the loop's `test_command` Gate, and returns the path to start.
 
+- `Request.Launch.Writes`, when declared, holds the command to its `paths.write`
+  directories through `Executor.Confiner` (ADR-0094). It is only enforced, never
+  audited here. No confiner, a pattern that names a file or a confinement that
+  failed is an `enforcement_unavailable` refusal and the command does not run; a
+  confined command that cannot be executed is a start failure. The process the
+  tree owns is the helper that becomes the command, with the same process ID.
+
 ## Choose regression tests
 
 - Config, argv, cwd, environment and input mapping: `executor_test.go`.
 - Command resolution and launcher checks: `launch_test.go`,
   `launch_unix_test.go`, `launch_windows_test.go`.
+- Write confinement: `confine_test.go` (fakes), `internal/adapter/confine` (the
+  kernel) and `cmd/tarmind/policy_confine_linux_test.go` (the CLI).
 - Start/exit/output failure evidence, cancellation, inherited pipes and log
   chunks: `executor_test.go`.
 - Loop attempt injection, reserved variable and CLI red/green/exhaustion:

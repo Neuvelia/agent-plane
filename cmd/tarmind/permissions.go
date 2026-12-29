@@ -106,10 +106,11 @@ func permissionsPreview(server graph.PolicyMode, checks gitChecks) api.Permissio
 // policy_blocked (F3.9a T6a; owner decisions D2=A of #376 and #407).
 // AgentWorktreeIntegrationChecks is set because the runtime checks an isolated
 // Agent's changes and worktree.Manager.Integrate refuses an out-of-scope one
-// (F3.9a T7; owner decision 2026-12-22 on PR #401). F3.9b adds the kernel
-// mechanisms.
+// (F3.9a T7; owner decision 2026-12-22 on PR #401). ShellWriteConfinement is set
+// because nodeExecutor gives the Shell launcher the Landlock helper that main
+// answers (F3.9b T8, ADR-0094).
 func builtMechanisms() permissions.Mechanisms {
-	return permissions.Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true}
+	return permissions.Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true, ShellWriteConfinement: true}
 }
 
 // policyModeFlag registers --policy-mode (F3.9 requirement 4): the runner's

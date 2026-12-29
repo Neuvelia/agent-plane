@@ -29,6 +29,7 @@ func heldOptions(mode graph.PolicyMode) runtime.Options {
 		Mechanisms: permissions.Mechanisms{ShellWriteConfinement: true, ShellNetworkIsolation: true},
 		WorkTrees:  everyWorkTree{},
 	}
+	options.WorkspaceScanner = writeScanner() // audit mode reads the written files
 	return options
 }
 
@@ -62,11 +63,16 @@ func producerThenHuman(dir string, policy map[string]any) *graph.Definition {
 	return d
 }
 
+// launchingComposition takes the launcher rules a held paths.write needs.
+type launchingComposition struct{ composition }
+
+func (launchingComposition) EnforcesLaunch(string) bool { return true }
+
 // evidencedShell fabricates node_evidence with an empty change list. A real
 // Shell node records none and therefore never reads L1; the fake lets a real
 // run show that only the permissions then separate a producer from L1, which
 // no Agent run can while Agent network cannot be held. before runs first.
-func evidencedShell(before func()) composition {
+func evidencedShell(before func()) launchingComposition {
 	c := compose(newLoopAdapter())
 	c.hook = func(context.Context, string, graph.NodeDefinition, map[string]graph.Value, runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 		if before != nil {
@@ -74,7 +80,7 @@ func evidencedShell(before func()) composition {
 		}
 		return map[string]graph.Value{"text": graph.NewStringValue("made")}, &events.NodeEvidencePayload{ChangedFiles: []events.ChangedFile{}}, nil
 	}
-	return c
+	return launchingComposition{c}
 }
 
 func approvalLevel(t *testing.T, d *graph.Definition, e runtime.Executor, options runtime.Options) *events.BlastRadius {

@@ -126,7 +126,7 @@ func remedy(nodeType, permission string) string {
 	}
 	switch permission {
 	case events.PolicyPermissionPathsWrite:
-		return "this version cannot limit where a Shell step writes; " + audit
+		return "limiting where a Shell step writes needs Linux with Landlock (kernel 6.2 or newer), patterns that name folders (ending in / or /**, and ./ for the whole cwd), no isolation: worktree and no test_command check on the step; otherwise " + audit
 	case events.PolicyPermissionNetwork:
 		return "this version cannot limit the network of a Shell step; " + audit
 	}
