@@ -133,3 +133,50 @@ func TestBuildDropsWhatJSONCannotCarry(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestEngineVersionMustBeAVersionNumber(t *testing.T) {
+	for version, want := range map[string]string{
+		"0.0.0-dev":                            "0.0.0-dev",
+		"0.0.0":                                "0.0.0",
+		"1.2.3-alpha.4":                        "1.2.3-alpha.4",
+		"v1.2.3-rc.1":                          "v1.2.3-rc.1",
+		"v1.2.3+dirty":                         "v1.2.3+dirty",
+		"v0.0.0-20261229120000-0123456789ab":   "v0.0.0-20261229120000-0123456789ab",
+		"v1.2.4-0.20261229120000-0123456789ab": "v1.2.4-0.20261229120000-0123456789ab",
+		"v1.2.3-rc.1.0.20261229120000-0123456789ab+dirty": "v1.2.3-rc.1.0.20261229120000-0123456789ab+dirty",
+		"":                unknown,
+		"my-host":         unknown,
+		"1.2":             unknown,
+		"10.20.30.40":     unknown,
+		"1.2.3-my-branch": unknown,
+		"1.2.3+my.host":   unknown,
+		"1.2.3-dev\ntext": unknown,
+	} {
+		if got := checkRuntime(Runtime{Version: version}).Version; got != want {
+			t.Errorf("runtime version %q: got %q, want %q", version, got, want)
+		}
+		if got := checkCapabilities(Capabilities{Engine: Engine{Version: version}}).Engine.Version; got != want {
+			t.Errorf("engine version %q: got %q, want %q", version, got, want)
+		}
+	}
+}
+
+// roadmap: F3.11-AC1
+// The store reader refuses such a log already; the allowlist must not rely on it.
+func TestRunFieldsOutsideTheirFormatAreAbsent(t *testing.T) {
+	hash := "sha256-v0:" + strings.Repeat("0123456789abcdef", 4)
+	for name, c := range map[string]struct {
+		facts RunFacts
+		want  Run
+	}{
+		"known values":             {RunFacts{GraphVersion: hash, Reason: "node_timeout"}, Run{GraphVersion: hash, Reason: "node_timeout"}},
+		"unknown reason":           {RunFacts{Reason: "my-project"}, Run{}},
+		"text after a graph hash":  {RunFacts{GraphVersion: hash + "-text"}, Run{}},
+		"text before a graph hash": {RunFacts{GraphVersion: "text-" + hash}, Run{}},
+	} {
+		c.facts.Status, c.want.Status = "failed", "failed"
+		if got := checkRun(c.facts); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %+v, want %+v", name, got, c.want)
+		}
+	}
+}

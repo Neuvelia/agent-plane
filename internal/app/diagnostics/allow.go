@@ -17,8 +17,12 @@ var (
 	runIDPattern        = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	graphVersionPattern = regexp.MustCompile(`^sha256-v0:[0-9a-f]{64}$`)
 	platformPattern     = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
-	buildVersionPattern = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,64}$`)
-	goVersionPattern    = regexp.MustCompile(`^go[0-9]{1,3}(\.[0-9]{1,3}){0,2}((rc|beta)[0-9]{1,3})?`)
+	// buildVersionPattern admits three numbers, the pre-release labels of this
+	// project and the pseudo-versions of the Go command. The version is stamped at
+	// link time, so any other suffix could be a branch or host name.
+	buildVersionPattern = regexp.MustCompile(`^v?[0-9]{1,6}(\.[0-9]{1,6}){2}` +
+		`(-dev|(-(alpha|beta|rc)(\.[0-9]{1,6})?)?((-|-0\.|\.0\.)[0-9]{14}-[0-9a-f]{12})?)(\+dirty)?$`)
+	goVersionPattern = regexp.MustCompile(`^go[0-9]{1,3}(\.[0-9]{1,3}){0,2}((rc|beta)[0-9]{1,3})?`)
 	// toolVersionPattern keeps only the leading numbers of a version a tool
 	// printed: a suffix can be any text, such as a host name.
 	toolVersionPattern = regexp.MustCompile(`^[0-9]{1,6}(\.[0-9]{1,6}){0,2}`)
