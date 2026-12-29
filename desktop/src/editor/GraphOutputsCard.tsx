@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button, Card, StateMessage } from '../ui/primitives'
+import { clearSubmitted } from './clearSubmitted'
 import { outputChoices, outputOptions, outputRows } from './graphData'
 import type { Definition, Op } from './types'
 import type { GraphDocument } from './useGraphDocument'
@@ -74,8 +75,8 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
               if (!name.trim() || !from) return
               void send([{ op: 'set_graph_output', id: name.trim(), from }], t('editor.graphOutputs.announce.set', { name: name.trim(), from })).then((ok) => {
                 if (ok) {
-                  setName('')
-                  setFrom('')
+                  setName(clearSubmitted(name))
+                  setFrom(clearSubmitted(from))
                 }
               })
             }}

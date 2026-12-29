@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 import { Button } from '../../ui/primitives'
+import { clearSubmitted } from '../clearSubmitted'
 import type { EdgeDef, NodeDef, NodeInfo, NodeTypeDescriptor, Op, QueryResult } from '../types'
 import type { GraphDocument } from '../useGraphDocument'
 import { AdvancedSection } from './AdvancedSection'
@@ -136,7 +137,7 @@ function GateInputs(p: Props) {
           className="row ins-row"
           onSubmit={(e) => {
             e.preventDefault()
-            if (name.trim()) void p.edits.apply([{ op: 'set_loop_gate_input', node: p.nodeId, port: name.trim(), type, required: true }], 'loop.inputs').then((ok) => ok === true && setName(''))
+            if (name.trim()) void p.edits.apply([{ op: 'set_loop_gate_input', node: p.nodeId, port: name.trim(), type, required: true }], 'loop.inputs').then((ok) => ok === true && setName(clearSubmitted(name)))
           }}
         >
           <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('inspector.ports.newName')} placeholder={t('inspector.ports.newName')} />
