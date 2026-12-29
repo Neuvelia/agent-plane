@@ -1,5 +1,6 @@
+import { statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { locateSidecar } from '../electron/sidecar.cjs'
 
@@ -23,10 +24,17 @@ describe('desktop package configuration', () => {
   })
 
   it('[REL1-AC1] copies the sidecar to the one path a packaged app resolves', () => {
-    expect(config.extraResources).toEqual([{ from: 'release-sidecar/tarmind', to: 'bin/tarmind' }])
+    expect(config.extraResources[0]).toEqual({ from: 'release-sidecar/tarmind', to: 'bin/tarmind' })
     const resources = join('Tarmind.app', 'Contents', 'Resources')
     const r = locateSidecar({ packaged: true, resourcesPath: resources, platform: 'darwin', repoRoot: 'repo', env: {}, exists: () => true })
     expect(r.path).toBe(join(resources, ...config.extraResources[0]!.to.split('/')))
+  })
+
+  // roadmap: REL1-AC14
+  it('[REL1-AC14] puts LICENSE, NOTICE and THIRD_PARTY_NOTICES into the resources, beside the engine only', () => {
+    const [, ...licenses] = config.extraResources
+    expect(licenses).toEqual(['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES'].map((name) => ({ from: `../${name}`, to: name })))
+    for (const { from } of licenses) expect(statSync(resolve(__dirname, '..', from)).size, from).toBeGreaterThan(0)
   })
 
   it('[REL1-AC1] keeps sources, tests, Storybook, source maps and node_modules out of the app', () => {

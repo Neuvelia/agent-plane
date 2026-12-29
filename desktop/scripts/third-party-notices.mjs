@@ -65,6 +65,12 @@ function fontEntries() {
     .map((name) => entry(`Bundled font: ${name}`, read(join(dir, name))));
 }
 
+// The full text of the Apache License 2.0: a module that is partly under it may
+// only link to the text, and whoever receives the program has to get a copy.
+function apacheEntry() {
+  return entry('Apache License, Version 2.0 (full text)', read(join(desktop, 'scripts', 'apache-2.0.txt')));
+}
+
 const header = `THIRD PARTY NOTICES
 
 Software of others that is built into the tarmind command, and the production
@@ -74,4 +80,4 @@ desktop/scripts/third-party-notices.mjs; do not edit. The license files of
 Electron and Chromium are not repeated here.
 `;
 
-writeFileSync(join(root, 'THIRD_PARTY_NOTICES'), [header, ...goEntries(), ...npmEntries(), ...fontEntries()].join('\n'));
+writeFileSync(join(root, 'THIRD_PARTY_NOTICES'), [header, ...goEntries(), ...npmEntries(), ...fontEntries(), apacheEntry()].join('\n'));

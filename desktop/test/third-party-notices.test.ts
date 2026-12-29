@@ -48,4 +48,10 @@ describe('third-party notices [REL1-AC8]', () => {
     const differing = fonts.filter((file) => !hasEntry(`Bundled font: ${file}`, text(`src/design/fonts/${file}`)));
     expect(differing).toEqual([]);
   });
+
+  it('holds the full text of the Apache License 2.0', () => {
+    const apache = text('scripts/apache-2.0.txt');
+    expect(apache).toContain('TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION');
+    expect(hasEntry('Apache License, Version 2.0 (full text)', apache)).toBe(true);
+  });
 });
