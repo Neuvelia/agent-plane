@@ -315,6 +315,6 @@ describe('agent bridge (F2.14 requirement 6)', () => {
     expect(main).toContain("ipcMain.handle('ap:restartEngine', async () =>")
     expect(main).toContain('env: plan.env')
     // A renderer run start passes the restart gate, so a restart cannot cancel it.
-    expect(main).toContain("if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(")
+    expect(main).toContain('if (startsRun(method, requestPath)) return restartGate.startRun(')
   })
 })

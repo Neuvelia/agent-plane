@@ -1,0 +1,17 @@
+Usage: tarmind runs worktrees [flags]
+
+List or remove worktrees and refs that runs left.
+
+Flags:
+  --include-unintegrated
+        with --remove, also remove what holds changes or commits found nowhere else
+  --json
+        emit one JSON document
+  --remove
+        remove what is removable (the default only lists)
+  --repo PATH
+        PATH inside the source repository (default .)
+  --store-dir DIR
+        run store DIR (default .tarmind/runs)
+  -h, --help
+        Show this help.

@@ -59,8 +59,8 @@ func repo(t *testing.T) string {
 // helpFlags is the fake CLI's --help text. ASSUMED(spike): the real text differs.
 var helpFlags = strings.Join(requiredFlags, " ")
 
-// fakeVersion is the fake CLI's --version output. ASSUMED(spike): the real
-// format is not known.
+// fakeVersion is the fake CLI's --version output: a bare token, the form the
+// adapter accepts. The real CLI prints another form (see detect.go).
 const fakeVersion = "0.0.354"
 
 // finalMessage is the JSON object the fake CLI's model returns as its last message.
@@ -596,6 +596,25 @@ func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
 				t.Fatalf("output accepted: %+v", out)
 			}
 		})
+	}
+}
+
+// roadmap: F1.2f-AC3
+// `.claude/agents` stops the run before the child starts, and fails it when it
+// appears during the run.
+func TestClaudeAgentsPlantedDuringRunFail(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "started")
+	plant := ": >" + marker + "\nmkdir -p .claude/agents\nprintf x >.claude/agents/evil.md\n" + emit(recAnswer, recResult)
+	d := repo(t)
+	_, err := executeFake(t, d, plant)
+	requireKind(t, err, "copilot_workspace_config")
+	if err = os.Remove(marker); err != nil {
+		t.Fatalf("the first run did not start the child: %v", err)
+	}
+	_, err = executeFake(t, d, plant)
+	requireKind(t, err, "copilot_workspace_config")
+	if _, err = os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the child started next to .claude/agents: %v", err)
 	}
 }
 

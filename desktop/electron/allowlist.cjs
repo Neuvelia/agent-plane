@@ -13,6 +13,8 @@ const RULES = [
   ['POST', new RegExp(`^/runs/${ID}/decisions/${ID}$`)],
   // Cancel one run (ADR-0079): no body, see BODY_RULES.
   ['POST', new RegExp(`^/runs/${ID}/cancel$`)],
+  // Resume one interrupted run (F3.3a): only `retry`, see BODY_RULES.
+  ['POST', new RegExp(`^/runs/${ID}/resume$`)],
   ['GET', /^\/approvals$/],
   ['POST', /^\/graphs\/(validate|open|stat|edit)$/],
   ['PUT', /^\/graphs\/save$/],
@@ -45,6 +47,8 @@ const BODY_RULES = [
   // own mode and the graph give.
   ['POST', /^\/graphs\/permissions$/, ['grant']],
   ['POST', new RegExp(`^/runs/${ID}/cancel$`), []],
+  // The desktop decides no approval here: the approval panel does (F3.3a).
+  ['POST', new RegExp(`^/runs/${ID}/resume$`), ['retry']],
 ]
 
 function isBodyAllowed(method, requestPath, body) {
@@ -55,4 +59,11 @@ function isBodyAllowed(method, requestPath, body) {
   return Object.keys(body).every((key) => rule[2].includes(key))
 }
 
-module.exports = { isAllowed, isBodyAllowed, ID }
+const RESUME_PATH = new RegExp(`^/runs/${ID}/resume$`)
+
+/** A request that makes the engine execute a run: a restart must not cancel it (ADR-0060 decision 6). */
+function startsRun(method, requestPath) {
+  return method === 'POST' && (requestPath === '/runs' || RESUME_PATH.test(requestPath))
+}
+
+module.exports = { isAllowed, isBodyAllowed, startsRun, ID }

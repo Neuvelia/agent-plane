@@ -82,6 +82,9 @@ func refusedResume(refusal *resume.Refusal) *api.StartError {
 	for _, path := range lists.Paths {
 		problem.Paths = append(problem.Paths, api.RefusedPath{NodeID: path.NodeID, Path: path.Path, AcceptedBy: path.AcceptedBy})
 	}
+	for _, step := range lists.Steps {
+		problem.Steps = append(problem.Steps, api.RefusedStep{NodeID: step.NodeID, DeletesWorktree: step.DeletesWorktree, Decision: step.Decision})
+	}
 	switch {
 	case refusal.Code == resume.CodeLocked: // the holder may be this server
 		problem.Message = string(refusal.Code) + ": the run is locked: another resume of it is being checked here, or a process is running it"

@@ -9,11 +9,11 @@ import (
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
-// versionPattern matches `grok --version`.
-// ASSUMED(spike): the output is a dotted version, optionally preceded by the
-// program name and a "v" ("1.0.92", "grok 1.0.92", "grok-build v1.0.92"); the
-// real format is not known.
-var versionPattern = regexp.MustCompile(`^(?:grok[A-Za-z-]*\s+(?:version\s+)?)?v?([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)\s*$`)
+// versionPattern matches `grok --version`: a dotted version, optionally
+// preceded by the program name and a "v" and followed by the build's commit
+// hash in parentheses. "grok 1.0.122 (6601fc1d2a9d)" is recorded output
+// (docs/validation/F1.2e-grok-build-spike.md); the other forms are assumed.
+var versionPattern = regexp.MustCompile(`^(?:grok[A-Za-z-]*\s+(?:version\s+)?)?v?([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)(?:\s+\([0-9a-f]{7,40}\))?\s*$`)
 
 // requiredFlags must all appear in `grok --help`. Detection checks flag names
 // only, never record shapes, so protocol drift is caught at run time by the

@@ -141,7 +141,8 @@ outside the palette (G I only when no text field has focus). Spec:
 
 If `tarmind serve` exits while the app is open, every screen shows "The engine
 stopped." with a **Restart engine** button (F2.5 requirement 11); the app never
-restarts it because it stopped. Runs that were active are then `interrupted`. After a
+restarts it because it stopped. Runs that were active are then `interrupted`, and
+those made resumable offer Resume. After a
 restart, from here or from Settings, the app registers the files of open graphs
 again, so unsaved changes can still be saved and New run keeps the chosen graph.
 Only the same file comes back: when its path now leads elsewhere, the engine
@@ -221,6 +222,17 @@ the engine is stopped is only saved; the next start uses it.
   one through `readArtifact(runId, artifactId)`: main validates both ids, sends
   its own `Range` for the first MiB and returns at most 1 MiB as text
   (`electron/artifacts.cjs`); the content route is not on the generic allowlist.
+- **Resume is opt-in (F3.3a, ADR-0097; Linux and macOS).** Settings ->
+  Recording has "Make runs resumable", off by default. Main then starts the
+  sidecar with `--resumable`, which stores every graph input and accepted step
+  output in full, unredacted, and the launch settings in the run's folder under
+  the app's data folder; the change applies at the next app start and stays off
+  while a listed variable is unset. An interrupted run offers **Resume** in the
+  Inbox and the run inspector when `GET /runs/{id}` says a resume can be
+  attempted. Refusals are explained by their code. Steps with an unknown result
+  run again only after a confirmation; approvals are decided in the normal
+  panel. A run started from another folder than the engine works in is resumed
+  with `tarmind runs resume`.
 - **First start (F2.11, ADR-0025, ADR-0087).** On first launch (no
   `tarmind.welcome.v1` in renderer `localStorage`) the app opens setup over the
   whole window, with no sidebar and no app shortcuts, and never shows it again
