@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useI18n } from '../../i18n'
+import { PermissionsSection } from '../../permissionsView'
+import type { Permissions } from '../../usePermissions'
 import { Button, Card, Pill, StateMessage, Tag } from '../../ui/primitives'
 import type { DocState } from '../doc'
 import type { GraphDocument } from '../useGraphDocument'
@@ -21,12 +23,14 @@ interface Props {
   g: GraphDocument
   doc: DocState
   nodeId: string | null
+  /** The engine's permissions of the saved file, asked for once above the selection. */
+  permissions: Permissions
   /** The canvas's own read-only reason (parse error or anchors). */
   readOnly: boolean
   onRenamed: (id: string) => void
 }
 
-export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
+export function Inspector({ g, doc, nodeId, permissions, readOnly, onRenamed }: Props) {
   const { t } = useI18n()
   const a = doc.analysis
   const def = a.definition
@@ -176,6 +180,7 @@ export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
             </Section>
           </>
         )}
+        <PermissionsSection doc={doc} nodeId={nodeId} permissions={permissions} />
         <Disclosure title={t('inspector.section.advanced')} testId="section-advanced" initiallyOpen={(info?.advanced ?? []).length > 0}>
           <AdvancedSection entries={info?.advanced ?? []} readOnly={ro} edits={edits} prefix="adv" onSet={(key, value) => [configOp(nodeId, key, value)]} />
         </Disclosure>

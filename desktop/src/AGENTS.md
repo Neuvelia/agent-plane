@@ -17,6 +17,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | List polling, SSE replay/follow and reconnect | `hooks.ts` |
 | Navigation, shared editor lifetime and connection badge | `App.tsx`, `connection.tsx` |
 | Stopped engine (F2.5 requirement 11): the shell's state and restart, the notice on every screen, `bridgeMessage` for a rejected call, `useEngineBack` for a view that must read again | `engine.ts`, `ui/engineNotice.tsx`, `App.tsx`; the cut-off graph banner in `editor/EditorScreen.tsx` and `disconnected` in `editor/useGraphDocument.ts`; New run in `newRunSession.ts` |
+| Requested permissions (F3.9c, ADR-0039): the inspector section and the New run panel, read-only; the engine's answer only, hidden without the route | `permissionsModel.ts`, `permissionsText.ts` (the only file naming a state), `usePermissions.ts` (asks by grant for the saved file, once per version, newest answer only; called in `editor/SidePanel.tsx` and `NewRun.tsx`), `permissionsView.tsx`; `graphPermissions` in `api.ts` |
 | Runs list and approvals screens | `views.tsx`, `approvalBox.tsx` (approval box and upstream context, shared with the run inspector) |
 | Untrusted run text in views (F2.10): hidden characters marked; changed files of the approval context, all on request | `safeText.tsx` (over `editor/valueText.ts`), `contextFiles.tsx` |
 | Run inspector, revised (F2.5g, ADR-0072): verdict, "What happened" timeline, attempt detail, overview entry, styles | `inspector/model.ts` (pure), `inspector/RunInspector.tsx`, `inspector/Body.tsx` (timeline beside the selected detail), `inspector/Timeline.tsx`, `inspector/Detail.tsx`, `inspector/parts.tsx` (`CheckCard` keeps the F2.7 check facts), `inspector/Overview.tsx` (F2.5/F2.6 cards, `GraphMap.tsx`), `inspector/inspector.css` |
@@ -107,6 +108,8 @@ as implemented merely because the full spec describes it.
 
 ## Choose regression tests
 
+- Requested permissions (F3.9c): `desktop/test/permissions.test.tsx` over fixtures recorded by
+  `scripts/record-graph-fixtures.cjs` (`AP_RECORD=permissions`); stories `Screens/Inspector/Permissions*`, `Screens/New run/Permissions*`.
 - Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/tarmind/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
 - A resumed run in the inspector (F3.3 `run_resumed`: abandoned node runs, pairing of attempts inside one node run): `desktop/test/resumed-run.test.tsx`; fixture `test/fixtures/resumed-loop.json`.
 - Attempt tiers in the run inspector (F1.6b): `desktop/test/attempt-tier.test.tsx`; stories `Screens/InspectorAttemptTiers*`.

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { GRAPH_CHANGED } from './newRunSession'
 import { agentRefusal } from './agentRefusal'
 import type { ApiFailure } from './api'
@@ -83,8 +83,8 @@ function NodeEntry({ node }: { node: SummaryNode }) {
   )
 }
 
-/** The summary in place of the preflight list: adapters, Agent nodes, then Back and Start. */
-export function AgentSummary({ s }: { s: Screen }) {
+/** The summary in place of the preflight list: adapters, Agent nodes, `children`, then Back and Start. */
+export function AgentSummary({ s, children }: { s: Screen; children?: ReactNode }) {
   const { t } = useI18n()
   const heading = useRef<HTMLHeadingElement>(null)
   // The summary replaces the list the person was reading: move focus to its heading.
@@ -112,6 +112,7 @@ export function AgentSummary({ s }: { s: Screen }) {
           <NodeEntry key={n.node} node={n} />
         ))}
       </ul>
+      {children}
       <div className="nr-go">
         <span className="nr-sum mu" role="status">
           {s.busy ? t('newrun.confirm.checking') : ''}
