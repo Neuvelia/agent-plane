@@ -38,8 +38,8 @@ Codex variable outright (D4, #544 option B).
 6. **History keeps its words.** ADRs before this one, validation records, audits,
    plans, the original roadmap text and experiment logs are not rewritten;
    instructions for validations not run yet are. A test in `internal/archtest` fails
-   when the old name appears anywhere else. Until an owner updates the macOS package
-   job, the test also skips `.github/workflows/ci.yml` (#500).
+   when the old name appears anywhere else, except for `.agentplane/` in
+   `.gitignore`.
 7. **`AGENTPLANE_CODEX_BIN` is removed, not renamed** (#544). The desktop app reads it
    under no name. The program of an agent comes only from Settings, Agents, and the
    `env_fallback` source is gone. No release ever had the variable.

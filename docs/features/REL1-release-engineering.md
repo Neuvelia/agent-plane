@@ -64,8 +64,7 @@ There are no aliases for old names, nothing is migrated and nothing announces it
 nobody used the product yet; ADR-0092 lists what that means for old data and scripts. The
 desktop's Codex path variable was removed instead of renamed (#544). Event and graph schema versions did not change. ADRs before ADR-0092,
 validation records, audits, plans and experiment logs keep the name they were written
-with. `internal/archtest` fails when the old name comes back anywhere else; it skips
-`.github/workflows/ci.yml` until an owner updates the macOS package job there.
+with. `internal/archtest` fails when the old name comes back anywhere else.
 
 The GitHub repository is renamed by the owner after this change is merged.
 
