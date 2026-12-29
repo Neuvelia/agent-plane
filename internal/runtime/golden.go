@@ -16,10 +16,6 @@ import (
 // known-good patch applied. The worktree belongs to the worker of the baseline
 // and is gone when that worker returns; nothing of it is integrated.
 
-// goldenSuffix makes the directory name of the proof differ from that of the
-// node run's own isolated worktree.
-const goldenSuffix = "-golden"
-
 const goldenNoGitCode = "E_BASELINE_GOLDEN_NO_GIT"
 
 // GoldenWorkspaces is the optional capability of a WorkspaceManager that serves
@@ -126,7 +122,7 @@ func (m *runMachine) proveGolden(ctx context.Context, check goldenCheck, work co
 		return work
 	}
 	place := proof.place
-	workspace, err := place.managerFor(id).Create(ctx, place.source, string(m.result.RunID), string(m.nodes[id].NodeRunID)+goldenSuffix)
+	workspace, err := place.managerFor(id).Create(ctx, place.source, string(m.result.RunID), string(m.nodes[id].NodeRunID)+run.GoldenNodeRunSuffix)
 	if err != nil {
 		work.err = firstError(ctx, &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating the worktree of the golden proof for node %q: %w", id, err)})
 		return work

@@ -23,7 +23,9 @@ may delete and for what it does when it does not know.
 4. Ownership is proven, never assumed from a name: the run is in the given store, its log names the node run (for
    a worktree) or the node (for a ref) and the source repository, the path or ref has the documented form, and for
    a worktree the repository's own metadata names the directory back, as the removal at resume requires
-   (ADR-0070). Anything else is listed with the reason and kept.
+   (ADR-0070). Anything else is listed with the reason and kept. The temporary worktree of a golden proof
+   (F1.4c), named after the node run with `-golden` appended, follows the same rule; its content is judged against
+   the base commit, so an applied patch needs `--include-unintegrated`.
 5. Content that is held nowhere else is kept unless `--include-unintegrated` is given (D2 = A). That is, for a
    worktree, any modified, untracked or ignored file, a FIFO, socket or device, an index that differs from what
    was recorded, and a commit that no ref holds, the base commit included; and for a ref, a commit that no ref
@@ -84,6 +86,8 @@ Cons:
 ### Negative / trade-offs
 
 - Worktrees and refs of runs that are no longer in the store, or in another store, are listed and stay.
+- The log of a run without an isolated node records no source repository, so a golden worktree that such a run
+  left is listed with its run and stays.
 - A run whose recorded source directory is gone (a linked worktree that was removed, a renamed repository) keeps
   its leftovers: nothing proves any longer that this repository is the one.
 - The source repository is identified by its path. A copy of the repository put at the recorded path is taken for
