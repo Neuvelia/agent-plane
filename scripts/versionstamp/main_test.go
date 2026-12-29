@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -18,7 +19,6 @@ const (
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	// The commit is made in another time zone: the stamp must be in UTC.
 	cmd.Env = append(checkoutEnv(os.Environ()), "GIT_AUTHOR_DATE="+commitEpoch+" +0530", "GIT_COMMITTER_DATE="+commitEpoch+" +0530")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -64,6 +64,9 @@ func flagsFor(commit, date string) string {
 
 // roadmap: REL1-AC10
 func TestCleanCheckoutIsStampedWithCommitAndItsDate(t *testing.T) {
+	local := time.Local
+	time.Local = time.FixedZone("elsewhere", 9*60*60) // also on a machine in UTC the date must be converted
+	t.Cleanup(func() { time.Local = local })
 	dir, commit := newRepo(t)
 	writeFile(t, dir, "ignored", "build output")
 	if got, want := stampOf(t, dir, ""), flagsFor(commit, commitDate); got != want {

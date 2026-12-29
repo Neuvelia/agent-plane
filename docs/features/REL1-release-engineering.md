@@ -274,7 +274,8 @@ desktop-package` uses it; `make build` and a plain `go build` stamp nothing.
   `SOURCE_DATE_EPOCH` in UTC and a changed work tree marked `-dirty`; a value that was
   not stamped has no line; the packaged app compares only the first line.
 
-The other items of #503 are open and wait for the owner's decisions there.
+The other items of #503 are open. The owner decided them there on 2026-12-29 (D1 = C, D2 = A,
+D3 = A); this spec does not contain those decisions yet.
 
 Left for later REL1 steps (still open above): the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
