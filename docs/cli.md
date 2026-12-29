@@ -24,6 +24,7 @@ resumable" setting.
   `--retry NODE`; without it the command refuses and lists the flags to repeat. A retry is also refused while files
   that the interrupted node changed outside its allowed paths still differ. A node that the execution policy had
   blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run.
+- **Views.** A run of a graph with `workspace_view: integrated` cannot be resumed (`E_RESUME_WORKSPACE_VIEW`).
 - **Adapters.** A resume starts only the adapter binaries its own flags name: give `--<id>-bin ABSOLUTE_PATH` (and
   `--opencode-model`) again for each adapter that a remaining Agent node uses; another path than the first one is
   announced.
