@@ -25,6 +25,8 @@ sandbox.
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Refusal of configured filter and merge drivers | `drivers.go` |
 | Safe ref names under `refs/tarmind/` | `refs.go` |
+| What a repository holds of runs, which refs hold a commit, deleting a ref of a run (`runs worktrees`, ADR-0095) | `survey.go` |
+| What an adopted worktree holds, read through a private index and object directory (ADR-0095) | `contents.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
 

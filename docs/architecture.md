@@ -534,8 +534,8 @@ Known limits of F3.1: downstream isolated nodes do not see upstream file changes
 (every unit starts from the run's base commit and data flows through ports), standalone Shell,
 Gate and Human nodes are not isolated, Agent task text must not ask the
 agent to stage or commit (Codex's sandbox cannot write the worktree index),
-untracked and ignored source files are absent from worktrees, there is no
-`workspaces prune` (crash leftovers are `tarmind-` prefixed; pruning them is
-an F3.1 follow-up), and the feature supports Linux and macOS only.
+untracked and ignored source files are absent from worktrees, leftover
+worktrees and refs are removed only on request (`runs worktrees`, ADR-0095),
+and the feature supports Linux and macOS only.
 Readers accept every earlier schema and older streams contain none of these facts. See
 ADR-0024.

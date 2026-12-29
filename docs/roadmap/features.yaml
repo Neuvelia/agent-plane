@@ -898,9 +898,55 @@ features:
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
+      - id: F3.1-AC3
+        text: "`runs worktrees` lists the worktrees and refs of runs with a state and a reason, and changes nothing unless `--remove` is given."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesListsWithoutChangingAnything"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesOfARepositoryWithoutRunsAndUsage"
+      - id: F3.1-AC4
+        text: "Only what is proven to belong to a finished run of the store and of this repository is removed; a running or interrupted run, one whose process may be alive, and an unknown or unreadable one are kept."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesRemovesOnlyWhatIsHeldElsewhere"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsWhatItCannotAttribute"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsARunWhoseProcessMayBeAlive"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesOfTwoRepositoriesShareAStore"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsALiveAndAKilledRun"
+          - "internal/app/cleanup/verdict_test.go::TestOnlyAFinishedRunWithNothingAliveIsRemovedFrom"
+          - "internal/app/cleanup/record_test.go::TestRecordHoldsEveryCommitAndPathTheLogRecords"
+      - id: F3.1-AC5
+        text: "A worktree with changes or commits held nowhere else, and a ref whose commit no ref outside refs/tarmind contains, are removed only with `--include-unintegrated`."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesRemovesOnlyWhatIsHeldElsewhere"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsEveryKindOfContentUntilAsked"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesDoesNotCountAReplacementAsAHolder"
+          - "internal/app/cleanup/verdict_test.go::TestContentHeldNowhereElseNeedsTheFlag"
+      - id: F3.1-AC6
+        text: "A locked, moved, replaced or changed worktree, and a ref that is checked out, symbolic, moved or of an unexpected name, are kept; nothing else of the user is touched."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsAWorktreeThatIsNotAsTheRunLeftIt"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesLeavesTheUsersOwnAlone"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsARefThatIsNotAsTheRunWroteIt"
+      - id: F3.1-AC7
+        text: "Each removal repeats the checks under the run lock and has its own result; a failure gives a non-zero exit and the next call reports what is there."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesJudgesAgainBeforeEachRemoval"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesHoldsTheRunLockWhileRemoving"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesReportsARemovalThatFails"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesFinishesARemovalThatWasCutOff"
+          - "internal/store/lockrun_test.go::TestLockRunKeepsOtherWritersOut"
+      - id: F3.1-AC8
+        text: "Where worktree isolation is not supported the command says so and does nothing."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesIsNotOfferedOnWindows"
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
-    decisions: ["ADR-0024", "ADR-0082"]
+    decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
@@ -914,9 +960,9 @@ features:
         adr: ADR-0024
       - text: "Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared."
         adr: ADR-0024
-      - text: "`workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6)."
+      - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Not run on macOS."
         issue: 554
-        adr: ADR-0076
+        adr: ADR-0095
     tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"

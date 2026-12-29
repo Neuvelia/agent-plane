@@ -52,7 +52,7 @@ type worktreesRequest struct {
 func parseWorktrees(args []string) (worktreesRequest, error) {
 	var request worktreesRequest
 	fs := newFlagSet(worktreesName)
-	fs.StringVar(&request.repo, "repo", ".", "a directory of the source repository `PATH`")
+	fs.StringVar(&request.repo, "repo", ".", "`PATH` inside the source repository")
 	fs.StringVar(&request.storeDir, "store-dir", defaultStoreDir, "run store `DIR`")
 	fs.BoolVar(&request.remove, "remove", false, "remove what is removable (the default only lists)")
 	fs.BoolVar(&request.includeUnintegrated, "include-unintegrated", false, "with --remove, also remove what holds changes or commits found nowhere else")
