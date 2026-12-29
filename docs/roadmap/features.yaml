@@ -16,15 +16,6 @@ needs_decision:
   - id: F3.3-Q16
     feature: F3.3
     text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
-  - id: F3.11-Q1
-    feature: F3.11
-    text: "Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1)."
-  - id: F3.11-Q2
-    feature: F3.11
-    text: "Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2)."
-  - id: F3.11-Q3
-    feature: F3.11
-    text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
   - id: AUD-2026-12-21-Q1
     feature: F2.14
     text: "F2.14 has every criterion met and stays in_progress only for the removal of the AGENTPLANE_CODEX_BIN fallback: done with a follow-up issue [recommended], or in_progress until then? (#495, D1)"
@@ -1547,16 +1538,18 @@ features:
     kind: roadmap
     phase: 3
     priority: P1
-    status: in_progress
+    status: done
     spec: docs/features/F3.11-local-diagnostics.md
     owner_package: runner-daemon
     depends_on: ["F3.2", "F3.4"]
     acceptance:
       - id: F3.11-AC1
         text: "Bundle nie zawiera repo contents ani sekretów domyślnie."
-        status: open
-        evidence: []
-        note: "są tylko GET /capabilities i Copy diagnostics w oknie About (wersje i liczba runów, bez ścieżek; desktop/src/ui/dialogs.tsx); brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON"
+        status: met
+        evidence:
+          - "cmd/agentplane/diagnostics_test.go::TestGoldenDiagnostics"
+          - "cmd/agentplane/diagnostics_privacy_test.go::TestDiagnosticsNeverCarriesPlantedText"
+          - "internal/app/diagnostics/build_test.go::TestDocumentHasOnlyTheAllowlistedKeys"
     out_of_scope:
       - "Remote support tooling później."
     decisions: ["ADR-0025", "ADR-0076"]

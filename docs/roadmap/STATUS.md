@@ -15,7 +15,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
 | 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
-| 3 | Local Production Ready | 4/9 (44%) | 0/2 (0%) | - | not_met |
+| 3 | Local Production Ready | 4/9 (44%) | 1/2 (50%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -90,7 +90,7 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 12/14 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
-| [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | in_progress | 0/1 |  |
+| [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | done | 1/1 |  |
 
 ## Phase 4 - Connected Control Plane (v0.5)
 
@@ -206,9 +206,6 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 - **F3.3-Q13** (F3.3): What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3).
 - **F3.3-Q16** (F3.3): Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit).
-- **F3.11-Q1** (F3.11): Before T1: confirm the command name `agentplane diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1).
-- **F3.11-Q2** (F3.11): Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2).
-- **F3.11-Q3** (F3.11): Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3).
 - **AUD-2026-12-21-Q1** (F2.14): F2.14 has every criterion met and stays in_progress only for the removal of the AGENTPLANE_CODEX_BIN fallback: done with a follow-up issue [recommended], or in_progress until then? (#495, D1)
 - **AUD-2026-12-21-Q2** (F2.11): F2.14 closed the first divergence and the status diverged has no ADR: partial until F2.15 [recommended], done, or an ADR? (#495, D2)
 - **AUD-2026-12-21-Q3** (F1.5): The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)
@@ -227,7 +224,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4 i T7): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu Shella i Agenta bez isolation: worktree; zmiana izolowanego Agenta spoza paths.write nie trafia na ref integracji, a węzeł kończy się policy_blocked. Kryterium pozostaje otwarte: worktree nie jest sandboxem (zapis pod ścieżką bezwzględną poza nim nie jest widziany), a blokowanie samego zapisu wymaga F3.9b. |
 | F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
-| F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | są tylko GET /capabilities i Copy diagnostics w oknie About (wersje i liczba runów, bez ścieżek; desktop/src/ui/dialogs.tsx); brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2b-AC15 | Ręczny test z prawdziwym CLI: token z claude setup-token, ANTHROPIC_API_KEY nieustawiony, graf z docs/validation/F2.14-desktop-agents.md z environment_refs [CLAUDE_CODE_OAUTH_TOKEN] kończy się sukcesem, a token nie występuje w store ani w workspace. |  | Nie wykonany: wymaga konta Claude i prawdziwego CLI na komputerze właściciela (#382). Odczyt statyczny pakietu 2.1.355 (addendum w docs/validation/F1.2b-claude-code-spike.md) nie zastępuje uruchomienia. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |

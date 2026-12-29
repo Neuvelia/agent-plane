@@ -83,7 +83,7 @@ feature contract.
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
 | `F3.9d-blast-radius-v0.md` | Done: T1-T5 implemented (levels L1-L3 computed by the engine, `approval_requested.blast_radius` in event schema 20, shown in the approval panel and Inbox; reads the permissions and violations F3.9a records); ADR-0078 accepted (#187) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
-| `F3.11-local-diagnostics.md` | Draft; ADR-0076 proposed; allowlisted local diagnostics file, no code yet |
+| `F3.11-local-diagnostics.md` | Implemented; ADR-0076 accepted; `agentplane diagnostics` writes an allowlisted local health report |
 | `F3.1c-shell-workspace-isolation.md` | Implemented on Linux and macOS; ADR-0041 accepted; extends ADR-0024 to loop Shell producers in `units` (#189); AC10 open for Windows (#324) |
 | `F2.3b-json-field-selection.md` | Implemented (`select`, graph schema v1, event schema 16); ADR-0040 accepted (#185) |
 
