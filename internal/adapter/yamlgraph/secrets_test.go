@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 const secretsGraphHead = `
@@ -112,7 +112,7 @@ func TestValidateSecretEnvUndeclaredInvalidNameAndNodeTypes(t *testing.T) {
 		{"non-string secret", shellNode("a", "      secret_env: {GH_TOKEN: 7}\n"), "E_SECRET_ENV_INVALID"},
 		{"not a mapping", shellNode("a", "      secret_env: [gh_token]\n"), "E_SECRET_ENV_INVALID"},
 		{"invalid env name", shellNode("a", "      secret_env: {\"A=B\": gh_token}\n"), "E_SECRET_ENV_NAME_INVALID"},
-		{"reserved env name", shellNode("a", "      secret_env: {agentplane_attempt: gh_token}\n"), "E_SECRET_ENV_NAME_INVALID"},
+		{"reserved env name", shellNode("a", "      secret_env: {tarmind_attempt: gh_token}\n"), "E_SECRET_ENV_NAME_INVALID"},
 		{"duplicate env name", shellNode("a", "      secret_env: {GH_TOKEN: gh_token, gh_token: gh_token}\n"), "E_SECRET_ENV_DUPLICATE"},
 		{"agent node", "  a:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /w\n      task: t\n      secret_env: {GH_TOKEN: gh_token}\n", "E_SECRET_ENV_AGENT_UNSUPPORTED"},
 		{"gate node", "  a:\n    type: gate\n    config:\n      secret_env: {GH_TOKEN: gh_token}\n", "E_SECRET_ENV_NODE_TYPE"},

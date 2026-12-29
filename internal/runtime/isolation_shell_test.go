@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/gate"
-	"agentplane/internal/runtime"
-	"agentplane/internal/shell"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/gate"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/shell"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // shellRunner runs real Shell and Gate nodes, as the CLI composition does, and
@@ -211,7 +211,7 @@ func TestShellIsolationRejectedAttemptNeverLeavesItsWorktree(t *testing.T) {
 func TestShellIsolationRetriesInTheSameWorktree(t *testing.T) {
 	src := isoRepo(t)
 	script := `pwd -P >>dirs.txt
-if [ "$AGENTPLANE_ATTEMPT" = 1 ]; then echo draft >draft.txt; printf '{"ok":false}'; exit; fi
+if [ "$TARMIND_ATTEMPT" = 1 ]; then echo draft >draft.txt; printf '{"ok":false}'; exit; fi
 rm draft.txt || exit 9
 echo final >result.txt` + accept
 	result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": isolatedShell(src, script, 3)}), "")

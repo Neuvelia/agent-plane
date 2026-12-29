@@ -19,7 +19,7 @@ function configuredRows(catalogue, config, env, exclude) {
   const rows = []
   for (const row of catalogue) {
     const entry = config.adapters[row.id]
-    const binary = binaryOf(row, entry, env)
+    const binary = binaryOf(entry)
     if (!binary.path || exclude.has(row.id)) continue
     const args = ['--' + row.binFlag, binary.path]
     const model = row.option && entry && entry.model

@@ -12,10 +12,10 @@ import (
 	"fmt"
 	"strings"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // adapterID is the logical adapter identifier; it equals the capability row id

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 // Workspace checks of the execution policy (F3.9 requirements 11, 16 and 18,

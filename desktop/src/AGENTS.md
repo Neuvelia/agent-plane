@@ -37,7 +37,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Settings, Execution, Default max concurrency (F2.5i): main's view (`ap:executionSettings`), the step that saves at once through `ap:setMaxConcurrency`, its notices and Restart engine; a restart it causes reads `GET /capabilities` again | `settings/executionModel.ts` (pure), `settings/useExecutionSettings.ts`, `settings/execution.tsx`; tests `desktop/test/settings-execution.test.tsx` |
 | Profile menu, Keyboard shortcuts and About (F2.5c) | `ui/profileMenu.tsx`, `ui/menuKeys.ts`, `ui/presence.ts`, `ui/dialogs.tsx` |
 | Theme choice (System/Light/Dark) and `data-theme` (F2.5c, ADR-0047) | `theme.tsx`; light tokens in `design/tokens.json` |
-| Local profile name (F2.5h): the `agentplane.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |
+| Local profile name (F2.5h): the `tarmind.profileName` preference, its one normalisation rule, initials, the provider and the field hook; the avatar and display name of the sidebar row and menu header; the optional field in setup step 1 and the Settings row | `profileName.tsx`, `ui/profileAvatar.tsx`, `setupSteps.tsx` (`NameRow`), `settings/groups.tsx` (`ProfileNameRow`) |
 | Full Shell log of a step (F3.5, ADR-0074): artifact list from `GET /runs/{id}`, states, first-MiB text through `readArtifact` | `artifacts.ts` (pure), `useRunArtifacts.ts`, `inspector/FullLog.tsx` (in the Log tab of `inspector/Detail.tsx`) |
 | Recorded run values and "Show values from run" (F2.3 E5b.1) | `values.ts`, `valuePicker.ts`, `useRunValues.ts`, `ValuePickerView.tsx` |
 | Edge inspector: states, safe value text, Copy, session recording hint (F2.3 E5b.2) | `editor/edgeValue.ts`, `editor/EdgeInspector.tsx`, `editor/EdgeValueBox.tsx`, `editor/valueText.ts`, `useSessionRecording.ts` |
@@ -49,7 +49,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 
 ## Preserve these contracts
 
-- The renderer reaches the Go sidecar through `window.agentplane`, never a
+- The renderer reaches the Go sidecar through `window.tarmind`, never a
   direct network, Node or filesystem API. Electron main owns the token and
   allowed routes. Keep `api.ts` and `editor/api.ts` as thin bridge wrappers;
   coordinate any bridge or API shape change with their owning packages.
@@ -110,7 +110,7 @@ as implemented merely because the full spec describes it.
 
 - Requested permissions (F3.9c): `desktop/test/permissions.test.tsx` over fixtures recorded by
   `scripts/record-graph-fixtures.cjs` (`AP_RECORD=permissions`); stories `Screens/Inspector/Permissions*`, `Screens/New run/Permissions*`.
-- Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/agentplane/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
+- Run inspector, revised (F2.5g: step order, verdict, default selection, retry note, `attempt_diff` per attempt, the screen in a DOM): `desktop/test/run-inspector-model.test.ts`, `desktop/test/run-inspector.test.tsx`; fixture `test/fixtures/fix-issue-failed.json` is recorded by `cmd/tarmind/run_inspector_fixture_test.go`; stories `Screens/InspectorRevised*`.
 - A resumed run in the inspector (F3.3 `run_resumed`: abandoned node runs, pairing of attempts inside one node run): `desktop/test/resumed-run.test.tsx`; fixture `test/fixtures/resumed-loop.json`.
 - Attempt tiers in the run inspector (F1.6b): `desktop/test/attempt-tier.test.tsx`; stories `Screens/InspectorAttemptTiers*`.
 - Check before attempt 1 (F1.4c): `desktop/test/baseline-check.test.tsx`; stories `Screens/InspectorBaseline*`.
@@ -120,7 +120,7 @@ as implemented merely because the full spec describes it.
 - Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
   Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
   `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`;
-  Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure, AGENTPLANE_CODEX_BIN source): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
+  Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
 - Run overview selectors and views (F2.6: waits, critical path, outcome, node filters, timeline segments): `desktop/test/overview.test.ts`, `desktop/test/overview.test.tsx`.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.
@@ -147,7 +147,7 @@ as implemented merely because the full spec describes it.
 - Profile menu, theme preference, shortcuts and About (F2.5c):
   `desktop/test/profile-menu.test.tsx`, `desktop/test/shell-dialogs.test.tsx`;
   the menu's keyboard model runs in a real browser in `npm run stories:test`.
-- Local profile name (F2.5h: normalisation, storage that throws, initials, neutral fallback, long-name ellipsis, no hard-coded identity, story coverage): `desktop/test/profile-name.test.tsx`; typing on the welcome screen and in Settings, Skip, live update of the sidebar row and menu header, reload: `desktop/test/profile-name-dom.test.tsx`. The name is renderer-only: it never goes through `api.ts` or `window.agentplane`; stories pin it with the `profileName` parameter.
+- Local profile name (F2.5h: normalisation, storage that throws, initials, neutral fallback, long-name ellipsis, no hard-coded identity, story coverage): `desktop/test/profile-name.test.tsx`; typing on the welcome screen and in Settings, Skip, live update of the sidebar row and menu header, reload: `desktop/test/profile-name-dom.test.tsx`. The name is renderer-only: it never goes through `api.ts` or `window.tarmind`; stories pin it with the `profileName` parameter.
 - Texts, design, accessibility and stories: `desktop/test/i18n.test.ts`,
   `desktop/test/english-only.test.tsx` (ADR-0090),
   `desktop/test/tokens.test.ts`, `desktop/test/contrast.test.ts`,

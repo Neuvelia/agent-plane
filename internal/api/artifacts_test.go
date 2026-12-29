@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // F3.5 T4: the artifact content route and the artifacts[] listing (spec

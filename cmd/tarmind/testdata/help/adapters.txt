@@ -1,0 +1,9 @@
+Usage: tarmind adapters [flags]
+
+List the supported Agent adapters.
+
+Flags:
+  --json
+        emit the adapter table as one JSON document
+  -h, --help
+        Show this help.

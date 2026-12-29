@@ -1,7 +1,7 @@
 export function binaryName(platform: string): string
 export interface SidecarResolution {
   path: string
-  source: 'AGENTPLANE_BIN' | 'repo' | 'resources'
+  source: 'TARMIND_BIN' | 'repo' | 'resources'
   error?: string
 }
 export function resolveSidecar(deps: {

@@ -1,14 +1,14 @@
 package runtime
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/app/trace"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
 	"context"
 	"encoding/json"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/app/trace"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"strings"
 	"testing"
 )

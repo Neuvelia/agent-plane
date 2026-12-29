@@ -318,7 +318,7 @@ CLI selection requires `--adapter codex --codex-bin /absolute/path/to/codex`.
 For this real adapter, `environment_refs` resolves only the named present
 variables; invalid names or missing values fail before launch. Authentication
 is owned by Codex using explicit references such as HOME or CODEX_HOME.
-No ambient environment is forwarded. `agentplane run` with any `--adapter`
+No ambient environment is forwarded. `tarmind run` with any `--adapter`
 refuses, with a usage error naming them, every variable set in its environment
 that an Agent node's `environment_refs` names and `--redact-env` does not, for
 every adapter (ADR-0058). Context references and allowed paths
@@ -726,7 +726,7 @@ secrets:
 - A node assigns secrets with `config.secret_env`, a mapping from a child
   environment variable to a declared secret name. Errors name the node:
   `E_SECRET_ENV_UNDECLARED`, `E_SECRET_ENV_INVALID`, `E_SECRET_ENV_NAME_INVALID`
-  (empty, `=`, NUL or `AGENTPLANE_ATTEMPT`), `E_SECRET_ENV_DUPLICATE`
+  (empty, `=`, NUL or `TARMIND_ATTEMPT`), `E_SECRET_ENV_DUPLICATE`
   (case-insensitive), `E_SECRET_ENV_COLLISION` (the variable is also named by the
   node's `env`, `env_allowlist`, `input_env` or `environment_refs`, compared
   case-insensitively), `E_SECRET_ENV_NODE_TYPE` (Gate, Human or a loop's embedded
@@ -778,7 +778,7 @@ secrets:
 **A policy is not a sandbox: only the permissions named below are enforced.** Since F3.9a T4
 every run evaluates a declared policy before `run_started`: it decides each
 permission's enforcement state on this machine, admits or denies secret grants,
-prints the permissions report (`agentplane run`) and records one
+prints the permissions report (`tarmind run`) and records one
 `policy_evaluated` per Shell and Agent node run. The runner's mode is
 `run --policy-mode audit|enforce`, or `serve --policy-mode audit|enforce` for every
 run a sidecar starts; the effective mode is the stronger of the runner's and
@@ -817,7 +817,7 @@ follows renames that other units made; a refusal there withdraws the node's
 accepted outputs, while its `attempt_finished` and `return_envelope` events,
 recorded before it, stay in the trace. When only the merged tree is outside the
 patterns, the failure says that merging with another unit's rename would place
-the change there. The unit's ref (`refs/agentplane/<run>/units/...`) then keeps
+the change there. The unit's ref (`refs/tarmind/<run>/units/...`) then keeps
 the refused content and is listed as not integrated. In `audit` mode an out-of-scope Agent
 write is one `recorded` violation over the node's scan window, in a shared
 workspace (a Git work tree root) or a worktree, and changes nothing.
@@ -1301,8 +1301,8 @@ workspace manager (the CLI supplies one); without it a graph that asks for
 isolation fails preflight. One worktree per node run is created before its first
 attempt and persists across correction attempts. Only an accepted attempt is
 integrated: its worktree is snapshotted as a commit under
-`refs/agentplane/<run>/units/` and three-way merged onto
-`refs/agentplane/<run>/integrated`, serially in sorted node-ID order. A merge
+`refs/tarmind/<run>/units/` and three-way merged onto
+`refs/tarmind/<run>/integrated`, serially in sorted node-ID order. A merge
 conflict never auto-resolves: the run ends `needs_intervention` with the unit's
 outputs still recorded, dependents are skipped, and the conflicting unit's
 worktree is retained under the default policy. The user's branch, index and
@@ -1349,7 +1349,7 @@ it starts. The check is not confinement: a symlinked file inside the directory, 
 absolute path, a process left running, changed metadata in the source's
 `.git/worktrees/<id>` or a mount inside the worktree can still reach files outside
 the worktree. A mount does not fail the node, unless it covers the worktree root or its
-`.git` file, which is a replacement. AgentPlane never removes a worktree with a mount in
+`.git` file, which is a replacement. Tarmind never removes a worktree with a mount in
 it or in its `.git/worktrees/<id>`, because that would delete the files behind the mount:
 it is reported as `cleanup_failed`, and the run result names the mount and the steps by
 hand (#434). A worktree kept for another reason is not checked and carries no such

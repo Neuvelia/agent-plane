@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // TestTestCommandHelperProcess is the child process of the test_command tests.
 func TestTestCommandHelperProcess(_ *testing.T) {
-	if os.Getenv("AGENTPLANE_TEST_COMMAND_HELPER") != "1" {
+	if os.Getenv("TARMIND_TEST_COMMAND_HELPER") != "1" {
 		return
 	}
 	var args []string
@@ -60,7 +60,7 @@ func testCommandNode(t *testing.T, mode string, more ...string) graph.NodeDefini
 	n.Config["command"] = os.Args[0]
 	n.Config["args"] = args
 	n.Config["cwd"] = t.TempDir()
-	n.Config["env"] = map[string]string{"AGENTPLANE_TEST_COMMAND_HELPER": "1"}
+	n.Config["env"] = map[string]string{"TARMIND_TEST_COMMAND_HELPER": "1"}
 	n.Config["side_effects"] = SideEffectsWorkspace
 	n.Config["input"] = "candidate"
 	n.Inputs["candidate"] = required(graph.ValueTypeString)
@@ -136,7 +136,7 @@ func TestTestCommandEnvironmentIsExplicit(t *testing.T) {
 	t.Setenv("NOT_ALLOWED", "leak")
 	n := testCommandNode(t, "env")
 	n.Config["env_allowlist"] = []string{"ALLOWED"}
-	n.Config["env"] = map[string]string{"AGENTPLANE_TEST_COMMAND_HELPER": "1", "EXPLICIT": "set"}
+	n.Config["env"] = map[string]string{"TARMIND_TEST_COMMAND_HELPER": "1", "EXPLICIT": "set"}
 	p, err := runTestCommand(t, Executor{}, n, loopGate)
 	if err != nil || string(p.Evidence[0].Stdout) != "yes|set|" {
 		t.Fatalf("stdout=%q err=%v", p.Evidence[0].Stdout, err)
@@ -188,8 +188,8 @@ func TestTestCommandConfigurationIsRejectedWhenUnsafeOrIncomplete(t *testing.T) 
 		"empty command":               func(n *graph.NodeDefinition) { n.Config["command"] = "" },
 		"relative cwd":                func(n *graph.NodeDefinition) { n.Config["cwd"] = "work" },
 		"missing cwd":                 func(n *graph.NodeDefinition) { delete(n.Config, "cwd") },
-		"reserved env":                func(n *graph.NodeDefinition) { n.Config["env"] = map[string]string{"agentplane_attempt": "1"} },
-		"reserved allowlist":          func(n *graph.NodeDefinition) { n.Config["env_allowlist"] = []string{"AGENTPLANE_ATTEMPT"} },
+		"reserved env":                func(n *graph.NodeDefinition) { n.Config["env"] = map[string]string{"tarmind_attempt": "1"} },
+		"reserved allowlist":          func(n *graph.NodeDefinition) { n.Config["env_allowlist"] = []string{"TARMIND_ATTEMPT"} },
 		"input_env mapping":           func(n *graph.NodeDefinition) { n.Config["input_env"] = map[string]string{"candidate": "X"} },
 		"optional input": func(n *graph.NodeDefinition) {
 			n.Inputs["candidate"] = graph.PortDefinition{Type: graph.ValueTypeString}

@@ -1,16 +1,16 @@
 package runtime_test
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -21,7 +21,7 @@ import (
 // one Agent node without a loop that reports normalized progress and leaves
 // node_evidence without an attempt ID. Regenerate with:
 //
-//	AGENTPLANE_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentProgressFixture
+//	TARMIND_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentProgressFixture
 const agentProgressFixture = "../../desktop/test/fixtures/agent-progress.json"
 
 // progressAdapter is the fake Agent adapter with normalized progress (ADR-0011).
@@ -84,7 +84,7 @@ func TestDesktopAgentProgressFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = append(bytes.ReplaceAll(got, []byte(dir), []byte("__WORKSPACE__")), '\n')
-	if os.Getenv("AGENTPLANE_UPDATE_FIXTURES") == "1" {
+	if os.Getenv("TARMIND_UPDATE_FIXTURES") == "1" {
 		if err := os.WriteFile(agentProgressFixture, got, 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -96,6 +96,6 @@ func TestDesktopAgentProgressFixture(t *testing.T) {
 	}
 	if g, w := normalizeFixture(t, got), normalizeFixture(t, want); !reflect.DeepEqual(g, w) {
 		gj, _ := json.MarshalIndent(g, "", " ")
-		t.Fatalf("%s is stale; regenerate with AGENTPLANE_UPDATE_FIXTURES=1\n--- engine:\n%s", agentProgressFixture, gj)
+		t.Fatalf("%s is stale; regenerate with TARMIND_UPDATE_FIXTURES=1\n--- engine:\n%s", agentProgressFixture, gj)
 	}
 }

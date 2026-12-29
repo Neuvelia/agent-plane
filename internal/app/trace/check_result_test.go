@@ -1,11 +1,11 @@
 package trace
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/domain/events"
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"reflect"
 	"strings"
 	"testing"

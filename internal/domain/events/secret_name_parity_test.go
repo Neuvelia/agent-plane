@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // Placement: domain/events may not import domain/secrets (it owns its own copy
@@ -48,7 +48,7 @@ func policyAcceptsName(name string) bool {
 	p := events.PolicyEvaluatedPayload{
 		Mode:          events.PolicyModeAudit,
 		ScopeRootKind: events.PolicyRootWorktree,
-		ScopeRoot:     "/cache/agentplane/wt",
+		ScopeRoot:     "/cache/tarmind/wt",
 		Permissions: []events.PolicyPermission{
 			{Name: events.PolicyPermissionCommands, Requested: false, Value: []string{}, State: events.PolicyStateUnobserved},
 		},

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 const permissionGraph = "schema_version: 0\nid: g\ninputs: {}\noutputs: {}\nnodes:\n  a: {type: shell, config: {command: /usr/bin/true}}\nedges: []\n"

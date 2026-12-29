@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // A scan window that could not be read (F3.9a follow-up, owner decision 1 = A

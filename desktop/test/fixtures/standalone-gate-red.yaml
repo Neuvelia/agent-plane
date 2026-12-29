@@ -1,7 +1,7 @@
 # Fixture graph for Storybook/tests: a standalone Gate node (no loop) that
 # rejects its input, so the run fails with a red gate_check that carries no
 # attempt ID. Recorded with
-#   agentplane run test/fixtures/standalone-gate-red.yaml --json
+#   tarmind run test/fixtures/standalone-gate-red.yaml --json
 # keeping the "events" array of the answer in test/fixtures/standalone-gate-red.json.
 schema_version: 0
 id: standalone-gate-red

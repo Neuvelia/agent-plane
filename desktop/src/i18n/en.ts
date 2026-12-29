@@ -924,7 +924,6 @@ export const en = {
   'settings.agents.none': 'There are no agents to show.',
   'settings.agents.program': 'Program',
   'settings.agents.programNone': 'Not chosen yet',
-  'settings.agents.fromCodexEnv': 'from AGENTPLANE_CODEX_BIN (deprecated)',
   'settings.agents.choose': 'Choose program…',
   'settings.agents.change': 'Change…',
   'settings.agents.clear': 'Disconnect',

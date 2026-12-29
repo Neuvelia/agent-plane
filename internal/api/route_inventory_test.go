@@ -30,7 +30,7 @@ import (
 // never writes the file or starts a run.
 //
 // Only the sources of internal/api are scanned: it is the only package that
-// registers HTTP routes (cmd/agentplane builds no mux of its own today).
+// registers HTTP routes (cmd/tarmind builds no mux of its own today).
 // Request input outside bodies (query, form, header and path values) is
 // checked by TestNoRouteReadsACommandOutsideTheBody for string-literal keys
 // read through Get, Values, FormValue, PostFormValue and PathValue; direct

@@ -14,7 +14,7 @@ const (
 )
 
 // ReservedEnvName is the child variable the runtime owns for every shell node.
-const ReservedEnvName = "AGENTPLANE_ATTEMPT"
+const ReservedEnvName = "TARMIND_ATTEMPT"
 
 // ErrInvalidRef marks a string that is not a <provider>/<name> reference. The
 // error never carries the offending text: a mistakenly pasted literal secret

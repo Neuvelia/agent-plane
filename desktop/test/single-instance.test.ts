@@ -80,7 +80,7 @@ describe('single instance per user-data directory', () => {
     // Not before `ready`: Linux would only print it.
     expect(dialog.showErrorBox).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(app.exit).toHaveBeenCalledExactlyOnceWith(1))
-    expect(dialog.showErrorBox).toHaveBeenCalledExactlyOnceWith('AgentPlane cannot open its data folder', expect.stringContaining('/data/app'))
+    expect(dialog.showErrorBox).toHaveBeenCalledExactlyOnceWith('Tarmind cannot open its data folder', expect.stringContaining('/data/app'))
     expect(app.on).not.toHaveBeenCalled()
   })
 

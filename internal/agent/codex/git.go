@@ -3,9 +3,9 @@ package codex
 import (
 	"context"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 type gitSnapshot = gitstate.Snapshot

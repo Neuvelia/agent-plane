@@ -14,7 +14,7 @@ runtime owns scheduling, accepted node values, loops and event emission.
 | Shell unit and process-lifecycle tests | `executor_test.go` |
 | Graph bindings and declared port types | `internal/graph/AGENTS.md` |
 | Scheduling, log redaction, attempt IDs and acceptance | `internal/runtime/AGENTS.md` |
-| CLI executor composition and run validation | `cmd/agentplane/AGENTS.md` |
+| CLI executor composition and run validation | `cmd/tarmind/AGENTS.md` |
 
 ## Preserve these contracts
 
@@ -87,7 +87,7 @@ runtime owns scheduling, accepted node values, loops and event emission.
   or output error still leaves available evidence in the typed error; runtime
   emits observed logs before terminal lifecycle facts.
 - A bounded Shell loop uses the runtime's embedded Gate and attempt lifecycle.
-  `ExecuteNodeAttempt` adds only `AGENTPLANE_ATTEMPT=<1-based number>` to a
+  `ExecuteNodeAttempt` adds only `TARMIND_ATTEMPT=<1-based number>` to a
   loop attempt's child environment. Nonloop execution adds no such variable;
   every Shell node reserves that name case-insensitively in `env`,
   `env_allowlist` and `input_env`. The command is rerun unchanged after a
@@ -136,9 +136,9 @@ feature spec and, where root policy requires it, an ADR.
 - Start/exit/output failure evidence, cancellation, inherited pipes and log
   chunks: `executor_test.go`.
 - Loop attempt injection, reserved variable and CLI red/green/exhaustion:
-  `executor_test.go`, `cmd/agentplane/shell_loop_test.go`.
+  `executor_test.go`, `cmd/tarmind/shell_loop_test.go`.
 - Scheduler acceptance and log-event order: `executor_test.go`,
-  `internal/runtime/loop_test.go`, `cmd/agentplane/integration_test.go`.
+  `internal/runtime/loop_test.go`, `cmd/tarmind/integration_test.go`.
 
 Run `go test ./internal/shell/...` before `make check`. For process-lifecycle,
 streaming or loop changes, also run the affected runtime and CLI tests plus a

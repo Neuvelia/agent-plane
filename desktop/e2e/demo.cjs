@@ -1,7 +1,7 @@
 'use strict'
 // End-to-end check of the real Electron app against the real Go sidecar.
 //   xvfb-run -a node e2e/demo.cjs [screenshot-dir]
-// Requires `make build` (bin/agentplane, bin/agentplane.exe on Windows) and `npm run build` (dist/).
+// Requires `make build` (bin/tarmind, bin/tarmind.exe on Windows) and `npm run build` (dist/).
 const { _electron } = require('playwright')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -13,9 +13,8 @@ const root = path.resolve(__dirname, '..', '..')
 const shots = process.argv[2]
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-e2e-'))
 const engine = path.join(root, 'bin', binaryName(process.platform))
-const env = { ...process.env, AGENTPLANE_BIN: engine, AGENTPLANE_STORE_DIR: path.join(work, 'runs') }
+const env = { ...process.env, TARMIND_BIN: engine, TARMIND_STORE_DIR: path.join(work, 'runs') }
 delete env.NODE_OPTIONS
-delete env.AGENTPLANE_CODEX_BIN
 // F2.14a (ADR-0080): the app asks $SHELL for agent keys it lacks. Without SHELL it reads none, so no
 // step runs the developer's own login shell or picks up a key from their startup files; loginShellKeys
 // sets a fake one for its own launches.
@@ -36,7 +35,7 @@ function demoGraph() {
   }
   let text = fs.readFileSync(file, 'utf8')
   text = swap(text, /command: \/usr\/bin\/printf\n\s+args: \["fast branch done"\]/, "process.stdout.write('fast branch done')")
-  text = swap(text, /command: \/bin\/sh\n\s+args:\n\s+- -c\n\s+- '.*'/, "console.log(JSON.stringify({ready: process.env.AGENTPLANE_ATTEMPT !== '1'}))")
+  text = swap(text, /command: \/bin\/sh\n\s+args:\n\s+- -c\n\s+- '.*'/, "console.log(JSON.stringify({ready: process.env.TARMIND_ATTEMPT !== '1'}))")
   text = swap(text, /command: \/usr\/bin\/printf\n\s+args: \["applied\\n"\]/, "console.log('applied')")
   const out = path.join(work, 'demo-vertical.yaml')
   fs.writeFileSync(out, text)
@@ -179,7 +178,7 @@ async function launch() {
   await page.waitForFunction(() => document.hasFocus(), null, { timeout: 15000 })
   return { app, page }
 }
-// The engine processes started by this app: agentplane descendants of the launched Electron process.
+// The engine processes started by this app: tarmind descendants of the launched Electron process.
 function sidecarPid(app) {
   const root = app.process().pid
   const run = require('node:child_process').execFileSync
@@ -193,7 +192,7 @@ function sidecarPid(app) {
     for (let p = procs.get(pid)?.ppid, hops = 0; p && hops < 64; p = procs.get(p)?.ppid, hops++) if (p === root) return true
     return false
   }
-  const pids = [...procs].filter(([pid, p]) => /^agentplane(\.exe)?$/.test(p.name) && below(pid)).map(([pid]) => pid)
+  const pids = [...procs].filter(([pid, p]) => /^tarmind(\.exe)?$/.test(p.name) && below(pid)).map(([pid]) => pid)
   assert.equal(pids.length, 1, `expected exactly one sidecar below the app, found ${JSON.stringify(pids)}`)
   return pids[0]
 }
@@ -234,7 +233,7 @@ async function startDemo(app, page) {
   await page.waitForSelector('[data-testid="ri-timeline"]')
 }
 
-// The fake Claude Code CLI of the cancel step: the probe answers of cmd/agentplane's fakeClaudeHelp,
+// The fake Claude Code CLI of the cancel step: the probe answers of cmd/tarmind's fakeClaudeHelp,
 // then a TERM-ignoring tree whose grandchild publishes its PID atomically.
 const fakeClaudeHelp = '--print --output-format --verbose --input-format --json-schema --no-session-persistence --permission-mode --permission-prompts --tools --strict-mcp-config --disable-slash-commands --bare --setting-sources'
 const stubbornClaude = (pidFile) => `#!/bin/sh
@@ -312,22 +311,22 @@ async function cancelAgentRun(app, page, graphDir) {
   assert.equal(alive(grandchild), false, 'the TERM-ignoring grandchild survived the cancel')
   await shot(page, '6c-cancelled')
   // The stored log: one cancel_requested{run, user_cancel, api}, before process_terminated and the run's end.
-  const runId = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'agent-cancel').run_id
-  const stored = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const runId = (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'agent-cancel').run_id
+  const stored = fs.readFileSync(path.join(env.TARMIND_STORE_DIR, runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   const cancels = stored.filter((e) => e.type === 'cancel_requested')
   assert.deepEqual(cancels.map((e) => e.payload), [{ scope: 'run', reason: 'user_cancel', source: 'api' }])
   const at = (type) => stored.findIndex((e) => e.type === type)
   assert.ok(at('cancel_requested') < at('process_terminated') && at('process_terminated') < at('run_finished'))
   assert.deepEqual([stored[at('run_finished')].payload.status, stored[at('run_finished')].payload.reason], ['cancelled', 'user_cancel'])
   // A repeat is a 409 with the recorded outcome; a body never leaves main.
-  const again = await page.evaluate((id) => window.agentplane.request('POST', `/runs/${id}/cancel`), runId)
+  const again = await page.evaluate((id) => window.tarmind.request('POST', `/runs/${id}/cancel`), runId)
   assert.deepEqual([again.status, again.body.error.code, again.body.run.status, again.body.run.reason], [409, 'run_finished', 'cancelled', 'user_cancel'])
-  const withBody = await page.evaluate((id) => window.agentplane.request('POST', `/runs/${id}/cancel`, {}), runId)
+  const withBody = await page.evaluate((id) => window.tarmind.request('POST', `/runs/${id}/cancel`, {}), runId)
   assert.deepEqual([withBody.status, withBody.body.error.message], [400, 'body not allowed'])
 }
 
 // F2.14 (#370): a cooperative fake Claude Code CLI from Settings to a restart. It answers the probes
-// like fakeClaudeHelp, then prints the stream-json records of cmd/agentplane's claudeFixture and
+// like fakeClaudeHelp, then prints the stream-json records of cmd/tarmind's claudeFixture and
 // edits actual.txt, so the node succeeds. It holds the result until the test releases it, so its
 // progress can be seen while it runs. No provider, no network.
 async function agentRunToSuccess(app, page, graphDir) {
@@ -369,7 +368,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   await page.waitForSelector('[data-testid="inbox"]')
   const read = []
   const request = async (method, route) => {
-    const answer = await page.evaluate(([m, r]) => window.agentplane.request(m, r), [method, route])
+    const answer = await page.evaluate(([m, r]) => window.tarmind.request(m, r), [method, route])
     read.push(JSON.stringify(answer))
     return answer
   }
@@ -433,7 +432,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   await waitRunStatus(page, 'succeeded', 30000)
   const runId = (await request('GET', '/runs')).body.runs.filter((r) => r.graph_id === 'agent-e2e-run').map((r) => r.run_id)
   assert.equal(runId.length, 1)
-  const stored = () => fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, runId[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const stored = () => fs.readFileSync(path.join(env.TARMIND_STORE_DIR, runId[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   const evidence = stored().filter((e) => e.type === 'node_evidence').map((e) => e.payload)
   assert.equal(evidence.length, 1)
   assert.deepEqual([evidence[0].adapter_id, evidence[0].adapter_version, evidence[0].changed_files.map((f) => f.path)], ['claude', '2.1.400', ['actual.txt']])
@@ -484,7 +483,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   const mainFiles = fs.readdirSync(path.join(work, 'user'), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(work, 'user', d.name))
   assert.ok(mainFiles.includes(agentsFile))
   const scan = () => {
-    for (const file of [...filesUnder(env.AGENTPLANE_STORE_DIR), ...mainFiles]) assert.equal(fs.readFileSync(file).includes(marker), false, `the marker leaked into ${file}`)
+    for (const file of [...filesUnder(env.TARMIND_STORE_DIR), ...mainFiles]) assert.equal(fs.readFileSync(file).includes(marker), false, `the marker leaked into ${file}`)
     read.forEach((body, i) => assert.equal(body.includes(marker), false, `the marker leaked into API answer ${i}`))
     dom.forEach((text, i) => assert.equal(text.includes(marker), false, `the marker leaked into the renderer (${i})`))
   }
@@ -535,7 +534,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
   await until('the agent of the quit run to exit', () => !alive(agent))
   ;({ app, page } = await launch())
   await page.waitForSelector('[data-testid="inbox"]')
-  const quitEvents = fs.readFileSync(path.join(env.AGENTPLANE_STORE_DIR, quitRun[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const quitEvents = fs.readFileSync(path.join(env.TARMIND_STORE_DIR, quitRun[0], 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   const quitEnd = quitEvents.filter((e) => e.type === 'run_finished').map((e) => [e.payload.status, e.payload.reason])
   assert.ok(quitEnd.length === 0 || (quitEnd.length === 1 && quitEnd[0][0] === 'cancelled' && quitEnd[0][1] === 'interrupt'), `the quit run ended ${JSON.stringify(quitEnd)}`)
   const quitStatus = quitEnd.length === 0 ? 'interrupted' : 'cancelled'
@@ -674,7 +673,7 @@ async function unsavedOnLeave(app, page, graphDir) {
     await questions(count)
     assert.equal(await onScreen(), before, 'Cancel keeps the text')
     assert.equal(await page.evaluate(() => window.__samePage), true, 'Cancel keeps the page')
-    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).status, 200, 'Cancel keeps the engine answering')
+    assert.equal((await page.evaluate(() => window.tarmind.request('GET', '/runs'))).status, 200, 'Cancel keeps the engine answering')
     assert.equal(sidecarPid(app), engine)
     assert.equal(fs.readFileSync(file, 'utf8'), original)
   }
@@ -699,7 +698,7 @@ async function unsavedOnLeave(app, page, graphDir) {
     stepReached('unsaved on leave: SIGTERM, Cancel')
     process.kill(app.process().pid, 'SIGTERM')
     await questions(5)
-    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).status, 200)
+    assert.equal((await page.evaluate(() => window.tarmind.request('GET', '/runs'))).status, 200)
   }
 
   // Reload, Discard: a new page, the file untouched, nothing left to ask about.
@@ -872,7 +871,7 @@ async function engineStops(app, page, graphDir) {
   await gone()
   await waitRunStatus(page, 'interrupted', 20000)
   assert.notEqual(await status(page, 'approve'), 'running')
-  assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.some((r) => r.status === 'running'), false)
+  assert.equal((await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.some((r) => r.status === 'running'), false)
   sidecarPid(app) // exactly one engine
 
   stepReached('engine stops: Open graph says why, then works after Restart engine')
@@ -967,7 +966,7 @@ async function engineStops(app, page, graphDir) {
   await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('/edited/after/the/restart'))
   await page.click('[data-testid="editor-save"]')
   await until('the edit in the file', () => fs.readFileSync(file, 'utf8') === saved.replace('/typed/before/the/crash', '/edited/after/the/restart'))
-  if ((await page.evaluate(() => window.agentplane.executionSettings())).cores >= 2) await restartFromSettings('settings-concurrency-up', '2')
+  if ((await page.evaluate(() => window.tarmind.executionSettings())).cores >= 2) await restartFromSettings('settings-concurrency-up', '2')
 
   stepReached('engine stops: a file that cannot be registered again is said to be cut off')
   kill()
@@ -1000,7 +999,7 @@ async function loginShellKeys(app, page) {
   const keyRow = () => page.$$eval('[data-testid="agent-env-claude"] li', (ls) => ls.filter((l) => l.textContent.includes('ANTHROPIC_API_KEY')).map((l) => l.dataset.set))
   const openAgents = async () => {
     // A request waits for main's sidecar start, which follows the login shell read.
-    await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
+    await bounded(`${lastStep}: engine started`, page.evaluate(() => window.tarmind.request('GET', '/runs')), 30000)
     await page.click('[data-testid="nav-settings"]')
     await page.click('[data-testid="settings-nav-agents"]')
     // The variable list sits under the closed "Advanced" section: present, not visible.
@@ -1022,7 +1021,7 @@ async function loginShellKeys(app, page) {
   if (fs.existsSync(environ)) assert.ok(fs.readFileSync(environ, 'utf8').split('\0').includes(`ANTHROPIC_API_KEY=${marker}`), 'the sidecar received the shell value')
   const userFiles = fs.readdirSync(path.join(work, 'user'), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(work, 'user', d.name))
   for (const file of userFiles) assert.equal(fs.readFileSync(file).includes(marker), false, `the shell value leaked into ${file}`)
-  const views = [await page.content(), JSON.stringify(await page.evaluate(() => window.agentplane.agentSettings()))]
+  const views = [await page.content(), JSON.stringify(await page.evaluate(() => window.tarmind.agentSettings()))]
   views.forEach((text, i) => assert.equal(text.includes(marker), false, `the shell value reached the renderer (${i})`))
   await shot(page, '6f-login-shell-set')
 
@@ -1111,12 +1110,12 @@ async function keptShellLog(app, page, graphDir) {
   // roadmap: F3.5-AC2
   // Delete the first step's log file and change one byte of the second's (same size, so it lists as
   // stored and is refused as damaged when read).
-  const runId = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'kept-shell-log').run_id
-  const listed = (await page.evaluate((id) => window.agentplane.request('GET', `/runs/${id}`), runId)).body.artifacts
+  const runId = (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.find((r) => r.graph_id === 'kept-shell-log').run_id
+  const listed = (await page.evaluate((id) => window.tarmind.request('GET', `/runs/${id}`), runId)).body.artifacts
   const fileOf = (step) => {
     const found = listed.filter((a) => a.node_id === step)
     assert.equal(found.length, 1, `one stored log for ${step}`)
-    return path.join(env.AGENTPLANE_STORE_DIR, runId, 'artifacts', found[0].sha256)
+    return path.join(env.TARMIND_STORE_DIR, runId, 'artifacts', found[0].sha256)
   }
   fs.rmSync(fileOf('first'))
   const changed = fs.readFileSync(fileOf('second'))
@@ -1160,7 +1159,7 @@ async function repositoryList(app, page, graphDir) {
   fs.symlinkSync(marked, link)
   const stored = path.join(work, 'user', 'repositories.json')
   const storedIds = () => JSON.parse(fs.readFileSync(stored, 'utf8')).items.map((i) => i.id)
-  const list = async () => (await page.evaluate(() => window.agentplane.repositories())).items
+  const list = async () => (await page.evaluate(() => window.tarmind.repositories())).items
   const before = await list() // entries of other steps stay as they are
   const ours = async () => (await list()).filter((e) => !before.some((b) => b.id === e.id))
   const rows = '[data-testid="settings-repositories"] .st-row[data-testid^="repository-"]'
@@ -1198,7 +1197,7 @@ async function repositoryList(app, page, graphDir) {
   // roadmap: F2.13-AC1
   // A cancelled dialog adds nothing; the chosen root is one ready entry labelled with its folder name.
   await inMain(app, 'cancelled open dialog stub', ({ dialog }) => { dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }) })
-  assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: false, reason: 'cancelled' })
+  assert.deepEqual(await page.evaluate(() => window.tarmind.addRepository()), { ok: false, reason: 'cancelled' })
   assert.deepEqual(await list(), before, 'a cancelled dialog changes nothing')
   await openRepositories()
   await stubOpenDialog(app, marked)
@@ -1213,7 +1212,7 @@ async function repositoryList(app, page, graphDir) {
   // The same root again, and once through a symlink, is the existing entry: still one.
   for (const folder of [marked, link]) {
     await stubOpenDialog(app, folder)
-    assert.deepEqual(await page.evaluate(() => window.agentplane.addRepository()), { ok: true, entry }, folder)
+    assert.deepEqual(await page.evaluate(() => window.tarmind.addRepository()), { ok: true, entry }, folder)
   }
   assert.deepEqual(await ours(), [entry])
   assert.equal(storedIds().filter((id) => id === entry.id).length, 1)
@@ -1300,10 +1299,10 @@ async function repositoryList(app, page, graphDir) {
   await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
   await page.click('[data-testid="run"]')
   await waitRunStatus(page, 'succeeded', 20000)
-  const files = fs.readdirSync(env.AGENTPLANE_STORE_DIR, { recursive: true }).map((f) => path.join(env.AGENTPLANE_STORE_DIR, f)).filter((f) => fs.statSync(f).isFile())
+  const files = fs.readdirSync(env.TARMIND_STORE_DIR, { recursive: true }).map((f) => path.join(env.TARMIND_STORE_DIR, f)).filter((f) => fs.statSync(f).isFile())
   assert.ok(files.some((f) => f.endsWith('events.jsonl')))
   for (const f of files) assert.equal(fs.readFileSync(f, 'utf8').includes(marker), false, `${f} names the marked repository`)
-  const caps = await page.evaluate(() => window.agentplane.request('GET', '/capabilities'))
+  const caps = await page.evaluate(() => window.tarmind.request('GET', '/capabilities'))
   assert.equal(caps.status, 200)
   assert.equal(JSON.stringify(caps.body).includes(marker), false, 'the capability report names the marked repository')
   const copied = async (button, result) => {
@@ -1330,7 +1329,7 @@ async function repositoryList(app, page, graphDir) {
   for (const gone of [entry, doomedEntry]) {
     await page.click(`[data-testid="repository-${gone.id}"] [data-testid="repository-remove"]`)
     await page.waitForSelector(`[data-testid="repository-${gone.id}"]`, { state: 'detached' })
-    assert.deepEqual(await page.evaluate((id) => window.agentplane.removeRepository(id), gone.id), { ok: false, reason: 'not_found' })
+    assert.deepEqual(await page.evaluate((id) => window.tarmind.removeRepository(id), gone.id), { ok: false, reason: 'not_found' })
     assert.equal(storedIds().includes(gone.id), false)
   }
   assert.ok(fs.readFileSync(`${filled}.yaml`).equals(filledBytes), 'Remove does not change a graph file naming the root')
@@ -1358,8 +1357,8 @@ async function secondStart(previous) {
   const { app, page } = await launch()
   stepReached('second start: same user-data directory')
   const userData = path.join(work, 'user')
-  await bounded(`${lastStep}: engine started`, page.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
-  await until('one engine for the first app', () => engines(env.AGENTPLANE_STORE_DIR).length === 1)
+  await bounded(`${lastStep}: engine started`, page.evaluate(() => window.tarmind.request('GET', '/runs')), 30000)
+  await until('one engine for the first app', () => engines(env.TARMIND_STORE_DIR).length === 1)
   const settings = () => fs.readdirSync(userData).filter((f) => f.endsWith('.json')).sort().map((f) => {
     const file = path.join(userData, f)
     return [f, fs.statSync(file).mtimeMs, fs.readFileSync(file, 'utf8')]
@@ -1377,7 +1376,7 @@ async function secondStart(previous) {
   const calls = path.join(work, 'second-engine-calls')
   const tripwire = path.join(work, 'tripwire')
   if (!win) fs.writeFileSync(tripwire, `#!/bin/sh\necho "$@" >>${q(calls)}\nexec ${q(engine)} "$@"\n`, { mode: 0o700 })
-  const second = require('node:child_process').spawn(require('electron'), [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${userData}`], { env: win ? env : { ...env, AGENTPLANE_BIN: tripwire }, stdio: 'ignore' })
+  const second = require('node:child_process').spawn(require('electron'), [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${userData}`], { env: win ? env : { ...env, TARMIND_BIN: tripwire }, stdio: 'ignore' })
   const exited = new Promise((resolve) => second.once('exit', (code, signal) => resolve({ code, signal })))
   try {
     assert.deepEqual(await bounded('second start: the second app to exit', exited, 20000), { code: 0, signal: null })
@@ -1391,7 +1390,7 @@ async function secondStart(previous) {
     check()
   })), mainEvaluateMs)
   assert.equal(await inMain(app, 'count windows', ({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1)
-  assert.equal(engines(env.AGENTPLANE_STORE_DIR).length, 1, 'still exactly one agentplane serve')
+  assert.equal(engines(env.TARMIND_STORE_DIR).length, 1, 'still exactly one tarmind serve')
   assert.equal(fs.existsSync(calls), false, 'the second start ran no engine')
   assert.deepEqual(settings(), before, 'the second start wrote no settings file')
 
@@ -1400,14 +1399,14 @@ async function secondStart(previous) {
   const other = await _electron.launch({
     executablePath: require('electron'),
     args: [path.resolve(__dirname, '..'), '--no-sandbox', '--lang=en-US', `--user-data-dir=${path.join(work, 'user-other')}`, `--log-net-log=${path.join(work, `net-log-${netLogs++}.json`)}`],
-    env: { ...env, AGENTPLANE_STORE_DIR: otherStore },
+    env: { ...env, TARMIND_STORE_DIR: otherStore },
   })
   liveApp = other
   try {
     const otherPage = await other.firstWindow()
-    await bounded(`${lastStep}: engine started`, otherPage.evaluate(() => window.agentplane.request('GET', '/runs')), 30000)
+    await bounded(`${lastStep}: engine started`, otherPage.evaluate(() => window.tarmind.request('GET', '/runs')), 30000)
     assert.equal(engines(otherStore).length, 1)
-    assert.equal(engines(env.AGENTPLANE_STORE_DIR).length, 1)
+    assert.equal(engines(env.TARMIND_STORE_DIR).length, 1)
     assert.notEqual(sidecarPid(other), sidecarPid(app))
   } finally {
     await closeApp(other, 'second start: close the other app')
@@ -1421,7 +1420,7 @@ async function secondStart(previous) {
   let { app, page } = await launch()
   try {
     // The renderer has no direct access to the sidecar, filesystem or process.
-    const leaked = await page.evaluate(() => ({ require: typeof require, process: typeof process, token: JSON.stringify(window.agentplane).includes('token') }))
+    const leaked = await page.evaluate(() => ({ require: typeof require, process: typeof process, token: JSON.stringify(window.tarmind).includes('token') }))
     assert.deepEqual(leaked, { require: 'undefined', process: 'undefined', token: false })
 
     // F2.11: a first launch opens setup over the whole window; Next leads to the agents, keyboard only.
@@ -1435,7 +1434,7 @@ async function secondStart(previous) {
     await page.waitForSelector('[data-testid="setup-agent-list"], [data-testid="setup-no-agents"]')
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'setup-heading', 'a new step moves focus to its heading')
     // The engine's report is under the closed technical details, with the sidecar's version.
-    const engineVersion = require('node:child_process').execFileSync(env.AGENTPLANE_BIN, ['version'], { encoding: 'utf8', ...syncBound }).trim()
+    const engineVersion = require('node:child_process').execFileSync(env.TARMIND_BIN, ['version'], { encoding: 'utf8', ...syncBound }).trim()
     const technical = await page.textContent('[data-testid="setup-technical-text"]')
     assert.ok(technical.includes(engineVersion.split(/\s+/).pop()), 'technical details show the sidecar version')
     // The desktop engine is started without adapter binaries, so no agent row says it is connected.
@@ -1452,7 +1451,7 @@ async function secondStart(previous) {
     await page.focus('[data-testid="welcome-skip"]')
     await page.keyboard.press('Enter')
     await page.waitForSelector('[data-testid="inbox"]')
-    assert.equal(await page.evaluate(() => localStorage.getItem('agentplane.welcome.v1')), 'done')
+    assert.equal(await page.evaluate(() => localStorage.getItem('tarmind.welcome.v1')), 'done')
     // roadmap: F2.5b-AC5
     // F2.5b: with nothing queued, the Inbox offers Open graph; it lands on New run with the file chosen.
     stepReached('F2.5b empty Inbox')
@@ -1464,10 +1463,10 @@ async function secondStart(previous) {
 
     // E1.3: graph files reach the renderer only as grants; the route allowlist is exact.
     const refused = await page.evaluate(async (never) => ({
-      grants: await window.agentplane.request('POST', '/graphs/grants', { path: never, mode: 'create' }),
-      revoke: await window.agentplane.request('DELETE', '/graphs/grants/abc'),
-      wrongMethod: await window.agentplane.request('PUT', '/runs', {}),
-      climb: await window.agentplane.request('GET', '/runs/%2e%2e'),
+      grants: await window.tarmind.request('POST', '/graphs/grants', { path: never, mode: 'create' }),
+      revoke: await window.tarmind.request('DELETE', '/graphs/grants/abc'),
+      wrongMethod: await window.tarmind.request('PUT', '/runs', {}),
+      climb: await window.tarmind.request('GET', '/runs/%2e%2e'),
     }), path.join(os.tmpdir(), 'never.yaml'))
     for (const [name, r] of Object.entries(refused)) {
       assert.equal(r.status, 400, `${name} must be refused by the main process`)
@@ -1481,50 +1480,50 @@ async function secondStart(previous) {
     const stubOpen = (p) => stubOpenDialog(app, p)
     const stubSave = (p) => inMain(app, 'save dialog stub', ({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }) }, p)
     await stubOpen(editable)
-    const opened = await page.evaluate(() => window.agentplane.openGraph())
+    const opened = await page.evaluate(() => window.tarmind.openGraph())
     assert.equal(opened.ok, true)
     assert.equal(opened.label, 'demo.yaml')
     assert.equal(JSON.stringify(opened).includes(work), false, 'the renderer must not be told the path')
-    const doc = await page.evaluate((grant) => window.agentplane.request('POST', '/graphs/open', { grant }), opened.grant)
+    const doc = await page.evaluate((grant) => window.tarmind.request('POST', '/graphs/open', { grant }), opened.grant)
     assert.equal(doc.status, 200)
     assert.equal(doc.body.text, original)
     const ops = [{ op: 'set_layout', nodes: { fast: { x: 120, y: 80 } } }, { op: 'set_name', name: 'Edited in the app' }]
-    const edited = await page.evaluate(([grant, hash, o]) => window.agentplane.request('POST', '/graphs/edit', { grant, base_hash: hash, ops_version: 1, ops: o }), [opened.grant, doc.body.hash, ops])
+    const edited = await page.evaluate(([grant, hash, o]) => window.tarmind.request('POST', '/graphs/edit', { grant, base_hash: hash, ops_version: 1, ops: o }), [opened.grant, doc.body.hash, ops])
     assert.equal(edited.status, 200)
     assert.equal(fs.readFileSync(editable, 'utf8'), original, 'edit must not write the file')
-    const saved = await page.evaluate(([grant, hash, text]) => window.agentplane.request('PUT', '/graphs/save', { grant, base_hash: hash, text }), [opened.grant, doc.body.hash, edited.body.text])
+    const saved = await page.evaluate(([grant, hash, text]) => window.tarmind.request('PUT', '/graphs/save', { grant, base_hash: hash, text }), [opened.grant, doc.body.hash, edited.body.text])
     assert.equal(saved.status, 200)
     const onDisk = fs.readFileSync(editable, 'utf8')
     assert.equal(onDisk, edited.body.text)
     assert.ok(onDisk.startsWith('# Phase 2 vertical slice demo'), 'the header comment survives a save from the app')
     assert.ok(onDisk.includes('fast: {x: 120, y: 80}') && onDisk.includes('name: Edited in the app'))
-    const reopened = await page.evaluate((grant) => window.agentplane.request('POST', '/graphs/open', { grant }), opened.grant)
+    const reopened = await page.evaluate((grant) => window.tarmind.request('POST', '/graphs/open', { grant }), opened.grant)
     assert.equal(reopened.body.version, doc.body.version, 'layout and name never change the semantic version')
-    assert.equal(await page.evaluate((grant) => window.agentplane.closeGraph(grant), opened.grant), true)
-    const closed = await page.evaluate((grant) => window.agentplane.request('POST', '/graphs/open', { grant }), opened.grant)
+    assert.equal(await page.evaluate((grant) => window.tarmind.closeGraph(grant), opened.grant), true)
+    const closed = await page.evaluate((grant) => window.tarmind.request('POST', '/graphs/open', { grant }), opened.grant)
     assert.equal(closed.status, 404)
 
     // A new graph: create-only, then it joins the recent list once it exists.
     const fresh = path.join(graphDir, 'fresh')
     await stubSave(fresh)
-    const made = await page.evaluate(() => window.agentplane.newGraph())
+    const made = await page.evaluate(() => window.tarmind.newGraph())
     assert.equal(made.ok, true)
     assert.equal(made.label, 'fresh.yaml')
     assert.equal(made.exists, false)
     const text = 'schema_version: 0\nid: fresh\ninputs: {}\nnodes: {}\nedges: []\noutputs: {}\n'
-    const created = await page.evaluate(([grant, t]) => window.agentplane.request('PUT', '/graphs/save', { grant, base_hash: null, text: t }), [made.grant, text])
+    const created = await page.evaluate(([grant, t]) => window.tarmind.request('PUT', '/graphs/save', { grant, base_hash: null, text: t }), [made.grant, text])
     assert.equal(created.status, 200)
     assert.equal(fs.readFileSync(path.join(graphDir, 'fresh.yaml'), 'utf8'), text)
-    assert.equal(await page.evaluate((grant) => window.agentplane.touchRecent(grant), made.grant), true)
-    assert.equal(await page.evaluate(() => window.agentplane.touchRecent('forged')), false)
-    const again = await page.evaluate(() => window.agentplane.newGraph())
+    assert.equal(await page.evaluate((grant) => window.tarmind.touchRecent(grant), made.grant), true)
+    assert.equal(await page.evaluate(() => window.tarmind.touchRecent('forged')), false)
+    const again = await page.evaluate(() => window.tarmind.newGraph())
     assert.equal(again.ok, false)
     assert.equal(again.code, 'exists')
-    const recent = await page.evaluate(() => window.agentplane.recentGraphs())
+    const recent = await page.evaluate(() => window.tarmind.recentGraphs())
     // demo-vertical.yaml was opened first, from the empty Inbox's Open graph.
     assert.deepEqual(recent.map((r) => r.label), ['fresh.yaml', 'demo.yaml', 'demo-vertical.yaml'])
     assert.equal(JSON.stringify(recent).includes(work), false)
-    const viaRecent = await page.evaluate((id) => window.agentplane.openRecentGraph(id), recent[0].id)
+    const viaRecent = await page.evaluate((id) => window.tarmind.openRecentGraph(id), recent[0].id)
     assert.equal(viaRecent.ok, true)
     assert.equal(viaRecent.label, 'fresh.yaml')
 
@@ -1862,10 +1861,10 @@ async function secondStart(previous) {
     await page.waitForSelector('[data-testid="conflict-banner"]')
     assert.equal(fs.readFileSync(watched, 'utf8'), original + '# changed again\n')
     // Save and run is refused by the same conflict and starts nothing.
-    const runsBefore = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.length
+    const runsBefore = (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.length
     await page.click('[data-testid="editor-save-run"]')
     await page.waitForSelector('[data-testid="conflict-banner"]')
-    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.length, runsBefore, 'a refused save starts no run')
+    assert.equal((await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.length, runsBefore, 'a refused save starts no run')
     await page.click('[data-testid="keep-mine"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="conflict-banner"]'))
     assert.ok(fs.readFileSync(watched, 'utf8').endsWith('# mine\n'))
@@ -1902,7 +1901,7 @@ async function secondStart(previous) {
 
     // ADR-0048: the last setup step creates the picked template directly. ADR-0087: setup has no entry
     // in the app, so it is opened again by forgetting that it was finished.
-    await page.evaluate(() => localStorage.removeItem('agentplane.welcome.v1'))
+    await page.evaluate(() => localStorage.removeItem('tarmind.welcome.v1'))
     await page.reload()
     await page.click('[data-testid="setup-progress-graph"]')
     await page.click('[data-testid="setup-template-human-approval"]')
@@ -2188,7 +2187,7 @@ async function secondStart(previous) {
     // F2.2: every gate kind the inspector offers is configured through the inspector, on a loop and on a standalone Gate,
     // and the saved file is accepted by `graph validate`. The kinds are read from the kind selector, not listed here.
     stepReached('F2.2 gate kinds')
-    const cli = path.join(__dirname, '..', '..', 'bin', 'agentplane')
+    const cli = path.join(__dirname, '..', '..', 'bin', 'tarmind')
     const validateErrors = (file) => JSON.parse(require('node:child_process').spawnSync(cli, ['graph', 'validate', file, '--json'], { encoding: 'utf8', ...syncBound }).stdout).diagnostics.filter((d) => d.severity === 'error')
     const producer = 'schema_version: 0\nid: kinds\ninputs: {}\nnodes:\n  build:\n    type: shell\n    config: {command: /usr/bin/true, stdout_json: true}\n    outputs:\n      stdout: {type: string}\n      stderr: {type: string}\n      json: {type: json}\n'
     const standalone = `${producer}  chk:\n    type: gate\n    inputs:\n      s1: {type: string, required: true}\n      s2: {type: string, required: true}\n      j: {type: json, required: true}\nedges:\n  - {from: build.outputs.stdout, to: chk.inputs.s1}\n  - {from: build.outputs.stderr, to: chk.inputs.s2}\n  - {from: build.outputs.json, to: chk.inputs.j}\noutputs: {}\n`
@@ -2449,7 +2448,7 @@ async function secondStart(previous) {
     assert.match(await page.textContent('[data-testid="inbox-decided"]'), /Approved/)
     await page.waitForSelector('[data-testid="inbox-item"].done')
     // The row survives the poll that drops the approval from GET /approvals (the badge goes with it).
-    await page.waitForFunction(async () => (await window.agentplane.request('GET', '/approvals')).body.approvals.length === 0)
+    await page.waitForFunction(async () => (await window.tarmind.request('GET', '/approvals')).body.approvals.length === 0)
     // Held: the Inbox's own list no longer has it, the row stays because its decision was taken and recorded here.
     await page.waitForSelector('[data-testid="inbox-item"].done[data-held="true"]', { timeout: 10000 })
     assert.equal(await page.locator('[data-testid="inbox-item"][data-kind="approval"]').count(), 1)
@@ -2672,22 +2671,22 @@ async function secondStart(previous) {
     await page.click('[data-testid="run"]')
     await page.waitForSelector('[data-testid="start-error"]')
     assert.match(await page.textContent('[data-testid="start-error"]'), /the graph file changed since it was shown/)
-    assert.equal((await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'newrun').length, 0, 'a refused start creates no run')
+    assert.equal((await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'newrun').length, 0, 'a refused start creates no run')
     await page.waitForFunction(() => document.querySelector('[data-testid="run"]')?.disabled === false)
     await page.click('[data-testid="run"]')
     await waitRunStatus(page, 'succeeded', 20000)
-    const listed = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
+    const listed = (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs
     const started = listed.filter((r) => r.graph_id === 'newrun')
     assert.equal(started.length, 1)
-    const detail = await page.evaluate((id) => window.agentplane.request('GET', `/runs/${id}`), started[0].run_id)
+    const detail = await page.evaluate((id) => window.tarmind.request('GET', `/runs/${id}`), started[0].run_id)
     assert.ok(detail.body.graph.includes('second') && !detail.body.graph.includes('first'), 'the run used the saved bytes of the chosen file')
     // A path is refused by main before it reaches the engine, on both routes, in any key spelling.
     for (const [route, body] of [['/runs', { graph_path: chosen, inputs: [] }], ['/runs', { GRAPH_PATH: chosen }], ['/graphs/validate', { path: chosen }]]) {
-      const refusedBody = await page.evaluate(([r, b]) => window.agentplane.request('POST', r, b), [route, body])
+      const refusedBody = await page.evaluate(([r, b]) => window.tarmind.request('POST', r, b), [route, body])
       assert.equal(refusedBody.status, 400, `${route} ${Object.keys(body)}`)
       assert.equal(refusedBody.body.error.message, 'body not allowed')
     }
-    const afterRefusals = (await page.evaluate(() => window.agentplane.request('GET', '/runs'))).body.runs
+    const afterRefusals = (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs
     assert.equal(afterRefusals.length, listed.length, 'a refused path starts no run')
 
     // roadmap: F2.5i-AC6
@@ -2720,7 +2719,7 @@ async function secondStart(previous) {
     await page.waitForFunction(() => document.querySelector('[data-testid="run-concurrency"]')?.textContent === '1')
     // Restore the serve default (2) for the steps below; there is no reset action, so 2 is saved
     // (spec non-goal: "saving 2 has the same effect"). A one-core runner cannot go above 1 and keeps it.
-    const { cores } = await page.evaluate(() => window.agentplane.executionSettings())
+    const { cores } = await page.evaluate(() => window.tarmind.executionSettings())
     if (cores >= 2) {
       await page.click('[data-testid="nav-settings"]')
       await page.click('[data-testid="settings-nav-execution"]')
@@ -2728,7 +2727,7 @@ async function secondStart(previous) {
       // Settings may still show the first save's notice: wait until this save is answered (not busy).
       await page.waitForFunction(() => document.querySelector('[data-testid="settings-concurrency-value"]')?.textContent === '2' && !!document.querySelector('[data-testid="concurrency-restarted"]') && document.querySelector('[data-testid="settings-concurrency-down"]')?.disabled === false, null, { timeout: 20000 })
       assert.deepEqual(JSON.parse(fs.readFileSync(executionFile, 'utf8')), { version: 1, maxConcurrency: 2 })
-      assert.deepEqual(await page.evaluate(() => window.agentplane.executionSettings()), { saved: 2, file: 'ok', cores, used: 2, clamped: false, pending: false })
+      assert.deepEqual(await page.evaluate(() => window.tarmind.executionSettings()), { saved: 2, file: 'ok', cores, used: 2, clamped: false, pending: false })
     }
 
     // roadmap: F2.14-AC5, F2.14-AC8 (the cancel step), F2.14-AC10

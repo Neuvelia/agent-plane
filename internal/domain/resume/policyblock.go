@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // A node run that the execution policy blocked in enforce mode has its outcome,

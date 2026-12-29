@@ -19,7 +19,7 @@ import type { OpenResponse, ValidateResponse } from '../types'
 import { useGraphDocument } from '../useGraphDocument'
 
 // The node inspector (F2.2 requirement 15). Every engine answer is recorded from
-// the real document API by cmd/agentplane/inspector_fixtures_test.go; selecting
+// the real document API by cmd/tarmind/inspector_fixtures_test.go; selecting
 // and clicking go through the real components.
 const meta: Meta = { title: 'Screens/Inspector' }
 export default meta

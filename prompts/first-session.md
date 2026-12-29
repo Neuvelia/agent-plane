@@ -5,7 +5,7 @@ implemented. For a current feature, use `prompts/plan.md` with its own feature
 ID and reviewed spec from `docs/features/`.
 
 ```text
-We are starting implementation of AgentPlane.
+We are starting implementation of Tarmind.
 
 This is a PLAN-ONLY task. Do not modify files.
 
@@ -19,7 +19,7 @@ Read in this order:
 4. docs/domain-model.md
 5. docs/graph-spec.md
 6. docs/testing-strategy.md
-7. existing code under internal/graph and cmd/agentplane
+7. existing code under internal/graph and cmd/tarmind
 
 Then return:
 

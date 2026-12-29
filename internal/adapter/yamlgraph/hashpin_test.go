@@ -3,8 +3,8 @@ package yamlgraph_test
 import (
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // pinnedDefinition has no limits; its version was recorded before the limits

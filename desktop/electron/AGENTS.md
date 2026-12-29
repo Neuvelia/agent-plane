@@ -10,10 +10,10 @@ spec before changing an IPC or API boundary.
 | --- | --- |
 | Sidecar lifecycle, token, API forwarding, SSE and window setup | `main.cjs` |
 | One app per user-data directory and what a second start does (F2.5 requirement 10) | `singleInstance.cjs` (claimed at the top of `main.cjs`) |
-| Sidecar binary: checkout (`AGENTPLANE_BIN`, `bin/`) or packaged (resources only, version must equal the app's; REL1 requirements 6 and 7) | `sidecar.cjs` |
+| Sidecar binary: checkout (`TARMIND_BIN`, `bin/`) or packaged (resources only, version must equal the app's; REL1 requirements 6 and 7) | `sidecar.cjs` |
 | Whether the engine is running, starting or stopped, and ending its process (F2.5 requirement 11) | `engineState.cjs` |
 | Exact renderer request routes | `allowlist.cjs` |
-| The narrow `window.agentplane` bridge and subscriptions | `preload.cjs` |
+| The narrow `window.tarmind` bridge and subscriptions | `preload.cjs` |
 | Native graph dialogs, grant registration and revocation | `graphs.cjs` |
 | Unsaved graph edits on close, quit and reload: the question, Save, Discard (F2.1) | `leaveGuard.cjs` (wired in `main.cjs`, `setUnsaved` and `onSaveBeforeLeave` in `preload.cjs`; renderer half in `desktop/src/editor/useGraphDocument.ts`) |
 | Recent graph paths held in main-process user data | `recents.cjs` |
@@ -22,7 +22,7 @@ spec before changing an IPC or API boundary.
 | "Record run values", "Record file diffs" and "Keep full Shell logs" preferences and `serve` flags (ADR-0023, ADR-0071, ADR-0074) | `recording.cjs` |
 | "Default max concurrency" (F2.5i): `execution.json`, the logical-core bound, the `--max-concurrency` argument and the save through the restart gate | `execution.cjs` |
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
-| `serve --codex-bin` from an absolute `AGENTPLANE_CODEX_BIN` (F2.11; deprecated fallback under F2.14) | `capabilities.cjs` |
+| Which agent program paths count as absolute (Go's rule, also on Windows) | `absolutePath.cjs` |
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
 | Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
 | Settings, Agents state: rows, dialog choice, model, extra names, `{name, set}` (F2.14) | `agentSettings.cjs` |
@@ -45,7 +45,7 @@ spec before changing an IPC or API boundary.
   not release the lock during shutdown: a start made then waits and takes over,
   and an earlier release would let two apps open one Chromium profile.
 
-- Electron main owns the `agentplane serve` process and its loopback port and
+- Electron main owns the `tarmind serve` process and its loopback port and
   bearer token. The renderer uses the preload bridge; do not expose the token,
   sidecar address, Node APIs or a general network/filesystem primitive to it.
   Keep `contextIsolation`, the renderer sandbox, navigation/window blocking and
@@ -126,10 +126,10 @@ spec before changing an IPC or API boundary.
   64 KiB, mode 0600, temp file and rename. Any unknown key, wrong type, invalid
   entry or id outside the engine's table ignores the whole file (nothing
   configured, `ignored` in the view). It never holds an environment value. The
-  adapter table comes from `agentplane adapters --json` before each start; the
+  adapter table comes from `tarmind adapters --json` before each start; the
   desktop keeps no copy of the table. Its only copy of names is
   `knownProviderEnv.json`, the provider catalogue's names, pinned to the engine
-  by `cmd/agentplane/knownproviderenv_test.go` and used only when that read
+  by `cmd/tarmind/knownproviderenv_test.go` and used only when that read
   fails: the sidecar then starts with no adapter and without every one of those
   names, never with main's environment unchanged. The sidecar gets an explicit environment: main's minus
   every provider-catalogue name, plus the set agent environment names (provider
@@ -229,8 +229,8 @@ requirements, when describing implemented behavior.
 - Repository list, persistence, re-registration, id-only bridge: `desktop/test/repositories.test.ts`.
 - Recording preference, validation and `serve` flags: `desktop/test/recording.test.tsx`.
 - Artifact read handler (ids, own Range, 1 MiB cap, states): `desktop/test/artifact-read.test.ts`.
-- Capability routes and `--codex-bin`: `desktop/test/allowlist.test.ts`,
-  `desktop/test/capabilities-flags.test.ts`.
+- Capability routes: `desktop/test/allowlist.test.ts`; absolute agent program paths:
+  `desktop/test/absolute-path.test.ts`.
 - `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
 - PATH search, confirmation and `connectFoundAgent`: `desktop/test/connect-found-agent.test.ts`.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.

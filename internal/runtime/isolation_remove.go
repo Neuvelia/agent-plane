@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // removeInto removes the worktree and records the outcome in the release fact.

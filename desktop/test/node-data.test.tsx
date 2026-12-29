@@ -322,7 +322,7 @@ describe('DataTab subscription lifecycle', () => {
       return stop
     })
     const request = vi.fn(async () => ({ status: 200, body: { run: { run_id: runId }, graph: '', graph_summary: summary } }))
-    Object.assign(window, { agentplane: { subscribe, request } })
+    Object.assign(window, { tarmind: { subscribe, request } })
     vi.useFakeTimers()
     try {
       act(() =>

@@ -1,6 +1,6 @@
 package gate
 
-import "agentplane/internal/fields"
+import "github.com/Neuvelia/tarmind/internal/fields"
 
 // Kinds the Gate executor accepts. A standalone Gate node offers the first
 // three; changed_files_scope belongs to an Agent loop's embedded Gate (graph

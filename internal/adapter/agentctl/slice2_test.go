@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func imported(t *testing.T, nodes string) (*graph.Definition, Report) {

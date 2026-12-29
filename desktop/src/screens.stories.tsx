@@ -300,8 +300,8 @@ export const RunsListBusy: S = {
   parameters: {
     bridge: {
       runs: [
-        withSource(run(runningParallel, 'running', 'open'), 'agent-plane', 'main', '1a2b3c4d5e6f7a8b9c0d'),
-        withSource(run(demoReject, 'failed', 'end'), 'agent-plane', undefined, '9f8e7d6c5b4a39281706'),
+        withSource(run(runningParallel, 'running', 'open'), 'tarmind', 'main', '1a2b3c4d5e6f7a8b9c0d'),
+        withSource(run(demoReject, 'failed', 'end'), 'tarmind', undefined, '9f8e7d6c5b4a39281706'),
         run(exhaustedRetries, 'failed', 'end', false),
       ],
     } satisfies BridgeData,

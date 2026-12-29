@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Requirement 18: evidence passes through the run's redactor, is bounded,

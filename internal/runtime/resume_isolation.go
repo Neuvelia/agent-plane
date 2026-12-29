@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Resuming isolated units (F3.3 FR6, ADR-0070 decision 5). Kept units stay on

@@ -161,7 +161,7 @@ describe('setup create outcome', () => {
 describe('setup screen', () => {
   afterEach(() => vi.unstubAllGlobals())
   const html = (step: SetupStep, lost = false) => {
-    vi.stubGlobal('window', { agentplane: { appVersion: '1.2.3' } })
+    vi.stubGlobal('window', { tarmind: { appVersion: '1.2.3' } })
     return renderToStaticMarkup(
       <>
         <Welcome onCreate={() => undefined} onOpen={() => undefined} onSkip={() => undefined} initialStep={step} lost={lost} />

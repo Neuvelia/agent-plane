@@ -2,7 +2,7 @@
 
 Working thesis topic: deployment of AI agent systems to production environments.
 
-AgentPlane can serve both as the engineering artifact and as instrumentation for experiments.
+Tarmind can serve both as the engineering artifact and as instrumentation for experiments.
 
 ## Candidate research questions
 

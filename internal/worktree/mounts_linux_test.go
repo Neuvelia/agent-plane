@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func TestParseMountTable(t *testing.T) {

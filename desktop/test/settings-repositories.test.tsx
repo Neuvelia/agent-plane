@@ -27,7 +27,7 @@ const bridge = {
 beforeEach(() => {
   for (const m of Object.values(bridge)) m.mockReset()
   bridge.repositories.mockResolvedValue({ items: [], notice: null })
-  Object.assign(window, { agentplane: bridge })
+  Object.assign(window, { tarmind: bridge })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -55,13 +55,13 @@ const rows = () => all('repository-status').map((s) => s.closest('.st-row')!)
 
 describe('Repositories section', () => {
   it('reads the list from main when it opens and shows label, path text and a status word [F2.13-AC1]', async () => {
-    bridge.repositories.mockResolvedValue({ items: [entry('a', 'ready', 'agent-plane')], notice: null })
+    bridge.repositories.mockResolvedValue({ items: [entry('a', 'ready', 'tarmind')], notice: null })
     await mount()
     expect(bridge.repositories).toHaveBeenCalledTimes(1)
     expect(bridge.repositories).toHaveBeenCalledWith()
     expect(rows()).toHaveLength(1)
-    expect(rows()[0]!.textContent).toContain('agent-plane')
-    expect(rows()[0]!.textContent).toContain('/home/person/src/agent-plane')
+    expect(rows()[0]!.textContent).toContain('tarmind')
+    expect(rows()[0]!.textContent).toContain('/home/person/src/tarmind')
     expect(q('repository-status')!.textContent).toContain('Ready')
     expect(q('repositories-empty')).toBeNull()
   })
@@ -73,7 +73,7 @@ describe('Repositories section', () => {
   })
 
   it('Add calls addRepository() with no argument; a ready result is one new row [F2.13-AC1]', async () => {
-    bridge.addRepository.mockResolvedValue({ ok: true, entry: entry('a', 'ready', 'agent-plane') })
+    bridge.addRepository.mockResolvedValue({ ok: true, entry: entry('a', 'ready', 'tarmind') })
     await mount()
     await click(q('repositories-add'))
     expect(bridge.addRepository).toHaveBeenCalledTimes(1)
@@ -84,8 +84,8 @@ describe('Repositories section', () => {
   })
 
   it('adding a folder that is already listed keeps one row [F2.13-AC1]', async () => {
-    bridge.repositories.mockResolvedValue({ items: [entry('a', 'ready', 'agent-plane')], notice: null })
-    bridge.addRepository.mockResolvedValue({ ok: true, entry: entry('a', 'ready', 'agent-plane') })
+    bridge.repositories.mockResolvedValue({ items: [entry('a', 'ready', 'tarmind')], notice: null })
+    bridge.addRepository.mockResolvedValue({ ok: true, entry: entry('a', 'ready', 'tarmind') })
     await mount()
     await click(q('repositories-add'))
     expect(rows()).toHaveLength(1)
@@ -144,9 +144,9 @@ describe('Repositories section', () => {
   })
 
   it('the remove button has an accessible name with the label [F2.13-AC4]', async () => {
-    bridge.repositories.mockResolvedValue({ items: [entry('a', 'ready', 'agent-plane')], notice: null })
+    bridge.repositories.mockResolvedValue({ items: [entry('a', 'ready', 'tarmind')], notice: null })
     await mount()
-    expect(q('repository-remove')!.getAttribute('aria-label')).toBe('Remove agent-plane')
+    expect(q('repository-remove')!.getAttribute('aria-label')).toBe('Remove tarmind')
   })
 
   it('missing and not_accessible rows stay listed with their remedy; Check again shows the returned statuses [F2.13-AC5]', async () => {
@@ -192,12 +192,12 @@ describe('Repositories section', () => {
   const ENGINE_MESSAGE = 'the folder is not the root of its Git working tree'
 
   it('a subfolder refusal names the root folder and shows the engine message as received [F2.13-AC2]', async () => {
-    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'not_repository_root', rootLabel: 'agent-plane', message: ENGINE_MESSAGE })
+    bridge.addRepository.mockResolvedValue({ ok: false, reason: 'not_repository_root', rootLabel: 'tarmind', message: ENGINE_MESSAGE })
     await mount()
     await click(q('repositories-add'))
     const failure = q('repositories-failure')!.textContent
     expect(failure).toContain('Not the repository root')
-    expect(failure).toContain('Choose the folder “agent-plane”')
+    expect(failure).toContain('Choose the folder “tarmind”')
     expect(q('repository-engine-message')!.textContent).toBe(` Engine: ${ENGINE_MESSAGE}`)
     expect(rows()).toHaveLength(0)
   })
@@ -211,12 +211,12 @@ describe('Repositories section', () => {
   })
 
   it('the next action clears the root name and message of an earlier refusal [F2.13-AC2]', async () => {
-    bridge.addRepository.mockResolvedValueOnce({ ok: false, reason: 'not_repository_root', rootLabel: 'agent-plane', message: ENGINE_MESSAGE })
+    bridge.addRepository.mockResolvedValueOnce({ ok: false, reason: 'not_repository_root', rootLabel: 'tarmind', message: ENGINE_MESSAGE })
     bridge.addRepository.mockResolvedValueOnce({ ok: false, reason: 'no_commit' })
     await mount()
     await click(q('repositories-add'))
     await click(q('repositories-add'))
-    expect(q('repositories-failure')!.textContent).not.toContain('agent-plane')
+    expect(q('repositories-failure')!.textContent).not.toContain('tarmind')
     expect(q('repository-engine-message')).toBeNull()
   })
 
@@ -229,10 +229,10 @@ describe('Repositories section', () => {
   })
 
   it('a listed entry that is no longer the root names the root folder and the engine message in its row [F2.13-AC5]', async () => {
-    const stale = { ...entry('a', 'not_repository_root', 'src'), rootLabel: 'agent-plane', message: ENGINE_MESSAGE }
+    const stale = { ...entry('a', 'not_repository_root', 'src'), rootLabel: 'tarmind', message: ENGINE_MESSAGE }
     bridge.repositories.mockResolvedValue({ items: [stale], notice: null })
     await mount()
-    expect(rows()[0]!.textContent).toContain('Choose the folder “agent-plane”')
+    expect(rows()[0]!.textContent).toContain('Choose the folder “tarmind”')
     expect(rows()[0]!.querySelector('[data-testid="repository-engine-message"]')!.textContent).toContain(ENGINE_MESSAGE)
   })
 

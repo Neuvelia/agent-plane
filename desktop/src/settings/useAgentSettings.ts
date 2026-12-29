@@ -59,7 +59,7 @@ export function useAgentSettings(onRestarted: () => void): AgentSettingsState {
   const reload = useCallback(() => {
     // A bridge without the call (an older main) is a failed read, not a crash.
     Promise.resolve()
-      .then(() => window.agentplane.agentSettings())
+      .then(() => window.tarmind.agentSettings())
       .then((s) => {
         if (!alive.current) return
         setSettings(s)
@@ -112,7 +112,7 @@ export function useAgentSettings(onRestarted: () => void): AgentSettingsState {
 
   const restartEngine = () =>
     void run(
-      () => window.agentplane.restartEngine(),
+      () => window.tarmind.restartEngine(),
       (result) => {
         if (result) setSettings(result.settings)
         const notice = restartOutcome(result)
@@ -129,11 +129,11 @@ export function useAgentSettings(onRestarted: () => void): AgentSettingsState {
     restart,
     drafts,
     setDraft,
-    chooseBinary: (id) => change(id, 'binary', () => window.agentplane.chooseAgentBinary(id)),
-    connectFound: (id) => change(id, 'binary', () => window.agentplane.connectFoundAgent(id)),
-    clearBinary: (id) => change(id, 'binary', () => window.agentplane.clearAgentBinary(id)),
-    saveModel: (id, text) => change(id, 'model', () => window.agentplane.setAgentModel(id, text.trim() === '' ? null : text.trim())),
-    saveNames: (id, text) => change(id, 'names', () => window.agentplane.setAgentExtraNames(id, parseNames(text))),
+    chooseBinary: (id) => change(id, 'binary', () => window.tarmind.chooseAgentBinary(id)),
+    connectFound: (id) => change(id, 'binary', () => window.tarmind.connectFoundAgent(id)),
+    clearBinary: (id) => change(id, 'binary', () => window.tarmind.clearAgentBinary(id)),
+    saveModel: (id, text) => change(id, 'model', () => window.tarmind.setAgentModel(id, text.trim() === '' ? null : text.trim())),
+    saveNames: (id, text) => change(id, 'names', () => window.tarmind.setAgentExtraNames(id, parseNames(text))),
     restartEngine,
     reload,
   }

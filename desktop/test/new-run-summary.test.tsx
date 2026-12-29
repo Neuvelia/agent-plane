@@ -127,7 +127,7 @@ function makeBridge(opts: { graph: ReturnType<typeof agentGraph>; report?: Capab
     }
     return { status: 503, body: {} }
   })
-  const agentplane = {
+  const tarmind = {
     request,
     agentSettings: async () => {
       reads.agents += 1
@@ -142,7 +142,7 @@ function makeBridge(opts: { graph: ReturnType<typeof agentGraph>; report?: Capab
     recentGraphs: async () => [],
     closeGraph: async () => true,
   }
-  return { agentplane, runs, reads }
+  return { tarmind, runs, reads }
 }
 
 let root: Root
@@ -163,7 +163,7 @@ const flush = async () => {
   for (let i = 0; i < 4; i++) await act(async () => void (await new Promise<void>((r) => setTimeout(r, 0))))
 }
 const mount = async (bridge: ReturnType<typeof makeBridge>) => {
-  Object.assign(window, { agentplane: bridge.agentplane })
+  Object.assign(window, { tarmind: bridge.tarmind })
   await act(async () =>
     root.render(
       <>
@@ -272,7 +272,7 @@ describe('[F2.14-AC2] New run confirms an Agent graph before it starts', () => {
 
   it('names unknown environment names when main\'s settings cannot be read, never as set', async () => {
     const bridge = makeBridge({ graph: agentGraph('claude') })
-    bridge.agentplane.agentSettings = async () => Promise.reject(new Error('main did not answer'))
+    bridge.tarmind.agentSettings = async () => Promise.reject(new Error('main did not answer'))
     await openSummary(bridge)
     expect(q('summary-env-unknown-claude')!.textContent).toContain('could not be read')
     expect(q('agent-env-claude')).toBeNull()
@@ -320,11 +320,11 @@ describe('[F2.14-AC2] an empty or unlisted Agent workspace blocks Start (require
 
   it('Run waits for the repository list: until it has been read an Agent graph cannot start, a Shell-only graph can', async () => {
     const bridge = makeBridge({ graph: agentGraph('claude') })
-    bridge.agentplane.repositories = async () => Promise.reject(new Error('main did not answer'))
+    bridge.tarmind.repositories = async () => Promise.reject(new Error('main did not answer'))
     await mount(bridge)
     expect(runButton().disabled).toBe(true)
     expect(runButton().getAttribute('aria-describedby')).toBe(q('repo-unread')!.id)
-    bridge.agentplane.repositories = async () => ({ items: [repo], notice: null })
+    bridge.tarmind.repositories = async () => ({ items: [repo], notice: null })
     await focus()
     expect(q('repo-unread')).toBeNull()
     expect(runButton().disabled).toBe(false)
@@ -334,7 +334,7 @@ describe('[F2.14-AC2] an empty or unlisted Agent workspace blocks Start (require
     const shell = agentGraph('claude')
     delete (shell.definition.nodes as Record<string, unknown>).fix
     const shellBridge = makeBridge({ graph: shell })
-    shellBridge.agentplane.repositories = async () => Promise.reject(new Error('main did not answer'))
+    shellBridge.tarmind.repositories = async () => Promise.reject(new Error('main did not answer'))
     await mount(shellBridge)
     expect(q('repo-unread')).toBeNull()
     expect(runButton().disabled).toBe(false)
@@ -344,7 +344,7 @@ describe('[F2.14-AC2] an empty or unlisted Agent workspace blocks Start (require
     const bridge = makeBridge({ graph: agentGraph('claude') })
     await openSummary(bridge)
     expect((q('summary-start') as HTMLButtonElement).disabled).toBe(false)
-    bridge.agentplane.repositories = async () => ({ items: [], notice: null })
+    bridge.tarmind.repositories = async () => ({ items: [], notice: null })
     await focus()
     expect(q('summary-node-fix')!.textContent).toContain('not in your repository list')
     expect((q('summary-start') as HTMLButtonElement).disabled).toBe(true)
@@ -423,7 +423,7 @@ describe('[F2.14-AC4] New run shows an agent_environment_not_redacted refusal', 
 })
 
 describe('[F2.14-AC9] startRun reads the refused node ids', () => {
-  const answer = (body: unknown) => Object.assign(window, { agentplane: { request: async () => ({ status: 422, body }) } })
+  const answer = (body: unknown) => Object.assign(window, { tarmind: { request: async () => ({ status: 422, body }) } })
 
   it('keeps a list of strings and drops anything else', async () => {
     answer({ error: { code: 'workspace_not_registered', message: 'm' }, nodes: ['a', 'b'] })

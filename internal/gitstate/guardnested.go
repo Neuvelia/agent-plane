@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // maxWorkspaceEntries bounds the walk for nested .git entries. It only reads

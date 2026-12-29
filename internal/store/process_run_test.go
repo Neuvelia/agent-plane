@@ -10,13 +10,13 @@ import (
 	"syscall"
 	"testing"
 
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/proctree"
-	"agentplane/internal/runtime"
-	"agentplane/internal/shell"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/shell"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // firstLineOnly takes the runner line and then behaves like a full disk.

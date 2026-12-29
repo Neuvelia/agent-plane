@@ -78,7 +78,7 @@ function ArtifactCard({ artifact, runId }: { artifact: RunArtifact; runId: strin
   const open = async () => {
     if (!artifact.artifact_id || read === 'reading') return
     setRead('reading')
-    const result = await window.agentplane.readArtifact(runId, artifact.artifact_id).catch((): ArtifactRead => ({ state: 'unavailable', status: 0 }))
+    const result = await window.tarmind.readArtifact(runId, artifact.artifact_id).catch((): ArtifactRead => ({ state: 'unavailable', status: 0 }))
     setRead(result)
   }
   return (

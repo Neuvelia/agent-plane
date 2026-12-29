@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // Provider resolves env/<name> references. Lookup is injected by the

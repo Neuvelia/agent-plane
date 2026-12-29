@@ -67,6 +67,6 @@ func (w *logWriter) retained() (string, uint64) {
 			break
 		}
 	}
-	marker := fmt.Sprintf("\n[agentplane: %d bytes of %s omitted; capture limit %d bytes]\n", omitted, w.stream, w.limit)
+	marker := fmt.Sprintf("\n[tarmind: %d bytes of %s omitted; capture limit %d bytes]\n", omitted, w.stream, w.limit)
 	return string(kept) + marker, omitted
 }

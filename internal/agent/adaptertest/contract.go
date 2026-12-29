@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // ContractFixture supplies deterministic expectations for one adapter run.

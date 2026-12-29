@@ -126,7 +126,7 @@ describe('appearance preferences', () => {
   })
   it('ignores unknown or unreadable saved values', () => {
     const s = new MemoryStorage()
-    s.setItem('agentplane.theme', 'sepia')
+    s.setItem('tarmind.theme', 'sepia')
     expect(loadThemeChoice(s)).toBe('system')
     const broken = { getItem: () => { throw new Error('denied') } }
     expect(loadThemeChoice(broken)).toBe('system')

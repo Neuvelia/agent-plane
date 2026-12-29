@@ -21,7 +21,7 @@ flag, record shape and variable name taken from the plan is marked
 | Stdin prompt: shared layout in `cliproc.BuildPrompt`, no trailer (#273) | `prompt.go` |
 | Final `structured_output` validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
-| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `claude_*` errors | `git.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/tarmind/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `claude_*` errors | `git.go` |
 | Git control-file guard (`claude_git`): the guard is shared and lives in `internal/gitstate/guard.go` and `guardprint.go` (what is hashed); `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 | Account-token mode guard: blank token, workspace project settings (ADR-0081 D6) | `settingsguard.go` |
@@ -58,7 +58,7 @@ flag, record shape and variable name taken from the plan is marked
   or holds any entry named `settings.json`/`settings.local.json`
   (`settingsguard.go`, ADR-0081 D6). API-key mode has no such guard.
   `run` refuses unless `--redact-env` names every set ref (ADR-0058,
-  `cmd/agentplane/agentenv.go`). The private HOME rules out the person's own
+  `cmd/tarmind/agentenv.go`). The private HOME rules out the person's own
   `/login` sign-in and keychain files. The private HOME is a fresh temp
   directory verified to be outside the workspace and removed after the run, so
   CLI config writes cannot reach the workspace or Git evidence (plan D5).

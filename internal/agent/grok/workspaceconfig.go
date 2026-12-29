@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // workspaceConfigNames are entries the CLI may read from the workspace or one

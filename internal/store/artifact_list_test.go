@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 func announced(seq uint64, p events.ArtifactRecordedPayload) events.Event {

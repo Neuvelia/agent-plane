@@ -24,7 +24,7 @@ func TestNothingInTheProductImportsThisPackage(t *testing.T) {
 				return err
 			}
 			for _, spec := range file.Imports {
-				if imported, _ := strconv.Unquote(spec.Path.Value); imported == "agentplane/internal/agent/model" {
+				if imported, _ := strconv.Unquote(spec.Path.Value); imported == "github.com/Neuvelia/tarmind/internal/agent/model" {
 					t.Errorf("%s imports the model package", path)
 				}
 			}

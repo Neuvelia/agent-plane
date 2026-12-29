@@ -64,7 +64,7 @@ afterEach(() => cleanup())
 
 function loadMain({ holdCatalogue = false } = {}): Main {
   const dir = mkdtempSync(join(tmpdir(), 'ap506-main-'))
-  const binary = join(dir, 'agentplane')
+  const binary = join(dir, 'tarmind')
   writeFileSync(binary, '')
   const handlers = new Map<string, (...a: unknown[]) => unknown>()
   const events = new Map<string, () => void>()
@@ -120,8 +120,8 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   const forget = () => {
     for (const key of Object.keys(nodeRequire.cache)) if (key.includes(join('desktop', 'electron'))) delete nodeRequire.cache[key]
   }
-  const env = process.env.AGENTPLANE_BIN
-  process.env.AGENTPLANE_BIN = binary
+  const env = process.env.TARMIND_BIN
+  process.env.TARMIND_BIN = binary
   writeFileSync(join(dir, 'a.yaml'), 'x')
   vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
     const body = options?.body === undefined ? undefined : JSON.parse(options.body)
@@ -136,8 +136,8 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   cleanup = () => {
     Module._load = load
     forget()
-    if (env === undefined) delete process.env.AGENTPLANE_BIN
-    else process.env.AGENTPLANE_BIN = env
+    if (env === undefined) delete process.env.TARMIND_BIN
+    else process.env.TARMIND_BIN = env
     vi.unstubAllGlobals()
     vi.useRealTimers()
     rmSync(dir, { recursive: true, force: true })
@@ -341,7 +341,7 @@ describe('what leaves main', () => {
       () => null,
       (e: Error) => e.message,
     )
-    expect(error).toBe('the agentplane sidecar is not running')
+    expect(error).toBe('the tarmind sidecar is not running')
     expect(error).not.toContain(main.dir)
   })
 

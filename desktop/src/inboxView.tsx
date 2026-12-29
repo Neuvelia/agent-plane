@@ -91,7 +91,7 @@ function InboxEmpty({ onNewRun, onOpenGraph, onAllRuns }: { onNewRun: () => void
   async function openGraph() {
     setOpenError(null)
     try {
-      const picked = await window.agentplane.openGraph()
+      const picked = await window.tarmind.openGraph()
       if ('canceled' in picked) return
       if (picked.ok) onOpenGraph({ grant: picked.grant, label: picked.label })
       else setOpenError(picked.message)

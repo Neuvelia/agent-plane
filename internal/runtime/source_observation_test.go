@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 func TestSourceObservationIsDetachedFromCancellation(t *testing.T) {

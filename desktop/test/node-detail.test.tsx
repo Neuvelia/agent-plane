@@ -35,7 +35,7 @@ let root: Root
 let host: HTMLDivElement
 beforeEach(() => {
   // The step summary reads recorded values from the bridge; no run is known to it here.
-  window.agentplane = createBridge({ runs: [] })
+  window.tarmind = createBridge({ runs: [] })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

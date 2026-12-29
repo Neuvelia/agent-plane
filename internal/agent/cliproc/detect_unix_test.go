@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // fakeCLI is a hand-written probe runner: it answers --version and the help

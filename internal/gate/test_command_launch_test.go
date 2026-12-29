@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/gate"
-	"agentplane/internal/runtime"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/gate"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // A command under launcher rules is not started by a runner that has no

@@ -56,15 +56,15 @@ const about = (body: object, hash: string) => ({ ...body, hash })
 function engine(permissions?: GraphStory['permissions']) {
   const bridge = createBridge({ runs: [], graph: { opened: permissionsOpen as unknown as OpenResponse, ...(permissions ? { permissions } : {}) }, validate: permissionsValidate as unknown as ValidateResponse })
   const states: ((state: 'running') => void)[] = []
-  window.agentplane = { ...bridge, onEngineState: (on) => (states.push(on as (state: 'running') => void), () => undefined) }
+  window.tarmind = { ...bridge, onEngineState: (on) => (states.push(on as (state: 'running') => void), () => undefined) }
   return { restarted: () => act(async () => states.forEach((on) => on('running'))) }
 }
 /** Every request for permissions waits until the test answers it. */
 function held() {
   const asked: { grant: string; answer: (body: unknown, status?: number) => Promise<void> }[] = []
   const { restarted } = engine()
-  const inner = window.agentplane.request
-  window.agentplane.request = (<T,>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown) => {
+  const inner = window.tarmind.request
+  window.tarmind.request = (<T,>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown) => {
     if (path !== '/graphs/permissions') return inner<T>(method, path, body)
     return new Promise<{ status: number; body: T }>((resolve) => {
       asked.push({ grant: (body as { grant: string }).grant, answer: (b, status = 200) => act(async () => resolve({ status, body: b as T })) })

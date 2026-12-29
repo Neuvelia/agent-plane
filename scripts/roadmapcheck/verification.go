@@ -13,7 +13,7 @@ import (
 
 // verificationPath is the desktop's real-CLI verification badge source
 // (F2.14 requirement 12). Its adapter ids are compared with the engine's
-// adapter table by cmd/agentplane's TestAgentVerificationCoversTheAdapterTable;
+// adapter table by cmd/tarmind's TestAgentVerificationCoversTheAdapterTable;
 // this rule compares its met flags with the registry.
 const verificationPath = "desktop/src/agentVerification.json"
 

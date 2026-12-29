@@ -1,8 +1,8 @@
 package agent
 
 import (
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // ConfigFields describes the Agent node configuration parseNode accepts

@@ -7,9 +7,9 @@ import (
 	"sort"
 	"sync"
 
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // scopeIndeterminate is the changed_files_scope reason of a check that could

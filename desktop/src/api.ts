@@ -5,7 +5,7 @@ import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifac
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
 // network: the main process owns the sidecar address and token.
-const bridge = () => window.agentplane
+const bridge = () => window.tarmind
 
 /** A list endpoint answered with something other than a list. Callers show an error state, never an empty list. */
 export class ApiError extends Error {

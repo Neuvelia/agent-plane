@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 const bootNow = "boot-now"

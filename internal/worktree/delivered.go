@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Delivered lists, sorted, the paths that integrating the worktree now would
@@ -29,7 +29,7 @@ func (m *Manager) Delivered(ctx context.Context, h *Handle) ([]string, error) {
 	if err := h.CheckDirectory("."); err != nil {
 		return nil, err
 	}
-	scratch, err := os.MkdirTemp("", "agentplane-index-")
+	scratch, err := os.MkdirTemp("", "tarmind-index-")
 	if err != nil {
 		return nil, fail(CodeSnapshot, "cannot create a directory to inspect the worktree", err)
 	}

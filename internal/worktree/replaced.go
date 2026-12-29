@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // gitPointer is the file that links a worktree to its Git directory.

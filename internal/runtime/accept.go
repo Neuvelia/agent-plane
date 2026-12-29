@@ -1,12 +1,12 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // acceptBatchResults runs on the coordinator after worker results are sorted.

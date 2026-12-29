@@ -1,0 +1,59 @@
+Usage: tarmind run PATH [flags]
+
+Run a graph file.
+
+Flags:
+  --adapter ID
+        use the installed adapter ID (codex, claude, cursor-agent, gemini, grok, copilot, opencode); repeatable
+  --approve NODE
+        approve the human node NODE; repeatable
+  --cancel-grace D
+        give a cancelled process tree the time D to exit on its own before it is killed (Unix; for example 5s) (default 5s)
+  --claude-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Claude Code binary
+  --codex-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Codex binary
+  --copilot-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the GitHub Copilot binary
+  --cursor-agent-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Cursor CLI binary
+  --gemini-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Gemini CLI binary
+  --grok-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Grok Build binary
+  --input key=value
+        graph input as key=value; repeat for multiple inputs
+  --json
+        emit one JSON document
+  --keep-shell-logs
+        keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)
+  --max-concurrency N
+        run at most N nodes at once (default 2)
+  --opencode-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the OpenCode binary
+  --opencode-model PROVIDER/MODEL
+        PROVIDER/MODEL for --adapter opencode
+  --policy-mode MODE
+        execution policy MODE: audit or enforce; a graph can raise it, never lower it (default audit)
+  --record-diffs
+        record bounded, redacted per-attempt file diffs of Agent loop nodes as events
+  --record-values
+        record bounded, redacted graph input and accepted output values as events
+  --redact-env NAME
+        redact the value of the environment variable NAME from event logs and run results; repeatable
+  --reject NODE
+        reject the human node NODE; repeatable
+  --resumable
+        store what a later resume needs: complete, unredacted graph input and accepted output values and the launch settings (requires --store-dir)
+  --retain-worktrees WHEN
+        keep isolated worktrees WHEN: never, failed or always (default failed)
+  --run-timeout D
+        cancel the run after duration D (for example 10m); it can only shorten the graph's limits.run_timeout_seconds, a longer value has no effect
+  --store-dir DIR
+        persist the run under DIR (events.jsonl + graph.yaml)
+  --watch
+        show events as they occur
+  --worktree-root ABSOLUTE_PATH
+        create isolated worktrees under ABSOLUTE_PATH (default: the user cache directory)
+  -h, --help
+        Show this help.

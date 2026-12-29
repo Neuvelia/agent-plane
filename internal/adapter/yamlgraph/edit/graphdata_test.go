@@ -1,10 +1,10 @@
 package edit
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"math/rand"
 	"reflect"
 	"sort"
@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // dataGraph has graph inputs, a graph input binding, an edge and a graph

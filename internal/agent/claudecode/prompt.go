@@ -1,8 +1,8 @@
 package claudecode
 
 import (
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // buildPrompt lays out the shared stdin prompt (cliproc.BuildPrompt) with no

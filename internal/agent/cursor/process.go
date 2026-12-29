@@ -3,7 +3,7 @@ package cursor
 import (
 	"context"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // runProcess runs the Cursor CLI (cliproc appends "CLI" to its messages)

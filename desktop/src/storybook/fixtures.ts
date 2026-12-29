@@ -1,5 +1,5 @@
 // Story data. Every run shown in a story is a REAL recorded event stream
-// (test/fixtures/*.json, recorded with `agentplane run --json`); stories never
+// (test/fixtures/*.json, recorded with `tarmind run --json`); stories never
 // build node/run state by hand. Truncating a stream at an event gives the state
 // the engine was in at that moment.
 import approve from '../../test/fixtures/demo-approve.json'
@@ -18,10 +18,10 @@ import agentDiff from '../../test/fixtures/agent-diff-approval.json'
 import agentDiffYaml from '../../test/fixtures/agent-diff-approval.yaml?raw'
 import agentProgressEvents from '../../test/fixtures/agent-progress.json'
 import agentProgressYaml from '../../test/fixtures/agent-progress.yaml?raw'
-// Recorded by cmd/agentplane/run_inspector_fixture_test.go: a fake Codex fails a real test script three times, with --record-diffs.
+// Recorded by cmd/tarmind/run_inspector_fixture_test.go: a fake Codex fails a real test script three times, with --record-diffs.
 import fixIssue from '../../test/fixtures/fix-issue-failed.json'
 import fixIssueYaml from '../../test/fixtures/fix-issue-failed.yaml?raw'
-// Recorded from `agentplane serve` with POST /runs/{id}/cancel (ADR-0079; see the YAML header).
+// Recorded from `tarmind serve` with POST /runs/{id}/cancel (ADR-0079; see the YAML header).
 import cancelled from '../../test/fixtures/cancelled.json'
 import cancelYaml from '../../test/fixtures/cancelled.yaml?raw'
 import { pendingApprovals, reduceAll } from '../reducer'

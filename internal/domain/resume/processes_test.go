@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 func withProcesses(findings ...ProcessFinding) Facts {
@@ -38,7 +38,7 @@ func TestLiveRunnersRefuseFirstAndAreAllNamed(t *testing.T) {
 }
 
 func TestOrphanRefusalNamesTheCommandOnlyForWhatItStops(t *testing.T) {
-	const command = "`agentplane runs orphans run --terminate`"
+	const command = "`tarmind runs orphans run --terminate`"
 	for name, c := range map[string]struct {
 		findings []ProcessFinding
 		pids     []int

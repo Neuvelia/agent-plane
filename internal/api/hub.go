@@ -3,14 +3,14 @@
 package api
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"sync"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // Errors returned by Submit; the HTTP layer maps them to status codes.

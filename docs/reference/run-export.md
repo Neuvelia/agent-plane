@@ -11,10 +11,10 @@ The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adap
 ## Command
 
 ```text
-agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
+tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
 ```
 
-`--store-dir` defaults to `.agentplane/runs`, as for `runs list` and `runs show`. The document goes to stdout
+`--store-dir` defaults to `.tarmind/runs`, as for `runs list` and `runs show`. The document goes to stdout
 unless `--output` is given. `--output` is written to a temporary file in the target directory (mode 0600) and
 renamed into place, so a failure never leaves a partial or temporary file; an existing file is replaced only by
 that rename. The command reads the run only through the store's read path: it emits no event and leaves the

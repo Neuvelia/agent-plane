@@ -1,12 +1,12 @@
-# AgentPlane desktop (Phase 2 vertical slice)
+# Tarmind desktop (Phase 2 vertical slice)
 
-Electron shell and React renderer over the local `agentplane serve` sidecar
+Electron shell and React renderer over the local `tarmind serve` sidecar
 (F2.5, ADR-0019). The engine stays in Go; this app only observes and steers runs.
 
 ## Run it
 
 ```bash
-make build                   # builds bin/agentplane (bin/agentplane.exe on Windows)
+make build                   # builds bin/tarmind (bin/tarmind.exe on Windows)
 cd desktop && npm ci
 npm start                    # builds the renderer and opens the app
 ```
@@ -15,7 +15,7 @@ Pick `.agents/graphs/demo-vertical.yaml` under **New run**, press **Validate**,
 then **Run**. Two branches run concurrently, `flaky` is rejected by its Gate and
 retried alone, then the graph stops at the `approve` human node until you press
 **Approve** (or **Reject**). Runs are stored under the app's user-data directory
-(`AGENTPLANE_STORE_DIR` overrides it) and survive restarts.
+(`TARMIND_STORE_DIR` overrides it) and survive restarts.
 
 Only one app runs per user-data directory (`electron/singleInstance.cjs`). Starting
 it again brings the open window to the front and exits, so `npm start` does
@@ -28,24 +28,24 @@ breakpoint.
 
 ## Platforms and the sidecar binary
 
-Main resolves the sidecar in `electron/sidecar.cjs`: `AGENTPLANE_BIN` if set,
-otherwise `bin/agentplane` under the repository root (`bin/agentplane.exe` on
+Main resolves the sidecar in `electron/sidecar.cjs`: `TARMIND_BIN` if set,
+otherwise `bin/tarmind` under the repository root (`bin/tarmind.exe` on
 Windows, where `go build` appends `.exe`). `make build` uses `go env GOEXE`, so the
 same target writes the right name on every platform; without `make`, run
-`go build -o bin/agentplane.exe ./cmd/agentplane`. A missing binary stops startup
+`go build -o bin/tarmind.exe ./cmd/tarmind`. A missing binary stops startup
 with an error naming the path that was tried and how to build it
 (`test/sidecar.test.ts`).
 
 Packaged app (REL1 first step, macOS arm64 `.dmg`, `make desktop-package`; see
 the root README, "Install / run from a .dmg"): the repository default and
-`AGENTPLANE_BIN` hold only for a checkout (`npm start`). When `app.isPackaged`
-is true, `locateSidecar` resolves only `<process.resourcesPath>/bin/agentplane`,
+`TARMIND_BIN` hold only for a checkout (`npm start`). When `app.isPackaged`
+is true, `locateSidecar` resolves only `<process.resourcesPath>/bin/tarmind`,
 reads no environment variable and never falls back to `PATH`; before each start
-`checkSidecarVersion` runs `agentplane version` (empty environment, 10 s bound)
+`checkSidecarVersion` runs `tarmind version` (empty environment, 10 s bound)
 and refuses an engine whose first output line is not exactly `app.getVersion()`
 (`test/sidecar.test.ts`). "Version" today means `desktop/package.json`'s
 `version` (`0.0.0` until the first release tag): `make desktop-package` stamps
-the sidecar with it through `-ldflags -X agentplane/internal/version.current`,
+the sidecar with it through `-ldflags -X github.com/Neuvelia/tarmind/internal/version.current`,
 while `make build` leaves `0.0.0-dev`, so a packaged app refuses an engine from
 a plain build. The package configuration is `electron-builder.cjs`
 (`electron-builder` is a pinned development-only dependency, ADR-0030;
@@ -62,7 +62,7 @@ Verified platforms:
 | macOS | not verified |
 
 Windows notes (Windows 11, Go 1.27, Node 24, real window, unattended): `go build`
-wrote `bin/agentplane.exe`, `npm ci` and `npm run check` passed, and `node e2e/demo.cjs`
+wrote `bin/tarmind.exe`, `npm ci` and `npm run check` passed, and `node e2e/demo.cjs`
 ran to the end (two consecutive runs). `e2e/demo.cjs` is platform-aware: the engine
 binary comes from `binaryName`, temporary paths from `os.tmpdir()`, and the
 connection-lost step kills only the sidecar process that is a descendant of the
@@ -110,8 +110,8 @@ npm run build-storybook      # static build into storybook-static/ (git-ignored)
 Stories live next to the code: `src/ui/*.stories.tsx` (primitives) and
 `src/screens.stories.tsx` (whole screens in named states). Screen stories run the
 real components, reducer and selectors over **recorded event streams**
-(`test/fixtures/*.json`, produced by `agentplane run --json`); a story never builds
-node or run state by hand. A decorator installs an in-memory `window.agentplane`
+(`test/fixtures/*.json`, produced by `tarmind run --json`); a story never builds
+node or run state by hand. A decorator installs an in-memory `window.tarmind`
 (`src/storybook/bridge.tsx`), so no sidecar or network is involved. The toolbar
 switches theme (Dark/Light, F2.5c); a story can pin a theme
 with `parameters.theme`. Viewport is Storybook's built-in toolbar. Storybook is
@@ -137,7 +137,7 @@ outside the palette (G I only when no text field has focus). Spec:
 
 ## When the engine stops
 
-If `agentplane serve` exits while the app is open, every screen shows "The engine
+If `tarmind serve` exits while the app is open, every screen shows "The engine
 stopped." with a **Restart engine** button (F2.5 requirement 11); the app never
 restarts it because it stopped. Runs that were active are then `interrupted`. After a
 restart, from here or from Settings, the app registers the files of open graphs
@@ -171,7 +171,7 @@ the engine is stopped is only saved; the next start uses it.
   documentation (not available yet) and About. macOS shows and uses Cmd.
 - `tokens.json` carries a `light` value for every colour token; `tokens.css`
   puts them under `:root[data-theme="light"]`. The choice is stored in the
-  renderer's `localStorage` (`agentplane.theme`; absent = System, which follows
+  renderer's `localStorage` (`tarmind.theme`; absent = System, which follows
   the operating system live) and painted before the first render. Re-copying the
   upstream `tokens.json` must keep the light values.
 - About reads `GET /capabilities` and `GET /runs`; Copy diagnostics copies only
@@ -220,16 +220,16 @@ the engine is stopped is only saved; the next start uses it.
   its own `Range` for the first MiB and returns at most 1 MiB as text
   (`electron/artifacts.cjs`); the content route is not on the generic allowlist.
 - **First start (F2.11, ADR-0025, ADR-0087).** On first launch (no
-  `agentplane.welcome.v1` in renderer `localStorage`) the app opens setup over the
+  `tarmind.welcome.v1` in renderer `localStorage`) the app opens setup over the
   whole window, with no sidebar and no app shortcuts, and never shows it again
   once finished or skipped. Three steps: Welcome, Connect an agent (one row per
   agent from `GET /capabilities` and main's agent settings, with Connect or the
   install command to copy; the app runs no installer and opens no web page), and
   the first graph. The report is also under Settings, Agents and About.
-  `serve --codex-bin` is passed only from `AGENTPLANE_CODEX_BIN` (see
-  `electron/capabilities.cjs`, `electron/agentSettings.cjs`).
+  An agent program comes only from Settings, Agents, never from an environment
+  variable (`electron/agentSettings.cjs`).
 - **Agent adapters (F2.14 main slice, ADR-0060, ADR-0062).** Before each
-  sidecar start main runs `agentplane adapters --json` (empty environment, 10 s,
+  sidecar start main runs `tarmind adapters --json` (empty environment, 10 s,
   64 KiB) and reads `agents.json` from user data (`electron/agents.cjs`). For each
   adapter with a chosen binary it passes `serve --<id>-bin PATH` (plus
   `--opencode-model`), starts the sidecar with an explicit environment that lacks

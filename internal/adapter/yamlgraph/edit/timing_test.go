@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 )
 
 // The speed tests of this package compare wall-clock time with a limit. Wall

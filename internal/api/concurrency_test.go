@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // startRecorder is a StartFunc that records the request it was given and then

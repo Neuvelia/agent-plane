@@ -71,7 +71,7 @@ func TestTerminateNeverStartedTreeIsSuccess(t *testing.T) {
 	if err := nilTree.Wait(); err != nil {
 		t.Fatalf("nil Tree Wait: %v", err)
 	}
-	failed, err := Start(exec.Command("agentplane-proctree-no-such-binary"))
+	failed, err := Start(exec.Command("tarmind-proctree-no-such-binary"))
 	if err == nil {
 		t.Fatal("Start of a missing binary succeeded")
 	}

@@ -167,7 +167,7 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
   })
 
   it('[F2.14a-AC4] only the text between two marker tokens is parsed, and a malformed body is unreadable', () => {
-    const m = 'agentplane-abc'
+    const m = 'tarmind-abc'
     expect(parseOutput(`noise \0 still noise\n${m}\0A\0one\n\0B\0\n\0${m}\0trailing ${m}`, m, ['A', 'B'])).toEqual(new Map([['A', 'one'], ['B', '']]))
     expect(parseOutput(`${m}\0A\0one\n\0`, m, ['A'])).toBeNull()
     expect(parseOutput(`${m}\0A\0one\n\0UNASKED\0x\n\0${m}\0`, m, ['A'])).toBeNull()
@@ -179,7 +179,7 @@ describe.runIf(posix)('login shell environment (F2.14a, ADR-0080)', () => {
     const value = 'klucz-źdźbło-🔑'
     const fake: Spawn = (_command, args) => {
       const child = Object.assign(new EventEmitter(), { pid: 0, stdout: Object.assign(new EventEmitter(), { destroy() {} }) })
-      const marker = args[args.indexOf('agentplane-env') + 1]!
+      const marker = args[args.indexOf('tarmind-env') + 1]!
       const out = Buffer.from(`noise\n${marker}\0ANTHROPIC_API_KEY\0${value}\n\0${marker}\0`, 'utf8')
       const cut = out.indexOf(Buffer.from('🔑')) + 2
       setImmediate(() => {

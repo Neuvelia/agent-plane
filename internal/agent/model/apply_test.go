@@ -28,7 +28,7 @@ func TestApplyWritesEditsAndNewFiles(t *testing.T) {
 		}
 	}
 	for path := range snapshot(t, root) {
-		if strings.Contains(path, ".agentplane-edit-") {
+		if strings.Contains(path, ".tarmind-edit-") {
 			t.Errorf("temporary file left: %s", path)
 		}
 	}

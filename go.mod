@@ -1,4 +1,4 @@
-module agentplane
+module github.com/Neuvelia/tarmind
 
 go 1.26.12
 

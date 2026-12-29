@@ -222,9 +222,9 @@ describe('New run session: checks', () => {
     const bridge = new FakeBridge()
     const session = new NewRunSession(bridge)
     await chosen(bridge, session, 'A')
-    bridge.validation('A').reject(new Error('the agentplane sidecar is not running'))
+    bridge.validation('A').reject(new Error('the tarmind sidecar is not running'))
     await flush()
-    expect(session.snapshot()).toMatchObject({ validation: null, validationError: 'the agentplane sidecar is not running', validating: false })
+    expect(session.snapshot()).toMatchObject({ validation: null, validationError: 'the tarmind sidecar is not running', validating: false })
   })
 })
 
@@ -643,7 +643,7 @@ describe('New run session: the engine went away (F2.5 requirement 11)', () => {
     bridge.document = async () => null as never
     bridge.validations.delete('A')
     session.recheck()
-    bridge.validation('A').reject(new Error('the agentplane sidecar is not running'))
+    bridge.validation('A').reject(new Error('the tarmind sidecar is not running'))
     await flush()
     expect(session.snapshot()).toMatchObject(kept)
     session.stopped()
