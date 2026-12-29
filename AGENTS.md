@@ -35,29 +35,32 @@ Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
 Claude Code adapter (ADR-0051; file tools only, no Bash in v1). Its automated tests
 use a fake CLI. The owner ran one graph with the real CLI and an API key by hand on
 macOS on 2026-12-21, from the desktop app and from the CLI, without recording the CLI
-version or run IDs (`docs/validation/F2.14-desktop-agents.md`). The spike and the real
+version or run IDs (`docs/validation/F2.14-desktop-agents.md`). The live spike and the real
 smoke are NOT RUN (`docs/validation/F1.2b-claude-code-spike.md`,
-`docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
+`docs/validation/F1.2b-claude-code-smoke.md`). The static part of the spikes (help, shipped files and
+`Detect` on the real binaries, no session) was done on 2026-12-29 for Claude Code, Gemini, Grok, Copilot and
+OpenCode: `Detect` accepts the real Claude Code and Copilot binaries and refuses the other three, and each spike
+file lists the contradicted assumptions. F1.2d adds an installed Cursor CLI
 adapter (ADR-0053; Read/Write only, Shell and MCP denied), tested with a
 fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2d-cursor-cli-spike.md`,
 `docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
 adapter (ADR-0054; file tools only, Shell and MCP off, API key auth) in the same
-state: fake CLI only, spike and smoke NOT RUN
+state: fake CLI only, live spike and smoke NOT RUN
 (`docs/validation/F1.2c-gemini-cli-spike.md`,
 `docs/validation/F1.2c-gemini-cli-smoke.md`). F1.2e adds an installed Grok Build
 adapter (ADR-0055, accepted; file tools only, sandbox
-workspace, telemetry off, API key auth) in the same state: fake CLI only, spike
+workspace, telemetry off, API key auth) in the same state: fake CLI only, live spike
 and smoke NOT RUN (`docs/validation/F1.2e-grok-build-spike.md`,
 `docs/validation/F1.2e-grok-build-smoke.md`).
 F1.2f adds an installed GitHub
 Copilot CLI adapter (ADR-0056, accepted; file tools only, shell and MCP denied,
-token auth) in the same state: fake CLI only, spike and smoke NOT RUN
+token auth) in the same state: fake CLI only, live spike and smoke NOT RUN
 (`docs/validation/F1.2f-copilot-cli-spike.md`,
 `docs/validation/F1.2f-copilot-cli-smoke.md`). F1.2g adds an installed OpenCode
 adapter (ADR-0057, accepted; one `--opencode-model` per run,
 private `OPENCODE_CONFIG`, file tools only, provider key auth) in the same state:
-fake CLI only, spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
+fake CLI only, live spike and smoke NOT RUN (`docs/validation/F1.2g-opencode-spike.md`,
 `docs/validation/F1.2g-opencode-smoke.md`). F1.3 adds bounded normalized
 progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,

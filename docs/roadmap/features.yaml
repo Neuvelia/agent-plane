@@ -2334,7 +2334,7 @@ features:
     decisions: ["ADR-0051", "ADR-0052", "ADR-0058", "ADR-0081"]
     divergences: []
     tasks: [202, 382]
-    note: "The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth."
+    note: "The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; live spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth. Static part of the spike on 2.1.358 (2026-12-29, no session): Detect accepts the real binary and no contradiction was found."
   - id: F1.2c
     name: "Gemini CLI adapter"
     kind: derived
@@ -2447,7 +2447,7 @@ features:
     decisions: ["ADR-0054"]
     divergences: []
     tasks: [262]
-    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 0.74.1 (2026-12-29, no session): no run can succeed yet; the npm install needs node, -p needs a value, and an untrusted folder stops a headless run. Owner decisions pending (#262)."
   - id: F1.2d
     name: "Cursor CLI adapter"
     kind: derived
@@ -2675,7 +2675,7 @@ features:
     decisions: ["ADR-0055"]
     divergences: []
     tasks: [264]
-    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open. Static part of the spike on 1.0.122 (2026-12-29, no session): Detect fails closed because --no-telemetry does not exist; the record shape, tool names, dontAsk and the workspace sandbox also differ from the assumptions. Owner decisions pending (#264)."
   - id: F1.2f
     name: "GitHub Copilot CLI adapter"
     kind: derived
@@ -2792,7 +2792,7 @@ features:
     decisions: ["ADR-0056"]
     divergences: []
     tasks: [265]
-    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open. Static part of the spike on 1.0.129 (2026-12-29, no session): Detect accepts the real binary; .claude/agents, which the CLI reads, is now refused too (ADR-0056 amendment 2026-12-29, awaiting the owner). Skills, commands, telemetry and the cache directory are undecided (#265)."
   - id: F1.2g
     name: "OpenCode adapter"
     kind: derived
@@ -2905,7 +2905,7 @@ features:
     decisions: ["ADR-0057"]
     divergences: []
     tasks: [266]
-    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
+    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 1.19.6 (2026-12-29, no session): Detect fails because the help goes to stderr; project configuration outranks OPENCODE_CONFIG and websearch is not denied. Owner decisions pending (#266)."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived
