@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -118,4 +119,15 @@ func TestWorktreesKeepsALeftoverGoldenWorktreeThatItsRunCannotProve(t *testing.T
 		t.Errorf("item %+v", left)
 	}
 	mustExist(t, filepath.Join(left.Path, "done"))
+}
+
+// A run in which only golden proofs made worktrees has no base commit to name.
+func TestJSONOmitsTheBaseCommitThatARunDoesNotHave(t *testing.T) {
+	only, err := json.Marshal(isolationForJSON(&run.IsolationResult{Retained: []run.RetainedWorkspace{{NodeID: "fix", Path: "/w", Reason: "cleanup_error"}}}))
+	must(t, err)
+	isolated, err := json.Marshal(isolationForJSON(&run.IsolationResult{BaseSHA: "abc"}))
+	must(t, err)
+	if strings.Contains(string(only), "base_sha") || !strings.Contains(string(isolated), `"base_sha":"abc"`) {
+		t.Fatalf("%s\n%s", only, isolated)
+	}
 }
