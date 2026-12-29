@@ -74,7 +74,7 @@ func checkGitVersion(output string) error {
 // Preflight validates the source repository and worktree root before a run
 // starts and resolves the base commit. It changes nothing on disk.
 func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Source, error) {
-	return preflight(ctx, sourceWorkspace, worktreeRoot, "")
+	return preflight(ctx, sourceWorkspace, worktreeRoot, "", rejectUnusableSource("HEAD"))
 }
 
 // PreflightAt is Preflight for a resumed run (F3.3): the same checks, but the
@@ -84,11 +84,12 @@ func PreflightAt(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA str
 	if !shaPattern.MatchString(baseSHA) {
 		return Source{}, fail(CodeInvalidInput, "the recorded base commit is not a full commit id", nil)
 	}
-	return preflight(ctx, sourceWorkspace, worktreeRoot, baseSHA)
+	return preflight(ctx, sourceWorkspace, worktreeRoot, baseSHA, rejectUnusableSource("the base commit of the run"))
 }
 
-// preflight takes HEAD as the base commit when baseSHA is empty.
-func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string) (Source, error) {
+// preflight takes HEAD as the base commit when baseSHA is empty. unusable
+// refuses a source by its contents or configuration.
+func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string, unusable func(ctx context.Context, root string) error) (Source, error) {
 	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
 	if err != nil {
 		return Source{}, fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
@@ -112,11 +113,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, fail(CodeWorkspace, "cannot read your Git line-ending settings; check core.autocrlf and core.eol with git config --show-origin", err)
 	}
 	ctx = gitstate.WithLineEndings(ctx, lineEndings)
-	from := "HEAD"
-	if baseSHA != "" {
-		from = "the base commit of the run"
-	}
-	if err := rejectUnusableSource(ctx, root, from); err != nil {
+	if err := unusable(ctx, root); err != nil {
 		return Source{}, err
 	}
 	sha, err := baseCommit(ctx, root, baseSHA)
@@ -130,21 +127,21 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 }
 
 // rejectUnusableSource refuses a source that worktrees of HEAD would not
-// faithfully reproduce, or whose checkout would run commands.
-func rejectUnusableSource(ctx context.Context, root, from string) error {
-	if err := rejectSubmodules(ctx, root); err != nil {
-		return err
+// faithfully reproduce, or whose checkout would run commands. from names the
+// base commit.
+func rejectUnusableSource(from string) func(ctx context.Context, root string) error {
+	return func(ctx context.Context, root string) error {
+		// Before rejectDirtyTracked: `status` runs the clean filter of any file
+		// whose stat data changed.
+		if err := rejectUnusableCheckout(ctx, root); err != nil {
+			return err
+		}
+		// Integrate would run a merge driver: refuse before any unit does work.
+		if err := rejectMergeDrivers(ctx, root); err != nil {
+			return err
+		}
+		return rejectDirtyTracked(ctx, root, from)
 	}
-	// Before rejectDirtyTracked: `status` runs the clean filter of any file
-	// whose stat data changed.
-	if err := rejectFilterDrivers(ctx, root); err != nil {
-		return err
-	}
-	// Integrate would run a merge driver: refuse before any unit does work.
-	if err := rejectMergeDrivers(ctx, root); err != nil {
-		return err
-	}
-	return rejectDirtyTracked(ctx, root, from)
 }
 
 // baseCommit is recorded when that commit exists, else what HEAD points to.

@@ -147,6 +147,12 @@ func isGitExit(err error, code int) bool {
 	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit && runErr.ExitCode == code
 }
 
+// gitExited reports whether Git ran and failed by itself.
+func gitExited(err error) bool {
+	var runErr *gitstate.RunError
+	return errors.As(err, &runErr) && runErr.Class == gitstate.RunExit
+}
+
 // readTip returns the commit to build on and the value the compare-and-swap
 // must expect. Without a recorded tip it starts at the base commit and the ref
 // must not exist.

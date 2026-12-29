@@ -33,15 +33,24 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := h.checkLinks(); err != nil {
 		return err
 	}
+	if err := m.deleteUnmounted(ctx, h); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	delete(m.live, h)
+	m.mu.Unlock()
+	return nil
+}
+
+func (m *Manager) deleteUnmounted(ctx context.Context, h *Handle) error {
+	m.registry.Lock()
+	defer m.registry.Unlock()
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
 	if err := h.delete(ctx); err != nil {
 		return m.removeFailure(h, err)
 	}
-	m.mu.Lock()
-	delete(m.live, h)
-	m.mu.Unlock()
 	return nil
 }
 

@@ -37,6 +37,11 @@ type Manager struct {
 
 	mu   sync.Mutex
 	live map[*Handle]struct{}
+
+	// registry is held while Git adds or removes a worktree: either command reads
+	// the metadata of all others, which must not be half-written. A golden proof
+	// (F1.4c) runs on a worker beside those of other nodes.
+	registry sync.Mutex
 }
 
 // Handle is one isolated worktree. Its path is derived only from validated
@@ -117,12 +122,12 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 	if err := requireAbsent(path); err != nil {
 		return nil, err
 	}
-	if err := addEmpty(ctx, src, path); err != nil {
+	if err := m.addEmpty(ctx, src, path); err != nil {
 		return nil, err
 	}
 	h, err := checkOut(ctx, src, path)
 	if err != nil {
-		return nil, discard(ctx, src, path, err)
+		return nil, m.discard(ctx, src, path, err)
 	}
 	h.runID, h.nodeRunID = runID, nodeRunID
 	m.mu.Lock()
@@ -133,10 +138,12 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 
 // addEmpty registers the worktree without writing its files, unless the source
 // configures a filter driver.
-func addEmpty(ctx context.Context, src Source, path string) error {
+func (m *Manager) addEmpty(ctx context.Context, src Source, path string) error {
 	if err := rejectFilterDrivers(ctx, src.Root); err != nil {
 		return err
 	}
+	m.registry.Lock()
+	defer m.registry.Unlock()
 	if _, err := gitstate.Run(ctx, src.Root, src.mutating(), "worktree", "add", "--quiet", "--no-checkout", "--detach", path, src.BaseSHA); err != nil {
 		return fail(CodeCreate, createFailed, err)
 	}
@@ -175,7 +182,9 @@ func checkOut(ctx context.Context, src Source, path string) (*Handle, error) {
 // it, and the caller gets no handle to remove or report it with. It runs also
 // when ctx was cancelled, bounded by the timeout of a mutating command. The
 // failure that led here is returned; it names the path if the removal fails.
-func discard(ctx context.Context, src Source, path string, cause error) error {
+func (m *Manager) discard(ctx context.Context, src Source, path string, cause error) error {
+	m.registry.Lock()
+	defer m.registry.Unlock()
 	_, err := gitstate.Run(context.WithoutCancel(ctx), src.Root, src.mutating(), "worktree", "remove", "--force", path)
 	if err == nil {
 		return cause
