@@ -129,6 +129,7 @@ agentplane runs orphans [RUN_ID] [--store-dir DIR] [--json]
 agentplane runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--json]
 agentplane runs prune [--store-dir DIR] [--dry-run] [--json]
 agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
+agentplane diagnostics [--output FILE] [--store-dir DIR] [--json]
 agentplane self-check
 agentplane version
 ```
@@ -190,6 +191,13 @@ A Git command of worktree isolation that is stopped can leave a worktree behind;
 locked (`locked initializing` in `git worktree list`), which `git worktree prune` skips and `remove --force` refuses.
 Check with `mount` that nothing is mounted inside it, because a forced removal can delete the files behind a mount,
 then run `git worktree remove -f -f <path>`.
+
+`diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the
+capability report, the self-check result, the health of the run store and its last 20 runs (ID, status, timings, graph
+version hash, failure kind and reason). It is built from an allowlist: no repository or graph names, paths, file or log
+contents, values, diffs or environment names. Read it before you share it. Without `--output` it goes to stdout;
+`--output` creates a new owner-only file and never replaces one. With `--json` and no `--output` the report is in
+`diagnostics_bundle`. It changes nothing in the store, contacts nothing and exits 0 even when a check fails.
 
 The graph path is relative to the current process directory. Shell node
 `cwd` and relative executable paths retain the same process-directory

@@ -54,6 +54,7 @@ func otherCommands() []command {
 	return []command{
 		{"serve", "", "Start the loopback API for local clients", serveCommand},
 		{"adapters", "", "List the supported Agent adapters", noContext(adaptersCommand)},
+		{"diagnostics", "", "Write a health report that is safe to share", diagnosticsCommand},
 		{"self-check", "", "Check that the runner works on this machine", selfCheckCommand},
 		{"version", "", "Print the version (also --version)", noContext(versionCommand)},
 	}

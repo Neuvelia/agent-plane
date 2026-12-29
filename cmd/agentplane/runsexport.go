@@ -39,7 +39,7 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
-	output, err := resolveOutput(req)
+	output, err := resolveOutput(req.output, req.storeDir)
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
@@ -152,11 +152,11 @@ func renderExport(format string, in runexport.Input) ([]byte, error) {
 // write then uses exactly the resolved path. Directories are compared by
 // identity (os.SameFile), not by path text, so neither a symlink nor a
 // case-insensitive file system can hide the store.
-func resolveOutput(req exportRequest) (string, error) {
-	if req.output == "" {
+func resolveOutput(output, storeDir string) (string, error) {
+	if output == "" {
 		return "", nil
 	}
-	dir, base, err := splitOutput(req.output)
+	dir, base, err := splitOutput(output)
 	if err != nil {
 		return "", err
 	}
@@ -166,7 +166,7 @@ func resolveOutput(req exportRequest) (string, error) {
 		dir = filepath.Clean(dir) // a missing directory: the write reports it
 	}
 	target := filepath.Join(dir, base)
-	storeInfo, err := os.Stat(req.storeDir)
+	storeInfo, err := os.Stat(storeDir)
 	if err != nil {
 		return target, nil // no store directory: nothing to write into; Read reports it
 	}

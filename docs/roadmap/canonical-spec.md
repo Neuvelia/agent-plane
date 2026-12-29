@@ -31,6 +31,7 @@ agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enfo
 agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
 agentplane runs list|show|prune ...
 agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
+agentplane diagnostics [--output FILE] [--store-dir DIR] [--json]  # allowlisted health report as one JSON file, diagnostics_version 1; read-only, local only (F3.11, ADR-0076)
 agentplane self-check                       # runs the embedded check graph, writes nothing (F2.11)
 agentplane version
 ```

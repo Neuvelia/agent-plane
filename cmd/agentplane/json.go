@@ -120,8 +120,11 @@ type cliDocument struct {
 	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
 	// Termination is the answer of `runs orphans --terminate`.
 	Termination *cliTermination `json:"termination,omitempty"`
-	Truncated   bool            `json:"truncated,omitempty"`
-	ResumeCount int             `json:"resume_count,omitempty"`
+	// DiagnosticsBundle is the F3.11 document of `diagnostics --json` without
+	// --output. Diagnostics above keeps its meaning.
+	DiagnosticsBundle json.RawMessage `json:"diagnostics_bundle,omitempty"`
+	Truncated         bool            `json:"truncated,omitempty"`
+	ResumeCount       int             `json:"resume_count,omitempty"`
 	// Warnings is set by `runs resume` only, empty included.
 	Warnings *[]cliWarning `json:"warnings,omitempty"`
 	Failure  *cliFailure   `json:"failure"`
