@@ -40,8 +40,10 @@ const BODY_RULES = [
   // max_concurrency: the per-run, lower-only bound of ADR-0064; the engine checks its value.
   ['POST', /^\/runs$/, ['graph_grant', 'graph_version', 'inputs', 'max_concurrency']],
   ['POST', /^\/graphs\/validate$/, ['grant', 'text']],
-  // No policy_mode: the view shows what the engine's own mode and the graph give.
-  ['POST', /^\/graphs\/permissions$/, ['grant', 'text']],
+  // A saved file only: the engine probes the folders it names, never those of
+  // unsaved text (ADR-0039). No policy_mode: the view shows what the engine's
+  // own mode and the graph give.
+  ['POST', /^\/graphs\/permissions$/, ['grant']],
   ['POST', new RegExp(`^/runs/${ID}/cancel$`), []],
 ]
 

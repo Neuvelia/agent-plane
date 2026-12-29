@@ -38,6 +38,8 @@ export type Sources = Record<string, Record<string, string>>
 
 export interface PermissionsReady {
   kind: 'ready'
+  /** Hash of the saved file the engine answered for. */
+  hash: string
   report: PermissionsReport
   blockers: Blocker[]
   sources: Sources
@@ -48,6 +50,8 @@ export type PermissionsOutcome = PermissionsReady | { kind: 'invalid' } | { kind
 
 interface Body {
   status?: string
+  hash?: string
+  error?: { code?: string }
   report?: PermissionsReport
   blockers?: Blocker[]
   sources?: Sources
@@ -55,16 +59,17 @@ interface Body {
 }
 
 export function permissionsOutcome(status: number, body: unknown): PermissionsOutcome {
-  if (status === 404 || status === 405) return { kind: 'unsupported' }
   const b = body as Body | null
+  // An unknown route answers without an error code; an unknown grant is also 404 and is a failure.
+  if (status === 405 || (status === 404 && !b?.error?.code)) return { kind: 'unsupported' }
   if (status !== 200 || !b) return { kind: 'failed' }
   if (b.status === 'invalid') return { kind: 'invalid' }
-  if (!Array.isArray(b.report?.nodes)) return { kind: 'failed' }
-  return { kind: 'ready', report: b.report, blockers: b.blockers ?? [], sources: b.sources ?? {} }
+  if (!Array.isArray(b.report?.nodes) || typeof b.hash !== 'string') return { kind: 'failed' }
+  return { kind: 'ready', hash: b.hash, report: b.report, blockers: b.blockers ?? [], sources: b.sources ?? {} }
 }
 
 // The F3.9 report's word for a permission the graph says nothing about.
-const NOT_DECLARED = 'unrestricted (not declared)'
+export const NOT_DECLARED = 'unrestricted (not declared)'
 
 /** How many steps say something about their permissions or hold a secret or a warning. */
 export function declaringSteps(report: PermissionsReport): number {

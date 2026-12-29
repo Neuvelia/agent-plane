@@ -84,10 +84,10 @@ export async function validateGraph(grant: string): Promise<ValidationResult | A
   return failure(r as ApiResponse<ErrorBody>)
 }
 
-/** The requested permissions of graph text (F3.9c). Read-only; it starts and writes nothing. */
-export async function graphPermissions(text: string): Promise<PermissionsOutcome> {
+/** The requested permissions of the saved graph behind a grant (F3.9c). Read-only; it starts and writes nothing. */
+export async function graphPermissions(grant: string): Promise<PermissionsOutcome> {
   try {
-    const r = await bridge().request<unknown>('POST', '/graphs/permissions', { text })
+    const r = await bridge().request<unknown>('POST', '/graphs/permissions', { grant })
     return permissionsOutcome(r.status, r.body)
   } catch {
     return { kind: 'failed' }

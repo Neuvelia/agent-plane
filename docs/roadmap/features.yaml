@@ -572,7 +572,7 @@ features:
     decisions: ["ADR-0020", "ADR-0021"]
     divergences: []
     tasks: [184]
-    note: "Stays partial until F3.9c delivers the permissions section (2026-12-29, #495 D4 = A)."
+    note: "Done (2026-12-29): F3.9c delivers the permissions section in the inspector, read-only; #495 D4 = A kept it partial until then."
   - id: F2.3
     name: "Edge/Data Mapping Editor"
     kind: roadmap

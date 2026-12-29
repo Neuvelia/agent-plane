@@ -85,8 +85,8 @@ spec before changing an IPC or API boundary.
   `allowlist.cjs`) forwards `POST /runs` and `POST /graphs/validate` only with
   the body keys `graph_grant`, `inputs`, `max_concurrency` (the per-run,
   lower-only bound of ADR-0064; the engine checks the value), `graph_version` (the
-  version of the graph on screen, ADR-0021) and `grant`, `text` (also all that
-  `POST /graphs/permissions` takes, F3.9c: no `policy_mode`); keep it a key
+  version of the graph on screen, ADR-0021) and `grant`, `text`; `POST /graphs/permissions` takes `grant`
+  only (F3.9c: no `text`, `path` or `policy_mode`); keep it a key
   allow-list, since the Go decoder matches JSON keys case-insensitively.
   `POST /runs/{id}/cancel` (ADR-0079) has an empty key list: it is forwarded
   only when the renderer sent no body at all (`{}` and `null` are refused),

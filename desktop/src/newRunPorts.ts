@@ -49,8 +49,8 @@ export interface NewRunState {
   source: GraphSource | null
   recent: RecentGraph[]
   def: Definition | null
-  /** The graph text `def` was read from; what the permissions panel asks about (F3.9c). */
-  text: string | null
+  /** Hash of the chosen file as last read; null until it has been read. */
+  hash: string | null
   values: Readonly<Record<string, string>>
   validation: ValidationResult | null
   validationError: string | null

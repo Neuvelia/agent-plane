@@ -55,7 +55,7 @@ export class NewRunSession {
     private readonly initial?: ChosenGraph,
   ) {
     // A graph passed in is checked as soon as the screen starts: its first frame already says so.
-    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, text: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, concurrency: null, repositories: null, pending: {}, saving: false, saveProblem: null, agents: null, reviewing: false }
+    this.state = { graph: initial ?? null, source: initial ? { kind: 'file' } : null, recent: [], def: null, hash: null, values: {}, validation: null, validationError: null, validating: initial !== undefined, pickError: null, startError: null, busy: false, capabilities: null, concurrency: null, repositories: null, pending: {}, saving: false, saveProblem: null, agents: null, reviewing: false }
   }
 
   readonly snapshot = (): NewRunState => this.state
@@ -290,7 +290,7 @@ export class NewRunSession {
 
   private async inspect(g: ChosenGraph, quiet: boolean): Promise<void> {
     const inspection = ++this.inspection
-    if (!quiet) this.set({ validation: null, validationError: null, startError: null, def: null, text: null, validating: true })
+    if (!quiet) this.set({ validation: null, validationError: null, startError: null, def: null, hash: null, validating: true })
     const [checked, doc] = await Promise.all([this.ports.validate(g.grant).catch(unreachable), this.ports.document(g.grant).catch(() => null)])
     // A file that could not be read says nothing about it: the form and the picks on screen stay.
     const def = doc ? doc.definition : this.state.def
@@ -300,7 +300,7 @@ export class NewRunSession {
     // The summary shows the document's definition, so its version wins over validate's; a kept
     // definition keeps its own.
     if (doc || !def) this.reviewedVersion = doc?.version ?? ('message' in checked ? undefined : checked.version)
-    this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, ...(doc ? { text: doc.text } : {}), pending: prunePending(def, this.state.pending) })
+    this.set({ validating: false, validation: 'message' in checked ? null : checked, validationError: 'message' in checked ? checked.message : null, def, ...(doc ? { hash: doc.hash } : {}), pending: prunePending(def, this.state.pending) })
     if (agentWorkspace(def).agents === 0) return
     void this.readCapabilities()
     if (!quiet) void this.refreshAgentSettings()

@@ -27,13 +27,14 @@ nodes:
       args: [build]
       cwd: /work/repo
       secret_env: {TOKEN: token}
-      policy: {paths: {write: ["bin/**"]}, shell: "off", commands: [/usr/bin/make]}
+      policy: {paths: {write: ["bin/**"]}, commands: [/usr/bin/make]}
   notes:
     type: shell
     config:
       command: /usr/bin/cat
       args: [NOTES.md]
       cwd: /work/repo
+      policy: {shell: "off"} # switched off for this release: its command is refused
   review:
     type: human
     config:
@@ -290,7 +291,8 @@ outputs: {}
 
 ;(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-fixtures-'))
-  const child = spawn(path.join(root, 'bin', 'agentplane'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'] })
+  // Set so that the recorded answers can be checked never to hold a secret's value.
+  const child = spawn(path.join(root, 'bin', 'agentplane'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, RELEASE_TOKEN: 'sentinel-release-token-value' } })
   const info = await new Promise((resolve, reject) => {
     let buf = ''
     child.stdout.on('data', (c) => {
@@ -340,7 +342,10 @@ outputs: {}
       write('permissions-audit.json', (await call('POST', '/graphs/permissions', { grant })).body)
       write('permissions-enforce.json', (await call('POST', '/graphs/permissions', { grant, policy_mode: 'enforce' })).body)
       const plain = PERMISSIONS.replace(/^secrets:\n.*\n/m, '').replace(/^policy:\n(  .*\n)+/m, '').replace(/^ +(secret_env|policy):.*\n/gm, '')
-      write('permissions-quiet.json', (await call('POST', '/graphs/permissions', { text: plain })).body)
+      const plainFile = path.join(dir, 'plain.yaml')
+      fs.writeFileSync(plainFile, plain)
+      const plainGrant = (await call('POST', '/graphs/grants', { path: plainFile, mode: 'open' })).body.grant
+      write('permissions-quiet.json', (await call('POST', '/graphs/permissions', { grant: plainGrant })).body)
     }
     if (process.env.AP_RECORD === 'permissions') return
     // F2.12: the engine's answer for a draft of the agent template, whose agent and workspace are the values to fill.

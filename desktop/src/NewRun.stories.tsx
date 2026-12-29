@@ -197,4 +197,5 @@ export const AgentRefusedNotRedacted = summaryStory('claude', confirmAndStart, '
 const withPermissions = (answer: unknown) => story({ runs: [], graph: { opened: opened(permissionsOpen), permissions: () => answer }, validate: permissionsValidate }, choose)
 export const PermissionsDeclared = withPermissions(permissionsAudit)
 export const PermissionsBlocked = withPermissions(permissionsEnforce)
-export const PermissionsNothingDeclared = withPermissions(permissionsQuiet)
+// The quiet answer was recorded for another file: here it stands for the one opened.
+export const PermissionsNothingDeclared = withPermissions({ ...permissionsQuiet, hash: permissionsOpen.hash })

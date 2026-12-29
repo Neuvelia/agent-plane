@@ -177,7 +177,7 @@ export function Inspector({ g, doc, nodeId, readOnly, onRenamed }: Props) {
             </Section>
           </>
         )}
-        <PermissionsSection text={doc.draft} nodeId={nodeId} />
+        <PermissionsSection doc={doc} nodeId={nodeId} />
         <Disclosure title={t('inspector.section.advanced')} testId="section-advanced" initiallyOpen={(info?.advanced ?? []).length > 0}>
           <AdvancedSection entries={info?.advanced ?? []} readOnly={ro} edits={edits} prefix="adv" onSet={(key, value) => [configOp(nodeId, key, value)]} />
         </Disclosure>

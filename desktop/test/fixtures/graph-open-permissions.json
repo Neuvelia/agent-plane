@@ -1,7 +1,7 @@
 {
- "text": "schema_version: 0\nid: release-check\ninputs: {}\nsecrets:\n  token: {secret_ref: env/RELEASE_TOKEN}\npolicy:\n  mode: audit\n  defaults: {network: \"off\"}\nnodes:\n  build:\n    type: shell\n    config:\n      command: /usr/bin/make\n      args: [build]\n      cwd: /work/repo\n      secret_env: {TOKEN: token}\n      policy: {paths: {write: [\"bin/**\"]}, shell: \"off\", commands: [/usr/bin/make]}\n  notes:\n    type: shell\n    config:\n      command: /usr/bin/cat\n      args: [NOTES.md]\n      cwd: /work/repo\n  review:\n    type: human\n    config:\n      prompt: Release this build?\n    outputs:\n      decision: {type: string, required: true}\nedges: []\noutputs: {}\n",
- "hash": "17068f18af5dde83d564c449d6db7134334c0ce6c255d50e0c394408b5a18cdc",
- "version": "sha256-v0:52e15b0109ce8a89860a2d63b23979c94b72bf8b2ab6da59e337db5adfc985da",
+ "text": "schema_version: 0\nid: release-check\ninputs: {}\nsecrets:\n  token: {secret_ref: env/RELEASE_TOKEN}\npolicy:\n  mode: audit\n  defaults: {network: \"off\"}\nnodes:\n  build:\n    type: shell\n    config:\n      command: /usr/bin/make\n      args: [build]\n      cwd: /work/repo\n      secret_env: {TOKEN: token}\n      policy: {paths: {write: [\"bin/**\"]}, commands: [/usr/bin/make]}\n  notes:\n    type: shell\n    config:\n      command: /usr/bin/cat\n      args: [NOTES.md]\n      cwd: /work/repo\n      policy: {shell: \"off\"} # switched off for this release: its command is refused\n  review:\n    type: human\n    config:\n      prompt: Release this build?\n    outputs:\n      decision: {type: string, required: true}\nedges: []\noutputs: {}\n",
+ "hash": "5f1ac37e77e920366f214a6b7a3e1408770d61793801e40d1cbd579e30ef5251",
+ "version": "sha256-v0:8666d23fb0bbe268db577f24038db5dc5f5397c69029c38a1e174ecc93530a67",
  "definition": {
   "schema_version": 0,
   "id": "release-check",
@@ -23,8 +23,7 @@
        "write": [
         "bin/**"
        ]
-      },
-      "shell": "off"
+      }
      },
      "secret_env": {
       "TOKEN": "token"
@@ -38,7 +37,10 @@
       "NOTES.md"
      ],
      "command": "/usr/bin/cat",
-     "cwd": "/work/repo"
+     "cwd": "/work/repo",
+     "policy": {
+      "shell": "off"
+     }
     }
    },
    "review": {
@@ -68,7 +70,7 @@
     "path": "nodes.review.outputs.decision"
    },
    "suggestion": "remove the output or bind it to an edge or graph output",
-   "line": 29
+   "line": 30
   }
  ],
  "readonly_canvas": false,
@@ -554,7 +556,7 @@
    "advanced": [
     {
      "key": "policy",
-     "yaml": "{paths: {write: [\"bin/**\"]}, shell: \"off\", commands: [/usr/bin/make]}",
+     "yaml": "{paths: {write: [\"bin/**\"]}, commands: [/usr/bin/make]}",
      "reason": "shape"
     }
    ],
@@ -565,7 +567,13 @@
   },
   "notes": {
    "known_type": true,
-   "advanced": [],
+   "advanced": [
+    {
+     "key": "policy",
+     "yaml": "{shell: \"off\"} # switched off for this release: its command is refused",
+     "reason": "shape"
+    }
+   ],
    "independent_of": [
     "build",
     "review"

@@ -129,10 +129,9 @@ describe('renderer request bodies name a graph only by grant or text (ADR-0021, 
     }
   })
 
-  it('[F3.9c] sends the permissions route a grant or text, never a path or a policy mode', () => {
+  it('[F3.9c] sends the permissions route a grant only: no text, path or policy mode', () => {
     expect(isBodyAllowed('POST', '/graphs/permissions', { grant: 'g1' })).toBe(true)
-    expect(isBodyAllowed('POST', '/graphs/permissions', { text: 't' })).toBe(true)
-    for (const body of [{ path: '/x.yaml' }, { text: 't', PATH: '/x.yaml' }, { text: 't', policy_mode: 'audit' }, undefined]) {
+    for (const body of [{ text: 't' }, { grant: 'g1', text: 't' }, { path: '/x.yaml' }, { grant: 'g1', PATH: '/x.yaml' }, { grant: 'g1', policy_mode: 'audit' }, undefined]) {
       expect(isBodyAllowed('POST', '/graphs/permissions', body), JSON.stringify(body)).toBe(false)
     }
   })

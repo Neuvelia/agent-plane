@@ -2110,7 +2110,8 @@ async function secondStart(previous) {
     await page.click('[data-testid="choose"]')
     // The engine cannot isolate a Shell node's network, so enforce mode predicts a refusal; Run stays enabled.
     await page.waitForSelector('[data-testid="permission-blockers"]', { timeout: 15000 })
-    assert.match(await page.textContent('[data-testid="permission-blockers"]'), /permission network is unenforceable/)
+    assert.match(await page.textContent('[data-testid="permission-blockers"]'), /permission network cannot be enforced on this machine/)
+    assert.match(await page.textContent('[data-testid="preflight-status"]'), /would refuse this run/)
     assert.equal(await page.isDisabled('[data-testid="run"]'), false)
     await shot(page, '11-permissions-panel')
     // F2.2: the node inspector, keyboard only. Every change is an operation on the file.

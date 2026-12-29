@@ -20,8 +20,7 @@
        "write": [
         "bin/**"
        ]
-      },
-      "shell": "off"
+      }
      },
      "secret_env": {
       "TOKEN": "token"
@@ -35,7 +34,10 @@
       "NOTES.md"
      ],
      "command": "/usr/bin/cat",
-     "cwd": "/work/repo"
+     "cwd": "/work/repo",
+     "policy": {
+      "shell": "off"
+     }
     }
    },
    "review": {
@@ -65,7 +67,7 @@
     "path": "nodes.review.outputs.decision"
    },
    "suggestion": "remove the output or bind it to an edge or graph output",
-   "line": 29
+   "line": 30
   }
  ],
  "node_info": {
@@ -74,7 +76,7 @@
    "advanced": [
     {
      "key": "policy",
-     "yaml": "{paths: {write: [\"bin/**\"]}, shell: \"off\", commands: [/usr/bin/make]}",
+     "yaml": "{paths: {write: [\"bin/**\"]}, commands: [/usr/bin/make]}",
      "reason": "shape"
     }
    ],
@@ -85,7 +87,13 @@
   },
   "notes": {
    "known_type": true,
-   "advanced": [],
+   "advanced": [
+    {
+     "key": "policy",
+     "yaml": "{shell: \"off\"} # switched off for this release: its command is refused",
+     "reason": "shape"
+    }
+   ],
    "independent_of": [
     "build",
     "review"
@@ -575,5 +583,5 @@
   }
  },
  "status": "valid",
- "version": "sha256-v0:52e15b0109ce8a89860a2d63b23979c94b72bf8b2ab6da59e337db5adfc985da"
+ "version": "sha256-v0:8666d23fb0bbe268db577f24038db5dc5f5397c69029c38a1e174ecc93530a67"
 }
